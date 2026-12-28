@@ -1,4 +1,4 @@
-/** What the privateer's pages are made of: rows with a card beside them, buttons that ask once more before anything dear, and the figures. */
+/** What the privateer's pages are made of: a list on the left, a card on the right with buttons that ask once more before anything dear, and the figures. One gets about in the same way on all of them. */
 import type { StageSpec } from '../../contracts.ts';
 import { suits } from '../../shared/fit.ts';
 import { SIGNATURES, levelFor, type Class } from '../../shared/privateer/events.ts';
@@ -12,7 +12,13 @@ import type { NavInput } from '../types.ts';
 
 export type Tab = 'map' | 'dealer' | 'tuner' | 'cups' | 'desk' | 'paper' | 'garage' | 'setup' | 'calendar' | 'events' | 'bank' | 'line' | 'service' | 'over' | 'shelf';
 export interface Shell { ctx: Ctx; book: Privateer; /** another page, and the row somebody has come for */ go(tab: Tab, row?: string): void; /** the start line, for this */ line(kind: Kind, id: string): void; /** something has been bought, sold or mended: money and prompts again */ changed(): void; /** this car stands behind the page */ show(m: Motor | null): void; /** all of it from the beginning */ renew(): void }
-export interface Page { readonly el: HTMLElement; enter(row?: string): void; nav(input: NavInput): boolean; prompts(): PromptDef[]; /** one step inside: Back leads out of that first */ readonly deep?: boolean }
+export interface Page {
+  readonly el: HTMLElement; enter(row?: string): void; leave?(): void; /** the shoulders never come here: they belong to the headings */ nav(input: NavInput): boolean;
+  /** made with `foot`; the way back from the list and the headings are added outside */ prompts(): PromptDef[];
+  /** the marker is on the right: Back leads to the list first */ readonly deep?: boolean;
+}
+/** The line at the foot. What moves, what changes, what is done and what leads back stand in this order on every page */
+export const foot = (says: Partial<Record<'up' | 'left' | 'ok' | 'back', string | false>>): PromptDef[] => (['up', 'left', 'ok', 'back'] as const).flatMap(nav => (says[nav] ? [{ nav, label: says[nav], ...(nav === 'back' ? {} : { only: 'keys' as const }) }] : []));
 
 export const pounds = (n: number): string => `${n < 0 ? '\u2212' : ''}\u00a3${Math.abs(Math.round(n)).toLocaleString('en-GB')}`;
 export const signed = (n: number): string => (n > 0 ? '+' : '') + pounds(n);
@@ -28,26 +34,30 @@ export const roadLine = (r: StageSpec, units: 'mph' | 'kmh'): string => `${dista
 export { placeWord };
 
 export interface Line {
-  id: string; k: Child; /** small, under or beside it */ note?: string; v?: Child; cls?: string;
-  /** left and right change it */ turn?: (dir: -1 | 1) => void;
-  /** what the card shows */ card?: () => { body: Child[]; buttons?: Press[] };
+  id: string; k: Child; /** small, under it */ note?: string; v?: Child; /** drawn before the words */ mark?: Child; cls?: string;
+  /** left and right change it; false: there was nothing more on that side */ turn?: (dir: -1 | 1) => void | boolean; /** its arrows are at the ends of the strip */ strip?: boolean;
+  /** what the card shows */ card?: () => Sheet;
   /** pressed, when there is no card with buttons */ ok?: () => void;
 }
+export interface Sheet { body: Child[]; buttons?: Press[] }
 export type Row = Line | { head: string; right?: string };
 const isLine = (r: Row): r is Line => 'id' in r;
+export const arrow = (dir: -1 | 1, act: () => void): HTMLButtonElement => { const b = h('button', 'chev', icon(dir < 0 ? 'left' : 'right')); b.type = 'button'; b.addEventListener('click', e => { e.stopPropagation(); act(); }); return b; };
 
-/** A list that scrolls. With a mouse a row is clicked, not only passed over: on the way to the card nobody loses it */
+/** The list on the left of every page. Up and down move, left and right change what the row has to change. With a mouse a row is clicked, not only passed over: on the way to the card nobody loses it */
 export class Rows {
   readonly el = h('div', 'pv-rows');
   private lines: Line[] = []; private els: HTMLElement[] = []; index = 0;
   /** `hover`: rows that lead somewhere follow the mouse, as in the main menu */
-  constructor(private ctx: Ctx, private on: { focus?: (l: Line) => void; ok: (l: Line) => void }, private hover = false) {}
+  constructor(private ctx: Ctx, private on: { focus?: (l: Line) => void; ok: (l: Line) => void }, private hover = false) {
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => this.reveal()).observe(this.el);
+  }
   set(rows: Row[]): void {
     const was = this.lines[this.index]?.id, at = this.index, scroll = this.el.scrollTop; clear(this.el); this.lines = []; this.els = [];
     for (const r of rows) {
       if (!isLine(r)) { this.el.appendChild(h('div', 'pv-head', h('span', '', r.head), r.right ? h('b', '', r.right) : null)); continue; }
-      const i = this.lines.length, chev = (dir: -1 | 1) => { const b = h('button', 'chev', icon(dir < 0 ? 'left' : 'right')); b.type = 'button'; b.addEventListener('click', e => { e.stopPropagation(); this.focus(i, false); ctx.host.sound('move'); r.turn!(dir); }); return b; }, { ctx } = this;
-      const el = h('div', `pv-row ${r.cls ?? ''}`, h('div', 'k', r.k, r.note ? h('small', '', r.note) : null), h('div', 'v', r.turn ? chev(-1) : null, r.v ?? null, r.turn ? chev(1) : null));
+      const i = this.lines.length, { ctx } = this, end = (dir: -1 | 1) => (r.turn && !r.strip ? arrow(dir, () => { this.focus(i, false); this.turn(dir); }) : null);
+      const el = h('div', `pv-row ${r.cls ?? ''}`, r.mark ? h('div', 'm', r.mark) : null, h('div', 'k', r.k, r.note ? h('small', '', r.note) : null), h('div', 'v', end(-1), r.v ?? null, end(1)));
       if (this.hover) el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') this.focus(i, false); });
       el.addEventListener('click', () => { this.focus(i); if (this.hover || (r.ok && !r.card)) { ctx.host.sound('select'); this.on.ok(r); } });
       this.lines.push(r); this.els.push(el); this.el.appendChild(el);
@@ -58,14 +68,17 @@ export class Rows {
   at(id?: string): void { const i = this.lines.findIndex(l => l.id === id); if (i >= 0) this.focus(i, false); }
   focus(i: number, sound = true): void {
     const n = this.lines.length; if (!n) return; i = (i + n) % n; if (sound && i !== this.index) this.ctx.host.sound('move'); this.index = i; this.els.forEach((e, k) => toggle(e, 'is-focus', k === i));
-    const el = this.els[i]!, box = this.el, top = el.offsetTop, height = el.offsetHeight, room = box.clientHeight;
-    const edge = Math.min(height, Math.max(0, (room - height) / 2));
-    box.scrollTop = i === 0 ? 0 : Math.max(0, Math.min(top - edge, Math.max(box.scrollTop, top + height + edge - room)));
-    this.on.focus?.(this.lines[i]!);
+    this.reveal(); this.on.focus?.(this.lines[i]!);
   }
+  private reveal(): void {
+    const el = this.els[this.index], box = this.el; if (!el) return; const top = el.offsetTop, height = el.offsetHeight, room = box.clientHeight;
+    const edge = Math.min(height, Math.max(0, (room - height) / 2));
+    box.scrollTop = this.index === 0 ? 0 : Math.max(0, Math.min(top - edge, Math.max(box.scrollTop, top + height + edge - room)));
+  }
+  turn(dir: -1 | 1): void { if (this.line?.turn?.(dir) !== false) this.ctx.host.sound('move'); }
   nav(input: NavInput): boolean {
     const l = this.line; if (input === 'up') this.focus(this.index - 1); else if (input === 'down') this.focus(this.index + 1);
-    else if ((input === 'left' || input === 'right') && l?.turn) { this.ctx.host.sound('move'); l.turn(input === 'left' ? -1 : 1); } else if (input === 'ok' && l) this.on.ok(l); else return false; return true;
+    else if (input === 'left' || input === 'right') { if (l?.turn) this.turn(input === 'left' ? -1 : 1); } else if (input === 'ok' && l) this.on.ok(l); else return false; return true;
   }
 }
 
@@ -80,48 +93,69 @@ export class Buttons {
   focus(on: boolean): void { this.live = on; if (!on) this.calm(); this.draw(); }
   private calm(): void { if (this.armed >= 0) { this.els[this.armed]!.textContent = this.items[this.armed]!.label; toggle(this.els[this.armed]!, 'armed', false); this.armed = -1; } }
   private draw(): void { this.els.forEach((e, i) => toggle(e, 'is-focus', this.live && i === this.index)); this.on?.(this.items[this.index]); }
-  press(): void {
-    const b = this.items[this.index]; if (!b) return; if (b.off) { this.ctx.host.sound('back'); return; }
-    if (b.sure && this.armed !== this.index) { this.calm(); this.armed = this.index; this.els[this.index]!.textContent = b.sure; toggle(this.els[this.index]!, 'armed', true); this.ctx.host.sound('move'); return; }
-    this.ctx.host.sound('select'); this.armed = -1; b.act();
+  /** true: it has been done, and not only asked */
+  press(): boolean {
+    const b = this.items[this.index]; if (!b) return false; if (b.off) { this.ctx.host.sound('back'); return false; }
+    if (b.sure && this.armed !== this.index) { this.calm(); this.armed = this.index; this.els[this.index]!.textContent = b.sure; toggle(this.els[this.index]!, 'armed', true); this.ctx.host.sound('move'); return false; }
+    this.ctx.host.sound('select'); this.armed = -1; b.act(); return true;
   }
   nav(input: NavInput): boolean {
     const n = this.items.length, dir = input === 'left' || input === 'up' ? -1 : input === 'right' || input === 'down' ? 1 : 0;
-    if (dir) { this.calm(); this.index = (this.index + dir + n) % n; this.ctx.host.sound('move'); this.draw(); } else if (input === 'ok') this.press(); else return false; return true;
+    if (dir) { if (n < 2) return true; this.calm(); this.index = (this.index + dir + n) % n; this.ctx.host.sound('move'); this.draw(); } else if (input === 'ok') this.press(); else return false; return true;
   }
 }
 
-/** a card with more to say than there is room for: how it is read without a mouse */
+/** more to say than there is room for: up and down read on */
 export const long = (body: HTMLElement): boolean => body.scrollHeight > body.clientHeight + 6;
 export function leaf(body: HTMLElement, dir: -1 | 1): boolean { if (!long(body)) return false; body.scrollBy({ top: dir * body.clientHeight * 0.7, behavior: 'smooth' }); return true; }
-export const READ: PromptDef = { nav: 'up', label: 'Read on', only: 'keys' };
 
-/** a list on the left, and beside it a card about the row that is chosen, with buttons */
+/** The card on the right: what there is to say, and the buttons under it. Left and right walk along the buttons, up and down read on, Back leads to the list */
+export class Card {
+  readonly el = h('div', 'pv-card'); readonly body = h('div', 'pv-body'); readonly buttons: Buttons;
+  /** Something has just been done here. Until the marker is moved, the next OK in the list goes to the button and does not press it: a second press would buy something */ private done = false;
+  constructor(private sh: Pick<Shell, 'ctx' | 'changed'>) { this.buttons = new Buttons(sh.ctx); this.el.append(this.body, this.buttons.el); }
+  get live(): boolean { return this.buttons.live; }
+  get long(): boolean { return long(this.body); }
+  /** a hand that has moved knows where it is */ calm(): void { this.done = false; }
+  fill(c?: Sheet): void { this.buttons.focus(false); clear(this.body); toggle(this.el, 'empty', !c); if (c) add(this.body, c.body); this.buttons.set(c?.buttons); this.body.scrollTop = 0; toggle(this.el, 'long', this.long); }
+  go(on: boolean): void { this.buttons.focus(on); this.sh.ctx.host.sound(on ? 'move' : 'back'); this.sh.changed(); }
+  /** OK in the list. A single button is pressed from there, unless there is more to read first or `step` wants to see it lit up before */
+  into(step = false): boolean {
+    const { count } = this.buttons; if (!count && !this.long) return false;
+    if (count === 1 && !step && !this.done && !this.long) this.done = this.buttons.press(); else this.go(true); return true;
+  }
+  nav(input: NavInput): boolean {
+    if (input === 'back') { this.go(false); return true; }
+    if ((input === 'up' || input === 'down') && leaf(this.body, input === 'up' ? -1 : 1)) return true;
+    if (input === 'ok') { this.done = this.buttons.press(); this.sh.changed(); return true; }
+    const did = this.buttons.nav(input); this.sh.changed(); return did;
+  }
+  /** what OK does in the list, as far as this card has a say */
+  says(step = false): string | false { const { count, dead } = this.buttons; return count > 1 || (count && (step || this.done)) ? 'What to do' : this.long ? 'Read on' : count === 1 && !dead && 'Do it'; }
+  prompts(): PromptDef[] { return foot({ up: this.long && 'Read on', left: this.buttons.count > 1 && 'Choose', ok: this.buttons.count > 0 && !this.buttons.dead && 'Do it', back: 'List' }); }
+}
+
+/** a list on the left, and beside it a card about the row that is chosen */
 export abstract class Split implements Page {
-  readonly el: HTMLElement; protected rows: Rows; protected card = h('div', 'pv-card'); protected body = h('div', 'pv-body'); protected buttons: Buttons;
+  readonly el: HTMLElement; protected rows: Rows; protected card: Card;
   constructor(protected sh: Shell, cls = '') {
-    this.buttons = new Buttons(sh.ctx); this.card.append(this.body, this.buttons.el);
-    this.rows = new Rows(sh.ctx, { focus: l => { this.buttons.focus(false); this.fill(l); sh.changed(); }, ok: l => this.into(l) }); this.el = h('div', 'pv-page pv-split ' + cls, this.rows.el, this.card);
+    this.card = new Card(sh); this.rows = new Rows(sh.ctx, { focus: l => { this.chosen(l); this.card.fill(l.card?.()); sh.changed(); }, ok: l => this.into(l) }); this.el = h('div', 'pv-page pv-split ' + cls, this.rows.el, this.card.el);
   }
   protected abstract lines(): Row[];
-  protected redraw(): void { const live = this.buttons.live, was = this.rows.line?.id; this.rows.set(this.lines()); /* never on the button of another row: a second press would buy something */ if (live && this.buttons.count > 1 && this.rows.line?.id === was) this.buttons.focus(true); this.sh.changed(); }
-  protected fill(l: Line): void { const c = l.card?.(); clear(this.body); toggle(this.card, 'empty', !c); if (c) add(this.body, c.body); this.buttons.set(c?.buttons); this.body.scrollTop = 0; toggle(this.card, 'long', long(this.body)); }
-  get deep(): boolean { return this.buttons.live; }
-  private into(l: Line): void { if (this.buttons.count === 1) this.buttons.press(); else if (this.buttons.count) { this.buttons.focus(true); this.sh.ctx.host.sound('move'); this.sh.changed(); } else if (l.ok) { this.sh.ctx.host.sound('select'); l.ok(); } }
-  enter(row?: string): void { this.buttons.focus(false); this.redraw(); this.rows.at(row); }
-  nav(input: NavInput): boolean {
-    if (this.buttons.live) { if (input === 'back') { this.sh.ctx.host.sound('back'); this.buttons.focus(false); this.sh.changed(); return true; } if (input === 'up' || input === 'down') { if (leaf(this.body, input === 'up' ? -1 : 1)) return true; this.buttons.focus(false); return this.rows.nav(input); } const done = this.buttons.nav(input); this.sh.changed(); return done; }
-    if ((input === 'left' || input === 'right') && !this.rows.line?.turn && leaf(this.body, input === 'left' ? -1 : 1)) return true; return this.rows.nav(input);
-  }
-  prompts(): PromptDef[] {
-    const l = this.rows.line; if (this.buttons.live) return [...(this.buttons.dead ? [] : [{ nav: 'ok', label: 'Do it', only: 'keys' } as const]), { nav: 'left', label: 'Choose' }, ...(long(this.body) ? [READ] : []), { nav: 'back', label: 'Back', only: 'keys' }];
-    return [...(this.buttons.count > 1 || (this.buttons.count ? !this.buttons.dead : l?.ok) ? [{ nav: 'ok', label: this.buttons.count > 1 ? 'What to do' : 'Do it', only: 'keys' } as const] : []), ...(l?.turn ? [{ nav: 'left', label: 'Change' } as const] : long(this.body) ? [{ ...READ, nav: 'left' } as const] : [])];
-  }
+  /** another row has the marker, just before its card is written */ protected chosen(_: Line): void {}
+  protected redraw(): void { this.rows.set(this.lines()); this.sh.changed(); }
+  get deep(): boolean { return this.card.live; }
+  protected into(l: Line): void { if (this.card.into()) return; if (l.ok) { this.sh.ctx.host.sound('select'); l.ok(); } else if (l.turn) this.rows.turn(1); }
+  enter(row?: string): void { this.card.calm(); this.redraw(); this.rows.at(row); }
+  nav(input: NavInput): boolean { if (this.deep) return this.card.nav(input); if (input !== 'ok') this.card.calm(); return this.rows.nav(input); }
+  prompts(): PromptDef[] { const l = this.rows.line; return this.deep ? this.card.prompts() : foot({ up: 'Move', left: !!l?.turn && 'Change', ok: this.card.says() || (!!l?.ok && 'Go') }); }
 }
 
 /** a name and a figure, in two columns; `then`: what it would become */
 export interface Fact { k: string; v: string; then?: string; better?: boolean; worse?: boolean }
 export const facts = (list: (Fact | null | false)[]): HTMLElement => h('dl', 'pv-facts', ...list.flatMap(f => (f ? [h('dt', f.then === f.v ? 'same' : '', f.k), h('dd', f.then === f.v ? 'same' : f.worse ? 'worse' : '', f.v, f.then !== undefined && f.then !== f.v ? h('span', f.better === false ? 'worse' : 'better', '  \u2192  ' + f.then) : null)] : [])));
+/** what the career has cost and brought so far, by purpose */
+export const accounts = (book: Privateer): HTMLElement => { const sums = (p: keyof typeof book.sums) => signed(book.sums[p] ?? 0); return facts([{ k: 'Prizes', v: sums('prizes') }, { k: 'Mr Frost\u2019s wages', v: sums('wages') }, { k: 'Cars, bought and sold', v: sums('cars') }, { k: 'Parts', v: sums('parts') }, { k: 'Mending', v: sums('mending') }, { k: 'Entries and examiners', v: sums('fees') }, { k: 'In the tin', v: pounds(book.money) }]); };
 export const title = (big: string, small?: string): HTMLElement => h('div', 'pv-title', h('b', '', big), small ? h('small', '', small) : null);
 export const say = (text: string, cls = ''): HTMLElement => h('p', cls, text);
 /** little boxes, so many of them full */

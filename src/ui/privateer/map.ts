@@ -13,30 +13,28 @@ import type { NavInput } from '../types.ts';
 import { css } from '../css.ts';
 import { h, clear, toggle } from '../dom.ts';
 import { emblem, icon } from '../glyphs.ts';
+import { WHEN } from './calendar.ts';
 import { Desk } from './desk.ts';
-import { Rows, listed, pounds, signed, type Page, type Line, type Row, type Shell } from './kit.ts';
+import { Rows, foot, listed, pounds, signed, type Page, type Line, type Row, type Shell } from './kit.ts';
 import { programme } from './programme.ts';
 
 const name = (id: Isle) => id === 'village' ? 'The village' : id === 'mainland' ? 'Stavewick' : PLACE_NAME[id];
 const short = { paper: 'Paper', garage: 'Garage', tuner: 'Tuning', bank: 'Bank', frost: 'Mr Frost', cups: 'Cups', club: 'Licences' };
 const BACK = { left: 'right', right: 'left', up: 'down', down: 'up' };
 interface Label { at: Point; y: number; spot: Spot; el: HTMLElement; far: boolean; x: number; top: number; half: number; show: boolean }
-const WHEN = ['This weekend', 'Next weekend', 'In two weeks', 'In three weeks'];
 
 export class MapPage implements Page, Visit {
   private rows: Rows; private desk: Desk; private later = 0;
   private signs = h('div', 'pv-signs'); private labels: Label[] = [];
   private note = h('div', 'pv-ticket'); private mood = h('p', 'pv-mood');
-  private walk = h('button', 'pv-explore');
   private fold = h('button', 'pv-fold', icon('left'));
   private more = h('button', 'pv-more', 'More', icon('down'));
-  private next = ''; private lens?: Lens; private came?: { from: Spot; key: Direction };
+  private next = ''; /** the last place the marker stood on: that is where a walk begins */ private last = 'club'; private lens?: Lens; private came?: { from: Spot; key: Direction };
   readonly el: HTMLElement;
   spots: Spot[] = []; focus?: Spot; near = false; won: Point[] = []; car?: string;
   constructor(private sh: Shell) {
     this.desk = new Desk(sh);
     this.rows = new Rows(sh.ctx, { focus: l => this.highlight(l), ok: l => l.ok?.() }, true);
-    this.walk.type = 'button'; this.walk.addEventListener('click', () => this.explore(!this.near));
     this.fold.type = 'button'; this.fold.setAttribute('aria-label', 'Back to the list');
     this.fold.addEventListener('click', () => this.explore(false));
     const box = this.rows.el, edge = () => { this.more.hidden = box.scrollTop + box.clientHeight >= box.scrollHeight - 3; };
@@ -45,7 +43,7 @@ export class MapPage implements Page, Visit {
     const lid = h('div', 'pv-lid', h('div', '', emblem(), h('b', '', 'The world map'), h('span', '', 'Village Motor Club')));
     const surface = h('div', 'pv-surface');
     surface.addEventListener('click', e => this.pick(e.clientX, e.clientY));
-    this.el = h('div', 'pv-page pv-map', lid, surface, this.signs, this.rows.el, this.more, this.note, this.walk, this.mood);
+    this.el = h('div', 'pv-page pv-map', lid, surface, this.signs, this.rows.el, this.more, this.note, this.mood);
   }
   /** One short line in the programme, the whole note when we go there. */
   private line(spot: Spot): Line {
@@ -82,6 +80,7 @@ export class MapPage implements Page, Visit {
       { id: 'week', cls: 'date', k: WHEN[later], v: 'Week ' + w.week, turn, ok: () => sh.go('calendar', later + '/') },
       ...meet.map(s => this.line(s)), { head: 'In the village' }, ...desk.home(),
       { id: 'shelf', k: 'Album and accounts', ok: () => sh.go('shelf') },
+      { id: 'explore', k: 'Explore the map', note: 'From door to door, by road and by ferry', ok: () => this.explore(true, this.spots.find(s => s.id === this.last)) },
       { id: 'opening', k: 'Play the opening', ok: () => sh.ctx.host.privateer.opening?.() },
       { head: 'Lately' }, ...book.diary.slice(-4).reverse().map((d, i) => ({ id: 'note' + i, k: d.text, cls: 'log', note: 'Week ' + d.week, v: d.sum ? signed(d.sum) : '', ok: () => sh.go('bank') })),
       { head: 'Regional cups' }, ...group('region'), { head: 'Circuits' }, ...group('circuit'), { head: 'Dealers' }, ...group('dealer'), desk.over,
@@ -124,7 +123,7 @@ export class MapPage implements Page, Visit {
   }
   project(lens: Lens) {
     this.lens = lens; toggle(this.el, 'painted', true);
-    const { compact, unit } = lens, left = (compact ? 404 : 564) * unit, high = (compact ? 151 : 222) * unit;
+    const { compact, unit } = lens, left = (compact ? 404 : 596) * unit, high = (compact ? 151 : 222) * unit;
     const gap = (compact ? 34 : 41) * unit, low = innerHeight - (compact ? 97 : 120) * unit;
     for (let i = 0; i < this.labels.length; i++) {
       const l = this.labels[i]; if (!l.show) continue;
@@ -135,10 +134,8 @@ export class MapPage implements Page, Visit {
       const two = l.far && l.spot.land === 'mainland', crest = !l.far && l.spot.kind === 'dealer';
       l.half = ((two ? 14 : el.textContent!.length) * (compact ? 5.5 : 6.4) + (compact ? 12 : 19) + (crest ? 14 : 0)) * unit;
       l.x = Math.max(left + l.half, Math.min(x, innerWidth - 10 * unit - l.half));
-      // Leave the lower right corner clear for the button, including the brass rim of the label.
-      const floor = l.x + l.half > innerWidth - unit * (compact ? 235 : 310) ? low - 37 * unit : low;
       // Try both ways. Passing a second sign may put us back over the first.
-      let up = Math.max(high, Math.min(top, floor)), down = up;
+      let up = Math.max(high, Math.min(top, low)), down = up;
       for (let j = 0; j < i; j++) {
         const t = this.labels[j];
         if (!t.show || !t.half || Math.abs(l.x - t.x) >= l.half + t.half) continue;
@@ -146,20 +143,19 @@ export class MapPage implements Page, Visit {
         if (Math.abs(up - t.top) < room - 0.1) { up = t.top - room; j = -1; }
         if (Math.abs(down - t.top) < room - 0.1) { down = t.top + room; j = -1; }
       }
-      l.top = up >= high && (down > floor || top - up <= down - top) ? up : Math.min(down, floor);
+      l.top = up >= high && (down > low || top - up <= down - top) ? up : Math.min(down, low);
       el.style.transform = `translate(${l.x.toFixed(1)}px,${l.top.toFixed(1)}px) translate(-50%,-50%)`;
     }
   }
   private highlight(l: Line) {
     const id = l.id === 'next' ? this.next : l.id === 'shelf' ? 'cups' : l.id.startsWith('note') ? 'bank' : l.id;
-    const spot = this.focus = this.spots.find(s => s.id === id), { near } = this;
+    const spot = this.focus = this.spots.find(s => s.id === id), { near } = this; if (spot) this.last = spot.id;
     for (const label of this.labels) {
       const { spot: s, el, far } = label;
       toggle(el, 'chosen', far ? s === spot && s.kind === 'region' : s === spot);
       toggle(el, 'visible', label.show = far ? !near : near ? s.land === spot?.land : !!s.flag || s === spot && s.kind !== 'region');
     }
     toggle(this.el, 'close', near);
-    this.walk.replaceChildren(icon(near ? 'left' : 'right'), h('span', '', near ? 'Whole map' : 'Explore'));
     if (near && spot) {
       const { flag, kind, land } = spot, button = h('button', 'pv-press is-focus', flag ? 'See the entry' : kind === 'dealer' ? 'To the dealers' : kind === 'region' || kind === 'circuit' ? 'See the cup' : 'Go in');
       button.type = 'button'; button.addEventListener('click', () => { this.sh.ctx.host.sound('select'); l.ok?.(); });
@@ -183,39 +179,32 @@ export class MapPage implements Page, Visit {
         if (from !== to) { this.came = { from, key: input }; this.sh.ctx.host.sound('move'); this.rows.at(to.id); }
         return true;
       }
-    } else if (input === 'right' && this.rows.line?.id !== 'week') { this.explore(true); return true; }
+    }
     if (input === 'ok') this.sh.ctx.host.sound('select');
     return this.rows.nav(input);
   }
-  prompts(): PromptDef[] {
-    return [{ nav: 'ok', label: 'Go', only: 'keys' }, ...(this.near ? [{ nav: 'up', label: 'Move' }, { nav: 'back', label: 'List', only: 'keys' }] as const : this.rows.line?.id === 'week' ? [{ nav: 'left', label: 'Weekend', only: 'keys' }] as const : [{ nav: 'right', label: 'Explore', only: 'keys' }] as const)];
-  }
+  prompts(): PromptDef[] { return this.near ? foot({ up: 'Move', left: 'Move', ok: 'Go', back: 'List' }) : foot({ up: 'Move', left: !!this.rows.line?.turn && 'Change', ok: 'Go' }); }
+  get deep(): boolean { return this.near; }
 }
 
 export const MAP_CSS = css`
 .foc-priv.foc-screen[data-tab=map] > .foc-shade {
   background: linear-gradient(180deg,rgba(13,13,12,.96),rgba(10,11,11,.73) 14%,transparent 24%,transparent 88%,rgba(8,9,9,.65)),
-    linear-gradient(90deg,rgba(8,11,12,.97),rgba(10,13,14,.92) 480u,rgba(11,13,13,.76) 540u,transparent 660u);
+    linear-gradient(90deg,rgba(8,11,12,.97),rgba(10,13,14,.92) 512u,rgba(11,13,13,.76) 572u,transparent 692u);
 }
-.pv-map { --sheet: 448u; } .pv-surface { position:absolute; inset: 0 0 0 var(--sheet); }
-.pv-map .pv-rows { width: var(--sheet); bottom: 98u; padding-bottom: 47u; }
-.pv-map .pv-row { padding: 11u 14u; min-height: 65u; }
-.pv-map .pv-row .k { font: 600 31u/1.04 'FOC Cond',sans-serif; }
-.pv-map .pv-row small { color: rgba(255,252,234,.78); }
-.pv-map .pv-row .v { font-size: 23u; padding-left: 7u; }
+.pv-surface { position:absolute; inset: 0 0 0 var(--list); }
+.pv-map .pv-rows { bottom: 98u; padding-bottom: 47u; }
 .pv-map .pv-row.big { border: 0; background: #f3ead1; color: #211f19; padding: 17u 23u; margin-bottom: 12u; box-shadow: inset 0 -3u 0 #baa786; }
 .pv-map .pv-row.big .k { font-size: 41u; color: inherit; } .pv-map .pv-row.big small { color: #5c513e; font-size: 23u; line-height: 1.17; }
 .pv-map .pv-row.big.is-focus { background: var(--sig); } .pv-map .pv-row.big.is-focus small { color: #3b2c0d; }
-.pv-map .pv-row.date { padding: 5u 4u 6u 14u; } .pv-map .date .k { text-transform: uppercase; letter-spacing: .09em; font-size: 24u; color: var(--gold); }
-.pv-map .pv-row .chev { opacity: .93; } .pv-map .pv-head { padding-left: 14u; padding-top: 28u; color: var(--gold); }
 .pv-map .race .v { align-self: flex-start; }
 .pv-map .pv-class { font-size: 18u; color: white; text-shadow: 0 1u 3u #000; font-weight: 600; padding: 4u 9u; }
 .pv-map .pv-row.log .k { font: 400 23u/1.2 'FOC Text',sans-serif; }
-.pv-mood { position: absolute; bottom: 0; left: 14u; width: calc(var(--sheet) - 14u); font: italic 22u/1.22 Georgia,serif; color: #eadab1; }
+.pv-mood { position: absolute; bottom: 0; left: 14u; width: calc(var(--list) - 14u); font: italic 22u/1.22 Georgia,serif; color: #eadab1; }
 .pv-more { position: absolute; left: 12u; bottom: 74u; color: var(--gold); display: flex; align-items: center; gap: 8u; text-transform: uppercase; font: 600 20u/1 'FOC Cond',sans-serif; letter-spacing: .14em; }
 .pv-more .foc-ico { width: 18u; height: 18u; } .pv-more[hidden], .pv-map.close .pv-more { display: none; }
 .pv-more::before { content: ''; position: absolute; inset: -8u -16u; }
-.pv-lid { position: absolute; pointer-events: none; inset: 32u 0 36u calc(var(--sheet) + 68u); display: grid; place-items: center; background: radial-gradient(ellipse at 37% 37%, #ce8a4936, #130c09bb), repeating-linear-gradient(3deg,#513822,#52311d 4u,#603d26 7u,#52321d 9u); border: 14u solid #62371f; box-shadow: inset 0 0 0 3u #dbb574,inset 0 0 45u #080403e0,0 15u 36u #0007; transition: opacity .46s var(--ease); }
+.pv-lid { position: absolute; pointer-events: none; inset: 32u 0 36u calc(var(--list) + 68u); display: grid; place-items: center; background: radial-gradient(ellipse at 37% 37%, #ce8a4936, #130c09bb), repeating-linear-gradient(3deg,#513822,#52311d 4u,#603d26 7u,#52321d 9u); border: 14u solid #62371f; box-shadow: inset 0 0 0 3u #dbb574,inset 0 0 45u #080403e0,0 15u 36u #0007; transition: opacity .46s var(--ease); }
 .pv-lid > div { display: flex; flex-direction: column; text-transform: uppercase; align-items: center; gap: 13u; letter-spacing: .16em; color: #f6dda3; font: 600 24u/1 'FOC Cond',sans-serif; text-shadow: 0 3u 2u #211308; }
 .pv-lid b { font-size: 57u; } .pv-lid .foc-emblem { width: 61u; height: 61u; }
 .pv-map.painted .pv-lid { opacity: 0; }
@@ -229,11 +218,7 @@ export const MAP_CSS = css`
 .pv-tag.door { background: #222928; color: var(--paper); border-color: #fffa; }
 .pv-tag.chosen, .pv-tag:hover { color: #1c1509; background: var(--sig); border-color: #412707; outline: 3u solid #fff6d9; z-index: 1; }
 .pv-tag.chosen::after { content: ''; position: absolute; left: 50%; bottom: 100%; border: 10u solid transparent; border-bottom-color: #fff6d9; margin-left: -10u; }
-.foc:has(.foc-priv.is-in[data-tab=map]) .foc-toast { right: calc(var(--pad-x) + 248u); }
-.pv-explore { position: absolute; right: 0; bottom: -62u; display: flex; align-items: center; gap: 10u; padding: 12u 24u; border: 2u solid #e0b470; background: #15150ded; font: 600 26u/1 'FOC Cond',sans-serif; text-transform: uppercase; letter-spacing: .08em; }
-.pv-explore .foc-ico { width: 24u; height: 24u; color: var(--sig); }
-.pv-explore:hover { color: var(--sig); }
-.pv-ticket { display: none; } .pv-map.close .pv-ticket { display: block; max-height: calc(100% - 99u); overflow-y: auto; touch-action: pan-y; position: absolute; top: 0; left: 0; padding: 26u; width: var(--sheet); color: #252018; background: linear-gradient(105deg,#f3ecd7,#ded3b7); box-shadow: 3u 9u 21u #0007; border-top: 7u solid var(--sig); }
+.pv-ticket { display: none; } .pv-map.close .pv-ticket { display: block; max-height: calc(100% - 99u); overflow-y: auto; touch-action: pan-y; position: absolute; top: 0; left: 0; padding: 26u; width: var(--list); color: #252018; background: linear-gradient(105deg,#f3ecd7,#ded3b7); box-shadow: 3u 9u 21u #0007; border-top: 7u solid var(--sig); }
 .pv-place { display: flex; align-items: center; gap: 13u; }
 .pv-fold { width: 49u; height: 49u; flex: none; display: grid; place-items: center; background: #33271a; color: #fff2cf; position: relative; }
 .pv-fold::before { content: ''; position: absolute; inset: -12u; }
@@ -244,12 +229,9 @@ export const MAP_CSS = css`
 .pv-ticket em { display: block; margin-top: 12u; font: italic 24u/1.3 Georgia,serif; } .pv-ticket .pv-press { margin-top: 22u; }
 .pv-map.close .pv-rows { visibility: hidden; } .pv-map.close .pv-mood { bottom: 22u; }
 .foc.compact .foc-priv[data-tab=map] > .foc-shade { background: linear-gradient(180deg, #090909ef, #0d0d0bc9 18%, transparent 31%, transparent 84%, #0008),linear-gradient(90deg, #090909ee 360u,transparent 448u); }
-.foc.compact .pv-explore { bottom: -52u; font-size: 22u; padding: 8u 14u; } .foc.compact .pv-map { --sheet: 324u; } .foc.compact .pv-map .pv-rows { width: var(--sheet); bottom: 23u; }
+.foc.compact .pv-map .pv-rows { bottom: 23u; }
 .foc.compact .pv-more { bottom: 0; font-size: 18u; } .foc.compact .pv-tag small { font-size: 15u; }
 .foc.compact .pv-signs { top: calc(-1 * var(--pad-y) - 106u); } .foc.compact .pv-mood { display: none; }
-.foc.compact .pv-map .pv-row { padding: 8u 10u; min-height: 48u; }
-.foc.compact .pv-map .pv-row .k { font-size: 25u; } .foc.compact .pv-map .pv-row .k small { font-size: 19u; }
-.foc.compact .pv-map .pv-row.date .k { font-size: 20u; } .foc.compact .pv-map .pv-row .v { font-size: 20u; }
 .foc.compact .pv-map .pv-row.big .k { font-size: 31u; } .foc.compact .pv-tag { font-size: 19u; padding: 4u 7u; }
 .foc.compact .pv-map.close .pv-ticket { max-height: 100%; padding: 15u; } .foc.compact .pv-ticket b { font-size: 35u; margin: 8u 0; } .foc.compact .pv-ticket small { font-size: 19u; } .foc.compact .pv-ticket .pv-press { margin-top: 13u; } .foc.compact .pv-ticket em, .foc.compact .pv-ticket p { font-size: 21u; }
 `;

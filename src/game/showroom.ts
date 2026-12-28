@@ -142,9 +142,10 @@ export class Showroom {
     car.pos[1] = lift; for (let i = 0; i < 4; i++) car.wheels[i]!.travel = -lift;
     // The phone has a taller row of models relative to its picture (the compact layout in ui/index.ts).
     const compact = Math.min(globalThis.innerWidth / 1920, globalThis.innerHeight / 1080) < 0.62;
-    const tall = Math.max(0, top - 1.6), range = (hook ? 10.4 : Math.max(7.65, (size[2] + 0.5) / 0.54, top * 4.15)) * Math.max(1, 1.7 / aspect) * (compact ? 1.09 : 1);
+    const tall = Math.max(0, top - 1.6), range = (hook ? 10.8 : Math.max(7.65, (size[2] + 0.5) / 0.54, top * 4.15)) * Math.max(1, 1.7 / aspect) * (compact ? 1.23 : 1.07);
     const far = Math.min(INSIDE[1], range), extra = range / far;
-    const turn = Math.PI - (compact ? 0.057 : 0.039) * extra, height = 1.25 + Math.min(0.6, tall * 0.55) + 0.04 * (far - 9), tilt = compact ? 0.082 : 0.07;
+    // The middle of the window is between the list and the ticket.
+    const turn = Math.PI + (compact ? -0.023 : 0.017) * extra, height = 1.25 + Math.min(0.6, tall * 0.55) + 0.04 * (far - 9), tilt = compact ? 0.082 : 0.07;
     const sh = Math.sin(turn), ch = Math.cos(turn), sp = Math.sin(tilt), cp = Math.cos(tilt);
     c.pos[0] = 0; c.pos[1] = height; c.pos[2] = -far; c.fov = extra > 1 ? 2 * Math.atan(Math.tan(FOV / 2) * extra) : FOV;
     c.right[0] = ch; c.right[1] = 0; c.right[2] = -sh; c.up[0] = -sh * sp; c.up[1] = cp; c.up[2] = -ch * sp;

@@ -37,7 +37,7 @@ test('a finger can leave a cup, reach the tests and get back to the garage from 
 
 test('the d-pad can read a long calendar card even when the event is closed', () => {
   const { calendar, visits, el } = visit();
-  calendar.enter(); calendar.nav('right');
+  calendar.enter('week'); calendar.nav('right'); calendar.nav('down');
   const body = el.querySelector('.pv-body')!;
   Object.assign(body, { clientHeight: 106, scrollHeight: 355, scrollBy({ top }: { top: number }) { body.scrollTop += top; } });
   const title = el.querySelector('.pv-title')!.textContent;
@@ -45,7 +45,7 @@ test('the d-pad can read a long calendar card even when the event is closed', ()
   calendar.nav('ok'); calendar.nav('down');
   expect(el.querySelector('.pv-title')!.textContent).toBe(title); expect(body.scrollTop).toBeGreaterThan(0);
   calendar.nav('ok'); expect(visits).toHaveLength(0);
-  calendar.nav('back'); calendar.nav('left'); calendar.enter('sprint');
+  calendar.nav('back'); calendar.enter('sprint');
   calendar.nav('ok'); expect(visits).toHaveLength(0);
   calendar.nav('ok'); expect(visits).toEqual(['line']);
 });
@@ -96,7 +96,7 @@ test('the fourth advert stays in sight when only one follows it', () => {
     Object.assign(box, { clientHeight: 240, scrollHeight: 533 });
     ads.offsetTop = 80;
     items.forEach((ad, i) => Object.assign(ad, { offsetTop: Math.floor(i / 2) * 130, offsetHeight: 122 }));
-    paper.nav('down'); paper.nav('right');
+    for (let i = 0; i < 5 && !items[3]!.classList.contains('is-focus'); i++) paper.nav('down');
     expect(items[3]!.classList.contains('is-focus')).toBe(true);
     expect(box.scrollTop).toBeGreaterThanOrEqual(80 + 130 + 122 - 240);
     expect(box.scrollTop).toBeLessThanOrEqual(80 + 130);

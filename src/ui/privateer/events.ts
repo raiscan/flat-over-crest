@@ -5,12 +5,10 @@ import { mile, newFit, type Motor } from '../../shared/privateer/motor.ts';
 import { purist } from '../../shared/privateer/tech.ts';
 import type { Kind } from '../../game/privateer.ts';
 import type { StageSpec } from '../../contracts.ts';
-import type { PromptDef } from '../core.ts';
-import { add, clear, h, type Child } from '../dom.ts';
+import { add, clear, h, toggle, type Child } from '../dom.ts';
 import { distance, placeWord, speedValue, stageTime } from '../format.ts';
 import { icon } from '../glyphs.ts';
-import type { NavInput } from '../types.ts';
-import { Split, finished, many, pounds, roadLine, say, signed, star, tick, title, type Page, type Press, type Row, type Shell } from './kit.ts';
+import { Split, accounts, finished, many, pounds, roadLine, say, signed, star, tick, title, type Line, type Press, type Row, type Shell } from './kit.ts';
 import { programme } from './programme.ts';
 
 export const WHY = { graphics: 'Reload before driving', busy: 'One thing at a time', closed: 'Not open yet', licence: 'Needs all four tests', date: 'Not this weekend', car: 'Needs a car', only: 'Not this kind of car', scrutineer: 'Not with this car', money: 'Not enough money' } as const;
@@ -71,10 +69,12 @@ export abstract class Offers extends Split {
 
 /** licences, and the ice-cream round: what is there in every week */
 export class EventsPage extends Offers {
+  private week = 0;
+  /** once a week it opens at what comes next, after that where one has left it */
   enter(row?: string): void {
-    const { book } = this.sh, cls = CLASSES[book.open - 1];
+    const { book } = this.sh, cls = CLASSES[book.open - 1], fresh = this.week !== book.week; this.week = book.week;
     const next = levelFor(cls).tests.find(t => !book.has(t.id));
-    super.enter(row ?? (book.event ? 'on' : book.motor && book.money >= cls.test ? next?.id : 'round'));
+    super.enter(row ?? (!fresh ? undefined : book.event ? 'on' : book.motor && book.money >= cls.test ? next?.id : 'round'));
   }
   protected lines(): Row[] {
     const { book, ctx } = this.sh, units = ctx.settings().units, open = book.open;
@@ -93,14 +93,22 @@ export class EventsPage extends Offers {
   }
 }
 
-/** money and weeks, the newest at the top */
-export class BankPage implements Page {
-  readonly el: HTMLElement; private sheet = h('div', 'pv-bank');
-  constructor(private sh: Shell) { this.el = h('div', 'pv-page pv-bankpage', this.sheet); }
-  enter(): void {
-    const { book } = this.sh, all = [...book.diary].reverse(); clear(this.sheet); add(this.sheet, [h('div', 'mast', h('b', '', 'Crest & District Penny Bank'), h('small', '', `Week ${book.week}. Balance ${pounds(book.money)}.`)),
-      ...all.map((e, i) => h('div', 'line' + (all[i - 1]?.week === e.week ? '' : ' first'), h('span', 'w', all[i - 1]?.week === e.week ? '' : `Week ${e.week}`), h('span', 't', e.text), h('span', 'n' + (e.sum > 0 ? ' in' : ''), e.sum ? signed(e.sum) : ''), h('span', 'n', pounds(e.left)))), h('div', 'end', 'The Penny Bank wishes you a safe journey.')]); this.sheet.scrollTop = 0;
+/** The bank statement, the newest at the top. The list has its weeks, and all of them together; there is nothing to press here */
+export class BankPage extends Split {
+  private sheet = h('div', 'pv-bank'); private parts = new Map<string, HTMLElement>();
+  constructor(sh: Shell) { super(sh, 'pv-bankpage'); this.el.append(this.sheet); }
+  protected lines(): Row[] {
+    const { book } = this.sh, weeks = [...new Set(book.diary.map(e => e.week))].reverse();
+    clear(this.sheet); this.parts.clear(); add(this.sheet, [h('div', 'mast', h('b', '', 'Crest & District Penny Bank'), h('small', '', `Week ${book.week}. Balance ${pounds(book.money)}.`))]);
+    const rows = weeks.map((week): Row => {
+      const all = book.diary.filter(e => e.week === week).reverse(), sum = all.reduce((n, e) => n + e.sum, 0), part = h('div', 'part', ...all.map((e, i) => h('div', 'line', h('span', 'w', i ? '' : `Week ${week}`), h('span', 't', e.text), h('span', 'n' + (e.sum > 0 ? ' in' : ''), e.sum ? signed(e.sum) : ''), h('span', 'n', pounds(e.left)))));
+      this.parts.set('week' + week, part); this.sheet.appendChild(part); return { id: 'week' + week, k: `Week ${week}`, v: sum ? signed(sum) : '' };
+    });
+    const all = h('div', 'part all', h('div', 'line', h('span', 'w', 'So far'), h('span', 't', `What ${many(book.week, 'week')} ${book.week === 1 ? 'has' : 'have'} cost`)), accounts(book)); this.parts.set('all', all); add(this.sheet, [all, h('div', 'end', 'The Penny Bank wishes you a safe journey.')]);
+    return [{ head: 'Statement', right: pounds(book.money) }, ...rows, { head: 'And' }, { id: 'all', k: 'All of it together' }];
   }
-  nav(input: NavInput): boolean { if (input !== 'up' && input !== 'down') return input !== 'back' && input !== 'start' && input !== 'tabL' && input !== 'tabR'; this.sheet.scrollBy({ top: (input === 'up' ? -1 : 1) * this.sheet.clientHeight * 0.4, behavior: 'smooth' }); return true; }
-  prompts(): PromptDef[] { return [{ nav: 'up', label: 'Move' }]; }
+  protected chosen(l: Line): void {
+    for (const [id, el] of this.parts) toggle(el, 'on', id === l.id); const el = this.parts.get(l.id), box = this.sheet; if (!el) return;
+    box.scrollTop = this.rows.index ? Math.max(0, Math.min(el.offsetTop - 20, Math.max(box.scrollTop, el.offsetTop + el.offsetHeight + 20 - box.clientHeight))) : 0;
+  }
 }

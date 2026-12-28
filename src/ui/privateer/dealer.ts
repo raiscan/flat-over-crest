@@ -1,4 +1,4 @@
-/** The dealers. Browse with two axes. The book opens on the same car, with its condition, paint chart and bill. */
+/** The dealers. The list has the makers, and the strip below the cars of the one that is chosen. OK opens the list of that car: its condition, its paint, the test drive, the part exchange and the bill. */
 import { CAR_SPEC } from '../../contracts.ts';
 import { LANE } from '../../game/privateer.ts';
 import { ROOM, lineOf, type PrivateCar } from '../../shared/privateer/cars.ts';
@@ -15,7 +15,7 @@ import { css } from '../css.ts';
 import { carPhoto } from '../cups.ts';
 import { add, clear, h, s, toggle, type Child } from '../dom.ts';
 import type { NavInput } from '../types.ts';
-import { capital, leaf, listed, long, pounds, type Page, type Shell } from './kit.ts';
+import { Rows, capital, foot, leaf, listed, long, pounds, type Line, type Page, type Row, type Shell } from './kit.ts';
 
 const button = (cls: string, act: () => void, ...kids: Child[]) => {
   const b = h('button', cls, ...kids); b.type = 'button'; b.addEventListener('click', act); return b;
@@ -26,35 +26,33 @@ const speak = (m: Maker, n: number) => h('div', 'dl-said', `“${m.says[n]}”`,
 const key = () => s('svg', { viewBox: '0 0 120 72', 'aria-hidden': 'true', class: 'dl-key' },
   s('path', { fill: 'currentColor', 'fill-rule': 'evenodd', d: 'M33 9a27 27 0 1 0 25 37h14v10h10V46h6v6h9V42h10l10-9-8-7H58A27 27 0 0 0 33 9ZM15 36a8 8 0 1 1 16 0a8 8 0 1 1-16 0M61 31H106V35H61Z' }));
 
-type Sheet = 'ticket' | 'book' | 'paint' | 'compare' | 'trial' | 'bill' | 'keys';
+type Sheet = 'ticket' | 'book' | 'paint' | 'compare' | 'trial' | 'swap' | 'bill' | 'keys';
 
 export class DealerPage implements Page {
   readonly el: HTMLElement;
-  private bar: Crossbar; private counter = h('div', 'dl-counter'); private card = h('div', 'dl-ticket');
-  private body = h('div', 'dl-copy'); private choices = h('div', 'dl-choices'); private glass = h('div', 'dl-glass');
-  private opening?: string; private makers: string[] = []; private index = h('span', '');
-  private count = h('div', 'dl-count', button('', () => this.nav('up'), '↑'), this.index, button('', () => this.nav('down'), '↓'));
-  private more = button('dl-more', () => this.read(this.atEnd ? -1 : 1));
+  private bar: Crossbar; /** the list of one car */ private menu: Rows; private card = h('div', 'dl-ticket');
+  private body = h('div', 'dl-copy'); private glass = h('div', 'dl-glass');
+  private opening?: string; private more = button('dl-more', () => this.read(this.atEnd ? -1 : 1));
   /** The loan car comes back to its own ticket, still in the colour we tried. */ out = false;
   private photos = new Map<PrivateCar, HTMLElement>(); private stock = new Map<PrivateCar, Offer>();
   private used = false; private sheet: Sheet = 'ticket'; private colours = new Map<PrivateCar, number>();
-  private exchange = -1; private sure = false; private offer!: Offer;
+  private exchange = -1; private sure = false; private offer!: Offer; /** up and down turn the pages of the sheet */ private reads = false;
   constructor(private sh: Shell) {
     this.bar = new Crossbar(sh.ctx, { focus: (s, tile) => {
       if (tile && (!this.opening || this.opening === s.id)) this.see(this.stock.get(tile.id as PrivateCar)!);
     }, ok: () => this.accept() });
-    this.el = h('div', 'pv-page pv-dealerpage', this.bar.el, this.counter, this.count, this.glass, this.card, this.choices);
+    this.menu = new Rows(sh.ctx, { focus: l => this.open(l.id as Sheet), ok: () => this.accept() }); this.menu.el.classList.add('dl-menu');
+    this.el = h('div', 'pv-page pv-dealerpage', this.bar.el, this.menu.el, this.glass, this.card);
     this.body.addEventListener('scroll', () => this.edge());
     if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => this.edge()).observe(this.body);
-    for (const used of [false, true]) this.counter.appendChild(button('', () => this.switch(used), used ? 'Second-hand' : 'New'));
   }
-  /** The shoulder buttons belong to the two counters throughout a visit. */
-  get deep(): boolean { return true; }
+  get deep(): boolean { return this.reads; }
   private get m(): Motor { return this.offer.motor; }
   private get maker(): Maker { return makerOf(this.m.id)!; }
   private get old(): Motor | undefined { return this.sh.book.motors[this.exchange]; }
   private get paintable(): boolean { return !this.used && CAR_SPEC[this.m.id].paint === 'colours'; }
   private get gone(): boolean { return this.sh.book.gone(this.offer); }
+  /** what stands between us and this car */ private get barred(): boolean { return this.due > this.sh.book.money || (!this.old && this.sh.book.motors.length >= ROOM); }
   private get due(): number { return this.offer.price - (this.old ? dealer(this.old) : 0); }
   private get shade(): number { return this.colours.get(this.m.id) ?? shownIn(this.m.id); }
   private photo(id: PrivateCar): HTMLElement {
@@ -77,18 +75,18 @@ export class DealerPage implements Page {
       }) };
     }).filter(s => s.tiles.length);
   }
+  /** `row`: a maker */
   enter(row?: string): void {
-    this.out = false; this.sheet = 'ticket'; this.sure = false; this.exchange = -1;
-    const shelves = this.shelves(); this.makers = shelves.map(s => s.id); this.opening = shelves.find(s => s.id === row)?.id;
-    this.bar.set(shelves); if (this.opening && this.opening !== this.bar.shelf?.id) this.bar.go(this.opening);
+    this.out = this.reads = false; this.sheet = 'ticket'; this.sure = false; this.exchange = -1;
+    const first = !this.bar.shelf, shelves = this.shelves(); this.opening = shelves.find(s => s.id === row)?.id ?? (first ? shelves[0]?.id : undefined);
+    const turn = () => this.switch(!this.used), counter: Line = { id: 'counter', k: 'Cars', cls: 'date', v: this.used ? 'Second-hand' : 'New', turn, ok: turn };
+    this.bar.set(shelves, [counter, { head: 'Makers', right: String(shelves.length) }]); if (this.opening) this.bar.go(this.opening);
     this.opening = undefined;
   }
-  private switch(used: boolean): void {
-    if (used === this.used || this.sheet === 'keys') return;
-    this.used = used; this.sh.ctx.host.sound('move'); this.enter();
-  }
+  /** the other counter, and the marker stays where it is */
+  private switch(used: boolean): void { this.used = used; this.enter(); }
   private see(o: Offer): void {
-    this.offer = o; this.sheet = 'ticket'; this.exchange = -1; this.sure = false;
+    this.offer = o; this.sheet = 'ticket'; this.exchange = -1; this.sure = this.reads = false;
     const m = this.m, maker = this.maker;
     this.el.style.setProperty('--dl-ink', maker.ink); this.el.style.setProperty('--dl-light', maker.light);
     this.glass.replaceChildren(crest(maker), h('b', '', nameOf(m.id)), h('span', '', 'Coming round to the front'));
@@ -106,37 +104,27 @@ export class DealerPage implements Page {
       if (!ok) this.glass.lastChild!.textContent = 'The car is still at the works';
     }, neighbours);
   }
-  private open(sheet: Sheet): void {
-    this.sheet = sheet; this.sure = false;
-    if (sheet !== 'bill') this.exchange = -1;
-    this.render();
-  }
-  private choose(sheet: Sheet): void { if (this.sheet !== sheet) { this.sh.ctx.host.sound('move'); this.open(sheet); } }
-  private get pages(): [Sheet, string][] {
-    const pages: [Sheet, string][] = [['book', 'The particulars']];
-    if (this.paintable) pages.push(['paint', 'Paint']);
-    if (this.sh.book.motor) pages.push(['compare', 'Compare']);
+  private open(sheet: Sheet): void { this.sheet = sheet; this.sure = this.reads = false; this.render(); }
+  /** What there is to know and to do about this car. Nothing here is bought by turning a value, and the bill asks once more */
+  private lines(): Row[] {
+    const { book } = this.sh, { m, old } = this;
+    if (this.sheet === 'keys') return [{ head: `${this.maker.name} ${CAR_SPEC[m.id].name}`, right: 'Yours' }, { id: 'keys', k: 'Take it home' }];
+    const rows: Row[] = [{ head: `${this.maker.name} ${CAR_SPEC[m.id].name}`, right: this.gone ? 'Sold' : kind(this.offer) }, { id: 'book', k: 'The particulars' }];
+    if (this.paintable) rows.push({ id: 'paint', k: 'Paint', v: capital(COLOURS[this.shade]![1]), turn: d => this.mix(this.shade + d) });
+    if (book.motor) rows.push({ id: 'compare', k: 'Compare with yours' });
     if (!this.gone) {
-      if (!this.sh.book.noPicture) pages.push(['trial', 'Test drive']);
-      pages.push(['bill', 'Buy']);
+      if (!book.noPicture) rows.push({ id: 'trial', k: 'Test drive' });
+      if (book.motor) rows.push({ id: 'swap', k: 'Part exchange', v: old ? CAR_SPEC[old.id].name : 'None', turn: d => this.trade(d) });
+      rows.push({ id: 'bill', k: 'Buy', v: this.due < 0 ? `+${pounds(-this.due)}` : pounds(this.due) });
     }
-    return pages;
+    return rows;
   }
   private render(): void {
     const { sheet, offer: o, m } = this, browsing = sheet === 'ticket', keys = sheet === 'keys';
-    this.el.dataset.sheet = sheet; this.bar.el.inert = !browsing;
-    Array.from(this.counter.children).forEach((b, i) => { toggle(b as HTMLElement, 'on', !!i === this.used); b.setAttribute('aria-pressed', String(!!i === this.used)); });
-    this.counter.inert = keys; this.count.inert = !browsing;
-    this.index.textContent = `${this.makers.indexOf(this.maker.name) + 1} of ${this.makers.length} makers`;
-    clear(this.card); clear(this.choices); clear(this.body);
+    this.el.dataset.sheet = sheet; clear(this.card); clear(this.body);
     const sign = h('div', 'dl-head', h('span', '', `${this.maker.name}   /   ${this.maker.since}`), h('b', '', keys ? 'Yours' : kind(o)));
     this.card.append(sign, h('div', 'dl-model', h('b', '', CAR_SPEC[m.id].name), h('strong', '', this.gone && !keys ? 'Sold' : pounds(o.price))), this.body);
-    if (keys) this.handover();
-    else if (browsing) this.front();
-    else {
-      for (const [id, label] of this.pages) this.choices.appendChild(button(sheet === id ? 'on' : '', () => this.choose(id), label));
-      if (sheet === 'book') this.book(); else if (sheet === 'compare') this.compare(); else if (sheet === 'paint') this.paint(); else if (sheet === 'trial') this.trial(); else this.bill();
-    }
+    if (keys) this.handover(); else if (browsing) this.front(); else if (sheet === 'book') this.book(); else if (sheet === 'compare') this.compare(); else if (sheet === 'paint') this.paint(); else if (sheet === 'trial') this.trial(); else this.bill();
     if (sheet === 'book' || sheet === 'compare') this.card.appendChild(this.more);
     this.body.scrollTop = 0; this.edge(); this.sh.changed();
   }
@@ -222,14 +210,13 @@ export class DealerPage implements Page {
   private paint(): void {
     const chips = h('div', 'dl-chips');
     COLOURS.forEach(([hex, word], i) => {
-      const b = button(i === this.shade ? 'on' : '', () => this.mix(i)); b.style.backgroundColor = hex; b.setAttribute('aria-label', word); chips.appendChild(b);
+      const b = button(i === this.shade ? 'on' : '', () => { this.sh.ctx.host.sound('move'); this.mix(i); }); b.style.backgroundColor = hex; b.setAttribute('aria-label', word); chips.appendChild(b);
     });
     add(this.body, [h('h4', '', capital(colourOf(this.m.paint))), chips, h('p', '', 'Any of these, for the same money.')]);
-    this.action('Keep this colour', () => this.accept());
   }
   private mix(i: number): void {
     const { id } = this.m; this.colours.set(id, (i + COLOURS.length) % COLOURS.length);
-    this.offer.motor.paint = this.ticket(id).motor.paint; this.sh.ctx.host.sound('move'); this.display(); this.render();
+    this.offer.motor.paint = this.ticket(id).motor.paint; this.display(); this.menu.set(this.lines());
   }
   private trial(): void {
     const { book } = this.sh, short = book.money < EXCESS;
@@ -243,104 +230,82 @@ export class DealerPage implements Page {
     const { book } = this.sh, { old, due } = this, left = book.money - due;
     const full = !old && book.motors.length >= ROOM, short = left < 0, bad = troubles(this.m);
     const condition = bad.length ? listed(bad.map(f => called(this.m, f))) : 'No faults';
-    const arrow = (d: number) => button('', () => this.trade(d), d < 0 ? '‹' : '›');
-    if (book.motor) this.body.appendChild(h('div', 'dl-change', arrow(-1), h('b', '', old ? `${this.exchange + 1}. ${CAR_SPEC[old.id].name} with parts` : 'No part exchange'), arrow(1)));
+    if (book.motor) this.body.appendChild(h('div', 'dl-change', old ? `${this.exchange + 1}. ${CAR_SPEC[old.id].name} with parts` : 'No part exchange'));
     add(this.body, [old ? figure(`${old.year} · ${colourOf(old.paint)} · ${mileage(old, this.sh.ctx.settings().units)}`, `−${pounds(dealer(old))}`) : null,
       figure(due < 0 ? 'We pay you' : 'To pay', pounds(Math.abs(due)), 'total'), figure(short ? 'Short by' : 'Left in the tin', pounds(Math.abs(left)), short ? 'fault' : ''),
       h('p', 'dl-state', h('span', bad.length > 1 ? 'dl-long' : '', capital(colourOf(this.m.paint)), ' · '), condition, h('span', 'dl-long', ' · Collection today')),
       old ? h('p', 'dl-small dl-long', 'All parts fitted to the old car go with it.') : null,
     ]);
-    this.action(full ? 'Choose a car to exchange' : short ? `${pounds(-left)} short` : this.sure ? (old ? 'Hand over the keys?' : `Pay ${pounds(due)}?`) : 'Buy this car', () => this.accept(), full || short);
+    // On the row above only the old car is chosen. The button belongs to the row that buys.
+    if (this.sheet === 'bill') this.action(full ? 'Choose a car to exchange' : short ? `${pounds(-left)} short` : this.sure ? (old ? 'Hand over the keys?' : `Pay ${pounds(due)}?`) : 'Buy this car', () => this.accept(), full || short);
   }
-  private trade(d: number): void {
-    const n = this.sh.book.motors.length + 1; this.exchange = (this.exchange + 1 + d + n) % n - 1; this.sure = false; this.sh.ctx.host.sound('move'); this.render();
-  }
+  private trade(d: number): void { const n = this.sh.book.motors.length + 1; this.exchange = (this.exchange + 1 + d + n) % n - 1; this.menu.set(this.lines()); }
   private handover(): void {
     add(this.body, [key(), h('h4', '', `Guaranteed through week ${this.m.guarantee}`), speak(this.maker, 3)]);
     this.action('Take it home', () => this.accept());
   }
   private accept(): void {
     const { sh, sheet } = this;
-    if (sheet === 'ticket') { if (this.gone) this.switch(false); else { sh.ctx.host.sound('select'); this.open('book'); } }
-    else if (sheet === 'keys') { sh.ctx.host.sound('select'); sh.go('garage', 'car' + sh.book.chosen); }
+    if (sheet === 'ticket') {
+      if (this.gone) { this.switch(false); return; }
+      sh.ctx.host.sound('select'); this.sheet = 'book'; this.menu.set(this.lines()); this.menu.at('book');
+    } else if (sheet === 'keys') { sh.ctx.host.sound('select'); sh.go('garage', 'car' + sh.book.chosen); }
     else if (sheet === 'trial') {
       if (sh.book.money < EXCESS) { sh.ctx.host.sound('back'); return; }
       if (!this.sure) { this.sure = true; sh.ctx.host.sound('move'); this.render(); return; }
       if (!sh.book.borrow(this.offer)) { sh.ctx.toast('The book has changed. Have another look.'); this.enter(); return; }
       this.out = true; sh.ctx.host.sound('select'); sh.ctx.host.privateer.drive();
     } else if (sheet === 'bill') {
-      if (this.due > sh.book.money || (!this.old && sh.book.motors.length >= ROOM)) { sh.ctx.host.sound('back'); return; }
+      if (this.barred) { sh.ctx.host.sound('back'); return; }
       if (!this.sure) { sh.ctx.host.sound('move'); this.sure = true; this.render(); return; }
       const m = sh.book.take(this.offer, this.old);
       if (!m) { sh.ctx.toast('The book has changed. Have another look.'); this.enter(); return; }
-      this.offer.motor = m; this.display(); sh.ctx.host.sound('prize'); this.open('keys');
-    } else this.choose(this.pages[(this.pages.findIndex(p => p[0] === sheet) + 1) % this.pages.length]![0]);
+      this.offer.motor = m; this.display(); sh.ctx.host.sound('prize'); this.sheet = 'keys'; this.menu.set(this.lines());
+    } else if (sheet === 'book' || sheet === 'compare') { if (long(this.body)) { this.reads = !this.reads; sh.ctx.host.sound('move'); sh.changed(); } }
+    else this.menu.turn(1);
   }
   nav(input: NavInput): boolean {
-    if (input === 'back' || input === 'start') {
+    if (input === 'back') {
       if (this.sheet === 'ticket') return false;
       this.sh.ctx.host.sound('back');
-      if (this.sheet === 'keys') this.enter(); else if (this.sure) { this.sure = false; this.render(); } else this.open('ticket');
+      if (this.reads) { this.reads = false; this.sh.changed(); } else if (this.sure) { this.sure = false; this.render(); } else this.enter();
       return true;
     }
-    if (input === 'ok') { this.accept(); return true; }
-    if (this.sheet === 'keys') return true;
-    if (input === 'tabL' || input === 'tabR') { this.switch(!this.used); return true; }
-    if (this.sheet === 'ticket') return this.bar.nav(input);
-    const d = input === 'left' || input === 'up' ? -1 : 1;
-    if (input === 'left' || input === 'right') { const p = this.pages; this.choose(p[(p.findIndex(i => i[0] === this.sheet) + d + p.length) % p.length]![0]); }
-    else if (input === 'up' || input === 'down') {
-      if (this.sheet === 'paint') this.mix(this.shade + d);
-      else if (this.sheet === 'bill' && this.sh.book.motor) this.trade(d); else this.read(d);
-    }
-    return true;
+    if (this.reads && input !== 'ok') { if (input === 'up' || input === 'down') this.read(input === 'up' ? -1 : 1); return true; }
+    return (this.sheet === 'ticket' ? this.bar : this.menu).nav(input);
   }
   prompts(): PromptDef[] {
-    const s = this.sheet, browse = s === 'ticket', keys = s === 'keys';
-    if (keys) return [{ nav: 'ok', label: 'Garage' }, { nav: 'back', label: 'Dealers' }];
-    const up = browse ? 'Maker' : s === 'paint' ? 'Colour' : s === 'bill' && this.sh.book.motor ? 'Part exchange' : long(this.body) ? 'Read on' : '';
-    return [...(up ? [{ nav: 'up', label: up } as const] : []), { nav: 'left', label: browse ? 'Model' : 'Page' }, { nav: 'ok', label: browse ? (this.gone ? 'New' : 'Look closer') : s === 'trial' ? (this.sure ? 'Drive' : 'Ask') : s === 'bill' ? (this.sure ? 'Confirm' : 'Buy') : 'Next', only: 'keys' },
-      { nav: 'tabL', label: this.used ? 'New' : 'Second-hand' }, { nav: 'back', label: browse ? 'Map' : this.sure ? 'Cancel' : 'Cars' }];
+    const { sheet: s, sure } = this;
+    if (this.reads) return foot({ up: 'Read on', back: 'List' });
+    if (s === 'ticket') { const counter = this.bar.rows.line?.id === 'counter'; return foot({ up: 'Move', left: counter ? 'Change' : 'Model', ok: counter ? 'Change' : this.gone ? 'New ones' : 'Look closer' }); }
+    if (s === 'keys') return foot({ ok: 'Garage', back: 'Makers' });
+    return foot({ up: 'Move', left: (s === 'paint' || s === 'swap') && 'Change', ok: s === 'trial' ? this.sh.book.money >= EXCESS && (sure ? 'Drive' : 'Ask') : s === 'bill' ? !this.barred && (sure ? 'Confirm' : 'Buy') : s === 'paint' || s === 'swap' ? false : long(this.body) && 'Read on', back: sure ? 'Cancel' : 'Makers' });
   }
 }
 
 export const DEALER_CSS = css`
 /* Leave a clear window between the enamel signs and the paper ticket. */
-.foc-priv[data-tab=dealer] .pv-tabs { gap: 31u; }
-.foc-priv[data-tab=dealer] .foc-tab { white-space: nowrap; }
-.foc.compact .foc-priv[data-tab=dealer] .pv-tabs { gap: 19u; }
-.foc.compact .foc-priv[data-tab=dealer] .pv-tabs .foc-tab { font-size: 28u; }
-.foc-priv[data-tab=dealer]:not(.alone) > .foc-shade.wide { background: linear-gradient(180deg, #06080af7, #06080ac7 15%, transparent 32%, transparent 65%, #06080ae6 94%), linear-gradient(90deg, #06080af7, #06080aac 19%, transparent 36%, transparent 68%, #06080a96 95%); }
-.pv-dealerpage { --side: 340u; --slip: 448u; --foot: 140u; --small: 22u; --gap: 26u; --edge: 24u; --line: rgba(42,35,27,.25); }
-.pv-dealerpage .foc-cross { --rail: var(--side); }
-.dl-counter { display: flex; position: absolute; top: 0; left: 0; width: calc(var(--side) - 12u); border: var(--hairline) solid var(--hair); }
-.dl-counter button { flex: auto; color: var(--ink); background: #101315bc; padding: 13u 12u; font: 600 28u/1 'FOC Cond', sans-serif; letter-spacing: .02em; text-align: center; }
-.dl-counter button.on { background: var(--sig); color: #17191a; } .dl-counter button:not(.on):hover { background: #393c3d; }
-.pv-dealerpage .cross-rows { top: 70u; bottom: 48u; mask-image: linear-gradient(#000 calc(100% - 25u), transparent); }
-.dl-count, .dl-more { display: flex; justify-content: space-between; align-items: center; font: 600 22u/1 'FOC Cond', sans-serif; letter-spacing: .07em; text-transform: uppercase; border-top: var(--hairline) solid var(--hair); }
-.dl-count { position: absolute; bottom: 0; left: 0; height: 48u; width: calc(var(--side) - 12u); color: var(--ink); background: #0c1011c9; }
-.dl-count button { width: 64u; height: 100%; text-align: center; color: var(--sig); font: 400 30u/1 sans-serif; }
-.dl-count button:hover { background: #ffffff2b; }
-.dl-more { flex: none; padding: 12u 0 0; margin-top: 6u; color: var(--dl-ink); justify-content: flex-end; border-color: var(--line); }
+.foc-priv[data-tab=dealer]:not(.alone) > .foc-shade.wide { background: linear-gradient(180deg, #06080af7, #06080ac7 15%, transparent 32%, transparent 65%, #06080ae6 94%), linear-gradient(90deg, #06080af7, #06080ad9 480u, #06080ab8 568u, transparent 700u, transparent 68%, #06080a96 95%); }
+.pv-dealerpage { --slip: 448u; --foot: 140u; --small: 22u; --gap: 26u; --edge: 24u; --line: rgba(42,35,27,.25); }
+.pv-dealerpage[data-sheet=ticket] > .dl-menu, .pv-dealerpage:not([data-sheet=ticket]) .foc-cross { display: none; }
+.pv-dealerpage .foc-cross .pv-row:not(.date) { min-height: 72u; padding-block: 4u; } .pv-dealerpage .pv-row .m svg { width: 47u; height: 47u; }
+.pv-dealerpage .foc-cross .pv-row.is-focus:not(.date) { background: linear-gradient(95deg, var(--dl-ink), #17191ecc); }
+.dl-more { display: flex; align-items: center; font: 600 22u/1 'FOC Cond', sans-serif; letter-spacing: .07em; text-transform: uppercase; border-top: var(--hairline) solid var(--line); flex: none; padding: 12u 0 0; margin-top: 6u; color: var(--dl-ink); justify-content: flex-end; }
 .dl-more:hover { text-decoration: underline; } .dl-more[hidden] { display: none; }
-.pv-dealerpage:not([data-sheet=ticket]) .dl-count { opacity: .6; }
-.pv-dealerpage .cross-row .v { order: -1; } .pv-dealerpage .v svg { width: 47u; height: 47u; }
-.pv-dealerpage .cross-row { min-height: 76u; padding-left: 16u; gap: 18u; }
-.pv-dealerpage .cross-row.is-on { background: linear-gradient(95deg, var(--dl-ink), #17191ecc); }
-.pv-dealerpage .cross-row.is-on .k { color: var(--ink); }
-.pv-dealerpage .cross-tiles, .dl-choices { left: calc(var(--side) + var(--gap)); right: 0; height: var(--foot); }
-.pv-dealerpage .cross-tile { width: clamp(315u, 32.5%, 475u); display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding: 10u 12u 10u 152u; background: #0b0e10ed; }
+.foc-priv.inside .dl-more { color: #14110a; background: var(--sig); border: 0; padding: 11u 14u; }
+.pv-dealerpage .cross-foot { height: var(--foot); }
+.pv-dealerpage .cross-tile { width: clamp(292u, 32.5%, 440u); display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding: 10u 12u 10u 138u; background: #0b0e10ed; }
 .pv-dealerpage .cross-tile.is-focus { background: linear-gradient(110deg, #12161a, var(--dl-ink)); }
 .pv-dealerpage .cross-tile.is-focus .mark { color: var(--dl-light); }
 .pv-dealerpage .cross-tile small { font-size: 20u; }
-.pv-dealerpage .face { position: absolute; left: 0; top: 0; width: 150u; bottom: 0; mask-image: linear-gradient(90deg, #000 70%, transparent); }
+.pv-dealerpage .face { position: absolute; left: 0; top: 0; width: 138u; bottom: 0; mask-image: linear-gradient(90deg, #000 70%, transparent); }
 .dl-photo { width: 100%; height: 100%; background: #101416 center 60% / cover no-repeat; }
-.dl-glass { position: absolute; left: calc(var(--side) + var(--gap)); right: calc(var(--slip) + var(--gap)); top: 0; bottom: var(--foot); display: flex; flex-direction: column; justify-content: center; align-items: center; background: radial-gradient(ellipse at center, var(--dl-ink), #0b0e1066 60%, transparent 75%); pointer-events: none; }
+.dl-glass { position: absolute; left: var(--by); right: calc(var(--slip) + var(--gap)); top: 0; bottom: var(--foot); display: flex; flex-direction: column; justify-content: center; align-items: center; background: radial-gradient(ellipse at center, var(--dl-ink), #0b0e1066 60%, transparent 75%); pointer-events: none; }
 .dl-glass b { margin-top: 10u; font: 600 38u/1 'FOC Cond', sans-serif; }
 .dl-glass span { font-size: 22u; color: var(--dim); } .dl-glass.here { opacity: 0; transition: opacity .24s; }
 .dl-glass svg { width: 136u; height: 136u; box-shadow: 0 14u 34u #0005; }
 .dl-ticket { position: absolute; top: 0; right: 0; bottom: calc(var(--foot) + 20u); width: var(--slip); display: flex; flex-direction: column; background: linear-gradient(115deg, #fbf7e9, #e7e0cc); color: var(--print); padding: var(--edge); box-shadow: 0 15u 45u #0006; }
-.dl-head, .dl-model, .dl-figure, .dl-change { display: flex; justify-content: space-between; align-items: center; gap: 8u; }
+.dl-head, .dl-model, .dl-figure { display: flex; justify-content: space-between; align-items: center; gap: 8u; }
 .dl-head { color: var(--dl-ink); border-bottom: 3u solid; padding-bottom: 10u; font: 600 22u/1.05 'FOC Cond', sans-serif; letter-spacing: .09em; text-transform: uppercase; }
 .dl-model { font: 600 46u/1.04 'FOC Cond', sans-serif; padding: 12u 0; }
 .dl-model strong { font-weight: 600; color: var(--dl-ink); font-size: 40u; }
@@ -349,8 +314,8 @@ export const DEALER_CSS = css`
 .dl-meta { font-size: 24u; }
 .dl-problem { color: #932d1e; font-weight: 500; }
 .dl-problem .dl-long { color: var(--print); font-weight: 400; }
-.pv-dealerpage .cross-tiles:has(:nth-child(4).cross-tile) .cross-tile { width: calc(25% - 9u); padding-left: 126u; }
-.pv-dealerpage .cross-tiles:has(:nth-child(4).cross-tile) .face { width: 125u; }
+.pv-dealerpage .cross-tiles:has(:nth-child(4).cross-tile) .cross-tile { width: calc(25% - 9u); padding-left: 114u; }
+.pv-dealerpage .cross-tiles:has(:nth-child(4).cross-tile) .face { width: 116u; }
 .dl-numbers { display: flex; justify-content: space-between; border-block: var(--hairline) solid var(--line); padding: 10u 0; font: 600 32u/1 'FOC Cond', sans-serif; }
 .dl-numbers b { font-weight: 600; }
 .dl-said { font: italic 24u/1.24 Georgia, serif; color: var(--dl-ink); border-top: var(--hairline) dashed var(--line); padding: 14u 0 4u; }
@@ -364,30 +329,16 @@ export const DEALER_CSS = css`
 .dl-versus { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 5u; padding: 9u 0; border-bottom: var(--hairline) solid var(--line); font-size: var(--small); }
 .dl-versus b { text-align: right; } .dl-versus b:last-child { color: var(--dl-ink); }
 .dl-action { flex: none; display: block; width: 100%; text-align: center; font: 600 30u/1 'FOC Cond', sans-serif; background: var(--dl-ink); color: #fffdf5; margin-top: 12u; padding: 13u; }
-.dl-action:hover, .dl-choices button:hover, .dl-change button:hover { filter: brightness(1.28); }
+.dl-action:hover { filter: brightness(1.28); }
 .dl-action:disabled { background: #655f54; cursor: default; }
-.dl-change { border-block: 2u solid var(--line); font: 500 26u/1 'FOC Cond', sans-serif; }
-.dl-change button { color: var(--dl-ink); font-size: 44u; text-align: center; width: 60u; height: 64u; }
+.dl-change { border-block: 2u solid var(--line); padding: 17u 0; font: 600 26u/1 'FOC Cond', sans-serif; }
 .dl-key { margin: 26u auto; width: 156u; height: 100u; transform: rotate(-25deg); color: var(--dl-ink); }
 .dl-chips { display: grid; grid-template-columns: repeat(4,1fr); gap: 12u; padding: 6u; }
 .dl-chips button { height: 56u; box-shadow: inset 0 2u 4u rgba(0,0,0,.22); } .dl-chips button.on { outline: 4u solid var(--print); outline-offset: 2u; }
-.dl-choices { position: absolute; bottom: 0; display: flex; align-items: center; gap: 12u; }
-.dl-choices button { flex: 1; max-width: 340u; text-align: center; padding: 26u 0; border-top: 5u solid var(--hair); background: #0a0d10e8; font: 600 30u/1.05 'FOC Cond', sans-serif; }
-.dl-choices button.on { color: var(--sig); border-color: var(--sig); background: #282a2b; }
-.pv-dealerpage[data-sheet=ticket] .dl-choices, .pv-dealerpage:not([data-sheet=ticket]) .cross-tiles { display: none; }
-.pv-dealerpage:not([data-sheet=ticket]) .cross-rows { opacity: .6; }
-.pv-dealerpage:not([data-sheet=ticket]) { --foot: 96u; }
-.pv-dealerpage[data-sheet=keys] { --foot: 0u; }
-.foc.compact .pv-dealerpage { --side: 254u; --slip: 380u; --foot: 90u; --small: 19u; --gap: 14u; --edge: 12u; }
-.foc.compact .pv-dealerpage:not([data-sheet=ticket]) { --foot: 60u; }
-.foc.compact .pv-dealerpage .foc-cross { --rail: var(--side); }
-.foc.compact .dl-counter button { padding: 10u 4u; font-size: 23u; }
-.foc.compact .pv-dealerpage .cross-rows { top: 52u; bottom: 40u; }
-.foc.compact .dl-count { height: 40u; font-size: 18u; }
-.foc.compact .dl-count button { width: 46u; font-size: 24u; }
+.pv-dealerpage:not([data-sheet=ticket]) { --foot: 0u; } .pv-dealerpage:not([data-sheet=ticket]) .dl-ticket { bottom: 0; }
+.foc.compact .pv-dealerpage { --slip: 372u; --foot: 90u; --small: 19u; --gap: 14u; --edge: 12u; }
 .foc.compact .dl-more { font-size: 18u; padding-top: 5u; }
-.foc.compact .pv-dealerpage .v svg { width: 36u; height: 36u; }
-.foc.compact .pv-dealerpage .cross-row { min-height: 58u; gap: 10u; }
+.foc.compact .pv-dealerpage .pv-row .m svg { width: 36u; height: 36u; } .foc.compact .pv-dealerpage .foc-cross .pv-row:not(.date) { min-height: 54u; }
 .foc.compact .pv-dealerpage .cross-tile { width: 32%; padding: 4u 8u 5u 98u; gap: 0; min-height: 70u; }
 .foc.compact .pv-dealerpage .face { width: 96u; }
 .foc.compact .pv-dealerpage .cross-tile b { font-size: 25u; }
@@ -400,16 +351,15 @@ export const DEALER_CSS = css`
 .foc.compact .dl-meta { font-size: 20u; }
 .foc.compact .dl-said { padding: 5u 0; font-size: 18u; } .foc.compact .dl-said b { font-size: 18u; }
 .foc.compact .dl-numbers, .foc.compact .dl-copy h4, .foc.compact .dl-figure.total b { font-size: 24u; padding: 3u 0; }
-.foc.compact .dl-action, .foc.compact .dl-choices button { font-size: 24u; padding: 9u 0; } .foc.compact .dl-action { margin-top: 6u; }
+.foc.compact .dl-action { font-size: 24u; padding: 9u 0; } .foc.compact .dl-action { margin-top: 6u; }
 .foc.compact .dl-versus, .foc.compact .dl-figure { padding: 4u 0; margin-top: 0; } .foc.compact .dl-versus b, .foc.compact .dl-figure b { font-size: 21u; }
-.foc.compact .dl-change { font-size: 23u; }
+.foc.compact .dl-change { font-size: 22u; padding: 8u 0; }
 .foc.compact .dl-chips { gap: 8u; grid-template-columns: repeat(6, 1fr); } .foc.compact .dl-chips button { height: 43u; }
 .foc.compact .dl-long, .dl-said[hidden] { display: none; }
 .foc.compact .pv-dealerpage .cross-tiles:has(:nth-child(4).cross-tile) .cross-tile { width: calc(25% - 7u); padding-left: 82u; }
 .foc.compact .pv-dealerpage .cross-tiles:has(:nth-child(4).cross-tile) .face { width: 81u; }
 .foc.compact .pv-dealerpage[data-sheet=bill] .dl-figure { padding: 2u 0; }
 .foc.compact .pv-dealerpage[data-sheet=bill] .dl-figure.total { font-size: 24u; }
-.foc.compact .dl-change button { height: 36u; line-height: .67; }
 .foc.compact .dl-state { font: 500 20u/1.06 'FOC Cond', sans-serif; }
 .foc.compact .dl-key { width: 100u; height: 68u; margin: 14u auto; }
 `;

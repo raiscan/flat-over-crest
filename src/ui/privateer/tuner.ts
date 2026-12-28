@@ -13,10 +13,10 @@ import { risks } from '../../sim/adjust.ts';
 import type { PromptDef } from '../core.ts';
 import { Crossbar, type Shelf, type Tile } from '../crossbar.ts';
 import { css } from '../css.ts';
-import { add, clear, h, toggle, type Child } from '../dom.ts';
+import { clear, h, toggle, type Child } from '../dom.ts';
 import type { NavInput } from '../types.ts';
 import { firstBill } from './desk.ts';
-import { Buttons, capital, leaf, listed, long, pounds, say, title, tick, type Page, type Press, type Shell } from './kit.ts';
+import { Card, capital, foot, listed, pounds, say, title, tick, type Page, type Press, type Shell } from './kit.ts';
 import { diagram, instrument, sketch, ROLLERS_CSS } from './rollers.ts';
 import { figures } from './workshop.ts';
 
@@ -53,7 +53,7 @@ function shelves(sh: Shell, m: Motor): Shelf[] {
     if (id === 'setup') tiles.push({ id:'setup', name:'Set-up book', note:'Two pages', drawing:'damper', line:'Tyres, springs and gearing. Turn the knobs on the parts you have fitted. Keep two sets of figures beside each car and try them on the road.' });
     const n = tiles.filter(t => t.there).length;
     const half = tiles.some(t => t.group && !t.there && sh.book.shelf.includes(t.group));
-    return tiles.length ? [{ id, name, from, tiles, cls:'pv-row', mark: half ? h('b','used','½ price') : n ? n+' / '+tiles.length : String(tiles.length) }] : [];
+    return tiles.length ? [{ id, name, from, tiles, v: half ? h('b','used','½ price') : n ? n+' / '+tiles.length : String(tiles.length) }] : [];
   });
 }
 
@@ -74,18 +74,15 @@ function inspection(sh: Shell, m: Motor, then: Motor) {
 export class TunerPage implements Page {
   readonly el: HTMLElement;
   private preview = false;
-  private bar: Crossbar; private body = h('div','pv-body'); private buttons: Buttons;
-  private card = h('div','pv-card'); private centre = h('div','tune-centre');
+  private bar: Crossbar; private card: Card; private centre = h('div','tune-centre');
   constructor(private sh: Shell) {
-    this.buttons = new Buttons(sh.ctx);
-    this.bar = new Crossbar(sh.ctx,{ focus: (_,t) => this.focus(t as Stock), ok: () => this.into() });
-    this.card.append(this.body,this.buttons.el);
-    this.el = h('div','pv-page pv-tunerpage',this.bar.el,this.centre,this.card);
+    this.card = new Card(sh);
+    this.bar = new Crossbar(sh.ctx,{ focus: (_,t) => this.focus(t as Stock), ok: () => this.card.into(true) });
+    this.el = h('div','pv-page pv-tunerpage',this.bar.el,this.centre,this.card.el);
   }
   private focus(article?: Stock): void {
     const { sh } = this, m = sh.book.motor;
-    this.buttons.focus(false); clear(this.body); clear(this.centre);
-    for (const el of this.bar.el.querySelectorAll('.cross-row')) toggle(el,'is-focus',el.classList.contains('is-on'));
+    clear(this.centre); if (!article) this.card.fill();
     if (!article || !m) return;
     const { group:g, step=0, extra:x, system:w, drawing, name } = article;
     let { line } = article;
@@ -173,16 +170,14 @@ export class TunerPage implements Page {
     };
     display(false);
     if (engine || meter && compact) press.push({ label:engine ? 'Run it' : 'Diagram', act:() => display(true) });
-    add(this.body,[h('div','tune-top',h('div','',h('div','tune-label',head),title(name)),sketch(drawing)),say(line),...flags,inspection(sh,m,next),owned ? h('div','tune-label','On the car → Without it') : null,figures(sh,m,then),then && clock(m,next,CEILINGS[sh.book.open-1])]);
-    this.buttons.set(press); this.body.scrollTop = 0; toggle(this.card,'long',long(this.body)); sh.changed();
+    this.card.fill({ buttons: press, body: [h('div','tune-top',h('div','',h('div','tune-label',head),title(name)),sketch(drawing)),say(line),...flags,inspection(sh,m,next),owned ? h('div','tune-label','On the car → Without it') : null,figures(sh,m,then),then && clock(m,next,CEILINGS[sh.book.open-1])] }); sh.changed();
   }
   enter(row?: string): void {
     const m = this.sh.book.motor;
-    this.buttons.focus(false); this.bar.set(m ? shelves(this.sh,m) : []);
+    this.card.calm(); this.bar.set(m ? shelves(this.sh,m) : []);
     toggle(this.el,'empty',!m);
     if (!m) {
-      clear(this.body); clear(this.centre); add(this.body,[title('No car'),say('He looks past you, for the car.')]);
-      this.buttons.set([{ label:'Read the paper', act:() => this.sh.go('paper') }]); return;
+      clear(this.centre); this.card.fill({ body:[title('No car'),say('He looks past you, for the car.')], buttons:[{ label:'Read the paper', act:() => this.sh.go('paper') }] }); return;
     }
     if (row) {
       const g = GROUPS.find(k => k === row);
@@ -191,41 +186,28 @@ export class TunerPage implements Page {
       else this.bar.go(row);
     }
   }
-  get deep() { return this.buttons.live; }
-  private into() { if (!this.buttons.count && !long(this.body)) return; this.buttons.focus(true); this.sh.changed(); }
+  get deep() { return this.card.live; }
   nav(input: NavInput): boolean {
-    if (!this.sh.book.motor && input === 'ok') { this.buttons.press(); return true; }
-    if (!this.deep) return this.bar.nav(input);
-    if (input === 'back') {
-      this.buttons.focus(false); this.sh.ctx.host.sound('back');
-      if (this.sh.ctx.root?.classList.contains('compact')) this.bar.go(this.bar.shelf!.id);
-      this.sh.changed(); return true;
-    }
-    if (input === 'up' || input === 'down') {
-      if (leaf(this.body,input === 'up' ? -1 : 1)) return true;
-      this.buttons.focus(false); return this.bar.nav(input);
-    }
-    if (!this.buttons.count) return true;
-    const done = this.buttons.nav(input); this.sh.changed(); return done;
+    if (!this.deep) return !this.sh.book.motor && input === 'ok' ? this.card.into() : this.bar.nav(input);
+    this.card.nav(input);
+    // on a phone the diagram has taken the place of the car
+    if (input === 'back' && this.sh.ctx.root?.classList.contains('compact')) this.bar.go(this.bar.shelf!.id);
+    return true;
   }
   prompts(): PromptDef[] {
-    if (this.deep) return [{ nav:'left',label:'Choose' }, ...(long(this.body) ? [{ nav:'up',label:'Read on' } as const] : []),{ nav:'ok',label:'Do it',only:'keys' },{ nav:'back',label:'Back' }];
-    return [{ nav:'up',label:'Shelf',only:'keys' },{ nav:'left',label:'Part',only:'keys' },{ nav:'ok',label:this.sh.book.motor ? 'Options' : 'Paper',only:'keys' }];
+    if (this.deep) return this.card.prompts();
+    return this.sh.book.motor ? foot({ up:'Move',left:'Part',ok:this.card.says(true) }) : foot({ ok:'Paper' });
   }
 }
 
 export const TUNER_CSS = css`
 ${ROLLERS_CSS}
-.foc-priv:has(.pv-tunerpage) > .foc-shade.wide { background: linear-gradient(90deg,rgba(6,8,10,.94) 0%,rgba(6,8,10,.86) 20%,transparent 45%,transparent 63%,rgba(6,8,10,.45) 80%),linear-gradient(180deg,rgba(6,8,10,.82),transparent 38%,rgba(6,8,10,.73) 80%); }
-.pv-tunerpage { --rail-w: 356u; --card-w: 566u; --shelf-h: 144u; }
-.pv-tunerpage .foc-cross { --rail: var(--rail-w); }
-.pv-tunerpage .cross-row.pv-row { min-height: 57u; padding: 8u 13u 8u 19u; }
-.pv-tunerpage .cross-row.pv-row .k { font: 600 30u/1.08 'FOC Cond', sans-serif; letter-spacing: .015em; }
-.pv-tunerpage .cross-row.pv-row .v { font-size: 23u; padding: 0; }
+.foc-priv:has(.pv-tunerpage) > .foc-shade.wide { background: linear-gradient(90deg,rgba(6,8,10,.94) 0%,rgba(6,8,10,.86) 500u,transparent 860u,transparent 63%,rgba(6,8,10,.45) 80%),linear-gradient(180deg,rgba(6,8,10,.82),transparent 38%,rgba(6,8,10,.73) 80%); }
+.pv-tunerpage { --card-w: 540u; --shelf-h: 144u; }
+.pv-tunerpage .pv-row { min-height: 55u; } .pv-tunerpage .pv-row .v { font-size: 23u; }
 .pv-tunerpage .cross-tile { width: 301u; min-height: 126u; }
 .pv-tunerpage .cross-tile b { font-size: 28u; }
-.pv-tunerpage .cross-tiles { left: calc(var(--rail) + 20u); }
-.pv-tunerpage .pv-card { width: var(--card-w); bottom: var(--shelf-h); padding: 14u 23u; background: rgba(10,13,14,.94); }
+.pv-tunerpage .pv-card { left: auto; right: 0; width: var(--card-w); bottom: var(--shelf-h); padding: 14u 23u; background: rgba(10,13,14,.94); }
 .pv-tunerpage .pv-body { font-size: 23u; line-height: 1.23; }
 .pv-tunerpage .pv-body > * + * { margin-top: 8u; }
 .pv-tunerpage .tune-sketch { width: 116u; height: 78u; }
@@ -243,7 +225,7 @@ ${ROLLERS_CSS}
 .pv-tunerpage .pv-body .warning { color: #ffac77; font-size: 22u; }
 .pv-tunerpage .pv-facts dt, .pv-tunerpage .pv-facts dd { padding: 2u 0; font-size: 22u; }
 .pv-tunerpage .pv-facts .same { display: none; }
-.tune-centre { position: absolute; left: calc(var(--rail-w) + 20u); right: calc(var(--card-w) + 20u); top: 0; bottom: var(--shelf-h); pointer-events: none; }
+.tune-centre { position: absolute; left: var(--by); right: calc(var(--card-w) + 20u); top: 0; bottom: var(--shelf-h); pointer-events: none; }
 .tune-model, .tune-legend, .tune-run { display: flex; align-items: center; justify-content: space-between; }
 .tune-model { padding-left: 14u; font: 600 32u/1.1 'FOC Cond', sans-serif; text-shadow: 0 1u 6u #070707; }
 .tune-run { pointer-events: auto; padding: 12u 16u; gap: 20u; background: rgba(8,10,10,.85); color: var(--sig); font-size: 25u; }
@@ -252,11 +234,7 @@ ${ROLLERS_CSS}
 .tune-legend { justify-content: center; gap: 24u; padding: 6u 0; font-size: 20u; line-height: 1; background: rgba(9,12,13,.9); border-bottom: var(--hairline) solid var(--faint); }
 .tune-legend span:first-child { color: var(--dim); }
 .pv-tunerpage.empty .pv-card { bottom: auto; }
-.foc.compact .pv-tunerpage { --rail-w: 258u; --card-w: 450u; --shelf-h: 116u; }
-.foc.compact .pv-tunerpage .foc-cross { --rail: var(--rail-w); }
-.foc.compact .pv-tunerpage .cross-row.pv-row { min-height: 49u; padding-left: 14u; }
-.foc.compact .pv-tunerpage .cross-row.pv-row .k { font-size: 25u; }
-.foc.compact .pv-tunerpage .cross-row.pv-row .v { font-size: 19u; }
+.foc.compact .pv-tunerpage { --card-w: 430u; --shelf-h: 116u; } .foc.compact .pv-tunerpage .pv-row { min-height: 46u; } .foc.compact .pv-tunerpage .pv-row .v { font-size: 19u; }
 .foc.compact .pv-tunerpage .cross-tile { min-height: 95u; width: 256u; }
 .foc.compact .pv-tunerpage .pv-card { width: var(--card-w); padding: 9u 14u 13u; }
 .foc.compact .tune-top .pv-title b { font-size: 31u; }
