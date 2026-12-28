@@ -7,7 +7,7 @@ import { dt, fixture, gas, winding } from './fixture';
 
 const print = (t: string) => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) h = Math.imul(h^t.charCodeAt(i),0x01000193); return (h>>>0).toString(36); };
 /** what only the real ones have, or something out of the shed. With everybody else it is worth nothing, and was not there when the prints below were taken */
-const none = { front: .5, flywheel: 0, wide: 1, diesel: false, balance: 0, air: 0, feet: null, lead: 0, chain: false };
+const none = { front: .5, flywheel: 0, wide: 1, diesel: false, balance: 0, air: 0, feet: null, lead: 0, chain: false, /* what a plastic barrier takes, and there were none */ blockLoss: .12 };
 /** and the sixteen kinds of ground there were then: sand of the open desert came later */
 const text = (t: Tuning) => JSON.stringify(t,(k,v) => k === 'surfaces' ? v.slice(0,16) : k === 'aero' || k in none && v === none[k as keyof typeof none] ? undefined : v as unknown);
 const shop = { tyres: 'road', springs: 1, gears: -1, engine: 2 } as const, all = [TEAM, shop, { ...TEAM, gears: 1, engine: 3 }, { ...TEAM, gears: -1 }] as const;
