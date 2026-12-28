@@ -14,7 +14,7 @@ bun art/rx/reach.ts biscuit                       # of the finished model: can t
 
 - `rxshape.py`: from clay to car: which colour of the clay becomes which material, node lists, shares of the simpler models.
 - `rxparts.py`: wheels (also with other sizes behind, or a tractor's bars), wipers, flaps with their pivots.
-- `rxcabin.py`: one plain racing cabin for all of them: cage, seat, board, dials, switches, levers, cards on the doors, gloves, driver. An `interior.py` gives the eye, the hub of the wheel and a few measures.
+- `rxcabin.py`: one plain racing cabin for all of them: cage, seats, board, dials, switches, levers, cards on the doors, gloves, driver and co-driver. The second seat and whoever sits in it are nodes of their own, for on a circuit the driver is alone; `OWN` in `rxshape.py` gives them their own triangles, so the rest of a car stays the same with and without them. An `interior.py` gives the eye, the hub of the wheel and a few measures.
 - `rxpaint.py`: dials, lettering, plain colours of the cabin, table of materials.
 - `weigh.ts`: what a car adds to the finished game; at most 1.9 MB each.
 

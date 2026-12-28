@@ -11,6 +11,8 @@ await MeshoptSimplifier.ready;
 export const REDRAWN = /^car\/fishtank\//;
 /** What a change counts beside a metre out of place: which way the surface looks (the smallest shape is seen from 50 m, there half of it will do), its place in the picture, its dirt. With more, wheels get corners; with less, doors get dents of light */
 const LOOKS = 0.1, PLACE = 0.5, DIRT = 0.1;
+/** How far a wheel may be off, in metres, however many triangles that takes. The blocks on a tyre can use up all it may have, and the rubber under them is left with eight sides. With this no edge of a tyre is off by more than a point of a 4K screen from where the shapes come in, 16 m and 48 m (src/gfx/car.ts) */
+const WHEEL = [0.004, 0.008];
 /** older cars were given numbers behind the names of their parts */
 const plain = (name: string) => name.replace(/\.\d{3}$/, ''), triangles = (parts: Part[]) => parts.reduce((a, p) => a + p.index.length / 3, 0);
 /** who shares triangles: all that belongs to a door, but every lamp has its own. It is so small that it would go out first, and at night it is all one sees of a car */
@@ -28,8 +30,8 @@ export function outward({ index, position: p, normal }: Part, pick: Uint32Array)
   return out;
 }
 
-/** the corners of these parts of the car that stay, so that it has at most `most` triangles; one error for all its materials, or its paint would be finer than its rubber */
-function thin(parts: Part[], most: number, looks: number): Uint32Array[] {
+/** the corners of these parts of the car that stay, so that it has at most `most` triangles, or more if it would be off by more than `limit`; one error for all its materials, or its paint would be finer than its rubber */
+function thin(parts: Part[], most: number, looks: number, limit = Infinity): Uint32Array[] {
   if (!most) return parts.map(() => new Uint32Array(0)); if (triangles(parts) <= most) return parts.map(p => p.index);
   const ready = parts.map(p => {
     const n = p.position.length / 3, weights = [looks, looks, looks, ...p.uv ? [PLACE, PLACE] : [], ...p.color ? [DIRT, DIRT, DIRT] : []], k = weights.length, all = new Float32Array(n * k);
@@ -39,14 +41,14 @@ function thin(parts: Part[], most: number, looks: number): Uint32Array[] {
   // Permissive: a corner may leave the edge between two sheets of a picture. Without it a wheel cannot lose its tread and gets eight sides instead
   const at = (error: number) => parts.map((p, i) => MeshoptSimplifier.simplifyWithAttributes(p.index, p.position, 3, ready[i]!.all, ready[i]!.k, ready[i]!.weights, null, 0, error, ['ErrorAbsolute', 'Prune', 'Permissive'])[0]);
   let lo = 5e-5, hi = 0.5, best = at(hi); for (let i = 0; i < 12; i++) { const mid = Math.sqrt(lo * hi), r = at(mid); if (r.reduce((a, x) => a + x.length / 3, 0) <= most) { best = r; hi = mid; } else lo = mid; }
-  return best.map((pick, i) => outward(parts[i]!, pick));
+  return (hi > limit ? at(limit) : best).map((pick, i) => outward(parts[i]!, pick));
 }
 
 /** the smaller shapes of a car, each made out of the one before with as many triangles as `budgets` allows every part, and what puts them behind the full one */
 export function choose(full: Node[], budgets: Map<string, number>[]): { shapes: Node[][]; behind: (full: Uint8Array) => Uint8Array<ArrayBuffer> } {
   const out = levels(), shapes: Node[][] = []; let last = full;
   budgets.forEach((b, i) => {
-    const picks = new Map<Part, Uint32Array>(); for (const n of last) for (const [who, parts] of Map.groupBy(n.parts, p => purse(n, p))) thin(parts, b.get(who) ?? 0, i ? LOOKS / 2 : LOOKS).forEach((pick, k) => picks.set(parts[k]!, pick));
+    const picks = new Map<Part, Uint32Array>(); for (const n of last) for (const [who, parts] of Map.groupBy(n.parts, p => purse(n, p))) thin(parts, b.get(who) ?? 0, i ? LOOKS / 2 : LOOKS, n.name.startsWith('wheel_') ? WHEEL[i] : undefined).forEach((pick, k) => picks.set(parts[k]!, pick));
     last = out.add(last, last.flatMap(n => n.parts.map(p => picks.get(p)!))); shapes.push(last);
   });
   return { shapes, behind: out.behind };

@@ -276,9 +276,9 @@ def bucket(b, x, mid, side, pipe, ulen_mid=.55, shell=None, K=None):
     return b
 
 
-def figure(b, x, hip, sh, head, elbow, hand, knee, foot, strap, SPAL, driver=True, thick=1.0):
-    """somebody in overalls with belts and helmet. hip, sh(oulders), head: in the middle of the body; elbow, hand, knee, foot, strap (where the belt comes from): of the right side, x from the middle"""
-    side = lambda s2, p: Vector((x + s2 * p[0], p[1], p[2])); su = SPAL['suit']; wide = 0.180 * thick
+def figure(b, x, hip, sh, head, elbow, hand, knee, foot, strap, SPAL, driver=True, thick=1.0, boot=-0.6):
+    """somebody in overalls with belts and helmet. hip, sh(oulders), head: in the middle of the body; elbow, hand, knee, foot, strap (where the belt comes from): of the right side, x from the middle, or a pair where the left side does something else; boot: how far the toes point ahead, radians"""
+    own = lambda s2, p: p[0 if s2 > 0 else 1] if isinstance(p[0], tuple) else p; side = lambda s2, p: (lambda q: Vector((x + s2 * q[0], q[1], q[2])))(own(s2, p)); su = SPAL['suit']; wide = 0.180 * thick
     b.tube([hip + Vector((0, 0.02, -0.02)), hip + Vector((0, -0.04, 0.16)), (hip + sh) / 2 + Vector((0, 0, 0.06)), sh + Vector((0, 0.0, -0.03)), sh + Vector((0, 0.03, 0.05))], 1.0, 'suit', segs=14, squash=(wide, 0.112), scale=[0.9, 0.95, 1.0, 1.04, 0.6]).pal(su)
     b.tube([sh + Vector((0, 0.04, 0.04)), head + Vector((0, 0.0, -0.10))], 0.056, 'suit', segs=10).pal(SPAL['red' if not driver else 'black'])
     Mh = T(head) @ RX(-0.05); b.sphere(1.0, Mh, 'helmet', u=24, v=14, scale=(0.126, 0.146, 0.136))                                                                      # helmets with a wide dark visor and a small peak
@@ -290,7 +290,7 @@ def figure(b, x, hip, sh, head, elbow, hand, knee, foot, strap, SPAL, driver=Tru
     for s2 in (-1, 1):
         el, ha = side(s2, elbow), side(s2, hand); shj = sh + Vector((s2 * wide, 0.01, -0.015))
         b.tube([shj, (shj + el) / 2 + Vector((s2 * 0.01, 0, 0)), el], 0.051, 'suit', segs=10, scale=[1.1, 1.0, 0.9]).pal(su); b.tube([el, (el + ha) / 2, ha - (ha - el).normalized() * 0.05], 0.044, 'suit', segs=10, scale=[1.0, 0.9, 0.78]).pal(su); b.sphere(1.0, T(ha), 'interior', u=10, v=8, scale=(0.040, 0.052, 0.047)).pal(IP['tan'])
-        hj = hip + Vector((s2 * 0.092, 0.0, 0.0)); kn, fo = side(s2, knee), side(s2, foot); b.tube([hj, (hj + kn) / 2, kn], 0.076, 'suit', segs=10, scale=[1.1, 1.0, 0.82]).pal(su); b.tube([kn, (kn + fo) / 2, fo], 0.060, 'suit', segs=10, scale=[1.0, 0.88, 0.72]).pal(su); b.box((0.082, 0.10, 0.19), T(fo + Vector((0, 0.03, 0.03))) @ RX(-0.6), 'suit', bevel=0.02).pal(SPAL['black'])
+        hj = hip + Vector((s2 * 0.092 * thick, 0.0, 0.0)); kn, fo = side(s2, knee), side(s2, foot); b.tube([hj, (hj + kn) / 2, kn], 0.076, 'suit', segs=10, scale=[1.1, 1.0, 0.82]).pal(su); b.tube([kn, (kn + fo) / 2, fo], 0.060, 'suit', segs=10, scale=[1.0, 0.88, 0.72]).pal(su); b.box((0.082, 0.10, 0.19), T(fo + Vector((0, 0.03, 0.03))) @ RX(boot), 'suit', bevel=0.02).pal(SPAL['black'])
         buckle = hip + Vector((0, 0.11, 0.075)); b.tube([side(s2, strap), sh + Vector((s2 * 0.075, 0.0, 0.085)), sh + Vector((s2 * 0.07, 0.112, -0.03)), (hip + sh) / 2 + Vector((s2 * 0.05, 0.127, 0.03)), buckle], 1.0, 'harness', segs=6, squash=(0.024, 0.004)); b.tube([buckle, hip + Vector((s2 * 0.13, 0.085, 0.04)), hip + Vector((s2 * 0.210, -0.06, -0.06))], 1.0, 'harness', segs=6, squash=(0.024, 0.004))
     b.cyl(0.028, 0.028, 0.02, T(hip + Vector((0, 0.115, 0.075))) @ Z2Y, 'metal_bright', segs=10)
     return b

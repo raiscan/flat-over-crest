@@ -61,11 +61,11 @@ class Cabin:
         for way in bars: b.tube([Vector(p) for p in way], r * .92, 'cage', segs=8)
 
     # ---- the seat, and what hands and feet need
-    def seat(s, b, pipe='scarlet', shell=None, lean=1.):
-        """lean: less than 1 sets the back more upright, where the wall behind it is near"""
-        dy, dz = s.eye.y + .070, s.eye.z - .985; K_ = [(.300, .375, .180, .022), (.210, .360, .194, .050), (.050, .305, .200, .072), (-.120, .285, .198, .084), (-.225, .325, .196, .094), (-.300, .440, .198, .100), (-.365, .590, .208, .105), (-.425, .735, .214, .090), (-.465, .850, .188, .055), (-.490, .920, .146, .030), (-.505, .985, .120, .016), (-.512, 1.020, .098, .008)]
-        bucket(b, s.x, MID, SIDE, EP[pipe], K=[((y if y > -.225 else (y + .225) * lean - .225) + dy, z + dz, w, h) for y, z, w, h in K_], shell=shell and EP[shell])
-        for sx in (-1, 1): b.box((.030, .34, .030), T((s.x + sx * .125, s.eye.y - .02, s.floor + .02)), 'metal_dark')
+    def seat(s, b, pipe='scarlet', shell=None, lean=1., x=None):
+        """lean: less than 1 sets the back more upright, where the wall behind it is near; x: where, if not at the driver's place"""
+        s.sort = dict(pipe=pipe, shell=shell, lean=lean); X = s.x if x is None else x; dy, dz = s.eye.y + .070, s.eye.z - .985; K_ = [(.300, .375, .180, .022), (.210, .360, .194, .050), (.050, .305, .200, .072), (-.120, .285, .198, .084), (-.225, .325, .196, .094), (-.300, .440, .198, .100), (-.365, .590, .208, .105), (-.425, .735, .214, .090), (-.465, .850, .188, .055), (-.490, .920, .146, .030), (-.505, .985, .120, .016), (-.512, 1.020, .098, .008)]
+        bucket(b, X, MID, SIDE, EP[pipe], K=[((y if y > -.225 else (y + .225) * lean - .225) + dy, z + dz, w, h) for y, z, w, h in K_], shell=shell and EP[shell])
+        for sx in (-1, 1): b.box((.030, .34, .030), T((X + sx * .125, s.eye.y - .02, s.floor + .02)), 'metal_dark')
     def pedals(s, b):
         y, z = s.foot
         for dx, w, h in ((-.105, .050, .062), (0, .050, .062), (.105, .042, .110)): M = T((s.x + dx, y, z)) @ RX(-.5); b.box((w, .007, h), M, 'metal_bright', bevel=.002, seg=1).pal(MP['silver']); b.tube([(s.x + dx, y + .006, z + .01), (s.x + dx, y + .07, z + .16)], .006, 'metal_dark', segs=6)
@@ -113,4 +113,14 @@ class Cabin:
     def driver(s):
         b = MB('crew_driver'); e, h = s.eye, s.hub; hip = Vector((s.x, e.y, e.z - .585)); NODE_MATRIX['crew_driver'] = T(hip); q = s.wheel @ Vector((s.rim * math.cos(rad(27)), s.rim * math.sin(rad(27)), .02)); fy, fz = s.foot; ky = (hip.y + fy) / 2 + .02
         figure(b, s.x, hip, Vector((s.x, e.y - .235, e.z - .210)), Vector((s.x, e.y - .155, e.z)), (.305, h.y - .330, h.z - .107), (q.x - s.x, q.y, q.z), (.110, ky, max(hip.z, fz) + math.sqrt(max(.01, .185 - ((fy - hip.y) / 2) ** 2)) * .55), (.090, fy - .05, fz + .02), (.065, e.y - .39, e.z - .125), SPAL); b.done(sharp=50)
-    def rest(s, **k): s.steering(**k); s.needles(); s.hands(); s.driver()
+    def codriver(s):
+        """who calls the corners on a rally, beside the driver, and the seat for it: nodes of their own, for on a circuit the driver is alone. The seat is the driver's, on two plates where it stands high above the floor"""
+        x, e, (fy, fz) = -s.x, s.eye, s.foot; b = MB('seat_codriver'); s.seat(b, **s.sort, x=x); foot, low = s.floor + .03, e.z - .985 + .270
+        if low - foot > .15: [b.box((.008, .24, low - foot), T((x + sx * .125, e.y - .02, (low + foot) / 2)), 'metal_dark') for sx in (-1, 1)]
+        NODE_MATRIX['seat_codriver'] = T((x, e.y, s.floor)); b.done(sharp=40)
+        b = MB('crew_codriver'); hip = Vector((x, e.y, e.z - .585)); NODE_MATRIX['crew_codriver'] = T(hip); ky = (hip.y + fy) / 2 + .02
+        figure(b, x, hip, Vector((x, e.y - .235, e.z - .210)), Vector((x, e.y - .155, e.z)), (.245, hip.y + .080, hip.z + .205), (.100, hip.y + .315, hip.z + .240), (.110, ky, max(hip.z, fz) + math.sqrt(max(.01, .185 - ((fy - hip.y) / 2) ** 2)) * .55), (.090, fy - .05, fz), (.065, e.y - .39, e.z - .125), SPAL, False)
+        b.box((.215, .010, .165), T((x, hip.y + .335, hip.z + .247)) @ RX(-1.0), 'interior').pal(IP['paper']); b.done(sharp=50)      # the notes
+    def rest(s, **k):
+        s.steering(**k); s.needles(); s.hands(); s.driver()
+        if s.x: s.codriver()                                                 # nobody fits beside a driver who sits in the middle

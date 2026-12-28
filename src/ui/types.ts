@@ -274,6 +274,7 @@ export interface CarMedal {
 export interface ResultsData {
   /** The shed keeps its own figures. Anybody out for a drive can find a new machine. */
   shed?: { car: ShedCar; before: number | null; counts: Record<string, number> };
+  /** a motorbike: its own best time so far and what its horn did, beside the medal */ bike?: { car: ShedCar; before: number | null; counts: Record<string, number> };
   found?: ShedCar[];
   spec: StageSpec;
   /** final time in seconds, penalties included */
