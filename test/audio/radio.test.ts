@@ -72,21 +72,30 @@ if (hasOpus()) test('a road added in the middle leaves the other cuts pointing a
   }
 }, 30000);
 
-test('without a worker the voice can fail once without blocking the stage or its notes', async () => {
-  const globals = globalThis as any, saved = [globals.__PACKS__, globals.__FILES__, globals.__WORKERS__], dir = 'audio/voices/rory/';
+test('a voice that fails does not hold up the road, and is back on the next one', async () => {
+  const globals = globalThis as any, saved = [globals.__PACKS__, globals.__FILES__, globals.__WORKERS__, globals.Worker, globals.OfflineAudioContext], dir = 'audio/voices/rory/';
   const warn = console.warn; let warnings = 0;
   try {
     globals.__PACKS__ = { [dir + 'radio.json']: 'index.txt' };
-    globals.__FILES__ = { [dir + 'codriver.json']: '={"voice-glen-1":{"left":[1,1]}}' };
+    globals.__FILES__ = { [dir + 'codriver.json']: '={"voice-common":{},"voice-glen-1":{"left":[1,1]}}', [dir + 'radio.json']: '={"voice-common":[1,2],"voice-glen-1":[3,7]}', [dir + 'radio.webm']: 'AQID' };
     globals.__WORKERS__ = undefined; console.warn = () => warnings++;
     const voice = new VoiceBanks();
     await voice.prefetch('glen-1');
     await Bun.sleep(0);
     await voice.prepare({} as BaseAudioContext, 'glen-1');
+    await Bun.sleep(0);
     expect(voice.plan(['left'])).toEqual([]);
-    expect(warnings).toBe(1);
+    expect(warnings).toBe(2);
+    globals.__WORKERS__ = { audio: 'onmessage = () => {}' };
+    globals.Worker = class { onmessage?: (e: unknown) => void; terminate() {} postMessage({ cuts }: { cuts: number[] }) { queueMicrotask(() => this.onmessage?.({ data: { bytes: new Uint8Array(cuts).buffer } })); } };
+    globals.OfflineAudioContext = class { async decodeAudioData(b: ArrayBuffer) { return { sampleRate: 24000, length: new Uint8Array(b)[0], copyFromChannel() {} }; } };
+    await voice.prepare({} as BaseAudioContext, 'glen-1');
+    await Bun.sleep(5);
+    expect(voice.get(voice.plan(['left'])[0])?.buffer.length).toBe(3);
+    expect(warnings).toBe(2);
+    voice.use('veikko');
   } finally {
-    [globals.__PACKS__, globals.__FILES__, globals.__WORKERS__] = saved; console.warn = warn;
+    [globals.__PACKS__, globals.__FILES__, globals.__WORKERS__, globals.Worker, globals.OfflineAudioContext] = saved; console.warn = warn;
   }
 });
 

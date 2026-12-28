@@ -59,7 +59,6 @@ export class VoiceBanks {
   private sheet: VoiceSheet = {};
   private sheetJob?: Promise<void>;
   private radio?: Radio;
-  private silent = false;
   private bytes = new Map<string, Promise<Bank>>();
   private jobs = new Map<string, Promise<void>>();
   private sound = new Map<string, { buffer: AudioBuffer; shift: number }>();
@@ -69,7 +68,7 @@ export class VoiceBanks {
   /** Somebody else gets in: nothing of the last one stays, and what is still on its way comes too late. False if they sat there already. */
   use(who: CoDriverId): boolean {
     if (who === this.who) return false;
-    this.radio?.close(); this.radio = undefined; this.silent = false;
+    this.radio?.close(); this.radio = undefined;
     this.who = who; this.sheet = {}; this.sheetJob = undefined; this.stage = '';
     this.bytes = new Map(); this.jobs = new Map(); this.sound = new Map();
     return true;
@@ -98,13 +97,12 @@ export class VoiceBanks {
   }
 
   private async each(stage: string | undefined, job: (name: string) => Promise<unknown>): Promise<void> {
-    if (this.silent) return;
     const { who, bytes } = this, dir = `audio/voices/${who}/`;
     const encoded = globalThis.__PACKS__?.[dir + 'radio.json'];
-    // A late radio can join in once the car is moving. It must never hold up the start.
+    // A late radio can join in once the car is moving. It must never hold up the start. One that has failed is switched on again for the next road.
     const loading = this.banks(dir, stage, job).catch(error => {
-      if (bytes !== this.bytes || this.silent) return;
-      if (encoded) { this.silent = true; this.radio?.close(); }
+      if (bytes !== this.bytes) return;
+      this.radio?.close(); this.radio = undefined;
       console.warn('The co-driver has lost the notes', error);
     });
     if (!encoded) await loading;
@@ -118,7 +116,7 @@ export class VoiceBanks {
       if (bytes === this.bytes) this.sheetJob = undefined;
       throw error;
     }
-    if (bytes !== this.bytes || this.silent) return;
+    if (bytes !== this.bytes) return;
     if (stage !== undefined) this.change(stageBank(this.sheet, stage));
     const names = this.stage ? [VOICE_COMMON, this.stage] : [VOICE_COMMON];
     await Promise.all(names.map(job));
