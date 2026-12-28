@@ -30,6 +30,11 @@ describe('smaller shapes in the words of the full one', () => {
     const p = sheet(3), full = unpackNodes(packNodes([node('door', p)])), q = full[0].parts[0], l = levels(), [{ parts: [small] }] = l.add(full, [q.index.slice(0, 6)]), used = [...new Set(q.index.subarray(0, 6))].sort((a, b) => a - b);
     expect(small.position.length / 3).toBe(used.length); used.forEach((v, i) => { expect(small.position.subarray(i * 3, i * 3 + 3)).toEqual(q.position.subarray(v * 3, v * 3 + 3)); expect(small.uv!.subarray(i * 2, i * 2 + 2)).toEqual(q.uv!.subarray(v * 2, v * 2 + 2)); expect(small.color!.subarray(i * 4, i * 4 + 4)).toEqual(q.color!.subarray(v * 4, v * 4 + 4)); });
   });
+  test('one that came damaged is refused, not read for ever', () => {
+    const door = () => packNodes([node('door', sheet(9))]), full = unpackNodes(door()), l = levels(); l.add(full, [full[0].parts[0].index.slice(0, 60)]); const whole = l.behind(door()), head = 8 + new DataView(whole.buffer).getUint32(4, true);
+    expect(unpackShapes(whole).length).toBe(2); expect(() => unpackShapes(whole.slice(0, head + 20))).toThrow('damaged');
+    for (let k = 0; k < 4; k++) { const wrong = whole.slice(); new DataView(wrong.buffer).setUint32(head + k * 4, 4e9, true); expect(() => unpackShapes(wrong)).toThrow('damaged'); }
+  });
   test('a part may stay away, a whole node too, and it keeps its place so that nobody loses his parent', () => {
     const full = unpackNodes(packNodes([node('body', sheet(5), sheet(5, 'trim')), { ...node('wheel', sheet(5, 'tyre')), parent: 0 }])), l = levels(), one = l.add(full, [new Uint32Array(0), full[0].parts[1].index, new Uint32Array(0)]), two = l.add(one, [one[0].parts[0].index.slice(0, 3)]);
     const back = unpackShapes(l.behind(packNodes([node('body', sheet(5), sheet(5, 'trim')), { ...node('wheel', sheet(5, 'tyre')), parent: 0 }]))); expect(back).toEqual([full, one, two]); expect(back[1].map(n => [n.name, n.parent, n.parts.map(p => p.material)])).toEqual([['body', -1, ['trim']], ['wheel', 0, []]]);

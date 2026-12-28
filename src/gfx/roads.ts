@@ -1,9 +1,18 @@
 /** What the grounds and lights of all places are made of. */
 import type { CloudShade } from './sea/clouds.ts';
 
-/** A ground has at most this many points along a side, on the graphics card (ground.ts) and on its way there (tools/lighter.ts). A repeat is 1.7 to 4 m: at speed, and from a seat at any speed, a finer one is lost between the points of the screen, and it would weigh four times as much in both places. */
+/** A ground has so many points along a side, on the graphics card (ground.ts) and on its way there (tools/lighter.ts): with a repeat of 1.7 to 4 m a finer one would be lost between the points of the screen, and it would weigh four times as much in both places. */
 export const GROUND_POINTS = 1024;
-export interface GroundLayer { name: string; /** metres per repeat */ size: number; /** strength of the bumps */ bump: number; /** brightness and colour trim */ tint?: [number, number, number] }
+/**
+ * But not these: they lie right under the wheels, and with so few points photographs of a 4K screen would lose a twentieth to a quarter of their finest detail, most of it from the bumper. With as many as
+ * stand here they lose nothing, or no more than a twentieth from the bumper and half of that from the seat. The first four are wide and have a fine, even grain; between stones it shows less.
+ */
+const FINER: Readonly<Record<string, number>> = { snow_packed: 2048, track_ochre: 2048, coast_tarmac: 2048, dirt_red: 2048, gravel_wet_grey: 1536, gravel_pale: 1536, gravel_loose: 1536, gravel_black: 1536 };
+/** how many points along its side this ground may have */
+export const pointsOf = (name: string): number => FINER[name] ?? GROUND_POINTS;
+/** does a wheel run on this layer of a place? The first three are its road; others say so themselves */
+export const underWheels = (l: GroundLayer, i: number): boolean => i < 3 || !!l.road;
+export interface GroundLayer { name: string; /** metres per repeat */ size: number; /** strength of the bumps */ bump: number; /** brightness and colour trim */ tint?: [number, number, number]; /** it is not one of the first three, but the wheels run on it as well: what the build keeps of its picture depends on it (tools/fineness.ts) */ road?: true }
 export interface GroundLook { /** the stone of the field walls, and how much of the common colour it covers */ walls?: readonly [number, number, number, number]; layers: GroundLayer[]; tileSizes: Float32Array; head: string; defines: Record<string, string | number>; /** the ground's average colour times the share of it that lies in the open: this much light comes back up */ back: [number, number, number]; open: number }
 
 /** Light and air for one look. Colours are relative to the sky picture's own brightness. */

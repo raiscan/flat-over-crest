@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { Cell } from '../../src/shared/files.ts';
 import type { Node } from '../../src/gfx/glb.ts';
-import { alike, carLayers, enough, fades, fit, fold, lowest, sheets, sizeOf } from '../../tools/lighter.ts';
+import { alike, carLayers, enough, fades, fit, fold, lightest, lowest, sheets, sizeOf } from '../../tools/lighter.ts';
 
 test('paint, fabric and the dye on a glove keep their coordinates, bare metal loses only unused data', () => {
   const part = (material: string) => ({ material, position: new Float32Array(3), normal: Float32Array.of(1, 0, 0), index: Uint32Array.of(0), uv: Float32Array.of(0.5, 0.25), color: Uint8Array.of(115, 72, 65, 255) });
@@ -47,6 +47,10 @@ test('the lowest quality that is good enough is found in a handful of tries; whe
   const tried: number[] = [], from = (least: number, limit: number, most?: number) => lowest(least, async q => { tried.push(q); return q >= limit; }, most);
   expect(await from(40, 0)).toBe(40); expect(await from(40, 73)).toBe(74); expect(await from(50, 41)).toBe(50); expect(await from(72, 82)).toBe(82); expect(tried.length).toBeLessThanOrEqual(4 * 5); expect(Math.min(...tried)).toBeGreaterThanOrEqual(40);
   tried.length = 0; expect(await from(50, 99)).toBe(88); expect(Math.min(...tried)).toBeGreaterThanOrEqual(50); expect(await from(40, 99, 60)).toBe(60); expect(await from(40, 45, 60)).toBe(46);
+});
+test('what travels has to be good enough itself, not only the quick encoding the search looked at', async () => {
+  const packed: string[] = [], from = (short: number, most?: number) => { packed.length = 0; return lightest(40, async (q, ...how) => { if (!how.length) packed.push(String(q)); return Uint8Array.of(q, how.length ? 0 : short); }, async w => w[0] - w[1] >= 61, most); };
+  expect([...await from(0)]).toEqual([62, 0]); expect(packed).toEqual(['62']); expect((await from(3))[0]).toBe(64); expect(packed).toEqual(['62', '64']); expect((await from(9, 66))[0]).toBe(66); // never better than the best
 });
 test('colours may lose a little beside their grain, and what is transparent does not count', () => {
   const W = 32, r = (() => { let s = 5; return () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff - 0.5; })(), was = Uint8Array.from({ length: W * W * 4 }, (_, i) => i % 4 === 3 ? 255 : 128 + r() * 120), off = (by: number) => was.map((x, i) => i % 4 === 3 ? x : x + (r() > 0 ? by : -by));

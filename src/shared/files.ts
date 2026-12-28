@@ -170,15 +170,17 @@ function carriers(paths: string[]): string[] { return globalThis.__PACKS__ ? [..
 /** a file out of its pack; null if it travels alone. A pack that is on its way may have been asked for by a stage given up since */
 async function fromPack(path: string, model: boolean): Promise<Uint8Array<ArrayBuffer> | Node[] | null> {
   const name = packOf(path); if (!name) return null; const known = packs.get(name); if (known) return sharing(takeOut(known, name, path, model), () => fromPack(path, model));
-  const p: Open = { all: fetchBytes(name).then(b => name.endsWith('.txt') ? openPack(b) : { bytes: new Uint8Array(b), list: globalThis.__PARTS__ ?? {} }) }; packs.set(name, p); p.all.catch(() => close(name, p)); return takeOut(p, name, path, model);
+  const p: Open = { all: fetchBytes(name).then(b => name.endsWith('.txt') ? openPack(b) : { bytes: new Uint8Array(b), list: globalThis.__PARTS__ ?? {} }) }; packs.set(name, p); return takeOut(p, name, path, model);
 }
 const close = (name: string, p: Open): void => { if (packs.get(name) === p) packs.delete(name); };
-async function takeOut(p: Open, name: string, path: string, model: boolean): Promise<Uint8Array<ArrayBuffer> | Node[]> {
-  const { bytes, list } = await p.all, at = list[path]; clearTimeout(p.timer); p.timer = setTimeout(() => close(name, p), OPEN); if (!at) throw new Error(`${path} is not in its pack`);
-  if (name.endsWith('.webp')) return page(bytes.subarray(at[0], at[1]));
-  const [from, to, size, which] = at, make = () => help({ text: bytes.slice(from, to), size: size!, model });
+/** a pack that never came or came damaged is not kept: whoever asks next gets a new one */
+async function takeOut(p: Open, name: string, path: string, model: boolean): Promise<Uint8Array<ArrayBuffer> | Node[]> { try { return await find(p, name, path, model); } catch (problem) { close(name, p); throw problem; } }
+async function find(p: Open, name: string, path: string, model: boolean): Promise<Uint8Array<ArrayBuffer> | Node[]> {
+  const { bytes, list } = await p.all, at = list[path], piece = (from: Uint8Array<ArrayBuffer>, [a, b]: readonly [number, number, ...unknown[]]) => { if (b > from.length) throw new Error(`${name} came cut short`); return from.subarray(a, b); }; clearTimeout(p.timer); p.timer = setTimeout(() => close(name, p), OPEN); if (!at) throw new Error(`${path} is not in its pack`);
+  if (name.endsWith('.webp')) return page(piece(bytes, at));
+  const [from, , size, which] = at, make = () => help({ text: piece(bytes, at).slice(), size: size!, model });
   if (size === undefined) {
-    const all = name.endsWith('.txt') ? list[''] : undefined, plain = (all ? await (p.plain ??= help({ text: bytes.slice(all[0], all[1]), size: all[2]!, model: false, plain: true }) as Promise<Uint8Array<ArrayBuffer>>) : bytes).slice(from, to);
+    const all = name.endsWith('.txt') ? list[''] : undefined, plain = piece(all ? await (p.plain ??= help({ text: piece(bytes, all).slice(), size: all[2]!, model: false, plain: true }) as Promise<Uint8Array<ArrayBuffer>>) : bytes, at).slice();
     // A recording listed as plain text in the co-driver's index is a cutting list. The sound itself travels as MP3.
     if (!name.endsWith('.txt') || !path.endsWith('.mp3')) return plain; const dir = path.slice(0, path.lastIndexOf('/') + 1);
     return assemble(JSON.parse(new TextDecoder().decode(plain)), file => fetchBytes(dir + file));
@@ -187,7 +189,7 @@ async function takeOut(p: Open, name: string, path: string, model: boolean): Pro
   if (which === undefined) return (await make() as Node[][])[0];
   // made together, and each given away once: whoever takes one changes it
   const known = p.shapes?.get(from), s = known && !known.given.has(which) ? known : { all: make() as Promise<Node[][]>, given: new Set<number>() }; (p.shapes ??= new Map()).set(from, s); s.given.add(which);
-  const shapes = await s.all, mine = shapes[which]; shapes[which] = []; return mine;
+  const shapes = await s.all, mine = shapes[which]; if (!mine) throw new Error(`${path} is not among its shapes`); shapes[which] = []; return mine;
 }
 /** a packed model; null while developing, where models are files of their own */
 export const fetchModel = (path: string): Promise<Node[] | null> => fromPack(path, true) as Promise<Node[] | null>;

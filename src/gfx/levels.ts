@@ -43,8 +43,8 @@ export function levels(): Levels {
 
 /** the shapes in there: only the full one, or that and its smaller ones */
 export function unpackShapes(data: Uint8Array): Node[][] {
-  const u32 = (at: number) => new DataView(data.buffer, data.byteOffset).getUint32(at, true); if (u32(0)) return [unpackNodes(data)];
-  const all = [unpackNodes(data.subarray(8, 8 + u32(4)))], head = 8 + u32(4); let count = head + 16, bit = count + u32(head), tri = bit + u32(head + 4), slack = tri + u32(head + 8), skew = slack + u32(head + 12); const end = bit;
+  const lengths = new DataView(data.buffer, data.byteOffset, data.length), u32 = (at: number) => lengths.getUint32(at, true); if (u32(0)) return [unpackNodes(data)];
+  const all = [unpackNodes(data.subarray(8, 8 + u32(4)))], head = 8 + u32(4); let count = head + 16, bit = count + u32(head), tri = bit + u32(head + 4), slack = tri + u32(head + 8), skew = slack + u32(head + 12); const end = bit, damaged = () => new Error('a shape came damaged'); if (skew > data.length) throw damaged();
   const read = (p: Part, triangles: number): Part => {
     const n = p.position.length / 3, stay = new Uint32Array(n); let m = 0; for (let i = 0; i < n; i++) if (data[bit + (i >> 3)] >> (i & 7) & 1) stay[m++] = i; bit += (n + 7) >> 3;
     const index = new Uint32Array(triangles * 3), used = new Uint8Array(m), order = new Uint32Array(m), edges = new Int32Array(32), last = new Int32Array(16); let low = 0, seen = 0, e = 0, l = 0;
@@ -58,6 +58,6 @@ export function unpackShapes(data: Uint8Array): Node[][] {
     }
     return only(p, stay.subarray(0, m), index);
   };
-  while (count < end) all.push(all[all.length - 1].map(node => ({ ...node, parts: node.parts.flatMap(p => { let n = 0, shift = 0, b: number; do { b = data[count++]; n |= (b & 127) << shift; shift += 7; } while (b > 127); return n ? [read(p, n)] : []; }) })));
+  for (let from = count; count < end; from = count) { all.push(all[all.length - 1].map(node => ({ ...node, parts: node.parts.flatMap(p => { let n = 0, shift = 0, b: number; do { b = data[count++]; n |= (b & 127) << shift; shift += 7; } while (b > 127); return n ? [read(p, n)] : []; }) }))); if (count === from) throw damaged(); }
   return all;
 }

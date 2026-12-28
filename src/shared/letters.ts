@@ -11,7 +11,7 @@ export function toLetters(bytes: Uint8Array): Uint8Array {
   for (let i = 0; o < out.length;) { while (n < 13) { hold = hold << 8 | (i < bytes.length ? bytes[i++] : 0); n += 8; } n -= 13; const v = hold >> n; hold &= (1 << n) - 1; out[o++] = LETTERS.charCodeAt(v % 91); out[o++] = LETTERS.charCodeAt(v / 91 | 0); } return out;
 }
 export function fromLetters(text: Uint8Array, size: number): Uint8Array<ArrayBuffer> {
-  const out = new Uint8Array(size); let hold = 0, n = 0, o = 0;
+  if (text.length < Math.ceil(size * 8 / 13) * 2) throw new Error('some letters are missing'); const out = new Uint8Array(size); let hold = 0, n = 0, o = 0;
   for (let i = 0; o < size; i += 2) { hold = hold << 13 | ONE[text[i]] + TWO[text[i + 1]]; n += 13; while (n > 7 && o < size) { n -= 8; out[o++] = hold >> n; } hold &= (1 << n) - 1; } return out;
 }
 

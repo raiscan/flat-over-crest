@@ -192,9 +192,18 @@ test('a pack that did not come is asked for again, and what is not in it is name
   } finally { delete g.__PACKS__; }
 });
 
+test('a pack that came cut short says so and is not kept: whoever asks next gets a new one', async () => {
+  const inside = { 'car/y/a.json': JSON.stringify(Array.from({ length: 300 }, (_, i) => i)), 'car/y/b.bin': bytes('gearbox') }, whole = makePack(inside, {}, deflateRawSync(plainOf(inside))), paths = Object.keys(inside);
+  calls = []; g.__PACKS__ = Object.fromEntries(paths.map(p => [p, 'car/y/model.txt']));
+  try {
+    const short = Promise.all(paths.map(p => files.fetchBytes(p).then(() => 'came', String))); await rest(); find('car/y/model.txt').answer(whole.slice(0, whole.indexOf('\n') + 9)); for (const said of await short) check(said).toContain('came cut short');
+    const again = Promise.all(paths.map(p => files.fetchBytes(p))); await rest(); check(calls.length).toBe(2); find('car/y/model.txt').answer(whole); check((await again).map(text)).toEqual([inside['car/y/a.json'], 'gearbox']);
+  } finally { delete g.__PACKS__; }
+});
+
 test('bytes as letters: nothing is lost, whatever the length, and every letter is one a text file may hold', () => {
   for (const n of [0, 1, 2, 12, 13, 14, 255, 4099]) {
-    const b = Uint8Array.from({ length: n }, (_, i) => n === 255 ? 255 : (i * 7919 + n) >> 3 & 255), t = toLetters(b); check(t.length).toBe(Math.ceil(n * 8 / 13) * 2); check(fromLetters(t, n)).toEqual(b as never);
+    const b = Uint8Array.from({ length: n }, (_, i) => n === 255 ? 255 : (i * 7919 + n) >> 3 & 255), t = toLetters(b); check(t.length).toBe(Math.ceil(n * 8 / 13) * 2); check(fromLetters(t, n)).toEqual(b as never); if (n) check(() => fromLetters(t.subarray(2), n)).toThrow('missing');
     check([...t].every(c => c > 32 && c < 127 && !'"\\<'.includes(String.fromCharCode(c)))).toBe(true);
   }
   const { bytes: all, list } = openPack(bytes(makePack({ a: 'plain – text\n', b: Uint8Array.of(1, 2, 3), c: '' })).buffer); check(text(all.slice(...list.a.slice(0, 2) as [number, number]).buffer)).toBe('plain – text\n'); check([...fromLetters(all.subarray(list.b[0], list.b[1]), list.b[2]!)]).toEqual([1, 2, 3]); check(list.c[0]).toBe(list.c[1]);

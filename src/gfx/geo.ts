@@ -214,7 +214,7 @@ export function packNodes(nodes: Node[], reorder?: Reorder, step = 0.0001, bits 
 const guess = (q: Uint16Array, k: number, a: number, b: number, c: number): number => c >= 0 ? q[a * 5 + k] + q[b * 5 + k] - q[c * 5 + k] : b >= 0 ? (q[a * 5 + k] + q[b * 5 + k]) >> 1 : a >= 0 ? q[a * 5 + k] : 0;
 
 export function unpackNodes(data: Uint8Array): Node[] {
-  const size = new DataView(data.buffer, data.byteOffset).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(data.subarray(4, 4 + size))) as Head, count = (f: (p: Head['parts'][0]) => unknown) => sum(head.parts.map(p => f(p) ? p.v : 0)), V = count(() => 1), U = count(p => p.uv), C = count(p => p.c), top = (1 << head.bits) - 2;
+  const size = new DataView(data.buffer, data.byteOffset, data.length).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(data.subarray(4, 4 + size))) as Head, count = (f: (p: Head['parts'][0]) => unknown) => sum(head.parts.map(p => f(p) ? p.v : 0)), V = count(() => 1), U = count(p => p.uv), C = count(p => p.c), top = (1 << head.bits) - 2;
   let tri = 4 + size; const slack = tri + sum(head.parts.map(p => p.i)) / 3;
   const [places, directions] = head.own ?? [V, V], P = slack + head.loose, N = P + places * 6, T = N + directions * 4, K = T + U * 4;
   // Put the origin back before sharing places across parts. Only the low 16 bits matter when the next part subtracts its origin.

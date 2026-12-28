@@ -94,6 +94,10 @@ export function fades(p: Uint8Array): boolean { let some = 0, part = 0; for (let
 const LADDER = Array.from({ length: 25 }, (_, i) => 40 + i * 2);
 /** the lowest of these qualities that is good enough; the best where none is */
 export async function lowest(least: number, good: (quality: number) => Promise<boolean>, most = 88): Promise<number> { let lo = LADDER.indexOf(least), hi = LADDER.indexOf(most); while (lo < hi) { const mid = (lo + hi) >> 1; if (await good(LADDER[mid])) hi = mid; else lo = mid + 1; } return LADDER[lo]; }
+/** As light as is still good enough. The search looks at quick encodings; what travels is packed with more care, and now and then that falls just short where the quick one had passed: then it goes up until that is good enough, too */
+export async function lightest(least: number, pack: (quality: number, ...how: string[]) => Promise<Uint8Array>, good: (picture: Uint8Array) => Promise<boolean>, most = 88): Promise<Uint8Array> {
+  for (let q = await lowest(least, async q => good(await pack(q, '-define', 'webp:method=4')), most); ; q += 2) { const w = await pack(q); if (q >= most || await good(w)) return w; }
+}
 /** a channel at half the size */
 function half(p: Uint8Array, w: number, h: number): Uint8Array { const W = w >> 1, H = h >> 1, out = new Uint8Array(W * H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * 2 * w + x * 2; out[y * W + x] = p[i] + p[i + 1] + p[i + w] + p[i + w + 1] + 2 >> 2; } return out; }
 
@@ -128,8 +132,8 @@ export async function lighter(all: string[], read: (f: string) => Uint8Array, sa
       const raw = s.files.map(read), whole = await once(['sheet', s.least, s.most, s.tiles ?? 0, s.files.map(most), s.files.map(f => /_(\w+)\.jpg$/.exec(f)![1])], raw, async () => {
         const pictures = await Promise.all(raw.map(async (b, i) => { const [w, h, smaller] = fit(sizeOf(b), most(s.files[i])); return { kind: /_([a-z]+)\.jpg$/.exec(s.files[i])![1], w, h, rgb: await run(magick('jpg:-', ...smaller, '-depth', '8', 'rgb:-'), b) }; })), f = fold('', pictures);
         const at = (q: number, ...how: string[]) => run(magick('-size', `${f.w}x${f.h}`, '-depth', '8', 'gray:-', '-quality', String(q), ...plain, ...how, 'webp:-'), f.grey);
-        let quality = s.least; if (s.least < s.most) { /* of a relief its bumps count, elsewhere everything */ const relief = f.folds.flatMap((d, i) => pictures[i].kind === 'ra' ? [] : d.slice(3, /^nr[mh]$/.test(pictures[i].kind) ? 5 : 6).filter(Array.isArray)) as [number, number, number, number][]; quality = await lowest(quality, async q => enough(f.grey, await run(magick('webp:-', '-colorspace', 'gray', '-depth', '8', 'gray:-'), await at(q, '-define', 'webp:method=4')), f.w, relief, s.tiles ?? Infinity), s.most); }
-        const webp = await at(quality);
+        /* of a relief its bumps count, elsewhere everything */ const relief = f.folds.flatMap((d, i) => pictures[i].kind === 'ra' ? [] : d.slice(3, /^nr[mh]$/.test(pictures[i].kind) ? 5 : 6).filter(Array.isArray)) as [number, number, number, number][];
+        const webp = s.least < s.most ? await lightest(s.least, at, async w => enough(f.grey, await run(magick('webp:-', '-colorspace', 'gray', '-depth', '8', 'gray:-'), w), f.w, relief, s.tiles ?? Infinity), s.most) : await at(s.least);
         if (webp.length > raw.reduce((a, b) => a + b.length, 0)) return new Uint8Array(0); const head = new TextEncoder().encode(JSON.stringify(f.folds) + '\n'), both = new Uint8Array(head.length + webp.length); both.set(head); both.set(webp, head.length); return both;
       }); if (!whole.length) { s.files.forEach(f => taken.delete(f)); return; }
       const line = whole.indexOf(10) + 1, folds = JSON.parse(new TextDecoder().decode(whole.subarray(0, line))) as Fold[]; put(name, whole.subarray(line)); s.files.forEach((f, i) => { out.gone.add(f); out.folds[f] = [name, ...folds[i].slice(1)] as Fold; });
@@ -140,7 +144,7 @@ export async function lighter(all: string[], read: (f: string) => Uint8Array, sa
   if (works) for (const f of all) if (/^car\/.*\.(webp|jpg)$/.test(f) && !/\/(livery_mask|digits|[^/]*_nrm\.)/.test(f)) jobs.push(async () => {
     const b = read(f), type = f.endsWith('.jpg') ? 'jpg:-' : 'webp:-', print = f.endsWith('/livery_decals.webp'), small = await once(['colours', print], [b], async () => {
       const raw = (p: Uint8Array, type = 'webp:-') => run(magick(type, '-depth', '8', 'rgba:-'), p), was = await raw(b, type), few = print && !fades(was);
-      const at = (q: number, ...how: string[]) => run(magick(type, '-quality', String(q), ...plain, ...(print ? [] : even), ...how, '-define', `webp:exact=${!print}`, '-define', `webp:alpha-quality=${few ? 60 : 100}`, 'webp:-'), b), w = await at(print ? 72 : await lowest(72, async q => alike(was, await raw(await at(q, '-define', 'webp:method=4')), sizeOfAny(f, b)[0]))); return w.length < b.length * 0.9 ? w : new Uint8Array(0);
+      const at = (q: number, ...how: string[]) => run(magick(type, '-quality', String(q), ...plain, ...(print ? [] : even), ...how, '-define', `webp:exact=${!print}`, '-define', `webp:alpha-quality=${few ? 60 : 100}`, 'webp:-'), b), w = print ? await at(72) : await lightest(72, at, async w => alike(was, await raw(w), sizeOfAny(f, b)[0])); return w.length < b.length * 0.9 ? w : new Uint8Array(0);
     });
     if (small.length) swap(f, small);
   });
@@ -151,7 +155,7 @@ export async function lighter(all: string[], read: (f: string) => Uint8Array, sa
     // leaves and fur are dappled, so only roads, stones and walls are watched for a wrong tint; and as every packing costs them a little, they stay as they came unless that saves a fifth
     const b = read(f); if (b.length < 100e3) return; const steps = f.startsWith('plants/') ? 70 : 100, dappled = /^(plants|animals)\//.test(f), small = await once(['grain', most(f), steps, dappled], [b], async () => {
       const [W, , smaller] = fit(sizeOfWebP(b), most(f)), first = thinner(smaller), raw = (p: Uint8Array, ...how: string[]) => run(magick('webp:-', ...how, '-depth', '8', 'rgba:-'), p), was = await raw(b, ...first), at = (q: number, ...how: string[]) => run(magick('webp:-', ...first, '-quality', String(q), ...plain, ...even, ...how, '-define', 'webp:exact=true', '-define', `webp:alpha-quality=${steps}`, '-define', 'webp:alpha-filtering=2', 'webp:-'), b);
-      const w = await at(await lowest(50, async q => alike(was, await raw(await at(q, '-define', 'webp:method=4')), W, dappled ? Infinity : 1.4))); return w.length < b.length * (dappled ? 0.9 : 0.8) ? w : new Uint8Array(0);
+      const w = await lightest(50, at, async w => alike(was, await raw(w), W, dappled ? Infinity : 1.4)); return w.length < b.length * (dappled ? 0.9 : 0.8) ? w : new Uint8Array(0);
     }); if (small.length) out.files.set(f, small);
   });
   // The photographs in the menus: nobody drives up to them. Dust and northern lights are smooth, so here WebP may blur the seams between its squares, which would take the grain off a road

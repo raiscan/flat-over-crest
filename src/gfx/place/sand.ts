@@ -4,7 +4,7 @@ import type { GroundLayer } from '../roads.ts';
  *  All of it is there already for the outback and the plain: only the colours are this place's own */
 export const SAND_LAYERS: GroundLayer[] = [
   { name: 'track_ochre_loose', size: 2.6, bump: 0.8, tint: [1.12, 1.42, 1.76] }, { name: 'sand_red', size: 3.1, bump: 1.15, tint: [1.50, 2.28, 2.10] }, { name: 'track_ochre_loose', size: 3.4, bump: 1, tint: [0.98, 1.40, 2.10] },
-  { name: 'sand_red', size: 4.4, bump: 0.22, tint: [1.80, 2.72, 2.52] }, { name: 'rock_red', size: 6, bump: 1, tint: [1.00, 1.22, 1.40] }];
+  { name: 'sand_red', size: 4.4, bump: 0.22, tint: [1.80, 2.72, 2.52], road: true }, { name: 'rock_red', size: 6, bump: 1, tint: [1.00, 1.22, 1.40] }];
 
 /** Goes behind COMMON_HEAD: sand to the horizon, and a faint track through it */
 export const SAND_GROUND = `
