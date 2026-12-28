@@ -10,7 +10,7 @@ import { ShedSound } from '../../src/audio/tricks';
 import { vehicleState } from '../../src/game/pose';
 
 /** a sound card made of paper: it only remembers what every knob was turned to */
-class Param { value = 1; setTargetAtTime(v: number) { this.value = v; } setValueAtTime(v: number) { this.value = v; } linearRampToValueAtTime(v: number) { this.value = v; } cancelScheduledValues() {} }
+class Param { value = 1; setTargetAtTime(v: number) { this.value = v; } setValueAtTime(v: number) { this.value = v; } linearRampToValueAtTime(v: number) { this.value = v; } exponentialRampToValueAtTime(v: number) { this.value = v; } cancelScheduledValues() {} }
 function paper() {
   const nodes: Record<string, any[]> = {};
   const make = (kind: string) => () => {
