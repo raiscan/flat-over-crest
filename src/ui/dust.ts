@@ -68,6 +68,7 @@ export class DustScreen implements Screen {
   private main = h('div', 'main rise'); private who = h('div', 'who rise'); private side = h('div', 'side rise');
   private tiles: { road: StageSpec; el: HTMLElement }[];
   /** the class that is being looked at, as long as no journey is under way */ private class: DustClass = 'car';
+  /** what stood in the garage last, by class */ private last: Partial<Record<DustClass, CarId>> = {};
   /** "Give up?" has been asked */ private asked = false; private bits: HTMLElement | null = null;
   constructor(private ctx: Ctx) {
     this.prompts = new Prompts(ctx); this.bar = new ActionBar(ctx); this.purse = new PurseTag(ctx);
@@ -84,7 +85,7 @@ export class DustScreen implements Screen {
   }
   leave(): void { this.bits?.remove(); }
   /** a machine of the class into the garage, if another one stands there */
-  private choose(): void { const list = this.machines(), { car } = this.ctx.settings(); if (list.length && !list.includes(car)) this.ctx.change(x => { x.car = list[0]!; }); }
+  private choose(): void { const list = this.machines(), { car, taken } = this.ctx.settings(), want = [this.last[this.class], this.class === 'car' ? taken.rally : undefined].find(id => id && list.includes(id)) ?? list[0]; if (want && !list.includes(car)) this.ctx.change(x => { x.car = want; }); }
   private draw(): void {
     const { ctx } = this, { host } = ctx, { dust } = host, { on, next, again, over, roads } = dust, c = on ? classOf(on.car) : this.class, p = (text: string) => { const el = h('p'); setText(el, text); return el; };
     for (const [i, { road, el }] of this.tiles.entries()) { const grade = dust.marks[c][i] as Grade; toggle(el, 'done', !!on && i < on.runs.length || !on && !!grade); toggle(el, 'next', road === next); el.querySelector('.foc-medal')?.remove(); if (grade) el.appendChild(medalDisc(MEDAL[grade]!) as unknown as Node); }
@@ -114,7 +115,7 @@ export class DustScreen implements Screen {
     this.refresh();
   }
   private swap(way: -1 | 1): void { const now = this.ctx.settings().car, next = cycle(this.machines(), now, way); if (!next || next === now) return; this.ctx.host.sound('move'); this.ctx.change(x => { x.car = next; }); this.draw(); }
-  private turn(to: DustClass): void { if (to === this.class) return; this.class = to; this.ctx.host.sound('move'); this.choose(); this.draw(); }
+  private turn(to: DustClass): void { if (to === this.class) return; const { car } = this.ctx.settings(); if (goes(car)) this.last[classOf(car)] = car; this.class = to; this.ctx.host.sound('move'); this.choose(); this.draw(); }
   refresh(): void { const { on } = this.ctx.host.dust; this.prompts.set(on ? [{ nav: 'ok', label: 'Choose' }, { nav: 'left', label: 'Move' }, { nav: 'back', label: 'Back' }] : [{ nav: 'ok', label: 'Start' }, { nav: 'left', label: 'Other one' }, { nav: 'up', label: 'Cars, bikes, trucks' }, { nav: 'back', label: 'Back' }]); }
   nav(input: NavInput): void {
     const free = !this.ctx.host.dust.on;

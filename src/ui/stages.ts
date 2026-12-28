@@ -43,7 +43,7 @@ export const STAGES_CSS = css`
 .foc-stages .pics .got { top: 0; height: 100%; } .foc-stages .pics .got .foc-cup { width: 46u; height: 46u; }
 .foc-stages .pics.close .idx { display: none; } .foc-stages .pics.close .name { top: calc(var(--tall)*.5 - 21u); font-size: 42u; }
 .foc-stages .panel { position: absolute; left: 640u; right: 0; top: 112u; bottom: 84u; }
-.foc-stages .panel .foc-tabs { margin-bottom: 18u; gap: 40u; } .foc-stages .panel .foc-tabs.many { gap: 26u; }
+.foc-stages .panel .foc-tabs { margin-bottom: 18u; gap: 40u; } .foc-stages .panel .foc-tabs.many { gap: 26u; } .foc-place .got.eight { gap: 3u; } .foc-place .got.eight .foc-medal { width: 22u; height: 22u; }
 .foc-stages .panel .foc-tab { font-size: 30u; letter-spacing: .1em; display: flex; gap: 14u; align-items: baseline; }
 .foc-stages .panel .foc-tab i { font-style: normal; font-size: 21u; color: var(--sig); letter-spacing: .14em; }
 .foc-stages .panel > .name { font: 600 92u/.95 'FOC Cond', sans-serif; letter-spacing: .012em; text-transform: uppercase; white-space: nowrap; }
@@ -261,7 +261,7 @@ export class StagesScreen implements Screen {
       clear(this.gotEls[i]);
       if (!(FIRST as readonly PlaceId[]).includes(p) && !this.stagesOf(p).some(st => this.ctx.host.record(st.id)) && p !== DESERT) { this.gotEls[i].appendChild(h('span', 'new', 'New!')); return; }
       for (const st of this.stagesOf(p)) this.gotEls[i].appendChild(medalDisc(shownMedal(this.ctx.host.record(st.id))));
-      if (p === DESERT) this.gotEls[i].appendChild(trophy(Math.max(...Object.values(this.ctx.host.dust.best)) as Grade)); else this.gotEls[i].appendChild(trophy(this.ctx.host.purse.cups[p]));
+      toggle(this.gotEls[i], 'eight', p === DESERT); if (p === DESERT) this.gotEls[i].appendChild(trophy(Math.max(...Object.values(this.ctx.host.dust.best)) as Grade)); else this.gotEls[i].appendChild(trophy(this.ctx.host.purse.cups[p]));
     });
     const s = this.ctx.settings(), own = CAR_SPEC[s.car] ?? CAR_SPEC.vesper, { portrait } = this.ctx; clear(this.mine); toggle(this.mine, 'gold', own.paint !== 'colours'); toggle(this.mine, 'plain', portrait.look !== lookOf(s));
     add(this.mine, [portrait.look === lookOf(s) && portrait.el, h('span', 'foc-label foc-shadow', 'Your car'), h('b', 'foc-shadow', own.name)]);

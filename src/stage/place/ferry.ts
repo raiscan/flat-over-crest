@@ -33,7 +33,7 @@ function land(_: StageSpec, N: Noise2, M: Noise2): (u: number, v: number) => num
 const wood = (N: Noise2, x: number, z: number): number => { const n = -z; return saturate((N.at(x / 120, n / 120) + 0.15) * 2.5) * smoothstep(2150, 1950, n); };
 
 function dress(k: Kit, when: 'first' | 'last'): void {
-  if (when === 'last') return; const m = new Mason(k), { rng, at, half, L, props } = k;
+  if (when === 'last') { for (let i = k.props.length - 1; i >= 0; i--) { const p = k.props[i]!; if (p.s > k.L + 50 && (p.type === 'parapet' || p.type === 'barrier')) k.props.splice(i, 1); } return; } /* no walls of stone inside a ship */ const m = new Mason(k), { rng, at, half, L, props } = k;
   // houses on both sides of the streets, wall to wall, two and three floors high, with somebody at home here and there
   const roofs = [{ shape: 'gable', high: 3.2, stuff: 'tile', tone: 0.4 }, { shape: 'gable', high: 3.6, stuff: 'slate', tone: 0.3 }, { shape: 'hip', high: 2.6, stuff: 'tile', tone: 0.6 }] as const, clear = (x: number, n: number, r: number) => k.clearOf(x, -n) > r;
   for (const e of [-1, 1]) for (let s = TOWN; s < KAI - 40;) { const wide = rng.range(7, 11), deep = rng.range(8, 10), gap = 2.1, d = e * (half(s + wide / 2, e) + gap + deep / 2), p = at(s + wide / 2, d), high = rng.pick([6.2, 6.4, 8.8, 9]); if (clear(p.x, -p.z, deep / 2 + gap - 0.7) && Math.abs(k.track.road.k[k.ix(s + wide / 2)]!) < 0.012) m.house(p.x, -p.z, p.psi, deep, high, wide - 0.25, { stuff: 'plaster', tone: rng.next(), windows: 'tall' }, { ...rng.pick(roofs), over: 0.35 }); s += wide; }

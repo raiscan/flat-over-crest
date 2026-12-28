@@ -20,7 +20,7 @@ const world = (own: CarId[] = ['vesper', 'tarn', 'billycan', 'conker']) => {
 
 test('before the journey: three classes, one machine out of the own garage, and the door of the trucks says what opens it', () => {
   const w = world(); w.page.enter(); expect(w.text()).toContain('Eight stages, one car'); expect(w.text()).toContain('Vesper'); w.press('right'); expect(w.settings().car).toBe('tarn'); w.press('down'); expect(w.settings().car).toBe('billycan'); expect(w.text()).toContain('one motorbike'); w.press('down'); expect(w.text()).toContain('Win a medal on all eight stages'); expect(w.choice()).toBe('Back'); expect(w.settings().car).toBe('billycan');
-  w.press('down', 'ok'); expect(w.run.on!.car).toBe('vesper'); expect(w.text()).toContain('Stage 1 of 8'); expect(w.text()).toContain('The Château'); expect(w.choice()).toBe('Drive'); w.press('left', 'right', 'ok'); expect(w.went).toEqual(['ready chateau-1']); expect(w.started).toEqual([[w.run.roads[0], { ghost: expect.any(Boolean), dust: 1 }]]);
+  w.press('down', 'ok'); expect(w.run.on!.car).toBe('tarn'); expect(w.text()).toContain('Stage 1 of 8'); expect(w.text()).toContain('The Château'); expect(w.choice()).toBe('Drive'); w.press('left', 'right', 'ok'); expect(w.went).toEqual(['ready chateau-1']); expect(w.started).toEqual([[w.run.roads[0], { ghost: expect.any(Boolean), dust: 1 }]]);
   for (const c of CLASSES) expect((dustBadge(c) as unknown as El).querySelectorAll('path').length).toBeGreaterThan(15);
 });
 test('on the way: the table, the last stage once more, and nobody gives up by accident', () => {
@@ -31,3 +31,4 @@ test('there: the place, the trophy, and from now on the class has a medal on eve
   const w = world(); w.run.begin('vesper'); for (const r of w.run.roads) w.run.finish(1, r, 'vesper', dustTimes(r.id, 'vesper', false)!.gold * 0.98, false); w.page.enter(); expect(w.text()).toContain('You are there!'); expect(w.text()).toContain('1st of 8'); expect(w.el.querySelectorAll('.foc-way .foc-medal').length).toBe(8); expect(w.choice()).toBe('A new journey'); w.press('ok'); expect(w.run.on).toBeNull();
   w.press('down', 'down'); expect(w.text()).toContain(ordinary().length ? 'one truck' : 'still being built'); expect(dustLine({ over: null, place: 4 } as never)).toBe('Dust Run: 4th of 8'); expect(dustLine({ over: 2, place: 2 } as never)).toBe('You are there! 2nd of 8');
 });
+test('whoever looks at the bikes and comes back finds the car that stood there before', () => { const w = world(['biscuit', 'vesper', 'tarn', 'conker']); w.page.enter(); w.press('right'); const { car } = w.settings(); w.press('down'); expect(w.settings().car).toBe('conker'); w.press('up'); expect(w.settings().car).toBe(car); expect(car).toBe('tarn'); });
