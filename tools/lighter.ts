@@ -17,7 +17,8 @@ import { sizesOf } from '../src/shared/lzma.ts';
 import { LZMA } from '../src/shared/unpack.ts';
 import type { Cell, Fold } from '../src/shared/files.ts';
 import { ROOT } from './bundle.ts';
-import { needed } from './fineness.ts';
+import { grounds, needed } from './fineness.ts';
+import { GROUNDS } from '../src/gfx/places.ts';
 
 const STORE = join(ROOT, 'cache/build'), recipe = createHash('sha256'); for (const f of ['tools/lighter.ts', 'src/gfx/geo.ts']) recipe.update(readFileSync(join(ROOT, f), 'utf8').replaceAll('\r', '')); const RECIPE = recipe.digest('hex');
 /** the same work is only done once: what `make` gave for these words and bytes, as long as the recipes stay the same; nothing = nothing gained */
@@ -81,7 +82,7 @@ export function fold(name: string, pictures: { kind: string; w: number; h: numbe
   const cells: { p: Uint8Array; w: number; h: number; at: [number, number, number, number] }[] = [], folds = pictures.map(({ kind, w, h, rgb }): Fold => {
     const n = w * h, ch = [0, 1, 2].map(k => { const p = new Uint8Array(n); for (let i = 0; i < n; i++) p[i] = rgb[i * 3 + k]; return p; }), bumps = kind === 'nrm'; let far = 0;
     if (bumps) for (let i = 0; i < n; i += 7) { const x = ch[0][i] / 127.5 - 1, y = ch[1][i] / 127.5 - 1; far += (Math.sqrt(Math.max(0, 1 - x * x - y * y)) * 127.5 + 127.5 - ch[2][i]) ** 2; } const follows = bumps && Math.sqrt(far / (n / 7)) < 8;
-    const slow = (k: number) => w >= 1024 && (kind === 'ra' || kind === 'nrh' && k === 2), small = kind === 'ra' && slow(0);
+    const slow = (k: number) => w >= 512 && (kind === 'ra' || kind === 'nrh' && k === 2), small = kind === 'ra' && slow(0);
     return [name, small ? w >> 1 : w, small ? h >> 1 : h, ...ch.map((p, k): Cell => {
       if (k === 2 && follows) return null; let lo = 255, hi = 0; for (let i = 0; i < n; i++) { if (p[i] < lo) lo = p[i]; if (p[i] > hi) hi = p[i]; } if (hi - lo < 4 && cells.length) return Math.round((lo + hi) / 2) / 255;
       const at: [number, number, number, number] = [0, 0, slow(k) ? w >> 1 : w, slow(k) ? h >> 1 : h]; cells.push({ p: slow(k) ? half(p, w, h) : p, w: at[2], h: at[3], at }); return at;
@@ -97,8 +98,8 @@ export interface Lighter { /** new content, by name */ files: Map<string, Uint8A
 export async function lighter(all: string[], read: (f: string) => Uint8Array, same: Record<string, string> = {}): Promise<Lighter> {
   const out: Lighter = { files: new Map(), gone: new Set(), folds: {}, renamed: {} }, jobs: (() => Promise<void>)[] = [], tidy = Bun.which('jpegtran');
   const works = Bun.which('magick') && await run(magick('-size', '16x16', '-depth', '8', 'gray:-', 'webp:-'), new Uint8Array(256)).then(b => b.length > 20, () => false); if (!works) console.log('no ImageMagick that can write WebP: bump maps and masks travel as they are, which makes the page some 60 MB heavier');
-  // no picture is finer than somebody can see: grounds have as many points as they are drawn with, plants, stones and animals as many as they need where they stand
-  const fine = needed([...all, ...Object.keys(same)], read, f => sizeOfAny(f, read(f)), same), most = (f: string) => f.startsWith('ground/') ? GROUND_POINTS : fine.get(f);
+  // no picture is finer than somebody can see: grounds, plants, stones and animals have as many points as they need where they lie or stand
+  const soil = grounds(Object.values(GROUNDS)), fine = needed([...all, ...Object.keys(same)], read, f => sizeOfAny(f, read(f)), same), most = (f: string) => f.startsWith('ground/') ? soil.get(f.replace(/^ground\/|_[a-z]+\.\w+$/g, '')) ?? GROUND_POINTS : fine.get(f);
   const put = (name: string, b: Uint8Array) => { if (all.includes(name) || out.files.has(name)) throw new Error(`${name} is there already`); out.files.set(name, b); }, taken = new Set<string>();
   if (works) for (const s of sheets(all)) {
     const name = s.files[0].replace(/\.jpg$/, '.webp'); s.files.forEach(f => taken.add(f)); jobs.push(async () => {

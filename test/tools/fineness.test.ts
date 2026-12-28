@@ -2,7 +2,9 @@ import { expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { sizeOfWebP } from '../../src/shared/book.ts';
-import { needed, onAMetre } from '../../tools/fineness.ts';
+import { GROUNDS } from '../../src/gfx/places.ts';
+import { GROUND_POINTS } from '../../src/gfx/roads.ts';
+import { BESIDE, grounds, needed, onAMetre } from '../../tools/fineness.ts';
 import { sizeOf } from '../../tools/lighter.ts';
 
 /** a flat square, so many metres wide, wearing so much of the picture along each side */
@@ -10,6 +12,13 @@ const square = (wide: number, of: number) => ({ position: Float32Array.of(0, 0, 
 test('how much of a picture lies on a square metre: the middle of the surface counts, not a scrap of it', () => {
   expect(onAMetre([square(1, 1)])).toBeCloseTo(1); expect(onAMetre([square(2, 1)])).toBeCloseTo(0.25); expect(onAMetre([square(1, 0.5)])).toBeCloseTo(0.25);
   expect(onAMetre([square(0.1, 1), square(2, 1)])).toBeCloseTo(0.25); expect(onAMetre([{ ...square(1, 1), uv: null }])).toBe(0); expect(onAMetre([])).toBe(0);
+});
+
+test('a road keeps all its points, and beside it no point of the ground covers more than on the coarsest road', () => {
+  const looks = Object.values(GROUNDS), m = grounds(looks), roads = new Set(looks.flatMap(l => l.layers.slice(0, 3).map(x => x.name))); expect(m.size).toBeGreaterThan(40); for (const n of roads) expect(`${n} ${m.get(n)}`).toBe(`${n} ${GROUND_POINTS}`);
+  for (const { layers } of looks) for (const l of layers) { const n = m.get(l.name)!; expect(`${l.name} ${n % 128 === 0 && (n === GROUND_POINTS || l.size * 1000 / n <= BESIDE)}`).toBe(`${l.name} true`); }
+  expect([m.get('moss'), m.get('heath'), m.get('rock_grey')]).toEqual([512, 768, 1024]);
+  const layer = (name: string, size: number) => ({ name, size, bump: 1 }), road = ['a', 'b', 'c'].map(n => layer(n, 1)); expect(grounds([{ layers: [...road, layer('turf', 1), layer('turf', 2.5)] }]).get('turf')).toBe(640); expect(grounds([{ layers: [...road, layer('turf', 1)] }, { layers: [layer('turf', 1)] }]).get('turf')).toBe(GROUND_POINTS);
 });
 
 const A = join(import.meta.dir, '../../assets'), all = ['plants', 'rocks', 'animals'].flatMap(d => (readdirSync(join(A, d), { recursive: true }) as string[]).map(f => relative('.', join(d, f)).replaceAll('\\', '/'))).filter(f => /\.\w+$/.test(f));

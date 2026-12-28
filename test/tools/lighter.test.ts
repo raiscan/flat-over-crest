@@ -25,7 +25,7 @@ test('channels laid side by side come back as they were; what follows or never c
   const flat = fold('x', [picture('nrm', 16, 16, () => [128, 128, 255])]); expect(flat.w * flat.h).toBeGreaterThan(0); // a sheet is never empty
 });
 
-test('height, roughness and shade of a large ground come at half the size, its bumps at the full one, and nothing overlaps', () => {
+test('height, roughness and shade of a ground come at half the size, its bumps at the full one, and nothing overlaps', () => {
   const { folds, w, h } = fold('x', [picture('nrh', 1024, 1024, (x, y) => [x & 255, y & 255, x + y & 255]), picture('ra', 1024, 1024, (x, y) => [y & 127, x & 127, 9])]), cells = folds.flatMap(f => f.slice(3)).filter(Array.isArray) as [number, number, number, number][];
   expect(cells.map(c => c[2])).toEqual([1024, 1024, 512, 512, 512]); expect([w, h]).toEqual([2048, 1536]); expect(folds[0].slice(1, 3)).toEqual([1024, 1024]); expect(folds[1].slice(1, 3)).toEqual([512, 512]);
   for (const [i, a] of cells.entries()) { expect(a[0] + a[2] <= w && a[1] + a[3] <= h).toBe(true); for (const b of cells.slice(i + 1)) expect(a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]).toBe(false); }

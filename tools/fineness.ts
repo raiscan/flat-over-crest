@@ -4,9 +4,20 @@
  * A picture is only ever halved, and halved again: that is what the graphics card does with it anyway as soon as one stands further away.
  */
 import { parseGLB, type Part } from '../src/gfx/glb.ts';
+import { GROUND_POINTS, type GroundLook } from '../src/gfx/roads.ts';
 
 /** so many millimetres one point may cover: as much as a point of a 4K screen does from 3.7 m away */
 export const SHARP = 2;
+
+/** beside a road one point of the ground may cover so many millimetres: as many as on the coarsest road */
+export const BESIDE = 4;
+/**
+ * How many points along its side each ground needs. The first three of a place lie on its road, right under the lens on the bumper: they have as many as the game draws them with. The others lie beside it,
+ * and there one that repeats every two metres needs fewer than one that repeats every four. In steps of 128, for whoever repeats it least often.
+ */
+export function grounds(looks: Pick<GroundLook, 'layers'>[]): Map<string, number> {
+  const out = new Map<string, number>(); for (const { layers } of looks) layers.forEach((l, i) => out.set(l.name, Math.max(out.get(l.name) ?? 0, i < 3 ? GROUND_POINTS : Math.min(GROUND_POINTS, Math.ceil(l.size * 1000 / BESIDE / 128) * 128)))); return out;
+}
 
 /** which part of the picture lies on a square metre of these parts, in the middle of their surface */
 export function onAMetre(parts: Pick<Part, 'position' | 'uv' | 'index'>[]): number {
