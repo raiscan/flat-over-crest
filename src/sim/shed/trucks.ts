@@ -1,7 +1,7 @@
-/** The trucks in fancy dress. Each drives like the one in the garage it is a joke about (../trucks.ts), to the last digit: its trick is only for the eye and the ear, and pushes nothing. */
+/** The trucks in fancy dress. Each drives like the one in the garage it is a joke about (../trucks.ts), to the last digit, but for the Dafter, which has got out of hand: its trick is only for the eye and the ear, and pushes nothing. */
 import type { Trick } from '../../contracts';
 import { AGAIN, TWIN, type Dressed } from '../../shared/dressed';
-import { TRUCK_CHANGES } from '../trucks';
+import { DAFTER, TRUCK_CHANGES } from '../trucks';
 import type { Antics, Machine } from './index';
 
 // shed: readiness, seconds since the button (0: long ago), how fast it was going then, how often so far
@@ -17,7 +17,7 @@ function show(what: Trick): Antics {
     },
   };
 }
-const machine = (id: Dressed, what: Trick): Machine => ({ changes: TRUCK_CHANGES[TWIN[id]], antics: () => show(what) });
+const machine = (id: Dressed, what: Trick): Machine => ({ changes: id === 'dafter' ? DAFTER : TRUCK_CHANGES[TWIN[id]], antics: () => show(what) });
 export const TRUCKS_DRESSED: Record<Dressed, Machine> = {
   dafter: machine('dafter', 'steam'), marketday: machine('marketday', 'toss'), greatgrandad: machine('greatgrandad', 'cap'), centopiedi: machine('centopiedi', 'wave'), soupkitchen: machine('soupkitchen', 'dinner'),
 };

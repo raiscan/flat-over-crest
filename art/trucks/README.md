@@ -30,9 +30,9 @@ They salute, in general terms: the small four-wheel-drive lorries that finish de
 | Grandad | 7,400 | 11 litres, six in a row, turbo diesel out of something younger | 270 (367 hp) at 2000 | 139 |
 | Millepiedi | 9,400 | 13 litres, V8, turbo diesel | 330 (448 hp) at 2000 | 154 |
 | Kitchen Sink | 9,800 | 12 litres, six in a row, turbo diesel | 353 (481 hp) at 1800 | 138 |
-| **Daft** | 12,000 | **2 x 17 litres**, two sixes in a row, four turbos | **1,490 (2 x 1,000 hp)** at 2000 | **218** |
+| **Daft** | 10,300 | **2 x 17 litres**, two sixes in a row, four turbos | **1,490 (2 x 1,000 hp)** from 1600 to 2250 | **300** |
 
-The four have 34 to 36 W for each kilogram with their crews, the Daft has 122. It needs them: 1,200 hp, about the most such trucks had, would leave a box of this size at 180 km/h.
+The four have 34 to 36 W for each kilogram with their crews, the Daft has 142. It is to do by its own engine what it does when it comes past on the salt, 76 m/s (170 mph; `test/stage/salt.test.ts`), and a box of this size could not: so its drag is that of something much lower. The longest straight there is 1.4 km, and the computer gets to 156 mph on it. Six long gears change under load (`through` in `tuning.ts`: three quarters of the pull get through, and the pressure stays up), and in a long bend its foot stays down (`liftStart`, `liftFull`, `liftStick`), where the usual help takes the power away from sixty miles an hour on. Before that the turbochargers were asleep half the time, and it was no quicker than a small hatchback.
 
 In the terms of `CAR_SPEC` and `tuning.ts` (`mass` with a crew of two and their tools; limit, idle, launch, gear changes and torque stand in `machines.json`):
 
@@ -47,7 +47,7 @@ The Millepiedi has three axles, the physics two: the wheelbase runs to the middl
 
 Size with everything on it (long, wide with mirrors, high): Leek 5.5, 2.7, 3.3; Grandad 6.4, 2.9, 3.2; Millepiedi 6.7, 3.1, 3.0; Kitchen Sink 6.8, 3.1, 4.1; Daft 6.9, 3.2, 5.1 (its box 4.7).
 
-Weight, power and speed of the four are typical of their classes, not of one truck. The Daft is made up. The trucks it salutes had about 1,200 hp and ten tonnes and did over 200, but they were under three metres high.
+Weight, power and speed of the four are typical of their classes, not of one truck. The Daft is made up. The trucks it salutes had about 1,200 hp and ten tonnes and did over 200, and they were under three metres high.
 
 ## What makes each one special
 
@@ -100,7 +100,7 @@ The computer drove all of them over the 29 roads and circuits and the first thre
 | Grandad | 6: dunes, sandstorm, dust and savanna | `rolling`: its tyres roll a fifth easier, which is worth most where the ground is soft |
 | Millepiedi | 6: the salt, the island, the long straights | the smallest front for its power, and two more gears |
 
-None of the four falls over on a flat road, whatever is done with the wheel, at any speed and with any level of help. The Daft does when the wheel is held right over for long, one way and then the other: from 100 km/h without help, from 60 with some of it, never with full help.
+None of the four falls over on a flat road, whatever is done with the wheel, at any speed and with any level of help. The Daft does when the wheel is held right over for long, one way and then the other: not without help, from 60 km/h with some of it, never with full help. The Dafter does so more easily, and never with full help either.
 
 ## In fancy dress
 
@@ -117,7 +117,7 @@ bun art/trucks/daft.ts --dressed                   # the Dafter
 | Millepiedi | **Brenta Centopiedi** (`centopiedi`) | A ripple runs from its head to its tail |
 | Kitchen Sink | **Norrbo Soup Kitchen** (`soupkitchen`) | All pans clang together |
 
-They are the clay as it was meant, with cabs and backs of their own on the same axles, frame and wheels. `TWIN` in `src/shared/dressed.ts` says whose brother each is: figures (`src/sim/trucks.ts`) and engine (`src/audio/trucks.ts`) exist once for both, so they drive alike to the last digit. **A trick pushes nothing**, not even the Dafter; it is only for the eye and the ear (`src/sim/shed/trucks.ts`, `src/gfx/shed/trucks.ts`).
+They are the clay as it was meant, with cabs and backs of their own on the same axles, frame and wheels. `TWIN` in `src/shared/dressed.ts` says whose brother each is: figures (`src/sim/trucks.ts`) and engine (`src/audio/trucks.ts`) exist once for both, so they drive alike to the last digit. Only the Dafter has got out of hand (`DAFTER` there): nine tons, a little more of everything, softer springs, a cannonade when the foot comes off. **A trick pushes nothing**, not even the Dafter; it is only for the eye and the ear (`src/sim/shed/trucks.ts`, `src/gfx/shed/trucks.ts`).
 
 They stand in the shed like every other machine there, each with a small deed and a word of its own (docs/SHED.md), and have nothing to do with how one gets the serious ones. The shed is drawn half as large again round a truck (`roomFor` in `src/shared/shed.ts`), for its beams hang at four metres.
 
@@ -142,7 +142,7 @@ await world.rival({ id: 'daft', livery: { ...CAR_SPEC.daft.works, number: 17, wr
 scene.rival = { car, id: 'daft', livery, metal: 0, tyres: 'gravel', ringed: false, lights, horn, hornKind: 'own', events, jumped };   // every picture
 ```
 
-- **Coming past:** let it drive. `createVehicle(stage, ground, 'daft')` with `createBot(stage, 1, 'daft')` gives a `car` that leans, hops and throws up dust by itself, and its chimneys smoke by its throttle and boost. On a flat plain it does 206 km/h on gravel and 156 on sand, and needs 4 km for that: put it down already at speed, `place(s, d, true, 50)`. For a script instead of a driver fill `pos`, `quat`, `vel`, `speed`, `rpm` (700 to 2400), `throttle`, `boost` and for each wheel `spin`, `spinRate`, `contact`, `px`, `py`, `pz`. `horn: true` sounds the ship. Tell our own car about it with `vehicle.meet(car, 'daft')`, or one drives through it.
+- **Coming past:** let it drive. `createVehicle(stage, ground, 'daft')` with `createBot(stage, 1, 'daft')` gives a `car` that leans, hops and throws up dust by itself, and its chimneys smoke by its throttle and boost. On a flat plain it does about 290 km/h on gravel and 280 on firm sand, and needs kilometres for that: put it down already at speed, `place(s, d, true, 50)`. For a script instead of a driver fill `pos`, `quat`, `vel`, `speed`, `rpm` (700 to 2400), `throttle`, `boost` and for each wheel `spin`, `spinRate`, `contact`, `px`, `py`, `pz`. `horn: true` sounds the ship. Tell our own car about it with `vehicle.meet(car, 'daft')`, or one drives through it.
 - **Its shadow first:** nothing to do, the block `car_proxy.glb` and the three shapes cast it. It is 5.1 metres high.
 - **On its side:** the same call with a `car` that stands still. Heading `h`, lying on its right: `quat = [-sin(h/2) * k, sin(h/2) * k, -cos(h/2) * k, cos(h/2) * k]` with `k = Math.SQRT1_2`, and `pos` 1.3 metres above the sand (the box is 1.27 to each side; two chimneys go in). `contact` false on all wheels, or they leave marks; count up `spin` of all four and they turn. Everything on it stays as it is. Its wall on the ground is 2.5 by 6.4 metres on the side of the roof, from 1.5 to 4.75 metres from the wheels' ground line: give the drive a wall of its own there, the picture has none. For the driver with the cup of tea use somebody from the crowd, `floor` 2.6 metres up.
 - One such truck in sight costs 8,400 triangles far off, 28,200 near and 78,100 close by.

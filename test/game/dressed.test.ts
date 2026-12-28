@@ -6,6 +6,7 @@ import { Purse } from '../../src/game/purse.ts';
 import { Shed } from '../../src/game/shed.ts';
 import { actOf, type Moment } from '../../src/gfx/shed/index.ts';
 import { AGAIN, LEEKS, TWIN, type Dressed } from '../../src/shared/dressed.ts';
+import { LEVELS } from '../../src/shared/help.ts';
 import { BACKWARDS, FIELD, FLAT, TRICK, forFun, inShed } from '../../src/shared/shed.ts';
 import { createVehicle } from '../../src/sim/index.ts';
 import { tuningFor } from '../../src/sim/tuning.ts';
@@ -19,7 +20,13 @@ test('every truck of the garage has one brother in the shed, and that one is the
   for (const id of DRESSED) { expect(inShed(id)).toBe(true); expect(forFun(id)).toBe(true); const { wheelbase, track, radius, tyre, limit, maker } = CAR_SPEC[id]; expect(CAR_SPEC[TWIN[id]]).toMatchObject({ wheelbase, track, radius, tyre, limit, maker }); expect(CAR_SPEC[id].name).not.toBe(CAR_SPEC[TWIN[id]].name); }
 });
 
-for (const id of DRESSED) test(`the ${CAR_SPEC[id].name} drives like the ${CAR_SPEC[TWIN[id]].name} to the last digit, trick or no trick`, () => {
+test('the Dafter has left its twin behind: lighter, 60 mph in under four seconds, 100 in under nine; with full help nobody throws it over', () => {
+  const t = tuningFor('dafter'), twin = tuningFor('daft'); expect(t.chassis.mass).toBe(9000); expect(t.chassis.mass).toBeLessThan(twin.chassis.mass);
+  const f = fixture(Surface.Tarmac, undefined, undefined, 3000), v = createVehicle(f.stage, f.ground, 'dafter'), c = v.state; let time = 0, sixty = 0, hundred = 0; v.place(0); while (c.speed * 2.23694 < 100 && time < 20) { v.step(dt, gas(), []); time += dt; if (c.speed * 2.23694 < 60) sixty = time; hundred = time; } expect(sixty).toBeWithin(3.4, 4); expect(hundred).toBeWithin(7.5, 9);
+  for (const kmh of [60, 120, 200, 275]) { const g = fixture(Surface.Tarmac), w = createVehicle(g.stage, g.ground, 'dafter'); w.setAids(LEVELS.full); w.place(0, 0, true, kmh / 3.6); for (let i = 0; i < 420; i++) { w.step(dt, gas(1, i < 10 ? 0 : i < 90 ? 1 : i < 200 ? -1 : 0), []); const q = w.state.quat; expect(Math.abs(2 * (q[0] * q[1] + q[3] * q[2]))).toBeLessThan(0.7); } }
+});
+
+for (const id of DRESSED.filter(id => id !== 'dafter')) test(`the ${CAR_SPEC[id].name} drives like the ${CAR_SPEC[TWIN[id]].name} to the last digit, trick or no trick`, () => {
   const { drive, chassis } = tuningFor(id), twin = tuningFor(TWIN[id]); expect(drive).toEqual(twin.drive); expect({ ...chassis, roof: 0, roofWidth: 0, roofLength: 0 }).toEqual({ ...twin.chassis, roof: 0, roofWidth: 0, roofLength: 0 }); // only the shape of what may hit the ground is its own
   const f = fixture(Surface.Gravel), a = createVehicle(f.stage, f.ground, id), b = createVehicle(f.stage, f.ground, TWIN[id]), events: SimEvent[] = []; a.place(0, 0, true, 14); b.place(0, 0, true, 14);
   for (let i = 0; i < 700; i++) { const hands = gas(i % 200 < 150 ? 1 : 0, Math.sin(i / 40)); a.step(dt, { ...hands, aero: i % 90 < 8 }, events); b.step(dt, hands, []); if (i % 25 === 0) { expect([...a.state.pos, ...a.state.quat, ...a.state.vel, a.state.rpm]).toEqual([...b.state.pos, ...b.state.quat, ...b.state.vel, b.state.rpm]); } }
