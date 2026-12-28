@@ -62,3 +62,6 @@ test('print that is worn or fades away keeps every step of its opacity; letters 
   expect(fades(picture(i => i % 2 ? 255 : 0))).toBe(false); expect(fades(picture(i => i % 20 ? 255 : 128))).toBe(false); expect(fades(picture(() => 0))).toBe(false);
   expect(fades(picture(i => i % 256))).toBe(true); expect(fades(picture(i => i % 5 ? 0 : 60))).toBe(true); // a little dust here and there
 });
+test('the bumps of a place\'s own things and the cracks in lava are folded too; its rough side would only get heavier', () => {
+  expect(sheets(['props/sakura_col.webp', 'props/sakura_nr.jpg', 'lava/crust_a.jpg', 'lava/crust_b.jpg'])).toEqual([{ files: ['props/sakura_nr.jpg'], quality: 60 }, { files: ['lava/crust_a.jpg'], quality: 60 }]);
+});

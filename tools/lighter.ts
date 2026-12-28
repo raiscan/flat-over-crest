@@ -33,7 +33,7 @@ async function run(command: string[], input: Uint8Array): Promise<Uint8Array> {
   const p = Bun.spawn(command, { stdin: 'pipe', stdout: 'pipe', stderr: 'pipe' }), out = new Response(p.stdout).arrayBuffer(), said = new Response(p.stderr).text(); p.stdin.write(input); await p.stdin.end();
   if (await p.exited) throw new Error(`${command[0]}: ${(await said).slice(0, 300)}`); return new Uint8Array(await out);
 }
-const magick = (...args: string[]) => ['magick', '-limit', 'thread', '1', ...args], plain = ['-define', 'webp:method=6', '-define', 'webp:sns-strength=50', '-define', 'webp:filter-strength=0'], exact = ['-define', 'webp:lossless=true', '-define', 'webp:exact=true', '-define', 'webp:method=6', '-quality', '100', 'webp:-'];
+const magick = (...args: string[]) => ['magick', '-limit', 'thread', '1', ...args], plain = ['-define', 'webp:method=6', '-define', 'webp:sns-strength=50', '-define', 'webp:filter-strength=0'], seams = ['-define', 'webp:filter-strength=60'], exact = ['-define', 'webp:lossless=true', '-define', 'webp:exact=true', '-define', 'webp:method=6', '-quality', '100', 'webp:-'];
 /** width and height from the head of a JPEG */
 export function sizeOf(b: Uint8Array): [number, number] { for (let i = 2; i < b.length;) { const m = b[i + 1], n = b[i + 2] << 8 | b[i + 3]; if (m >= 0xc0 && m <= 0xc3) return [b[i + 7] << 8 | b[i + 8], b[i + 5] << 8 | b[i + 6]]; i += 2 + n; } throw new Error('not a JPEG'); }
 
@@ -50,6 +50,7 @@ export function sheets(all: string[]): Sheet[] {
   return all.flatMap((f): Sheet[] => {
     if (/^ground\/.*_nrh\.jpg$/.test(f)) { const ra = f.replace('_nrh', '_ra'); return [{ files: all.includes(ra) ? [f, ra] : [f], quality: 54, tiles: 0.36 }]; }
     if (/^(plants|rocks|animals)\/.*_(nrm|mat)\.jpg$/.test(f)) return [f.endsWith('_mat.jpg') ? { files: [f], quality: 60 } : { files: [f], quality: 54, tiles: 9 }];
+    if (/^(props\/\w+_nr|lava\/crust_a)\.jpg$/.test(f)) return [{ files: [f], quality: 60 }];
     return /^car\/.*_nrm\.jpg$/.test(f) ? [{ files: [f], quality: f.endsWith('/paint_nrm.jpg') ? 92 : 60 }] : []; // the paint mirrors: every dent in its shape would show; cloth, rubber and plastic do not. One that comes as WebP is not touched: its blue and its opacity may say something else
   });
 }
@@ -127,16 +128,18 @@ export async function lighter(all: string[], read: (f: string) => Uint8Array, sa
     if (small.length) swap(f, small);
   });
   // colours of the landscape: as good as their grain needs it; small ones are often smooth, would show steps, and give little
-  if (works) for (const f of all) if (/^(ground|plants|rocks|animals)\/.*_col\.webp$/.test(f)) jobs.push(async () => {
+  if (works) for (const f of all) if (/^(ground|plants|rocks|animals)\/.*_col\.webp$|^props\/\w+\.webp$/.test(f)) jobs.push(async () => {
     const b = read(f); if (b.length < 100e3) return; const small = await once(['grain', most(f)], [b], async () => {
       const [W, , smaller] = fit(sizeOfWebP(b), most(f)), first = thinner(smaller), raw = (p: Uint8Array, ...how: string[]) => run(magick('webp:-', ...how, '-depth', '8', 'rgba:-'), p), was = await raw(b, ...first), at = (q: number, ...how: string[]) => run(magick('webp:-', ...first, '-quality', String(q), ...plain, ...how, '-define', 'webp:exact=true', '-define', 'webp:alpha-quality=100', 'webp:-'), b);
       const w = await at(await lowest(60, async q => alike(was, await raw(await at(q, '-define', 'webp:method=4')), W))); return w.length < b.length * 0.9 ? w : new Uint8Array(0);
     }); if (small.length) out.files.set(f, small);
   });
-  // Skies: at 85 their clouds stay, and a step of one shade drowns in the grain of the finished picture (below 80 the softest clouds turn into squares). The gains are exponents, not colours: they are kept better and made smaller as they are.
+  // The photographs in the menus: nobody drives up to them. Dust and northern lights are smooth, so here WebP may blur the seams between its squares, which would take the grain off a road
+  if (works) for (const f of all) if (/^ui\/.*\.webp$/.test(f)) jobs.push(async () => { const b = read(f), small = await once('photograph', [b], async () => { const w = await run(magick('webp:-', '-quality', '65', ...plain, ...seams, 'webp:-'), b); return w.length < b.length * 0.9 ? w : new Uint8Array(0); }); if (small.length) out.files.set(f, small); });
+  // Skies: at 75 their clouds stay when WebP may blur the seams between its squares, and a step of one shade drowns in the grain of the finished picture (without that blur the softest clouds turn into squares below 85). The gains are exponents, not colours: they are kept better and made smaller as they are.
   // A night with so few points is drawn eight times as large as on paper, so it is kept best of all
   if (works) for (const f of all) if (/^sky\/.*_(base|gain)\.jpg$/.test(f)) jobs.push(async () => {
-    const b = read(f), small = await once(['sky', most(f)], [b], async () => { const [, , smaller] = fit(sizeOf(b), most(f)), gain = f.endsWith('_gain.jpg'), w = await run(magick('jpg:-', ...(gain ? smaller : thinner(smaller)), '-quality', smaller.length ? '97' : gain ? '92' : '85', ...plain, 'webp:-'), b); return w.length < b.length ? w : new Uint8Array(0); });
+    const b = read(f), small = await once(['sky', most(f)], [b], async () => { const [, , smaller] = fit(sizeOf(b), most(f)), gain = f.endsWith('_gain.jpg'), w = await run(magick('jpg:-', ...(gain ? smaller : thinner(smaller)), '-quality', smaller.length ? '97' : gain ? '92' : '75', ...plain, ...gain || smaller.length ? [] : seams, 'webp:-'), b); return w.length < b.length ? w : new Uint8Array(0); });
     if (small.length) swap(f, small);
   });
   await several(jobs);

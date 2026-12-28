@@ -1,10 +1,12 @@
 import type { Ground, PlaceId, StageData } from '../contracts.ts';
-import { fetchImage } from '../shared/files.ts';
+import { fetchImage, shut, together } from '../shared/files.ts';
 import type { Fallen } from './fallen.ts';
 import { FALLEN_GLSL, PETALS_GLSL } from './fallen.ts';
 import { sphereVisible } from './frame.ts';
-import type { Device, Mesh, Tex } from './gl.ts';
+import { bring } from './folded.ts';
+import type { Device, Mesh, Program, Tex } from './gl.ts';
 import { loadGLB, mergeParts, uploadPart } from './glb.ts';
+import { FULL_VERTEX, HEAD } from './glsl.ts';
 import { IDS_GLSL, type IdList } from './ids.ts';
 import { LAMP, Lanterns } from './lanterns.ts';
 import type { Extra } from './place/index.ts';
@@ -114,18 +116,23 @@ export function pieces(stage: StageData): Map<string, One[]> {
 }
 
 export class Things implements Extra {
-  private s: Scene | null = null; private programs: ReturnType<typeof compileSurface>; readonly lanterns: Lanterns; fallen: Fallen | null = null; private homely = 0; private turn = 0;
-  constructor(private r: Renderer, /** whose things they are, where another place has borrowed them */ private readonly from?: PlaceId) { this.programs = compileSurface(r.g, surface); this.lanterns = new Lanterns(r); }
+  private s: Scene | null = null; private programs: ReturnType<typeof compileSurface>; private cutter: Program; readonly lanterns: Lanterns; fallen: Fallen | null = null; private homely = 0; private turn = 0;
+  constructor(private r: Renderer, /** whose things they are, where another place has borrowed them */ private readonly from?: PlaceId) {
+    this.programs = compileSurface(r.g, surface); this.lanterns = new Lanterns(r);
+    this.cutter = r.g.program('own:cut', FULL_VERTEX, `${HEAD}out vec4 o; uniform sampler2D uSheet; uniform ivec2 uAt; void main() { o = texelFetch(uSheet, ivec2(gl_FragCoord.xy) + uAt, 0); }`);
+  }
+  /** a sheet of four by four squares as sixteen layers, so that each of them can repeat */
+  private cut(sheet: Tex, format: 'srgb8a' | 'rgba8', name: string): Tex {
+    const g = this.r.g, q = sheet.width >> 2, t = g.texture({ kind: 'array', width: q, height: q, depth: 16, format, levels: 0, filter: 'mip', wrap: 'repeat', aniso: 8, name }), p = this.cutter; g.blend('none'); g.colorWrite(true);
+    for (let i = 0; i < 16; i++) { const layer = g.target([t], null, { layer: i }); g.setTarget(layer); p.use().t('uSheet', sheet).i('uAt', (i & 3) * q, (i >> 2) * q); g.full(p); g.freeTarget(layer, false); }
+    g.freeTexture(sheet); g.mips(t); return t;
+  }
 
   async load(stage: StageData, _ground: Ground) {
     const turn = ++this.turn, g = this.r.g, place: PlaceId = this.from ?? stage.spec.place, all = pieces(stage); this.lanterns.lamps = new Float32Array(0);
     if (!all.size) return;
-    const [nodes, colors, bumps] = await Promise.all([loadGLB(`props/${place}.glb`), fetchImage(`props/${place}_col.webp`), fetchImage(`props/${place}_nr.jpg`)]);
-    const cut = (sheet: ImageBitmap) => Promise.all(Array.from({ length: 16 }, (_, i) => { const q = sheet.width / 4; return createImageBitmap(sheet, (i & 3) * q, (i >> 2) * q, q, q, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); }));
-    const [cs, bs] = await Promise.all([cut(colors), cut(bumps)]); colors.close(); bumps.close(); const shut = () => { for (const b of [...cs, ...bs]) b.close(); };
-    if (turn !== this.turn) { shut(); return; }
-    const layer = (list: ImageBitmap[], format: 'srgb8a' | 'rgba8', name: string) => { const t = g.texture({ kind: 'array', width: list[0].width, height: list[0].height, depth: 16, format, levels: 0, filter: 'mip', wrap: 'repeat', aniso: 8, name }); list.forEach((b, z) => g.upload(t, b as unknown as ImageBitmap, { z })); g.mips(t); return t; };
-    const color = layer(cs, 'srgb8a', 'own colour'), bump = layer(bs, 'rgba8', 'own bumps'); shut();
+    const [nodes, colors, bumps] = await together([loadGLB(`props/${place}.glb`), fetchImage(`props/${place}_col.webp`), bring([`props/${place}_nr.jpg`])], shut); if (turn !== this.turn) { shut(colors); shut(bumps); return; }
+    const paint = g.texture({ width: colors.width, height: colors.height, format: 'srgb8a', name: 'own sheet' }); g.upload(paint, colors); const color = this.cut(paint, 'srgb8a', 'own colour'), bump = this.cut(bumps.make(g)[0], 'rgba8', 'own bumps'); shut(colors); shut(bumps);
     let total = 0; for (const list of all.values()) total += list.length; const rows = Math.ceil(total / ROW), data = new Float32Array(ROW * TEXELS * rows * 4), batches: Batch[] = [], lamps: number[] = [], homely = this.homely = (this.r.air.windows ?? 0) * 0.18 / this.r.air.exposure; let id = 0;
     for (const [name, list] of all) {
       const models = [0, 1, 2].map(q => nodes.find(n => n.name === `${name}/${q}`)).filter(n => !!n); if (!models.length) { console.warn(`No model for ${name}`); continue; }
