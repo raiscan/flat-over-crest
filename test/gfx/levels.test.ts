@@ -34,6 +34,16 @@ describe('smaller shapes in the words of the full one', () => {
     const full = unpackNodes(packNodes([node('body', sheet(5), sheet(5, 'trim')), { ...node('wheel', sheet(5, 'tyre')), parent: 0 }])), l = levels(), one = l.add(full, [new Uint32Array(0), full[0].parts[1].index, new Uint32Array(0)]), two = l.add(one, [one[0].parts[0].index.slice(0, 3)]);
     const back = unpackShapes(l.behind(packNodes([node('body', sheet(5), sheet(5, 'trim')), { ...node('wheel', sheet(5, 'tyre')), parent: 0 }]))); expect(back).toEqual([full, one, two]); expect(back[1].map(n => [n.name, n.parent, n.parts.map(p => p.material)])).toEqual([['body', -1, ['trim']], ['wheel', 0, []]]);
   });
+  test('the same two lists fit a plain car and a reflected one, down to the corner numbers', () => {
+    const a = sheet(16), b = sheet(16); b.position.forEach((x, i) => { if (i % 3 === 0) b.position[i] = -x; });
+    const nodes = [node('body', a, b)], pack = (paired: boolean) => packNodes(nodes, i => MeshoptEncoder.reorderMesh(i, true, true), 1e-4, 11, 95, paired);
+    const plain = pack(false), paired = pack(true), full = unpackNodes(plain), lists = levels(), r = some(7);
+    const next = (from: Node[]) => lists.add(from, from.flatMap(n => n.parts.map(p => pick(p, 0.35, r))));
+    const middle = next(full), far = next(middle);
+    expect(paired.length).toBeLessThan(plain.length);
+    expect(unpackShapes(lists.behind(paired))).toEqual([full, middle, far]);
+    expect(unpackShapes(lists.behind(plain))).toEqual([full, middle, far]);
+  });
   test('a shape without smaller ones is still a shape', () => { const n = [node('stone', sheet(6))]; expect(unpackShapes(packNodes(n))).toEqual([unpackNodes(packNodes(n))]); });
 });
 

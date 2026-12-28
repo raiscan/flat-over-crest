@@ -149,10 +149,16 @@ export function carLayers(nodes: ReturnType<typeof parseGLB>, pictures: string[]
 export function lightModel(f: string, raw: Buffer, smaller: Buffer[] = []): Promise<Uint8Array> {
   const pictures = f.startsWith('car/') ? Object.entries(JSON.parse(readFileSync(join(ROOT, 'assets', dirname(f), 'tex/materials.json'), 'utf8')) as Record<string, { textures?: object }>)
     .filter(([, m]) => Object.keys(m.textures ?? {}).length).map(([name]) => name) : null;
-  return once(['model', fineness(f), PACKER, pictures, ...smaller.length ? [SMALLER] : []], [raw, ...smaller], () => {
+  return once(['model', fineness(f), PACKER, pictures, ...smaller.length ? [SMALLER] : []], [raw, ...smaller], async () => {
     const parse = (b: Buffer) => parseGLB(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer), nodes = parse(raw);
     if (pictures) carLayers(nodes, pictures);
-    const shape = packNodes(nodes, i => MeshoptEncoder.reorderMesh(i, true, true), ...fineness(f));
-    return squeeze(smaller.length ? choose(unpackNodes(shape), smaller.map(b => budget(parse(b)))).behind(shape) : shape);
+    const pack = (mirror: boolean) => packNodes(nodes, i => MeshoptEncoder.reorderMesh(i, true, true), ...fineness(f), mirror);
+    const shape = pack(false);
+    const behind = smaller.length ? choose(unpackNodes(shape), smaller.map(b => budget(parse(b)))).behind : (full: Uint8Array) => full;
+    const plain = await squeeze(behind(shape));
+    if (!f.endsWith('/car.glb')) return plain;
+    // Same corners in the same order, so both versions take the same lists. Let the actual compressor decide for each car.
+    const paired = await squeeze(behind(pack(true)));
+    return paired.length < plain.length ? paired : plain;
   });
 }

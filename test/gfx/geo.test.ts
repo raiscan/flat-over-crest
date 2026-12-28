@@ -28,6 +28,34 @@ describe('packed models', () => {
     nodes.forEach((n, i) => { const full = n.parts.filter(p => p.index.length); expect(back[i].parts.map(p => p.index.length)).toEqual(full.map(p => p.index.length)); full.forEach((p, k) => { const box = (q: Float32Array) => [0, 1, 2].flatMap(c => { let lo = 1e9, hi = -1e9; for (const j of p.position === q ? p.index : back[i].parts[k].index) { lo = Math.min(lo, q[j * 3 + c]); hi = Math.max(hi, q[j * 3 + c]); } return [lo, hi]; }), a = box(p.position), b = box(back[i].parts[k].position); a.forEach((v, j) => expect(Math.abs(v - b[j])).toBeLessThan(1e-3)); }); });
     expect(deflateRawSync(packed).length).toBeLessThan(raw.length * 0.3);
   });
+  test('a mirror keeps each side’s colour and picture, even across parts with different origins', () => {
+    const side = (sign: number): Node => ({ name: sign > 0 ? 'left' : 'right', translation: [0, 0, 0], rotation: [0, 0, 0, 1], parent: -1, parts: [{
+      material: 'paint', position: Float32Array.of(7 * sign, 0, 0, 7.25 * sign, 1, 0, 8 * sign, 0, 1),
+      normal: Float32Array.of(sign, 0, 0, 0.6 * sign, 0, -0.8, 0, 0, 1), index: Uint32Array.of(0, 1, 2),
+      uv: Float32Array.of(0, 0, sign, 0, 0, sign), color: Uint8Array.from({ length: 12 }, (_, i) => 96 + i * sign),
+    }] });
+    const left = side(1), right = side(-1), nodes = [left, right], pack = (paired: boolean) => packNodes(nodes, reorder, 1e-4, 11, 95, paired);
+    const check = (positions: number, directions: number) => {
+      const data = pack(true), end = 4 + new DataView(data.buffer).getUint32(0, true);
+      expect(JSON.parse(new TextDecoder().decode(data.subarray(4, end))).own).toEqual([positions, directions]);
+      expect(unpackNodes(data)).toEqual(unpackNodes(pack(false)));
+      expect(data).toEqual(pack(true));
+    };
+    check(3, 3);
+    right.parts[0].position[0] -= 1e-4; // one corner breaks the mirror by a single step
+    right.parts[0].normal[3] = 0; // another shares its place but faces a different way
+    check(4, 5);
+    expect(packNodes([left], reorder, 1e-4, 11, 95, true)).toEqual(packNodes([left], reorder, 1e-4, 11, 95));
+  });
+  test('a seam can keep two directions at one place, and borrow either of them further along', () => {
+    const repeats = [1, -1, 1, -1].map(x => ({
+      material: 'glass', position: Float32Array.of(1, 0, 0, 1, 1, 0, 1, 1, 1), index: Uint32Array.of(0, 1, 2),
+      normal: Float32Array.of(x, 0, 0, x, 0, 0, x, 0, 0), uv: null, color: null,
+    }));
+    const door: Node = { name: 'door', translation: [0, 0, 0], rotation: [0, 0, 0, 1], parent: -1, parts: repeats };
+    const packed = packNodes([door], reorder, 1e-4, 11, 95, true);
+    expect(unpackNodes(packed)).toEqual(unpackNodes(packNodes([door], reorder, 1e-4, 11, 95)));
+  });
   test('fewer shades: black, white and what lies between stay as the eye sees them, the dark ones too, and exact ones stay exact', () => {
     const color = Uint8Array.from({ length: 3 * 4 }, (_, i) => [0, 255, 1, 20, 128, 254, 22, 0, 255, 77, 200, 255][i]), n: Node = { name: 'n', translation: [0, 0, 0], rotation: [0, 0, 0, 1], parent: -1, parts: [{ material: 'a', position: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0), normal: Float32Array.of(0, 0, 1, 0, 0, 1, 0, 0, 1), uv: null, color, index: Uint32Array.of(0, 1, 2) }] };
     expect(unpackNodes(packNodes([n], reorder))[0].parts[0].color).toEqual(color); const few = unpackNodes(packNodes([n], undefined, 1e-4, 12, 95))[0].parts[0].color!; few.forEach((x, i) => expect(Math.abs(x - color[i])).toBeLessThanOrEqual(3)); expect([few[0], few[1], few[8]]).toEqual([0, 255, 255]);
