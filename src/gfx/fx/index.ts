@@ -291,10 +291,10 @@ class Fx implements Effects {
   private soot(car: VehicleState, dt: number, now: number) {
     const { pipes } = this.car, { quat: q, pos: p, vel: v } = car, heat = car.shed?.[1] ?? 0, hard = car.throttle * (1.15 - car.boost) * (1 - heat);
     if (heat > 0.05) { // both kettles on: fire out of every chimney, steam from both irons
-      for (let n = this.due(59, 46 * heat, dt, 4); n > 0; n--) this.flare(car, now, 0.75 + 0.55 * this.rnd() * heat, 5, Math.floor(this.rnd() * pipes.length));
-      for (let n = this.due(60, 60 * heat, dt, 6); n > 0; n--) {
+      for (let n = this.due(59, 130 * heat, dt, 8); n > 0; n--) this.flare(car, now, 1.1 + 0.7 * this.rnd() * heat, 5, Math.floor(this.rnd() * pipes.length));
+      for (let n = this.due(60, 44 * heat, dt, 4); n > 0; n--) {
         const iron = IRONS[n & 1]!, at = turn(q, iron[0], iron[1], iron[2]), a = this.rnd() * dt;
-        this.puff(now - a, p[0] + at[0] - v[0] * a, p[1] + at[1] - v[1] * a, p[2] + at[2] - v[2] * a, v[0] * 0.7 + this.sym() * 0.9, v[1] * 0.4 + 1.6 + 1.6 * this.rnd(), v[2] * 0.7 + this.sym() * 0.9, p[1], STEAM, 0.12, 1.3 + this.rnd(), 0.7 + 0.7 * this.rnd(), 1.5 * heat, 0, 1.8, 0.8);
+        this.puff(now - a, p[0] + at[0] - v[0] * a, p[1] + at[1] - v[1] * a, p[2] + at[2] - v[2] * a, v[0] * 0.85 + this.sym() * 0.6, v[1] * 0.4 + 1.3 + 1.2 * this.rnd(), v[2] * 0.85 + this.sym() * 0.6, p[1], STEAM, 0.09, 0.9 + 0.5 * this.rnd(), 0.4 + 0.35 * this.rnd(), 0.6 * heat, 0, 1.8, 0.8);
       }
     }
     for (let n = this.due(58, 4 + 60 * hard, dt, 6); n > 0; n--) {

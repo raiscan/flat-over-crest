@@ -791,7 +791,7 @@ class Rally {
     // In a race of two even an ordinary car can get a shove from a tank.
     const fun = this.justForFun = inShed(this.activeCar) || !!this.duel?.racing && inShed(this.duel.theirCar);
     const { rwc, rxwc } = this.requested!.options;
-    this.deeds = !this.job && !this.hired && !this.duel?.racing && rwc === undefined && rxwc === undefined;
+    this.deeds = !this.records.trying /* a gift that is gone tomorrow is none */ && !this.job && !this.hired && !this.duel?.racing && rwc === undefined && rxwc === undefined;
     this.shed.begin(); this.pressing = false; this.hud.presses = 0; this.record = this.job || fun ? null : this.records.get(id);
     const { help } = this.settings; // whoever cannot be seen does not race
     this.foe = this.against && this.world!.company ? new FoeDriver(this.against, stage, loaded.ground, paceFor(stage.medals.gold, this.record?.best, help), mercyFor(help, this.lost), this.activeReal, this.record?.best) : null;
