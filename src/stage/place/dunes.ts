@@ -10,7 +10,7 @@ import type { Point } from '../lap.ts';
 import type { Later } from '../places.ts';
 import type { Kit } from '../props.ts';
 import { RUN_UP } from '../route.ts';
-import { across, country, drift, field, one, setter, trail } from './open.ts';
+import { across, aslant, bent, country, drift, field, one, setter, trail } from './open.ts';
 import { KOPJES } from './safari.ts';
 
 /**
@@ -61,16 +61,14 @@ const CRAGS: [x: number, n: number, high: number, yaw: number][] = [[THUMB[0], T
 
 /** how far one may stray, on each side */
 const BAND = 88;
-/** and how far away the dunes begin to rise: on the outside of a bend close by, so that it lies in a bowl of sand; on the inside of it farther away */
-const bent = (n: number): number => clamp((way().at(n + 70) - 2 * way().at(n) + way().at(n - 70)) / 34, -1, 1);
-/** metres beyond the floor, below zero on it */
+/** metres beyond the floor, below zero on it. On the outside of a bend the dunes begin to rise close by, so that it lies in a bowl of sand; on the inside farther away */
 function beyond(x: number, n: number): number {
-  const t = way().at(n), b = bent(n), open = smoothstep(3380, 3520, n) * smoothstep(4180, 4060, n), left = lerp(76 - 34 * Math.max(0, b), 330, open), right = 76 - 34 * Math.max(0, -b), fork = smoothstep(1700, 1800, n) * smoothstep(2340, 2240, n);
+  const t = way().at(n), b = bent(way(), n), open = smoothstep(3380, 3520, n) * smoothstep(4180, 4060, n), left = lerp(76 - 34 * Math.max(0, b), 330, open), right = 76 - 34 * Math.max(0, -b), fork = smoothstep(1700, 1800, n) * smoothstep(2340, 2240, n);
   return Math.max(Math.min(t - left, lerp(1e3, -112, fork)) - x, x - (t + right));
 }
 
 function land(spec: StageSpec, N: Noise2, M: Noise2): (u: number, v: number) => number {
-  void spec; const all = DUNES.map(([n, low, high, up, down]) => ({ n, low, high, up, down, x: way().at(n), skew: -(way().at(n + 12) - way().at(n - 12)) / 24, bow: 6 })); return (x, z) => {
+  void spec; const all = DUNES.map(([n, low, high, up, down]) => ({ n, low, high, up, down, x: way().at(n), skew: -aslant(way(), n), bow: 6 })); return (x, z) => {
     const n = -z, e = beyond(x, n), side = Math.abs(x);
     let h = 34 + 1.1 * N.at((n + 0.3 * x) / 78, x / 260) + 3 * N.fbm(x / 700, n / 700, 2) + 9 * smoothstep(330, 60, n) * smoothstep(-420, -60, n) - 6 * smoothstep(4560, 4960, n); // one starts from a rise, and sees all of it
     if (side < 520) { const fade = smoothstep(520, 300, side); for (const d of all) { if (Math.abs(n - d.n) > 420) continue; const o = x - d.x, t = n - d.n - d.skew * o - d.bow * (o / 100) ** 2 - 5 * N.at(x / 62, d.n); if (t > -d.up && t < d.down) h += fade * across(t, d.up, d.down) * lerp(d.low, d.high, smoothstep(14, 52, Math.abs(o) + 5 * M.at(x / 40, d.n))) * (1 + 0.18 * M.at(x / 55, d.n + 9)); } }

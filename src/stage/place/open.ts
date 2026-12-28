@@ -23,6 +23,11 @@ export function trail(points: readonly (readonly [x: number, n: number, radius: 
   };
 }
 
+/** how hard a track bends there: -1 to the left as hard as anywhere .. 1 to the right */
+export const bent = (way: Trail, n: number): number => clamp((way.at(n + 70) - 2 * way.at(n) + way.at(n - 70)) / 34, -1, 1);
+/** so many metres to the right for every metre forwards: what lies right across the track has this skew, the other way round */
+export const aslant = (way: Trail, n: number): number => (way.at(n + 12) - way.at(n - 12)) / 24;
+
 /** the shape of a dune along the way: a long slope towards the wind, a crest, a short side behind it */
 export const across = (t: number, up: number, down: number) => { if (t <= -up || t >= down) return 0; if (t < 0) { const q = 1 + t / up; return q * q * (1.35 - 0.35 * q); } const q = 1 - t / down; return q * q; };
 /** round fields [x, n, radius], 0 outside .. 1 inside; `ragged` pushes their edge about */

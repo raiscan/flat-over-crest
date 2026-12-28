@@ -7,37 +7,41 @@ import { sp } from '../kinds.ts';
 import type { Later } from '../places.ts';
 import type { Kit } from '../props.ts';
 import { RUN_UP } from '../route.ts';
-import { across, country, drift, one, setter, trail } from './open.ts';
+import { across, aslant, bent, country, drift, one, setter, trail } from './open.ts';
 
 /**
  * Dust Run, 7: The Storm. Five kilometres in which one can hardly see, from the wall of sand at which The Big Nothing ends to the towers of a city.
  * Tense, but fair: every 45 metres stands a post with a lamp, on the outside of the bends, and from each one sees the next. Nothing but the thin posts stands nearer to the track than twelve metres, the valley
  * leads everybody back, and now and then the air thins and lets one breathe. Orange lamps lead along the rough side of the fork.
  */
-const LONG = 5135, BAND = 62;
-const way = trail([[0, 0, 0], [70, 640, 240], [-105, 1080, 230], [70, 1510, 240], [-80, 1950, 230], [105, 2380, 230], [-80, 2810, 230], [80, 3240, 240], [-70, 3680, 230], [60, 4120, 260], [0, 4950, 0]], LONG);
+const LONG = 5129, BAND = 62;
+/** the track: x, n, radius. Never a hairpin, but the next bend is always near */
+const POINTS: readonly (readonly [x: number, n: number, radius: number])[] = [[0, 0, 0], [0, 270, 150], [106, 520, 150], [-72, 790, 145], [96, 1060, 150], [56, 1330, 200], [-108, 1570, 140], [42, 1840, 140], [-22, 2070, 180], [122, 2340, 170], [-26, 2630, 160], [-102, 2860, 150], [92, 3110, 145], [-64, 3380, 145], [72, 3640, 150], [112, 3860, 190], [-72, 4120, 150], [44, 4390, 170], [0, 4760, 0]];
+const way = trail(POINTS, LONG);
+/** which side is the inside of each bend: 1 right, -1 left */
+const INSIDE = POINTS.slice(1, -1).map(([x, n], i) => { const [a, an] = POINTS[i]!, [b, bn] = POINTS[i + 2]!; return { n, side: a + (b - a) * (n - an) / (bn - an) > x ? 1 : -1 }; });
 const beside = (x: number, n: number) => x - way().at(n);
-/** where the two ways of the fork part and meet, inside the bends before and behind it */
-const PARTED = [2000, 2765] as const, ISLE = [2382, 235, 30, 9] as const;
-/** dunes right across: n, how high beside the track, skew. Over some of them the track flies */
-const DUNES: [n: number, high: number, skew: number][] = [[860, 2.2, 0.2], [1300, 2.6, -0.35], [1740, 1.8, 0.15], [2560, 2, 0.2], [3030, 2.8, -0.15], [3470, 2.2, 0.31], [3900, 2.4, -0.2], [4480, 3, 0.07]];
-const JUMPS: [n: number, size: number][] = [[1300, 0.95], [3470, 0.95], [4480, 1.4]];
-const SOFT: [off: number, n: number, long: number, wide: number][] = [[-24, 700, 40, 13], [26, 1010, 44, 14], [-26, 1430, 40, 14], [24, 1860, 40, 13], [26, 2720, 40, 13], [-26, 3130, 44, 14], [24, 3580, 40, 13], [-24, 4030, 44, 14]];
-const STONES: [off: number, n: number, many: number][] = [[-31, 790, 4], [30, 1180, 4], [-32, 1620, 4], [30, 2900, 4], [-32, 3330, 4], [31, 3800, 4]]; // on the inside of the way out of a bend: whoever cannot see and runs wide does not meet them
-/** the huge van that came past in the Nothing: metres beside the track, n, which way it lies */
-const TIPPED = [21, 175, 2.2] as const;
+/** where the two ways of the fork part and meet, inside the bends before and behind it; and the hill between them: n, half its length, how far to the left of the track, half its width, how high */
+const PARTED = [2030, 2690] as const, ISLE = [2345, 185, 74, 34, 10] as const;
+/** dunes right across, on the straights between the bends: n, how high beside the track. Over some of them the track flies */
+const DUNES: [n: number, high: number][] = [[395, 2], [655, 2.6], [925, 2.2], [1195, 2], [1450, 2.8], [1705, 2.4], [2485, 2.2], [2745, 2], [2985, 2.8], [3245, 2.6], [3510, 2.4], [3990, 2.8], [4255, 3], [4540, 3.2]];
+const JUMPS: [n: number, size: number][] = [[1450, 0.95], [2985, 0.95], [4540, 1.4]];
+const SOFT: [off: number, n: number, long: number, wide: number][] = INSIDE.filter(b => b.n > 400 && (b.n < 2000 || b.n > 2700)).map(({ n, side }) => [side * 27, n, 38, 13]);
+const STONES: [off: number, n: number, many: number][] = INSIDE.filter(b => b.n > 700 && (b.n < 1900 || b.n > 2700)).map(({ n, side }) => [side * 32, n + 96, 4]); // on the inside of the way out of a bend: whoever cannot see and runs wide does not meet them
+/** the huge van that came past in the Nothing: metres beside the track, n, which way it lies. Right beside the start, with its lamps towards whoever stands there */
+const TIPPED = [8.6, 76, Math.PI - 0.34] as const;
 /** how thick the air is: n, and how much of the thickest */
-const AIR: [n: number, thick: number][] = [[0, 0.015], [330, 0.03], [470, 0.95], [1150, 1], [1290, 0.45], [1440, 1], [1980, 0.8], [2090, 0.6], [2250, 1.1], [2790, 1], [2940, 0.4], [3110, 1.15], [3760, 1.1], [3890, 0.5], [4010, 1], [4330, 0.8], [4560, 0.16], [4800, 0.03]];
+const AIR: [n: number, thick: number][] = [[0, 0.008], [120, 0.012], [330, 0.03], [470, 0.95], [1150, 1], [1290, 0.45], [1440, 1], [1950, 0.8], [2090, 0.6], [2250, 1.1], [2690, 1], [2830, 0.4], [3000, 1.15], [3640, 1.1], [3790, 0.5], [3910, 1], [4160, 0.8], [4390, 0.16], [4640, 0.03]];
 
 const edge = new Noise2(0x77c3);
 const soft = (x: number, z: number): number => drift(SOFT, edge, beside(x, -z), z);
-/** metres beyond the floor of the valley, below zero on it; round the hill in the fork it is twice as wide */
-const beyond = (x: number, n: number): number => { const d = beside(x, n), more = 88 * smoothstep(1990, 2110, n) * smoothstep(2790, 2660, n); return Math.max(d, -d - more) - 40; };
+/** metres beyond the floor of the valley, below zero on it; narrower on the outside of a bend, and round the hill in the fork three times as wide */
+const beyond = (x: number, n: number): number => { const d = beside(x, n), b = bent(way(), n), more = 122 * smoothstep(2010, 2130, n) * smoothstep(2700, 2590, n); return Math.max(d - 42 + 20 * Math.max(0, -b), -d - more - 42 + 20 * Math.max(0, b)); };
 function land(_: StageSpec, N: Noise2, M: Noise2): (u: number, v: number) => number {
   return (x, z) => {
     const n = -z, d = beside(x, n), e = beyond(x, n), side = Math.abs(d); let h = 30 + 0.9 * N.at((n + 0.3 * x) / 74, x / 240) + 2.5 * N.fbm(x / 650, n / 650, 2);
-    for (const [at, high, skew] of DUNES) { const t = n - at - skew * d - 5 * N.at(x / 62, at); if (t > -90 && t < 56) h += smoothstep(260, 90, side) * across(t, 90, 56) * lerp(1.1, high, smoothstep(12, 44, side)) * (1 + 0.18 * M.at(x / 55, at)); }
-    { const u = (n - ISLE[0]) / ISLE[1], v = (d + 42) / ISLE[2], r = Math.sqrt(u * u * u * u + v * v) + 0.12 * M.at(x / 19, n / 19); if (r < 1.4) h += ISLE[3] * smoothstep(1.25, 0.05, r); }
+    for (const [at, high] of DUNES) { const t = n - at + aslant(way(), at) * d - 5 * N.at(x / 62, at); if (t > -90 && t < 56) h += smoothstep(260, 90, side) * across(t, 90, 56) * lerp(1.1, high, smoothstep(12, 44, side)) * (1 + 0.18 * M.at(x / 55, at)); }
+    { const u = (n - ISLE[0]) / ISLE[1], v = (d + ISLE[2]) / ISLE[3], r = Math.sqrt(u * u * u * u + v * v) + 0.12 * M.at(x / 19, n / 19); if (r < 1.4) h += ISLE[4] * smoothstep(1.25, 0.05, r); }
     if (e > -22 && n > 230) { const from = smoothstep(230, 520, n), long = Math.sqrt(N.at(x / 170 + 0.6 * M.at(x / 420, n / 420) + 20, n / 480) ** 2 + 0.008); h += from * ((11 + 4 * M.at(n / 120, x > 0 ? 3.3 : 8.8)) * smoothstep(-22, 44, e) + smoothstep(18, 150, e) * 13 * (1 - saturate(long * 1.5)) ** 2); }
     return h + smoothstep(230, -60, n) * smoothstep(60, 260, side) * 4 * (1 + N.at(x / 90, n / 70)); // before the wall it is open and nearly level: from here one sees how large it is
   };
@@ -52,9 +56,9 @@ const ROCKS = [one('boulder_granite_01', 1.0, 1.25, 0.25), one('boulder_granite_
 function dress(k: Kit, when: 'first' | 'last'): void {
   if (when === 'last') return; const { heap, lies, put, posts } = setter(k), at = (off: number, n: number) => way().at(n) + off;
   for (const [off, n, many] of STONES) heap(ROCKS, at(off, n), n, many, 8);
-  lies('tipped', at(TIPPED[0], TIPPED[1]), TIPPED[1], TIPPED[2], 2.4, 2.0, 3.2, { s: way().s(TIPPED[1]), d: TIPPED[0] }); k.out.circle(at(TIPPED[0], TIPPED[1]), -TIPPED[1], 2.6, k.ground.height(at(TIPPED[0], TIPPED[1]), -TIPPED[1]) + 3.2, Hit.Building);
+  lies('tipped', at(TIPPED[0], TIPPED[1]), TIPPED[1], TIPPED[2], 2.2, 2.0, 3.2, { s: way().s(TIPPED[1]), d: TIPPED[0] }); k.out.circle(at(TIPPED[0], TIPPED[1]), -TIPPED[1], 2.6, k.ground.height(at(TIPPED[0], TIPPED[1]), -TIPPED[1]) + 3.2, Hit.Building);
   posts(45, 'lamppost'); const rough = k.carver.plan.branches.find(b => b.to !== undefined); if (rough) for (const p of k.props) if (p.type === 'lamppost' && Math.abs(p.d) < 9 && p.s >= rough.s && Math.abs(beside(p.x, -p.z)) > 12) p.n = 1; // orange
-  put('wall', 0, 520, Math.PI, { path: [3600, -1500], n: 520 }); put('towers', 40, 5560, 0); put('murk', 0, 0, 0, { path: AIR.flatMap(([n, thick]) => [way().s(n), thick]) });
+  put('wall', 0, 520, Math.PI, { path: [3600, -1500], n: 520 }); put('towers', 40, 5330, 0); put('murk', 0, 0, 0, { path: AIR.flatMap(([n, thick]) => [way().s(n), thick]) });
 }
 
 export const storm: Later = {
