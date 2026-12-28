@@ -75,6 +75,32 @@ for (const [id, edge] of [['knucklebone', .513], ['hedgefund', .58], ['halfstep'
     expect(sleeveWidth(nodes, arms)).toBeLessThan(edge);
   });
 
+// The same for every machine, against its own paint and glass: how far out the skin is at each height and length, in squares of a centimetre.
+test('no sleeve comes out through the skin of any car', () => {
+  const H = 420, L = 900, out: string[] = []; // room for a truck
+  for (const id of cars) {
+    const nodes = read(id, 'car')!, skin = [new Float32Array(H * L), new Float32Array(H * L)];
+    for (const n of nodes) if (/^(body|door_|glass)/.test(n.name)) for (const p of n.parts) for (let t = 0; t < p.index.length; t += 3) {
+      const [a, b, c] = [0, 1, 2].map(k => { const i = p.index[t + k] * 3; return [p.position[i] + n.translation[0], (p.position[i + 1] + n.translation[1]) * 100, (p.position[i + 2] + n.translation[2]) * 100 + L / 2]; });
+      const d = (b[1] - a[1]) * (c[2] - a[2]) - (c[1] - a[1]) * (b[2] - a[2]); if (Math.abs(d) < 1e-5) continue;
+      const [y0, z0] = [1, 2].map(k => Math.max(0, Math.floor(Math.min(a[k], b[k], c[k])))), y1 = Math.min(H - 1, Math.max(a[1], b[1], c[1])), z1 = Math.min(L - 1, Math.max(a[2], b[2], c[2]));
+      for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) {
+        const e = y + .5 - a[1], f = z + .5 - a[2], u = (e * (c[2] - a[2]) - (c[1] - a[1]) * f) / d, v = ((b[1] - a[1]) * f - e * (b[2] - a[2])) / d; if (u < -.02 || v < -.02 || u + v > 1.02) continue;
+        const x = a[0] + u * (b[0] - a[0]) + v * (c[0] - a[0]), side = skin[x > 0 ? 0 : 1], i = y * L + z; side[i] = Math.max(side[i], Math.abs(x));
+      }
+    }
+    const arms = giveArms(nodes, id)!, sleeves = ARM_PARTS.map(name => nodes.find(n => n.name === name)!); let most = -1;
+    for (let turn = -372; turn <= 372; turn += 12) hold(arms, turn * Math.PI / 180, [0, 0, 0, 1]).forEach((pose, k) => {
+      if (!ARM_PARTS[k].includes('glove')) for (const { position: p } of sleeves[k].parts) for (let i = 0; i < p.length; i += 3) {
+        const [x, y, z] = plus(pose.at as V, turned(pose.q, [p[i], p[i + 1], p[i + 2]])), row = Math.floor(y * 100), at = Math.floor(z * 100 + L / 2); if (row < 0 || row >= H || at < 0 || at >= L) continue;
+        const wall = skin[x > 0 ? 0 : 1][row * L + at]; if (wall > .2) most = Math.max(most, Math.abs(x) - wall); // nothing there: an open side
+      }
+    });
+    if (most > .002) out.push(`${id}: ${Math.round(most * 1000)} mm`);
+  }
+  expect(out).toEqual([]);
+}, 20000);
+
 function sleeveWidth(nodes: Node[], arms: Arms) {
   const sleeves = ARM_PARTS.flatMap((name, k) => name.includes('glove') ? [] : [{ k, parts: nodes.find(n => n.name === name)!.parts }]);
   let widest = 0;
