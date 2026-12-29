@@ -128,7 +128,15 @@ export class Renderer {
       collect: (kind, i, v, ids) => { const base = ids.mark, count = t.list(ids, v.planes, v.planeCount, v.pos, kind === 'main' ? 1e9 : kind === 'shadow' ? (i === LAMP_VIEW ? 160 : 1200) : 900); slots[slot(kind, i)] = { base, count }; },
       draw: (pass, i, ids) => { const s = slots[slot(pass === 'g' ? 'main' : pass, i)]; t.draw(pass, ids, s.base, s.count, p => { this.underfoot?.(p); if (pass === 'probe') bindShadow(this.g, p, this.shadows.target.depth); else if (pass === 'g') { if (this.marks) this.marks.bind(p); else p.t('uTrackMap', this.black); } }); },
     });
-    this.flora?.dispose(); this.flora = new Flora(this.g, look.defines, () => this.shadows.target.depth); this.flora.walls = look.walls ?? null; await this.flora.load(stage.scatter, this.library, layerSize, d => step(0.6 + d * 0.4), lateLook(stage.spec.place)?.sight); this.things.push(this.flora); await breathe();
+    this.flora?.dispose(); this.flora = new Flora(this.g, look.defines, () => this.shadows.target.depth); this.flora.walls = look.walls ?? null; await this.flora.load(stage.scatter, this.library, layerSize, d => step(0.6 + d * 0.4), lateLook(stage.spec.place)?.sight);
+    if (stage.spec.hill === 'rock') {
+      // The whole wall is in view at once. Keep its outline, but reserve the fine stone for the few metres by the wheels.
+      this.flora.kinds = this.flora.kinds.map(k => {
+        const detail = k.name.startsWith('cliff_') ? .26 : .45, [near, middle, far] = k.ends;
+        return { ...k, ends: [near * detail, middle * detail, far] };
+      });
+    }
+    this.things.push(this.flora); await breathe();
     this.maps?.dispose(); this.maps = new WorldMaps(this.g, stage, (l, b) => t.drawFlat(l, b), this.flora.groups, this.air.sunGain > 0 ? this.sky.sunDir : null);
     this.shadows.fresh = true; this.reset = true; this.probe.restart();
   }
