@@ -7,6 +7,7 @@ import { Car, qturn } from '../../src/gfx/car.ts';
 import type { Moment, Place } from '../../src/gfx/shed/index.ts';
 import { act, axleZ, corners, joints } from '../../src/gfx/monsters/rig.ts';
 import { frame } from '../../src/gfx/monsters/frame.ts';
+import { proxyTruck } from '../../src/gfx/monsters/build.ts';
 import { BodyKit } from '../../src/gfx/monsters/body.ts';
 import { springs } from '../../src/gfx/monsters/springs.ts';
 import { fixture, gas, run } from '../sim/fixture.ts';
@@ -137,5 +138,18 @@ test('the bed stays on through a bush, a fence, a post, a bale and a plastic blo
     expect(v.state.speed).toBeGreaterThan(17); expect(s.pose('spring_bed')).toBeTruthy();
     events.length = 0; run(v, 76, gas(0), events); s.update({ ...before, time: 2 });
     expect(v.state.speed).toBeLessThan(1); expect(s.pose('spring_bed')).toBeNull();
+  }
+});
+
+test('the reflection has a tyre on the road under every hub, including the middle pair', () => {
+  for (const id of MONSTERS) {
+    const { track, tyre } = CAR_SPEC[id], pieces = proxyTruck(id)[0].parts;
+    const p = pieces.find(p => p.material === 'tyre')!.position;
+    const contact: Vec3[] = [];
+    for (let i = 0; i < p.length; i += 3) if (p[i + 1] < .001) contact.push([p[i], 0, p[i + 2]]);
+    for (let a = 0; a < (id === 'sixpence' ? 3 : 2); a++) for (const s of [-1, 1]) {
+      const outer: Vec3 = [s * (track / 2 + tyre), 0, axleZ(id, a)];
+      expect(contact.some(point => gap(point, outer) < .001), id).toBeTrue();
+    }
   }
 });
