@@ -61,7 +61,9 @@ export const SHAPES = {
   block: box(-0.59, 0.59, -0.02, 0.86, -0.22, 0.22, { grip: 0.55, bounce: 0.22, drops: 'dropboard', loft: 2.2, drag: [0.004, 0.006, 0.012] }, [0, 0.36, 0]),
   skirt0: box(-0.8, 0.8, -0.05, 0.1, -0.65, 0.65, STAYS, [0, 0, 0]), skirt1: box(-0.8, 0.8, -0.05, 0.1, -0.8, 0.8, STAYS, [0, 0, 0]),
 } satisfies Record<string, Shape>;
-export type PieceName = keyof typeof SHAPES;
+/** A piece that brings its own model and size. */
+const FRAGMENT = box(-.5, .5, -.5, .5, -.5, .5, { bounce: .36, loft: 7.6, drag: [.025, .021, .025] });
+export type PieceName = keyof typeof SHAPES | 'fragment';
 
 export type Kind = 'bale' | 'stack' | 'board' | 'sign' | 'pole' | 'stake' | 'flag' | 'post' | 'bay' | 'tape' | 'foot' | 'block';
 /** something that still stands; a bay of a fence or of tape is a line along its own x axis */
@@ -383,16 +385,23 @@ export class Loose {
     }
   }
 
+  fragment(model: string, x: number, y: number, z: number, yaw: number, w: number, h: number, d: number, seed: number) {
+    this.touched = true;
+    const b = this.piece('fragment', { x, y, z, yaw, cos: 1, sin: 0, scale: 1, model, seed });
+    this.size(b, w, h, d); return b;
+  }
+
   /** a piece in the place where it was while the thing stood */
-  private piece(name: PieceName, t: Thing): Body {
-    if (!SHAPES[name as 'drum'].still && this.awake >= BUSY) this.calm(); let b: Body | undefined;
-    if (!SHAPES[name as 'drum'].still && this.awake >= HARD_LIMIT) { // the one that flies furthest from the car is this one now
+  private piece(name: PieceName, t: Thing | Pick<Thing, 'x' | 'y' | 'z' | 'yaw' | 'cos' | 'sin' | 'scale' | 'model' | 'seed'>): Body {
+    const s = name === 'fragment' ? FRAGMENT : SHAPES[name];
+    if (!s.still && this.awake >= BUSY) this.calm(); let b: Body | undefined;
+    if (!s.still && this.awake >= HARD_LIMIT) { // the one that flies furthest from the car is this one now
       let far = -1; for (const o of this.bodies) { const d = o.asleep || o.root ? -1 : (o.x - this.mine.x) ** 2 + (o.z - this.mine.z) ** 2; if (d > far) { far = d; b = o; } } if (b) this.awake--;
     } else if (this.bodies.length >= MOST) { // the one lying furthest from the car goes
       let far = -1; for (let i = 0; i < this.bodies.length; i++) { const o = this.bodies[i], d = o.asleep || o.shape.still ? (o.x - this.mine.x) ** 2 + (o.z - this.mine.z) ** 2 : -1; if (d > far) { far = d; b = o; } } if (b) for (const o of this.things) if (o.lean === b) o.lean = null;
     }
     if (!b) { b = this.spare.pop() ?? new Body(); this.bodies.push(b); }
-    const s: Shape = SHAPES[name], k = t.scale, a = t.yaw / 2, w = s.at; b.name = name; b.shape = s; b.model = t.model; b.seed = b.tone = t.seed; b.asleep = !!s.still; b.age = b.rest = b.air = b.ride = b.bend = b.bendRate = b.owe = b.lift = 0; b.vx = b.vy = b.vz = b.wx = b.wy = b.wz = 0; b.pin = b.root = null; b.from = t; b.spent = false; b.snow = this.snowy && !/^(lump|shard)/.test(name) ? 1 : 0; b.moved = b.fresh = true; // a torn bale is yellow inside
+    const k = t.scale, a = t.yaw / 2, w = s.at; b.name = name; b.shape = s; b.model = t.model; b.seed = b.tone = t.seed; b.asleep = !!s.still; b.age = b.rest = b.air = b.ride = b.bend = b.bendRate = b.owe = b.lift = 0; b.vx = b.vy = b.vz = b.wx = b.wy = b.wz = 0; b.pin = b.root = null; b.from = 'kind' in t ? t : null; b.spent = false; b.snow = this.snowy && !/^(lump|shard)/.test(name) ? 1 : 0; b.moved = b.fresh = true; // a torn bale is yellow inside
     b.x = t.x + k * (w[0] * t.cos + w[2] * t.sin); b.y = t.y + k * w[1]; b.z = t.z + k * (w[2] * t.cos - w[0] * t.sin); b.q[0] = b.q[2] = 0; b.q[1] = Math.sin(a); b.q[3] = Math.cos(a); b.axes(); this.size(b, k, k, k); if (!s.still) this.awake++; return b;
   }
   private size(b: Body, sx: number, sy: number, sz: number) {

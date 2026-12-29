@@ -124,7 +124,7 @@ export class World implements WorldView {
     progress(0.72, 'Growing the grass'); await this.cover.load(stage); wanted(); r.things.push(this.cover);
     await this.props.load(stage, ground, d => progress(0.74 + d * 0.14, 'Setting out the stage')); wanted(); this.loose.load(stage, ground, this.props.site); r.things.push(this.props, this.loose);
     await this.animals.load(stage, ground).then(() => r.things.push(this.animals), e => { wanted(); console.warn('No animals today', e); }); wanted();
-    if (stage.spec.arena) this.extras.push(new RingView(r, this.props.site!.atlas));
+    if (stage.spec.arena) this.extras.push(new RingView(r, this.props.site!.atlas, this.loose.wares));
     else { if (!this.made.has(place)) this.made.set(place, lateLook(place)?.extras?.(r) ?? []); this.extras.push(...this.made.get(place)!); }
     for (const x of [...this.extras]) { await x.load(stage, ground); wanted(); if (x.draw) r.things.push(x as Drawable); r.veils.push(...x.veils ?? []); } r.veils.sort((a, b) => a.order - b.order);
     this.fx.own = this.extras.find(x => x.air)?.air ?? null; await this.fx.load(stage, ground); this.joined.attach(); this.stands = c => { c.stage(stage.spec.place, stage.road.length); c.ground = ground; c.reset(); }; this.stands(this.car); for (const g of this.guests) { g.attach(); this.stands(g.car); } forget(stageFiles(stage.spec)); await r.g.finishPrograms(d => progress(0.9 + d * 0.1, 'Lighting the scene')); wanted();
