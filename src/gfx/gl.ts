@@ -171,6 +171,7 @@ export class Device {
   }
   /** programs asked for so far */
   get asked() { return this.programs.length; }
+  get all(): readonly Program[] { return this.programs; }
   /** Capture the programs made by one synchronous constructor. A stage can ask for more while that scene loads. */
   ownPrograms(first: number) {
     const group = this.programs.slice(first);
@@ -181,13 +182,22 @@ export class Device {
   }
   /** wait until the driver has compiled the requested range, without freezing the page where the browser allows it */
   async finishPrograms(onProgress?: (done: number) => void, end = Infinity, start = 0) {
-    const list = this.programs.slice(start, end).filter(p => !p.ready), total = list.length || 1; let done = 0;
+    await this.linked(this.programs.slice(start, end), onProgress);
+  }
+  /** the same for these */
+  async linked(programs: readonly Program[], onProgress?: (done: number) => void) {
+    const list = programs.filter(p => !p.ready), total = list.length || 1; let done = 0;
     for (const p of list) {
       if (this.parallel) while (!p.disposed && !this.gl.getProgramParameter(p.handle, this.parallel.COMPLETION_STATUS_KHR) && !this.gl.isContextLost()) await new Promise(r => setTimeout(r, 4));
       if (p.disposed) continue;
       p.finish(); onProgress?.(++done / total);
       if (!this.parallel) await new Promise(r => setTimeout(r, 0));
     }
+  }
+  /** the card has finished everything it was given so far */
+  async done() {
+    const { gl } = this, mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+    while (mark && !gl.isContextLost() && gl.getSyncParameter(mark, gl.SYNC_STATUS) !== gl.SIGNALED) await new Promise(r => setTimeout(r, 8)); gl.deleteSync(mark);
   }
 
   // ---------------------------------------------------------------------------------------------- textures

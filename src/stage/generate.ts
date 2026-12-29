@@ -3,7 +3,7 @@ import { spawnWorker } from '../shared/files.ts';
 import { Built } from './built.ts';
 import { Carver, type Plan, type RawTile } from './carve.ts';
 import { createGround } from './ground.ts';
-import { buildLand } from './land.ts';
+import { buildLand, received, type Land } from './land.ts';
 import { writeNotes } from './notes.ts';
 import { longer, overLaps } from './circuit.ts';
 import { LATER, type Later } from './places.ts';
@@ -18,7 +18,7 @@ export const LABELS = { land: 'Raising the hills', route: 'Finding a good road',
 
 /** messages to and from src/stage/worker.ts */
 export type Job =
-  | { id: number; type: 'land'; spec: StageSpec }
+  | { id: number; type: 'land'; spec: StageSpec; /** and send it here */ copy: boolean }
   | { id: number; type: 'route'; spec: StageSpec; run: number }
   /** the road somebody has drawn, with everything that belongs to it */ | { id: number; type: 'lay'; spec: StageSpec }
   | { id: number; type: 'plan'; plan: Plan }
@@ -55,8 +55,9 @@ async function share<T, R>(crew: Helper[], jobs: T[], run: (h: Helper, job: T) =
 
 async function withCrew(spec: StageSpec, crew: Helper[], say: Progress, wanted?: Promise<void>): Promise<StageData> {
   say(0.02, LABELS.land);
-  // every helper raises the same hills itself: quicker than one doing it and copying megabytes about
-  const lands = Promise.all(crew.map(h => h.send({ type: 'land', spec }))), foreseen = !!wanted && isDrawn(spec); let land = foreseen ? null : buildLand(spec), slim: Plan; await lands;
+  // every helper raises the same hills itself: quicker than one doing it and copying megabytes about. This thread has pictures to draw, a second without any on the title page if it did the same, so it takes the one copy
+  const foreseen = !!wanted && isDrawn(spec), exact = LATER[spec.place as keyof typeof LATER]?.sheer === 'exact', lands = Promise.all(crew.map((h, i) => h.send({ type: 'land', spec, copy: !i && !exact }))), own = exact && !foreseen ? buildLand(spec) : null, [copy] = await lands as [Land | null];
+  const raised = () => own ?? (copy ? received(spec, copy) : buildLand(spec)); let land = foreseen ? null : raised(), slim: Plan;
   say(0.2, LABELS.route);
   if (!land) slim = await crew[0].send({ type: 'lay', spec });
   else {
@@ -68,7 +69,7 @@ async function withCrew(spec: StageSpec, crew: Helper[], say: Progress, wanted?:
   const ids = listTiles(slim).flat(), jobs: TileId[][] = []; for (let i = 0; i < ids.length; i += 12) jobs.push(ids.slice(i, i + 12));
   const raw = (await share<TileId[], RawTile[]>(crew, jobs, (h, list) => h.send({ type: 'tiles', list }), n => say(0.4 + (0.38 * n) / jobs.length, LABELS.tiles))).flat();
   if (wanted) { for (const h of crew) h.stop(); await wanted; } say(0.79, LABELS.join);
-  return finish(spec, { ...slim, land: land ?? buildLand(spec) }, raw, say);
+  return finish(spec, { ...slim, land: land ?? raised() }, raw, say);
 }
 
 async function alone(spec: StageSpec, say: Progress): Promise<StageData> {
@@ -87,7 +88,7 @@ async function finish(spec: StageSpec, plan: Plan, raw: RawTile[], say: Progress
   say(0.86, LABELS.people); await breathe();
   const carver = new Carver(plan), ground = createGround(stage), out = new Collector(), set = dress(carver, ground, out), sown = out.mark(); if (set.yards.round.length || set.yards.along.length) pave(terrain, stage.road, set.yards, carver.n1, carver.n2);
   const own = (LATER[spec.place as keyof typeof LATER] as Later | undefined)?.drawn; if (own?.town) tread(terrain, out.segments, own.town, own.water ?? (() => 0));
-  say(0.9, LABELS.trees); await breathe(); scatter(carver, ground, set.zones, out); out.thin(set.late, sown); if (!isDrawn(spec)) out.prune(new Built(out.segments));
+  say(0.9, LABELS.trees); await breathe(); await scatter(carver, ground, set.zones, out, breathe); await breathe(); out.thin(set.late, sown); if (!isDrawn(spec)) out.prune(new Built(out.segments));
   stage.scatter = out.groups(); stage.props = set.props; stage.cameras = set.cameras; stage.splits = set.splits; stage.colliders = { circles: new Float32Array(out.circles), segments: new Float32Array(out.segments) };
   if (set.shut) stage.shut = set.shut;
   stage.notes = writeNotes(carver, stage.colliders, set.bridges); say(1, 'Ready');

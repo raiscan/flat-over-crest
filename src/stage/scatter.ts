@@ -55,7 +55,8 @@ class RoadDistance {
   at(x: number, z: number) { const i = clamp(Math.round((x - this.x0) / 16), 0, this.n - 1), j = clamp(Math.round((z - this.z0) / 16), 0, this.n - 1); return this.d[j * this.n + i] * 16; }
 }
 
-export function scatter(c: Carver, ground: Ground, keepClear: Zone[], out: Collector): void {
+/** `pause` lets the page draw a picture now and then: a wood takes a quarter of a second to plant, that of the island several times as long */
+export async function scatter(c: Carver, ground: Ground, keepClear: Zone[], out: Collector, pause: () => Promise<void>): Promise<void> {
   const { plan } = c, { spec, land, track } = plan, later = LATER[spec.place as keyof typeof LATER] as Later | undefined, P = PLACE[spec.place], S = SPECIES[spec.place], road = track.road, seed = spec.seed, hit: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, wet: 0, s: 0, d: 0 };
   const FAR = 1900, half = Math.ceil((land.reach + 700) / 64) * 64, dist = new RoadDistance(c, half + 1300), rng = new Rng(seed, 77);
   const pick = (list: Species[], r: number): Species => { let sum = 0; for (const s of list) sum += s.weight; r *= sum; for (const s of list) { r -= s.weight; if (r <= 0) return s; } return list[list.length - 1]; };
@@ -110,12 +111,13 @@ export function scatter(c: Carver, ground: Ground, keepClear: Zone[], out: Colle
   const cells: { i: number; j: number; d: number }[] = [];
   for (let j = -reachCells; j < reachCells; j++) for (let i = -reachCells; i < reachCells; i++) { const d = Math.max(0, dist.at((i + 0.5) * cellSize, (j + 0.5) * cellSize) - 44); if (d < FAR) cells.push({ i, j, d }); }
   cells.sort((a, b) => a.d - b.d || a.j - b.j || a.i - b.i);
+  let looked = 0;
   for (const q of cells) {
     if (budget.trees >= mostTrees) break;
     const cx = (q.i + 0.5) * cellSize, cz = (q.j + 0.5) * cellSize; c.forest.at(cx, cz, ground.height(cx, cz));
     // far cells only look at every second or third planting place
     const thin = q.d > 420 ? 4 : q.d > 110 ? 2 : 1, sp = spacing * thin, keepScale = thin * thin;
-    const n0 = Math.floor(cellSize / sp);
+    const n0 = Math.floor(cellSize / sp); if ((looked += n0 * n0) > 20000) { looked = 0; await pause(); }
     for (let b = 0; b < n0; b++) for (let a = 0; a < n0; a++) {
       const u = q.i * 256 + a, v = q.j * 256 + b; let x = q.i * cellSize + (a + 0.5) * (cellSize / n0), z = q.j * cellSize + (b + 0.5) * (cellSize / n0);
       const jx = hash01(u, v, seed + 61) - 0.5, jz = hash01(u, v, seed + 62) - 0.5, near = dist.at(x, z);
@@ -126,7 +128,7 @@ export function scatter(c: Carver, ground: Ground, keepClear: Zone[], out: Colle
   }
 
   // ---------------------------------------------------------------- smaller things, in a band along the road
-  let small = 0;
+  let small = 0; await pause();
   const put = (list: Species[], x: number, z: number, solid: HitKind | -1, scaleMul = 1, sink = 0.04, wetToo = false): boolean => {
     if (!list.length || small >= most) return false;
     ground.sample(x, z, hit); const e = edgeAt(hit.s, hit.d); if (hit.wet > 0.82 && !wetToo) return false;

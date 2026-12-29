@@ -1,4 +1,4 @@
-import type { StageData } from '../contracts.ts';
+import type { PlaceId, StageData } from '../contracts.ts';
 import { AIR_BLUR_FRAGMENT, AIR_FRAGMENT, AIR_REACH, noise3D } from './air.ts';
 import { FrameBlock, View } from './frame.ts';
 import { prepare } from './folded.ts';
@@ -16,10 +16,10 @@ import { Probe, REFLECT_BLEND_FRAGMENT, REFLECT_FRAGMENT } from './reflect.ts';
 import { SHADOW_RANGE, Shadows } from './shadows.ts';
 import { Sky } from './sky.ts';
 import type { V3 } from './mat.ts';
-import { bindShadow } from './surface.ts';
-import { Terrain } from './terrain.ts';
-import { Flora, Library } from './flora.ts';
-import { WorldMaps } from './maps.ts';
+import { bindShadow, compileSurface } from './surface.ts';
+import { flatProgram, Terrain, terrainSurface } from './terrain.ts';
+import { bakePrograms, Flora, floraPrograms, Library } from './flora.ts';
+import { mapPrograms, WorldMaps } from './maps.ts';
 import { Pictures } from './pictures.ts';
 import type { Veil, VeilContext } from './veil.ts';
 import type { CloudShade } from './sea/clouds.ts';
@@ -31,6 +31,7 @@ export interface Drawable {
   draw(pass: 'g' | 'shadow' | 'probe', index: number, ids: IdList): void;
 }
 
+/** between two heavy steps of loading: the page draws a picture and hears what is pressed */ const breathe = () => new Promise<void>(r => setTimeout(r, 0));
 const NO_CLOUDS: CloudShade = [0, 0, 0, 0];
 const halton = (i: number, b: number) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
 
@@ -104,20 +105,26 @@ export class Renderer {
   /** height above which mountains are white */
   private snowLine = 0;
 
+  /** The compiler gets what draws the land of a place while its road is still being made. The ground alone can take it a second. Returns those that `load` uses at once */
+  foresee(place: PlaceId): Program[] {
+    const { g } = this, look = GROUNDS[place]; g.freeTarget(g.target([g.texture({ width: 1, height: 1, format: 'rg8' })], null)); // `target` asks about a kind of picture once, and in the middle of loading the answer takes a fifth of a second (maps.ts)
+    compileSurface(g, terrainSurface(look)); floraPrograms(g, look.defines); return [flatProgram(g), ...mapPrograms(g), ...bakePrograms(g)];
+  }
+
   async load(stage: StageData, layerSize: number, step: (done: number) => void) {
     this.air = AIRS[stage.spec.look]; const look = this.soil = GROUNDS[stage.spec.place]; this.wind[0] = 0.8; this.wind[1] = 0.6;
     // the soil of a place weighs 90 MB: two stages of one place share it, and it goes when another place comes
     const old = this.layers, drop = (l: { color: Tex; normal: Tex }) => { this.g.freeTexture(l.color); this.g.freeTexture(l.normal); }, fresh = old && this.layersOf === look ? null : loadLayers(this.g, look, layerSize, d => step(d * 0.6));
-    const [layers] = await Promise.all([fresh ?? old!, this.sky.load(this.air, roadAhead(stage))]).catch(problem => { fresh?.then(drop, () => {}); throw problem; }); this.layers = layers; this.layersOf = look;
+    const [layers] = await Promise.all([fresh ?? old!, this.sky.load(this.air, roadAhead(stage)), this.g.linked(this.foresee(stage.spec.place))]).catch(problem => { fresh?.then(drop, () => {}); throw problem; }); this.layers = layers; this.layersOf = look;
     this.snowLine = stage.road.y.reduce((a, b) => Math.max(a, b), -1e9) + (look.snow ?? 120);
-    this.terrain?.dispose(); this.terrain = null; if (old && old !== layers) drop(old); this.terrain = new Terrain(this.g, stage, look, layers);
+    this.terrain?.dispose(); this.terrain = null; if (old && old !== layers) drop(old); this.terrain = new Terrain(this.g, stage, look, layers); await breathe();
     this.things.length = 0; const t = this.terrain, slots: { base: number; count: number }[] = [];
     const slot = (kind: string, i: number) => (kind === 'main' ? 0 : kind === 'shadow' ? 1 + i : 6 + i);
     this.things.push({
       collect: (kind, i, v, ids) => { const base = ids.mark, count = t.list(ids, v.planes, v.planeCount, v.pos, kind === 'main' ? 1e9 : kind === 'shadow' ? (i === LAMP_VIEW ? 160 : 1200) : 900); slots[slot(kind, i)] = { base, count }; },
       draw: (pass, i, ids) => { const s = slots[slot(pass === 'g' ? 'main' : pass, i)]; t.draw(pass, ids, s.base, s.count, p => { this.underfoot?.(p); if (pass === 'probe') bindShadow(this.g, p, this.shadows.target.depth); else if (pass === 'g') { if (this.marks) this.marks.bind(p); else p.t('uTrackMap', this.black); } }); },
     });
-    this.flora?.dispose(); this.flora = new Flora(this.g, look.defines, () => this.shadows.target.depth); this.flora.walls = look.walls ?? null; await this.flora.load(stage.scatter, this.library, layerSize, d => step(0.6 + d * 0.4), lateLook(stage.spec.place)?.sight); this.things.push(this.flora);
+    this.flora?.dispose(); this.flora = new Flora(this.g, look.defines, () => this.shadows.target.depth); this.flora.walls = look.walls ?? null; await this.flora.load(stage.scatter, this.library, layerSize, d => step(0.6 + d * 0.4), lateLook(stage.spec.place)?.sight); this.things.push(this.flora); await breathe();
     this.maps?.dispose(); this.maps = new WorldMaps(this.g, stage, (l, b) => t.drawFlat(l, b), this.flora.groups, this.air.sunGain > 0 ? this.sky.sunDir : null);
     this.shadows.fresh = true; this.reset = true; this.probe.restart();
   }
