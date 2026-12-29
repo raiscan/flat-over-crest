@@ -14,7 +14,7 @@ import { high } from './nose-high.ts';
 import { pass } from './pass.ts';
 
 const LONG = NOSE.length, DAM = 264, TARN = 587;
-const ice = (x: number, z: number) => ((x - 949) / 60) ** 2 + ((z + 3084) / 37) ** 2;
+const ice = (x: number, z: number) => { const dx = (x - 949) / 60, dz = (z + 3084) / 37; return dx * dx + dz * dz; };
 /** The flooded valley behind the dam. Its straight edge is the only straight shore in the hills. */
 const reservoir = [
   [-365, 2196, 15], [-293, 2146, 39], [-256, 2056, 51], [-165, 2008, 86], [-72, 1930, 105],
