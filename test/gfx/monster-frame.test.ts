@@ -243,3 +243,34 @@ test('the flower sticks to one tyre through spin, steer and travel, only on the 
     m.parked = false; race.rose = undefined; expect(flower()).toBeNull();
   }
 });
+
+test('only the driver looks past the cheeks, the eyelids and the high bonnet', () => {
+  const k = new BodyKit('pogo', 0), pin: Vec3 = [.5, 2.81, -1.2];
+  k.both(s => k.outside(() => {
+    k.box('trim', [s * .5, 2.81, -1.2], [.5, .7, .1]);
+    k.spring('lid' + s, pin, {}, () => k.box('trim', pin, [.4, .1, .3]));
+  }));
+  k.spring('nose', pin, { seatOffset: [0, -.22, 0] }, () => k.box('trim', pin, [.5, .2, .4]));
+  const nodes = k.finish(), rig = act('pogo', k.hinges)!;
+  expect(nodes.filter(n => n.name === 'outside').length).toBe(1);
+  const m = { ...moment, car: vehicleState() };
+  const pose = (name: string) => rig.pose(name, [0, 0, 0, 1], pin);
+  for (const seat of [false, true, false]) {
+    m.inside = seat; rig.update(m);
+    for (const name of ['outside', 'spring_lid1', 'spring_lid-1']) expect(pose(name) === null).toBe(seat);
+    expect(pose('spring_nose')!.at[1]).toBeCloseTo(2.81 - (seat ? .22 : 0));
+  }
+});
+
+test('the view from the seat cannot change where a loose fitting lands', () => {
+  const k = new BodyKit('pogo', 0), pin: Vec3 = [.3, 3, -1];
+  k.spring('rack', pin, { seatOffset: [.4, -.3, 0] }, () => {});
+  k.spring('lid', pin, { parent: 'rack', lose: 5, toss: [2, 1, 1] }, () => {});
+  const s = springs(k.hinges), m: Moment = { ...moment, car: vehicleState() };
+  s.update(m);
+  expect(s.pose('spring_lid', true)!.at[0]).toBeCloseTo(.7);
+  expect(s.pose('spring_lid')!.at).toEqual(pin);
+  m.events = [{ type: 'impact', speed: 12, kind: -1, pos: m.car.pos, normal: m.car.vel }];
+  s.update(m);
+  expect(s.pose('spring_lid', true)!.at).toEqual(pin);
+});

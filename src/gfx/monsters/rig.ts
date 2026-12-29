@@ -170,6 +170,7 @@ export function act(frame: CarId, hinges?: Hinge[]): Act | null {
       }
     },
     pose(name, q, at) {
+      if (seat && name === 'outside') return null;
       if (name === 'rose') return seen ? flower : null;
       if (name === 'motor') return motor;
       if (name === 'mouth') return flap;
@@ -185,7 +186,7 @@ export function act(frame: CarId, hinges?: Hinge[]): Act | null {
         if (name === 'crew_one_L' || name === 'crew_one_R') return arms[name === 'crew_one_R' ? 1 : 0];
         crew.at = at; crew.q = q; return crew;
       }
-      return name.startsWith('spring_') ? loose?.pose(name) : poses.get(name);
+      return name.startsWith('spring_') ? loose?.pose(name, seat) : poses.get(name);
     },
   };
 }

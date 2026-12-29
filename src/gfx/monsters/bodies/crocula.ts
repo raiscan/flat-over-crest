@@ -71,18 +71,20 @@ function nose(k: BodyKit) {
       [s * x + w * u - .026 * v * s, y + h * v - .044 * s * u, z + .018 * s * u])));
     // A rolled rim around the nostril. Run the last two rings back into
     // the mound, keeping the dark well at the bottom of the fold.
-    const top: V = [s * .274, 2.463, -3.916];
-    k.rotate(top, [-.635, .288 * -s, -.153 * s], () => {
-      const loop = ([h, w, l, x, d]: number[]) => ring(k.pick(20, 12, 6), (u, v) =>
-        add(top, [s * x + w * u * (1 - .29 * v), h + s * w * u * .074, d - l * v]));
-      k.skin(hide, cut(k, [
-        [-.157, .221, .27, .035, .053], [-.071, .239, .277, .021, .029],
-        [.037, .214, .266, .006, .014], [.128, .158, .221, .001, .018],
-        [.174, .114, .171, -.006, .021], [.193, .099, .14, -.012, .014],
-        [.191, .075, .118, -.018, .009], [.15, .066, .096, -.02, .005],
-      ]).map(loop));
-      k.skin(ink, [[.112, .079, .114, -.019, .003], [.176, .076, .116, -.018, .009],
-        [.186, .067, .104, -.016, .01]].map(loop));
+    k.outside(() => {
+      const top: V = [s * .274, 2.463, -3.916];
+      k.rotate(top, [-.635, .288 * -s, -.153 * s], () => {
+        const loop = ([h, w, l, x, d]: number[]) => ring(k.pick(20, 12, 6), (u, v) =>
+          add(top, [s * x + w * u * (1 - .29 * v), h + s * w * u * .074, d - l * v]));
+        k.skin(hide, cut(k, [
+          [-.157, .221, .27, .035, .053], [-.071, .239, .277, .021, .029],
+          [.037, .214, .266, .006, .014], [.128, .158, .221, .001, .018],
+          [.174, .114, .171, -.006, .021], [.193, .099, .14, -.012, .014],
+          [.191, .075, .118, -.018, .009], [.15, .066, .096, -.02, .005],
+        ]).map(loop));
+        k.skin(ink, [[.112, .079, .114, -.019, .003], [.176, .076, .116, -.018, .009],
+          [.186, .067, .104, -.016, .01]].map(loop));
+      });
     });
   });
 }
@@ -447,7 +449,9 @@ function windscreen(k: BodyKit) {
 }
 
 function head(k: BodyKit) {
-  nose(k); mouth(k); cheeks(k); shields(k); windscreen(k); k.both(s => eye(k, s)); hair(k);
+  nose(k); mouth(k);
+  k.outside(() => { cheeks(k); shields(k); windscreen(k); k.both(s => eye(k, s)); });
+  hair(k);
 }
 
 // Five little fingers and a hooked thumb, with a scallop of stretched
