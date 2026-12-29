@@ -39,6 +39,7 @@ type Drive = number | { visible: number };
 // A known exception has to match the drive we watched even when it comes back inside the usual spread. The same time stands for both settings unless the second is given.
 const UNUSUAL: Record<string, [why: string, off?: Drive, on?: Drive]> = {
   'moonster pass-1': ['its own best on the tar of the pass is hardly quicker than the computer (98 % of its pace), on the gravel of the château 88 %'],
+  'moonster chateau-1': ['on the gravel of the château its best line saves five and a half seconds on the computer keeping to the track, on the tar of the pass nothing', 77.09653],
   'daft ferry-1': ['measured before and after the new city with the same result; what is usual for it moved, for it gains more between wide walls than between containers (6.7 %)'],
   'longweekend storm-1': ['on the same rough fork the driver following the lamps beats the planned line by over fifteen seconds', 175.07379],
   'boilwash storm-1': ['the driver following the rough fork by sight saves only six tenths on the planned line and gains barely a tenth with help', 145.07797],
