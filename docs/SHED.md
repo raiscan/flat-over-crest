@@ -27,12 +27,15 @@ You can also type a word in the garage or the shed. No need to press Enter. On a
 | Wade Great-Grandad | Finish a road without going over 50 km/h | `ahem` | Cap |
 | Brenta Centopiedi | Drive fifty metres backwards | `wave` | Wave |
 | Norrbo Soup Kitchen | Finish a road at night | `soup` | Dinner |
+| Wade Stilts | Knock over a bale of hay | `loft` | Hop |
+| Plinth Pogo | Land three jumps in one run | `whee` | Rear up |
+| Dependable Sixpence | Get into sixth gear | `snip` | Crab |
 
-The horn does the trick. Press **B** or **L**, use the controller's horn button or tap the round picture on a touch screen. The ring fills up as the trick gets ready again. In the tank, try holding the brake as you fire. The gun swings round and the fish goes the other way. With just one wheel driven, the Sidekick can get stuck in deep snow. Keep your foot down for a second and the passenger gets off and pushes without being asked.
+The horn does the trick. Press **B**, use the controller's horn button or tap the round picture on a touch screen. On all but the monster trucks you can also press **L**. The ring fills up as the trick gets ready again. In the tank, try holding the brake as you fire. The gun swings round and the fish goes the other way. With just one wheel driven, the Sidekick can get stuck in deep snow. Keep your foot down for a second and the passenger gets off and pushes without being asked.
 
 The deckchair on the Long Weekend goes back a notch, then another, then up again. The sausages on the Full English spit for two seconds with everything the engine has. The drum of the Boil Wash screams up, and flames come out of both hoses. The Kettle whistles, the lid dances, and all the steam goes to the back wheel.
 
-The last five are trucks in fancy dress. Their tricks push nothing: irons steam, leeks fly, a cap is tipped, a ripple runs from head to tail, pans clang. The metres backwards and the seconds on the grass add up over one run.
+The five from Dafter to Soup Kitchen are trucks in fancy dress. Their tricks push nothing: irons steam, leeks fly, a cap is tipped, a ripple runs from head to tail, pans clang. The metres backwards and the seconds on the grass add up over one run.
 
 On the Piggyback, tap to hop or hold to glide. You can steer a little in the air. Let go to come down. Try it just as you leave a crest. The co-driver will find the page again.
 
@@ -53,6 +56,20 @@ Choose **Co-driver** just below **Car** in the Piggyback garage. It’s the same
 | Arthur | Whippet | Isla | Red squirrel |
 | Dai | Dragon | Penny | Penguin |
 | Fabian | Flamingo | Nigel | Walrus |
+
+## Monster trucks
+
+Start with a pickup. Choose **Body** in the garage to see what else fits. Everything on that row comes with the truck. Each body brings its own horns and signwriting. Leave **Paint** on **Team** to get its colours too. Paint it yourself and the colours stay on the truck when you change bodies. Each truck remembers its own choice.
+
+* **Stilts** goes up all at once. Let it land and count the bounces. It has the most weight up high. If a wheel comes off the road, steer towards the side it's falling on and give it some power.
+* **Pogo** stands on its back wheels. Without jump help you can stand it on the front ones too. Get moving, then hold the brake and the handbrake together. Let go before the nose meets the road.
+* **Sixpence** takes a step to the right on four back wheels. Steer left when you toot to go the other way. Each pair of back wheels can rock like a seesaw.
+
+Use the **horn** for the trick. For a tighter turn, press the **left stick** down or press **L**. On a touch screen tap the wheels. Now the back wheels turn a little against the front ones. A picture shows which way they're pointing. Take over with the **right stick**, or hold **J** for left and **K** for right. Let go and they follow the front again. Press the left stick or **L** once more to look round with the right stick. Each run begins with the back wheels straight.
+
+The two seats at the table show the frame and the body. A change during the race waits for the next one. A hard knock can leave a panel hanging by one end, or take half the body with it. The film remembers the knock. The next start puts everything back.
+
+[Make a body of your own](MONSTERS.md) or [look under the bonnet](../src/gfx/monsters/frame.ts).
 
 ## Where you can drive
 

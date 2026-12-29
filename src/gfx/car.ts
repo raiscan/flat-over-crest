@@ -1,4 +1,5 @@
 import { CAR_SPEC, TYRES, type Ground, type Livery, type CarId, type CoDriverId, type CarPose, type PlaceId, type Quat, type SceneFrame, type Settings, type SimEvent, type VehicleState } from '../contracts.ts';
+import { knockSpeed } from '../shared/monster-impact.ts';
 import { monster } from '../shared/monsters.ts';
 import type { Body } from './monsters/body.ts';
 import { bodyFor } from './monsters/rack.ts';
@@ -353,8 +354,12 @@ export class Car implements Drawable {
     if (h > 0.4) loose.set('bumper_F', 0.5 * h); if (h > 0.7) loose.set(s < 0 ? 'mirror_L' : 'mirror_R', 0.8 * h); return n;
   }
   private knock(e: SimEvent, car: VehicleState) {
-    if (e.type !== 'impact' || e.kind === 5 || e.kind >= 9 || e.speed < 2.5) return; const inv: Quat = [-car.quat[0], -car.quat[1], -car.quat[2], car.quat[3]], p = qturn(inv, [e.pos[0] - car.pos[0], e.pos[1] - car.pos[1], e.pos[2] - car.pos[2]]), n = qturn(inv, e.normal);
-    const hard = Math.min(1, (e.speed - 2) / 16), i = this.dentCount % 6, size = CAR_SPEC[this.want].size, at: V = [Math.max(-size[0] / 2, Math.min(size[0] / 2, p[0])), Math.max(0.25, Math.min(Math.max(0.95, size[1] - 2.9) /* the box of a truck begins higher up */, p[1] + 0.35)), Math.max(-size[2] / 2, Math.min(size[2] / 2, p[2]))]; this.dentCount++; const far = size[2] > 5 ? size[2] / 4.35 : 1; // on a truck everything is further apart
+    if (e.type !== 'impact' || e.kind === 5 || e.kind >= 9 || e.speed < 2.5) return;
+    const shell = monster(this.want), speed = shell ? knockSpeed(e) : e.speed; if (speed < 2.5) return;
+    const inv: Quat = [-car.quat[0], -car.quat[1], -car.quat[2], car.quat[3]], p = qturn(inv, [e.pos[0] - car.pos[0], e.pos[1] - car.pos[1], e.pos[2] - car.pos[2]]), n = qturn(inv, e.normal);
+    const hard = Math.min(1, (speed - 2) / 16), i = this.dentCount % 6, size = CAR_SPEC[this.want].size, at: V = [Math.max(-size[0] / 2, Math.min(size[0] / 2, p[0])), Math.max(0.25, Math.min(Math.max(0.95, size[1] - 2.9) /* the box of a truck begins higher up */, p[1] + 0.35)), Math.max(-size[2] / 2, Math.min(size[2] / 2, p[2]))]; this.dentCount++; const far = size[2] > 5 ? size[2] / 4.35 : 1; // on a truck everything is further apart
+    // On a monster truck the whole body is above the hubs. The first crease goes into the sill at the edge of the deck.
+    if (shell) { at[1] = CAR_SPEC[this.want].eye[1] - .55; at[0] = Math.max(-1, Math.min(1, at[0])); }
     this.dents.set([...at, 0.45 + 0.45 * hard, n[0], n[1] * 0.3, n[2], 0.03 + 0.11 * hard], i * 8);
     for (const name of Object.keys(LOOSE)) { const k = this.model?.index.get(name); if (k === undefined) continue; const side = /_(F|R)L$|_L$/.test(name) ? -1 : /_(F|R)R$|_R$/.test(name) ? 1 : 0, z = /bonnet|bumper_F/.test(name) ? -1.7 : /bootlid|bumper_R|wing/.test(name) ? 1.8 : /door_F|mirror/.test(name) ? -0.3 : 0.7, door = this.model?.doors.get(name), d = door ? Math.hypot((door.lo[0] + door.hi[0]) / 2 - at[0], (door.lo[2] + door.hi[2]) / 2 - at[2]) : Math.hypot((side ? side * 0.85 * far : at[0] * 0.3) - at[0], z * far - at[2]); if (d < 0.95) this.loose.set(name, Math.min(1, (this.loose.get(name) ?? 0) + hard * (1.1 - d) * 0.9)); }
   }
