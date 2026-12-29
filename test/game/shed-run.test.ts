@@ -308,6 +308,7 @@ test('a rear steer tap on the road survives a rescue, goes on the film and start
 });
 
 test('hold the horn to burn. The film keeps both readings, the record book stays as it was', async () => {
+  (host.purse as Purse).give('moonster'); host.purse.unwrapped('moonster');
   const truck = bodyFor('stilts', 'matador')!, before = book();
   const hold = (on: boolean) => keyboard.dispatchEvent(Object.assign(new Event(on ? 'keydown' : 'keyup', { cancelable: true }), { key: 'b', code: 'KeyB' }));
   expect(truck.jet).toBeTrue();

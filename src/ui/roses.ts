@@ -1,4 +1,5 @@
 import type { Rose } from '../game/shed.ts';
+import type { UIHost } from './types.ts';
 import { css } from './css.ts';
 import { h, s, svg } from './dom.ts';
 
@@ -50,6 +51,9 @@ export function rose() {
     cut('#ff6054', 'M208 69Q231 68 245 54Q229 76 208 69Z', 0),
     cut('#ffc7a8', 'M197 38Q205 21 222 19Q208 25 197 38M206 51Q217 49 235 39Q218 54 206 51', 0));
 }
+
+export function underCover(host: UIHost): boolean { return !!host.shed?.roses && !host.purse.owns('car:moonster'); }
+export function stillToGo(host: UIHost): string { return host.shed?.roses === 1 ? 'Two more roses' : 'One more rose'; }
 
 export function roseLine(result: Rose): HTMLElement {
   const words = result === 1 ? 'One rose. Try a different truck.' : result === 2 ? 'Two roses. Try a different truck.' :

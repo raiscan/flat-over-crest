@@ -17,6 +17,7 @@ import { TONE, coin, icon, logotype, medalDisc, noteSign, noteWords, trophy } fr
 import { FACES, SATNAV } from './hud/scales.ts';
 import { Sample } from './hud/sample.ts';
 import { RouteMap } from './route.ts';
+import { stillToGo, underCover } from './roses.ts';
 import { deed, shedDoor, showDoor, trickPic, trickWord } from './shed.ts';
 import { forFun, inShed, motorbike, stickers } from '../shared/shed.ts';
 import { wonIn } from '../shared/career.ts';
@@ -587,6 +588,12 @@ export class GarageScreen implements Screen {
   private open = false;
   /** the last car that is really the player's: whoever leaves while looking at another one drives this one */
   private last: CarId = 'vesper';
+  private covered = false;
+  private cover(on = false): void {
+    if (on === this.covered) return;
+    this.covered = on;
+    this.ctx.host.machine?.(on ? 'stilts' : null, on);
+  }
   /** what for: a car that may not go to a road is not offered for it */
   private kind: RaceKind = 'rally';
   constructor(private ctx: Ctx) {
@@ -599,12 +606,14 @@ export class GarageScreen implements Screen {
   private mine(id = this.ctx.settings().car): boolean { return this.ctx.host.purse.has(`car:${id}`); }
   private take(id: CarId): void {
     const { ctx } = this; if (id === ctx.settings().car) return;
+    this.cover();
     const kept = this.mine(id) && ctx.bound() !== 'any'; ctx.change(x => { x.car = id; if (kept) x.taken[this.kind] = id; }); // at the table of two it is for the next race there, and neither memory is touched
     if (CAR_SPEC[id].paint !== 'colours') ctx.host.sound('medal'); // the golden ones arrive with a little fanfare
     if (this.mine()) this.last = id;
     this.doors(!!CAR_SPEC[id].doors); this.showCar();
   }
   cheat(what: ShedCar | 'all'): void {
+    this.cover();
     const { ctx } = this, car = what === 'all' ? SHED.find(id => !this.mine(id)) ?? 'runnerbean' : what;
     const got = !this.mine(car) && ctx.host.shed!.open(what);
     ctx.change(x => { x.car = x.taken[this.kind] = car; }); this.last = car;
@@ -624,7 +633,7 @@ export class GarageScreen implements Screen {
   /** the rows, for what the player has just now */
   private fill(at = this.form?.index ?? CAR): void {
     const self = this, { ctx } = this, L = () => liveryOf(ctx.settings()), own = (x: Settings) => x.cars[x.car], spec = () => CAR_SPEC[ctx.settings().car] ?? CAR_SPEC.vesper;
-    const not = (kind: 'colours' | 'metals' | 'gold') => () => spec().paint !== kind || !this.mine(), locked = () => !this.mine();
+    const not = (kind: 'colours' | 'metals' | 'gold') => () => this.covered || spec().paint !== kind || !this.mine(), locked = () => !this.mine();
     const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
     const cars = ctx.cars(this.kind), shed = () => !!spec().shed, word = () => machineWord(ctx.settings().car).toLowerCase();
     const works = () => { const { car, cars } = ctx.settings(); return monster(car) ? team(car, cars[car].body) : spec().works; };
@@ -642,11 +651,18 @@ export class GarageScreen implements Screen {
       { label: 'Co-driver', hidden: () => ctx.settings().car !== 'piggyback' || locked(), help: 'The same person calls the corners in your other cars.',
         value: () => { const who = ctx.settings().coDriver; return who === 'off' ? 'Nobody' : CO_DRIVER[who].name + ', ' + ONESIE[who].animal; },
         step: d => { changeReader(ctx, d); this.dress(); } },
-      { label: 'Body', hidden: () => !monster(ctx.settings().car) || locked(), help: 'Try another body. They all come with the truck.',
-        value: () => bodyFor(ctx.settings().car, own(ctx.settings()).body)?.name ?? '',
+      { label: 'Body', hidden: () => !monster(ctx.settings().car) || locked(), get help() { return self.covered ? 'Honk in the air. Land on your wheels.' : 'Try another body.'; },
+        value: () => this.covered ? 'Under cover' : bodyFor(ctx.settings().car, own(ctx.settings()).body)?.name ?? '',
         step: d => {
           const { car, cars } = ctx.settings(); if (!monster(car)) return;
-          const next = cycle(rack(car), bodyFor(car, cars[car].body)!, d), match = schemeIndex() === 0;
+          const list = rack(car), current = bodyFor(car, this.covered ? 'matador' : cars[car].body)!;
+          let next = cycle(list, current, d);
+          if (next.id === 'matador' && !ctx.host.purse.owns('car:moonster')) {
+            if (underCover(ctx.host)) { this.cover(true); this.showCar(); return; }
+            next = cycle(list, next, d);
+          }
+          this.cover();
+          const match = schemeIndex() === 0;
           ctx.change(x => { const truck = x.cars[car]; truck.body = next.id; if (match) truck.paint = { ...team(car, next.id) }; });
           this.showCar();
         } },
@@ -665,7 +681,7 @@ export class GarageScreen implements Screen {
           pick: c => ctx.change(x => { x.metal = Math.max(0, METALS.indexOf(c)) as 0 | 1 | 2; }) } },
       { label: 'Paint', gap: true, hidden: not('gold'), help: 'Gold all over. There is nothing to paint on this one.', value: () => 'Solid gold' },
       { label: 'Doors', hidden: () => !spec().doors, help: 'Up, of course. They close before you drive.', value: () => (this.open ? 'Up' : 'Down'), step: () => this.doors(!this.open) },
-      { label: 'Start number', gap: true, hidden: locked, get help() { return ctx.settings().car === 'piggyback' ? 'On the co-driver’s back.' : motorbike(ctx.settings().car) ? 'On both sides.' : word() === 'car' ? 'Painted on the doors and the roof.' : 'Pick a number from 1 to 99.'; }, value: () => String(L().number),
+      { label: 'Start number', gap: true, hidden: () => locked() || this.covered, get help() { return ctx.settings().car === 'piggyback' ? 'On the co-driver’s back.' : motorbike(ctx.settings().car) ? 'On both sides.' : word() === 'car' ? 'Painted on the doors and the roof.' : 'Pick a number from 1 to 99.'; }, value: () => String(L().number),
         step: d => ctx.change(x => { x.number = ((x.number - 1 + d + 99) % 99) + 1; }) },
     ]);
     clear(this.col); add(this.col, [h('div', 'foc-h2 title rise', 'Garage'), this.form.el, this.form.note]); this.form.focus(at, false);
@@ -680,6 +696,12 @@ export class GarageScreen implements Screen {
   /** the name plate beside the car: maker, name and the one line from the contract. The golden cars get gold lettering and a star; under a car still to be won stands how */
   private showCar(): void {
     const { car: id, cars } = this.ctx.settings(), mine = this.mine(), board = mine && id === 'piggyback', body = mine && bodyFor(id, cars[id]?.body);
+    if (this.covered) {
+      this.shown = '';
+      this.side.replaceChildren(h('div', 'show fun rise', h('div', 'who', h('div', 'foc-label foc-shadow maker', 'Under cover')),
+        h('div', 'name', stillToGo(this.ctx.host)), h('div', 'rule'), h('p', 'line', 'A different truck for each rose.')));
+      return;
+    }
     if (board) this.dress();
     toggle(this.el, 'full', board || !!body || mine && !!CAR_SPEC[id].doors && CAR_SPEC[id].paint === 'colours'); const won = mine && !forFun(id) ? this.ctx.host.medals?.count(id) ?? [0, 0, 0] : [0, 0, 0], key = id + mine + won + (body ? body.id : '');
     if (key === this.shown) return;
@@ -695,8 +717,8 @@ export class GarageScreen implements Screen {
   }
   private doors(open: boolean): void { this.open = open; this.ctx.host.doors?.(open); }
   refresh(): void { showDoor(this.ctx, this.door); this.prompts.set([{ nav: 'left', label: 'Change' }, { nav: 'ok', label: 'Rev it!', hold: { key: 'R', button: 'go', press: on => this.ctx.host.rev?.(on) } }, { nav: 'tabR', label: 'Horn' }, { nav: 'back', label: 'Done' }]); }
-  enter(): void { const { car, taken } = this.ctx.settings(), bound = this.ctx.bound(), was = (kind: RaceKind) => taken[kind] === car && this.ctx.cars(kind).includes(car); this.kind = bound && bound !== 'any' ? bound : /* what it was taken for last, if it may go there; when that says nothing, or both, what it was made for */ was('cross') !== was('rally') ? was('cross') ? 'cross' : 'rally' : CAR_SPEC[car].cross ? 'cross' : 'rally'; if (this.mine()) this.last = car; else if (isTruck(car)) this.last = FIRST_TRUCK; /* it was picked on the page of Dust Run */ this.doors(!!CAR_SPEC[this.ctx.settings().car]?.doors); this.purse.update(); this.fill(); this.showCar(); }
-  leave(): void { if (!this.mine()) this.ctx.change(x => { x.car = this.last; }); }
+  enter(): void { this.cover(); const { car, taken } = this.ctx.settings(), bound = this.ctx.bound(), was = (kind: RaceKind) => taken[kind] === car && this.ctx.cars(kind).includes(car); this.kind = bound && bound !== 'any' ? bound : /* what it was taken for last, if it may go there; when that says nothing, or both, what it was made for */ was('cross') !== was('rally') ? was('cross') ? 'cross' : 'rally' : CAR_SPEC[car].cross ? 'cross' : 'rally'; if (this.mine()) this.last = car; else if (isTruck(car)) this.last = FIRST_TRUCK; /* it was picked on the page of Dust Run */ this.doors(!!CAR_SPEC[this.ctx.settings().car]?.doors); this.purse.update(); this.fill(); this.showCar(); }
+  leave(): void { this.cover(); if (!this.mine()) this.ctx.change(x => { x.car = this.last; }); }
   /** in the row of dots nothing is written: the car is what it is about */
   says(): string[] { const { car } = this.ctx.settings(), where = this.where(car); return this.form.index !== CAR ? pointed(this.el) : [machineWord(car), CAR_SPEC[car].name, ...!this.mine() && where ? [`Win the ${where}!`] : []]; }
   /** which cup it comes with */

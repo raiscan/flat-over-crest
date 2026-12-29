@@ -213,7 +213,7 @@ test('the pickup comes first, the new body brings its colours and it leaves a ho
 
 test('all the coats on a rack can be tried on in turn and the pickup comes round again', () => {
   for (const [id, extra] of [['stilts', 'triple'], ['pogo', 'lamb'], ['sixpence', 'ducks']] as const) {
-    const { root, ui, shed, settings, press } = game(undefined, id); shed.open('all'); ui.go('garage');
+    const { root, ui, shed, purse, settings, press } = game(undefined, id); shed.open('all'); purse.give('moonster'); ui.go('garage');
     const list = rack(id);
     expect(list.map(b => b.id)).toContain(extra);
     press('down');
@@ -225,4 +225,31 @@ test('all the coats on a rack can be tried on in turn and the pickup comes round
     }
     ui.dispose();
   }
+});
+
+test('nothing on the rack gives the surprise away before the first rose', () => {
+  const { root, ui, shed, settings, press } = game(undefined, 'stilts');
+  shed.open('all'); ui.go('garage');
+  press('down', 'left');
+  expect(settings().cars.stilts.body).toBe('nobumping');
+  expect(root.textContent).not.toMatch(/under cover|rose|matador/i);
+  press('right'); expect(settings().cars.stilts.body).toBe('pickup');
+  shed.catchRose('pogo', 'pickup'); press('left');
+  expect(root.textContent).toContain('Two more roses'); expect(root.textContent).not.toMatch(/matador/i);
+  expect(settings().cars.stilts.body).toBe('pickup');
+  press('left'); expect(settings().cars.stilts.body).toBe('nobumping');
+  shed.catchRose('sixpence', 'pickup'); press('right');
+  expect(root.textContent).toContain('One more rose');
+  press('right'); expect(settings().cars.stilts.body).toBe('pickup');
+  press('left', 'back'); expect(settings().cars.stilts.body).toBe('pickup');
+  ui.dispose();
+});
+
+test('a coat that is still under a sheet cannot slip in through an old selection', () => {
+  const { ui, settings, purse } = game(undefined, 'stilts');
+  const old = settings(); old.cars.stilts.body = 'matador';
+  expect(purse.allowed(old).cars.stilts.body).toBe('pickup');
+  expect(old.cars.stilts.body).toBe('matador');
+  purse.give('moonster'); expect(purse.allowed(old).cars.stilts.body).toBe('matador');
+  ui.dispose();
 });

@@ -112,9 +112,15 @@ export class Purse {
   gift(today = new Date()): number { return christmas(today) > this.given ? GIFT : 0; }
   unwrapGift(today = new Date()): number { this.open(); const n = this.gift(today); if (n) { this.coins += n; this.given = christmas(today); this.save(); } return n; }
 
+  /** A saved choice from a trial is not a key. Leave unknown bodies for their own version. */
+  rack(s: Settings): Settings {
+    const car = s.cars.stilts;
+    return car?.body !== 'matador' || this.owns('car:moonster') ? s : { ...s, cars: { ...s.cars, stilts: { ...car, body: 'pickup' } } };
+  }
+
   /** settings without anything that is not the player's: a car from the shop window, an engine, a horn, stickers */
   allowed(s: Settings): Settings {
-    const out = structuredClone(s);
+    const out = structuredClone(this.rack(s));
     if (!this.has(`car:${out.car}`)) out.car = 'vesper'; if (!this.has(`car:${out.taken.rally}`)) out.taken.rally = 'vesper'; if (!this.has(`car:${out.taken.cross}`)) out.taken.cross = FIRST_CROSS;
     if (!this.has(`horn:${out.horn}`)) out.horn = 'own';
     for (const id of HOUSE_CARS) {

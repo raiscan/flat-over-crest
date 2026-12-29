@@ -8,7 +8,7 @@ import { createWorld } from '../gfx/index.ts';
 import { AIRS } from '../gfx/places.ts';
 import { Popup } from '../gfx/popup.ts';
 import { monster } from '../shared/monsters.ts';
-import { bodyFor } from '../gfx/monsters/rack.ts';
+import { bodyFor, team } from '../gfx/monsters/rack.ts';
 import { CO_DRIVER } from '../shared/codrivers.ts';
 import { mateOf } from '../shared/onesies.ts';
 import { factsOf } from '../shared/places.ts';
@@ -213,6 +213,7 @@ class Rally {
   private crowds: LoadedStage['stage']['props'] = [];
   private error: string | null = null;
   private sample: ShedCar | null = null;
+  private redSheet = false;
   private screen: UIScreen = 'title';
   private phase: Phase = 'menu';
   /** inside somebody else's page we have no focus until the first click, but should already be alive */
@@ -308,11 +309,15 @@ class Rally {
       ahead: spec => { this.ahead = spec; this.world?.fetchNext([spec]); // its files set off while one still looks at the car
         if (this.current && !this.building && this.settings.quality !== 'low' && !((navigator as { deviceMemory?: number }).deviceMemory! < 8)) this.stages.foresee(factsOf(spec.place)?.lap ? spec : null); }, // and a long lap, which takes twice as long as the others, is begun already
       honk: kind => this.audio.honk(kind),
-      machine: id => {
-        if (id === this.sample) return;
-        this.sample = id; this.world?.drive(id ?? (this.phase === 'menu' || this.screen === 'shed' ? null : this.activeCar), !!id);
-        this.audio.setCar(id ?? this.activeCar, !id && this.activeReal, null, id ? this.settings.cars[id].body : this.activeTruck?.body);
-        if (id) this.sheet(); else this.showroom.shed();
+      machine: (id, red = false) => {
+        if (id === this.sample && red === this.redSheet) return;
+        this.sample = id; this.redSheet = red;
+        // A look under the red sheet must never change the truck chosen for the start.
+        const coat = red ? { ...liveryOf(this.settings, 'stilts'), ...team('stilts', 'matador'), body: 'matador' } : undefined;
+        const home = this.phase === 'menu' || this.screen === 'shed' || this.screen === 'garage';
+        this.world?.drive(id ?? (home ? null : this.activeCar), !!id, coat ?? (!id && !home ? this.activeTruck : undefined));
+        this.audio.setCar(id ?? this.activeCar, !id && this.activeReal, null, coat?.body ?? (id ? this.settings.cars[id].body : this.activeTruck?.body));
+        if (id || this.screen === 'garage') this.sheet(); else this.showroom.shed();
       },
       reveal: id => this.showroom.reveal(id), revealing: () => this.showroom.revealing,
       rev: on => { this.press = { on, until: on ? performance.now() + 280 : this.press.until }; },
@@ -464,6 +469,7 @@ class Rally {
   }
 
   private applySettings(value: Settings): void {
+    value = this.purse.rack(value);
     const previous = this.settings, changed = value.car !== previous.car || value.cars[value.car]?.body !== previous.cars[previous.car]?.body;
     this.settings = value;
     if (value.camera !== previous.camera && DRIVE_CAMERAS.includes(value.camera)) {
@@ -523,9 +529,9 @@ class Rally {
 
   private sheet(): void {
     const id = this.sample ?? (this.screen === 'garage' && inShed(this.settings.car) ? this.settings.car : undefined);
-    const covered = !!id && !this.purse.has(`car:${id}`);
+    const covered = this.redSheet || !!id && !this.purse.has(`car:${id}`);
     const garage = !this.sample && this.screen === 'garage';
-    this.showroom.shed(id, covered, garage && id === 'piggyback' && !covered);
+    this.showroom.shed(id, covered, garage && id === 'piggyback' && !covered, this.redSheet);
     if (garage) this.world?.drive(null, covered && id === 'piggyback');
   }
 

@@ -367,6 +367,7 @@ export interface PurseView {
   /** cars that were won and that nobody has unwrapped yet */
   readonly fresh: readonly CarId[];
   unwrapped(car: CarId): void;
+  roses?(): void;
   /** coins in a box, once at Christmas; 0: there is none */ gift?(): number;
   /** opens it and answers with what was in it */ unwrapGift?(): number;
   /** a hundred coins for the asking: only on the page where new things are tried first */ readonly lend?: (() => void) | undefined;
@@ -438,9 +439,9 @@ export interface UIHost {
   /** the cars' own medals: how many a car has, and whether it has earned the golden sticker */
   medals?: { count(car: CarId): [gold: number, silver: number, bronze: number]; golden(car: CarId): boolean };
   readonly purse: PurseView;
-  readonly shed?: Pick<Shed, 'has' | 'open' | 'last' | 'remember' | 'knocks' | 'splashes' | 'best' | 'tried' | 'rose'>;
+  readonly shed?: Pick<Shed, 'has' | 'open' | 'last' | 'remember' | 'knocks' | 'splashes' | 'best' | 'tried' | 'rose' | 'roses' | 'pending' | 'cheatRose' | 'uncover'>;
   /** Try one in the shed without changing the car for the next race. */
-  machine?(id: ShedCar | null): void;
+  machine?(id: ShedCar | null, red?: boolean): void;
   reveal?(id: ShedCar): void;
   revealing?(): boolean;
   readonly career: CareerView;

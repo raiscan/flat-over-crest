@@ -57,9 +57,9 @@ export class Showroom {
   private waiting = false;
   private circle = 0;
   private bounds = whole('vesper');
-  shed(id?: CarId, covered = false, standing = false) {
+  shed(id?: CarId, covered = false, standing = false, red = false) {
     const current = this.scene.shed;
-    if (current?.id === id && !!current?.standing === standing) {
+    if (current?.id === id && !!current?.standing === standing && !!current?.red === red) {
       if (current && !this.revealing) current.pull = covered ? -1 : current.pull === -1 ? undefined : current.pull;
       return;
     }
@@ -68,7 +68,7 @@ export class Showroom {
     if (!id) return;
     this.bounds = standing ? { x: [-.21, 1.25], top: 2.39, z: [-.55, 1.16] } : whole(id);
     this.circle = standing ? Math.PI + .35 : begin(id);
-    this.scene.shed = { id, standing, big: roomFor(id), pull: covered ? -1 : undefined, shown: () => { if (this.visit === visit) this.waiting = false; } };
+    this.scene.shed = { id, standing, red, big: roomFor(id), pull: covered ? -1 : undefined, shown: () => { if (this.visit === visit) this.waiting = false; } };
     const i = SHED.findIndex(k => k === id), n = SHED.length;
     if (i >= 0) void this.next(visit, [SHED[(i + 1) % n], SHED[(i + n - 1) % n]]).catch(() => {});
   }
