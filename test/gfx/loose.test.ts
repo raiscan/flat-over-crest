@@ -222,6 +222,24 @@ describe('what the drive feels', () => {
     const f = past(Hit.Fence), v = f.vehicle(), hits = () => { const events: SimEvent[] = []; for (let i = 0; i < 300; i++) v.step(dt, gas(), events); return events.filter(e => e.type === 'impact').length; };
     v.place(0); expect(hits()).toBe(1); v.place(0, 0, false); expect(hits()).toBe(0); v.place(0); expect(hits()).toBe(1);
   });
+  test('a low basket clears the Daft in the drive, the rival’s path and the film', () => {
+    const f = fixture(); f.stage.spec.place = 'medina';
+    f.stage.colliders.segments = Float32Array.of(-.32, -8, .32, -8, .54, .49, Hit.Fence);
+    const street = () => new Field([{ ...prop('market:baskets', 0, -8), y: 0 }]);
+    for (const id of ['daft', 'vesper'] as const) {
+      const first = f.vehicle(id), next = f.vehicle(), live = street(), film = street(), hits: SimEvent[] = [], later: SimEvent[] = [];
+      first.place(0, 0, true, 15); next.place(-20);
+      for (let i = 0; i < 60; i++) {
+        first.step(dt, gas(), hits); live.loose.live(dt, null, 'vesper', first.state, id);
+        next.meet(first.state, id); next.step(dt, gas(), later);
+      }
+      next.meet(null); next.place(0, 0, false, 15);
+      for (let i = 0; i < 60; i++) next.step(dt, gas(), later);
+      film.loose.replay({ time: 1, duration: 1, sample: (t, out) => straight(54)(t + 8 / 15, out) }, id);
+      const hit = (events: SimEvent[]) => events.some(e => e.type === 'impact' && e.kind === Hit.Fence), breaks = id === 'vesper';
+      expect([hit(hits), hit(later), live.hidden.has(0), film.hidden.has(0)], id).toEqual([breaks, !breaks, breaks, breaks]);
+    }
+  });
   test('what the other car has run down is gone for this one as well', () => {
     const f = past(Hit.Fence), v = f.vehicle(), other = car(), events: SimEvent[] = []; for (let i = 0; i < 300; i++) { straight(120, 0)(i * dt, other); other.pos[2] -= 8; v.meet(other); v.step(dt, gas(), events); } expect(events.filter(e => e.type === 'impact' && e.kind === Hit.Fence)).toHaveLength(0);
   });

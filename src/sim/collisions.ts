@@ -10,7 +10,7 @@ interface Obstacle {
 }
 
 /** another car on the road: a long shape with round ends, like our own, that moves by itself */
-export interface Moving { x: number; y: number; z: number; sin: number; cos: number; vx: number; vz: number; end: number; radius: number; /** s ago: when it had this speed */ lag: number; /** how much of a knock is ours: half when both weigh the same, nearly all of it against a truck */ share: number; /** a light sofa meeting the tank's sloping bow */ ramp?: boolean; fish?: number }
+export interface Moving { x: number; y: number; z: number; sin: number; cos: number; vx: number; vz: number; end: number; radius: number; belly?: number; /** s ago: when it had this speed */ lag: number; /** how much of a knock is ours: half when both weigh the same, nearly all of it against a truck */ share: number; /** a light sofa meeting the tank's sloping bow */ ramp?: boolean; fish?: number }
 
 function key(x: number, z: number) { return x * 1048576 + z; }
 function lossOf(c: Tuning['crash'], kind: number): number {
@@ -146,7 +146,7 @@ export class Contacts {
     const cell = this.cells.get(key(Math.floor(o.x/c.cell), Math.floor(o.z/c.cell)));
     if (!cell) return;
     for (const item of cell) {
-      if (!item.loss || item.gone || o.y + b.belly > item.top) continue;
+      if (!item.loss || item.gone || o.y + (o.belly ?? b.belly) > item.top) continue;
       for (let i = -2; i <= 2 && !item.gone; i++) {
         const x = o.x-o.sin*o.end*i/2-item.x, z = o.z-o.cos*o.end*i/2-item.z;
         const t = clamp((x*item.dx+z*item.dz)*item.invLengthSq, 0, 1);

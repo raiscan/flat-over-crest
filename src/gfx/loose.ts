@@ -12,6 +12,7 @@ import { caught, muzzle } from '../shared/fishtank.ts';
 import { vehicleState } from '../shared/pose.ts';
 import { hash01 } from '../shared/rng.ts';
 import { clamp } from '../shared/mathx.ts';
+import { bodyOf } from '../sim/tuning.ts';
 import { STOCK, type Stock } from '../shared/market.ts';
 import type { PropInstance } from './props/layout.ts';
 
@@ -167,12 +168,12 @@ export class Strip {
 /** A car as something hard that moves: a body and a cabin, each a few planes (normal, distance, 1 = one can be pushed out through it) in the car's own axes: x right, y up, z back. */
 export class Ram {
   on = false; id: CarId | null = null; x = 0; y = 0; z = 0; readonly m = new Float64Array(9); vx = 0; vy = 0; vz = 0; yaw = 0; sin = 0; cos = 1; end = 1; radius = 0.9; w = 0.9; h = 1.4; l = 2; reach = 2.6; hulls: Float64Array[] = [];
-  shots = 0; fire = false; readonly gust: Vec3 = [0, 0, 0];
+  belly = BELLY; shots = 0; fire = false; readonly gust: Vec3 = [0, 0, 0];
   private readonly from = [0, 0, 0, 0, 0, 0, 1]; private known = false;
 
   private size(id: CarId) {
     if (id === this.id) return; this.id = id; const [w, h, l] = CAR_SPEC[id].size, L = l / 2, W = w / 2, planes = (list: [number, number, number, number, number, number, number][]) => new Float64Array(list.flatMap(([nx, ny, nz, x, y, z, out]) => { const k = 1 / Math.hypot(nx, ny, nz); return [nx * k, ny * k, nz * k, (nx * x + ny * y + nz * z) * k, out]; }));
-    this.end = (l - w) / 2; this.radius = W; this.w = W; this.h = h; this.l = L; this.reach = Math.hypot(L, h);
+    this.belly = bodyOf(id).belly; this.end = (l - w) / 2; this.radius = W; this.w = W; this.h = h; this.l = L; this.reach = Math.hypot(L, h);
     this.hulls = [
       planes([[0, 0.2, -1, 0, 0.45, -L, 1], [0, 0.3 * l, -0.24, 0, 0.74, -L, 1], [0, 1, 0, 0, 1, 0, 1], [0, 0.1, 1, 0, 0.55, L, 1], [1, 0.12, 0, W, 0.5, 0, 1], [-1, 0.12, 0, -W, 0.5, 0, 1], [0, -1, 0, 0, 0.2, 0, 1]]),
       planes([[0, 0.16 * l, 1 - h, 0, 0.96, -0.22 * l, 1], [0, 1, 0, 0, h, 0, 1], [0, 0.2 * l, h - 1, 0, 0.98, 0.42 * l, 1], [0.95, 0.3, 0, W - 0.06, 0.98, 0, 1], [-0.95, 0.3, 0, 0.06 - W, 0.98, 0, 1], [0, -1, 0, 0, 0.9, 0, 0]]),
@@ -312,7 +313,7 @@ export class Loose {
     if (c.fire) this.blow(c);
     const cell = this.near.get(at(c.x, c.z, CELL)); if (!cell) return;
     for (const t of cell) {
-      if (t.gone || c.y + BELLY > t.top || t.after > this.time) continue; const dx = 2 * t.half * t.cos, dz = -2 * t.half * t.sin, x0 = t.x - dx / 2, z0 = t.z - dz / 2, inv = 1 / (dx * dx + dz * dz || 1);
+      if (t.gone || c.y + (t.kind in STOCK ? c.belly : BELLY) > t.top || t.after > this.time) continue; const dx = 2 * t.half * t.cos, dz = -2 * t.half * t.sin, x0 = t.x - dx / 2, z0 = t.z - dz / 2, inv = 1 / (dx * dx + dz * dz || 1);
       // the car as a long shape with round ends, exactly as src/sim/collisions.ts sees it
       let best = Infinity, along = 0.5; for (let j = t.half ? 0 : 2; j < (t.half ? 4 : 3); j++) {
         let f: number, k: number; if (j < 2) { f = j ? c.end : -c.end; k = clamp(((c.x - c.sin * f - x0) * dx + (c.z - c.cos * f - z0) * dz) * inv, 0, 1); } else { k = j - 2; f = clamp((c.x - x0 - k * dx) * c.sin + (c.z - z0 - k * dz) * c.cos, -c.end, c.end); }
