@@ -162,3 +162,67 @@ test('a frame keeps its own body. Earlier saves get three pickups. Newer names s
   const saved = JSON.parse(map.get('foc.v1.shed')!);
   expect(saved.cars).toContain('fromtomorrow'); expect(saved.tried).toContain('fromtomorrow'); expect(saved.times['fromtomorrow:glen-1']).toBe(70);
 });
+
+const key = 'foc.v1.shed', cash = 'foc.v1.purse';
+
+test('roses travel with the shed, one per frame and body, even from two simultaneous writes', () => {
+  const { map, store } = shelf(), a = new Shed(store), b = new Shed(store);
+  a.open('pogo'); a.best('pogo', 'jarvi-1', 100); const first = map.get(key)!;
+  expect(a.roses).toBe(0); expect(a.cheatRose()).toBeFalse();
+  expect(a.catchRose('pogo', 'pickup')).toBe(1);
+  map.set(key, first); // the other window read before the first write landed
+  expect(b.catchRose('pogo', 'lordcone')).toBe(1);
+  a.look({ key, newValue: map.get(key)! }); b.look();
+  expect(a.roses).toBe(2); expect(b.roses).toBe(2);
+  expect(b.catchRose('pogo', 'pickup')).toBe('again');
+  expect(a.catchRose('sixpence', 'pickup')).toBe(3);
+  expect(new Shed(store).pending).toBeTrue();
+  b.uncover(); expect(a.look()).toBeTrue(); expect(a.pending).toBeFalse();
+  expect(b.best('pogo', 'jarvi-1')).toBe(100);
+  // The old reader recognises every key and every time.
+  const saved = JSON.parse(map.get(key)!); delete saved.roses;
+  expect(JSON.stringify(saved)).toBe(first);
+  b.reset(); b.open('potato'); a.look({ key, newValue: null });
+  expect(a.roses).toBe(0); expect(a.won).toBeFalse(); expect(a.has('pogo')).toBeFalse();
+});
+
+test('a future truck stays in the book and a damaged flower cannot cost a key', () => {
+  const { map, store } = shelf(), a = new Shed(store);
+  a.open('potato'); a.catchRose('pogo', 'pickup');
+  const saved = JSON.parse(map.get(key)!); saved.roses.trucks.push('newframe/body2', 'pogo/pickup', 12, 'bad'); saved.future = 71;
+  map.set(key, JSON.stringify(saved));
+  const b = new Shed(store); expect(b.roses).toBe(2); expect(b.has('potato')).toBeTrue();
+  b.open('stilts'); expect(JSON.parse(map.get(key)!).future).toBe(71);
+  saved.roses = 'gone'; map.set(key, JSON.stringify(saved));
+  const c = new Shed(store); expect(c.has('potato')).toBeTrue(); expect(c.roses).toBe(0);
+  c.trying = true; c.catchRose('stilts', 'pickup'); expect(c.roses).toBe(0); expect(c.cheatRose()).toBeFalse();
+});
+
+test('the third flower buys nothing, opens both doors and waits through a closed page', () => {
+  const { map, store } = shelf(), a = new Shed(store);
+  const purse = (shed: Shed) => new Purse(STAGES, () => null, store, undefined, undefined, shed);
+  const p = purse(a), coins = p.coins;
+  expect(p.owns('car:moonster')).toBeFalse();
+  for (const body of ['pickup', 'lordcone', 'overbite']) a.catchRose('pogo', body);
+  p.roses();
+  expect(p.owns('car:moonster')).toBeTrue(); expect(a.has('stilts')).toBeTrue();
+  expect(p.coins).toBe(coins); expect(p.fresh).toEqual([]); expect(a.pending).toBeTrue();
+  map.delete(cash); // closed between the two writes
+  const b = new Shed(store); expect(purse(b).owns('car:moonster')).toBeTrue();
+  expect(b.pending).toBeTrue(); b.uncover(); expect(new Shed(store).pending).toBeFalse();
+  p.reset(); a.reset(); const empty = new Shed(store);
+  expect(purse(empty).owns('car:moonster')).toBeFalse(); expect(empty.roses).toBe(0);
+});
+
+test('a key from the old cup is enough. Cheat works only after the first flower', () => {
+  const { store, map } = shelf(), a = new Shed(store);
+  const purse = () => new Purse(STAGES, () => null, store, undefined, undefined, a);
+  map.set(cash, JSON.stringify({ coins: 25, things: ['car:moonster'] }));
+  const p = purse();
+  expect(p.owns('car:moonster')).toBeTrue(); expect(a.has('stilts')).toBeTrue();
+  expect(a.roses).toBe(0); expect(a.pending).toBeFalse();
+  p.reset(); a.reset(); expect(a.cheatRose()).toBeFalse();
+  a.catchRose('sixpence', 'pickup'); expect(a.cheatRose()).toBeTrue();
+  expect(purse().owns('car:moonster')).toBeTrue(); expect(a.pending).toBeTrue();
+  a.uncover(); expect(a.cheatRose()).toBeFalse(); expect(a.pending).toBeFalse();
+});

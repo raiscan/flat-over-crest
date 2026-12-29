@@ -28,7 +28,7 @@ export class Purse {
     /** the cars that somebody has earned by now with platinum (`secrets`) and on the circuits (`circuitPrizes`) */ private readonly earned: () => CarId[] = () => [], private readonly shed?: Shed,
     /** has this car, or another one of its class, been all the way through Dust Run (src/game/dust.ts)? Then it may wear the shield */ private readonly arrived: (car: CarId) => boolean = () => false) {
     if (!this.open()) for (const s of stages) { const g = gradeOf(medal(s.id)); if (g) this.coins += PAY[g]; } // medals from before there were coins
-    this.settle();
+    this.settle(); this.roses();
   }
 
   /** what lies in the store. Looked at again before every change, for the game may be open twice; false: nothing there */
@@ -41,6 +41,14 @@ export class Purse {
     this.things = new Set(Array.isArray(kept.things) ? kept.things.filter(t => PRICE.has(t) || WON.has(t) && t.startsWith('car:')) : []);
     this.fresh = Array.isArray(kept.fresh) ? HOUSE_CARS.filter(id => (kept.fresh as unknown[]).includes(id) && this.owns(`car:${id}`)) : [];
     return true;
+  }
+
+  /** The prize has one key, even though it lives in two places. Its sheet is in the shed, never in the queue of curtains. */
+  roses(): void {
+    if (!this.shed || this.shed.trying) return;
+    this.shed.look(); this.open();
+    if (this.shed.won && !this.things.has('car:moonster')) { this.things.add('car:moonster'); this.save(); }
+    if (this.things.has('car:moonster') && !this.shed.has('stilts')) this.shed.open('stilts');
   }
 
   /** a car that is only being tried (`lend` in index.ts) */ loan: CarId | null = null;
