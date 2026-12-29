@@ -46,7 +46,7 @@ export interface Effects {
   readonly dust: { bind(p: Program): void; behind(rear: Rear): void; mirror: number };
   /** northern lights drawn over the sky; set aurora.strength = 0 if the sky shader calls aurora() itself */
   readonly aurora: AuroraLayer;
-  /** the player's car: flames and steam come out of its pipes, its tyres leave tracks as wide as they are */ car: CarSpec;
+  /** the player's car: flames and steam come out of its pipes, its tyres leave tracks as wide as they are */ car: CarSpec; noPipes?: boolean;
   /** what it drags along on a rope, and what the other player's car does */ towed: Load | null; guestTowed: Load | null;
 }
 
@@ -110,7 +110,7 @@ class Fx implements Effects {
   /** tops of the chimneys where somebody has the stove on */ private chimneys: Vec3[] = [];
   /** switches for looking at one thing at a time */
   readonly show = { wheels: true, weather: true };
-  car: CarSpec = CAR_SPEC.vesper; towed: Load | null = null; guestTowed: Load | null = null; /** when the foot came off, and how many of the bangs are over */ private readonly lifts: Record<number, { was: number; at: number; done: number }> = {};
+  noPipes = false; car: CarSpec = CAR_SPEC.vesper; towed: Load | null = null; guestTowed: Load | null = null; /** when the foot came off, and how many of the bangs are over */ private readonly lifts: Record<number, { was: number; at: number; done: number }> = {};
   /** the wheel being worked on, for throwN */
   private k = { dt: 0, now: 0, px: 0, py: 0, pz: 0, vx: 0, vz: 0, tx: 0, tz: 0, slip: 0, speed: 0 }; private spot: [number, number] = [0, 0]; private view: SceneFrame['camera'] | null = null;
 
@@ -483,7 +483,7 @@ class Fx implements Effects {
         const m = material(w.surface, w.wet);
         if (m.grit + m.dust + m.mud + m.snow > .02) this.burst(now, SPECK.Clod, 22, w.px, w.py + .09, w.pz, cv[0] * .52 + 6 * dx, 0, cv[2] * .52 + 6 * dz, 4, 1, 4.5, m.snow ? SNOW : pal.clod, .019, .84, 1, 1, .69);
       }
-    } else if (e.type === 'backfire' && car) {
+    } else if (e.type === 'backfire' && car && (this.desk || !this.noPipes)) {
       this.flare(car, now, this.car.up ? 1.3 : 1, this.car.up ? 14 : 8);
     }
   }
@@ -536,7 +536,7 @@ class Fx implements Effects {
       this.puff(now, q[0] + this.sym() * 0.08, q[1], q[2] + this.sym() * 0.08, wx * 0.3, 0.8 + 0.4 * this.rnd(), wz * 0.3, q[1] - 6, SMOKE, 0.17, 2.2 + 1.4 * this.rnd(), 9 + 5 * this.rnd(), 0.8, 1, 0.5, 0.5); });
     // standing in the cold, the exhaust steams
     const idle = scene.car, still = idle ? Math.min(1, Math.max(0, (5 - Math.abs(idle.speed)) / 4)) : 0; // gone by walking pace, or the last breath would be left standing alone
-    if (idle && this.car.pipes.length && (place === 'fjell' || place === 'glen') && still > 0) for (let n = this.due(46, (9 + idle.throttle * 14) * still, dt, 2); n > 0; n--) {
+    if (idle && !this.noPipes && this.car.pipes.length && (place === 'fjell' || place === 'glen') && still > 0) for (let n = this.due(46, (9 + idle.throttle * 14) * still, dt, 2); n > 0; n--) {
       const q = idle.quat, { pipes, up } = this.car, ex = pipes[Math.floor(this.rnd() * pipes.length)], p = turn(q, ex[0], ex[1], ex[2] + (up ? 0 : 0.05)), x = idle.pos[0] + p[0], y = idle.pos[1] + p[1], z = idle.pos[2] + p[2], b = up ? turn(q, 0, 1, 0) : turn(q, 0, 0, 1), s = 0.8 + idle.throttle * 3;
       this.puff(now, x, y, z, b[0] * s + this.sym() * 0.15, b[1] * s + 0.25 + 0.2 * this.rnd(), b[2] * s + this.sym() * 0.15, idle.pos[1], STEAM, 0.08, 0.6 + 0.3 * this.rnd(), 1.6 + 1.2 * this.rnd(), (place === 'fjell' ? 0.6 : 0.13) * still, 1, 1.6, 0.5);
     }

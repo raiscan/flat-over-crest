@@ -423,7 +423,7 @@ export interface GameAudio {
   prepare(place: PlaceId, stage?: string): Promise<void>;
   /** which car's engine is running, `real`: with "Real cars" on, which counts for all engines that are heard; cheap, may be called again at any time.
    *  `own`: a car of the career for grown-ups, whose engine is what its owner has made of it */
-  setCar(car: CarId, real?: boolean, own?: OwnEngine | null): void;
+  setCar(car: CarId, real?: boolean, own?: OwnEngine | null, body?: string): void;
   setHorn(kind: HornKind): void;
   /** whose onesie grunts, moos or clucks on our own Piggyback */
   setMate(id: CoDriverId): void;

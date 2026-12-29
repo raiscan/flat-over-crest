@@ -96,6 +96,7 @@ test('each rear tyre on a walking beam throws mud from the bars, only a bang lig
     const fire = spray.mock.calls.filter(c => c[1] === SPECK.Flame);
     expect(fire).toHaveLength(28); expect(fire[0][2]).toBeCloseTo(-.73); expect(fire[14][2]).toBeCloseTo(.73);
     expect(spray.mock.calls.some(c => c[1] === SPECK.Clod)).toBeFalse();
+    spray.mockClear(); fx.noPipes = true; fx.update(scene); expect(spray.mock.calls.some(c => c[1] === SPECK.Flame)).toBeFalse();
     spray.mockRestore();
   } finally { unplug(); }
 });
