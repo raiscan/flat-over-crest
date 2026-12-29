@@ -10,6 +10,7 @@ import { keyGlyph, padKey, type Ctx } from './core.ts';
 import { css } from './css.ts';
 import { clear, h, toggle } from './dom.ts';
 import { placeWord, delta as fmtDelta, stageTime } from './format.ts';
+import { standing } from './privateer/journey.ts';
 import { noteSign, noteTone, noteWords, icon, fanBlades } from './glyphs.ts';
 import { MILE } from '../shared/privateer/motor.ts';
 import { MAP_CSS, Navigation } from './hud/navigation.ts';
@@ -136,6 +137,7 @@ export const HUD_CSS = MAP_CSS + FACE_CSS + SIGNAL_CSS + css`
 .foc.compact .foc-prog .next { font-size: 20u; }
 .foc.compact:not(.touching) .foc-fan { transform: scale(.78); transform-origin: right bottom; }
 .foc.compact .foc-msg { left: calc(50% - 64u); padding: 9u 17u; gap: 12u; font-size: 32u; }
+.foc.compact:not(.touching) .foc-hud.raid.is-in ~ .foc-toast { left: 38%; max-width: calc(100% - 590u); text-align: center; }
 .foc.compact .foc-msg.reset { font-size: 25u; }
 .foc.compact .foc-msg.reset .more { display: none; }
 /* ---- touch: thumbs own the bottom corners, so speed and gear move up under the clock */
@@ -198,6 +200,7 @@ class NoteCell {
 }
 
 export class Hud {
+  private clockLabel = h('div', 'foc-label', 'Stage time');
   readonly el: HTMLElement;
   private units: 'mph' | 'kmh' = 'mph';
   private car: CarId = 'vesper';
@@ -270,7 +273,7 @@ export class Hud {
   private splitTimer = 0; private penTimer = 0;
 
   constructor(private ctx: Ctx) {
-    const clock = h('div', 'foc-clock foc-plate-d', h('div', 'foc-label', 'Stage time'),
+    const clock = h('div', 'foc-clock foc-plate-d', this.clockLabel,
       h('div', 't', h('span', '', this.tMain), h('span', 'tenth', this.tTenth)), this.gap);
     const gapB = h('b', ''); gapB.appendChild(this.gapText);
     this.gap.appendChild(h('span', 'foc-label', this.gapWho)); this.gap.appendChild(gapB);
@@ -340,6 +343,7 @@ export class Hud {
 
   /** a new run: notes, profile, everything back to nought */
   begin(info: RaceInfo): void {
+    const raid = standing(this.ctx.host.privateer); toggle(this.el, 'raid', !!raid); this.clockLabel.textContent = raid || 'Stage time';
     this.dials = info.dials; this.fit(); this.signals.begin(!!info.dials?.blown);
     this.roads = info.roads; this.silver = info.preview.medals.silver; this.navigate();
     this.tripText.data = '';
@@ -510,6 +514,7 @@ export class Hud {
   }
 
   showSplit(e: SplitEvent): void {
+    if (e.place) this.clockLabel.textContent = standing(this.ctx.host.privateer, e.place) || 'Stage time';
     const has = e.delta === e.delta && e.against !== 'none';
     this.splitK.data = (e.finish ? 'Finish' : 'Split ' + (e.index + 1)) + (has ? (e.against === 'best' ? ' \u00b7 best' : ' \u00b7 ' + e.against) : '');
     this.splitD.data = e.place ? placeWord(e.place) : has ? fmtDelta(e.delta) : stageTime(e.time);
