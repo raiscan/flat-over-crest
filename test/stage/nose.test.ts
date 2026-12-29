@@ -49,6 +49,26 @@ test('the driver sees five flags across the hollow, the dam from the ladder and 
   for (const s of [5010, 5200, 5350, 5480]) for (const d of [-18, 18]) expect(point(s)[1] - point(s, d)[1]).toBeGreaterThan(20);
 });
 
+test('the campers stand clear of the road, and all five bends have a crowd behind the tape', () => {
+  const here = (kind: string) => stage.props.filter(p => p.type === kind && p.s >= 3900 && p.s <= 4910);
+  expect(here('parked').length).toBeGreaterThan(5);
+  expect(here('parked').every(p => Math.abs(p.d) > 12)).toBe(true);
+  expect(here('crowd').length).toBe(here('tape').length);
+  for (const s of pins) {
+    expect(here('crowd').some(p => Math.abs(p.s - s) < 34)).toBe(true);
+    expect(here('flare').some(p => Math.abs(p.s - s) < 34)).toBe(true);
+  }
+  const hit = {} as GroundHit; let gap = Infinity;
+  for (const p of here('crowd')) {
+    const path = p.path!;
+    for (let i = 0; i < path.length; i += 3) {
+      g.sample(path[i], path[i + 2], hit);
+      gap = Math.min(gap, Math.abs(hit.d) - (hit.d > 0 ? r.halfR : r.halfL)[Math.round(hit.s) + b]);
+    }
+  }
+  expect(gap).toBeGreaterThan(5);
+});
+
 test('a car, a motorbike and a truck reach the observatory without help', () => {
   for (const id of ['vesper', 'conker', 'daft'] as const) {
     const fit = { ...TEAM, ...suits(spec, id) }, v = createVehicle(stage, g, id, fit), c = v.state, bot = createBot(stage, 1, id, fit), dt = 1 / 60;

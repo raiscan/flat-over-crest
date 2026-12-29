@@ -166,7 +166,7 @@ export const nose: Later = {
   water: () => [{ s: 2820, side: -1, ford: false, y: DAM - 3.5, count: reservoir.length,
     x: Float32Array.from(reservoir, q => q[0]!), z: Float32Array.from(reservoir, q => -q[1]!), half: Float32Array.from(reservoir, q => q[2]!), box: [-440, -2230, 440, -1809] }],
   drawn: { verge: (x, y, z, usual) => y > 570 ? ice(x, z) < .98 ? Surface.Ice : Surface.DeepSnow : y > 390 ? Surface.Rock : usual, leads: true, route: () => road().route, half: width, height: level, surface, bank: (s, b) => b * (1 + .84 * smoothstep(4580, 4630, s) * smoothstep(4750, 4700, s)),
-    bridge: () => 295, crests: () => [[295, 18, .58], [1670, 36, .8], [5112, 48, 1.08], [5345, 56, 1.26], [5504, 42, .72]],
+    bridge: () => 295, crests: () => [[295, 18, .58], [1670, 36, .8], [4829, 1.7, -.027], [5112, 48, 1.08], [5345, 56, 1.26], [5504, 42, .72]],
     splits: () => parts.slice(1).map(([s]) => s), names: () => parts, track: () => false, park: () => false },
   dress,
   // Otherwise all the cameras stand in the village and in the vines. Measure their height from the road, even on the drop side.

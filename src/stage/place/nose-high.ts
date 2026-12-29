@@ -4,6 +4,7 @@ import { smoothstep } from '../../shared/mathx.ts';
 import { dcos, dsin } from '../dmath.ts';
 import type { Kit } from '../props.ts';
 import type { Mason, Piece } from './masonry.ts';
+import { ladder } from './nose-party.ts';
 import { snowbanks } from './pass.ts';
 
 function pasture(k: Kit, m: Mason) {
@@ -83,6 +84,7 @@ export function high(k: Kit, m: Mason) {
   pasture(k, m);
   // Room to cut the five hairpins. On the ridge, a handful of stones no higher than a boot.
   for (const side of [-1, 1]) k.take(4930, 5600, side);
+  ladder(k, m);
   for (const [s, side] of [[4075, 1], [4270, -1], [4465, 1], [4660, -1], [4830, 1]] as const) k.take(s - 43, s + 43, side);
   for (const [a, e, b] of [[5016, 1, 5088], [5168, -1, 5200], [5376, -1, 5460], [5526, 1, 5588]] as const) for (let s: number = a; s < b; s += 14) {
     const p = k.at(s, e * 4.73);
