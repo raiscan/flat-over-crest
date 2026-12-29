@@ -31,6 +31,8 @@ import { ROUTE_CSS } from './route.ts';
 import { DUST_CSS, DustScreen, arrive, dustPlan } from './dust.ts';
 import { RWC_CSS, RwcScreen, rwcPlan, unveil } from './rwc.ts';
 import { SETUP_CSS, SetupScreen } from './setup.ts';
+import { monster } from '../shared/monsters.ts';
+import { RearSign, REAR_CSS } from './rear.ts';
 import { inGarage, inShed } from '../shared/shed.ts';
 import { PASSWORD, SHED_CSS, ShedScreen, TrickSign, Uncover, trickPic } from './shed.ts';
 import { SHOP_CSS, ShopScreen } from './shop.ts';
@@ -68,7 +70,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   if (!style) {
     style = document.createElement('style');
     style.id = STYLE_ID;
-    style.textContent = BASE_CSS + ROUTE_CSS + MENUS_CSS + SETUP_CSS + SHOP_CSS + STICKERS_CSS + CUPS_CSS + PRESENT_CSS + STAGES_CSS + TRACKS_CSS + BACKDROP_CSS + RACE_CSS + CAREER_CSS + HUD_CSS + TOUCH_CSS + TWO_CSS + PAD_CSS + HELP_CSS + READY_CSS + PRIVATEER_CSS + RWC_CSS + DUST_CSS + SHED_CSS;
+    style.textContent = BASE_CSS + ROUTE_CSS + MENUS_CSS + SETUP_CSS + SHOP_CSS + STICKERS_CSS + CUPS_CSS + PRESENT_CSS + STAGES_CSS + TRACKS_CSS + BACKDROP_CSS + RACE_CSS + CAREER_CSS + HUD_CSS + TOUCH_CSS + TWO_CSS + PAD_CSS + HELP_CSS + READY_CSS + PRIVATEER_CSS + RWC_CSS + DUST_CSS + SHED_CSS + REAR_CSS;
     document.head.appendChild(style);
   }
   root.classList.add('foc');
@@ -139,7 +141,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   /** nothing is read out before the first scenery is there: the voice would have to be fetched in front of it */
   const look = (fresh = false) => { if (!ctx.arriving) reader.look(current, fresh); };
   const hud = new Hud(ctx);
-  let trick: TrickSign | undefined;
+  let trick: TrickSign | undefined, rear: RearSign | undefined;
   const pad = new TouchPad(ctx, { pause: () => { if (screen === 'drive') { host.sound('select'); show('pause'); } } });
   const backdrop = new Backdrop();
   for (const el of [backdrop.el, backdrop.dip, hud.el, pad.el, layer, backdrop.line, toastEl]) root.appendChild(el);
@@ -287,7 +289,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     if (device !== 'touch') pad.state.active = false;
     toggle(root, 'touching', screen === 'drive' && device === 'touch');
     current?.refresh?.();
-    hud.drawPrompts(); trick?.device();
+    hud.drawPrompts(); trick?.device(); rear?.device(ctx.device === 'touch');
     if (screen === 'drive') hud.measure();
   }
   root.classList.add('dev-' + ctx.device);
@@ -378,11 +380,13 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     portrait(source, box) { ctx.portrait.take(source, box, lookOf(host.getSettings())); },
     waiting(label) { backdrop.wait(screen === 'garage' ? label : null); },
     stageReady(info: RaceInfo) { if (!!race?.rival !== !!info.rival || once !== host.privateer.driving) delete made.pause; once = host.privateer.driving; race = info; lastTime = 0; loading.setPreview(info.preview); hud.choose(host.getSettings()); hud.begin(info);
-      trick?.remove(); const car = info.dials?.car ?? host.getSettings().car;
+      trick?.remove(); rear?.remove(); const car = info.dials?.car ?? host.getSettings().car;
+      rear = monster(car) ? new RearSign(hud.trickSeat, pad, car === 'sixpence') : undefined;
+      rear?.device(ctx.device === 'touch');
       trick = inShed(car) ? new TrickSign(ctx, car, hud.trickSeat, pad.horn) : undefined;
     },
 
-    hud(frame: HudFrame) { lastTime = frame.time; if (screen === 'drive') { hud.frame(frame); trick?.frame(frame); } },
+    hud(frame: HudFrame) { lastTime = frame.time; if (screen === 'drive') { hud.frame(frame); trick?.frame(frame); rear?.frame(frame); } },
     split(event: SplitEvent) { hud.showSplit(event); },
     penalty(seconds, reason) { hud.showPenalty(seconds, reason); },
     replay(frame: ReplayFrame) { if (screen === 'replay') replayScreen?.frame(frame); },

@@ -8,6 +8,8 @@ import { DEFAULTS, Records } from '../../src/game/records.ts';
 import { Shed } from '../../src/game/shed.ts';
 import { frameOf } from '../../src/shared/bikes.ts';
 import { STAGES, TRACKS } from '../../src/stage/index.ts';
+import { RearSign } from '../../src/ui/rear.ts';
+import type { TouchPad } from '../../src/ui/touch.ts';
 import { TrickSign } from '../../src/ui/shed.ts';
 import type { Ctx } from '../../src/ui/core.ts';
 import type { HudFrame, TwoHost } from '../../src/ui/types.ts';
@@ -173,4 +175,20 @@ test('the solo bikes and board have numbers and paint, and no stickers', () => {
     expect(rows.includes('Stickers')).toBe(!frameOf(SHED[i]!) && SHED[i] !== 'piggyback'); expect(rows).toContain('Start number'); expect(rows).toContain('Paint');
   }
   ui.dispose();
+});
+
+test('the rear steering sign points with both axles and doubles as a switch on a phone', () => {
+  const seat = new El('div'), el = new El('div'), state = { rearTap: false, active: false };
+  const sign = new RearSign(seat as unknown as HTMLElement, { el, state } as unknown as TouchPad);
+  sign.device(false);
+  const icon = seat.querySelector('.foc-rear')!;
+  expect(icon.classList.contains('working')).toBeFalse();
+  sign.frame({ rear: true, pose: { wheels: [{ steer: .52 }, {}, { steer: -.19 }] } } as unknown as HudFrame);
+  expect(icon.classList.contains('working')).toBeTrue();
+  expect(icon.querySelector('.front')!.firstElementChild!.attrs.get('transform')).toBe('rotate(-30)');
+  expect(icon.querySelector('.back')!.firstElementChild!.attrs.get('transform')).toBe('rotate(22)');
+  sign.device(true); expect(el.querySelector('.foc-rear')).toBe(icon); expect(seat.kids).toHaveLength(0);
+  el.querySelector('.rear')!.fire('pointerdown'); expect(state).toEqual({ rearTap: true, active: true });
+  sign.frame({ rear: false } as HudFrame); expect(icon.classList.contains('working')).toBeFalse();
+  sign.remove(); expect(el.kids).toHaveLength(0);
 });

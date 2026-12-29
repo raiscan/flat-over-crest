@@ -1,6 +1,7 @@
 /** Title, main menu, pause, options, random stage, garage, how to drive. */
 
 import { CARS, CAR_SPEC, SHED, type ShedCar, DIAL, INSTRUMENTS, NAVIGATION, METAL_PAINT, RANDOM, isTruck, liveryOf, type CameraMode, type CarId, type HelpLevel, type PaceNote, type PlaceId, type Quality, type RaceKind, type Settings, type StageSpec } from '../contracts.ts';
+import { monster } from '../shared/monsters.ts';
 import { pointed } from './aloud.ts';
 import type { NavInput, PadSigns, RaceInfo } from './types.ts';
 import { BigList, type BigItem, Form, Prompts, cycle, padKey, pageHead, type Ctx, type FormRow, type Screen } from './core.ts';
@@ -122,6 +123,8 @@ export const MENUS_CSS = css`
 /* ---------- how to drive */
 .foc-howto .cols { display: grid; grid-template-columns: 1.1fr 1fr 1fr 1fr; column-gap: 34u; }
 .foc-howto .cols > div { height: 60u; display: flex; align-items: center; border-bottom: var(--hairline) solid var(--faint); font-size: 27u; }
+.foc-howto .cols.truck > div { height: 54u; }
+.foc.compact .foc-howto .cols.truck > div { height: 36u; }
 .foc-howto .cols > .pad { gap: 13u; } .foc .foc-howto .cols .foc-key { display: inline-flex; }
 .foc-howto .cols > .hd { height: 46u; border-bottom-color: var(--hair); }
 .foc-howto .cols > .what { font: 500 29u/1 'FOC Cond', sans-serif; letter-spacing: .09em; text-transform: uppercase; color: var(--dim); }
@@ -728,8 +731,9 @@ export class HowToScreen implements Screen {
   private pads: HTMLElement[] = [];
   private readonly controls: typeof CONTROLS;
   constructor(private ctx: Ctx) {
-    const { car } = ctx.settings(), { pops, fan } = CAR_SPEC[car], own: (typeof CONTROLS)[number] | null = inShed(car) ? [TRICK[car].word, k => [padKey(k, 'horn')], 'B · L', TRICK[car].word] : DIAL.includes(car) ? FAN : pops && !fan ? SPOILER : null; this.controls = own ? CONTROLS.map(row => row[0] === 'Horn' ? own : row) : CONTROLS;
-    const cols = h('div', 'cols rise');
+    const { car } = ctx.settings(), { pops, fan } = CAR_SPEC[car], own: (typeof CONTROLS)[number] | null = inShed(car) ? [TRICK[car].word, k => [padKey(k, 'horn')], monster(car) ? 'B' : 'B · L', TRICK[car].word] : DIAL.includes(car) ? FAN : pops && !fan ? SPOILER : null; this.controls = own ? CONTROLS.map(row => row[0] === 'Horn' ? own : row) : CONTROLS;
+    const cols = h('div', monster(car) ? 'cols rise truck' : 'cols rise');
+    if (monster(car)) this.controls.splice(1, 0, ['Rear steering', () => ['L3, then right stick'], 'L, then J or K', 'Tap the wheels']);
     for (const head of ['', 'Controller', 'Keyboard', 'Touch']) cols.appendChild(h('div', 'hd foc-label sig', head));
     for (const [what, , keys, touch] of this.controls) { const pad = h('div', 'pad'); this.pads.push(pad); add(cols, [h('div', 'what', what), pad, h('div', '', keys), h('div', '', touch)]); }
     const signs = h('div', 'signs');

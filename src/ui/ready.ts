@@ -8,6 +8,7 @@ import { suits } from '../shared/fit.ts';
 import type { NavInput } from './types.ts';
 import { Prompts, pageHead, type Ctx, type Plan, type Screen } from './core.ts';
 import { css } from './css.ts';
+import { monster } from '../shared/monsters.ts';
 import { inShed, TRICK } from '../shared/shed.ts';
 import { shedDoor, showDoor, trickPic } from './shed.ts';
 import { carPhoto } from './cups.ts';
@@ -83,7 +84,11 @@ export class ReadyScreen implements Screen {
     const word = () => machineWord(ctx.settings().car).toLowerCase();
     const card = (cls: string, word: string, kids: Node[], say: () => string, note: () => string, act: () => void): Card => { const el = h('button', 'foc-card4 ' + cls, ...kids, h('b', '', word)); el.type = 'button'; return { el, say, note, act }; };
     this.cards = [
-      card('go', 'Go!', [flagPic()], () => 'Go!', () => 'Hold on tight!', () => this.plan().go()),
+      card('go', 'Go!', [flagPic()], () => 'Go!', () => {
+        const id = ctx.settings().car;
+        if (!monster(id) || ctx.host.shed?.tried(id)) return 'Hold on tight!';
+        return ctx.device === 'touch' ? 'Tap the wheels to steer at the back too.' : ctx.device === 'gamepad' ? 'Press the left stick to steer at the back too.' : 'Press L to steer at the back too.';
+      }, () => this.plan().go()),
       card('', '', [this.photo, this.carName], () => CAR_SPEC[ctx.settings().car].name, () => (this.plan().car ? `The ${word()} of your season. It drives on every road.` : `Choose your ${word()}, its paint and its ${inShed(ctx.settings().car) ? 'number' : 'tyres'}.`), () => { if (this.plan().car) ctx.host.sound('penalty'); else page('garage')(); }),
       card('', 'Set up', [this.tyre, h('div', 'v', this.thumbs)], () => inShed(ctx.settings().car) ? 'The shed' : `Set up the ${word()}`, () => {
         const id = ctx.settings().car; if (inShed(id)) return `Try the horn.  ·  ${TRICK[id].word}`;
