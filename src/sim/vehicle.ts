@@ -1,6 +1,7 @@
 import { CAR_SPEC, Surface, type CarId, type Controls, type Fit, type Ground, type GroundHit,
   type ShedCar, type SimEvent, type StageData, type Vehicle, type VehicleState, type WheelState } from '../contracts';
 import { clamp, lerp, saturate, wrapPi } from '../shared/mathx';
+import { ROCKER, TANDEM } from '../shared/quads';
 import { factsOf } from '../shared/places';
 import { dsin, dcos, datan, datan2, dexp } from '../stage/dmath';
 import { Aero } from './aero';
@@ -24,6 +25,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   const tuning = tuningOf(id,fit);
   const { chassis: b, drive, steering, tyres, surfaces } = tuning;
   const dt = 1/b.hz, half = b.wheelbase/2, track = b.track/2, weight = b.gravity*b.mass/4, high = b.cg+b.lift;
+  const tandem = id === 'six' ? hit() : null;
   const inLine = b.feet?.every(x => x === 0);
   const leftRight = b.feet ?? [-track,track,-track,track], foreAft = [half,half,-half+b.lead,-half];
   // On an outfit the rider holds against the tug at the bars. A little of it still gets through.
@@ -146,7 +148,16 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     for (let i=0; i<4; i++) {
       const w = wheels[i], h = groundHits[i], x = leftRight[i], f = foreAft[i];
       w.px = pos[0]+rx*x+fx*f; w.pz = pos[2]+rz*x+fz*f;
-      ground.sample(w.px,w.pz,h);
+      if (tandem && i >= 2) {
+        // Rocker bogie. One driven shaft per side, two contact patches. The pivot sees their mean
+        // height until it hits a stop, then rides up with the higher one. Take grip from the loaded end.
+        ground.sample(w.px+fx*TANDEM,w.pz+fz*TANDEM,h);
+        ground.sample(w.px-fx*TANDEM,w.pz-fz*TANDEM,tandem);
+        const tilt = clamp(.5*(h.y-tandem.y)-fy*TANDEM,-ROCKER,ROCKER);
+        h.y = Math.max(h.y-fy*TANDEM-tilt,tandem.y+fy*TANDEM+tilt);
+        h.nx = .5*(h.nx+tandem.nx); h.ny = .5*(h.ny+tandem.ny); h.nz = .5*(h.nz+tandem.nz);
+        if (tilt < 0) { h.surface = tandem.surface; h.wet = tandem.wet; }
+      } else ground.sample(w.px,w.pz,h);
       w.surface = h.surface; w.wet = h.wet;
       if (h.surface === Surface.DeepWater) { h.y -= sunk; afloat++; }
       w.py = h.y + surfaces[h.surface][6]*dsin(w.px*tyres.chatterX+w.pz*tyres.chatterZ);

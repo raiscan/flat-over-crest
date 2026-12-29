@@ -3,6 +3,7 @@ import { crew } from '../../art/range/crew.ts';
 import { Press } from '../../art/range/press.ts';
 import { Surface, type SimEvent } from '../../src/contracts.ts';
 import { LEVELS } from '../../src/shared/help.ts';
+import { QUADS, type Quad } from '../../src/shared/quads.ts';
 import { FRAME } from '../../src/shared/bikes.ts';
 import { vehicleState } from '../../src/game/pose.ts';
 import { parseGLB, type Node } from '../../src/gfx/glb.ts';
@@ -58,6 +59,32 @@ test('the short peak clears the rider when the reader looks down at the notes', 
   for (const [speed, brake, up] of [[0, 0, 0], [14, 0, 0], [14, 1, 0], [28, 0, 1]]) {
     car.speed = speed; car.brake = brake; car.shed = [1, 0, up, 0]; act.update(m);
     expect(gap()).toBeGreaterThan(.005);
+  }
+});
+
+test('the two helmets on a quad clear each other over a crest, on landing and reading the notes', async () => {
+  const ramp = (s: number) => Math.max(0, Math.min((s - 18) * .23, (37 - s) * 1.61 / 12));
+  for (const id of Object.keys(QUADS) as Quad[]) {
+    const act = actOf(id)!, m = picture(), events: SimEvent[] = [], v = fixture(Surface.Gravel, ramp).vehicle(id);
+    const gaps = await Promise.all(['', '_lod1', '_lod2'].map(async suffix =>
+      clearance(act, parseGLB(await Bun.file('assets/car/' + id + '/car' + suffix + '.glb').arrayBuffer()))));
+    v.setAids(LEVELS.strong); v.place(0, 0, true, 22);
+    m.car = v.state;
+    let jumped = false, landed = false, least = Infinity;
+    for (let i = 0; i < 180; i++) {
+      v.step(dt, gas(1), events); m.time += dt; act.update(m);
+      if (v.state.airTime > .05) jumped = true;
+      if (jumped && !v.state.airTime) landed = true;
+      for (const gap of gaps) least = Math.min(least, gap());
+    }
+    expect(landed, id).toBeTrue();
+    // Furthest back on the saddle with the reader looking down.
+    m.car = vehicleState();
+    for (const side of [-1, 0, 1]) {
+      m.car.shed = [1, 0, side, -1]; act.update(m);
+      for (const gap of gaps) least = Math.min(least, gap());
+    }
+    expect(least, id).toBeGreaterThan(.005);
   }
 });
 
@@ -117,7 +144,7 @@ test('the peg clears the book and the scarf clears the rider when Second Wind le
 });
 
 test('both helmets wear the paint of the bike and keep an opening at every distance', async () => {
-  for (const id of [...Object.keys(FRAME), 'sidekick']) {
+  for (const id of [...Object.keys(FRAME), ...Object.keys(QUADS), 'sidekick']) {
     const folder = 'assets/car/' + id + '/', materials = await Bun.file(folder + 'tex/materials.json').json();
     for (const suffix of ['', '_lod1', '_lod2']) {
       const nodes = parseGLB(await Bun.file(folder + 'car' + suffix + '.glb').arrayBuffer());
@@ -126,6 +153,7 @@ test('both helmets wear the paint of the bike and keep an opening at every dista
       for (const { name, parts } of heads) {
         const where = id + suffix + ' ' + name;
         expect(parts.some(p => p.material === 'visor' || p.material === 'iridium'), where).toBeTrue();
+        if (id === 'six') expect(parts.some(p => p.material === 'iridium'), where).toBeTrue();
         const paint = parts.find(p => p.material === 'paint');
         expect(paint?.uv?.length, where).toBeGreaterThan(0);
         expect(paint!.uv!.every(n => n >= 0 && n < 1), where).toBeTrue();

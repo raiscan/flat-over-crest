@@ -89,6 +89,7 @@ export const MENUS_CSS = css`
 .foc-garage .show .who { display: flex; align-items: center; gap: 26u; height: 46u; }
 .foc-garage .show .maker { color: var(--ink); font-size: 28u; text-shadow: 0 0 10u rgba(0,0,0,.8), 0 1u 3u rgba(0,0,0,.7); }
 .foc-garage .show .name { font: 700 156u/.92 'FOC Cond', sans-serif; text-transform: uppercase; letter-spacing: .01em; margin: 8u 0 0 -5u; text-shadow: 0 3u 26u rgba(0,0,0,.5); white-space: nowrap; }
+.foc-garage .show .name.long { font-size: 128u; }
 .foc-garage .show .rule { width: 130u; height: 7u; background: var(--sig); margin: 18u 0 18u; transform-origin: 0 50%; animation: foc-widen .55s var(--ease) both .2s; }
 .foc-garage .show .line { font: 400 31u/1.3 'FOC Text', sans-serif; max-width: 720u; margin: 0; text-wrap: balance; text-shadow: 0 1u 12u rgba(0,0,0,.7); }
 .foc-garage .show .get { display: inline-flex; align-items: center; gap: 16u; margin-top: 26u; padding: 12u 24u 12u 16u; background: rgba(8,10,11,.78); border-radius: 8u; font: 600 40u/1 'FOC Cond', sans-serif; letter-spacing: .04em; text-transform: uppercase; }
@@ -114,6 +115,7 @@ export const MENUS_CSS = css`
 .foc.compact .foc-garage .foc-swatches:not(.metal) .foc-swatch.on::after { inset: -6u; }
 .foc.compact .foc-garage .foc-swatches.many:not(.metal) { gap: 4u; } .foc.compact .foc-garage .foc-swatches.many:not(.metal) .foc-swatch { width: 23u; height: 23u; } .foc.compact .foc-garage .foc-swatches.many:not(.metal) .foc-swatch.on::after { inset: -4u; }
 .foc.compact .foc-garage .show .name { font-size: 104u; }
+.foc.compact .foc-garage .show .name.long { font-size: 86u; }
 .foc.compact .foc-garage .show .line { font-size: 27u; max-width: 560u; }
 .foc.compact .foc-garage .show .rule { margin: 14u 0; } .foc.compact .foc-garage .show .get { font-size: 27u; margin-top: 12u; padding: 7u 14u 7u 10u; gap: 10u; } .foc.compact .foc-garage .show .get .foc-cup { width: 40u; height: 40u; } .foc.compact .foc-garage .show .get .foc-coin { width: 30u; height: 30u; }
 .foc-random .side .name { font: 600 64u/1 'FOC Cond', sans-serif; text-transform: uppercase; letter-spacing: .02em; margin: 12u 0 8u; }
@@ -681,7 +683,7 @@ export class GarageScreen implements Screen {
     this.shown = key; this.refresh();
     const sp = CAR_SPEC[id] ?? CAR_SPEC.vesper, gold = sp.paint !== 'colours', where = this.where(id);
     const el = h('div', 'show rise' + (gold ? ' gold' : board ? ' fun reader' : inShed(id) ? ' fun' : ''),
-      h('div', 'who', h('div', 'foc-label foc-shadow maker', sp.maker), gold && h('div', 'tag', icon('star'), 'Golden supercar')), h('div', 'name', sp.name), board ? this.face : h('div', 'rule'), board ? this.line : h('p', 'line', sp.line),
+      h('div', 'who', h('div', 'foc-label foc-shadow maker', sp.maker), gold && h('div', 'tag', icon('star'), 'Golden supercar')), h('div', id === 'candles' || id === 'bog' ? 'name long' : 'name', sp.name), board ? this.face : h('div', 'rule'), board ? this.line : h('p', 'line', sp.line),
       won.some(Boolean) && h('div', 'won', ...(['gold', 'silver', 'bronze'] as const).flatMap((m, i) => won[i] ? [medalDisc(m, undefined, motorbike(id) ? 'bike' : 'car') as unknown as HTMLElement, h('span', '', String(won[i]))] : [])),
       !mine && inShed(id) && h('div', 'get', icon('lock'), deed(id, this.ctx.host.shed!)),
       !mine && where && h('div', 'get', trophy(0), `Win the ${where}`, h('i', '', 'or'), coin(), String(PRICE.get(`car:${id}`))));
