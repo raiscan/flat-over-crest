@@ -237,6 +237,7 @@ export class Hud {
   private goal = h('div', 'goal');
   private personal = h('div', 'personal');
   private target = -1;
+  private downTime?: number;
   private tMain = document.createTextNode('0:00');
   private tTenth = document.createTextNode('.0');
   private gap = h('div', 'gap');
@@ -459,9 +460,9 @@ export class Hud {
         this.high = code; this.rise.textContent = placeWord(down.place) + ' / ' + (RUNNERS.length + 1);
         this.hillWord.textContent = 'Race them down'; toggle(this.gate, 'away', started);
       }
-      if (this.target !== -2) {
-        this.target = -2; this.tryWord.textContent = 'To the chalk';
-        const best = this.ctx.host.hillBook?.down.fastest;
+      const best = this.ctx.host.hillBook?.down.fastest;
+      if (this.target !== -2 || this.downTime !== best?.time) {
+        this.target = -2; this.downTime = best?.time; this.tryWord.textContent = 'To the chalk';
         this.personal.textContent = inShed(id) ? 'Just for fun' : best ? 'Best ' + stageTime(best.time) : '';
         clear(this.goal); this.goal.append(icon('clock'), h('span', '', stageTime(f.time).slice(0, -1)));
       }

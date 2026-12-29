@@ -95,6 +95,20 @@ test('the target becomes a clock after gold and stays visible as a flag goes by'
   expect(up.textContent).toContain('52 ft'); expect(goal.textContent).toContain('0:08.2');
 });
 
+test('Again shows the latest time down the hill without leaving the race', () => {
+  const book = new HillBook(() => ({ getItem: () => null, setItem() {}, removeItem() {} }));
+  const hud = new Hud({ device: 'keyboard', signs: 'letters', host: { hillBook: book, sound() {}, resetCar() {} } } as unknown as Ctx);
+  hud.setUnits('kmh'); hud.setCar('conker'); book.down.unlock();
+  const personal = (hud.el as unknown as El).querySelector('.personal')!;
+  const frame = { climb: { hill: HILLS[3], id: 'conker', started: false, down: { place: 1 } },
+    time: 0, speed: 0, gear: 1, rpm: 1300, rpmMax: 0, rpmRedline: 0, ghostGap: NaN } as HudFrame;
+  hud.frame(frame); expect(personal.textContent).toBe('');
+  book.down.keep('conker', 6.35, 3, () => null);
+  hud.frame(frame); expect(personal.textContent).toBe('Best 0:06.35');
+  book.down.keep('conker', 6.19, 1, () => null);
+  hud.frame(frame); expect(personal.textContent).toBe('Best 0:06.19');
+});
+
 test('the push bike tells you which foot goes first and when to sound the horn', () => {
   const { page, el, starts } = rider('secondwind', ['conker', 'secondwind']);
   page.nav('start'); expect(starts[0].bike).toBe('secondwind');
