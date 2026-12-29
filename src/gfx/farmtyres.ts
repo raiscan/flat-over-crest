@@ -46,19 +46,19 @@ function lathe(s: Shape, line: At[], steps: number, side: number, light: (i: num
     for (let j = 0; j < steps; j++) s.quad(rows[0]![j]!, rows[1]![j]!, rows[1]![j + 1]!, rows[0]![j + 1]!);
   });
 }
-function roadTyre(z: Size, side: number, level: number): Part[] {
+export function roadTyre(z: Pick<Size, 'road' | 'v' | 'grooves' | 'groove'>, side: number, level: number): Part[] {
   const steps = [72, 36, 18][level]!, wall = new Shape('tyre'), tread = new Shape('slick'), end = z.v.length - 1, half = z.road.slice(0, end + 1);
   for (const o of [-1, 1]) { const line = half.map(([r, x]): At => [r, x * o]); if (o > 0) line.reverse(); const from = (i: number) => (o > 0 ? end - i : i); lathe(wall, line, steps, side, i => (from(i) ? 225 : 90), i => (o === side ? z.v[from(i)]! : 1 - z.v[from(i)]!)); }
   const top = z.road.at(-1)![0], [w, deep] = z.groove, over = z.road.slice(end, -1).map(([r, x]) => [r, x, 235]); // bead to middle, then the same backwards
-  if (level < 2) for (const g of [...z.grooves].reverse()) over.push([top, g + w, 215], [top - deep, g + w * 0.7, 70], [top - deep, g - w * 0.7, 70], [top, g - w, 215]);
+  if (level < 2) for (const g of [...z.grooves].reverse()) { over.push([top, g + w, 215], [top - deep, g + w * 0.7, 70]); if (g) over.push([top - deep, g - w * 0.7, 70], [top, g - w, 215]); } // the groove down the middle needs only half
   const all = [...over.map(q => [q[0]!, -q[1]!, q[2]!]), ...over.reverse()]; lathe(tread, all.map((q): At => [q[0]!, q[1]!]), steps, side, i => all[i]![2]!); return [wall.part, tread.part];
 }
 /** the ring that says which tyres somebody has picked, on both walls */
-function ring(material: string, [a, b]: [At, At], side: number, level: number): Part {
+export function ring(material: string, [a, b]: [At, At], side: number, level: number): Part {
   const s = new Shape(material), off = [0.0018, 0.005, 0.010][level]!; for (const o of [-1, 1]) { const line: At[] = [[a[0], (a[1] + off) * o], [b[0], (b[1] + off) * o]]; if (o > 0) line.reverse(); lathe(s, line, [72, 36, 18][level]!, side, () => 245); } return s.part;
 }
 /** one link: a bent wire that closes in itself; from further away a long stone. `t` along the chain, `w` across the link */
-function link(s: Shape, c: V3, t: V3, w: V3, [long, wide, wire]: Size['link'], light: number, dirt: number, coarse: boolean) {
+export function link(s: Shape, c: V3, t: V3, w: V3, [long, wide, wire]: Size['link'], light: number, dirt: number, coarse: boolean) {
   const n = cross(t, w), at = (u: number, v: number, h: number): V3 => [0, 1, 2].map(k => c[k]! + t[k]! * u + w[k]! * v + n[k]! * h) as V3, way = (u: number, v: number, h: number): V3 => [0, 1, 2].map(k => t[k]! * u + w[k]! * v + n[k]! * h) as V3;
   if (coarse) { const [a, b, d, e, f, g] = ([[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as V3[]).map(q => s.add(at(q[0] * long * 0.6, q[1] * wide, q[2] * wire * 1.5), way(...q), 0, 0, light, dirt)) as [number, number, number, number, number, number]; for (const x of [a, b]) for (const [p, q] of [[d, f], [f, e], [e, g], [g, d]] as const) s.tri(x, p, q); return; }
   const h = long / 2 + wire - wide, rows = Array.from({ length: 8 }, (_, k) => { const a = (k + 0.5) / 8 * TURN, x = Math.cos(a), y = Math.sin(a), u = x * wide + Math.sign(x) * h, v = y * wide; return [0, 1, 2].map(j => { const b = (j + 0.25) / 3 * TURN, o = Math.cos(b), i = Math.sin(b); return s.add(at(u + x * o * wire, v + y * o * wire, i * wire), way(x * o, y * o, i), 0, 0, light, dirt); }); });

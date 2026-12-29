@@ -6,7 +6,7 @@ import { arm, axes, bars, body, bright, clocks, coil, crosser, cycle, dark, driv
 import type { Press } from './press.ts';
 
 const { sin, cos, PI } = Math, head: V = [0, .972, -.47], tail: V = [0, .912, 1.128];
-const make: Make = { ...crosser, rims: [21 * .0127, 18 * .0127], blocks: [.0135, 42, .0135, .027], legs: [.092, .73, .0195, .0265, bright], drums: [.062, .068], stand: .34, clothes: 'cross', block: [.56, .82], rim: { base: [.7, .7, .69], metallic: .9, roughness: .34 },
+const make: Make = { ...crosser, helmets: ['scramble', 'trail'], rims: [21 * .0127, 18 * .0127], blocks: [.0135, 42, .0135, .027], legs: [.092, .73, .0195, .0265, bright], drums: [.062, .068], stand: .34, clothes: 'cross', block: [.56, .82], rim: { base: [.7, .7, .69], metallic: .9, roughness: .34 },
   own: { wood: { base: [.50, .33, .15], roughness: .72 }, alloy: { base: [.5, .5, .49], roughness: .42, metallic: .85 }, steel: { base: [.46, .44, .41], roughness: .3, metallic: .95 }, scarlet_steel: { base: [.62, .028, .016], roughness: .3, metallic: .1, clearcoat: .7 }, soot: { base: [.028, .028, .03], roughness: .5, metallic: .3 } } };
 /** Plastic, bent along a line: half width, how much the middle stands up, a skin on both sides. */
 function wing(p: Press, name: string, m: string, line: V[], half: number, high: number, uv?: UV) {

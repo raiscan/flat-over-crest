@@ -1,3 +1,4 @@
+import { pedalState } from '../../shared/secondwind.ts';
 import type { HudFrame } from '../types.ts';
 import { type Ctx, padKey } from '../core.ts';
 import { css } from '../css.ts';
@@ -53,7 +54,7 @@ export class Pedals {
     this.keys.style.display = this.ctx.device === 'touch' ? 'none' : '';
   }
   show(f: HudFrame) {
-    const state = f.pose?.shed, half = state?.[2] ?? 0, height = Math.round(Math.cos(half * Math.PI) * 49), full = Math.round((state?.[0] ?? 0) * 100), speed = Math.round(Math.abs(f.speed) * (this.mph ? 2.23694 : 3.6));
+    const state = pedalState(f.pose?.shed, f.climb?.hill.hill), half = state?.[2] ?? 0, height = Math.round(Math.cos(half * Math.PI) * 49), full = Math.round((state?.[0] ?? 0) * 100), speed = Math.round(Math.abs(f.speed) * (this.mph ? 2.23694 : 3.6));
     if (this.last !== height) {
       this.last = height;
       this.left.style.transform = 'translateY(' + (-height / .82) + '%)'; this.right.style.transform = 'translateY(' + (height / .82) + '%)';

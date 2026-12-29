@@ -43,6 +43,8 @@ The scrutineer measures the car in good order at its most powerful setting. The 
 
 ## For the timekeeper
 
+The Lambkin Matador keeps the name `moonster` in the book, the timing tools and the saved drives. The timekeeper leaves its rear steering off and the jet cold. A driver can use either on a timed run.
+
 - `src/shared/privateer/parts.ts` keeps the original step numbers. `specials.ts` describes the alternatives and their fittings. Old saves simply have no extra fittings, knobs or pages. A complete works car with nothing more on it still uses the works figures.
 - `src/sim/workshop.ts` builds the car from new copies. `adjust.ts` makes the changes and prices their wear. `induction.ts` follows pressure in each rotor, load on the belt and heat in the charge. `powertrain.ts` applies the resulting torque. The shop and the road send the same fitted engine to the sound model.
 - Run `bun tools/tuning.ts pip vesper citizen cricket cabbage moonster ladybird biscuit flatpack turnip twostep --all` to time single changes and four complete builds. Use `--plumbing` on a factory turbo for just its pipes, valves and cooling. The bot drives two gravel roads, one tarmac road and one snow road. Each time is compared with a sound car as sold. `split-times.ts` keeps the changes in hundredths of a second per mile. The old steps keep their figures in `gains.ts`. Combinations and similar cars use an estimate, scaled by their time per mile with diminishing returns for power parts. These are unrestricted times. On a build without a usable sample the column stays out.

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { BIKES, Surface, type GroundHit, type SimEvent } from '../../src/contracts.ts';
-import { HILLS, room, rut, shelf } from '../../src/shared/climb.ts';
+import { Surface, type GroundHit, type SimEvent } from '../../src/contracts.ts';
+import { CLIMBERS, HILLS, room, rut, shelf } from '../../src/shared/climb.ts';
 import { LEVELS } from '../../src/shared/help.ts';
 import { HillBike } from '../../src/sim/climb.ts';
 import { createGround, EVERY, generateStage } from '../../src/stage/index.ts';
@@ -76,7 +76,7 @@ test('a clear line with the loan bike on either hill, and a chance of gold with 
     expect(children.filter(r => r.height >= hill.bronze).length).toBeGreaterThanOrEqual(9);
     expect(children.filter(r => r.why === 'top').length).toBeWithin(1, 3);
     const events: SimEvent[] = [], full = gas();
-    for (const id of BIKES) {
+    for (const id of CLIMBERS) {
       const p = new HillBike(stage, ground, id);
       p.setAids(LEVELS.full);
       for (let i = 0; i < 950; i++) { p.step(1 / 60, full, events); events.length = 0; }

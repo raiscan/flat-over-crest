@@ -50,18 +50,24 @@ bool pastWall(vec2 p) { return p.x > 334.0 || (p.x > 300.0 && p.y < 1727.4) || p
 bool cobbles(vec2 p) { return (p.y < 190.0 && p.y > 77.0 && p.x > -109.0) || (p.x < 425.0 && p.y > 2280.0 && p.y < 2350.0); }
 bool packed(vec2 p) { return p.y > 2870.0 && p.y < 3380.0 && (p.x > 852.0 || dot(p-vec2(832.7,3365.9),vec2(-0.69,0.725)) < 0.0); }
 bool shade(vec2 p) { return p.y > 3140.0 && p.y < 3180.0 && abs(dot(p-vec2(962.7,3158.7),vec2(0.978,0.208))) < 22.5; }
+// The road is still as wide under the wheels. At the edge the loose rock and gravel run into one another.
+float looseEdge(vec2 p, float e, float n1, float n2, float n3) {
+  if (abs(e) > 2.4 || !pastWall(p) || packed(p) || cobbles(p)) return e;
+  return e + (n1-0.5)*1.45 + (n2-0.5)*0.93 + (n3-0.5)*0.64;
+}
 float tarn(vec2 p) { vec2 q = (p - vec2(949.0, 3084.0)) / vec2(60.0, 37.0); return dot(q, q); }
 
 void groundWeights(inout float w[LAYERS], inout float puddle, float d, float e, float wetMask, float canopy, float rocky, float growth, vec3 N, vec2 xz, float n1, float n2, float n3) {
-  mountainWeights(w,puddle,d,e,wetMask,canopy,rocky,growth,N,xz,n1,n2,n3);
   vec2 p = xz * vec2(1,-1);
+  e = looseEdge(p,e,n1,n2,n3);
+  mountainWeights(w,puddle,d,e,wetMask,canopy,rocky,growth,N,xz,n1,n2,n3);
   if (!pastWall(p)) return;
   if (tarn(p) < 0.97) {
     for (int i=0; i<LAYERS; i++) w[i] = 0.0;
     w[9] = 1.0; return;
   }
   if (abs(d) < 99.0 && e < 0.75 && !cobbles(p)) {
-    float road = w[0] + w[1], verge = smoothstep(-0.8, 0.0, e + (n1-0.5)*0.7);
+    float road = w[0] + w[1], verge = smoothstep(-1.35, 0.0, e + (n2-0.5)*0.56);
     w[0] = 0.0; w[1] = 0.0;
     if (packed(p)) { if (shade(p)) w[9] = road; else w[8] = road; }
     else { w[2] = road * (1.0-verge*0.65); w[5] += road * verge * 0.65; }
@@ -75,6 +81,7 @@ void groundPaint(inout vec3 c, inout float r, float d, float e, vec3 world, vec3
     c = mix(vec3(0.84,0.86,0.91), mix(vec3(0.095,0.22,0.29), vec3(0.34,0.52,0.57), n3*0.74+0.26*n1)+0.28*cracks,ice);
     r = mix(0.7,0.12,ice); return;
   }
+  e = looseEdge(p,e,n1,n2,n3);
   bool on = abs(d)<99.0 && e<0.17;
   float chaff = n3*0.6+n1*0.4;
   if ((cobbles(p) && on) || (p.x < -4.0 && p.x > -89.0 && p.y > 103.0 && p.y < 167.0)) {
@@ -90,7 +97,12 @@ void groundPaint(inout vec3 c, inout float r, float d, float e, vec3 world, vec3
     float seal = (1.0-smoothstep(0.01,0.026+px,joint)) * min(1.0,0.052/px);
     float edge = (1.0-smoothstep(3.93,4.06,abs(d))) * smoothstep(3.72,3.83,abs(d));
     c = mix(vec3(0.180,0.165,0.145),vec3(0.29,0.28,0.265),chaff) * (1.0-0.34*seal) * (1.0-0.21*exp(-5.0*sq(abs(d)-0.96)));
-    c = mix(c,vec3(0.96,0.65,0.13),edge*0.85); r=0.69; return;
+    // Silt washes down the joints. Tyres have scrubbed patches off the yellow paint.
+    float grit = mix(0.5,vnoise(p*10.3),1.0-smoothstep(0.04,0.19,px));
+    float dirt = smoothstep(3.33,4.63,abs(d)+(n1-0.5)*0.93+(n2-0.5)*0.76+(grit-0.5)*0.46+0.4*seal);
+    c = mix(c,mix(vec3(0.039,0.025,0.016),vec3(0.28,0.21,0.14),grit),dirt);
+    float worn = smoothstep(0.30,0.58,grit*0.53+n2*0.32+n1*0.15);
+    c = mix(c,vec3(0.96,0.65,0.13),edge*(0.16+0.73*worn)); r=0.69; return;
   }
   if (on && pastWall(p)) {
     float track = exp(-3.6*sq(abs(d)-0.94-(n3-0.5)*0.32));

@@ -1,6 +1,6 @@
 /** The freewheel lets the bike run ahead of the pedals. Only the back wheel gets the work of the rider;
  * the wind on the other hand goes on pushing over the top of a jump. */
-import type { SimEvent, Trick, VehicleState } from '../../contracts';
+import type { Controls, SimEvent, Trick, VehicleState } from '../../contracts';
 import { EMPTY } from '../../shared/secondwind';
 import { FRAME } from '../../shared/bikes';
 import { saturate } from '../../shared/mathx';
@@ -28,29 +28,30 @@ function sound(events: SimEvent[], what: Trick, car: VehicleState, size: number)
 }
 
 /** On the tape: air, falls, half turns since the start (even: left up), how long the mouth has been open. */
-export function antics(tuning: Tuning): Antics {
-  const rider = cycle.antics(tuning);
+export function crank(onHill = false) {
   let steps = 0, time = 0, foot = 0, load = 0, held = 0, last = 0, stray = 0, creak = 0;
-  let prop = false, waiting = false, helped = false, pressing = false;
+  let waiting = false, helped = false, pressing = false;
   return {
-    reset(car) {
-      rider.reset(car); car.shed![0] = 0;
+    prop: false, brake: 0, power: 0,
+    get easy() { return helped; },
+    get stray() { return stray; },
+    reset(car: VehicleState) {
+      this.power = this.brake = car.shed![0] = 0; this.prop = false;
       steps = time = foot = load = held = last = stray = creak = 0;
       waiting = helped = pressing = false;
     },
-    bars: rider.bars, after: rider.after,
-    hands(b, hands, events) {
-      const { car, dt } = b, state = car.shed!, help = b.aids?.spin ?? 0;
+    press(car: VehicleState, hands: Controls, dt: number, help: number, waitingAtStart: boolean, events: SimEvent[]) {
+      const state = car.shed!;
       const left = hands.brake, right = hands.throttle, down = (left > .08 ? 1 : 0) | (right > .08 ? 2 : 0);
-      hands.brake = Math.max(hands.handbrake, down === 3 ? Math.min(left, right) : 0);
-      prop = !hands.aero && !hands.brake && !state[3] && !(state[1] % 1);
-      hands.throttle = hands.handbrake = 0;
-      if (b.held || state[1] % 1) {
+      this.brake = Math.max(hands.handbrake, down === 3 ? Math.min(left, right) : 0);
+      this.prop = !hands.aero && !this.brake && !state[3] && !(state[1] % 1);
+      this.power = 0;
+      if (waitingAtStart || state[1] % 1) {
         state[3] = held = stray = last = 0; waiting = false;
       } else {
         const up = steps % 2 ? 2 : 1, next = foot ? 3 - foot : up, fresh = down && down !== 3 && !(last & down);
         last = down; held = down === 2 ? held + dt : 0; creak = Math.max(0, creak - dt);
-        if (hands.brake) { waiting = pressing = false; load = held = 0; }
+        if (this.brake) { waiting = pressing = false; load = held = 0; }
         else if (fresh) {
           // Take one slightly early squeeze. A tap at the bottom of the stroke can't be saved for later.
           if (down === next && (!foot || time >= STROKE - .09 - .03 * help)) waiting = true;
@@ -66,10 +67,11 @@ export function antics(tuning: Tuning): Antics {
           if (force <= .08) pressing = false;
           const work = pressing ? force * Math.min(dt, Math.max(0, PRESS - time)) / PRESS : 0;
           load += work;
-          // A child holding go can save a full cushion. Only somebody pumping it by hand risks bursting it.
-          if (state[0] >= 1 && work && !helped && !state[3] && !hands.aero) stray = steps % 2 ? 1 : -1;
+          // A relief valve on the hill lets the rider keep pedalling with a full bag.
+          // On the road the easy rider knows when to stop pumping.
+          if (!onHill && state[0] >= 1 && work && !helped && !state[3] && !hands.aero) stray = steps % 2 ? 1 : -1;
           if (!helped || state[0] < .89) state[0] = Math.min(1, state[0] + work * FILL * (state[3] ? .1 : 1));
-          hands.throttle = load * (.72 + .28 * saturate((STROKE - time) * 6));
+          this.power = load * (.72 + .28 * saturate((STROKE - time) * 6));
           time += dt;
           if (time >= STROKE - 1e-8) {
             if (!helped && foot === 2) held = 0; // give the left foot time before the easy rider takes over
@@ -77,17 +79,35 @@ export function antics(tuning: Tuning): Antics {
           }
           state[2] = steps + time / STROKE;
         }
-        if ((hands.aero || stray) && state[0] > (state[3] ? .001 : .025) && !hands.brake) {
+        if ((hands.aero || stray) && state[0] > (state[3] ? .001 : .025) && !this.brake) {
           if (!state[3]) sound(events, 'parp', car, state[0]);
           state[3] += dt;
         } else state[3] = stray = 0;
       }
+    },
+    blow(car: VehicleState, dt: number, speed: number) {
+      const state = car.shed!, air = state[0];
+      if (!state[3]) return 0;
+      state[0] = Math.max(0, air - dt / EMPTY);
+      return car.brake ? 0 : saturate((state[3] - .07) * 14) * (3 + air * 14) * saturate((40 - speed) * .2);
+    },
+  };
+}
+
+export function antics(tuning: Tuning): Antics {
+  const rider = cycle.antics(tuning), feet = crank();
+  return {
+    reset(car) { rider.reset(car); feet.reset(car); },
+    bars: rider.bars, after: rider.after,
+    hands(b, hands, events) {
+      feet.press(b.car, hands, b.dt, b.aids?.spin ?? 0, b.held, events);
+      hands.throttle = feet.power; hands.brake = feet.brake; hands.handbrake = 0;
       rider.hands!(b, hands, events);
     },
     push(b, events) {
       rider.push!(b, events);
       const { car, dt, tuning: { chassis: c } } = b, state = car.shed!;
-      if (prop && !state[3] && Math.abs(b.ahead) < .35 && Math.abs(b.aside) < .18) {
+      if (feet.prop && !state[3] && Math.abs(b.ahead) < .35 && Math.abs(b.aside) < .18) {
         // One shoe on the ground until the driven tyre takes the load. On ice even the boot slides.
         // Tyres creep downhill under the brake: the shoe is quick enough for that when the lever is let go.
         const front = car.wheels[0], rear = car.wheels[2], rise = front.py - rear.py;
@@ -95,11 +115,10 @@ export function antics(tuning: Tuning): Antics {
           b.push = Math.max(b.push, -b.ahead * c.mass / dt);
       }
       if (state[3]) {
-        const air = state[0], thrust = car.brake ? 0 : saturate((state[3] - .07) * 14) * (3 + air * 14) * saturate((40 - b.ahead) * .2);
+        const thrust = feet.blow(car, dt, b.ahead);
         b.push += c.mass * thrust;
         if (b.grounded) b.nose += c.pitchInertia * 1.52 * thrust;
-        if (stray) b.turn += c.yawInertia * stray * thrust * .18;
-        state[0] = Math.max(0, air - dt / EMPTY);
+        if (feet.stray) b.turn += c.yawInertia * feet.stray * thrust * .18;
       }
     },
   };

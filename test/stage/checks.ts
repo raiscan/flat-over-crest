@@ -3,7 +3,7 @@ import type { Plan } from '../../src/stage/carve.ts';
 import { seaside } from '../../src/stage/coast.ts';
 import { PLACE } from '../../src/stage/places.ts';
 import { RUN_UP, selfDistance } from '../../src/stage/route.ts';
-import { kindsOf, treesOf } from '../../src/stage/species.ts';
+import { kindsOf, treesOf, woodOf } from '../../src/stage/species.ts';
 import { createGround } from '../../src/stage/index.ts';
 import { TileIndex } from '../../src/stage/tiles.ts';
 import { VOICE_CLIPS } from '../../src/stage/voice.ts';
@@ -63,7 +63,7 @@ export function checkThings(st: StageData): string[] {
   const bad: string[] = [], g = createGround(st), r = st.road, hit: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, wet: 0, s: 0, d: 0 }, woods = treesOf(st.spec.place); let trees = 0, other = 0;
   const beyond = (x: number, z: number) => { let best = 1e9; for (let i = 0; i < r.count; i++) { const dx = x - r.x[i], dz = z - r.z[i], d = dx * dx + dz * dz; if (d < 900) best = Math.min(best, Math.sqrt(d) - (dx * Math.cos(r.psi[i]) - dz * Math.sin(r.psi[i]) < 0 ? r.halfL[i] : r.halfR[i])); } return best; };
   // a plant or stone that is not on its place's list is thrown away while it is still being drawn: src/gfx/world.ts, `expect`
-  const listed = new Set(kindsOf(st.spec.place));
+  const listed = new Set(kindsOf(woodOf(st.spec)));
   for (const s of st.scatter) {
     if (!listed.has(s.kind)) bad.push(`${s.kind} is not among the plants and stones of ${st.spec.place}`);
     if (woods.has(s.kind)) trees += s.count; else other += s.count; if (s.data.length !== s.count * 8 || s.data.some(v => !Number.isFinite(v))) bad.push(`${s.kind} data`);

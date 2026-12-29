@@ -1,5 +1,6 @@
 /** Small things in the shed that make a noise. A handful of rings, puffs of air and moving notes, made only the first time somebody needs one. */
 import { SPIN, SPIT, WHISTLE } from '../shared/bikes.ts';
+import { FOOT, isStep, revolving, soles } from './footsteps.ts';
 export const RATE = 24000;
 const seconds = {
   fire: .94, slap: .42, slosh: .52, blub: .24, mop: .85, twang: .67, lean: .35, tip: .68, wheel: 1.52, right: .51,
@@ -10,7 +11,9 @@ const seconds = {
   sizzle: SPIT + .1,
   spin: SPIN + .5,
   whistle: WHISTLE + .2, match: .7,
-  toss: 1.3, cap: .62, wave: .95, dinner: 1.62, steam: 1.75,
+  burner: 1, jack: .79, rearup: .59, crab: .49, wallop: .57,
+  hare: 1.4, fetch: 1.1, toss: 1.3, cap: .62, wave: .95, dinner: 1.62, steam: 1.75,
+  ...FOOT,
 };
 export type Noise = keyof typeof seconds;
 
@@ -77,16 +80,42 @@ export function parts(duration: number, take: number) {
 
 /** One of four takes. A row of impacts rings across the join, so allow a little extra and fold the tail back in. */
 export function strike(what: Noise, take: number): Float32Array {
-  const loop = what === 'flap' || what === 'tread' || what === 'scrape' || what === 'track' || what === 'crawl' || what === 'chain' || what === 'door';
-  const { out, rand, k, ring, air, tin, bump, spring, drops } = parts(seconds[what] + (loop ? .4 : 0), take);
+  const loop = what === 'flap' || what === 'tread' || what === 'scrape' || what === 'track' || what === 'crawl' || what === 'chain' || what === 'door' || what === 'burner' || revolving(what);
+  const p = parts(seconds[what] + (loop ? .4 : 0), take);
+  const { out, rand, k, ring, air, tin, bump, spring, drops } = p;
   const tau = 2 * Math.PI;
-  switch (what) {
+  if (isStep(what)) soles(what, p, RATE);
+  else switch (what) {
     case 'pump':
       air(.01, 570, 4880, .077, .48, .036); ring(.085, 844 * k, .032, .24, 401 * k, .055);
       tin(.21, 1570 * k, .17);
       break;
     case 'creak':
       for (let n = 0; n < 9; n++) ring(.014 * n, 320 * k + 9 * n, .021, .38, 193 * k, .009);
+      break;
+    case 'burner':
+      // A bed of short overlapping puffs. Most of the energy is below the engine's bark.
+      for (let i = 0; i < 39; i++) {
+        const at = (i + rand()) / 39;
+        air(at, 36, 486, .062, .95 + .43 * rand(), .013);
+        air(at, 510, 3270, .029, .21 * rand(), .009);
+        ring(at, 53 + 36 * rand(), .049, .16, 133, .03);
+      }
+      break;
+    case 'jack':
+      air(0, 220, 3700, .11, .72); tin(.03, 815 * k, .28); tin(.076, 470 * k, .18);
+      ring(.075, 166 * k, .14, .43, 49, .075); bump(.094, .45);
+      break;
+    case 'rearup':
+      for (let i = 0; i < 12; i++) ring(i * (.023 - i * .00071), 64 * k + i * 4, .043, .57, 92 + i * 8);
+      air(.012, 83, 1700, .132, .78, .036);
+      break;
+    case 'crab':
+      for (const t of [0, .19]) { tin(t, 730 * k, .51); ring(t, 392 * k, .061, .26, 146, .048); air(t, 300, 3600, .041, .56); }
+      break;
+    case 'wallop':
+      for (const t of [0, .062]) { ring(t, 38 * k, .091, .8, 112); air(t, 36, 490, .066, .92); }
+      tin(.095, 330 * k, .13); air(.085, 550, 4300, .088, .28);
       break;
     case 'fire':
       // The gas front, the hollow of the barrel and the long rumble. The block then slides and shuts.
@@ -283,6 +312,17 @@ export function strike(what: Noise, take: number): Float32Array {
       // The lid dances on the steam below the whistle of the horn: tin on copper, faster and faster, and a long breath.
       air(.02, 700, 7600, .7, .26, .5); air(.3, 1800, 9400, .6, .16, .4);
       for (let t = .16, gap = .15; t < WHISTLE - .1; t += gap, gap = Math.max(.045, gap * .93)) { tin(t, (690 + 60 * rand()) * k, .05 + .05 * rand()); }
+      break;
+    case 'hare':
+      for (const t of [0, .16]) { ring(t, 1210, .15, .21); ring(t, 2984, .077, .114); }
+      air(.09, 352, 3400, .51, .34, .13); break;
+    case 'fetch':
+      // A short rising whistle, then two barks from the rack.
+      ring(0, 1970 * k, .067, .26, 1180, .063);
+      for (const t of [.32, .61]) {
+        air(t, 510, 1940, .057, .34, .019);
+        for (let i = 1; i <= 7; i++) ring(t, 241 * k * i, .044, .39 / (1 + Math.abs(i - 3)), 513 * k * i, .047);
+      }
       break;
     case 'toss':
       // Leaves through the air, one bunch after the other. The first of them are down before the last sets off.

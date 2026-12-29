@@ -82,7 +82,7 @@ export class Powertrain {
     this.split(car, centre, pedal, brake);
 
     const ratio = (next < 0 ? -1 : 1)*ratios[Math.max(0,next)];
-    const coupled = ratio*rpmPerRad*lerp(front, rear, d.rearShare*(1-car.handbrake));
+    const coupled = ratio*rpmPerRad*lerp(front, rear, d.solidRear ? 1 : d.rearShare*(1-car.handbrake));
     if (car.rpm >= d.limit) car.limiter = true;
     else if (car.rpm < d.resume) car.limiter = false;
     // A gearbox that changes up under load lets this much of the pull through: the foot stays down, and the turbochargers with it.
@@ -133,6 +133,7 @@ export class Powertrain {
 
   torque(i: number, hand: number) {
     if (this.tuning.drive.chain) return i === 3 ? this.driveTorque*(1-hand) : 0;
+    if (this.tuning.drive.solidRear) return i < 2 ? 0 : .5*this.driveTorque*(1-hand);
     // Release the centre lock and send drive forwards during a handbrake turn.
     const rear = this.tuning.drive.rearShare*(1-hand);
     return .5*(i<2 ? 1-rear : rear)*this.driveTorque + this.transfer[i];

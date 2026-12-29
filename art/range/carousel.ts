@@ -6,7 +6,7 @@ import { arm, bars, board, body, bright, coil, crosser, cycle, dark, drive, flow
 import type { Press } from './press.ts';
 
 const { sin, cos, abs, sign, max, min, tan, PI } = Math, head: V = c(0, .562, .748), tail: V = c(0, -.812, .922), RAKE = .445;
-const make: Make = { ...crosser, rims: [.2413, .2413], blocks: [.009, 50, .017, .029], legs: [.098, .56, .0285, .0215, bright], lead: .0244, top: .945, discs: { front: 0, rear: .138 }, stand: .27, clothes: 'cross', mate: 'wax', iron: 'steel', block: [.5, .62], rim: { base: [.46, .46, .455], metallic: .95, roughness: .3 },
+const make: Make = { ...crosser, helmets: ['scramble', 'club'], rims: [.2413, .2413], blocks: [.009, 50, .017, .029], legs: [.098, .56, .0285, .0215, bright], lead: .0244, top: .945, discs: { front: 0, rear: .138 }, stand: .27, clothes: 'cross', mate: 'wax', iron: 'steel', block: [.5, .62], rim: { base: [.46, .46, .455], metallic: .95, roughness: .3 },
   bend: false, grips: false,
   own: { alloy: { base: [.36, .36, .355], roughness: .4, metallic: .9 }, steel: { base: [.27, .255, .23], roughness: .2, metallic: 1 }, grain: { base: [.036, .026, .022], roughness: .7 }, soot: { base: [.024, .024, .026], roughness: .5, metallic: .2 }, honey_steel: { base: [.72, .38, .035], roughness: .3, metallic: .2, clearcoat: .7 } } };
 /** On the tail a gold line sweeps up to the back, with cream below it. */

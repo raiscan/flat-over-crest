@@ -10,6 +10,7 @@ import { loadLayers } from './ground.ts';
 import { IdList } from './ids.ts';
 import { LAMP_VIEW, LampShadow } from './lamps.ts';
 import { AO_BLUR_FRAGMENT, AO_FRAGMENT, LIGHT_FRAGMENT } from './light.ts';
+import { PRACTICE } from './place/practice.ts';
 import { AIRS, GROUNDS, type AirLook } from './places.ts';
 import { lateLook } from './place/index.ts';
 import { ADAPT_FRAGMENT, DOWN_FRAGMENT, GRID_BLUR_FRAGMENT, GRID_FILL_FRAGMENT, finalFragment, METER_FRAGMENT, MOTION_FRAGMENT, NEIGHBOUR_FRAGMENT, TAA_FRAGMENT, TILE_FRAGMENT, DEFOCUS_FRAGMENT, UP_FRAGMENT } from './post.ts';
@@ -117,7 +118,8 @@ export class Renderer {
     this.air = AIRS[stage.spec.look];
     if (stage.spec.hill === 'grass') this.air = { ...this.air, rain: .46, wet: .82, lampPower: 2.4, fog: { ...this.air.fog, banks: .036, density: .00061, haze: .0003 } };
     else if (stage.spec.hill) this.air = { ...this.air, sunSide: stage.spec.hill === 'sand' ? -1.88 : 1.94 };
-    const look = this.soil = stage.spec.hill ? BANKS[stage.spec.hill] : GROUNDS[stage.spec.place]; this.wind[0] = 0.8; this.wind[1] = 0.6;
+    if (stage.spec.practice) this.air = { ...this.air, sunSide: -1.25, sunElevation: .32, wet: 0, fog: { ...this.air.fog, banks: 0 } };
+    const look = this.soil = stage.spec.practice ? PRACTICE : stage.spec.hill ? BANKS[stage.spec.hill] : GROUNDS[stage.spec.place]; this.wind[0] = 0.8; this.wind[1] = 0.6;
     // the soil of a place weighs 90 MB: two stages of one place share it, and it goes when another place comes
     const old = this.layers, drop = (l: { color: Tex; normal: Tex }) => { this.g.freeTexture(l.color); this.g.freeTexture(l.normal); }, fresh = old && this.layersOf === look ? null : loadLayers(this.g, look, layerSize, d => step(d * 0.6));
     const [layers] = await Promise.all([fresh ?? old!, this.sky.load(this.air, roadAhead(stage)), this.g.linked(this.foresee(stage.spec.place, stage.spec.hill))]).catch(problem => { fresh?.then(drop, () => {}); throw problem; }); this.layers = layers; this.layersOf = look;
@@ -130,6 +132,8 @@ export class Renderer {
       draw: (pass, i, ids) => { const s = slots[slot(pass === 'g' ? 'main' : pass, i)]; t.draw(pass, ids, s.base, s.count, p => { this.underfoot?.(p); if (pass === 'probe') bindShadow(this.g, p, this.shadows.target.depth); else if (pass === 'g') { if (this.marks) this.marks.bind(p); else p.t('uTrackMap', this.black); } }); },
     });
     this.flora?.dispose(); this.flora = new Flora(this.g, look.defines, () => this.shadows.target.depth); this.flora.walls = look.walls ?? null; await this.flora.load(stage.scatter, this.library, layerSize, d => step(0.6 + d * 0.4), lateLook(stage.spec.place)?.sight);
+    // All three woods are in view from the pits. Let the distant trees turn into pictures sooner here.
+    if (stage.spec.practice) this.flora.kinds = this.flora.kinds.map(k => ({ ...k, ends: k.ends.map(d => d * .58) }));
     if (stage.spec.hill === 'rock') {
       // The whole wall is in view at once. Keep its outline, but reserve the fine stone for the few metres by the wheels.
       this.flora.kinds = this.flora.kinds.map(k => {

@@ -9,10 +9,10 @@ import { GROUPS } from '../../src/shared/privateer/parts.ts';
 import { listPrice, printPaper, forecourt, quote, caller, dealer } from '../../src/shared/privateer/paper.ts';
 
 const KEY = 'foc.v1.privateer';
-function saved(data: object) {
+function saved(data: object, hasMatador?: () => boolean) {
   const text = JSON.stringify({ on: true, begun: true, seed: 7, week: 3, money: 20000, ...data });
   const all = new Map([[KEY, text]]);
-  const open = () => new Privateer(() => ({ getItem: k => all.get(k) ?? null, setItem: (k, v) => { all.set(k, v); } }));
+  const open = () => new Privateer(() => ({ getItem: k => all.get(k) ?? null, setItem: (k, v) => { all.set(k, v); } }), undefined, undefined, hasMatador);
   return { open, book: open() };
 }
 
@@ -115,7 +115,7 @@ test('a part never pays for a dealer car in the same week, including a discounte
     let week = 1; while (week < 60 && !quote(id, used, 7, week)) week++;
     const ticket = quote(id, used, 7, week)!;
     for (const group of [...GROUPS, 'rack'] as const) {
-      const { book: p } = saved({ week, money: 1e6 });
+      const { book: p } = saved({ week, money: 1e6 }, () => true); // this reader has won every car
       const m = p.take(ticket)!;
       if (group === 'rack') expect(p.change(m, 'rack')).toBe(true);
       else { p.shelf = [group]; expect(p.fit(m, group)).toBe(true); }

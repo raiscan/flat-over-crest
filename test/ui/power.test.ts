@@ -5,6 +5,8 @@ import { Hud } from '../../src/ui/hud.ts';
 import type { Ctx } from '../../src/ui/core.ts';
 import { vehicleState } from '../../src/game/pose.ts';
 import { STAGES } from '../../src/stage/stages.ts';
+import { createOwned } from '../../src/sim/workshop.ts';
+import { newFit } from '../../src/shared/privateer/motor.ts';
 import { fixture } from '../sim/fixture.ts';
 import { makePreview } from '../../src/game/rules.ts';
 import type { HudFrame } from '../../src/ui/types.ts';
@@ -47,7 +49,8 @@ test('the power meter crosses zero when the car gives some back, even with the p
 test('every car has an age, a working gear display and room on the dial beyond its limiter', () => {
   const { hud, see } = panel();
   for (const id of ALL_CARS) {
-    expect(yearOf(id)).toBeWithin(1900, 2100);
+    if (id === 'soletrader') expect(yearOf(id)).toBeLessThan(0);
+    else expect(yearOf(id)).toBeWithin(1900, 2100);
     hud.setCar(id);
     if (id === 'secondwind') { see({}); expect((hud.el as unknown as El).querySelector('.foc-pedals')).toBeTruthy(); continue; } // two pedals where others have a dial
     for (const real of [false, true]) {
@@ -57,7 +60,7 @@ test('every car has an age, a working gear display and room on the dial beyond i
       expect(fraction({ low: 0, high, red: limit - 600, step: 1000 }, limit)).toBeLessThan(1);
       const dial = see({ rpm: limit, rpmMax: high, rpmRedline: limit - 600, gear: 2, power: CAR_SPEC[id].electric ? 1 : undefined });
       expect(dial.classList.contains(asBuilt(id))).toBe(true);
-      expect(dial.querySelector('.gear')!.textContent).toBe(CAR_SPEC[id].electric ? 'D' : '2');
+      expect(dial.querySelector('.gear')!.textContent).toBe(id === 'soletrader' ? '' : CAR_SPEC[id].electric ? 'D' : '2');
     }
   }
   expect(asBuilt('biscuit')).toBe('chrome');
@@ -107,6 +110,15 @@ test('the trip keeps turning on the way back and the distance returns to the pre
   expect(el.querySelector('.next')!.textContent).toBe('Finish · 110 yd');
 });
 
+test('the tyre lamp waits for the next start even if the tread goes on this road', () => {
+  const { hud, see } = panel(), { stage, ground } = fixture();
+  const start = (tyres: number) => createOwned(stage, ground, { id: 'pip', ills: { tyres }, parts: {}, fit: newFit(), side: 1 }).strain;
+  const lamp = () => (hud.el as unknown as El).querySelectorAll('.tells span').find(e => (e as unknown as HTMLElement).title === 'Worn tyres')!;
+  const strain = start(.24); see({ strain }); expect(lamp().hidden).toBe(true);
+  strain.ills.tyres = .26; see({ strain }); expect(lamp().hidden).toBe(true);
+  see({ strain: start(.26) }); expect(lamp().hidden).toBe(false);
+});
+
 test('a brief intervention lights a lamp, an enabled aid on its own does not', () => {
   const { hud, see } = panel(), el = hud.el as unknown as El, pose = vehicleState();
   const names = () => el.querySelectorAll('.tells span').filter(e => !e.hidden).map(e => (e as unknown as HTMLElement).title);
@@ -142,4 +154,19 @@ test('all four rivals remain visible on a circuit even if they are level', () =>
   expect(el.querySelector('.next')!.textContent).toStartWith('Line');
   hud.begin(info);
   expect(dots.every(dot => dot.hidden)).toBe(true);
+});
+
+test('the Plinth shows its feet and the breath left in the runners', () => {
+  const { hud, see } = panel(), pose = vehicleState();
+  hud.setCar('soletrader'); pose.shed = [1, .25, 1, 0];
+  const dial = see({ pose }), bars = dial.querySelectorAll('.breath');
+  const lit = () => bars.filter(b => b.getAttribute('opacity') === '1').length;
+  expect(dial.classList.contains('feet')).toBe(true);
+  expect(dial.textContent).not.toMatch(/RPM|1000|kW/);
+  expect(lit()).toBe(10); expect(dial.querySelector('.speed')!.textContent).toBe('45');
+  pose.shed[2] = .25;
+  expect(see({ pose, gear: -1 }).querySelector('.gear')!.textContent).toBe('R');
+  expect(lit()).toBe(3);
+  pose.shed[2] = 0; see({ pose }); expect(lit()).toBe(0);
+  hud.setCar('vesper'); expect(see({}).classList.contains('feet')).toBe(false);
 });

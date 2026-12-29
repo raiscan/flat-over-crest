@@ -22,7 +22,7 @@ import { oneSet, suits } from '../src/shared/fit.ts';
 import { LEVELS } from '../src/shared/help.ts';
 import { createVehicle } from '../src/sim/index.ts';
 import { TEAM, tuningFor } from '../src/sim/tuning.ts';
-import { createGround, EVERY, generateStage, STAGES } from '../src/stage/index.ts';
+import { createGround, generateStage, stageById, STAGES } from '../src/stage/index.ts';
 const args = process.argv.slice(2), opt = (n: string, d: string) => { const i = args.indexOf('--' + n); return i < 0 ? d : args[i + 1]; }, car = opt('car', 'vesper') as CarId, engine = Number(opt('engine', '0')) as Fit['engine'], tyres = opt('fit', 'team'), levels = opt('levels', 'strong').split(','), one = opt('one', ''), held = args.includes('--held'), tries = held ? 3 : Number(opt('tries', '1'));
 /** a level of the driving help, with single kinds of it at another strength */
 const aidsOf = (text: string) => { const [level, ...but] = text.split('+'); return { ...LEVELS[level as keyof typeof LEVELS], ...Object.fromEntries(but.map(b => [b.slice(0, -1), Number(b.at(-1))])) } as Aids; };
@@ -43,7 +43,7 @@ if (!one) {
     for (const k of sums.keys()) { const runs: Run[] = r.roads.map(q => ({ time: took.get(`${short(q)} ${k}`)!, car })), tries = [0, 1, 2, 3].reduce<{ n: number; out: string[] }>(a => { const rows = standings(r.level, a.n, runs), i = rows.findIndex(q => q.who < 0); a.out.push(`${i + 1}. (${(rows[i]!.time - rows[0]!.time).toFixed(0)} s)`); a.n = letUp(r.level, a.n, runs); return a; }, { n: 0, out: [] }).out; console.log(`${k.split(' ')[0]!.padEnd(16)} ${k.split(' ')[1]!.padEnd(9)} ${tries.join('  ')}`); }
   }
 } else {
-  const spec = [...EVERY, ...ROADS].find(s => short(s) === one)!, stage = await generateStage(spec), ground = createGround(stage), road = stage.road, DT = 1 / 120;
+  const spec = stageById(one) ?? ROADS.find(s => short(s) === one)!, stage = await generateStage(spec), ground = createGround(stage), road = stage.road, DT = 1 / 120;
   const cars = opt('cars', car).split(',') as CarId[];
   const slow = (grade: number) => [9, 11, 14, 17.5, 22, 28, 60][grade] ?? 60; // m/s that a sign asks for
   for (const car of cars) for (const level of levels) for (const [driver, foresight, reads, late, least] of [['child', 0, -1, 0.35, 0.10], ['learner', 0.4, 3, 0.3, 0.08], ['grown-up', 1, 4, 0.25, 0.06], ['gamer', 1, 4, 0.18, 0.05]] as const) {

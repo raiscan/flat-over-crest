@@ -49,7 +49,9 @@ export function createBot(stage: StageData, skill: number, id: CarId = 'vesper',
         if (sway > 1e-6) for (let n = 0; n < 6; n++) limit = Math.min(limit,Math.sqrt(Math.sqrt(.75*lean.rate(limit,surfaces[ground][0])/sway*limit)));
       }
       const straightJump = k < cfg.jumpBend && crest > cfg.jumpCrest;
-      const cap = straightJump ? Math.max(limit, cfg.jumpSpeed+cfg.jumpSprint*skill) : limit;
+      let cap = straightJump ? Math.max(limit, cfg.jumpSpeed+cfg.jumpSprint*skill) : limit;
+      // Coming down from the lighthouse, the road drops away under the landing. At full tilt the second bounce is over the cliff.
+      if (straightJump && stage.spec.back && stage.spec.place === 'coast' && road.grade[Math.min(i+30,road.count-1)] < -.12) cap = Math.min(cap,25);
       const next = plan[i+1] ?? Infinity;
       const decel = Math.max(1, grip*cfg.braking*pace*heavy(ground,Math.min(next,cap)**2,fan) + chassis.gravity*road.grade[i]);
       plan[i] = Math.max(cfg.minSpeed, Math.min(cap, Math.sqrt(next**2 + 2*decel)));

@@ -6,7 +6,7 @@ import { arm, bars, blue, body, board, bright, coil, crosser, cycle, dark, fork,
 
 const { sin, cos, PI } = Math, head: V = [0, .93, -.958], tail: V = [0, .578, .907];
 const make: Make = { ...crosser, rims: [.298, .298], drums: [.043, .044], blocks: [0, 0, 0, 0], legs: [.056, .63, .011, .013, bright], top: .78, stand: .33,
-  clothes: 'tweed', mate: 'wax', flatBoots: true, bend: [[0, 1.145, -.31], [.165, 1.15, -.315], [.211, 1.172, -.24]], block: [.25, .47],
+  clothes: 'tweed', mate: 'wax', helmets: ['colander', 'bowl'], band: 'accent', flatBoots: true, bend: [[0, 1.145, -.31], [.165, 1.15, -.315], [.211, 1.172, -.24]], block: [.25, .47],
   rim: { base: [.45, .44, .43], metallic: .84, roughness: .36 },
   own: { cane: { base: [.47, .23, .073], roughness: .77 }, willow: { base: [.23, .091, .023] }, gum: { base: [.88, .091, .218], roughness: .47, clearcoat: .14 },
     welt: { base: [.58, .033, .089], roughness: .55 }, peg: { base: [.99, .57, .043] }, drop: { base: [.37, .81, .98], roughness: .15, clearcoat: 1 } } };

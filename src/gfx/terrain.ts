@@ -1,5 +1,5 @@
 import { TRACK_GLSL } from './fx/tracks.ts';
-import { TILE_N, type RoadData, type StageData, type TerrainData } from '../contracts.ts';
+import { Surface, TILE_N, type RoadData, type StageData, type TerrainData } from '../contracts.ts';
 import { clamp } from '../shared/mathx.ts';
 import { boxVisible } from './frame.ts';
 import type { Device, Mesh, Program, Tex } from './gl.ts';
@@ -50,7 +50,7 @@ export class Terrain {
     this.shape = g.texture({ kind: 'array', width: TILE_N * 2, height: TILE_N * 2, depth: sheets, format: 'rgba16f', name: 'tile shape' });
     this.mask = g.texture({ kind: 'array', width: TILE_N * 2, height: TILE_N * 2, depth: sheets, format: 'rgba8', name: 'tile mask' });
     this.info = g.texture({ width: MOST, height: 2, format: 'rgba32f', filter: 'nearest', name: 'tile info' });
-    this.load(t, stage.road);
+    this.load(t, stage.road, stage.spec.practice);
     this.block = this.makeBlock();
     this.programs = compileSurface(g, terrainSurface(look));
   }
@@ -58,7 +58,7 @@ export class Terrain {
 
   private key(ix: number, iz: number) { return (ix + 32768) * 65536 + (iz + 32768); }
 
-  private load(t: TerrainData, road: RoadData) {
+  private load(t: TerrainData, road: RoadData, practice = false) {
     let tile = 0;
     const g = this.g, info = new Float32Array(MOST * 2 * 4), h2 = new Float32Array(N2 * 2), shape = new Float16Array(N2 * 4), bytes = new Uint16Array(shape.buffer);
     const first: number[] = [];
@@ -76,6 +76,7 @@ export class Terrain {
           shape[o * 4] = (H[at + l] - H[at + r]) * w; shape[o * 4 + 1] = (H[at + u] - H[at + d]) * v;
           const dd = L.d[at + o]; shape[o * 4 + 2] = dd;
           const q = clamp(L.s[at + o] - road.s0, 0, road.count - 1.001), q0 = Math.floor(q), side = dd > 0 ? road.halfR : road.halfL; shape[o * 4 + 3] = Math.abs(dd) - (side[q0] + (side[q0 + 1] - side[q0]) * (q - q0)); // between two metres, or a painted edge turns into stairs
+          if (practice && road.surface[q0] === Surface.Snow) shape[o * 4 + 3] = 4; // leave the snow bare, without a layer of tar over it
         }
         const to = { x: (tile & 1) * TILE_N, y: ((tile >> 1) & 1) * TILE_N, z: tile >> 2, width: TILE_N, height: TILE_N }; g.upload(this.heights, h2, to); g.upload(this.shape, bytes, to); g.upload(this.mask, L.mask.subarray(at * 4, (at + N2) * 4), to);
         const p = parents?.get(this.key(Math.floor(ix / 4), Math.floor(iz / 4))) ?? -1, px = ((ix % 4) + 4) % 4, pz = ((iz % 4) + 4) % 4;

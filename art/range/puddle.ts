@@ -5,7 +5,7 @@ import { arm, axes, bars, blue, board, body, bright, clocks, crosser, cycle, dar
 
 const head: V = [0, 1.091, -.715], tail: V = [0, .915, 1.009];
 const { sin, cos, PI } = Math;
-await cycle('puddle', crosser, head, tail, p => {
+await cycle('puddle', { ...crosser, helmets: ['cross', 'trail'] }, head, tail, p => {
   const fine = !p.lod, far = p.lod === 2, n = p.count(24, 14, 8);
   // A saddle tank, low on both sides, rising behind the steering head. A narrow waist for the rider's knees.
   const stripe: UV = ([x, y, z]) => [.25 - Math.sign(x) * (z + .25) * .77, .03 + (1.062 - y) * .91];

@@ -9,6 +9,8 @@ import { mileage, GROUNDS, mile, called, cost, ill, nameOf, troubles, type Motor
 import { COLOURS, colourOf, shownIn } from '../../shared/privateer/paint.ts';
 import { COVER, EXCESS, dealer, forecourt, listPrice, quote, rebuilt, type Offer } from '../../shared/privateer/paper.ts';
 import { groupOf } from '../../shared/privateer/parts.ts';
+import { DIALS, adjustable, dial, type Dial } from '../../shared/privateer/specials.ts';
+import { STRENGTH, SYSTEM, SYSTEMS, range, setting } from '../../shared/privateer/tech.ts';
 import type { PromptDef } from '../core.ts';
 import { Crossbar, type Shelf } from '../crossbar.ts';
 import { css } from '../css.ts';
@@ -26,7 +28,7 @@ const speak = (m: Maker, n: number) => h('div', 'dl-said', `“${m.says[n]}”`,
 const key = () => s('svg', { viewBox: '0 0 120 72', 'aria-hidden': 'true', class: 'dl-key' },
   s('path', { fill: 'currentColor', 'fill-rule': 'evenodd', d: 'M33 9a27 27 0 1 0 25 37h14v10h10V46h6v6h9V42h10l10-9-8-7H58A27 27 0 0 0 33 9ZM15 36a8 8 0 1 1 16 0a8 8 0 1 1-16 0M61 31H106V35H61Z' }));
 
-type Sheet = 'ticket' | 'book' | 'paint' | 'compare' | 'trial' | 'swap' | 'bill' | 'keys';
+type Sheet = 'ticket' | 'book' | 'paint' | 'compare' | 'trial' | 'loan' | 'swap' | 'bill' | 'keys';
 
 export class DealerPage implements Page {
   readonly el: HTMLElement;
@@ -41,7 +43,7 @@ export class DealerPage implements Page {
     this.bar = new Crossbar(sh.ctx, { focus: (s, tile) => {
       if (tile && (!this.opening || this.opening === s.id)) this.see(this.stock.get(tile.id as PrivateCar)!);
     }, ok: () => this.accept() });
-    this.menu = new Rows(sh.ctx, { focus: l => this.open(l.id as Sheet), ok: () => this.accept() }); this.menu.el.classList.add('dl-menu');
+    this.menu = new Rows(sh.ctx, { focus: l => this.open(l.id.startsWith('loan-') ? 'loan' : l.id as Sheet), ok: () => this.accept() }); this.menu.el.classList.add('dl-menu');
     this.el = h('div', 'pv-page pv-dealerpage', this.bar.el, this.menu.el, this.glass, this.card);
     this.body.addEventListener('scroll', () => this.edge());
     if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => this.edge()).observe(this.body);
@@ -67,7 +69,7 @@ export class DealerPage implements Page {
   private shelves(): Shelf[] {
     const { book } = this.sh; this.stock.clear();
     return MAKERS.map(m => {
-      const ids = this.used ? forecourt(m, book.seed, book.week) : carsOf(m);
+      const ids = (this.used ? forecourt(m, book.seed, book.week) : carsOf(m)).filter(id => book.offered(id));
       return { id: m.name, name: m.name, from: book.motor?.id, mark: crest(m), tiles: ids.map(id => {
         const o = this.ticket(id); this.stock.set(id, o);
         return { id, name: CAR_SPEC[id].name, note: this.used ? `${o.motor.year} · ${mileage(o.motor, this.sh.ctx.settings().units)}` : kind(o),
@@ -116,15 +118,41 @@ export class DealerPage implements Page {
       if (!book.noPicture) rows.push({ id: 'trial', k: 'Test drive' });
       if (book.motor) rows.push({ id: 'swap', k: 'Part exchange', v: old ? CAR_SPEC[old.id].name : 'None', turn: d => this.trade(d) });
       rows.push({ id: 'bill', k: 'Buy', v: this.due < 0 ? `+${pounds(-this.due)}` : pounds(this.due) });
+      if (!book.noPicture) {
+        const settings = this.settings();
+        if (settings.length) rows.push({ head: 'For the test drive' }, ...settings);
+      }
     }
     return rows;
+  }
+  /** The dealer will let us turn the knobs, but not change the springs. */
+  private settings(): Line[] {
+    const m = this.m, out: Line[] = [], row = (id: string, k: string, v: string, what: string, change: (d: number) => void) => {
+      out.push({ id:'loan-'+id, k, v, turn: d => { change(d); this.menu.set(this.lines()); },
+        card: () => ({ body: [h('h4','',k+' · '+v), h('p','',what)] }) });
+    };
+    for (const key of Object.keys(DIALS) as Dial[]) if (adjustable(m,key)) {
+      const n = dial(m,key), words = DIALS[key];
+      row(key,words[0],words[n+2],words[4],d => {
+        const value = (n+d+4)%3-1;
+        if (value) (m.knobs ??= {})[key] = value as -1 | 1; else if (m.knobs) delete m.knobs[key];
+      });
+    }
+    for (const key of SYSTEMS) {
+      const steps = range(m,key), n = setting(m,key);
+      if (steps.length > 1) row(key,SYSTEM[key].name,steps.length === 2 ? n ? 'On' : 'Off' : STRENGTH[Math.min(3,n)]!,SYSTEM[key].line,
+        d => { m.set[key] = steps[(steps.indexOf(n)+d+steps.length)%steps.length]!; });
+    }
+    return out;
   }
   private render(): void {
     const { sheet, offer: o, m } = this, browsing = sheet === 'ticket', keys = sheet === 'keys';
     this.el.dataset.sheet = sheet; clear(this.card); clear(this.body);
     const sign = h('div', 'dl-head', h('span', '', `${this.maker.name}   /   ${this.maker.since}`), h('b', '', keys ? 'Yours' : kind(o)));
     this.card.append(sign, h('div', 'dl-model', h('b', '', CAR_SPEC[m.id].name), h('strong', '', this.gone && !keys ? 'Sold' : pounds(o.price))), this.body);
-    if (keys) this.handover(); else if (browsing) this.front(); else if (sheet === 'book') this.book(); else if (sheet === 'compare') this.compare(); else if (sheet === 'paint') this.paint(); else if (sheet === 'trial') this.trial(); else this.bill();
+    if (keys) this.handover(); else if (browsing) this.front(); else if (sheet === 'book') this.book(); else if (sheet === 'compare') this.compare(); else if (sheet === 'paint') this.paint(); else if (sheet === 'trial') this.trial(); else if (sheet === 'loan') {
+      add(this.body,this.menu.line!.card!().body); this.action('To the test drive', () => this.accept());
+    } else this.bill();
     if (sheet === 'book' || sheet === 'compare') this.card.appendChild(this.more);
     this.body.scrollTop = 0; this.edge(); this.sh.changed();
   }
@@ -221,7 +249,7 @@ export class DealerPage implements Page {
   private trial(): void {
     const { book } = this.sh, short = book.money < EXCESS;
     add(this.body, [h('h4', '', `${LANE.name} · ${LANE.length} metres`),
-      h('p', '', 'A few bends in the evening light. No fee, no time to beat and no week lost.'),
+      h('p', '', 'Road tyres, standard springs and gears. No fee, no time to beat and no week lost.'),
       h('p', '', `You pay for damage you do, even if you turn back. The most you can pay is ${pounds(EXCESS)}. Wear is on us.`),
       short ? h('p', '', `Keep ${pounds(EXCESS)} in the tin for the insurance.`) : null]);
     this.action(short ? `${pounds(EXCESS - book.money)} short` : this.sure ? 'Drive now?' : 'Ask for the keys', () => this.accept(), short);
@@ -250,6 +278,7 @@ export class DealerPage implements Page {
       if (this.gone) { this.switch(false); return; }
       sh.ctx.host.sound('select'); this.sheet = 'book'; this.menu.set(this.lines()); this.menu.at('book');
     } else if (sheet === 'keys') { sh.ctx.host.sound('select'); sh.go('garage', 'car' + sh.book.chosen); }
+    else if (sheet === 'loan') { sh.ctx.host.sound('select'); this.menu.at('trial'); }
     else if (sheet === 'trial') {
       if (sh.book.money < EXCESS) { sh.ctx.host.sound('back'); return; }
       if (!this.sure) { this.sure = true; sh.ctx.host.sound('move'); this.render(); return; }
@@ -280,7 +309,7 @@ export class DealerPage implements Page {
     if (s === 'ticket') { const counter = this.bar.rows.line?.id === 'counter'; return foot({ up: 'Move', left: counter ? 'Change' : 'Model', ok: !counter && (this.gone ? 'New ones' : 'Look closer') }); }
     if (s === 'keys') return foot({ ok: 'Garage', back: 'Makers' });
     if (sure) return foot({ ok: s === 'trial' ? 'Drive' : 'Do it', back: 'List' });
-    return foot({ up: 'Move', left: (s === 'paint' || s === 'swap') && 'Change', ok: s === 'trial' ? this.sh.book.money >= EXCESS && 'Ask' : s === 'bill' ? !this.barred && 'Buy' : s === 'paint' || s === 'swap' ? false : long(this.body) && 'Read on', back: 'Makers' });
+    return foot({ up: 'Move', left: (s === 'paint' || s === 'swap' || s === 'loan') && 'Change', ok: s === 'loan' ? 'Test drive' : s === 'trial' ? this.sh.book.money >= EXCESS && 'Ask' : s === 'bill' ? !this.barred && 'Buy' : s === 'paint' || s === 'swap' ? false : long(this.body) && 'Read on', back: 'Makers' });
   }
 }
 

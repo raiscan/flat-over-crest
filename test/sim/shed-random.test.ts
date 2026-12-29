@@ -15,7 +15,7 @@ for (const id of SHED) test(`${id}: 4,000 seconds of a child hitting everything 
     if (rng.chance(.16)) u = { ...gas(rng.next(), rng.range(-1, 1), rng.chance(.22) ? rng.next() : 0, rng.chance(.09) ? 1 : 0), aero: rng.chance(.4) };
     events.length = 0; v.step(.1, u, events);
     const y = f.ground.height(c.pos[0], c.pos[2]), norm = Math.hypot(...c.quat);
-    if (!(Math.abs(norm - 1) < 1e-6 && (c.rpm > 0 || CAR_SPEC[id].electric && c.rpm === 0) && c.rpm <= CAR_SPEC[id].limit && c.shed!.every(Number.isFinite))) throw Error('Invalid motion at frame ' + i + ' ' + JSON.stringify(c));
+    if (!(Math.abs(norm - 1) < 1e-6 && (id === 'soletrader' ? c.rpm === 0 : c.rpm > 0 || CAR_SPEC[id].electric && c.rpm === 0) && c.rpm <= CAR_SPEC[id].limit && c.shed!.every(Number.isFinite))) throw Error('Invalid motion at frame ' + i + ' ' + JSON.stringify(c));
     high = Math.max(high, c.pos[1] - y); deep = Math.min(deep, c.pos[1] - y); turn = Math.max(turn, Math.hypot(...c.angVel)); fast = Math.max(fast, Math.hypot(...c.vel));
     for (const w of c.wheels) if (!(w.load >= 0 && w.travel > -droop - 1e-9 && w.travel < bump + 1e-9 && Number.isFinite(w.spin + w.slipLong + w.slipLat))) throw Error('Invalid wheel at frame ' + i);
   }

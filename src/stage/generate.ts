@@ -1,6 +1,7 @@
 import type { StageData, StageSpec } from '../contracts.ts';
 import { spawnWorker } from '../shared/files.ts';
 import { hillById } from '../shared/climb.ts';
+import { makeTrack } from './practice.ts';
 import { makeHill } from './climb.ts';
 import { Built } from './built.ts';
 import { Carver, type Plan, type RawTile } from './carve.ts';
@@ -13,6 +14,8 @@ import { RUNS, choosePlan, drawnRoad, isDrawn, tryRoute, type Candidate } from '
 import { dress } from './props.ts';
 import { Collector, scatter } from './scatter.ts';
 import { assemble, listTiles, type TileId } from './tiles.ts';
+import { lampsHome } from './place/storm.ts';
+import { turned } from './turn.ts';
 import { pave, tread } from './yard.ts';
 
 export type Progress = (done: number, label: string) => void;
@@ -20,6 +23,7 @@ export const LABELS = { land: 'Raising the hills', route: 'Finding a good road',
 
 /** messages to and from src/stage/worker.ts */
 export type Job =
+  | { id: number; type: 'practice' }
   | { id: number; type: 'land'; spec: StageSpec; /** and send it here */ copy: boolean }
   | { id: number; type: 'route'; spec: StageSpec; run: number }
   /** the road somebody has drawn, with everything that belongs to it */ | { id: number; type: 'lay'; spec: StageSpec }
@@ -44,8 +48,13 @@ const breathe = () => new Promise<void>(r => setTimeout(r, 0));
 /** Same seed, same stage: with workers or without them. `stop`: nobody wants it any more. `wanted`: it is only foreseen; what would hold up the page waits until somebody has really asked for it */
 export async function generateStage(spec: StageSpec, onProgress: Progress = () => {}, stop?: AbortSignal, wanted?: Promise<void>): Promise<StageData> {
   if (spec.hill) return makeHill(hillById(spec.id)!);
-  const cores = typeof navigator !== 'undefined' && navigator.hardwareConcurrency ? navigator.hardwareConcurrency : 4, crew = helpers(Math.max(2, Math.min(8, cores - 1))); // more of them only get in each other's way
+  const cores = typeof navigator !== 'undefined' && navigator.hardwareConcurrency ? navigator.hardwareConcurrency : 4, crew = helpers(spec.practice ? 1 : Math.max(2, Math.min(8, cores - 1))); // more of them only get in each other's way
   stop?.addEventListener('abort', () => { for (const h of crew) h.stop(); }); const say: Progress = (done, label) => { if (stop?.aborted) throw new Error('stopped'); onProgress(done, label); };
+  if (spec.practice) {
+    try { await wanted; say(.12, 'Clearing the snow'); return crew.length ? await crew[0].send({ type: 'practice' }) : makeTrack(); }
+    catch (error) { if (stop?.aborted || !crew.length) throw error; return makeTrack(); }
+    finally { crew[0]?.stop(); }
+  }
   try { if (crew.length >= 2) return await withCrew(spec, crew, say, wanted); await wanted; return await alone(spec, say); }
   catch (problem) { await wanted; if (!crew.length || stop?.aborted) throw problem; console.warn('stage workers failed, carrying on without them', problem); return await alone(spec, say); }
   finally { for (const h of crew) h.stop(); }
@@ -99,9 +108,15 @@ export async function finish(spec: StageSpec, plan: Plan, raw: RawTile[], say: P
   const carver = new Carver(plan), ground = createGround(stage), out = new Collector(), set = dress(carver, ground, out), sown = out.mark(); if (set.yards.round.length || set.yards.along.length) pave(terrain, stage.road, set.yards, carver.n1, carver.n2);
   const own = (LATER[spec.place as keyof typeof LATER] as Later | undefined)?.drawn; if (own?.town) tread(terrain, out.segments, own.town, own.water ?? (() => 0));
   say(0.9, LABELS.trees); await breathe(); await scatter(carver, ground, set.zones, out, breathe); await breathe(); out.thin(set.late, sown); if (!isDrawn(spec)) out.prune(new Built(out.segments));
+  if (spec.back && spec.place === 'storm') lampsHome(set.kit);
   stage.scatter = out.groups(); stage.props = set.props; stage.cameras = set.cameras; stage.splits = set.splits; stage.colliders = { circles: new Float32Array(out.circles), segments: new Float32Array(out.segments) };
   if (set.shut) stage.shut = set.shut;
-  stage.notes = writeNotes(carver, stage.colliders, set.bridges); say(1, 'Ready');
-  const lanes = plan.branches.filter(b => b.to !== undefined); if (!lanes.length) return stage; const { circuit, open } = LATER[spec.place as keyof typeof LATER] as Later;
-  return circuit ? overLaps(stage, lanes[0], circuit.plan) : { ...stage, joker: lanes.reduce((road, lane) => longer(road, lane, open!.plan.earth), stage.road) };
+  if (!spec.back) stage.notes = writeNotes(carver, stage.colliders, set.bridges);
+  const lanes = plan.branches.filter(b => b.to !== undefined); let made = stage;
+  if (lanes.length) {
+    const { circuit, open } = LATER[spec.place as keyof typeof LATER] as Later;
+    made = circuit ? overLaps(stage, lanes[0], circuit.plan) : { ...stage, joker: lanes.reduce((road, lane) => longer(road, lane, open!.plan.earth), stage.road) };
+  }
+  if (spec.back) made = turned(made, set);
+  say(1, 'Ready'); return made;
 }

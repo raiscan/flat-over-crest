@@ -37,8 +37,8 @@ function clock(stage: StageData, g: Ground) {
       const { silver, bronze } = medalTimes(stage.road.length, usual(.35), usual(.75), pace);
       let best = pace;
       for (const fit of [road, chosen]) {
-        for (const dare of [1, 1.1, 1.17, 1.26, 1.42]) best = Math.min(best, botTime(stage, g, stage.road, dare, id, fit, 5.1));
-        for (const line of lines) for (const dare of [1.12, 1.25, 1.41, 1.56]) best = Math.min(best, botTime(stage, g, line, dare, id, fit, 5.1));
+        for (const dare of [1, 1.1, 1.17, 1.26, 1.42]) best = Math.min(best, botTime(stage, g, stage.road, dare, id, fit, 0, Infinity, 5.1));
+        for (const line of lines) for (const dare of [1.12, 1.25, 1.41, 1.56]) best = Math.min(best, botTime(stage, g, line, dare, id, fit, 0, Infinity, 5.1));
       }
       const gold = best * 1.02 * (CAR_SPEC[id].fan ? .95 : HORN[id] ?? 1);
       return [gold, silver, bronze, pace].map(s => Math.round(s * 100) / 100) as Row;

@@ -274,6 +274,14 @@
   "roughness": 0.58,
   "clearcoat": 0
  },
+ "calf": {
+  "base": [
+   0.144,
+   0.051,
+   0.021
+  ],
+  "roughness": 0.56
+ },
  "alloy": {
   "base": [
    0.6,

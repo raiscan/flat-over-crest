@@ -66,6 +66,13 @@ function solids({ colliders: { circles: c } }: StageData, ground: Ground): Thing
 
 /** The animals of a stage: decided by the stage alone, so that it always has the same ones. */
 export function settle(stage: StageData, ground: Ground, known: (name: string) => boolean = () => true): Placed {
+  if (stage.spec.practice) return { animals: [], groups: [], roosts: [], hides: () => 0 };
+  if (stage.grazing) {
+    const { grazing, ...rest } = stage, placed = settle({ ...rest, ...grazing }, ground, known);
+    for (const g of placed.groups) { g.s = grazing.road.length - g.s; for (const p of g.seen) p[0] = grazing.road.length - p[0]; g.seen.reverse(); }
+    for (const r of placed.roosts) r.s = grazing.road.length - r.s;
+    placed.groups.reverse(); return placed;
+  }
   const { road, spec } = stage, rng = new Rng(spec.seed, 5150), animals: Animal[] = [], groups: Group[] = [], herds = herdsOf(spec.place).map(h => ({ ...h, who: h.who.filter(w => known(w[0])) })).filter(h => h.who.length), things = new Things(), mask = masks(stage), m = [0, 0, 0, 0];
   for (const g of stage.scatter) { const [r, top, crown, foot] = bulk(g.kind); if (r) for (let i = 0; i < g.count; i++) { const o = i * 8, k = g.data[o + 4], y = g.data[o + 1]; things.add(g.data[o], g.data[o + 2], r * k, y + top * k, crown * k, y + foot * k); } }
   const tame = stage.props.filter(p => p.type in SPECIES && known(p.type)); // a thing called like an animal is one: it stands where the stage has put it
@@ -118,7 +125,7 @@ export function settle(stage: StageData, ground: Ground, known: (name: string) =
     const i = at(s), side = rng.chance(0.5) ? 1 : -1, d = side * ((side > 0 ? road.halfR[i] : road.halfL[i]) + h.off[0] + (h.off[1] - h.off[0]) * rng.next() ** 1.7 + 0.6); return [road.x[i] + Math.cos(road.psi[i]) * d, road.z[i] - Math.sin(road.psi[i]) * d];
   };
   // birds on a lake come first and may be anywhere along the stage: there are few lakes in view
-  const floating = herds.filter(h => h.kind === 'lake'), dry = deal.filter(h => h.kind !== 'lake'), birds = Math.min(3, deal.length - dry.length), n = Math.max(dry.length, deal.length - 1);
+  const floating = herds.filter(h => h.kind === 'lake'), dry = deal.filter(h => h.kind !== 'lake'), birds = Math.min(3, deal.length - dry.length), n = dry.length ? Math.max(dry.length, deal.length - 1) : 0; // where only birds live, as on the Moose Loop, nobody stands on the bank
   const opener = herds.find(h => h.opens);
   for (let g = floating.length ? -birds : 0; g < n; g++) {
     const here = g === 0 ? opener : undefined, span = here ? here.opens![1] - here.opens![0] : g < 0 ? length - 90 : (length - 40) / n, s0 = here ? here.opens![0] : g < 0 ? 45 : 45 + g * ((length - 40) / n), first = here ?? (g < 0 ? floating[0] : dry[g % dry.length]), tries = g < 0 ? 420 : 260; let best: { h: Herd; x: number; z: number; s: number; v: number } | null = null;

@@ -7,14 +7,16 @@ import type { Plan, RawTile } from './carve.ts';
 export const REACH = [13, 90, 500, 2500, 8200];
 /** on a long lap between walls the finest squares end sooner: nobody sees them behind a wall, and there are thousands of them */
 const LAP_REACH = 6;
+/** The mountain is nearly seven kilometres long. Keep the fine mesh and its nine-cell fade clear of the tyres. */
+const NOSE_REACH = [7.75, 32, 256, 1900, 8200];
 export interface TileId { level: number; ix: number; iz: number }
 const key = (ix: number, iz: number) => (ix + 32768) * 65536 + (iz + 32768);
 
 /** which tiles exist: everything within reach of the road, plus every parent */
-export function listTiles(plan: Plan): TileId[][] {
-  const r = plan.track.road, out: TileId[][] = []; let need = new Map<number, TileId>();
+export function listTiles(plan: Pick<Plan, 'spec' | 'branches'> & { track: Pick<Plan['track'], 'road'> }): TileId[][] {
+  const r = plan.track.road, reach = plan.spec.place === 'nose' ? NOSE_REACH : REACH, out: TileId[][] = []; let need = new Map<number, TileId>();
   for (let level = 0; level < 5; level++) {
-    const span = LEVEL_CELL[level] * TILE_CELLS, R = level === 1 && r.wide ? Math.max(REACH[1], r.wide[0].reduce((a, b) => Math.max(a, b)) + 4, r.wide[1].reduce((a, b) => Math.max(a, b)) + 4) : level || !factsOf(plan.spec.place)?.lap ? REACH[level] : LAP_REACH, step = Math.max(1, Math.floor(Math.min(span / 8, 64))), have = need; need = new Map();
+    const span = LEVEL_CELL[level] * TILE_CELLS, R = level === 1 && r.wide ? Math.max(reach[1], r.wide[0].reduce((a, b) => Math.max(a, b)) + 4, r.wide[1].reduce((a, b) => Math.max(a, b)) + 4) : level || !factsOf(plan.spec.place)?.lap ? reach[level] : LAP_REACH, step = Math.max(1, Math.floor(Math.min(span / 8, 64))), have = need; need = new Map();
     const near = (x: number, z: number, reach: number) => {
       const a = Math.floor((x - reach) / span), b = Math.floor((x + reach) / span), c = Math.floor((z - reach) / span), d = Math.floor((z + reach) / span);
       for (let iz = c; iz <= d; iz++) for (let ix = a; ix <= b; ix++) {

@@ -3,9 +3,10 @@
  * the canvas) and returns the handle the game talks to. See types.ts for who does what.
  */
 
+import { pedalState } from '../shared/secondwind.ts';
 import { ROW, TRUCK_ROW, sold } from '../shared/prizes.ts';
 import { instead, kindOf, mayGo, mayRace } from '../shared/rwc.ts';
-import { CAR_SPEC, SHED, isTruck, metalOf, type CarId, type ShedCar, type PlaceId, type Settings, type StageSpec, type TyreId } from '../contracts.ts';
+import { CAR_SPEC, CIRCUITS, SHED, isTruck, metalOf, type CarId, type ShedCar, type PlaceId, type Settings, type StageSpec, type TyreId } from '../contracts.ts';
 import { fetchBytes } from '../shared/files.ts';
 import { suits } from '../shared/fit.ts';
 import type { Reward } from '../shared/prizes.ts';
@@ -26,6 +27,7 @@ import { GarageScreen, HowToScreen, MENUS_CSS, MainMenu, OptionsScreen, RaceMenu
 import { PAD_CSS, PadScreen } from './pad.ts';
 import { PRESENT_CSS, PresentScreen } from './present.ts';
 import { lookOf, Portrait } from './portrait.ts';
+import { ClubPause } from './privateer/track.ts';
 import { PRIVATEER_CSS, PrivateerResultsScreen, PrivateerScreen } from './privateer/index.ts';
 import { READY_CSS, ReadyScreen } from './ready.ts';
 import { LoadingScreen, PhotoScreen, RACE_CSS, ReplayScreen, ResultsScreen } from './race.ts';
@@ -33,7 +35,10 @@ import { ROUTE_CSS } from './route.ts';
 import { DUST_CSS, DustScreen, arrive, dustPlan } from './dust.ts';
 import { RWC_CSS, RwcScreen, rwcPlan, unveil } from './rwc.ts';
 import { SETUP_CSS, SetupScreen } from './setup.ts';
+import { monsterFrame } from '../shared/monsters.ts';
+import { RearSign, REAR_CSS } from './rear.ts';
 import { inGarage, inShed } from '../shared/shed.ts';
+import { cheatRose, ole, ROSE_CSS } from './roses.ts';
 import { PASSWORD, SHED_CSS, ShedScreen, TrickSign, Uncover, trickPic } from './shed.ts';
 import { SHOP_CSS, ShopScreen } from './shop.ts';
 import { STICKERS_CSS, StickersScreen } from './stickers.ts';
@@ -70,7 +75,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   if (!style) {
     style = document.createElement('style');
     style.id = STYLE_ID;
-    style.textContent = BASE_CSS + ROUTE_CSS + MENUS_CSS + SETUP_CSS + SHOP_CSS + STICKERS_CSS + CUPS_CSS + PRESENT_CSS + STAGES_CSS + TRACKS_CSS + CLIMB_CSS + BACKDROP_CSS + RACE_CSS + CAREER_CSS + HUD_CSS + TOUCH_CSS + TWO_CSS + PAD_CSS + HELP_CSS + READY_CSS + PRIVATEER_CSS + RWC_CSS + DUST_CSS + SHED_CSS;
+    style.textContent = BASE_CSS + ROUTE_CSS + MENUS_CSS + SETUP_CSS + SHOP_CSS + STICKERS_CSS + CUPS_CSS + PRESENT_CSS + STAGES_CSS + TRACKS_CSS + CLIMB_CSS + BACKDROP_CSS + RACE_CSS + CAREER_CSS + HUD_CSS + TOUCH_CSS + TWO_CSS + PAD_CSS + HELP_CSS + READY_CSS + PRIVATEER_CSS + RWC_CSS + DUST_CSS + SHED_CSS + ROSE_CSS + REAR_CSS;
     document.head.appendChild(style);
   }
   root.classList.add('foc');
@@ -79,7 +84,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   let current: Screen | null = null;
   const stack: UIScreen[] = [];
   let race: RaceInfo | null = null;
-  let lastMark = 0;
+  let lastMark = 0, down = false;
   /** the pause page has no second start */ let once = false; /** with or without a race: the page behind Race was built for this */ let grown = host.privateer.on;
   let hudWanted = true;
   let gestured = false;
@@ -100,7 +105,6 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     consider(spec) { considered = spec; host.ahead?.(spec); },
     insist(road) { insisted = road; },
     suit(spec) {
-      if (spec.place === 'nose') return;
       const { car, cars } = host.getSettings(), { tyres } = cars[car].fit, right = suits(spec).tyres; if (tyres === 'team' || tyres === right || insisted === right) return;
       ctx.change(x => { x.cars[car].fit.tyres = 'team'; }); ctx.toast('The team has put the right tyres on');
     },
@@ -142,7 +146,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   /** nothing is read out before the first scenery is there: the voice would have to be fetched in front of it */
   const look = (fresh = false) => { if (!ctx.arriving) reader.look(current, fresh); };
   const hud = new Hud(ctx);
-  let trick: TrickSign | undefined;
+  let trick: TrickSign | undefined, rear: RearSign | undefined;
   const pad = new TouchPad(ctx, { pause: () => { if (screen === 'drive') { host.sound('select'); show('pause'); } } });
   const backdrop = new Backdrop();
   for (const el of [backdrop.el, backdrop.dip, hud.el, pad.el, layer, backdrop.line, toastEl]) root.appendChild(el);
@@ -155,7 +159,14 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   };
 
   /** an event is chosen: its road is on its way while one looks at the car, and left-over tyres are off before they are shown */
-  const prepare = (next: Plan) => { plan = next; if (next.spec.place === 'nose') { ctx.consider(next.spec); return; } const { car: now, taken } = host.getSettings(), kind = kindOf(next.spec), last = garage().includes(taken[kind]) ? taken[kind] : undefined, car = next.car ?? (mayRace(now, next.spec, doors()) ? now : instead(last, next.spec, doors())); if (car !== now || !next.car && taken[kind] !== car) ctx.change(x => { x.car = car; if (!next.car) x.taken[kind] = car; }); ctx.consider(next.spec); ctx.suit(next.spec); };
+  const prepare = (next: Plan) => {
+    plan = next;
+    if (next.spec.place !== 'nose') { // the mountain takes anything in the garage
+      const { car: now, taken } = host.getSettings(), kind = kindOf(next.spec), last = garage().includes(taken[kind]) ? taken[kind] : undefined, car = next.car ?? (mayRace(now, next.spec, doors()) ? now : instead(last, next.spec, doors()));
+      if (car !== now || !next.car && taken[kind] !== car) ctx.change(x => { x.car = car; if (!next.car) x.taken[kind] = car; });
+    }
+    ctx.consider(next.spec); ctx.suit(next.spec);
+  };
   const drive = (spec: StageSpec): Plan => ({ spec, go: () => startStage(spec), get against() { return rivalry.against(spec); } });
 
   // screens are built the first time they are needed
@@ -163,7 +174,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   const loading = new LoadingScreen(ctx);
   const hillScore = new HillScore(ctx);
   const results = new ResultsScreen(ctx, {
-    next: spec => { prepare(drive(spec)); host.quit('ready'); },
+    next: spec => { prepare(CIRCUITS.includes(spec.place) ? heatPlan(ctx, spec) : drive(spec)); host.quit('ready'); },
     season: q => { const next = rwcPlan(ctx, q); if (next) { prepare(next); host.quit('ready'); } else { unveil(q); host.quit(); } },
     journey: to => { const next = to === 'next' ? dustPlan(ctx) : null; if (next) { prepare(next); host.quit('ready'); } else { if (host.dust.over) arrive(); host.quit(); } },
     final: () => host.final(),
@@ -172,7 +183,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     quit: () => host.quit(),
   });
   const career = new CareerResultsScreen(ctx, { next: road => { prepare(road); host.quit('ready'); }, replay: () => host.watchReplay(), retry: () => host.retry(), quit: () => host.quit() });
-  const privateer = new PrivateerResultsScreen(ctx, { replay: () => host.watchReplay(), quit: () => host.quit() });
+  const privateer = new PrivateerResultsScreen(ctx, { again: id => { host.quit(); if (current instanceof PrivateerScreen) current.again(id); }, replay: () => host.watchReplay(), quit: () => host.quit() });
   let replayScreen: ReplayScreen | null = null;
   function make(name: UIScreen): Screen | null {
     switch (name) {
@@ -200,10 +211,10 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       case 'present': return new PresentScreen(ctx);
       case 'two': return new TwoScreen(ctx);
       case 'options': return new OptionsScreen(ctx, () => ctx.racing() ? race?.dials : undefined);
-      case 'howto': return new HowToScreen(ctx);
+      case 'howto': return new HowToScreen(ctx, () => ctx.racing() ? race?.dials?.car : undefined);
       case 'help': return new HelpScreen(ctx);
       case 'pad': return host.pad ? new PadScreen(ctx, host.pad) : null;
-      case 'pause': return new PauseScreen(ctx, {
+      case 'pause': return race?.practice ? new ClubPause(ctx, race.practice, () => show('drive')) : new PauseScreen(ctx, {
         hill: !!race?.spec.hill,
         resume: () => show('drive'),
         retry: race?.rival || host.privateer.driving ? undefined : () => host.retry(),
@@ -248,9 +259,10 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       const id = parked; if (host.purse.has(`car:${id}`)) ctx.change(s => { s.car = id; }); parked = null;
     }
     screen = next;
-    current = next === 'results' && uncover ? uncover : next === 'results' && results.data?.career ? career : next === 'results' && results.data?.privateer ? privateer : made[next] ?? (made[next] = make(next) ?? undefined) ?? null;
+    if (next === 'shed' && host.shed?.pending) uncover = new Uncover(ctx, ['matador'], 'shed');
+    current = uncover ? uncover : next === 'results' && results.data?.career ? career : next === 'results' && results.data?.privateer ? privateer : made[next] ?? (made[next] = make(next) ?? undefined) ?? null;
     uncover = null;
-    if (next === 'pause' && current instanceof PauseScreen && race) current.setInfo(race.spec.name, race.spec.hill ? altitude(lastMark, ctx.settings().units) : stageTime(lastMark));
+    if (next === 'pause' && current instanceof PauseScreen && race) current.setInfo(race.spec.name, race.spec.hill && !down ? altitude(lastMark, ctx.settings().units) : stageTime(lastMark));
     if (current) {
       const el = current.el;
       el.classList.remove('is-out', 'is-in');
@@ -259,10 +271,12 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       el.classList.add('is-in');
       current.refresh?.();
       current.enter?.();
+      if (screen !== next) return; // entering can send us straight home if the car was sold in another window
     }
     look(true);
     const driving = next === 'drive';
     toggle(hud.el, 'is-in', driving);
+    if (!driving) hud.el.querySelector('.foc-ole')?.remove();
     toggle(root, 'touching', driving && ctx.device === 'touch');
     if (!driving) pad.release();
     if (driving) hud.measure();
@@ -294,7 +308,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     if (device !== 'touch') pad.state.active = false;
     toggle(root, 'touching', screen === 'drive' && device === 'touch');
     current?.refresh?.();
-    hud.drawPrompts(); trick?.device();
+    hud.drawPrompts(); trick?.device(); rear?.device(ctx.device === 'touch');
     if (screen === 'drive') hud.measure();
   }
   root.classList.add('dev-' + ctx.device);
@@ -333,6 +347,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   const type = (e: KeyboardEvent) => {
     const page = cheats(); if (!page || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
     letters = e.key?.length === 1 ? (letters + e.key.toLowerCase()).slice(-5) : '';
+    if (letters.endsWith('rose') && cheatRose(ctx, page instanceof GarageScreen)) { e.preventDefault(); e.stopImmediatePropagation(); letters = ''; return; }
     const id = SHED.find(c => letters.endsWith(PASSWORD[c]));
     if (id) { e.preventDefault(); e.stopImmediatePropagation(); letters = ''; page.cheat(id); look(); }
   };
@@ -370,7 +385,8 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       }
       if (next === 'loading' && data) { const { spec, against, heat } = data as { spec: StageSpec; against?: string; heat?: boolean }; loading.begin(spec, against, heat); }
       if (next === 'hillScore' && data) hillScore.show(data as HillResult);
-      if (next === 'results' && data) { const d = data as ResultsData; results.show(d); if (d.found?.length) uncover = new Uncover(ctx, d.found); if (d.career) career.show(d, d.career); if (d.privateer) privateer.show(d, d.privateer); }
+      if (next === 'results' && data) { const d = data as ResultsData; results.show(d); if (host.shed?.pending) uncover = new Uncover(ctx, ['matador', ...d.found ?? []]); else if (d.found?.length) uncover = new Uncover(ctx, d.found); if (d.career) career.show(d, d.career); if (d.privateer) privateer.show(d, d.privateer); }
+      if (next === 'two' && screen === 'drive' && host.shed?.pending && host.two?.view().me?.time != null) uncover = new Uncover(ctx, ['matador'], 'two');
       if (next === 'two' && data) (((made.two ??= make('two')!) as TwoScreen).brought = data as Reward);
       show(next);
     },
@@ -385,13 +401,15 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     indoors(on) { backdrop.indoors(on); },
     portrait(source, box) { ctx.portrait.take(source, box, lookOf(host.getSettings())); },
     waiting(label) { backdrop.wait(screen === 'garage' ? label : null); },
-    stageReady(info: RaceInfo) { if (!!race?.rival !== !!info.rival || !!race?.spec.hill !== !!info.spec.hill || once !== host.privateer.driving) delete made.pause; once = host.privateer.driving; race = info; lastMark = 0; loading.setPreview(info.preview); hud.choose(host.getSettings()); hud.begin(info);
-      trick?.remove(); const car = info.dials?.car ?? host.getSettings().car;
+    stageReady(info: RaceInfo) { if (race?.practice !== info.practice || !!race?.rival !== !!info.rival || !!race?.spec.hill !== !!info.spec.hill || once !== host.privateer.driving) delete made.pause; once = host.privateer.driving; race = info; lastMark = 0; down = false; loading.setPreview(info.preview); hud.choose(host.getSettings()); hud.begin(info);
+      trick?.remove(); rear?.remove(); const car = info.dials?.car ?? host.getSettings().car;
       pad.pedals(car === 'secondwind');
-      trick = !info.spec.hill && inShed(car) ? new TrickSign(ctx, car, hud.trickSeat, pad.horn) : undefined;
+      rear = monsterFrame(car) ? new RearSign(hud.trickSeat, pad, car === 'sixpence') : undefined;
+      rear?.device(ctx.device === 'touch');
+      trick = !info.spec.hill && (inShed(car) || car === 'moonster') ? new TrickSign(ctx, car, hud.trickSeat, pad.horn) : undefined;
     },
 
-    hud(frame: HudFrame) { lastMark = frame.climb?.height ?? frame.time; if (screen === 'drive') { hud.frame(frame); trick?.frame(frame); if (race?.dials?.car === 'secondwind') pad.crank(frame.pose?.shed?.[2] ?? 0); } },
+    hud(frame: HudFrame) { down = !!frame.climb?.down; lastMark = down ? frame.time : frame.climb?.height ?? frame.time; if (screen === 'drive') { hud.frame(frame); trick?.frame(frame); rear?.frame(frame); if (race?.dials?.car === 'secondwind') pad.crank(pedalState(frame.pose?.shed, frame.climb?.hill.hill)?.[2] ?? 0); } },
     split(event: SplitEvent) { hud.showSplit(event); },
     penalty(seconds, reason) { hud.showPenalty(seconds, reason); },
     replay(frame: ReplayFrame) { if (screen === 'replay') replayScreen?.frame(frame); },
@@ -400,6 +418,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     setHudVisible(visible) { hudWanted = visible; toggle(hud.el, 'is-hidden', !hudWanted); },
     twoChanged() { if (made.two instanceof TwoScreen) made.two.update(screen === 'two'); },
     shedChanged() { if (current instanceof ShedScreen) current.update(); else if (current instanceof GarageScreen) current.enter(); },
+    ole() { if (screen === 'drive') ole(hud.el); },
     found(id) { ctx.toast('Yours now  ·  ' + CAR_SPEC[id].name); toastEl.appendChild(trickPic(id)); },
     toast: ctx.toast,
 

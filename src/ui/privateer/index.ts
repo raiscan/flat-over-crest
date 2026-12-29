@@ -6,6 +6,7 @@ import { css } from '../css.ts';
 import { h, toggle } from '../dom.ts';
 import type { NavInput } from '../types.ts';
 import { CROSSBAR_CSS } from '../crossbar.ts';
+import { CLUB_CSS } from './track.ts';
 import { CABINET_CSS, CabinetPage } from './cups.ts';
 import { DEALER_CSS, DealerPage } from './dealer.ts';
 import { CalendarPage } from './calendar.ts';
@@ -29,9 +30,13 @@ const names = Object.keys(TABS) as Door[];
 
 export class PrivateerScreen implements Screen {
   readonly el: HTMLElement; private tab: Tab = 'map'; private made: Partial<Record<Tab, Page>> = {}; private holder = h('div', 'pv-holder'); private bar = h('div', 'foc-tabs pv-tabs rise'); private ends = [h('span', 'end'), h('span', 'end')]; private tabs: HTMLElement[]; private prompts: Prompts; private money = h('div', 'pv-money'); private week = h('b', ''); /** somebody stands at the start line, and has only gone back to the garage for a moment */ private waits = false;
-  private sh: Shell;
+  private sh: Shell; private backFromClub?: { tab: Tab; row: string };
   constructor(private ctx: Ctx) {
     this.sh = { ctx, book: ctx.host.privateer.book, go: (tab, row) => this.show(tab, row), line: (kind, id) => { const page = (this.made.line ??= this.make('line')) as LinePage, on = page.on = { kind, id }; ctx.host.ahead?.(this.sh.book.roads(on)[0]!); this.show('line', 'go'); }, /* its files set off while one still looks at the car */ changed: () => this.changed(), show: (m: Motor | null) => ctx.host.privateer.show(m), renew: () => { this.sh.book.begin(); this.made = {}; this.show('map'); ctx.toast('Behind the flour: another biscuit tin'); } };
+    if (ctx.host.privateer.practise) this.sh.practise = test => {
+      this.backFromClub = { tab: this.tab, row: test ?? 'track' };
+      ctx.host.privateer.practise!(test);
+    };
     this.tabs = names.map(tab => { const b = h('button', 'foc-tab' + (FIRST.includes(tab) ? ' first' : ''), TABS[tab]); b.type = 'button'; b.addEventListener('click', () => { ctx.host.sound('move'); this.show(tab); }); return b; });
     this.bar.append(this.ends[0]!, ...this.tabs, this.ends[1]!);
     this.prompts = new Prompts(ctx); const head = pageHead('Privateer / ', this.money); head.querySelector('.where')!.lastChild!.replaceWith(this.week);
@@ -47,14 +52,23 @@ export class PrivateerScreen implements Screen {
   }
   /** the signs of both shoulders, at the ends of the headings */
   private shoulders(): void { this.ends.forEach((e, i) => e.replaceChildren(keyGlyph(this.ctx, i ? 'tabR' : 'tabL'))); }
+  private get exam(): string | undefined { const line = this.made.line; return line instanceof LinePage && line.on.kind === 'test' ? line.on.id : undefined; }
+  again(id: string): void {
+    const { book } = this.sh; if (book.event || book.bar('test', id) === 'closed') return;
+    this.sh.line('test', id); (this.page as LinePage).again();
+  }
   private changed(): void {
     const { book } = this.sh; this.money.textContent = pounds(book.money); this.week.textContent = `Week ${book.week}`; if (!this.made[this.tab]) return;
     const p = this.page.prompts(); /* a card that is being read, or whose buttons are lit: the row it belongs to steps back */ toggle(this.el, 'inside', !!this.page.deep);
-    if (!p.some(x => x.nav === 'back')) p.push({ nav: 'back', label: this.tab === 'map' ? 'Race' : this.tab === 'line' ? 'Calendar' : this.tab === 'shelf' ? 'Cups' : this.waits ? 'Start line' : 'Map' });
+    if (!p.some(x => x.nav === 'back')) p.push({ nav: 'back', label: this.tab === 'map' ? 'Race' : this.tab === 'line' ? this.exam ? 'Licences' : 'Calendar' : this.tab === 'shelf' ? 'Cups' : this.waits ? 'Start line' : 'Map' });
     if (!this.alone) p.push({ nav: 'tabL', pair: 'tabR', label: 'Page' });
     this.prompts.set(p);
   }
-  enter(): void { const e = this.sh.book.event, dealer = this.made.dealer; this.show(e?.service ? 'service' : dealer instanceof DealerPage && dealer.out ? 'dealer' : 'map', 'next'); }
+  enter(): void {
+    const e = this.sh.book.event, dealer = this.made.dealer, back = this.backFromClub; this.backFromClub = undefined;
+    if (back && !e && this.sh.book.motor) this.show(back.tab, back.row);
+    else this.show(e?.service ? 'service' : dealer instanceof DealerPage && dealer.out ? 'dealer' : 'map', 'next');
+  }
   leave(): void { table.page = undefined; this.made[this.tab]?.leave?.(); }
   refresh(): void { this.shoulders(); this.changed(); }
   /** nothing here is for somebody who is still learning to read, and half a sentence would be odd */ says(): string[] { return []; }
@@ -64,11 +78,12 @@ export class PrivateerScreen implements Screen {
     if (this.page.nav(input) || input !== 'back') return;
     ctx.host.sound('back');
     if (this.tab === 'map') ctx.open('race');
+    else if (this.tab === 'line' && this.exam) this.show('events', this.exam);
     else this.show(this.tab === 'line' ? 'calendar' : this.tab === 'shelf' ? 'cups' : this.waits ? 'line' : 'map');
   }
 }
 
-export const PRIVATEER_CSS = css`
+export const PRIVATEER_CSS = CLUB_CSS + css`
 .foc-priv { /* every list is this wide, and this is where the things beside it begin */ --list: 480u; --by: 508u; --paper: #ece5d3; --print: #1f1c18; --pencil: #c1281e; }
 .foc-priv:not([data-tab=bank], [data-tab=shelf], [data-tab=over]) > .foc-shade { --top: 24%; background: linear-gradient(180deg, rgba(5,7,8,.72) 0%, rgba(5,7,8,0) var(--top)), linear-gradient(90deg, rgba(5,7,8,.9) 0%, rgba(5,7,8,.84) 42%, rgba(5,7,8,.2) 60%, rgba(5,7,8,0) 74%); } /* whoever pays for paint wants to see it */ .foc-priv[data-tab=service] > .foc-shade { --top: 52%; } .foc-priv.foc-pres > .foc-shade.full { --top: 20%; background: linear-gradient(180deg, rgba(5,7,8,.55) 0%, rgba(5,7,8,0) var(--top)), linear-gradient(90deg, rgba(5,7,8,.88) 0%, rgba(5,7,8,.82) 48%, rgba(5,7,8,.3) 70%, rgba(5,7,8,.2) 100%); }
 .foc-priv .pv-money { font: 600 40u/1 'FOC Cond', sans-serif; letter-spacing: .03em; color: var(--ink); margin-bottom: -4u; }
@@ -89,6 +104,7 @@ export const PRIVATEER_CSS = css`
 .pv-rows::-webkit-scrollbar, .pv-paper::-webkit-scrollbar, .pv-bank::-webkit-scrollbar, .pv-body::-webkit-scrollbar, .pv-receipt::-webkit-scrollbar { display: none; }
 .pv-head { white-space: nowrap; gap: 16u; display: flex; align-items: baseline; justify-content: space-between; padding: 24u 14u 7u; border-bottom: var(--hairline) solid var(--hair); font: 500 21u/1 'FOC Cond', sans-serif; letter-spacing: .15em; text-transform: uppercase; color: var(--gold); }
 .pv-head:first-child { padding-top: 6u; }
+.foc-priv[data-tab=line] .pv-head:first-child { flex-wrap: wrap; row-gap: 4u; }
 .pv-head b { font-weight: 600; color: var(--dim); letter-spacing: .08em; }
 .pv-row { position: relative; display: flex; align-items: center; min-height: 60u; padding: 9u 14u 8u 18u; border-bottom: var(--hairline) solid var(--faint); cursor: pointer; }
 .pv-row .k { flex: 1; min-width: 0; font: 600 31u/1.06 'FOC Cond', sans-serif; letter-spacing: .01em; color: var(--ink); }
@@ -170,7 +186,7 @@ export const PRIVATEER_CSS = css`
 .pv-clock { position: absolute; left: var(--by); right: 0; top: 0; display: flex; align-items: center; gap: 30u; height: 86u; }
 .pv-clock .left { display: flex; align-items: baseline; gap: 12u; } .pv-clock .left b { font: 700 92u/.9 'FOC Cond', sans-serif; min-width: 82u; text-align: right; } .pv-clock .left small { font-size: 24u; color: var(--dim); } .pv-clock .late b, .pv-clock .cost.late { color: var(--bad); }
 .pv-clock .boxes { flex: 1; display: flex; gap: 5u; height: 46u; } .pv-clock .boxes i { flex: 1; border: max(1.5px, 2u) solid rgba(243,240,232,.6); } .pv-clock .boxes i.over { border-color: rgba(255,90,74,.5); } .pv-clock .boxes i.edge { margin-left: 12u; } .pv-clock .boxes i.gone { background: rgba(243,240,232,.62); } .pv-clock .boxes i.over.gone { background: var(--bad); border-color: var(--bad); }
-.pv-clock .boxes i.plan { background: var(--sig); border-color: var(--sig); animation: pv-think 1s ease-in-out infinite alternate; } .pv-clock .boxes i.plan.over { background: #ff7a4a; } @keyframes pv-think { to { opacity: .45; } }
+.pv-clock .boxes i.back { background: #50c593; } .pv-clock .boxes i.plan { background: var(--sig); border-color: var(--sig); animation: pv-think 1s ease-in-out infinite alternate; } .pv-clock .boxes i.plan.over { background: #ff7a4a; } @keyframes pv-think { to { opacity: .45; } }
 .pv-clock .cost { width: 250u; text-align: right; font-size: 23u; color: var(--dim); }
 .pv-next { position: absolute; left: var(--by); right: 0; top: 92u; font-size: 24u; line-height: 1.2; } .pv-next b { font-weight: 500; color: var(--sig); } .pv-next span { color: var(--dim); }
 /* Dust Run, four stages down each side */
@@ -179,7 +195,7 @@ export const PRIVATEER_CSS = css`
 .pv-journey span, .pv-journey small { color: var(--dim); font-size: 21u; }
 .pv-journey b { flex: 1; font-weight: 500; }
 .pv-journey .past { color: var(--dim); } .pv-journey .here, .pv-journey .here span { color: var(--sig); }
-.foc.compact .pv-card:has(.pv-journey), .foc.compact .pv-service.raid .pv-card { width: min(620u, calc(100% - var(--by))); }
+.foc.compact .pv-card:has(.pv-journey), .foc.compact .pv-service .pv-card { width: min(620u, calc(100% - var(--by))); }
 .foc.compact .pv-journey { font-size: 22u; column-gap: 16u; } .foc.compact .pv-journey li { gap: 6u; } .foc.compact .pv-journey small { font-size: 18u; }
 .pv-weeks .sheet:has(.raid) span { font: 600 22u/1 'FOC Cond',sans-serif; flex: 1; }
 .foc.compact .pv-weeks .sheet:has(.raid) span { font-size: 17u; }
@@ -198,6 +214,7 @@ export const PRIVATEER_CSS = css`
 .foc-pres .foc-stamp { position: absolute; right: 40u; top: 60u; } .foc-pres .foc-stamp.bad { color: #ff9a62; border-color: #ff9a62; }
 .foc-pres .cones { display: grid; grid-template-columns: repeat(12, 34u); gap: 12u 16u; margin-top: 30u; } .foc-pres .cones i { width: 0; height: 0; border: 15u solid transparent; border-top: 34u solid #d9a05b; border-bottom: 0; position: relative; margin-top: 18u; } .foc-pres .cones i::before { content: ''; position: absolute; left: -16u; top: -52u; width: 32u; height: 26u; border-radius: 50% 50% 20% 20%; background: #f6d9e0; } .foc-pres .cones i.soft::before { height: 14u; top: -41u; background: #d9b9a0; } .foc-pres .cones i.gone { opacity: .22; transform: rotate(150deg); }
 .pv-receipt { position: absolute; right: 30u; top: 92u; width: 470u; max-height: calc(100% - var(--u)*190); overflow-y: auto; touch-action: pan-y; scrollbar-width: none; pointer-events: auto; padding: 26u 28u 34u; background: #f4f1e6; color: #22211e; font: 400 23u/1.25 'Courier New', 'Liberation Mono', monospace; box-shadow: 0 16u 60u rgba(0,0,0,.55); transform-origin: top right; clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--u)*10), 96% 100%, 92% calc(100% - var(--u)*10), 88% 100%, 84% calc(100% - var(--u)*10), 80% 100%, 76% calc(100% - var(--u)*10), 72% 100%, 68% calc(100% - var(--u)*10), 64% 100%, 60% calc(100% - var(--u)*10), 56% 100%, 52% calc(100% - var(--u)*10), 48% 100%, 44% calc(100% - var(--u)*10), 40% 100%, 36% calc(100% - var(--u)*10), 32% 100%, 28% calc(100% - var(--u)*10), 24% 100%, 20% calc(100% - var(--u)*10), 16% 100%, 12% calc(100% - var(--u)*10), 8% 100%, 4% calc(100% - var(--u)*10), 0 100%); }
+.pv-receipt .l.tyres { flex-direction: column; gap: 0; }
 .pv-receipt .top { text-align: center; padding-bottom: 12u; } .pv-receipt .top b { display: block; font-size: 28u; } .pv-receipt .top small { font-size: 20u; } .pv-receipt .l { display: flex; justify-content: space-between; gap: 14u; padding: 4u 0; } .pv-receipt .l small { display: block; font-size: 19u; opacity: .66; } .pv-receipt .l b { white-space: nowrap; } .pv-receipt .sum { font-weight: 700; font-size: 26u; } .pv-receipt .rule { margin-top: 8u; padding: 8u 0 5u; border-top: max(1.5px, 2u) dashed rgba(34,33,30,.5); font-size: 20u; } .pv-receipt .end { margin-top: 14u; text-align: center; font-size: 20u; }
 
 /* small screens */
@@ -210,5 +227,5 @@ export const PRIVATEER_CSS = css`
 .foc.compact .pv-bank { width: 860u; padding: 14u 24u 18u; } .foc.compact .pv-bank .line { grid-template-columns: 96u 1fr 110u 110u; }
 .foc.compact .pv-weeks { height: 122u; gap: 12u; } .foc.compact .pv-weeks .sheet { font-size: 20u; gap: 0; padding: 0 12u 4u; } .foc.compact .pv-weeks .top { margin: 0 -12u 2u; padding: 3u 12u; } .foc.compact .pv-weeks .top b { font-size: 24u; } .foc.compact .pv-weeks .top small { font-size: 18u; } .foc.compact .pv-weeks .sheet i { display: none; } .foc.compact .pv-calendar .pv-card { top: 130u; width: 620u; } .foc.compact .pv-calendar .pv-card { max-height: calc(100% - var(--u)*130); padding: 8u 18u 10u; }
 .foc.compact .pv-clock { height: 58u; gap: 20u; } .foc.compact .pv-clock .left b { font-size: 62u; min-width: 58u; } .foc.compact .pv-clock .boxes { height: 34u; gap: 4u; } .foc.compact .pv-next { top: 60u; font-size: 19u; } .foc.compact .pv-service .pv-card { top: 112u; max-height: calc(100% - var(--u)*112); }
-.foc.compact .foc-pres .main { top: 54u; width: 680u; } .foc.compact .foc-pres .main > .t { font-size: 84u; margin-top: 4u; } .foc.compact .foc-pres .main > .t small { font-size: 34u; } .foc.compact .foc-pres .foc-prompts { display: none; } .foc.compact .foc-pres .foc-trow { height: 34u; font-size: 23u; } .foc.compact .foc-pres .foc-trow .t, .foc.compact .foc-pres .foc-trow .d { font-size: 25u; } .foc.compact .foc-pres .long .l:not(.sum) small { display: none; } .foc.compact .foc-pres .long .l { padding: 1u 0; } .foc.compact .foc-pres .long .rule { margin: 5u 0; padding-top: 5u; } .foc.compact .foc-pres .long .end { display: none; } .foc.compact .foc-pres .long .top { padding-bottom: 5u; } .foc.compact .foc-pres .sub { font-size: 27u; } .foc.compact .foc-pres .words { font-size: 24u; margin-top: 14u; } .foc.compact .foc-pres .full .foc-trow { height: 27u; font-size: 21u; } .foc.compact .foc-pres .full .foc-trow .t, .foc.compact .foc-pres .full .foc-trow .d { font-size: 22u; } .foc.compact .foc-pres .full .words { margin-top: 7u; font-size: 23u; line-height: 1.12; } .foc.compact .foc-pres .rows { width: 660u; margin-top: 8u; } .foc.compact .pv-receipt { width: 430u; top: 46u; right: 0; max-height: calc(100% - var(--u)*60); padding: 12u 22u 24u; font-size: 21u; } .foc.compact .foc-pres .foc-stamp { right: 0; top: 34u; } .foc.compact .foc-pres .cones { gap: 8u 12u; margin-top: 14u; }
+.foc.compact .foc-pres .main { top: 54u; width: 680u; } .foc.compact .foc-pres .main > .t { font-size: 84u; margin-top: 4u; } .foc.compact .foc-pres .main > .t small { font-size: 34u; } .foc.compact .foc-pres .foc-prompts { display: none; } .foc.compact .foc-pres .foc-trow { height: 34u; font-size: 23u; } .foc.compact .foc-pres .foc-trow .t, .foc.compact .foc-pres .foc-trow .d { font-size: 25u; } .foc.compact .foc-pres .long .l:not(.sum,.tyres) small { display: none; } .foc.compact .foc-pres .long .l { padding: 1u 0; } .foc.compact .foc-pres .long .rule { margin: 5u 0; padding-top: 5u; } .foc.compact .foc-pres .long .end { display: none; } .foc.compact .foc-pres .long .top { padding-bottom: 5u; } .foc.compact .foc-pres .sub { font-size: 27u; } .foc.compact .foc-pres .words { font-size: 24u; margin-top: 14u; } .foc.compact .foc-pres .full .foc-trow { height: 27u; font-size: 21u; } .foc.compact .foc-pres .full .foc-trow .t, .foc.compact .foc-pres .full .foc-trow .d { font-size: 22u; } .foc.compact .foc-pres .full .words { margin-top: 7u; font-size: 23u; line-height: 1.12; } .foc.compact .foc-pres .rows { width: 660u; margin-top: 8u; } .foc.compact .pv-receipt { width: 430u; top: 46u; right: 0; max-height: calc(100% - var(--u)*60); padding: 12u 22u 24u; font-size: 21u; } .foc.compact .foc-pres .foc-stamp { right: 0; top: 34u; } .foc.compact .foc-pres .cones { gap: 8u 12u; margin-top: 14u; }
 ` + CROSSBAR_CSS + MAP_CSS + DEALER_CSS + TUNER_CSS + CABINET_CSS + PROGRAMME_CSS;

@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { CAR_SPEC, type SimEvent, type Vec3 } from '../../src/contracts.ts';
 import { CameraRig, newCamera } from '../../src/game/camera.ts';
 import { RunTape } from '../../src/game/pose.ts';
-import { act } from '../../src/gfx/shed/bikes.ts';
+import { act, KNOT } from '../../src/gfx/shed/bikes.ts';
 import { offset } from '../../src/gfx/shed/crew.ts';
 import type { Moment } from '../../src/gfx/shed/index.ts';
 import { FRAME } from '../../src/shared/bikes.ts';
@@ -60,6 +60,8 @@ test('the rider lands on the face and gets to their feet as the bike goes on dow
     const hip = point('chest'), [x, y, z] = hip;
     chest.push(hip);
     expect(y).toBeGreaterThan(ground.height(x, z) + .1);
+    // The ends of the scarf go down with the rider, not with the bike.
+    expect(Math.hypot(...point('scarf').map((n, j) => n - hip[j]))).toBeCloseTo(Math.hypot(...KNOT), 4);
     if (i > 155) {
       expect(Math.abs(pictureHeight(camera, hip))).toBeLessThan(.94);
     }

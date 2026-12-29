@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { Hit, Surface, type Controls, type SimEvent } from '../../src/contracts.ts';
 import { LINES, lineOf } from '../../src/shared/privateer/cars.ts';
-import { FAULT, FAULTS, canHave, knock, thump, type FaultId, type Hurt } from '../../src/shared/privateer/faults.ts';
+import { FAULT, FAULTS, PER_KM, canHave, knock, thump, type FaultId, type Hurt } from '../../src/shared/privateer/faults.ts';
 import { newFit } from '../../src/shared/privateer/motor.ts';
 import { find } from '../../src/shared/privateer/paper.ts';
 import { FULL, GROUP, GROUPS, groupOf, steps, type Parts } from '../../src/shared/privateer/parts.ts';
@@ -54,7 +54,7 @@ describe('from the dealer to the works', () => {
     for (const id of works) for (const fit of [newFit(), { tyres: 'snow', springs: 1, gears: -1, engine: 0 } as const]) { const full = sound({ id, parts: FULL, fit }), real = tuningFor(id, fit, true); if (own.includes(id)) { expect(full).toEqual(tuningFor(id, fit, true, true)); expect({ ...full, drive: null }).toEqual({ ...real, drive: null }); expect(kilowatts(full)).toBeGreaterThan(kilowatts(real) * 1.05); } else if (id === 'cabbage') expect(full).toEqual({ ...real, drive: { ...real.drive, diesel: true } }); else expect(full).toEqual(real); }
   });
   test('the tractor is what it was before there were real cars, part by part', () => {
-    const print = (t: string) => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x01000193); return (h >>> 0).toString(36); }, text = (t: Tuning) => JSON.stringify(t, (k, v) => (k === 'diesel' || k === 'aero' || k === 'blockLoss' /* no barrier was made of plastic */ || ['balance', 'air', 'feet', 'lead', 'chain', 'rough'].includes(k) && !v || k === 'rolling' && v === 1 ? undefined : k === 'surfaces' ? v.slice(0, 16) /* there was no desert then */ : v));
+    const print = (t: string) => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x01000193); return (h >>> 0).toString(36); }, text = (t: Tuning) => JSON.stringify(t, (k, v) => (k === 'diesel' || k === 'aero' || k === 'blockLoss' /* no barrier was made of plastic */ || ['balance', 'air', 'feet', 'lead', 'chain', 'rough', 'beam'].includes(k) && !v || k === 'rolling' && v === 1 ? undefined : k === 'surfaces' ? v.slice(0, 16) /* there was no desert then */ : v));
     expect([{}, { engine: 1, gearbox: 1, body: 2 }, { engine: 2, diffs: 1, suspension: 2, tyres: 1 }, FULL].map(parts => print(text(sound({ id: 'bull', parts, fit: newFit() }))))).toEqual(['y04hhr', '1ff40n8', '1x5urd', '12br906']);
   });
   test('the dealer has the road car: its own limit, as many gears as it had, and a better box makes it no slower on the straight than its cogs do', () => {
@@ -85,12 +85,42 @@ describe('faults', () => {
   });
 });
 
+test('a bought Matador takes automatic and manual rear steering and can switch both off', () => {
+  const { stage, ground } = fixture(), truck = createOwned(stage, ground, build('moonster')), w = truck.state.wheels;
+  truck.place(0);
+  run(truck, 50, { ...gas(0, 1), rear: 0 });
+  expect(w[0].steer).toBeLessThan(-.1);
+  expect(w[2].steer).toBeCloseTo(-w[0].steer / 9, 5);
+  run(truck, 20, { ...gas(0), rear: 1 });
+  expect(w[3].steer).toBeCloseTo(-11 * Math.PI / 180, 5);
+  run(truck, 1, gas(0)); expect(w[2].steer).toBe(0); expect(w[3].steer).toBe(0);
+});
+
 describe('on the road', () => {
   const go: Controls = { steer: 0, throttle: 1, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false };
   const run = (m: Build, seconds: number, drive: Partial<Controls> = {}) => { const { stage, ground } = fixture(), car = createOwned(stage, ground, m), events: SimEvent[] = []; car.place(0); for (let i = 0; i < seconds * 60; i++) { events.length = 0; car.step(1 / 60, { ...go, ...drive }, events); } return car; };
   test('the works car with nothing wrong drives exactly as the game drives it', () => {
     const { stage, ground } = fixture(), a = createOwned(stage, ground, build('vesper', FULL)), b = createVehicle(stage, ground, 'vesper', tuningFor('vesper', newFit(), true)), ea: SimEvent[] = [], eb: SimEvent[] = []; a.place(0); b.place(0);
     for (let i = 0; i < 240; i++) { const c = { ...go, steer: i > 60 ? 0.2 : 0 }; a.step(1 / 60, c, ea); b.step(1 / 60, c, eb); } expect(a.state.pos).toEqual(b.state.pos); expect(a.state.rpm).toBe(b.state.rpm);
+  });
+  test('tread lasts to the line, even when other wear changes the car on the way', () => {
+    const m = build('vesper', FULL, { tyres: .2499, discs: .0399 }), car = run(m, 14);
+    expect(car.strain.ills.tyres).toBeGreaterThan(.25); expect(car.strain.news).not.toContain('tyres');
+    expect(car.tuning.drive.brake).toBeLessThan(tuned(m).drive.brake);
+    expect(car.tuning.surfaces).toEqual(tuned(m).surfaces);
+    const next = tuned({ ...m, ills: car.strain.ills });
+    expect(next.surfaces[0][0]).toBeLessThan(car.tuning.surfaces[0][0]);
+  });
+  test('oil below the warning costs nothing, and boiling takes power before it takes an engine', () => {
+    const rate = (m: Build) => { const { ills, metres } = run(m, 15).strain; return ills.engine! * 1000/metres; };
+    expect(rate(build('vesper', {}, { sump: .249 }))).toBeCloseTo(PER_KM.engine, 9);
+    expect(rate(build('vesper', {}, { sump: 1 }))).toBeWithin(PER_KM.engine*2,PER_KM.engine*4);
+    const m = build('vesper', {}, { radiator: 1 }), hot = run(m, 25), cold = run(build('vesper'), 25);
+    expect(hot.strain.news).toContain('boiling'); expect(hot.state.speed).toBeLessThan(cold.state.speed);
+    expect(hot.strain.ills.engine).toBeCloseTo(hot.strain.metres/1000*PER_KM.engine, 8);
+    const late = run(m, 110).strain;
+    expect(late.ills.engine).toBeGreaterThan(late.metres/1000*PER_KM.engine*2);
+    expect(late.ills.engine).toBeLessThan(.015);
   });
   test('bent steering pulls to its side, a hole in the radiator boils, and miles wear', () => {
     const left = run({ ...build('vesper', {}, { steering: 1 }), side: -1 }, 5, { throttle: 0.5 }), right = run({ ...build('vesper', {}, { steering: 1 }), side: 1 }, 5, { throttle: 0.5 }); expect(left.state.d).toBeLessThan(-0.3); expect(right.state.d).toBeGreaterThan(0.3);

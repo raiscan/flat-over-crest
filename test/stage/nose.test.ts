@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
 import { CIRCUITS, DUST, OPEN, RANDOM, Surface, type Fit, type GroundHit } from '../../src/contracts.ts';
+import { settle } from '../../src/gfx/animals/place.ts';
+import { flocksOf } from '../../src/gfx/animals/birds.ts';
 import { CLEARANCE, updateSpectator } from '../../src/gfx/props/crowd.ts';
 import { layOut } from '../../src/gfx/props/layout.ts';
 import { smoothSteering } from '../../src/game/input.ts';
@@ -32,6 +34,26 @@ test('one hill, separate from every series, and nine splits', () => {
   expect(checkRoad(makePlan(spec))).toEqual([]); expect(checkTiles(stage)).toEqual([]); expect(checkThings(stage)).toEqual([]); expect(checkNotes(stage)).toEqual([]);
   expect(r.length).toBe(6727); expect(r.y[b + r.length]! - r.y[b]!).toBeCloseTo(706.2, 1);
 }, 60000);
+
+test('the five levels of ground fit in 120 MB', () => {
+  let bytes = 0;
+  for (const level of stage.terrain.levels) for (const data of Object.values(level)) if (ArrayBuffer.isView(data)) bytes += data.byteLength;
+  expect(bytes).toBeLessThan(120e6);
+});
+
+test('the cows graze in High Pasture and stay clear of the road', () => {
+  const land = settle(stage, g), cows = land.groups.filter(q => q.names === 'cow');
+  expect(cows.length).toBeGreaterThan(0);
+  for (const herd of cows) {
+    expect(herd.s).toBeWithin(3170, 3333);
+    for (const a of land.animals.slice(herd.first, herd.first + herd.count)) {
+      let room = Infinity;
+      for (let i = 0; i < r.count; i++) room = Math.min(room, Math.hypot(r.x[i]! - a.x, r.z[i]! - a.z) - Math.max(r.halfL[i]!, r.halfR[i]!));
+      expect(room).toBeGreaterThan(a.kind.clear - .01);
+    }
+  }
+  expect(flocksOf(stage, g, land.roosts, land.hides).birds.length).toBeGreaterThan(0);
+});
 
 test('a long straight wall, five different hairpins and one in five above the snow', () => {
   expect(r.k.slice(b + 2623, b + 3024).every(v => Math.abs(v) < .00001)).toBe(true);

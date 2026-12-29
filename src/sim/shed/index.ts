@@ -9,11 +9,14 @@
 import type { Aids, Controls, GarageBike, Ground, ShedCar, SimEvent, StageData, VehicleState } from '../../contracts';
 import type { Contacts } from '../collisions';
 import type { Changes, Tuning } from '../tuning';
+import { MONSTER_MACHINES } from './monsters';
 import * as bikes from './bikes';
 import * as fishtank from './fishtank';
 import type { Lean } from './lean';
+import * as soletrader from './soletrader';
 import * as piggyback from './piggyback';
 import * as potato from './potato';
+import { quads } from './quads';
 import * as royal from './royal';
 import * as runnerbean from './runnerbean';
 import * as secondwind from './secondwind';
@@ -41,16 +44,21 @@ export interface Antics {
   hands?(b: Body, hands: Controls, events: SimEvent[]): void;
   /** where the front wheel goes, radians to the left, when the driver (and whoever steers along) holds the stick there, -1 to 1: for whatever has to lean before it turns. `slip` is how far it slides sideways, as an angle, `counter` what the help would steer against that */
   bars?(b: Body, stick: number, slip: number, counter: number): number;
+  /** Once the front wheels have turned, move the other end of the machine. */
+  rear?(b: Body, stick: number | undefined): void;
   /** just before the forces move it. A kick of so many newton seconds is that much divided by `dt`, once */
   push?(b: Body, events: SimEvent[]): void;
   /** it has moved: angles, their speeds and `car.vel` may be put right once more */
   after?(b: Body, events: SimEvent[]): void;
 }
 
-export interface Machine { changes: Changes; antics?(tuning: Tuning, stage: StageData): Antics; /** two wheels: how long it takes to lean, for the computer driver and the helps */ lean?(tuning: Tuning): Lean }
+export interface Machine { changes: Changes; antics?(tuning: Tuning, stage: StageData, jet?: boolean): Antics; /** two wheels: how long it takes to lean, for the computer driver and the helps */ lean?(tuning: Tuning): Lean }
 export const MACHINES: Record<ShedCar | GarageBike, Machine> = {
   secondwind, runnerbean, royal, potato, fishtank, sidekick, piggyback, puddle: bikes.puddle, margherita: bikes.margherita, billycan: bikes.billycan, conker: bikes.conker, mousetrap: bikes.mousetrap, lighthouse: bikes.lighthouse, elbows: bikes.elbows, carryon: bikes.carryon, organetto: bikes.organetto, teaspoon: bikes.teaspoon, toaster: bikes.toaster, settee: bikes.settee, longweekend: bikes.longweekend, fullenglish: bikes.fullenglish, boilwash: bikes.boilwash, tembo: bikes.tembo, tabby: bikes.tabby, carousel: bikes.carousel, kettle: bikes.kettle,
+  ...quads,
   ...TRUCKS_DRESSED,
+  soletrader,
+  ...MONSTER_MACHINES,
 };
 /** the figures of every machine, for src/sim/tuning.ts */
 export const SHED_CHANGES = Object.fromEntries(Object.entries(MACHINES).map(([id, m]) => [id, m.changes])) as Record<ShedCar | GarageBike, Changes>;

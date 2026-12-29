@@ -166,7 +166,7 @@ export const nose: Later = {
   params: { ...pass.params, half: [4.4, 3.65], maxGrade: .218, topSpeed: 58, grip: 7.1, cutSlope: 2.1, fillSlope: 3.15, ditch: .05,
     treeline: () => 335, density: .026, homes: 0, bluff: 0, stones: .28, skirts: .26, onward: .62 },
   species: { ...pass.species, ...orchard },
-  roads: [NOSE],
+  roads: [], // picked on the hills page, outside the ordinary stages and their return routes
   looks: ['nose_cloud'], names: [['The'], ['Nosebleed']], gap: ' ', sheer: 'exact', sea: 0, land,
   wood: (N, x, z) => smoothstep(-540, -600, z) * smoothstep(-1510, -1210, z) * smoothstep(30, -180, x) * saturate(.72 + N.at(x / 124, z / 111)),
   water: () => [{ s: 2820, side: -1, ford: false, y: DAM - 3.5, count: reservoir.length,

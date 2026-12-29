@@ -4,11 +4,14 @@ import { Career } from '../../src/game/career.ts';
 import { Purse } from '../../src/game/purse.ts';
 import { Records } from '../../src/game/records.ts';
 import { LEVELS } from '../../src/shared/career.ts';
+import { NOSE } from '../../src/shared/ascent.ts';
+import { suits } from '../../src/shared/fit.ts';
+import { HILLS } from '../../src/shared/climb.ts';
 import { BIKES, CAR_SPEC, type CarId } from '../../src/contracts.ts';
 import { WON } from '../../src/shared/prizes.ts';
 import { STAGES } from '../../src/stage/stages.ts';
 import { createUI } from '../../src/ui/index.ts';
-import type { GameUI, NavInput, ResultsData, UIHost } from '../../src/ui/types.ts';
+import type { GameUI, NavInput, RaceInfo, ResultsData, UIHost } from '../../src/ui/types.ts';
 
 beforeAll(() => { open(); put({ requestAnimationFrame: () => 1 }); }); afterAll(close);
 
@@ -17,9 +20,9 @@ function game() {
   const root = (document as unknown as { createElement(t: string): El }).createElement('div'), store = new Map<string, string>(), storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); } } as unknown as Storage, did: string[] = [], purse = new Purse(STAGES, () => null, () => storage), career = new Career(purse, () => storage);
   let settings = purse.allowed(new Records(() => storage).settings()), ui: GameUI;
   const own = Object.assign(Object.create(career) as Career, { start: (id: string) => did.push('career ' + id), enter: () => { settings = { ...settings, car: career.enter(settings.car) }; }, leave: () => {} });
-  const host = new Proxy({ stages: STAGES, two: null, shed: undefined, medals: { count: () => [0, 0, 0], golden: () => false }, purse, career: own, privateer: { on: false, enter() {}, leave() {} } as never, getSettings: () => settings, setSettings: (n: typeof settings) => { settings = n; }, record: () => null, preview: () => new Promise(() => {}), sound() {}, startStage: (s: { id: string }) => did.push('start ' + s.id), ahead: (s: { id: string }) => did.push('ahead ' + s.id), quit: (to?: 'ready') => { did.push('quit ' + to); ui.go(to ?? 'menu'); } } as Partial<UIHost>, { get: (t: any, k) => k in t ? t[k] : () => {} }) as UIHost;
+  const host = new Proxy({ stages: STAGES, two: null, shed: undefined, hillBook: undefined, medals: { count: () => [0, 0, 0], golden: () => false }, purse, career: own, privateer: { on: false, enter() {}, leave() {} } as never, getSettings: () => settings, setSettings: (n: typeof settings) => { settings = n; }, record: () => null, preview: () => new Promise(() => {}), sound() {}, startStage: (s: { id: string }) => did.push('start ' + s.id), ahead: (s: { id: string }) => did.push('ahead ' + s.id), quit: (to?: 'ready') => { did.push('quit ' + to); ui.go(to ?? 'menu'); } } as Partial<UIHost>, { get: (t: any, k) => k in t ? t[k] : () => {} }) as UIHost;
   ui = createUI(root as unknown as HTMLElement, host); ui.scenery(null); const page = () => root.querySelector('.foc-ready')!;
-  return { ui, did, page, career, purse, press: (...keys: NavInput[]) => { for (const k of keys) ui.nav(k, 'keyboard'); return ui.screen; }, focus: () => page().querySelector('.is-focus')!.textContent, get settings() { return settings; }, change: (f: (s: typeof settings) => void) => { settings = structuredClone(settings); f(settings); } };
+  return { ui, did, root, page, career, purse, press: (...keys: NavInput[]) => { for (const k of keys) ui.nav(k, 'keyboard'); return ui.screen; }, focus: () => page().querySelector('.is-focus')!.textContent, get settings() { return settings; }, change: (f: (s: typeof settings) => void) => { settings = structuredClone(settings); f(settings); } };
 }
 
 test('a road, "Ready?", and off: one more press for whoever is happy with everything', () => {
@@ -39,6 +42,17 @@ test('tyres left over from the snow are off before the page shows them; whoever 
   g.press('right', 'right', 'ok', 'right', 'right', 'right', 'back'); expect(g.settings.cars[g.settings.car].fit.tyres).toBe('snow'); expect(g.ui.screen).toBe('ready');
   const set = g.page().querySelectorAll('.foc-card4')[2]!; expect(set.children.at(-1)!.classList.contains('foc-thumb')).toBe(true); g.press('right', 'right'); expect(g.page().querySelector('.foc-note')!.textContent).toContain('wrong tyres');
   g.press('start'); expect(g.did.at(-1)).toStartWith('start'); expect(g.settings.cars[g.settings.car].fit.tyres).toBe('snow');
+});
+
+test('the mountain opens at Ready with gravel, and keeps a deliberate change of tyres', () => {
+  const g = game(); g.change(s => { s.cars[s.car].fit.tyres = 'snow'; }); g.ui.go('hills');
+  expect(g.press('left', 'ok')).toBe('ready'); expect(g.page().querySelector('.name')!.textContent).toBe(NOSE.name);
+  expect(g.did).toContain('ahead ' + NOSE.id); expect(g.settings.cars[g.settings.car].fit.tyres).toBe('team');
+  expect(suits(NOSE)).toEqual({ tyres: 'gravel', springs: 1, gears: -1 });
+  expect(g.press('right', 'right', 'ok')).toBe('setup');
+  expect(g.press('right', 'right', 'back')).toBe('ready'); expect(g.settings.cars[g.settings.car].fit.tyres).toBe('road');
+  expect(g.press('back')).toBe('hills'); g.press('ok', 'start');
+  expect(g.did.at(-1)).toBe('start ' + NOSE.id); expect(g.settings.cars[g.settings.car].fit.tyres).toBe('road');
 });
 
 test('the next stage after a result comes by the same page; Back leads to the roads', async () => {
@@ -75,4 +89,11 @@ test('on the way to a road the garage does not ask: there it is clear', () => {
 test('settings from before there were two: the car taken then stays, and the other kind gets the one everybody has', () => {
   const load = (car: string) => new Records(() => ({ getItem: (k: string) => k.endsWith('settings') ? JSON.stringify({ car }) : null, setItem() {} }) as unknown as Storage).settings();
   expect(load('tarn').taken).toEqual({ rally: 'tarn', cross: 'biscuit' }); expect(load('biscuit')).toMatchObject({ car: 'biscuit', taken: { rally: 'vesper', cross: 'biscuit' } });
+});
+test('a pause explains the controls of the bike on the hill, not of the car at home', () => {
+  const g = game(), says = () => g.root.querySelector('.foc-howto .cols')!.textContent;
+  const dials = { car: 'secondwind', top: 10, high: 1, red: 1, night: false, out: 0, back: 0, blown: false };
+  g.ui.stageReady({ spec: HILLS[0], dials, preview: { length: 1, xz: [], y: [], surfaces: [], medals: {}, splits: [] }, notes: [], record: null, ghost: false } as unknown as RaceInfo);
+  g.ui.go('pause'); expect(g.press('up', 'up', 'ok', 'right')).toBe('howto'); expect(g.settings.car).toBe('vesper'); expect(says()).toContain('Pedal in turn');
+  g.press('back'); g.ui.go('menu'); g.ui.go('howto'); expect(says()).not.toContain('Pedal in turn');
 });

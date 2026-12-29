@@ -25,6 +25,7 @@ function rotate(out: V, q: Quat, x: number, y: number, z: number) {
 }
 const copy = (o: V, v: V) => set(o, v[0], v[1], v[2]);
 
+export const KNOT: V = [.109, .545, .064]; // on the shoulder of the coat
 const RELEASE = .082; // the lid is clear of the top box
 
 /** A small rack of models in world space. The delivery event gives the landing height even in the stands.
@@ -317,7 +318,7 @@ export function act(id: CarId): Act {
       const { car } = m, f = car.wheels[0], b = car.wheels[2], q = car.quat, state = car.shed;
       lunch?.update(m);
       parked = m.parked; inside = m.inside; rpm = car.rpm; speed = Math.abs(car.speed);
-      const steer = parked ? .43 : f.steer, travel = parked ? 0 : f.travel;
+      const steer = parked ? bike === 'teaspoon' ? .12 /* the tyre stays inside the fairing */ : .43 : f.steer, travel = parked ? 0 : f.travel;
       const lean = atan2(2 * (q[0] * q[1] + q[2] * q[3]), 1 - 2 * (q[0] * q[0] + q[2] * q[2]));
       const sinceMark = m.hill ? state?.[1] ?? 0 : 0, won = smoothstep(0, .53, -sinceMark);
       away = !!m.ground && sinceMark > 0;
@@ -339,7 +340,8 @@ export function act(id: CarId): Act {
       const hang = clamp(-(lean + .17 * rolls) * .95, -.64, .64), fast = smoothstep(12, 39, speed);
       const iron = boot ? boot.update(m, lean, lean + .2 * rolls, !parked && !fall && speed > 4 && car.airTime < .08) : 0;
       // Whoever looks out of the helmet keeps to the saddle: standing up in a bend puts a shoulder before the eye. So does whoever has a boot on the ground.
-      const standing = pegs && !inside ? Math.max(rough * (1 - up), smoothstep(.01, .17, car.airTime)) * smoothstep(2, 8, speed) * (1 - iron) : 0;
+      // With somebody behind, stay on the pegs until both hands come down, even on landing.
+      const standing = pegs && !inside ? Math.max(rough * (1 - up), smoothstep(.01, .17, car.airTime), m.pillion ? wave : 0) * smoothstep(2, 8, speed) * (1 - iron) : 0;
       if (hinge) laid = parked || m.hill ? 0 : RECLINE * (state?.[2] ?? 0);
       if (pegs) rider.pegs(0, hip[0], hip[1], standing * (1 - .86 * fly), hang * (1 - 1.4 * iron) /* the bike goes down, the body stays up */, up);
       else { tipped(spot, .054 * hang, hip[0], hip[1]); rider.seated(spot[0], spot[1], spot[2]); rider.lean = .105 + .16 * Math.abs(steer); rider.bank = -.2 * hang; }
@@ -354,12 +356,13 @@ export function act(id: CarId): Act {
         rider.look += won * .69 * sin(3.9 * sinceMark);
       }
       const dirt = f.surface !== Surface.Tarmac && f.surface !== Surface.WetTarmac;
+      const out = m.hill === 'cheese' && q[0] * q[0] + q[1] * q[1] > .5 && !away && !won ? smoothstep(7, 18, speed) : 0;
       const dab = dirt && !boot ? smoothstep(.25, .58, Math.abs(lean)) * (1 - smoothstep(11, 19, speed)) * (1 - standing) : 0;
       for (let s = -1; s <= 1; s += 2) {
         const foot = s * lean < 0 ? dab : 0;
         steered(hand, px * s, py, pz);
         rider.hand(s, lerp(hand[0], .75 * s, wave), lerp(hand[1], 1.99, wave), lerp(hand[2], .16, wave));
-        if (!bicycle) rider.foot(s, s * (fx + .175 * foot), fy - .058 * foot, fz - fa * foot).knee(s, s * knee, .35, -1);
+        if (!bicycle) rider.foot(s, s * (fx + .175 * foot + .29 * out), fy - .058 * foot + .08 * out, fz - fa * foot - .36 * out).knee(s, s * knee, .35, -1);
         if (iron) { boot!.reach(rider, +(s > 0)); if (s * lean > 0) rider.elbow(s, s * .9, lerp(-.62, .3, iron), lerp(.47, .2, iron)); }
       }
       if (fly) rider.hanging(fly);
@@ -367,17 +370,21 @@ export function act(id: CarId): Act {
       if (fall) rider.tumble(fall, Math.floor(state![1]) + Number(!pegs), lean < 0 ? -1 : 1, bike === 'toaster' ? state![2] : 0);
       rider.solve(m); if (iron) for (let i = 0; i < 2; i++) boot!.settle(rider, i);
       if (bicycle && !fall) for (let i = 0; i < 2; i++) axis(rider.boots[i].q, 1, 0, 0, 0);
-      if (away) (landing ??= new Dismount(!!skim)).update(m, sinceMark);
+      if (away) (landing ??= new Dismount(!!skim, !!bicycle)).update(m, sinceMark);
       mated = !!m.pillion && !m.parked && !m.inside;
       if (mated) {
         const seat = PILLION[bike], front = bike === 'margherita' || bike === 'secondwind', coat = rider.pose('crew_rider_chest')!;
         // Bumps lift them off the saddle a moment after the rider, and they always come down a little late.
         const late = m.dt ? 1 - Math.exp(-m.dt * 9) : 0, jolt = Math.max(.75 * rough * smoothstep(3, 9, speed), smoothstep(.02, .2, car.airTime));
         hop += (jolt - hop) * (jolt > hop ? 1 : late); sway += (hang * (1 - iron) - sway) * (m.dt ? late : 1);
-        mate.seated(.05 * sway, seat.hip[0] + (front ? .07 : .15) * hop + .1 * standing * +!front, seat.hip[1] + .075 * up + .02 * Math.abs(sway) + (hinge ? .5 * laid : 0));
+        mate.seated(.05 * sway, seat.hip[0] + (front ? .07 : .15) * hop + .1 * standing * +!front, seat.hip[1] + .075 * up + .02 * wave + .02 * Math.abs(sway) + (hinge ? .5 * laid : 0));
         mate.lean = front ? .06 + .05 * rough : .13 + .1 * fast - .04 * up - .1 * hop; mate.bank = (front ? -.12 : -.19) * sway; mate.twist = -.05 * sway;
+        // Give the rider room to throw both hands up over a crest.
+        mate.lean -= .19 * wave;
         // Down at the page, and up again when it jumps about.
         mate.nod = bicycle ? .39 : front ? .16 : .34 - .5 * hop - .1 * up; mate.look = .3 * lean + .05 * sin(1.3 * m.time);
+        // With arms fully stretched in the wave, hold the sides of the belt or the sleeves go through the coat.
+        const tight = Math.max(up, .6 * hop) * (1 - wave);
         for (let s = -1; s <= 1; s += 2) {
           if (bicycle) {
             mate.hand(s, .104 * s, 1.328, -1.014).elbow(s, .6 * s, -.9, .18);
@@ -386,7 +393,7 @@ export function act(id: CarId): Act {
           }
           if (front) { mate.hand(s, .13 * s, .80, -.40).elbow(s, .8 * s, -.3, .1); mate.foot(s, seat.foot[0] * s, seat.foot[1], seat.foot[2]).knee(s, .2 * s, 1, -.4); continue; }
           // Round the waist, and right round when the front comes up.
-          offset(hand, coat.at, coat.q, s * lerp(.165, .07, Math.max(up, .6 * hop)), .115, lerp(-.045, -.165, Math.max(up, .6 * hop)));
+          offset(hand, coat.at, coat.q, s * lerp(.165, .07, tight), .115, lerp(-.045, -.165, tight));
           if (seat.arms && !hop) tipped(hand, s * seat.arms[0], seat.arms[1], seat.arms[2]); else if (seat.arms) for (let i = 0; i < 3; i++) hand[i] = lerp(i ? seat.arms[i] : s * seat.arms[0], hand[i], Math.min(1, hop * 1.4));
           mate.hand(s, hand[0], hand[1], hand[2]).elbow(s, (seat.arms ? .3 : .75) * s, -.5, seat.arms ? 1 : .35);
           mate.foot(s, s * (seat.foot[0] + .12 * up + .06 * hop), seat.foot[1] + .1 * up + .05 * hop, seat.foot[2] + .12 * up).knee(s, .5 * s, .4, -1);
@@ -403,6 +410,23 @@ export function act(id: CarId): Act {
       fallen = fall; axis(upright.q, 0, 0, 1, -lean * smoothstep(0, .125, fall) * (1 - smoothstep(.86, 1, fall)));
     },
     pose(name, turn, at) {
+      if (name === 'crew_rider_scarf' || name === 'crew_mate_scarf') {
+        if (parked || inside || name === 'crew_mate_scarf' && !mated) return null;
+        const back = name === 'crew_mate_scarf', chest = back ? mate.pose('crew_mate_chest')! : rider.pose('crew_rider_chest')!;
+        const coat = away && !back ? landing!.pose('crew_rider_chest', chest) : chest;
+        const wind = saturate(speed / 19), t = now * 17 + (back ? 2 : 0);
+        offset(tmp.at, coat.at, coat.q, KNOT[0], KNOT[1], KNOT[2]);
+        // On the way off and on again the reader passes the rider's shoulder. The ends spill out sideways.
+        const free = fall ? smoothstep(0, .046, fall) * (1 - smoothstep(.94, 1, fall)) : 0;
+        axis(tmp.q, 1, 0, 0, lerp(.92 - wind * (1.05 + .14 * sin(t) + .08 * sin(1.41 * t)), -.8, free));
+        if (free) {
+          const pass = 1 - smoothstep(.092, .15, fall) + smoothstep(.82, .91, fall);
+          axis(loose.q, 0, 1, 0, .73 * free * pass); mul(tmp.q, loose.q, tmp.q);
+        }
+        mul(tmp.q, coat.q, tmp.q);
+        if (!fall) return tmp;
+        rotate(loose.at, upright.q, tmp.at[0], tmp.at[1], tmp.at[2]); mul(loose.q, upright.q, tmp.q); return loose;
+      }
       if (name === 'notes' || name.startsWith('crew_mate_')) return mated ? along(name) : null;
       if (!parked || name.startsWith('pizza')) { const pizza = lunch?.pose(name, at); if (pizza !== undefined) return pizza; }
       if (name === 'chair' && laid) { axis(chair.q, 1, 0, 0, laid); tipped(chair.at, at[0], at[1], at[2]); return chair; }

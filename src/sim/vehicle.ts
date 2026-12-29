@@ -1,14 +1,18 @@
 import { CAR_SPEC, Surface, type CarId, type Controls, type Fit, type Ground, type GroundHit,
   type ShedCar, type SimEvent, type StageData, type Vehicle, type VehicleState, type WheelState } from '../contracts';
 import { clamp, lerp, saturate, wrapPi } from '../shared/mathx';
+import { ROCKER, TANDEM } from '../shared/quads';
 import { factsOf } from '../shared/places';
 import { dsin, dcos, datan, datan2, dexp } from '../stage/dmath';
 import { Aero } from './aero';
+import { FlickGauge } from './flick';
 import { Band } from './band';
 import { Contacts, type Moving } from './collisions';
 import { createBot, steerLock } from './driver';
 import { Motors } from './motors';
+import { Feet } from './shed/soletrader';
 import { Powertrain } from './powertrain';
+import { matador } from './shed/monsters';
 import { MACHINES, type Body } from './shed';
 import { LATE } from './shed/lean';
 import { bodyOf, eases, feelOf, tuningFor, tuningOf, type Tuning } from './tuning';
@@ -19,10 +23,11 @@ const wheel = (): WheelState => ({
   wet:0, load:0, slipLong:0, slipLat:0, px:0, py:0, pz:0,
 });
 
-export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'vesper', fit?: Fit | Tuning): Vehicle {
+export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'vesper', fit?: Fit | Tuning, jet = false): Vehicle {
   const tuning = tuningOf(id,fit,stage.spec);
   const { chassis: b, drive, steering, tyres, surfaces } = tuning;
   const dt = 1/b.hz, half = b.wheelbase/2, track = b.track/2, weight = b.gravity*b.mass/4, high = b.cg+b.lift;
+  const tandem = id === 'six' ? hit() : null;
   const inLine = b.feet?.every(x => x === 0);
   const leftRight = b.feet ?? [-track,track,-track,track], foreAft = [half,half,-half+b.lead,-half];
   // On an outfit the rider holds against the tug at the bars. A little of it still gets through.
@@ -38,11 +43,12 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   };
   if (tuning.electric) car.power = 0;
   const {pos, vel, angVel, wheels, quat} = car;
-  /** what it does that no car does; a car: null, and nothing below is any different */ const antics = (CAR_SPEC[id].shed || CAR_SPEC[id].bike) && MACHINES[id as ShedCar].antics?.(tuning,stage) || null;
+  /** what it does that no car does; a car: null, and nothing below is any different */ const antics = id === 'moonster' ? matador() : (CAR_SPEC[id].shed || CAR_SPEC[id].bike) && MACHINES[id as ShedCar].antics?.(tuning,stage,jet) || null;
   const lean = MACHINES[id as ShedCar]?.lean?.(tuning);
   const contacts = new Contacts(stage.colliders,tuning,factsOf(stage.spec.place)?.lap?.scrape);
-  const motors = tuning.electric ? new Motors(tuning,tuning.electric) : null, engine = motors ?? new Powertrain(tuning, stage.spec.place === 'nose' && id !== 'secondwind' ? stage.road.y[-stage.road.s0] : undefined);
-  const gauges = { kw: 0, abs: false, tc: false, stability: false };
+  const motors = tuning.electric ? new Motors(tuning,tuning.electric) : null, engine = motors ?? (id === 'soletrader' ? new Feet(tuning) : new Powertrain(tuning, stage.spec.place === 'nose' && id !== 'secondwind' ? stage.road.y[-stage.road.s0] : undefined));
+  const pencil = stage.spec.practice ? new FlickGauge(steering) : undefined;
+  const gauges = { ...(pencil && { flick: pencil }), kw: 0, abs: false, tc: false, stability: false };
   const aero = tuning.aero ? new Aero(tuning,tuning.aero) : null, lift = tuning.aero?.at ?? 0, swift = !!CAR_SPEC[id].fan;
   const coach = createBot(stage,steering.easySkill,id,tuning);
   /** the same helpers for the longer way of a circuit, and whether they mean to go there next */
@@ -104,6 +110,8 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   // it stands on it and has cut no more than a corner.
   function follow() {
     ground.sample(pos[0],pos[2],centre);
+    // In the pits any of the three circuits is ours to take. There is no prescribed route or shortcut.
+    if (stage.spec.practice) { car.s = centre.s; car.d = centre.d; along = clamp(Math.round(car.s-road.s0),0,road.count-1); return; }
     if (lap) centre.s += lap*Math.round((road.s0+along-centre.s)/lap); // the ground knows one lap, the car how many it has driven
     // Across the inside of a bend the road goes by faster than the car, but not any faster than this.
     reach = Math.min(8,reach+3*dt*Math.sqrt(vel[0]*vel[0]+vel[2]*vel[2]));
@@ -145,8 +153,22 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     for (let i=0; i<4; i++) {
       const w = wheels[i], h = groundHits[i], x = leftRight[i], f = foreAft[i];
       w.px = pos[0]+rx*x+fx*f; w.pz = pos[2]+rz*x+fz*f;
-      ground.sample(w.px,w.pz,h);
+      if (tandem && i >= 2) {
+        // Rocker bogie. One driven shaft per side, two contact patches. The pivot sees their mean
+        // height until it hits a stop, then rides up with the higher one. Take grip from the loaded end.
+        ground.sample(w.px+fx*TANDEM,w.pz+fz*TANDEM,h);
+        ground.sample(w.px-fx*TANDEM,w.pz-fz*TANDEM,tandem);
+        const tilt = clamp(.5*(h.y-tandem.y)-fy*TANDEM,-ROCKER,ROCKER);
+        h.y = Math.max(h.y-fy*TANDEM-tilt,tandem.y+fy*TANDEM+tilt);
+        h.nx = .5*(h.nx+tandem.nx); h.ny = .5*(h.ny+tandem.ny); h.nz = .5*(h.nz+tandem.nz);
+        if (tilt < 0) { h.surface = tandem.surface; h.wet = tandem.wet; }
+      } else ground.sample(w.px,w.pz,h);
       w.surface = h.surface; w.wet = h.wet;
+      if (b.beam && i >= 2) {
+        // The walking beam puts half the load at each end. Remember its tilt for the picture and the film.
+        const a = ground.height(w.px+fx*b.beam,w.pz+fz*b.beam), z = ground.height(w.px-fx*b.beam,w.pz-fz*b.beam);
+        h.y = .5*(a+z); car.shed![i] = clamp(.5*(a-z)-fy*b.beam,-.19,.19);
+      }
       if (h.surface === Surface.DeepWater) { h.y -= sunk; afloat++; }
       w.py = h.y + surfaces[h.surface][6]*dsin(w.px*tyres.chatterX+w.pz*tyres.chatterZ);
       const gap = w.py - (pos[1]+ry*x+fy*f) + b.lift;
@@ -189,7 +211,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     aero?.settle();
     yawRate = pitchRate = rollRate = steer = accumulator = shift = splash = scrape = throttleCut = swung = loose = against = pulled = 0;
     vel.fill(0); slopeX.fill(0); slopeZ.fill(0);
-    engine.reset(); contacts.reset(again); gauges.kw = 0; gauges.abs = gauges.tc = gauges.stability = false;
+    pencil?.reset(); engine.reset(); contacts.reset(again); gauges.kw = 0; gauges.abs = gauges.tc = gauges.stability = false;
     car.gear = 1; car.rpm = drive.idle; car.shifting = car.limiter = false;
     car.throttle = car.brake = car.handbrake = car.airTime = car.boost = 0;
     if (tuning.electric) car.power = 0;
@@ -234,24 +256,26 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
 
   // Swing away from the bend, come off the power, throw the car into it: the tail comes round by itself. Whoever does that
   // means it, so the help keeps out of it for a moment. It is still there to catch the slide with the steering.
-  function flick(stick: number, pedal: number, slip: number, events: SimEvent[]) {
+  function flick(stick: number, pedal: number, slip: number, hand: number, events: SimEvent[]) {
     loose = Math.max(0,loose-dt); gone += dt;
-    if (loose && !shown && Math.abs(slip) > steering.flickAngle) { shown = true; events.push({type:'flick'}); }
+    pencil?.step(dt,stick,hand,slip,loose);
+    if (loose && !shown && Math.abs(slip) > steering.flickAngle) { shown = true; events.push({type:'flick'}); pencil?.counted(); }
     if (Math.abs(stick) < steering.flickStick) return;
     const to = Math.sign(stick);
     if (to !== swung) {
-      if (gone < steering.flickGap && jab < steering.flickSwing && pedal < steering.flickPedal && car.speed > steering.flickSpeed && !car.airTime) { loose = steering.flickTime; shown = false; }
+      if (gone < steering.flickGap && jab < steering.flickSwing && pedal < steering.flickPedal && car.speed > steering.flickSpeed && !car.airTime) { loose = steering.flickTime; shown = false; pencil?.swing(hand); }
+      else if (pencil && swung && (!loose || shown)) pencil.missed(car,jab,gone,pedal);
       swung = to; jab = 0;
     }
     jab += dt; gone = 0;
   }
 
   function tick(input: Controls, events: SimEvent[]) {
-    if (antics?.hands) { Object.assign(hands,input); pressed = !!input.aero; stale &&= pressed; hands.aero = pressed && !stale; lend(); antics.hands(frame,hands,events); if (!held) take(); input = hands; }
+    if (antics?.hands) { Object.assign(hands,input); hands.rear = input.rear; pressed = !!input.aero; stale &&= pressed; hands.aero = pressed && !stale; lend(); antics.hands(frame,hands,events); if (!held) take(); input = hands; }
     let pedal = input.throttle, brake = input.brake, stick = input.steer;
     const speed = Math.abs(car.speed), side = vel[0]*dy-vel[2]*sy;
     const slip = datan2(side,Math.max(steering.helpSpeed,car.speed));
-    if (!held) flick(input.steer,input.throttle,slip,events);
+    if (!held) flick(input.steer,input.throttle,slip,input.handbrake,events);
     const help = car.speed > 0 ? saturate(car.speed/steering.helpSpeed)*(1-input.handbrake) : 0, firm = help*(1-saturate(loose/steering.flickFade));
     /** in the open only a car that steers all by itself follows the track; the others are free, and may go so fast */
     const free = band && feel.lane < 1 && car.gear > 0 && speed > steering.helpSpeed && !input.handbrake && !held ? band.open(along) : 0;
@@ -299,6 +323,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     const rate = steering.rate*dt/(1+steering.rateSpeed*speed)*(steer*(target-steer)<0 ? steering.returnRate : 1);
     steer += clamp(target-steer,-rate,rate);
     wheels[0].steer = wheels[1].steer = steer;
+    antics?.rear?.(frame,input.rear);
     car.handbrake = input.handbrake;
     if (aero) { aero.update(car,!!input.aero,dt,yawRate*speed); engine.drain = aero.watts; }
     engine.update(car,held,pedal,brake,shift,throttleCut,events);
@@ -319,7 +344,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
 
     for (let i=0; i<4; i++) {
       const w = wheels[i], x = leftRight[i], f = lever[i], load = w.load;
-      const sin = i<2 ? sn : 0, cos = i<2 ? cs : 1;
+      const sin = i<2 ? sn : w.steer ? dsin(w.steer) : 0, cos = i<2 ? cs : w.steer ? dcos(w.steer) : 1;
       const vx = side-yawRate*f, vf = forward+yawRate*x;
       const along = vf*cos-vx*sin, across = vx*cos+vf*sin;
       const surface = surfaces[w.surface], mu = surface[0], lat = surface[1], lng = surface[2];
