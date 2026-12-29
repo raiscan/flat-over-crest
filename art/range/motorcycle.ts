@@ -2,6 +2,7 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { CAR_SPEC } from '../../src/contracts.ts';
 import { FRAME, type Bike, type Frame } from '../../src/shared/bikes.ts';
+import { type Helmet, helmetMaterials } from './helmets.ts';
 import { crew, crewMaterials, notes, type Clothes } from './crew.ts';
 import { Press, type UV, type V, X, Y, Z, mul, plus, sub, steps } from './press.ts';
 import { rail } from './open.ts';
@@ -24,7 +25,7 @@ export interface Make {
   /** fork: legs from the middle, how high the lower ones reach, their radius, that of the sleeves and what those are made of */
   legs: [apart: number, high: number, radius: number, sleeve: number, sleeves: string];
   /** where the foot of the stand is hinged */ stand: number;
-  /** what the rider wears, and the co-driver on the back */ clothes: Clothes; mate: Clothes; /** the rider's boots have iron soles of this material, and move by themselves */ iron?: string;
+  /** what the rider wears, and the co-driver on the back */ clothes: Clothes; mate: Clothes; helmets?: [Helmet, Helmet]; /** the rider's boots have iron soles of this material, and move by themselves */ iron?: string;
   /** the far-away block that casts the shadow: body, bars (height of middle, height) */ block: [body: number, bars: number];
   rim: { base: V; roughness?: number; metallic?: number };
   /** cast instead of wires: arms, how wide one is, how far it leans round, two and two (a fork) */ cast?: [arms: number, wide: number, sweep?: number, forked?: boolean];
@@ -188,7 +189,9 @@ export function cycle(id: Bike, make: Make, head: V, brake: V, build: (p: Press)
     p.tube('stand', dark, [-.111, make.stand, .116], foot, .014, lod ? 4 : 8, !lod);
     p.box('stand', dark, foot, [.072, .014, .085]);
     build(p);
-    crew(p, 'rider', make.clothes, { stripe: [.84, .94], iron: make.iron }); crew(p, 'mate', make.mate, { passenger: true }); notes(p, 'notes');
+    const stripe: [number, number] = [id === 'boilwash' ? .5 : .15, .94];
+    crew(p, 'rider', make.clothes, { tails: true, helmet: make.helmets?.[0], stripe: make.helmets ? stripe : [.84, .94], iron: make.iron });
+    crew(p, 'mate', make.mate, { passenger: true, tails: true, helmet: make.helmets?.[1], stripe: make.helmets && stripe }); notes(p, 'notes');
     for (const node of p.nodes.values()) for (const part of node.parts) used.add(part.material);
     p.write(dir + 'car' + (lod ? '_lod' + lod : '') + '.glb');
     console.log(id, lod, p.nodes.size, 'parts', [...p.nodes.values()].reduce((n, node) => n + node.parts.reduce((m, a) => m + a.index.length / 3, 0), 0), 'triangles');
@@ -205,7 +208,7 @@ export function cycle(id: Bike, make: Make, head: V, brake: V, build: (p: Press)
   table.brass = { base: [.81, .406, .082], metallic: .74, roughness: .32 };
   table.crust = { base: [.83, .331, .064], roughness: .77 };
   table.card = { base: [.82, .62, .33], roughness: .86 }; table.pie = { ...table.dash };
-  Object.assign(table, crewMaterials, make.own);
+  Object.assign(table, crewMaterials, helmetMaterials, make.own);
   for (const key of Object.keys(table)) if (!used.has(key)) delete table[key];
   for (const key of used) if (!table[key]) throw Error(key);
   table.needles = { rpm: { zero: 2.27, full_scale: -2.27, maximum: dials[0] }, speed: { zero: 2.27, full_scale: -2.27, maximum: dials[1] } };

@@ -23,6 +23,7 @@ function rotate(out: V, q: Quat, x: number, y: number, z: number) {
 }
 const copy = (o: V, v: V) => set(o, v[0], v[1], v[2]);
 
+export const KNOT: V = [.109, .535, .064]; // on the shoulder of the coat
 const RELEASE = .082; // the lid is clear of the top box
 
 /** A small rack of models in world space. The delivery event gives the landing height even in the stands.
@@ -383,6 +384,16 @@ export function act(id: CarId): Act {
       fallen = fall; axis(upright.q, 0, 0, 1, -lean * smoothstep(0, .125, fall) * (1 - smoothstep(.86, 1, fall)));
     },
     pose(name, turn, at) {
+      if (name === 'crew_rider_scarf' || name === 'crew_mate_scarf') {
+        if (parked || inside || name === 'crew_mate_scarf' && !mated) return null;
+        const back = name === 'crew_mate_scarf', coat = back ? mate.pose('crew_mate_chest')! : rider.pose('crew_rider_chest')!;
+        const wind = saturate(speed / 19), t = now * 17 + (back ? 2 : 0);
+        offset(tmp.at, coat.at, coat.q, KNOT[0], KNOT[1], KNOT[2]);
+        axis(tmp.q, 1, 0, 0, .55 - wind * (.68 + .14 * sin(t) + .08 * sin(1.41 * t)));
+        mul(tmp.q, coat.q, tmp.q);
+        if (!fall) return tmp;
+        rotate(loose.at, upright.q, tmp.at[0], tmp.at[1], tmp.at[2]); mul(loose.q, upright.q, tmp.q); return loose;
+      }
       if (name === 'notes' || name.startsWith('crew_mate_')) return mated ? along(name) : null;
       if (!parked || name.startsWith('pizza')) { const pizza = lunch?.pose(name, at); if (pizza !== undefined) return pizza; }
       if (name === 'chair' && laid) { axis(chair.q, 1, 0, 0, laid); tipped(chair.at, at[0], at[1], at[2]); return chair; }

@@ -1,13 +1,15 @@
 /** The open-air crew. A coat, a helmet and eight sleeves and trouser legs, drawn about their joints. */
+import { helmet, muffler, type Helmet } from './helmets.ts';
 import type { Cloth } from './onesies/suit.ts';
-import { ARCH, Figure, LOWER, SHIN, THIGH, UPPER } from '../../src/gfx/shed/crew.ts';
+import { KNOT } from '../../src/gfx/shed/bikes.ts';
+import { ARCH, Figure, offset, LOWER, SHIN, THIGH, UPPER } from '../../src/gfx/shed/crew.ts';
 import { type Press, type V, type UV, O, X, Y, Z, mul, plus, steps } from './press.ts';
 
 export type Clothes = 'rally' | 'cross' | 'tweed' | 'gown' | 'wax' | 'chef' | 'onesie';
 interface Outfit {
   cloth?: Cloth; passenger?: boolean; headOnly?: boolean; flatBoots?: boolean; /** boots of their own with an iron sole, of this material */ iron?: string;
   /** A clear spot in the livery for the stripe on the helmet. */
-  stripe?: [number, number];
+  helmet?: Helmet; tails?: boolean; stripe?: [number, number];
 }
 const dye = (base: V, roughness = .82, clearcoat = 0) => ({ base, roughness, clearcoat });
 export const crewMaterials = {
@@ -38,7 +40,7 @@ function strip(p: Press, name: string, m: string, rows: number[][], face = -1, s
   }, mul(Z, face), undefined, shade);
 }
 
-function helmet(p: Press, name: string, clothes: Clothes, { passenger, stripe, cloth }: Outfit) {
+function hood(p: Press, name: string, clothes: Clothes, { passenger, stripe, cloth }: Outfit) {
   const race = clothes === 'cross', vintage = clothes === 'wax' || clothes === 'tweed', cook = clothes === 'chef';
   const shell = cloth ? cloth.hood : passenger ? 'scarlet' : 'helmet', trim = cloth && !cloth.split ? cloth.trim : passenger ? 'helmet' : race ? 'mustard' : clothes === 'tweed' ? 'tweed' : 'scarlet';
   const n = p.count(24, 12, 8), near = !p.lod;
@@ -381,19 +383,22 @@ export function notes(p: Press, name: string) {
 }
 export function crew(p: Press, prefix: string, clothes: Clothes = 'rally', options: Outfit = {}) {
   const root = 'crew_' + prefix + '_', passenger = !!options.passenger;
-  helmet(p, root + 'head', clothes, options);
+  if (options.helmet && !options.cloth) helmet(p, root + 'head', options.helmet, passenger, options.stripe);
+  else hood(p, root + 'head', clothes, options);
   if (options.headOnly) return;
   const coat = options.cloth ? options.cloth.coat : clothes === 'tweed' ? 'tweed' : clothes === 'gown' ? passenger ? 'scarlet' : 'sky' : clothes === 'wax' ? passenger ? 'mustard' : 'wax' :
     clothes === 'chef' ? 'wool' : clothes === 'cross' ? 'sky' : 'serge';
   jacket(p, root + 'chest', clothes, coat, passenger, options.cloth); limbs(p, root, clothes, coat, passenger, options.flatBoots, options.cloth, options.iron);
+  if (!options.cloth && (options.helmet === 'basin' || options.helmet === 'jet' || options.helmet === 'raid')) muffler(p, root, passenger, !!options.tails);
   // Give the undriven GLB a pose too. Its rest heights are what the dirt and snow go by.
   const figure = new Figure(prefix, !!options.iron);
   if (clothes === 'cross' || clothes === 'wax' && !passenger) figure.pegs(0, .964, .2);
   else figure.seated(0, .762, .15);
   figure.solve();
   for (const node of p.nodes.values()) {
-    const at = figure.pose(node.name); if (!at) continue;
+    const scarf = node.name === root + 'scarf', at = figure.pose(scarf ? root + 'chest' : node.name); if (!at) continue;
     node.translation = at.at; node.rotation = at.q;
+    if (scarf) offset(node.translation = [0, 0, 0], at.at, at.q, ...KNOT);
     for (const part of node.parts) if (part.color) for (let i = 0; i < part.color.length; i += 4) {
       part.color[i + 1] = Math.round(255 * max(.08, 1 - node.translation[1] * .74));
     }
