@@ -11,7 +11,7 @@ export interface TileId { level: number; ix: number; iz: number }
 const key = (ix: number, iz: number) => (ix + 32768) * 65536 + (iz + 32768);
 
 /** which tiles exist: everything within reach of the road, plus every parent */
-export function listTiles(plan: Plan): TileId[][] {
+export function listTiles(plan: Pick<Plan, 'spec' | 'branches'> & { track: Pick<Plan['track'], 'road'> }): TileId[][] {
   const r = plan.track.road, out: TileId[][] = []; let need = new Map<number, TileId>();
   for (let level = 0; level < 5; level++) {
     const span = LEVEL_CELL[level] * TILE_CELLS, R = level === 1 && r.wide ? Math.max(REACH[1], r.wide[0].reduce((a, b) => Math.max(a, b)) + 4, r.wide[1].reduce((a, b) => Math.max(a, b)) + 4) : level || !factsOf(plan.spec.place)?.lap ? REACH[level] : LAP_REACH, step = Math.max(1, Math.floor(Math.min(span / 8, 64))), have = need; need = new Map();

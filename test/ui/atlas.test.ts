@@ -15,13 +15,14 @@ import { GREEN, LANDS, neighbour, sites } from '../../src/shared/privateer/world
 
 test('from every door to every other, even when the rally and sprint share a flagpole', () => {
   const arrangements = new Set<string>();
-  for (let week = 1; week <= 64; week++) for (const place of CUPS.filter(region)) {
+  for (const practice of [false, true]) for (let week = 1; week <= 64; week++) for (const place of CUPS.filter(region)) {
     const w = weekendOf(11, week, week % 5 + 1, TRACKS);
     w.sprint.road = STAGES.find(s => s.place === place)!;
-    const all = sites(w), flags = all.filter(s => s.flag), key = flags.map(s => s.land).join();
+    const all = sites(w, practice), flags = all.filter(s => s.flag), key = practice + flags.map(s => s.land).join();
     if (arrangements.has(key)) continue;
     arrangements.add(key);
     expect(all.filter(s => height(s.land, ...s.at) < .09).map(s => [s.id, s.land])).toEqual([]);
+    expect(all.filter(s => s.kind === 'track')).toHaveLength(Number(practice));
     expect(new Set(all.map(s => s.id)).size).toBe(all.length);
     expect(all.filter(s => s.kind === 'dealer').map(s => [s.id, s.land])).toEqual(MAKERS.map(m => [m.name, m.home]));
     expect(all.filter(s => s.kind === 'circuit' || s.flag?.kind === 'cross')).toHaveLength(CIRCUITS.length);

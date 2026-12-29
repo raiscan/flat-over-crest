@@ -7,6 +7,7 @@ import { World } from '../../src/gfx/world.ts';
 import { Overtaken, room } from '../../src/shared/files.ts';
 import { createGround, STAGES } from '../../src/stage/index.ts';
 import { kindsOf } from '../../src/stage/species.ts';
+import { makeTrack } from '../../src/stage/practice.ts';
 import { card, line, pictures, plugIn, rest, unplug } from './fakecard.ts';
 
 // The plants of a place weigh hundreds of megabytes: those of two places may lie on the graphics card, on a small one those of one place.
@@ -95,3 +96,17 @@ test('a small card holds the plants of one place', async () => {
   world.expect(stage('jarvi').spec, false); await quiet(); world.frame(scene); expect(here()).toEqual(all('glen')); world.expect(stage('terra').spec, true); await quiet(); world.frame(scene); await go(stage('terra')); expect(here()).toEqual(all('terra'));
   expect(most).toBe(1); expect(card.wrong).toEqual([]);
 }, 60000);
+
+test('the snow spruces at the track stay on the card until the next road is on the screen', async () => {
+  const track = makeTrack();
+  try {
+    for (const small of [false, true]) {
+      room.small = small; await open();
+      await go({ ...flat, spec: track.spec, scatter: track.scatter });
+      world.expect(stage('terra').spec, false); await quiet(); world.frame(scene);
+      expect(card.wrong).toEqual([]);
+      for (const k of world.r.flora!.kinds) for (const t of Object.values(k.tex)) expect((t.col.handle as any).gone).toBe(false);
+      await go(stage('terra'), false, true); expect(card.wrong).toEqual([]);
+    }
+  } finally { room.small = false; }
+}, 30000);

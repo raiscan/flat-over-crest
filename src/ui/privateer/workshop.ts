@@ -14,7 +14,7 @@ import { tuned } from '../../sim/workshop.ts';
 import { RAMP } from '../../game/privateer.ts';
 import { h, type Child } from '../dom.ts';
 import { roll } from './rollers.ts';
-import { Split, capital, facts, groundOf, many, pounds, say, title, type Fact, type Line, type Row, type Shell } from './kit.ts';
+import { Split, canPractise, capital, facts, groundOf, many, pounds, say, title, type Fact, type Line, type Row, type Shell } from './kit.ts';
 
 const metres = (x: number) => (Number.isFinite(x) ? `${x.toFixed(0)} m` : 'never'), secs = (x: number) => (Number.isFinite(x) ? `${x.toFixed(1)} s` : 'never');
 /** measured on the bench of src/sim/workshop.ts: this car, and the same car with something else on it */
@@ -142,6 +142,7 @@ export class SetupPage extends Split {
   protected lines(): Row[] {
     const { sh } = this, m = sh.book.motor; if (!m) return none(sh);
     return [{ head: 'Set-up', right: `${m.year} ${nameOf(m.id)}` }, ...fittings(sh, m, () => this.redraw()),
+      ...(canPractise(sh) ? [{ id: 'track', k: 'Try it', v: 'Free', note: 'Test track · The Spare Mile', ok: () => sh.practise!() }] : []),
       ...controls(sh,m,() => this.redraw()),
       { head: 'What helps you', right: purist(m) ? 'Unaided: 10% extra' : '' }, ...systems(sh,m,() => this.redraw()),
       { id: 'why', k: 'Why are there no levels here?', cls: 'mild', card: () => ({ body: [title('No levels here'), say('In this career a car helps its driver with what it really has. The driving help under Options has no say.'), say('Old cars have nothing. Later ones came with more and more. Most of it can be fitted, and all of it can be switched off. If nothing helps for a whole event, the old hands pay a tenth more.')] }) }];
