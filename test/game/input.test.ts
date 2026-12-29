@@ -178,6 +178,15 @@ test('the other thumb looks round until one click, then steers without moving th
   hold(right(1, 0, [10])); expect(step().rear).toBeUndefined(); expect(input.lookAside).toBe(1);
 });
 
+test('the camera gives up after four seconds but a truck holds rear lock for five', () => {
+  const { input, hold } = hands('drive'), step = () => input.step(0, 1 / 60, true);
+  input.newRun(true);
+  hold(right(0), 60); hold(right(0, 0, [0])); hold(right(0));
+  hold(right(1, 0, [10])); expect(step().rear).toBe(1);
+  hold(right(1), 5 * 60); expect(step().rear).toBe(1);
+  hold(right(1, 0, [10])); expect(step().rear).toBeUndefined(); expect(input.lookAside).toBe(0);
+});
+
 test('either horn button stays down while the right stick steers the back of a jet truck', () => {
   const { input, hold } = driver(), step = () => input.step(0, 1 / 120, true);
   input.newRun(true);

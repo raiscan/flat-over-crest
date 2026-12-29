@@ -54,7 +54,7 @@ describe('from the dealer to the works', () => {
     for (const id of works) for (const fit of [newFit(), { tyres: 'snow', springs: 1, gears: -1, engine: 0 } as const]) { const full = sound({ id, parts: FULL, fit }), real = tuningFor(id, fit, true); if (own.includes(id)) { expect(full).toEqual(tuningFor(id, fit, true, true)); expect({ ...full, drive: null }).toEqual({ ...real, drive: null }); expect(kilowatts(full)).toBeGreaterThan(kilowatts(real) * 1.05); } else if (id === 'cabbage') expect(full).toEqual({ ...real, drive: { ...real.drive, diesel: true } }); else expect(full).toEqual(real); }
   });
   test('the tractor is what it was before there were real cars, part by part', () => {
-    const print = (t: string) => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x01000193); return (h >>> 0).toString(36); }, text = (t: Tuning) => JSON.stringify(t, (k, v) => (k === 'diesel' || k === 'aero' || k === 'blockLoss' /* no barrier was made of plastic */ || ['balance', 'air', 'feet', 'lead', 'chain', 'rough'].includes(k) && !v || k === 'rolling' && v === 1 ? undefined : k === 'surfaces' ? v.slice(0, 16) /* there was no desert then */ : v));
+    const print = (t: string) => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x01000193); return (h >>> 0).toString(36); }, text = (t: Tuning) => JSON.stringify(t, (k, v) => (k === 'diesel' || k === 'aero' || k === 'blockLoss' /* no barrier was made of plastic */ || ['balance', 'air', 'feet', 'lead', 'chain', 'rough', 'beam'].includes(k) && !v || k === 'rolling' && v === 1 ? undefined : k === 'surfaces' ? v.slice(0, 16) /* there was no desert then */ : v));
     expect([{}, { engine: 1, gearbox: 1, body: 2 }, { engine: 2, diffs: 1, suspension: 2, tyres: 1 }, FULL].map(parts => print(text(sound({ id: 'bull', parts, fit: newFit() }))))).toEqual(['y04hhr', '1ff40n8', '1x5urd', '12br906']);
   });
   test('the dealer has the road car: its own limit, as many gears as it had, and a better box makes it no slower on the straight than its cogs do', () => {
@@ -83,6 +83,17 @@ describe('faults', () => {
     const nose = hits(Hit.Tree, 15, 1, 0), side = hits(Hit.Tree, 15, 0, 1), tail = hits(Hit.Tree, 15, -1, 0); expect(nose.radiator).toBeGreaterThan(0.3); expect(nose.lamp).toBe(1); expect(side.steering).toBeGreaterThan(0.3); expect(side.radiator).toBeUndefined(); expect(tail.exhaust).toBeGreaterThan(0.3); expect(hits(Hit.Bush, 25, 1, 0)).toEqual({}); expect(hits(Hit.Tree, 2, 1, 0)).toEqual({});
     let bare = 0, plated = 0; thump(9, true, { guard: false, suspension: 0, cage: false }, (f, x) => { if (f === 'sump') bare += x; }); thump(9, true, { guard: true, suspension: 0, cage: false }, (f, x) => { if (f === 'sump') plated += x; }); expect(plated).toBeLessThan(bare * 0.2);
   });
+});
+
+test('a bought Matador takes automatic and manual rear steering and can switch both off', () => {
+  const { stage, ground } = fixture(), truck = createOwned(stage, ground, build('moonster')), w = truck.state.wheels;
+  truck.place(0);
+  run(truck, 50, { ...gas(0, 1), rear: 0 });
+  expect(w[0].steer).toBeLessThan(-.1);
+  expect(w[2].steer).toBeCloseTo(-w[0].steer / 9, 5);
+  run(truck, 20, { ...gas(0), rear: 1 });
+  expect(w[3].steer).toBeCloseTo(-11 * Math.PI / 180, 5);
+  run(truck, 1, gas(0)); expect(w[2].steer).toBe(0); expect(w[3].steer).toBe(0);
 });
 
 describe('on the road', () => {
