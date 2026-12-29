@@ -149,7 +149,7 @@ export class World implements WorldView {
   /** a sharpness chosen by hand stays; 0 means we find it ourselves */
   private choose() {
     const s = this.settings; if (!s) return; if (s.renderScale) { this.pace = null; this.scale = s.renderScale; return; }
-    const id = `${this.width}x${this.height}:${s.quality}:${this.r.rayTracing ? 1 : 0}`; if (this.pace && id === this.paceId) return; this.paceId = id; this.pace = new Pace(remembered(id) ?? firstScale(this.width, this.height)); this.scale = this.pace.scale;
+    const id = `${this.width}x${this.height}:${s.quality}:${this.r.rayTracing ? 1 : 0}:2`; /* 2: what was found while a quick screen still cost sharpness no longer counts */ if (this.pace && id === this.paceId) return; this.paceId = id; this.pace = new Pace(remembered(id) ?? firstScale(this.width, this.height)); this.scale = this.pace.scale;
   }
   settled() { return this.r.g.done(); }
   /** the page is running but nothing is drawn: a good moment to see how fast the screen itself is */
