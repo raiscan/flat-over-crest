@@ -9,19 +9,20 @@ type Point = [x: number, r: number, light: number];
 function revolve(s: Shape, line: Point[], n: number, cuts = false) {
   const slopes = line.map(([x, r], i) => { const [u, v] = line[(i + 1) % line.length], l = hypot(x - u, r - v); return [(r - v) / l, (u - x) / l]; });
   let last: number[] = [];
-  for (let i = 0; i <= line.length; i++) {
+  // Two prints around the wheel. Take the maker and motto from the shared picture, leaving out the small car's tyre size.
+  for (const half of [0, 1]) for (let i = 0; i <= line.length; i++) {
     const k = i % line.length, [x, r, light] = line[k], [a, b] = slopes.at(k - 1)!, [c, d] = slopes[k], sharp = a * c + b * d < .74;
     // Keep the lettering on the wall however many ribs there are between the shoulders.
     const rowIndex = Math.min(k, line.length - 1 - k), tex = Math.min(.5, rowIndex / 15);
     function row(u: number, v: number) {
       const l = hypot(u, v), shoulder = cuts && (rowIndex === 5 || rowIndex === 6);
-      return Array.from({ length: n + 1 }, (_, j) => {
-        const cut = shoulder && j % 3 === 1, f = (j + (cuts ? (1 - j % 3) * .88 : 0)) / n, angle = f * turn;
-        return s.add(round(x, r - (cut ? .004 : 0), angle), round(u / l, v / l, angle), f * 3 + .75, k === rowIndex ? tex : 1 - tex, cut ? 50 : light, light < 150 ? 205 : 125);
+      return Array.from({ length: n / 2 + 1 }, (_, j) => {
+        const cut = shoulder && j % 3 === 1, f = (j + (cuts ? (1 - j % 3) * .88 : 0)) / n, angle = (f + half * .5) * turn;
+        return s.add(round(x, r - (cut ? .004 : 0), angle), round(u / l, v / l, angle), (k === rowIndex ? .994 : .438) - .864 * f, k === rowIndex ? tex : 1 - tex, cut ? 50 : light, light < 150 ? 205 : 125);
       });
     }
     const before = sharp ? row(a, b) : row(a + c, b + d);
-    if (i) for (let j = 0; j < n; j++) s.quad(last[j], before[j], before[j + 1], last[j + 1]);
+    if (i) for (let j = 0; j < n / 2; j++) s.quad(last[j], before[j], before[j + 1], last[j + 1]);
     if (i < line.length) last = sharp ? row(c, d) : before;
   }
 }
