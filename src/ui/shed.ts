@@ -453,6 +453,7 @@ export class Uncover implements Screen {
       host.machine?.('stilts', true); host.reveal?.('stilts');
       let tries = 0, named = false;
       const watch = () => {
+        if (document.hidden) { this.timer = window.setTimeout(watch, 120); return; }
         if (!named && ((host.revealTime?.() ?? 4) >= 1.8 || tries === 46)) {
           named = true;
           this.plate.replaceChildren(rose(), h('div', 'foc-label sig', 'Yours now'), h('div', 'model rise', bodyFor('stilts', id)!.name), h('p', '', 'Hold the horn for the jet.'));
