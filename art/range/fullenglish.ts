@@ -5,7 +5,7 @@ import { all, axes, beam, block, c, cover, hull, line, pot, shaft, sheet } from 
 import { arm, bars, blue, body, bright, clocks, coil, crosser, cycle, dark, drive, flow, fork, hide, pipe, plate, board, rubber, sides, white, paint, type Make } from './motorcycle.ts';
 
 const { sin, cos, PI } = Math, head: V = c(0, .66, .971), tail: V = c(0, -1.158, .64);
-const make: Make = { ...crosser, rims: [.2159, .2032], wires: false, blocks: [0, 28, .006, .036], cast: [5, .022], discs: { front: .16, rear: .15, two: true }, legs: [.122, .56, .0225, .031, 'soot'], top: 1.03, lead: .02, stand: .2, clothes: 'chef', mate: 'gown', block: [.5, .46], rim: { base: [.05, .05, .053], metallic: .6, roughness: .4 },
+const make: Make = { ...crosser, helmets: ['tour', 'flip'], rims: [.2159, .2032], wires: false, blocks: [0, 28, .006, .036], cast: [5, .022], discs: { front: .16, rear: .15, two: true }, legs: [.122, .56, .0225, .031, 'soot'], top: 1.03, lead: .02, stand: .2, clothes: 'chef', mate: 'gown', block: [.5, .46], rim: { base: [.05, .05, .053], metallic: .6, roughness: .4 },
   bend: [[.085, 1.01, -.384], [.21, 1.065, -.365], [.3, 1.09, -.26]],
   own: { alloy: { base: [.55, .55, .54], roughness: .42, metallic: .85 }, soot: { base: [.028, .028, .03], roughness: .45, metallic: .3 }, steel: { base: [.72, .72, .71], roughness: .26, metallic: .95 },
     sausage: { base: [.28, .088, .026], roughness: .34, clearcoat: .6 }, char: { base: [.055, .018, .008], roughness: .7 }, bean: { base: [.6, .16, .022], roughness: .34, clearcoat: .5 }, egg: { base: [.86, .85, .8], roughness: .4, clearcoat: .3 }, lamp_head: { base: [1, .5, .025], roughness: .25, clearcoat: .8 },

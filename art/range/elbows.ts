@@ -5,7 +5,7 @@ import { all, axes, beam, block, c, flank, hull, line, peg, pot, sheet, shaft, s
 import { arm, bars, body, bright, clocks, coil, crosser, cycle, dark, gaiter, hide, pipe, plate, board, rubber, sides, white, paint, type Make } from './motorcycle.ts';
 
 const { sin, cos, PI } = Math, head: V = c(0, .487, 1.04), tail: V = c(0, -1.105, .775);
-const make: Make = { ...crosser, rims: [.267, .2286], blocks: [.013, 40, .018, .032], legs: [.094, .6, .0195, .0265, bright], lead: .045, discs: { front: .13, rear: 0 }, stand: .3, clothes: 'wax', mate: 'cross', block: [.5, .74], rim: { base: [.66, .66, .65], metallic: .9, roughness: .34 },
+const make: Make = { ...crosser, helmets: ['dune', 'jet'], rims: [.267, .2286], blocks: [.013, 40, .018, .032], legs: [.094, .6, .0195, .0265, bright], lead: .045, discs: { front: .13, rear: 0 }, stand: .3, clothes: 'wax', mate: 'cross', block: [.5, .74], rim: { base: [.66, .66, .65], metallic: .9, roughness: .34 },
   bend: [[.08, 1.1, -.3], [.2, 1.19, -.272]],
   own: { alloy: { base: [.55, .55, .54], roughness: .42, metallic: .85 }, soot: { base: [.028, .028, .03], roughness: .5, metallic: .3 } } };
 const print = flank(-.14, .39, 1.09, .73);
