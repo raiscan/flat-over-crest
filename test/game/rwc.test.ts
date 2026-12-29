@@ -66,7 +66,7 @@ test('the RXWC goes the same way over the circuits: only the winner of a final g
   expect(cross.roads).toEqual(three); expect(cross.begin('gale')).toBe(false); expect(cross.begin('vesper')).toBe(false); expect(cross.begin('biscuit')).toBe(true); expect(rally.on).toBeNull(); const go = (i: number, mine: number, winner: number) => cross.finish(cross.count, three[i]!, 'biscuit', mine, winner);
   expect(go(0, 231.2, 228)).toMatchObject({ road: 1, of: 3, gold: false, next: three[0] }); expect(go(0, 226.8, 226.8)).toMatchObject({ gold: true, next: three[1] }); // whoever wins has the time of the winner
   expect(new Season(three, bag, () => kept, RXWC).next).toEqual(three[1]!); expect(new Season(STAGES, bag, () => kept).on).toBeNull(); expect(go(2, 200, 200)).toBeNull(); // not its turn yet
-  go(1, 220, 220); expect(go(2, 210, 210)).toMatchObject({ gold: true, next: null }); expect(cross.won).toBe(1); expect(cross.last!.time).toBeCloseTo(226.8 + 220 + 210, 5); expect(rally.won).toBe(0); expect(bag.given).toEqual(['moonster']);
+  go(1, 220, 220); expect(go(2, 210, 210)).toMatchObject({ gold: true, next: null }); expect(cross.won).toBe(1); expect(cross.last!.time).toBeCloseTo(226.8 + 220 + 210, 5); expect(rally.won).toBe(0); expect(bag.given).toEqual(['six']);
 });
 
 /** as if these were finished */
@@ -76,7 +76,7 @@ test('gold opens the door both ways: rally cars onto the circuits after the RXWC
     for (const c of RALLY_CARS) { expect(mayRace(c, road, none)).toBe(true); expect(mayRace(c, lap, none)).toBe(false); expect(mayRace(c, lap, { ...none, rxwc: true })).toBe(true); expect(RXWC.may(c)).toBe(false); expect(RXWC.may(c, true)).toBe(true); expect(RWC.may(c)).toBe(true); }
     for (const c of CROSS_CARS) { expect(mayRace(c, lap, none)).toBe(true); expect(mayRace(c, road, none)).toBe(false); expect(mayRace(c, road, { ...none, rwc: true })).toBe(true); expect(RWC.may(c, true)).toBe(false); expect(RXWC.may(c)).toBe(c !== 'moonster'); }
     expect(mayRace('gale', road, none)).toBe(true); expect(mayRace('gale', lap, all)).toBe(false); expect(instead('flatpack', lap, none)).toBe('flatpack'); expect(instead('lama', lap, none)).toBe('biscuit'); expect(instead(undefined, road, none)).toBe('vesper');
-    const bag = shop(), s = new Season(TRACKS, bag, store, RXWC); expect(s.begin('vesper')).toBe(false); expect(s.begin('turnip')).toBe(true); for (const r of TRACKS) s.finish(s.count, r, 'turnip', 200, 200); expect(bag.given).toEqual(['moonster']); expect(s.begin('vesper')).toBe(true);
+    const bag = shop(), s = new Season(TRACKS, bag, store, RXWC); expect(s.begin('vesper')).toBe(false); expect(s.begin('turnip')).toBe(true); for (const r of TRACKS) s.finish(s.count, r, 'turnip', 200, 200); expect(bag.given).toEqual(['six']); expect(s.begin('vesper')).toBe(true);
   });
 });
 test('every circuit has somebody who is at home there, and whoever comes in a rally car meets rally cars', () => {

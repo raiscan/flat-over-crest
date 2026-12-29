@@ -662,7 +662,7 @@ export const CAR_SPEC: Record<CarId, CarSpec> = {
 export interface OwnEngine { limit: number; diesel: boolean; note?: number }
 /** rpm where the limiter cuts in; `real`: with "Real cars" on */
 export const limitOf = (id: CarId, real = false): number => real && CAR_SPEC[id].real || CAR_SPEC[id].limit;
-/** the ones made for the circuits; the last of them is the prize for the RXWC */
+/** the ones made for the circuits. The last of them can only be won, and not with a cup (src/game/roses.ts) */
 export type CrossCar = 'biscuit' | 'flatpack' | 'cricket' | 'turnip' | 'ladybird' | 'cabbage' | 'moonster';
 export const CROSS_CARS: readonly CrossCar[] = CARS.filter((id): id is CrossCar => !!CAR_SPEC[id].cross);
 /** all but those and the three with the fans: the ones that medals, rivals and tests go by */

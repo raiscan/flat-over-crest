@@ -25,6 +25,7 @@ import { wonIn } from '../shared/career.ts';
 import { ONESIE } from '../shared/onesies.ts';
 import { CO_DRIVER, coDrivers } from '../shared/codrivers.ts';
 import { FIRST_TRUCK, PRICE, WON, cupOf } from '../shared/prizes.ts';
+import { CROSS_PRIZE } from '../shared/rwc.ts';
 import { pounds } from './privateer/kit.ts';
 import { fitWords } from './setup.ts';
 import { ghostOn, rivalry, wantGhost } from './stages.ts';
@@ -428,7 +429,7 @@ export class OptionsScreen implements Screen {
     const lend = (): FormRow => { const { purse, privateer } = ctx.host, got = () => { ctx.host.sound('coin'); this.tabs[3].form.update(); }; return privateer.on
       ? { label: 'Another £5,000', help: 'Only on this test page: for looking at dear cars and parts today. Press again for more.', value: () => `${pounds(privateer.book.money)} now`, act: () => { privateer.book.tin(); got(); } }
       : { label: 'Another 100 coins', help: 'Only on this test page: for driving every car today. Press again for more.', value: () => `${purse.coins} now`, act: () => { purse.lend?.(); got(); } }; };
-    const spoil: FormRow = { label: 'The secret cars', help: 'Only on this test page, and it spoils the surprise. In the game itself they have to be won.', value: () => (CARS.every(id => !WON.has(`car:${id}`) || ctx.host.purse.owns(`car:${id}`)) ? 'Yours' : 'Unwrap them'), act: () => { ctx.host.purse.spoil?.(); ctx.host.sound('coin'); this.tabs[3].form.update(); } };
+    const spoil: FormRow = { label: 'The secret cars', help: 'Only on this test page, and it spoils the surprise. In the game itself they have to be won.', value: () => ([...CARS, CROSS_PRIZE].every(id => !WON.has(`car:${id}`) || ctx.host.purse.owns(`car:${id}`)) ? 'Yours' : 'Unwrap them'), act: () => { ctx.host.purse.spoil?.(); ctx.host.sound('coin'); this.tabs[3].form.update(); } };
     const controller: FormRow = { label: 'Controller', help: 'See what the game makes of yours, or show it a new one: a steering wheel, for example.', act: () => ctx.open('pad', true) };
     // nobody changes cars in the middle of a run
     this.gameRows = () => [...ctx.racing() ? [] : [garage, real], ...ctx.host.pad ? [controller] : [], ...ctx.racing() ? [] : [grown()], ...ctx.host.purse.lend ? [lend()] : [], ...ctx.host.purse.spoil && !ctx.host.privateer.on && !ctx.racing() ? [spoil] : [], reset()];

@@ -5,17 +5,21 @@ import { knownMedals, platinumOf } from '../../src/game/medals.ts';
 import { DUST_LINE, DUST_PACE } from '../../src/shared/backdust.ts';
 import { dustTimes, goes, journey } from '../../src/shared/dust.ts';
 import { MOTORBIKES } from '../../src/shared/shed.ts';
-import { EVERY, STAGES, TRACKS, otherWay } from '../../src/stage/index.ts';
+import { EVERY, STAGES, otherWay } from '../../src/stage/index.ts';
 
-test('a time of its own on each road, with and without real cars', () => {
-  const check = (t: { gold: number; silver: number; bronze: number } | null) => {
-    expect(t).not.toBeNull(); expect(t!.gold).toBeGreaterThan(0); expect(t!.silver).toBeGreaterThan(t!.gold); expect(t!.bronze).toBeGreaterThan(t!.silver);
-  };
+const check = (t: { gold: number; silver: number; bronze: number } | null) => {
+  expect(t).not.toBeNull(); expect(t!.gold).toBeGreaterThan(0); expect(t!.silver).toBeGreaterThan(t!.gold); expect(t!.bronze).toBeGreaterThan(t!.silver);
+};
+
+test('only a fixed rally road has platinum on the way home', () => {
   for (const s of EVERY) {
     const home = otherWay(s), here = knownMedals(home); check(here); expect(here).not.toEqual(knownMedals(s));
     expect(platinumOf(home, false)).toBeNull();
-    if (!TRACKS.includes(s)) expect(platinumOf(home, true)!).toBeWithin(1, here!.gold);
+    if (STAGES.includes(s)) expect(platinumOf(home, true)!).toBeWithin(1, here!.gold); else expect(platinumOf(home, true)).toBeNull();
   }
+});
+
+test('a time of its own for each machine, with and without real cars', () => {
   for (const car of [...CARS, ...MOTORBIKES, ...TRUCKS]) for (const real of [false, true]) {
     for (const s of STAGES) check(carTimes(otherWay(s), car, real));
     if (goes(car)) {

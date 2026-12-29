@@ -40,7 +40,7 @@ function dressBack(stage: StageData, k: Kit): PropPlacement[] {
     } else if (type === 'passer') move(p, s + 1400, d); // the same gap in the posts, 300 m behind it and 1700 m ahead
     else if (type === 'start' || type === 'finish') {
       p.type = closed || type === 'start' ? 'finish' : 'start'; if (closed) p.s = L; p.yaw += Math.PI;
-    } else if (type === 'flags') {
+    } else if (type === 'flags' && old.n === 3) {
       const q = s < 0 ? 12 : L + 8, side = Math.sign(d); move(p, q, side * (half(q, side) + 2.4)); p.yaw += Math.PI;
     } else if (type === 'sign_croc') {
       const water = k.carver.plan.pools.find(p => p.ford && !p.dry) ?? k.carver.plan.pools.find(p => !p.ford);

@@ -4,7 +4,7 @@ import type { Ctx } from '../../src/ui/core.ts';
 import { expect, test } from 'bun:test';
 import { suits } from '../../src/shared/fit.ts';
 import { mayRace } from '../../src/shared/rwc.ts';
-import { EVERY, randomStage, STAGES } from '../../src/stage/stages.ts';
+import { EVERY, otherWay, randomStage, STAGES } from '../../src/stage/stages.ts';
 import { DEFAULTS } from '../../src/game/records.ts';
 import { fitWords, thumbsFor, SetupScreen } from '../../src/ui/setup.ts';
 
@@ -25,6 +25,10 @@ test('the Daft pulls out of bends in short gears and still gets the long set on 
     const fit = { ...suits(spec), gears: long.includes(spec.id) ? 1 : -1 } as const;
     expect(thumbsFor(fit, spec, { ...DEFAULTS, car: 'daft', real }), spec.id).toBe(3);
     expect(suits(spec, 'grandad', real)).toEqual(suits(spec));
+  }
+  for (const spec of roads.filter(s => ['coast-1', 'coast-2', 'savanna-2'].includes(s.id)).map(otherWay)) for (const real of [false, true]) {
+    const fit = { ...suits(spec), gears: spec.id === 'coast-2-back' ? 1 : -1 } as const;
+    expect(thumbsFor(fit, spec, { ...DEFAULTS, car: 'daft', real }), spec.id).toBe(3);
   }
   expect(suits(randomStage('yards-0.3', 'coast', 2700, 0.3), 'daft').gears).toBe(-1);
   expect(suits(randomStage('yards-0.65', 'savanna', 2700, 0.65), 'daft').gears).toBe(1);

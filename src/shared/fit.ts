@@ -18,14 +18,14 @@ export const roadFit = (spec: StageSpec, car?: CarId, real = false): Want => {
 };
 /**
  * With the Daft's new gearbox short gears win even in Finland. Timed on all 31 fixed roads and two seeds per place for random roads.
- * The two fixed coastal roads have long straights the random ones need not have. In the savanna the slow one is Kiboko Ford.
+ * Only Storm Bay still wants long gears on the way back along the coast. Kiboko Ford takes short gears both ways.
  */
 export const suits = (spec: StageSpec, car?: CarId, real = false): Want => {
   const want = roadFit(spec, car, real);
   if (car === 'daft') {
     const { id, place } = spec;
     const long = place === 'island' || place === 'dunes' || place === 'salt' || place === 'storm' ||
-      id === 'coast-1' || id === 'coast-2' || (place === 'savanna' && id !== 'savanna-2');
+      id === 'coast-1' || id === 'coast-2' || id === 'coast-2-back' || (place === 'savanna' && id !== 'savanna-2' && id !== 'savanna-2-back');
     want.gears = long ? 1 : -1;
   }
   return want;

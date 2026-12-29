@@ -86,7 +86,7 @@ test('platinum: not a word of it before somebody has it, and then like the other
 test('three cars in the dark: not a name before they are won, no price and no engine for them, and then the curtain', () => {
   const mine = new Set<string>(), purse = { ...host.purse, fresh: [] as string[], owns: (t: string) => mine.has(t), has: () => true }, c = { ...ctx, host: { ...host, purse, medals: undefined } } as unknown as Ctx, cups = new CupsScreen(c), names = /Midge|Gale|Peregrine|Thimble|Updraught|Fairweather/;
   cups.enter(); expect(told(cups).match(/\?/g)).toHaveLength(3); expect(told(cups)).not.toMatch(names); mine.add('car:midge'); cups.enter(); expect(told(cups).match(/\?/g)).toHaveLength(2);
-  for (const [id, head] of [['midge', 'A secret prize'], ['peregrine', 'A secret prize'], ['gale', 'Rally World Cup']] as const) { purse.fresh = [id]; const page = new PrizeScreen(c); page.enter(); expect(told(page)).toContain(head); expect(page.says()).toEqual(['You won it! And with it comes \u2026']); page.leave(); }
+  for (const [id, head] of [['midge', 'A secret prize'], ['peregrine', 'A secret prize'], ['gale', 'Rally World Cup'], ['six', 'Rallycross World Cup']] as const) { purse.fresh = [id]; const page = new PrizeScreen(c); page.enter(); expect(told(page)).toContain(head); expect(page.says()).toEqual(['You won it! And with it comes \u2026']); page.leave(); }
   const was = s.car; s.car = 'midge'; const shop = new ShopScreen(c); shop.enter(); expect(told(shop)).toContain('There is no stronger engine than this one.'); shop.nav('right'); expect(s.cars.midge.fit.engine).toBe(0); expect(shop.says()[1]).toBe('Normal'); s.car = was;
 });
 
@@ -109,4 +109,14 @@ test('a tap can choose the other way on a second circuit without starting on the
   const trips: string[] = [], page = new TracksScreen({ ...ctx, host: { ...ctx.host, tracks: TRACKS, otherWay: s => s.back ? TRACKS[1]! : otherWay(s) }, ready: p => trips.push(p.spec.id) });
   page.enter(); const second = page.el.querySelectorAll<HTMLButtonElement>('.foc-track')[1]!;
   second.click(); expect(trips).toHaveLength(0); page.nav('way'); second.click(); expect(trips).toEqual([otherWay(TRACKS[1]!).id]);
+});
+
+test('the first silver leaves a season and a lost race on Try again', () => {
+  const page = new ResultsScreen(ctx, { next() {}, final() {}, season() {}, journey() {}, replay() {}, retry() {}, quit() {} });
+  const spec = STAGES[0]!, next = STAGES[1]!, run: ResultsData = { spec, medal: 'silver', opened: otherWay(spec), time: 100, splits: [], medals: { gold: 88, silver: 102, bronze: 150 }, topSpeed: 0, longestJump: 0, against: 'none', previousBest: null, record: true, penalty: 0, next, reward: null };
+  const rwc = { road: 1, of: 10, gold: false, short: 12, next }, focus = () => page.el.querySelector('.is-focus')!.textContent;
+  page.show({ ...run, rwc }); expect(focus()).toBe('Try again'); expect(told(page)).toContain('The other way');
+  page.show({ ...run, medal: 'gold', rwc: { ...rwc, gold: true, short: 0 } }); expect(focus()).toBe('Next road');
+  page.show({ ...run, cup: 'rxwc', standing: { heat: false, place: 2, table: [{ name: 'Dusty Road', time: 99, you: false }, { name: 'You', time: 100, you: true }] }, rxwc: rwc }); expect(focus()).toBe('Final again');
+  for (const road of [next, null]) { page.show({ ...run, next: road, rival: { name: 'Dusty Road', won: false, by: 1 } }); expect(focus()).toBe('Try again'); }
 });

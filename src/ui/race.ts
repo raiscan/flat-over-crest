@@ -302,15 +302,15 @@ export class ResultsScreen implements Screen {
     const opened = d.opened, away = opened ? [{ label: 'The other way', act: () => this.on.next(opened) }] : [];
     toggle(this.el, 'opened', !!opened);
     const prize = d.reward?.cups.some(c => c.car), next = d.next, actions = [{ label: 'Try again', act: this.on.retry }, { label: 'Watch the replay', act: this.on.replay }, { label: 'Menu', act: this.on.quit }];
-    if (d.standing) { const { heat } = d.standing; this.bar.set([...(heat ? [{ label: 'To the final', act: this.on.final }] : d.rxwc?.gold ? [{ label: d.rxwc.next ? 'Next circuit' : 'Your trophy!', act: () => this.on.season('rxwc') }] : prize ? [{ label: 'Your prize!', act: this.on.quit }] : []), ...away, { label: heat ? 'Qualify again' : 'Final again', act: this.on.retry }, { label: 'Watch the replay', act: this.on.replay }, { label: d.cup === 'rxwc' ? 'RXWC' : 'Circuits', act: this.on.quit }]); }
+    if (d.standing) { const { heat } = d.standing; this.bar.set([...(heat ? [{ label: 'To the final', act: this.on.final }] : d.rxwc?.gold ? [{ label: d.rxwc.next ? 'Next circuit' : 'Your trophy!', act: () => this.on.season('rxwc') }] : prize ? [{ label: 'Your prize!', act: this.on.quit }] : []), ...(!d.cup ? away : []), { label: heat ? 'Qualify again' : 'Final again', act: this.on.retry }, ...(d.cup ? away : []), { label: 'Watch the replay', act: this.on.replay }, { label: d.cup === 'rxwc' ? 'RXWC' : 'Circuits', act: this.on.quit }]); }
     else if (d.dust) { const { next, over } = d.dust, page = () => this.on.journey('page'); /* a prize waits at the menu's door: here the row is full */ this.bar.set([next ? { label: 'Next stage', act: () => this.on.journey('next') } : { label: over ? 'Your trophy!' : 'The end', act: page }, ...away, ...actions.slice(0, 2), ...(next ? [{ label: 'Dust Run', act: page }] : [])]); }
-    else if (d.rwc) { actions[2] = { label: 'RWC', act: this.on.quit }; actions.unshift(...away); if (d.rwc.gold) actions.unshift({ label: d.rwc.next ? 'Next road' : 'Your trophy!', act: () => this.on.season('rwc') }); this.bar.set(actions); }
+    else if (d.rwc) { actions[2] = { label: 'RWC', act: this.on.quit }; actions.splice(1, 0, ...away); if (d.rwc.gold) actions.unshift({ label: d.rwc.next ? 'Next road' : 'Your trophy!', act: () => this.on.season('rwc') }); this.bar.set(actions); }
     else {
-    actions.unshift(...away);
-    if (next) actions.unshift({ label: 'Next stage', act: () => this.on.next(next) });
-    if (prize) actions.unshift({ label: 'Your prize!', act: this.on.quit }); // it waits at the menu's door
-    // after a medal the natural next step is the next stage; without one it is another go
-    this.bar.set(actions, prize || !next || (d.rival ? d.rival.won : d.medal) ? 0 : 1);
+      const again = d.rival ? !d.rival.won : next && !d.medal;
+      actions.splice(again ? 1 : 0, 0, ...away);
+      if (next) actions.unshift({ label: 'Next stage', act: () => this.on.next(next) });
+      if (prize) actions.unshift({ label: 'Your prize!', act: this.on.quit }); // it waits at the menu's door
+      this.bar.set(actions, !prize && again ? actions.findIndex(a => a.act === this.on.retry) : 0);
     }
 
     this.bits?.remove(); this.bits = platinum?.first ? this.el.appendChild(confetti(70)) : null;
