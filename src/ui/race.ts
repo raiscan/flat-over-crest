@@ -80,11 +80,8 @@ export const RACE_CSS = css`
 .foc.compact .foc-loading .tip p { font-size: 26u; }
 .foc.compact .foc-loading .foc-map { left: 660u; top: 10u; bottom: 80u; }
 
-/* Eight places, even when there is a fourth button below the table. */
-.foc-results.journey .tables { top: 430u; }
-.foc-results.journey .tables .foc-trow { height: 36u; }
-.foc-results.journey .tables .small { margin-top: 8u; letter-spacing: .09em; }
-.foc-results.journey .record { letter-spacing: .10em; }
+/* three lines beside each other; on a phone two, and there eight places above four buttons */
+.foc-results .trucks .record { letter-spacing: .10em; }
 .foc.compact .foc-results.journey .tables { top: 244u; }
 .foc.compact .foc-results.journey .tables .foc-trow { height: 26u; }
 .foc.compact .foc-results .trucks .best { display: none; }

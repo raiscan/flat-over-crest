@@ -306,17 +306,13 @@ export class Form {
       });
       if (name) row.appendChild(h('div', 'v', box, name)); else row.appendChild(box);
     } else if (r.marks) {
-      // One line of sixteen, or two eights on a phone. The arrows turn a page, the keys still go one by one.
-      const mk = r.marks, n = mk.cls.length, size = 16, pages = Math.ceil(n / size), box = h('div', 'foc-marks'), count = h('span', 'position');
+      // One line of sixteen, or two eights on a phone: the page with the chosen one on it.
+      const mk = r.marks, n = mk.cls.length, size = 16, box = h('div', 'foc-marks'), count = h('span', 'position');
       const pick = (k: number) => { this.focus(i, false); if (mk.current() !== k) { mk.pick(k); this.ctx.host.sound('move'); } this.update(); };
       const arrow = (dir: -1 | 1) => {
         const b = h('button', 'chev', icon(dir < 0 ? 'left' : 'right')); b.type = 'button';
-        b.setAttribute('aria-label', (dir < 0 ? 'Previous' : 'Next') + (pages > 1 ? ' page' : ' machine'));
-        b.addEventListener('click', e => {
-          e.stopPropagation();
-          const cur = mk.current(), page = Math.max(0, Math.floor(cur / size));
-          pick(pages === 1 ? (cur + dir + n) % n : ((page + dir + pages) % pages) * size);
-        });
+        b.setAttribute('aria-label', dir < 0 ? 'Previous machine' : 'Next machine');
+        b.addEventListener('click', e => { e.stopPropagation(); pick((mk.current() + dir + n) % n); });
         return b;
       };
       const els = mk.cls.map((c, k) => {
