@@ -15,16 +15,17 @@ function compose(out: Quat, [x, y, z, w]: Quat, [a, b, c, d]: Quat) {
 
 /** Once the pin comes out, work in the frame of the road. A seek samples the car at the instant of the knock. */
 function flight(h: Hinge) {
-  const { pin, spec } = h, from: V = [0, 0, 0], v: V = [0, 0, 0], inv: Quat = [0, 0, 0, 1], turn: Quat = [0, 0, 0, 1];
+  const { spec } = h, from: V = [0, 0, 0], v: V = [0, 0, 0], inv: Quat = [0, 0, 0, 1], turn: Quat = [0, 0, 0, 1];
   const down = spec.float ? 3.2 : 9.81, drag = spec.float ? 2.7 : 1.16, r = spec.roll ?? .053;
   const distance = (t: number) => (1 - Math.exp(-t * drag)) / drag;
   const start: Quat = [0, 0, 0, 1], heading: Quat = [0, 0, 0, 1];
   let end = 0, floor = 0, sn = 0, cs = 1;
-  function release(car: VehicleState, m: Moment) {
-    rotate(car.quat, pin, from); rotate(car.quat, spec.toss!, v);
+  function release(car: VehicleState, m: Moment, part: Place) {
+    // The tooth may be half a metre above its rest position when the jaw takes a knock.
+    rotate(car.quat, part.at, from); rotate(car.quat, spec.toss!, v);
     for (let i = 0; i < 3; i++) { from[i] += car.pos[i]; v[i] += car.vel[i]; }
-    // Line up with the direction of travel before the first bounce. At release retain the truck's attitude.
-    for (let i = 0; i < 4; i++) start[i] = car.quat[i];
+    // Keep the angle on the hinge, then line up with the direction of travel by the first bounce.
+    compose(start, car.quat, part.q);
     const yaw = Math.hypot(v[0], v[2]) < .01 ? Math.atan2(start[1], start[3]) : .5 * Math.atan2(-v[0], -v[2]);
     sn = Math.sin(yaw); cs = Math.cos(yaw);
     if (sn * start[1] + cs * start[3] < 0) { sn = -sn; cs = -cs; }
@@ -96,6 +97,10 @@ export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
     cursor = motion.landings = motion.toots = 0; when = -1; bend.reset(); hitAt = -Infinity; motion.knockSpeed = 0;
     for (const p of pins) {
       p.angle = p.rate = p.count = 0; p.gone = Infinity; p.broken = false; p.lastHit = p.hit = -1;
+      if (p.toss) {
+        for (let i = 0; i < 3; i++) { p.out.at[i] = p.pin[i]; p.out.q[i] = 0; }
+        p.out.q[3] = 1;
+      }
       moving.set(p.name, p.spec.show ? null : p.out);
     }
   }
@@ -111,7 +116,7 @@ export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
       if (p.toss && motion.time - at < 4) {
         let car = m.car;
         if (m.reel) { car = sample ??= vehicleState(); m.reel.sample(at, car); }
-        p.toss.release(car, m);
+        p.toss.release(car, m, p.out);
       }
     }
   }

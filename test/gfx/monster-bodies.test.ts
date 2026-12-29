@@ -369,3 +369,22 @@ test('the nozzle sees the two readings from the tape. The walking beams never li
   expect(() => checkShell('stilts', 0, { ...smoke, jet: true })).not.toThrow();
   expect(() => checkShell('pogo', 0, { ...smoke, jet: true })).toThrow('needs Stilts');
 });
+
+test('a tooth breaks away from the moving jaw, then starts at its pin after a rewind', () => {
+  const k = new BodyKit('pogo', 0), car = vehicleState();
+  k.spring('jaw', [0, 3, 1], { throttle: .3, hz: 4 }, () => {});
+  k.spring('tooth', [0, 3, -1], { parent: 'jaw', lose: 5, toss: [0, 2, -1] }, () => {});
+  const s = springs(k.hinges), hit = { type: 'impact' as const, speed: 9, kind: -1 as const, pos: car.pos, normal: car.vel };
+  const m: Moment = { car, time: 0, dt: 1 / 60, events: [], push: [0, 0, 0], parked: false, inside: false };
+  car.throttle = 1;
+  for (let i = 0; i < 60; i++) { m.time += m.dt; s.update(m); }
+  const tooth = () => s.pose('spring_tooth')!, before = structuredClone(tooth());
+  expect(before.at[1]).toBeGreaterThan(3.5);
+  m.time += m.dt; m.events = [hit]; s.update(m);
+  expect(tooth().at).toEqual(before.at);
+  for (let i = 0; i < 4; i++) expect(tooth().q[i]).toBeCloseTo(before.q[i], 6);
+  m.time += .4; m.events = []; s.update(m); expect(tooth().at[1]).not.toBe(before.at[1]);
+  m.reel = { time: 0, duration: 2, sample() {}, events: [{ time: 0, event: hit }] };
+  s.update(m);
+  expect(tooth().at).toEqual([0, 3, -1]); expect(tooth().q[3]).toBe(1);
+});
