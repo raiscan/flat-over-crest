@@ -43,7 +43,7 @@ Finish in the great square of **The Mud City**.
 | | |
 |---|---|
 | ![The Daft comes past on the salt](docs/pictures/daft.webp) | ![Amber to the left and white to the right in The Storm](assets/ui/stages/storm-1.webp) |
-| ![Under the striped cloths of the market](docs/pictures/market.webp) | ![The blue alley in The Mud City](docs/pictures/alley.webp) |
+| ![The Big Dripper passes fruit baskets and a handcart under the striped market cloths](docs/pictures/market.webp) | ![The blue alley in The Mud City](docs/pictures/alley.webp) |
 
 Look under **Cups**. Stop after any stage, or have another go before you carry on. Each stage starts with the machine as good as new.
 Cars, motorbikes and trucks each have a table of eight. Finish for a sticker in your class. The first three get a trophy.
