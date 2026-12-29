@@ -76,16 +76,12 @@ function valance(k: BodyKit, s: number) {
   }));
   k.drape(side, [3.98, .936], lilac, p => {
     for (let j = 0; j <= 10; j++) p.fill('#803ea3', [j * 10 - .62, 100], [j * 10, 42 - 34 * Math.cos(j)], [j * 10 + .62, 100]);
-    for (let j = 0; j < 6; j++) for (const y of [12, 87]) rose(p, 6.9 + j * 17.12, y, 2.26, 4.21);
-    const name = right ? ['PARTIES, WAKES,', 'SCHOOL FETES.'] : ['SPOOKY GRAHAM'];
-    for (const [j, words] of name.entries()) {
-      const w = 87 / words.length, h = right ? 20 : 38;
-      for (let i = 0; i < words.length; i++) {
-        const x = 6.52 + w * i, y = (right ? 25 + j * 31 : 28) + (!right && i === 9 ? 9 : 1.45 * Math.sin(i * 2.13));
-        const ink = i % 2 ? '#ffce74' : icing;
-        p.text('#562565', words[i], x, y + 2, w * .69, h, .015, 3.01);
-        p.text(ink, words[i], x, y, w * .69, h, .015, 1.88);
-      }
+    for (let j = 0; j < 6; j++) for (const y of [7, 93]) rose(p, 6.9 + j * 17.12, y, 1.63, 4.21);
+    const name = 'SPOOKY GRAHAM', w = 93 / name.length;
+    for (let i = 0; i < name.length; i++) {
+      const x = 4.65 + w * i, y = 17 + (i === 9 ? 6 : 1.1 * Math.sin(i * 2.13));
+      p.text('#562565', name[i], x, y + 1.8, w * .724, 62, .015, 2.91);
+      p.text(i % 2 ? '#ffce74' : icing, name[i], x, y, w * .724, 62, .015, 1.96);
     }
   }, .022);
   if (k.lod < 2) {
@@ -126,19 +122,14 @@ function end(k: BodyKit, s: number) {
     const hem = (back ? 2.021 : 2.078) + .027 * Math.sin(x * 15);
     return [x * s * (1.119 + .074 * v), y + v * (hem - y), s * (2.695 + .055 * v + .126 * lift)];
   });
-  k.drape(rows, [.748, back ? .401 : .183], lilac, p => border(p, n, back ? 2 : 4.6), .018);
+  k.drape(rows, [.748, back ? .401 : .183], lilac, p => {
+    border(p, n, back ? 2 : 4.6);
+    if (back) {
+      p.line(icing, 1.36, [7, 62], [9, 76], [17, 76], [19, 62]);
+      p.line(icing, 1.16, [8, 66], [10, 64], [12, 66], [14, 64], [16, 66], [18, 64]);
+    }
+  }, .018);
   if (k.lod < 2) k.dark(.46, () => k.path('torch', rows[rows.length - 1], .019, 5));
-  if (back) {
-    const label = cloth(k.pick(8, 4, 2), k.pick(2, 1, 1), (u, v) => [
-      (u - .5) * 1.56, 2.786 - .45 * v + .052 * (u - .5), 2.765 + .042 * v + .012 * Math.sin(9 * u),
-    ]);
-    k.drape(label, [1.537, .415], icing, p => {
-      p.text(shadow, 'HAUNT AT 40', 9, 15, 77, 28, 0, 1.85);
-      p.disc(shadow, 89, 17, 1.8, 6.6); p.disc(icing, 89, 17, .74, 2.9); p.disc(shadow, 91, 43, .84, 3.1);
-      p.text(shadow, 'DO NOT IRON.', 9, 56, 82, 27, 0, 1.85);
-      for (const y of [4, 95]) stitch(p, cherry, y, 22, 2.5);
-    }, .012);
-  }
 }
 
 function van(k: BodyKit) {
@@ -223,10 +214,6 @@ function hardware(k: BodyKit) {
       k.box('lamp_reverse', [x - s * .168, 1.94, 2.884], [.054, .084, .014]);
     }
   });
-  k.plate('back', [0, 1.946, 2.892], 'B00 HOO', .657);
-  k.plate('front', [-.605, 2.239, -2.86], 'B00 HOO', .657);
-  k.box(chrome, [-.605, 2.24, -2.807], [.709, .199, .091], .016);
-  k.box(chrome, [-.605, 2.136, -2.802], [.469, .157, .077]);
   for (const [x, y, r] of bores) {
     const p: V = [x, y, -2.961];
     k.tube(chrome, [x, y, -2.466], [x, y, -2.883], r * .55, k.lod === 2 ? r : r * .791, n);
@@ -306,7 +293,7 @@ function sheet(k: BodyKit) {
 }
 export default {
   id: 'graham', name: 'Spooky Graham', frames: ['stilts'],
-  line: "The most feared van on the circuit. Please don't lift the sheet, it's cold.",
+  line: 'The most feared van on the circuit.',
   paint: ['#892753', '#eda1ac', '#fda43c'],
   horn: [[0, .29, 163, 275, .61, 'sine'], [.232, .475, 273, 134, .63, 'sine'],
     [.028, .674, 497, 328, .24, 'noise'], [.752, .109, 918, 249, .59, 'noise'],
