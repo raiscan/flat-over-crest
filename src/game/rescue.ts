@@ -44,8 +44,8 @@ export class Rescue {
     this.roof = car.upsideDown ? this.roof + dt : 0;
     this.lost = far ? this.lost + dt : 0;
 
-    // On the push bike both feet together are the brake, and so is the lever: whoever stands like that wants to stand.
-    const stands = bicycle && (controls.handbrake > 0.3 || controls.brake > 0.3);
+    // On the push bike both feet together are the brake, however lightly the second one rests on its pedal, and so is the lever: whoever stands like that wants to stand.
+    const stands = bicycle && (controls.handbrake > 0 || controls.brake > 0.08);
     const push = !stands && controls.throttle > 0.3 || (car.gear < 0 && controls.brake > 0.3), speed = Math.hypot(car.vel[0], car.vel[2]);
     // A rider can be making headway up a hill at well under walking pace. Give the first push time too.
     if (bicycle && ((this.settling += dt) < 1.5 || car.s > this.along + .12)) this.wedged = 0;

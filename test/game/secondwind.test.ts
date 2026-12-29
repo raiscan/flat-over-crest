@@ -36,7 +36,7 @@ test('a boot cannot hold on steep ice and cannot take the place of the brake or 
 
 test('nobody is put back for standing on the brake, and the shoe catches the bike when the lever is let go', () => {
   const both = gas(1, 0, 1), lever = gas(0, 0, 0, 1);
-  for (const [grade, stop] of [[0, both], [0, gas(1, 0, 0, 1)], [.31, lever], [.4, lever]] as const) {
+  for (const [grade, stop] of [[0, both], [0, gas(1, 0, .2)], [0, gas(1, 0, 0, 1)], [.31, lever], [.4, lever]] as const) {
     const hill = fixture(Surface.Tarmac, s => s * grade), bike = hill.vehicle('secondwind'), c = bike.state, rescue = new Rescue();
     let resets = 0;
     const ride = (seconds: number, hands: Controls) => {
