@@ -797,10 +797,11 @@ export class HowToScreen implements Screen {
   refresh(): void {
     this.prompts.set([{ nav: 'tabL', label: 'Page' }, { nav: 'tabR', label: 'Page' }, { nav: 'back', label: 'Back' }]);
     const { cols, ctx } = this, { car } = ctx.settings(), { pops, fan } = CAR_SPEC[car];
-    const horn: (typeof CONTROLS)[number] | null = inShed(car) || car === 'moonster' ? [trickWord(ctx, car), k => [padKey(k, 'horn')], monsterFrame(car) ? 'B' : 'B · L', trickWord(ctx, car)] : DIAL.includes(car) ? FAN : pops && !fan ? SPOILER : null;
-    clear(cols); toggle(cols, 'pedals', car === 'secondwind'); toggle(cols, 'truck', monsterFrame(car));
+    const truck = monsterFrame(car), word = inShed(car) || car === 'moonster' ? trickWord(ctx, car) : '';
+    const horn: (typeof CONTROLS)[number] | null = word ? [word, k => [padKey(k, 'horn')], truck ? 'B' : 'B · L', word] : DIAL.includes(car) ? FAN : pops && !fan ? SPOILER : null;
+    clear(cols); toggle(cols, 'pedals', car === 'secondwind'); toggle(cols, 'truck', truck);
     const controls = CONTROLS.slice();
-    if (monsterFrame(car)) controls.splice(1, 0, ['Rear steering', () => ['L3, then right stick'], 'L, then J or K', 'Tap the wheels']);
+    if (truck) controls.splice(1, 0, ['Rear steering', () => ['L3, then right stick'], 'L, then J or K', 'Tap the wheels']);
     for (const head of ['', 'Controller', 'Keyboard', 'Touch']) cols.appendChild(h('div', 'hd foc-label sig', head));
     for (const row of controls) {
       const [what, pad, keys, touch] = car === 'secondwind' ? PEDALS[row[0]] ?? row : row[0] === 'Horn' && horn ? horn : row;

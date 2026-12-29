@@ -74,3 +74,15 @@ test('the same controls page follows the rider onto a push bike and back into a 
   car = 'teatime'; page.refresh();
   expect(text()).toContain('Z down'); expect(text()).toContain('Spoiler'); expect(text()).not.toContain('Cushion');
 });
+
+test('the steering row and the two jet buttons follow a change of truck, body or bike', () => {
+  let car = 'stilts', body = 'pickup';
+  const page = new HowToScreen({ device: 'gamepad', signs: 'letters', host: { sound() {} }, settings: () => ({ car, cars: { stilts: { body } } }), press() {}, back() {} } as unknown as Ctx);
+  page.nav('right');
+  const text = () => { page.refresh(); return (page.el as unknown as El).querySelector('.cols')!.textContent; };
+  expect(text()).toContain('Rear steeringL3, then right stickL, then J or KTap the wheels');
+  expect(text()).toContain('HopRBBHop');
+  body = 'matador'; expect(text()).toContain('Hold for jetRBBHold for jet');
+  car = 'moonster'; expect(text()).toContain('JetRBBJet'); expect(text().split('Rear steering')).toHaveLength(2);
+  car = 'secondwind'; expect(text()).toContain('Pedal in turn'); expect(text()).not.toContain('Rear steering');
+});
