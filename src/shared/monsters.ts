@@ -1,5 +1,5 @@
 /** The driver stays in the cage. Only the tin or glass fibre above it changes. */
-import type { CarSpec } from '../contracts.ts';
+import type { CarSpec, Vec3 } from '../contracts.ts';
 
 export const MONSTERS = ['stilts', 'pogo', 'sixpence'] as const;
 export type Monster = (typeof MONSTERS)[number];
@@ -28,3 +28,19 @@ export const TRAVEL = {
   pogo: { droop: .36, bump: .39, lock: .63, rear: 11 * Math.PI / 180, automatic: 1 / 9, beam: 0 },
   sixpence: { droop: .25, bump: .31, lock: .55, rear: 11 * Math.PI / 180, automatic: 1 / 9, beam: .87 },
 };
+
+/** Keep the prize truck on the same four contact patches as its old ghosts. The tin and its pins
+ * come from Stilts, scaled by the wheelbase. Only the running gear has different proportions. */
+const donor = MONSTER_SPEC.stilts, wheelbase = 3;
+export const prizeScale = wheelbase / donor.wheelbase;
+export const onPrize = ([x, y, z]: Vec3): Vec3 => [x * prizeScale, y * prizeScale, z * prizeScale];
+export const MATADOR: CarSpec = {
+  maker: 'Lambkin', name: 'Matador', line: 'The handbook says to leave the garage before lighting the jet.',
+  wheelbase, track: 2.28, radius: .725, tyre: .3, size: [2.89, 2.57, 4.57], limit: 6000, cross: true, paint: 'colours',
+  eye: onPrize([.278, donor.eye[1] + .05, donor.eye[2]]), lid: [2.28, 1.46], gaze: 2.9, top: 3.17, behind: [7.42, 4.11], lamps: 1.89,
+  pipes: donor.pipes.map(onPrize), up: true, works: { primary: '#fff9ed', secondary: '#19181e', accent: '#f3292c' },
+};
+/** Furthest reach over all three suspension settings, used on the drawing bench. */
+export const prizeTravel = { ...TRAVEL.stilts, droop: .143, bump: .16, lock: .62 };
+/** A monster frame with a live rig. Only the three in MONSTERS have a rack in the shed. */
+export const monsterFrame = (id: string): id is Monster | 'moonster' => id === 'moonster' || monster(id);

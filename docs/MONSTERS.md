@@ -50,8 +50,11 @@ All measurements are in metres. X goes to the driver's right, Y goes up, Z goes 
 | `stilts` | ±1.19 | −1.86, 1.86 | .79 × .46 | .18 / .218 | .54 / .192 |
 | `pogo` | ±1.25 | −1.79, 1.79 | .80 × .47 | .36 / .39 | .63 / .192 |
 | `sixpence` | ±1.20 | −2.02, 1.15, 2.89 | .74 × .43 | .25 / .31 | .55 / .192 |
+| `moonster` | ±1.14 | −1.50, 1.50 | .725 × .30 | .143 / .16 | .62 / .192 |
 
-L3 or L switches rear steering on. It starts off on every run. The rear wheels then turn against the front at one ninth of their angle. On Pogo only, above 60 km/h this tapers to one fifth at 90. The right stick takes over by up to 11° either way. J and K do the same on a keyboard. The horn does the trick. Allow the full 11° on all three frames.
+The last one is the prize Matador. Draw its body just once on Stilts. The kit scales it to the shorter wheelbase, draws the axles to the car’s own track and moves the driver to the right to make room for a reader. Try `bun art/range/look.ts moonster --views three,seat,side`. Running `bun tools/monster-check.ts matador` checks the two sizes, including the second seat and the four narrower tyres.
+
+L3 or L switches rear steering on. It starts off on every run. The rear wheels then turn against the front at one ninth of their angle. On Pogo only, above 60 km/h this tapers to one forty-fifth at 90. The right stick takes over by up to 11° either way. J and K do the same on a keyboard. The horn does the trick. Allow the full 11° on all three frames.
 
 The two back wheels each side of Sixpence ride on a beam. Allow another .19 up at one end and down at the other. The middle pair steers less. `k.arch(z, low)` gives the height you need above the swept tread at that Z, down to `low`. Leave a couple of centimetres for the straight line between adjacent sections. See `skirts` in the tinwork.
 

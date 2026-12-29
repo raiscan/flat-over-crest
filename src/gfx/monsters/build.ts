@@ -1,11 +1,12 @@
-import { type Monster, Kit } from './kit.ts';
+import { type Monster, Kit, scaleForPrize } from './kit.ts';
 import { assemble } from './coach.ts';
-import { axleZ } from './rig.ts';
+import { axleZ, prizeDrawing } from './rig.ts';
 
-export const drawTruck = (id: Monster, lod: number) => assemble(id, lod).nodes;
+export const drawTruck = (id: Monster | 'moonster', lod: number) => assemble(id, lod).nodes;
 
-export function proxyTruck(id: Monster) {
-  const k = new Kit(id, 2), { radius, track, tyre } = k.spec;
+export function proxyTruck(frame: Monster | 'moonster') {
+  const prize = frame === 'moonster', id = prize ? 'stilts' : frame;
+  const k = new Kit(id, 2, prize ? prizeDrawing : undefined), { radius, track, tyre } = k.spec;
   k.box('trim', [0, k.floor + .12, 0], [1.93, .62, k.tail * 2]);
   k.box('trim', [0, k.floor + .85, k.cab], [1.76, .74, 1.44]);
   // Even a small reflection shows daylight under the ladder frame, and each tyre touching the road.
@@ -18,5 +19,7 @@ export function proxyTruck(id: Monster) {
       k.tube('tyre', [x - tyre, radius, z], [x + tyre, radius, z], radius, radius, 8);
     });
   }
-  return k.finish();
+  const nodes = k.finish();
+  if (prize) scaleForPrize(nodes);
+  return nodes;
 }

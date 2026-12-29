@@ -1,3 +1,4 @@
+import { prizeScale, onPrize } from '../../shared/monsters.ts';
 /** A drawing is in metres, in the frame of the car. Only the finished buffers are in the frame of each moving part.
  * Each primitive closes its own edges. Share vertices where the light must run smoothly round a corner, split them at a crease. */
 import { clamp } from '../../shared/mathx.ts';
@@ -44,8 +45,8 @@ export class Kit {
   private shift: V = zero;
   private shade = 1;
   private paint = 0;
-  constructor(readonly id: Monster, readonly lod: number) {
-    const s = this.spec = MONSTER_SPEC[id];
+  constructor(readonly id: Monster, readonly lod: number, spec = MONSTER_SPEC[id]) {
+    const s = this.spec = spec;
     this.travel = TRAVEL[id];
     this.tail = s.size[2] / 2 - .09; this.front = -this.tail;
     this.cab = s.eye[2]; this.floor = s.eye[1] - .77;
@@ -362,5 +363,12 @@ export class Kit {
         m.quad(p, q, q + skip, p + skip);
       }
     }
+  }
+}
+
+export function scaleForPrize(nodes: readonly Node[]) {
+  for (const node of nodes) {
+    node.translation = onPrize(node.translation);
+    for (const { position } of node.parts) for (let i = 0; i < position.length; i++) position[i] *= prizeScale;
   }
 }
