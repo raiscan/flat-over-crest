@@ -6,7 +6,7 @@ import { Shed } from '../../src/game/shed.ts';
 import type { Ctx } from '../../src/ui/core.ts';
 import { BULLS } from '../../src/game/bull.ts';
 import type { Survive } from '../../src/game/survive.ts';
-import { ARENA_CSS, DodgeHUD, RingDoor, RingHUD, ringResult } from '../../src/ui/arena.ts';
+import { ARENA_CSS, DodgeHUD, dodgeResult, RingDoor, RingHUD, ringResult } from '../../src/ui/arena.ts';
 import { ShedScreen } from '../../src/ui/shed.ts';
 import type { NavInput, StartOptions } from '../../src/ui/types.ts';
 
@@ -97,4 +97,17 @@ test('all the trucks behind the camera still get separate arrows above the touch
     const places = signs.map(s => parseFloat(vertical ? s.style.top : s.style.left)).sort((a,b) => a-b);
     for (let i = 1; i < places.length; i++) expect(places[i] - places[i - 1]).toBeGreaterThan(vertical ? 12 : 6);
   }
+});
+
+test('the Dodge cups belong to the best round, even after losing the next one', () => {
+  const run = { count: 1, won: true, roses: 2, best: 1, flowers: 3 };
+  for (const [count, trophies] of [[1, 1], [2, 1], [3, 2], [4, 2], [5, 3]]) {
+    const page = dodgeResult({ time: 25, record: true, dodge: { ...run, count, best: count } });
+    expect(page.querySelectorAll('.dodge-line svg')).toHaveLength(count);
+    expect(page.querySelectorAll('.ring-cups .won')).toHaveLength(trophies);
+    expect(page.textContent).toContain('Made it!');
+  }
+  const lost = dodgeResult({ time: 7.63, record: false, dodge: { ...run, won: false, count: 4, best: 3 } });
+  expect(lost.querySelectorAll('.ring-cups .won')).toHaveLength(2);
+  expect(lost.textContent).toContain('Squashed!'); expect(lost.textContent).toContain('7.6 s');
 });

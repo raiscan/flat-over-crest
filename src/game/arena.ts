@@ -31,7 +31,7 @@ export class ArenaRun {
         if (e.type !== 'impact' && e.type !== 'backfire') events[keep++] = e;
       }
       events.length = keep;
-      this.survive.drive(dt);
+      this.survive.drive(dt, hands);
     }
     this.smash.step(dt, events, look);
     this.survive?.step(dt, events);

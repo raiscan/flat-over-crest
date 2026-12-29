@@ -4,7 +4,7 @@ import { ArenaRun } from '../../src/game/arena.ts';
 import { neutral } from '../../src/game/input.ts';
 import { STEP } from '../../src/game/rules.ts';
 import { vehicleState } from '../../src/game/pose.ts';
-import { BULLS } from '../../src/game/bull.ts';
+import { BULLS, yaw } from '../../src/game/bull.ts';
 import { newCamera } from '../../src/game/camera.ts';
 import { DODGERS, SECONDS, wheelOn } from '../../src/game/survive.ts';
 import { SURVIVE } from '../../src/shared/arena-set.ts';
@@ -159,4 +159,113 @@ test('strong help warns longer and leaves only one set of wheels coming our way'
     expect(paw).toBeCloseTo(help.jumps ? 1.44 : .87, 1);
     expect(together).toBe(help.jumps ? 1 : 2);
   }
+});
+
+test('a truck leaves room for a run up when the car comes right under its nose', () => {
+  const { player, step, game, bull } = tryIt();
+  const p = bull.truck.state.pos;
+  player.place(START + p[0], p[2] + 7);
+  for (let i = 0; i < 1.3 / STEP; i++) step();
+  expect(bull.launches).toBe(0); expect(bull.phase).toBe('turn');
+  for (let i = 0; i < 10 / STEP && !game.squashed; i++) step();
+  expect(bull.launches).toBe(1); expect(bull.time).toBeGreaterThanOrEqual(.88);
+  expect(game.squashed).toBeTrue();
+});
+
+test('a row of loos takes the first charge only, even if two trucks reach it together', () => {
+  const { game, run, events } = tryIt(2);
+  const [a, b] = game.bulls;
+  for (const truck of [a, b]) {
+    truck.phase = 'go'; truck.truck.setHeld(false);
+    truck.truck.place(START + 9, truck === a ? -17 : -13, false, 8);
+  }
+  run.smash.step(STEP, events); game.step(STEP, events);
+  expect(a.phase).toBe('turn'); expect(b.phase).toBe('go');
+  expect(game.contacts.map(c => c.covered)).toEqual([true, false]);
+  for (let i = 0; i < 10 / STEP; i++) run.smash.step(STEP, events);
+  b.truck.place(START + 9, -15, false, 8);
+  run.smash.step(STEP, events); game.step(STEP, events);
+  expect(game.contacts[1].covered).toBeFalse();
+  expect(b.phase).toBe('go');
+});
+
+test('even a wheel already over the car cannot squash it inside the warning time', () => {
+  const { game, bull, car, events } = tryIt(), tyre = bull.truck.state.wheels[0];
+  tyre.px = car.pos[0]; tyre.pz = car.pos[2]; tyre.py = car.pos[1] + .5;
+  bull.phase = 'go'; bull.time = .875;
+  bull.truck.state.airTime = .2;
+  game.step(STEP, events); expect(game.squashed).toBeFalse();
+  bull.time += STEP; game.step(STEP, events);
+  expect(game.squashed).toBeTrue();
+});
+
+test('one narrow escape earns one rose. Being pushed away by a truck earns none', () => {
+  const go = tryIt();
+  let cheers = 0;
+  for (let i = 0; i < 5 / STEP; i++) {
+    if (i * STEP > 2.1) go.hands.throttle = 1;
+    go.step();
+    if (go.game.shout) { cheers++; go.game.shout = ''; }
+  }
+  expect(go.game.squashed).toBeFalse(); expect(cheers).toBe(1); expect(go.game.roses).toBe(1);
+  const idle = tryIt(2);
+  idle.player.place(START - 17, 8);
+  for (let i = 0; i < SECONDS / STEP && !idle.game.done; i++) idle.step();
+  expect(idle.game.roses).toBe(0);
+  expect(idle.game.won).toBeFalse();
+});
+
+test('a truck takes the ramp and comes back for the parked car behind it', () => {
+  const { player, step, bull, game } = tryIt(1, LEVELS.off);
+  player.place(START - 17, 8);
+  let ramp = 0, air = 0;
+  for (let i = 0; i < SECONDS / STEP && !game.squashed; i++) {
+    step();
+    const { pos, airTime } = bull.truck.state;
+    if (bull.phase === 'go' && bull.launches === 1) {
+      ramp = Math.max(ramp, floor.height(pos[0], pos[2]));
+      air = Math.max(air, airTime);
+    }
+  }
+  expect(ramp).toBeGreaterThan(3); expect(air).toBeGreaterThan(.4);
+  expect(bull.launches).toBeGreaterThan(1);
+  expect(game.squashed).toBeTrue(); expect(game.roses).toBe(0);
+});
+
+test('hitting another truck stops a charge', () => {
+  const { step, bull, game } = tryIt(2);
+  for (let i = 0; i < 2.5 / STEP; i++) step();
+  const other = game.bulls[1].truck, p = bull.truck.state.pos, a = yaw(bull.truck.state);
+  other.place(START + p[0] - Math.sin(a) * 7, p[2] - Math.cos(a) * 7, false, 0, a);
+  other.state.vel.fill(0);
+  expect(bull.phase).toBe('go');
+  for (let i = 0; i < .2 / STEP && bull.busy; i++) step();
+  expect(bull.phase).toBe('turn'); expect(game.squashed).toBeFalse();
+  expect(Math.hypot(p[0] - other.state.pos[0], p[2] - other.state.pos[2])).toBeGreaterThan(5);
+});
+
+test('the fifth truck makes a third warning possible and strong help takes one away', () => {
+  expect(BULLS).toHaveLength(5);
+  for (const aids of [LEVELS.off, LEVELS.medium, LEVELS.strong, LEVELS.full]) {
+    const { game, step } = tryIt(5, aids);
+    expect(game.limit).toBe(aids.jumps >= 3 ? 2 : 3);
+    const calls: number[] = [];
+    for (let i = 0; i < 3 / STEP && !game.squashed; i++) {
+      step();
+      for (const b of game.bulls) if (b.phase === 'paw' && b.time === STEP) calls.push(i);
+      expect(game.bulls.filter(b => b.busy).length).toBeLessThanOrEqual(game.limit);
+    }
+    expect(calls.length).toBeGreaterThanOrEqual(2);
+    for (let i = 1; i < calls.length; i++) expect((calls[i] - calls[i - 1]) * STEP).toBeGreaterThanOrEqual(1.37);
+  }
+});
+
+test('the trucks take turns in the middle. At the boards the nearer one gets first go', () => {
+  const start = tryIt(4);
+  start.step();
+  expect(start.game.bulls.map(b => b.phase)).toEqual(['paw', 'wait', 'wait', 'wait']);
+  const bank = tryIt(4);
+  bank.player.place(START, 46);
+  bank.step();
+  expect(bank.game.bulls.map(b => b.phase)).toEqual(['wait', 'wait', 'wait', 'paw']);
 });
