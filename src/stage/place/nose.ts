@@ -7,6 +7,7 @@ import type { Later } from '../places.ts';
 import type { Kit } from '../props.ts';
 import { carpet, course, slope } from './carpet.ts';
 import { Mason } from './masonry.ts';
+import { gorge, wall } from './nose-gorge.ts';
 import { gardens, orchard } from './nose-lake.ts';
 import { pass } from './pass.ts';
 
@@ -115,6 +116,7 @@ function land(_: StageSpec, N: Noise2, M: Noise2) {
       const river = Math.max(Math.abs(n - 193 - 1.3 * Math.max(0, -47 - x)), -x - 77);
       h = lerp(h, -.38, smoothstep(13, 6, river) * smoothstep(5, 10, far));
     }
+    if (x > 328 && n > 1730 && n < 1870) h += (74 + rough * 45) * smoothstep(329, 348, x) * smoothstep(1730, 1780, n) * smoothstep(1870, 1820, n);
     return h;
   };
 }
@@ -124,13 +126,7 @@ function dress(k: Kit, when: 'first' | 'last') {
   if (when === 'last') return;
   const m = new Mason(k), plain = { stuff: 'concrete', tone: .58, solid: false, level: true } as const;
   gardens(k, m);
-  // The dam. Lamps and handrails can come later, but it needs to be a wall already.
-  m.put(84, 1793, 0, 444, 203.8, 25, { ...plain, up: 60 });
-  for (let x = -101; x <= 277; x += 42) m.put(x, 1779, 0, 9, 197, 27, { ...plain, up: 60, shape: 'wedge' });
-  for (const side of [-1, 1]) {
-    m.put(84, 1800 + side * 5.34, 0, 400, 1.06, .56, { ...plain, up: DAM - .35, solid: true });
-    k.take(2610, 3040, side);
-  }
+  gorge(k, m); wall(k, m, DAM);
   // The dome at the end of the road.
   const top = k.at(LONG + 66, -24);
   m.put(top.x, -top.z, 0, 32, 19, 32, { ...plain, up: 704, shape: 'round' });
