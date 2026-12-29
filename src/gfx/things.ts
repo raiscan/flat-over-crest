@@ -86,7 +86,7 @@ uniform sampler2DArray uSheetC, uSheetN; uniform float uHomely;`,
 };
 
 export interface One { x: number; y: number; z: number; yaw: number; sx: number; sy: number; sz: number; rise: number; seed: number; r: number; g: number; b: number }
-interface Batch { move: number; lods: Mesh[]; list: { id: number; x: number; y: number; z: number; r: number; square: number }[]; far: number; near: [number, number]; pick: Uint32Array[]; count: Int32Array; base: Int32Array; some: Int32Array; small: boolean }
+interface Batch { move: number; lods: Mesh[]; list: { id: number; x: number; y: number; z: number; r: number; square: number; next: number }[]; far: number; near: [number, number]; pick: Uint32Array[]; count: Int32Array; base: Int32Array; some: Int32Array; small: boolean }
 interface Scene { batches: Batch[]; spots: Tex; color: Tex; bump: Tex }
 
 /** a family of things: how they are painted, the name of its files, what moves and what gives off light, how bright its lamps are against middle grey, and where they stand */
@@ -143,8 +143,12 @@ export class Things implements Extra {
       const p = models[0]!.parts, low = [1e9, 1e9, 1e9], high = [-1e9, -1e9, -1e9]; for (const q of p) for (let i = 0; i < q.position.length; i++) { const v = q.position[i], a = i % 3; if (v < low[a]) low[a] = v; if (v > high[a]) high[a] = v; }
       const mid = (low[1] + high[1]) / 2, R = Math.hypot(Math.max(-low[0], high[0]), (high[1] - low[1]) / 2, Math.max(-low[2], high[2])), entries: Batch['list'] = []; let big = 0;
       for (const o of list) {
-        data.set([o.x, o.y, o.z, o.yaw, o.sx, o.sy, o.sz, o.rise, o.r, o.g, o.b, o.seed], id * TEXELS * 4); const size = R * Math.max(o.sx, o.sy, o.sz) + (moves[name] === 1 ? o.sx * 0.7 : 0) + Math.abs(o.rise) / 2; big = Math.max(big, size); entries.push({ id: id++, x: o.x, y: o.y + mid * o.sy, z: o.z, r: size, square: crowded?.square(o) ?? 0 });
+        data.set([o.x, o.y, o.z, o.yaw, o.sx, o.sy, o.sz, o.rise, o.r, o.g, o.b, o.seed], id * TEXELS * 4); const size = R * Math.max(o.sx, o.sy, o.sz) + (moves[name] === 1 ? o.sx * 0.7 : 0) + Math.abs(o.rise) / 2; big = Math.max(big, size); entries.push({ id: id++, x: o.x, y: o.y + mid * o.sy, z: o.z, r: size, square: crowded?.square(o) ?? 0, next: 0 });
         if (homely) for (const l of lights[name] ?? []) { const c = Math.cos(o.yaw), q = Math.sin(o.yaw), x = l.at[0] * o.sx, z = l.at[2] * o.sz, k = homely * l.much; lamps.push(o.x + x * c + z * q, o.y + l.at[1] * o.sy, o.z + z * c - x * q, l.reach, l.color[0] * k, l.color[1] * k, l.color[2] * k, l.size); }
+      }
+      // The builder works down a street. Skip the whole run in a distant square, in the original draw order.
+      if (crowded) for (let i = entries.length - 1; i >= 0; i--) {
+        const o = entries[i]!, next = entries[i + 1]; o.next = next?.square === o.square ? next.next : i + 1;
       }
       if (crowded) (this.plain ??= new Map()).set(name, { part: mergeParts(models[models.length - 1]!.parts), list, size: R });
       batches.push({ move: moves[name] ?? 0, lods: models.map(m => uploadPart(g, m!.parts.length === 1 ? m!.parts[0] : mergeParts(m!.parts))), list: entries, far: 150 + 150 * big, near: crowded ? [9 + 6 * big, Math.min(60, 24 + 16 * big)] : [12 + 6 * big, 34 + 16 * big], pick: models.map(() => new Uint32Array(entries.length)), count: new Int32Array(VIEWS * LEVELS), base: new Int32Array(VIEWS * LEVELS), some: new Int32Array(LEVELS), small: big < 1.3 });
@@ -157,8 +161,9 @@ export class Things implements Extra {
     if (!this.s) return; const main = kind === 'main', slot = (main ? 0 : kind === 'shadow' ? 1 + index : 6 + index) * LEVELS, [cx, cy, cz] = [view.pos[0], view.pos[1], view.pos[2]], eye = this.r.view.pos, zoom = main ? Math.min(2, this.r.view.zoom) : 1;
     for (const b of this.s.batches) {
       b.count.fill(0, slot, slot + LEVELS); if (this.near && (kind === 'probe' || kind === 'shadow' && index > 0)) continue; if (kind === 'probe' && b.small || kind === 'shadow' && index > 1 && index < 4 && b.small) continue; b.some.fill(0); const far = main ? b.far * zoom : kind === 'probe' ? Math.min(400, b.far) : b.far;
-      for (const o of b.list) {
-        if (this.near && !this.near[o.square]) continue; const d = (o.x - eye[0]) ** 2 + (o.y - eye[1]) ** 2 + (o.z - eye[2]) ** 2; if (d > far * far || !sphereVisible(view.planes, view.planeCount, o.x - cx, o.y - cy, o.z - cz, o.r)) continue;
+      for (let i = 0; i < b.list.length;) {
+        const o = b.list[i++]!; if (this.near && !this.near[o.square]) { i = o.next; continue; }
+        const d = (o.x - eye[0]) ** 2 + (o.y - eye[1]) ** 2 + (o.z - eye[2]) ** 2; if (d > far * far || !sphereVisible(view.planes, view.planeCount, o.x - cx, o.y - cy, o.z - cz, o.r)) continue;
         const l0 = b.near[0] * zoom, l1 = b.near[1] * zoom, l = Math.min(b.lods.length - 1, (d < l0 * l0 ? 0 : d < l1 * l1 ? 1 : 2) + (main ? 0 : 1)); b.pick[l][b.some[l]++] = o.id;
       }
       for (let l = 0; l < b.lods.length; l++) { const n = b.some[l]; if (!n || !ids.room(n)) continue; b.base[slot + l] = ids.mark; b.count[slot + l] = n; for (let i = 0; i < n; i++) ids.push(b.pick[l][i]); }
