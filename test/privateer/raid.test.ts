@@ -74,16 +74,17 @@ test('a reader that does not know the event still opens the rest of the book', (
   expect(q.motors).toEqual(p.motors); expect(q.diary).toEqual(p.diary); expect(q.open).toBe(p.open);
 });
 
-test('saving with the last pre-raid book costs the event but keeps earlier results', () => {
-  const { p, s } = career(); p.raids = { runs: 2, best: 3 }; p.enter('raid', cls.id); p.drive();
-  p.finish(run, { ...nothing, ills: { tyres: .7 } });
-  // The old writer knew neither the event nor its roads. It kept only marks for roads it knew.
-  const key = 'foc.v1.privateer', old = JSON.parse(s.getItem(key)!);
-  delete old.raids; delete old.marks[roads[0].id]; old.event = null; s.setItem(key, JSON.stringify(old));
-  const q = new Privateer(() => s); expect(q.event).toBeNull(); expect(q.money).toBe(p.money); expect(q.week).toBe(p.week);
-  expect(q.motors).toEqual(p.motors); expect(q.diary).toEqual(p.diary); expect(q.open).toBe(p.open);
-  expect(q.marks).toEqual(p.marks); expect(q.raids).toEqual(p.raids);
-  old.seed++; s.setItem(key, JSON.stringify(old)); expect(new Privateer(() => s).raids.runs).toBe(0);
+test('a game from before Dust Run writes the book in between: the journey, the results and the money are still there', () => {
+  // That one knew neither the event nor its roads. It kept what it knew and signed with the old name.
+  const key = 'foc.v1.privateer', older = (s: Pick<Storage, 'getItem' | 'setItem'>, change = {}) => { const old = JSON.parse(s.getItem(key)!); delete old.raids; for (const { id } of roads) delete old.marks[id]; s.setItem(key, JSON.stringify({ ...old, writer: 'atlas', event: null, ...change })); return new Privateer(() => s); };
+  const { p, s } = career(); p.raids = { runs: 2, best: 3 }; p.motors.push(readMotor({ id: 'pip' })!);
+  const same = (q: Privateer) => { expect(q.event).toEqual(p.event); expect(q.event!.motor).toBe(q.motors[0]!); expect([q.money, q.week, q.late, q.raids, q.marks]).toEqual([p.money, p.week, p.late, p.raids, p.marks]); };
+  p.enter('raid', cls.id); same(older(s, { chosen: 1 })); p.save();
+  p.drive(); p.finish(run, { ...nothing, ills: { tyres: .7, steering: .85 } }); p.service({ kind: 'mend', fault: 'steering' }); p.service({ kind: 'mend', fault: 'tyres' }); expect(p.late).toBeGreaterThan(0); same(older(s)); p.save();
+  // Only for the same career and weekend, with the same entry and its car. Whoever has gone home stays at home.
+  const book = JSON.parse(s.getItem(key)!); for (const other of [{ week: book.week + 1 }, { entries: book.entries + 1 }, { motors: [book.motors[1]] }, { seed: book.seed + 1 }]) { expect(older(s, other).event).toBeNull(); p.save(); }
+  expect(older(s, { seed: book.seed + 1 }).raids.runs).toBe(0); p.save();
+  p.retire(nothing); const q = older(s); expect(q.event).toBeNull(); expect(q.raids).toEqual(p.raids); expect(q.marks).toEqual(p.marks);
 });
 
 test('the plain car gets home in every class, on time with wear, late after a wall', () => {

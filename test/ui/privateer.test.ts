@@ -17,7 +17,7 @@ beforeAll(open); afterAll(close);
 
 function visit(signed = {}) {
   const text = JSON.stringify({ on: true, begun: true, seed: 7, week: 1, signed, money: 34000, motors: [{ id: 'pip' }] });
-  const book = new Privateer(() => ({ getItem: () => text, setItem() {} })), visits: string[] = [];
+  const kept = new Map([['foc.v1.privateer', text]]), book = new Privateer(() => ({ getItem: k => kept.get(k) ?? null, setItem(k, v) { kept.set(k, v); } })), visits: string[] = [];
   const shell = { book, changed() {}, show() {}, go(t: string) { visits.push(t); }, line() { visits.push('line'); },
     ctx: { settings: () => ({ units: 'mph' }), host: { sound() {}, privateer: { bench } } } } as unknown as Shell;
   const calendar = new CalendarPage(shell);
@@ -62,7 +62,7 @@ test('the same weekend opens to a Club car, waits for payment and shows the next
   expect(el.querySelectorAll('.pv-journey li b').map(b => b.textContent)).toEqual(roads.map(r => r.name));
   line.on = { kind: 'raid', id: 'c' }; line.enter('go');
   const cash = book.money; line.nav('ok'); expect(book.money).toBe(cash); expect(driven).toHaveLength(0);
-  line.nav('back'); const pay = (line.el as unknown as El).querySelector('.pv-press')!; pay.click(); expect(driven).toHaveLength(0); pay.click(); expect(driven).toEqual([roads[0]!.id]); expect(book.money).toBe(cash - book.raid!.entry);
+  line.nav('back'); const pay = (line.el as unknown as El).querySelector('.pv-press')!; pay.click(); expect(driven).toEqual([roads[0]!.id]); expect(book.money).toBe(cash - book.raid!.entry);
   book.event!.times.push(130, 145); book.event!.service = { spent: 14, done: [] };
   calendar.enter('on'); expect(el.querySelectorAll('.pv-journey .past')).toHaveLength(2);
   expect(el.querySelector('.pv-journey .here b')!.textContent).toBe(roads[2]!.name);

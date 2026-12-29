@@ -50,6 +50,6 @@ export class LinePage extends Offers {
   }
   /** pays, and off it goes; or hears what the scrutineer has found */
   private pay(): void {
-    const { book, ctx } = this.sh, got = book.enter(this.on.kind, this.on.id); if (!got) return; if ('found' in got) { ctx.host.sound('penalty'); ctx.toast(NEED[got.found[0] === 'sills' ? 'sills' : 'exhaust'].no); this.redraw(); return; } this.sh.changed(); ctx.host.privateer.drive();
+    const { book, ctx } = this.sh, got = book.enter(this.on.kind, this.on.id); if (!got) { this.redraw(); return; } if ('found' in got) { ctx.host.sound('penalty'); ctx.toast(NEED[got.found[0] === 'sills' ? 'sills' : 'exhaust'].no); this.redraw(); return; } this.sh.changed(); ctx.host.privateer.drive();
   }
 }

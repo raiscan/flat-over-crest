@@ -15,7 +15,7 @@ import { programme } from './programme.ts';
 export const WHY = { graphics: 'Reload before driving', busy: 'One thing at a time', closed: 'Not open yet', licence: 'Needs all four tests', date: 'Not this weekend', car: 'Needs a car', only: 'Not this kind of car', scrutineer: 'Not with this car', money: 'Not enough money' } as const;
 /** what the scrutineer lets through and what not, and what he says about the first thing that is missing */
 export function scrutineer(cls: Class, m: Motor | null | undefined): Child[] {
-  if (!m || !cls.needs.length) return [say('No scrutineer. They look at the car, and then at the sky.', 'dim')]; const all = checks(cls, m), first = all.find(c => !c.ok && !c.unsure);
+  if (!cls.needs.length) return [say('No scrutineer. They look at the car, and then at the sky.', 'dim')]; if (!m) return [say('The scrutineer would like to see a car.', 'dim')]; const all = checks(cls, m), first = all.find(c => !c.ok && !c.unsure);
   return [h('ul', 'pv-checks', ...all.map(c => { const seen = c.id === 'sills' || c.id === 'exhaust', ok = c.ok || c.unsure; return h('li', ok ? '' : 'no', tick(ok), needOf(c.id, m.id).name, seen && ok && c.id === 'sills' ? h('small', '', 'as far as you know') : null); })), first ? h('p', 'quote', `\u201c${needOf(first.id, m.id).no}\u201d`) : null];
 }
 /** and the way from his "no" to where it can be put right */

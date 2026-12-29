@@ -396,6 +396,15 @@ test('a late job before the final costs a grid place, without a time penalty', (
   book.drive(); expect(book.finish(road, toll)?.late).toBe(0);
 });
 
+test('the other window finishes a stage while it still loads in this one: it counts once', async () => {
+  switchOn(); press('Career'); const { book } = host.privateer;
+  book.motors = [readMotor({ id: 'pip', parts: { guard: 1 } })!]; (book as any).signed.l = 2; while (!book.raid) book.week++;
+  book.enter('raid', 'c'); host.privateer.drive(); await until(() => screen() === 'loading');
+  const there = new Privateer(() => later.localStorage); there.finish({ time: 200, bumps: 0, jump: 0, speed: 0, flicks: 0 }, { ills: {}, side: 1, metres: 2500, spilt: 0, blame: {} }); elsewhere();
+  await until(() => screen() === 'drive'); game.skipCountdown(); game.finish();
+  expect(screen()).toBe('privateer'); expect(book.event!.times).toEqual([200]); expect(new Privateer(() => later.localStorage).event!.times).toEqual([200]); expect(errors).toEqual([]);
+});
+
 test('Dust Run in the career leaves the ordinary journey and its prizes alone', async () => {
   switchOn(); press('Career');
   const { book } = host.privateer, { dust } = host, store = later.localStorage;
