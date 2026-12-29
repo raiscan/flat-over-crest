@@ -143,9 +143,10 @@ export class HillBike implements Vehicle {
         car.shed![0] = 0;
         events.push({ type: 'trick', what: 'pizza', pos: [x, this.ground.height(x, z) + .045, z], size: .65 });
       }
-      // On the ledge a bike that falls towards the wall disappears into the cliff. Let it go down the bank.
+      // The rider gets off on the left. Tip right, unless a bank or a boulder sends it the other way.
       const dx = .72 * dcos(this.yaw), dz = -.72 * dsin(this.yaw);
-      this.side = this.ground.height(this.x - dx, -this.s - dz) > this.ground.height(this.x + dx, -this.s + dz) ? -1 : 1;
+      const bank = this.ground.height(this.x + dx, -this.s + dz) - this.ground.height(this.x - dx, -this.s - dz);
+      this.side = end === 'back' || bank < (end === 'stuck' ? .68 : 0) ? -1 : 1;
       if (end === 'back') this.rise = 2.2;
       if (end === 'rock') {
         events.push({ type: 'land', speed: Math.max(2, car.speed * .54) });

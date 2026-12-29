@@ -57,7 +57,7 @@ export function landing(hill: StageSpec['hill'], x: number, z: number, t = 2) {
     const centre = shelf(-z), width = room(-z) - .46;
     to = clamp(x + (x > centre ? -1.03 : 1.03), centre - width, centre + width);
   }
-  return lerp(x, to, smoothstep(0, .75, t));
+  return lerp(x, to, smoothstep(0, hill === 'rock' ? 1 : hill === 'sand' ? .54 : .75, t));
 }
 
 export const slide = (z: number, t = 2) => z + 1.36 * smoothstep(.16, 1.54, t);

@@ -31,7 +31,7 @@ function follow(bike: HillBike, bank = stage, floor = ground) {
     rig.update(car, 'chase', false, 0, dt);
   };
   const point = (part: string) => {
-    const { car } = m, p = who.pose('crew_rider_' + part, [0, 0, 0, 1], [0, 0, 0])!;
+    const { car } = m, p = who.pose(part === 'wheel_FL' ? part : 'crew_rider_' + part, [0, 0, 0, 1], [0, 0, 0])!;
     const out: Vec3 = [0, 0, 0];
     offset(out, car.pos, car.quat, p.at[0], p.at[1], p.at[2]);
     expect(Math.hypot(...p.q)).toBeCloseTo(1, 4);
@@ -52,7 +52,11 @@ test('the rider lands on the face and gets to their feet as the bike goes on dow
     update();
     if (i % 2) continue;
     tape.push(bike.state, i * dt);
-    if (i <= 126) expect(Math.abs(pictureHeight(camera, bike.state.pos))).toBeLessThan(.91);
+    if (i <= 126) {
+      expect(Math.abs(pictureHeight(camera, bike.state.pos))).toBeLessThan(.91);
+      const [x, y, z] = point('head'), tyre = point('wheel_FL');
+      expect(Math.hypot(x - tyre[0], y - tyre[1], z - tyre[2])).toBeGreaterThan(CAR_SPEC.conker.radius);
+    }
     const hip = point('chest'), [x, y, z] = hip;
     chest.push(hip);
     expect(y).toBeGreaterThan(ground.height(x, z) + .1);
