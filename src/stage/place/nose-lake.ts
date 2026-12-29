@@ -98,6 +98,7 @@ function quay(k: Kit, m: Mason) {
 export function gardens(k: Kit, m: Mason) {
   for (const side of [-1, 1]) k.take(-3, 333, side);
   quay(k, m);
+  k.take(1178, 1220, -1); // the steep bank at the far end of the orchard
   for (const [from, to, sign, count] of [[450, 570, -1, 7], [472, 544, 1, 4], [622, 683, -1, 11], [723, 795, -1, 6], [852, 961, -1, 12], [982, 1080, -1, 9], [1095, 1134, 1, 5]] as const) {
     k.take(from, to, sign);
     const mid = (from + to) / 2;

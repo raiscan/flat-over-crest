@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
 import { CIRCUITS, DUST, OPEN, RANDOM, Surface, type Fit, type GroundHit } from '../../src/contracts.ts';
+import { CLEARANCE, updateSpectator } from '../../src/gfx/props/crowd.ts';
+import { layOut } from '../../src/gfx/props/layout.ts';
 import { RunTape, vehicleState } from '../../src/game/pose.ts';
 import { Ghost, packGhost } from '../../src/game/records.ts';
 import { overEdge, Rescue } from '../../src/game/rescue.ts';
@@ -74,6 +76,22 @@ test('the campers stand clear of the road, and all five bends have a crowd behin
     }
   }
   expect(gap).toBeGreaterThan(5);
+});
+
+test('everybody has a bank to stand on and moves in time for a car coming straight at them', () => {
+  const { people } = layOut(stage, g), hit = {} as GroundHit, car = vehicleState();
+  let bank = 1, near = Infinity;
+  for (const p of people) {
+    g.sample(p.x, p.z, hit); bank = Math.min(bank, hit.ny);
+    const i = Math.round(hit.s) + b, x = p.x - r.x[i]!, z = p.z - r.z[i]!;
+    car.speed = 30; car.vel[0] = 30 * x / Math.hypot(x, z); car.vel[2] = 30 * z / Math.hypot(x, z);
+    for (let n = -42; n <= 16; n++) {
+      car.pos[0] = p.homeX + n * car.vel[0] / 60; car.pos[2] = p.homeZ + n * car.vel[2] / 60;
+      updateSpectator(p, g, 1 / 60, car);
+      near = Math.min(near, Math.hypot(p.x - car.pos[0], p.z - car.pos[2]));
+    }
+  }
+  expect(people.length).toBeGreaterThan(800); expect(bank).toBeGreaterThan(.8); expect(near).toBeGreaterThan(CLEARANCE);
 });
 
 test('a car stranded just below the ridge gets the same three seconds as one far off the road', () => {

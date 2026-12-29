@@ -38,6 +38,8 @@ function pass(k: Kit, m: Mason) {
     }
   }
   snowbanks(k, spans, deep);
+  // Between the two banks there is a good view of the ice, but nowhere to stand above it.
+  k.take(5760, 6070, 1);
   for (let s = 5572; s < 6430; s += 27) for (const e of [-1, 1]) {
     if (e > 0 && s > 5760 && s < 6070) continue;
     k.add('snowpole', s, e * (k.half(s, e) + .74), k.at(s, 0).psi);
