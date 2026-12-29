@@ -149,14 +149,18 @@ Draw one name on both sides, facing the reader. The signwriter keeps each design
 k.both(s => k.name(s < 0 ? 'left' : 'right', [s * 1.386, 2.212, 1.49], [2.516, .486], 'hometime', '#213442'));
 ```
 
-Add `'cut'` as the last argument to saw the board to the shape of the name and put it on brackets. For a curved panel pass a function instead, such as `(u, v) => .08 * (1 - (2 * u - 1) ** 2)`. It takes fractions from the left and top and returns the rise in metres. Use `pen.name(id, x, y, w, h)` inside an existing print, such as a folded blanket. Leave the rest of the paintwork free of slogans.
+Add `'cut'` as the last argument to saw the board to the shape of the name and put it on brackets. For a curved panel pass a function instead, such as `(u, v) => .08 * (1 - (2 * u - 1) ** 2)`. It takes fractions from the left and top and returns the rise in metres. Use `pen.name(id, x, y, w, h)` inside an existing print, such as a folded blanket. For overlapping feathers put the calls to `k.drape` inside `k.project(to, draw)`. Give each piece the same print. For each point in metres, `to` returns its place on the print as fractions from the left and top. The reverse stays plain. Leave the rest of the paintwork free of slogans.
 
-Each sign has its own 100 by 100 drawing, origin at the upper left as you look at it. Faces are `front`, `back`, `left`, `right`, `top`. A matched pair costs one piece of the 1024 square sheet. Use only the three paint colours and six-digit hex on the sheet. The pen draws in order.
+To draw another name, follow `hometime(p: Press)` in [names.ts](../src/gfx/monsters/names.ts). Enter the width in heights and the drawing function in `marks`, as in `hometime: [6.25, hometime]`. Give the [test](../test/gfx/monster-names.test.ts) the garage name. Use your own units, right and down from the top left. Pass the corners as pairs in [`p.add('0 0 40 0 20 25')`](../src/gfx/monsters/press.ts). Use `Q` or `C` for a curve with one or two handles before its end, `/` for a hole and `|` for a new shape. The second argument is a radius for a round stroke. Set `p.bend` before drawing to lean the letters. A call like `p.print(0xffe568, 4, 0x182531)` fills them with yellow, adds a dark edge four units wide and starts a fresh layer.
+
+![The corners of TIME, the tilted letters, the shading and the finished sign on Home Time](monster-names.webp)
+
+Each sign has its own 100 by 100 drawing, origin at the upper left as you look at it. Faces are `front`, `back`, `left`, `right`, `top`. A matched pair costs one piece of the 1024 square sheet. Use only the three paint colours and six-digit hex on the sheet. The pen lays the name over the finished pattern.
 
 ```ts
 k.both(s => k.sign(s < 0 ? 'left' : 'right', [1.04 * s, k.floor + .28, .13], [2.22, .46], 'primary', pen => {
   pen.fill('accent', [0, 8], [100, 8], [91, 95], [4, 90]);
-  pen.text('#ffffee', 'TOP HAT', 9, 23, 82, 56, .16, 1.7);
+  pen.name('hometime', 9, 18, 82, 64);
 }));
 ```
 
@@ -178,7 +182,7 @@ A hinge pin is in the same coordinates as the drawing. Give each pin its own key
 
 ### A second panel, a trailer and the gull
 
-`k.words(face, at, [width,height], words, back?, ink?)` fits a line of text on a panel. Use the same name on each side. `k.plate(face, at, words, width?, back?, ink?)` has a border and takes up to seven letters or digits, spaces extra. Keep joke plates off the truck. Use `k.number` for the start number.
+`k.words(face, at, [width,height], words, back?, ink?)` fits a line of text on a panel. Use it to try out a name, then fit the drawing with `k.name`. `k.plate(face, at, words, width?, back?, ink?)` has a border and takes up to seven letters or digits, spaces extra. Keep joke plates off the truck. Use `k.number` for the start number.
 
 ```ts
 import { gull } from '../gull.ts';

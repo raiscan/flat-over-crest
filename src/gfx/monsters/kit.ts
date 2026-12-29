@@ -1,5 +1,6 @@
 /** A drawing is in metres, in the frame of the car. Only the finished buffers are in the frame of each moving part.
  * Each primitive closes its own edges. Share vertices where the light must run smoothly round a corner, split them at a crease. */
+import { clamp } from '../../shared/mathx.ts';
 import type { Vec3 as V } from '../../contracts.ts';
 import { MONSTER_SPEC, type Monster, TRAVEL } from '../../shared/monsters.ts';
 import type { Node, Part } from '../glb.ts';
@@ -95,24 +96,32 @@ export class Kit {
     const n = normal(cross(sub(c, a), sub(d, a)));
     b.quad(this.put(b, a, n), this.put(b, c, n), this.put(b, d, n), this.put(b, e, n));
   }
+  private projection?: (point: V) => Pair;
+  /** Carry one print across several overlapping pieces. Map a point in metres to fractions from the top left. */
+  project(to: (point: V) => Pair, draw: () => void) {
+    const old = this.projection; this.projection = to;
+    try { draw(); } finally { this.projection = old; }
+  }
   /** A grid of points from the top left of a sheet of print. The back follows the folds, the four edges are sewn up. */
   protected cloth(rows: V[][], depth: number, u: number, v: number, w: number, h: number, cut?: number[][]) {
     const end = rows[0]?.length - 1, last = rows.length - 1;
     if (!(end > 0 && last > 0 && depth > 0) || rows.some(row => row.length !== end + 1)) throw Error('Give the cloth a rectangular grid at least two points across and two deep.');
-    const m = this.batch('paint'), start = m.p.length / 3, step = cut ? 3 : 2, stride = step * (end + 1);
+    const plain = cut || this.projection, step = plain ? 3 : 2, stride = step * (end + 1);
+    const m = this.batch('paint'), start = m.p.length / 3;
     for (let j = 0; j <= last; j++) for (let i = 0; i <= end; i++) {
       const p = rows[j][i], across = sub(rows[j][Math.min(i + 1, end)], rows[j][Math.max(i - 1, 0)]);
       const down = sub(rows[Math.min(j + 1, last)][i], rows[Math.max(j - 1, 0)][i]), n = normal(cross(down, across));
-      const s = u + i * w / end, t = v + (cut ? cut[j][i] : j / last) * h;
+      const uv = this.projection?.(p), s = u + (uv ? clamp(uv[0], 0, 1) * w : i * w / end);
+      const t = v + (uv ? clamp(uv[1], 0, 1) : cut ? cut[j][i] : j / last) * h;
       const a = this.put(m, p, n, 1, s, t);
-      this.put(m, add(p, n, -depth), [-n[0], -n[1], -n[2]], .72, cut ? u : s, cut ? v : t);
-      if (cut) this.put(m, p, n, .72, u, v); // The sawn edge takes the ground colour all the way round.
+      this.put(m, add(p, n, -depth), [-n[0], -n[1], -n[2]], .72, plain ? u : s, plain ? v : t);
+      if (plain) this.put(m, p, n, .72, u, v); // Carry the ground colour round the edge.
       if (i && j) {
         m.quad(a - stride - step, a - step, a, a - stride);
         m.quad(a - stride - step + 1, a - stride + 1, a + 1, a - step + 1);
       }
     }
-    const edge = cut ? 2 : 0, seam = (a: number, b: number) => m.quad(a + edge, b + edge, b + 1, a + 1);
+    const edge = plain ? 2 : 0, seam = (a: number, b: number) => m.quad(a + edge, b + edge, b + 1, a + 1);
     for (let i = start; i < start + step * end; i += step) {
       seam(i, i + step); seam(i + last * stride + step, i + last * stride);
     }

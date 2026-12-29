@@ -1,10 +1,11 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import { brotliCompressSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
-import { BodyKit, face } from '../../src/gfx/monsters/body.ts';
+import { BodyKit, face, type Sign, type V } from '../../src/gfx/monsters/body.ts';
 import { paper, Signs } from '../../src/gfx/monsters/sign.ts';
 import { marks } from '../../src/gfx/monsters/names.ts';
 import { Press } from '../../src/gfx/monsters/press.ts';
+import fullfat from '../../src/gfx/monsters/bodies/fullfat.ts';
 import pickup from '../../src/gfx/monsters/bodies/pickup.ts';
 import { checkBody } from '../../tools/monster-check.ts';
 
@@ -68,6 +69,15 @@ test('a matched pair shares one print across all three models and keeps its soft
   expect(edges).toBeGreaterThan(1000);
   expect(opaque).toBeGreaterThan(1000);
   expect(() => sheet.reserve('primary', [3, .47], p => p.name('triple', 10, 0, 95, 80))).toThrow('whole name');
+});
+
+test('the milk float shares the ink across the light box and the longer side panel', () => {
+  const sheet = new Signs(), run = spyOn(Press.prototype, 'run');
+  try {
+    for (const lod of [1, 2, 0]) fullfat.draw(new BodyKit('stilts', lod, sheet));
+    sheet.print();
+    expect(run).toHaveBeenCalledTimes(1);
+  } finally { run.mockRestore(); }
 });
 
 test('the small umbrella panels use the gaps left by the large ones without moving a print', () => {
@@ -157,6 +167,29 @@ test('the saw follows the ink but leaves a solid bridge, two brackets and a plai
     k.name('left', [-1.207, 2.343, .87], 3.263, 'triple', '#471532', (u, v) => .18 * u * (1 - u) + .033 * Math.sin(u * 31 + v * 1.5));
   } }, 0);
   expect(models).toHaveLength(3);
+});
+
+test('overlapping feathers meet at the same place in one name and leave the reverse plain', () => {
+  const k = new BodyKit('pogo', 0), size: [number, number] = [2, 1];
+  const draw = (pen: Sign) => pen.name('numbernine', 3, 33, 94, 34);
+  const { x, y, w, h } = k.signs.reserve('primary', size, draw);
+  k.project(([, a, z]) => [(1 - z) / 2, .2 + .6 * (3 - a)], () => {
+    for (const start of [-.25, .25]) {
+      const rows = [3, 2].map(a => [start, start + .5, start + 1].map((u): V => [1, a, 1 - 2 * u]));
+      k.drape(rows, size, 'primary', draw, .02);
+    }
+  });
+  const p = k.finish()[0].parts[0], uv = p.uv!;
+  let ink = 0;
+  for (let i = 0; i < p.position.length; i += 3) {
+    const u = (paper * uv[2 * i / 3] - x) / w, v = (paper * uv[2 * i / 3 + 1] - y) / h;
+    if (!u && !v) continue;
+    expect(p.position[i]).toBe(1);
+    expect(u).toBeCloseTo(Math.max(0, Math.min(1, (1 - p.position[i + 2]) / 2)), 5);
+    expect(v).toBeCloseTo(.2 + .6 * (3 - p.position[i + 1]), 5);
+    ink++;
+  }
+  expect(ink).toBe(12);
 });
 
 test('a curved name wraps outwards and reads from the left on either flank', () => {

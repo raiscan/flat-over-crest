@@ -4,7 +4,9 @@ import type { Pair } from './kit.ts';
 
 export const clamp = (q: number) => Math.max(0, Math.min(1, q));
 export function mix(a: number, b: number, t: number) {
-  const v = Math.round(256 * clamp(t)), u = 256 - v;
+  if (t <= 0) return a;
+  if (t >= 1) return b;
+  const v = Math.round(256 * t), u = 256 - v;
   return ((((a & 0xff00ff) * u + (b & 0xff00ff) * v) >>> 8) & 0xff00ff) | ((((a & 0xff00) * u + (b & 0xff00) * v) >>> 8) & 0xff00);
 }
 export type Ink = number | ((x: number, y: number, d: number, light: number) => number);
@@ -140,12 +142,12 @@ function shade(sheet: Sheet, layer: Layer, x0: number, x1: number, y0: number, y
     const d = field[i], back = shift && x >= u && x < w + u ? field[i - shift] ?? -1e4 : d, a = Math.max(d, back) + outer + .5;
     if (a <= 0) continue;
     let c = back > d ? wall : dark;
-    if (rim) c = mix(edge, c, a - rim * scale);
-    if (shift) c = mix(c, dark, d + border + .5);
+    if (rim && a < 1 + rim * scale) c = mix(edge, c, a - rim * scale);
+    if (shift && c !== dark) c = mix(c, dark, d + border + .5);
     if (d > -.5) {
       const light = (field[i + 1] - field[i - 1] + field[i + w] - field[i - w]) * .35;
       const colour = typeof ink === 'number' ? ink : ink((x + .5) / sx + left, (y + .5) / sy + top, d / scale, light);
-      c = key ? mix(c, colour, d + .5) : colour;
+      c = key && d < .5 ? mix(c, colour, d + .5) : colour;
     }
     const z = i * 4;
     if (a >= 1) {

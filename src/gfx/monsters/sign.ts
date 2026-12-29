@@ -101,8 +101,9 @@ export class Signs {
       // Names take the width of the sheet from the foot up. A later level of detail
       // can still add small signs at the top without moving any existing UVs.
       if (art.mark) {
+        // Allow about 128,000 pixels per name. The same drawing fits the light box and the side.
         const [id, , , a, b] = art.mark, ratio = marks[id][0];
-        const w = Math.ceil(Math.min(896, width * 360, 232 * ratio)), h = Math.round(w * a / (b * ratio));
+        const w = Math.ceil(Math.min(896, Math.sqrt(128000 * ratio))), h = Math.round(w * a / (b * ratio));
         this.foot -= h + 2 * gap;
         job = { x: gap, y: this.foot + gap, w, h, back, art };
       } else {
@@ -182,9 +183,7 @@ export class Signs {
               const [a, b] = pts[p], [u, v] = pts[(p + 1) % pts.length];
               if ((b > j + .5) !== (v > j + .5)) edges.push(Math.round(a + (j + .5 - b) * (u - a) / (v - b)));
             }
-            if (edges.length === 2) {
-              if (edges[0] > edges[1]) { const a = edges[0]; edges[0] = edges[1]; edges[1] = a; }
-            } else edges.sort((a, b) => a - b);
+            edges.sort((a, b) => a - b);
             for (let p = 0; p + 1 < edges.length; p += 2) {
               const start = Math.max(x, edges[p]), end = Math.min(x + w, edges[p + 1]);
               if (end > start) wash(start, j, end - start, 1);
@@ -218,20 +217,25 @@ export class Signs {
       }
       if (art.mark) {
         last = job.proof ?? impression(job, last);
-        const { left, top, cols, rows, src } = last;
+        lay(inks, decals, last);
         job.proof = undefined;
-        for (let j = 0, i = 0; j < rows; j++) for (let k = 0, d = ((top + j) * paper + left) * 4; k < cols; k++, i += 4, d += 4) {
-          const alpha = src[i + 3];
-          if (!alpha) continue;
-          // Keep coverage over the player's paint. Over a solid backing, blend here.
-          if (alpha < 255 && decals[d + 3]) {
-            for (let c = 0; c < 3; c++) decals[d + c] = Math.round(decals[d + c] + (src[i + c] - decals[d + c]) * alpha / 255);
-          } else {
-            decals[d] = src[i]; decals[d + 1] = src[i + 1]; decals[d + 2] = src[i + 2]; decals[d + 3] = alpha;
-          }
-        }
       }
     }
     return { mask, decals };
+  }
+}
+
+function lay(inks: Uint32Array, decals: Uint8Array, image: Image) {
+  const { left, top, cols, rows, src } = image;
+  const pixels = new Uint32Array(src.buffer);
+  for (let j = 0, i = 0; j < rows; j++) for (let k = 0, d = ((top + j) * paper + left) * 4; k < cols; k++, i += 4, d += 4) {
+    const alpha = src[i + 3];
+    if (!alpha) continue;
+    // Keep coverage over the player's paint. Over a solid backing, blend here.
+    if (alpha < 255 && decals[d + 3]) {
+      for (let c = 0; c < 3; c++) decals[d + c] = Math.round(decals[d + c] + (src[i + c] - decals[d + c]) * alpha / 255);
+    } else {
+      inks[d >> 2] = pixels[i >> 2];
+    }
   }
 }
