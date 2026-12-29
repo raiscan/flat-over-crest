@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { CIRCUITS, DUST, OPEN, RANDOM, Surface, type GroundHit } from '../../src/contracts.ts';
 import { overEdge, Rescue } from '../../src/game/rescue.ts';
+import { LEVELS } from '../../src/shared/help.ts';
 import { suits } from '../../src/shared/fit.ts';
 import { TEAM } from '../../src/sim/tuning.ts';
 import { createBot, createVehicle } from '../../src/sim/index.ts';
@@ -86,6 +87,20 @@ test('a car stranded just below the ridge gets the same three seconds as one far
   expect(fallen).toBeGreaterThan(0); expect((caught - fallen) * dt).toBeWithin(2.95, 3.1);
   expect(c.d).toBeWithin(5, 19.99);
 });
+
+test('even a key held down all the way does not steer a beginner off the ridge', () => {
+  for (const id of ['vesper', 'lighthouse', 'daft'] as const) for (const steer of [-1, 1]) {
+    const v = createVehicle(stage, g, id, TEAM), c = v.state, dt = 1 / 120;
+    v.setAids(LEVELS.full); v.place(4900);
+    const held = { steer, throttle: 1, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false };
+    let spare = Infinity;
+    for (let n = 0; n < 120 * 100 && c.s < 5640; n++) {
+      v.step(dt, held, []);
+      spare = Math.min(spare, (c.d > 0 ? r.halfR : r.halfL)[Math.round(c.s) + b]! - Math.abs(c.d));
+    }
+    expect([id, steer, c.s >= 5640, spare > 0]).toEqual([id, steer, true, true]);
+  }
+}, 30000);
 
 test('a car, a motorbike and a truck reach the observatory without help', () => {
   for (const id of ['vesper', 'conker', 'daft'] as const) {

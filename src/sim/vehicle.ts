@@ -264,7 +264,14 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
         against = stick*wants < -.02 ? against+dt : Math.max(0,against-3*dt);
         if (least > 0) stick = wants*Math.max(stick*wants,lerp(least,stick*wants,stick*wants < 0 && meant ? 1 : saturate((against-.5)*2.5)));
       }
-      const bias = feel.lane*(1 - steering.easyOverride*Math.abs(stick))*(1-free*saturate((most-speed)/8)); // out there it only takes the wheel of somebody who is about to leave
+      // A hand held hard over can usually overrule full help. Here there is air beyond the edge.
+      let room = 1;
+      if (stage.spec.place === 'nose' && feel.lane === 1) {
+        const psi = road.psi[along]!, across = vel[0]*dcos(psi) - vel[2]*dsin(psi);
+        const soon = car.d + across*(spare < 1 ? 0.45 : .22);
+        room = saturate((2.35 - Math.max(Math.abs(car.d), Math.abs(soon)))*.75);
+      }
+      const bias = feel.lane*(1 - steering.easyOverride*Math.abs(stick)*room)*(1-free*saturate((most-speed)/8)); // out there it only takes the wheel of somebody who is about to leave
       stick = lerp(stick,guide.steer,bias);
       if (feel.pedals && !free && speed > steering.helpSpeed) {
         pedal = Math.min(pedal,guide.throttle);
