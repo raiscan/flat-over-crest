@@ -139,7 +139,7 @@ export class ShedSound {
       this.roll(1, .62 + speed / 42, .45 * roll * clamp((car.brake - .56) * 3), time);
       this.roll(2, 1, .58 * clamp(((state?.[2] ?? 0) - .4) / .6), time);
     } else if (this.valve) {
-      const air = state?.[0] ?? 0, age = state?.[3] ?? 0, foot = Math.ceil(state?.[2] ?? 0);
+      const air = clamp(state?.[0] ?? 0), age = Math.max(0, state?.[3] ?? 0), foot = Math.ceil(state?.[2] ?? 0);
       if (steady && foot === this.pedal + 1) this.play('pump', time, .35 + .38 * air);
       this.pedal = foot;
       this.roll(0, speed / 12, .24 * clamp(speed / 3) * (speed > 14 ? 1 : 1 - .94 * car.throttle), time);

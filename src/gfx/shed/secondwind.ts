@@ -1,4 +1,4 @@
-import { smoothstep } from '../../shared/mathx.ts';
+import { saturate, smoothstep } from '../../shared/mathx.ts';
 import { FOLDS, PEDAL, flaps, seam, width } from '../../shared/secondwind.ts';
 import { angles, type Figure } from './crew.ts';
 import type { Moment, Place } from './index.ts';
@@ -20,7 +20,7 @@ export class Bicycle {
 
   ride(m: Moment, rider: Figure, slope: number) {
     const { parked, car: { shed, throttle } } = m, half = parked ? .32 : shed?.[2] ?? 0, a = half * PI;
-    const air = parked ? .68 : shed?.[0] ?? 0, age = parked ? 0 : shed?.[3] ?? 0;
+    const air = parked ? .68 : saturate(shed?.[0] ?? 0), age = parked ? 0 : Math.max(0, shed?.[3] ?? 0);
     const lift = Math.max(smoothstep(.08, .29, slope) * throttle, smoothstep(0, .095, age));
     const rock = sin(a) * (.035 + lift * .026);
     rider.seated(rock, 1.035 + lift * .063 + .011 * sin(a) ** 2, .198 - lift * .084);

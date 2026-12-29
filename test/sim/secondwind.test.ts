@@ -64,3 +64,46 @@ test('the rider waits for the start and the computer changes feet all the way to
   expect(e.some(x => x.type === 'trick' && x.what === 'parp')).toBe(true);
   expect(v.state.shed![1]).toBe(0);
 });
+
+test('the easy rider gives a slower pair of hands time to swap feet, and leaves a little room in the bag', () => {
+  const v = fixture(Surface.Tarmac).vehicle('secondwind'), e: SimEvent[] = [];
+  v.setAids(LEVELS.full);
+  for (let n = 0; n < 8; n++) run(v, 40, n % 2 ? right : left, e);
+  expect(v.state.shed![0]).toBeCloseTo(.84, 4);
+  run(v, 540, right, e);
+  expect(v.state.shed![0]).toBeWithin(.89, .90);
+  expect(e.some(x => x.type === 'trick' && x.what === 'parp')).toBe(false);
+  expect(ride(0, 1, LEVELS.medium).state.s).toBeLessThan(ride(0, 1, LEVELS.strong).state.s);
+});
+
+test('the feet can pump on a steep road, and time spent freewheeling downhill costs no air', () => {
+  for (const grade of [.45, -.31]) {
+    const v = fixture(Surface.Tarmac, s => grade * s).vehicle('secondwind');
+    v.setAids(LEVELS.off); v.place(10, 0, false, 6);
+    for (let n = 0; n < 6; n++) run(v, 36, n % 2 ? right : left);
+    expect(v.state.shed![0]).toBeCloseTo(.63, 4); expect(v.state.speed).toBeGreaterThan(4);
+    if (grade < 0) {
+      const before = v.state.speed;
+      run(v, 90, gas(0)); expect(v.state.speed).toBeGreaterThan(before); expect(v.state.shed![0]).toBeCloseTo(.63, 4);
+    }
+  }
+});
+
+test('a saved cushion carries the same run-up much higher up a steep gravel ramp', () => {
+  // 43 m to gather speed, then 24 m to turn the road up to about fifty degrees.
+  const height = (s: number) => { const r = Math.max(0, s - 43); return 1.19 * (r < 24 ? r * r / 48 : r - 12); };
+  function rise(open: boolean) {
+    const v = fixture(Surface.Gravel, height).vehicle('secondwind'), events: SimEvent[] = [];
+    v.setAids(LEVELS.off);
+    for (let i = 0; i < 330; i++) v.step(dt, i % 72 < 36 ? left : right, events);
+    const feetUp = gas(0);
+    let high = 0;
+    for (let i = 0; i < 390 && v.state.speed > 0; i++) {
+      v.step(dt, open ? horn : feetUp, events);
+      high = Math.max(high, height(v.state.s));
+    }
+    expect(events.some(e => e.type === 'trick' && e.what === 'fall')).toBe(false);
+    return high;
+  }
+  expect(rise(true)).toBeGreaterThan(rise(false) + 25);
+});

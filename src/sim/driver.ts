@@ -100,12 +100,16 @@ export function createBot(stage: StageData, skill: number, id: CarId = 'vesper',
     control(car: VehicleState, dt: number, haste = 1, guide = false): Controls {
       const q = car.quat, x = q[0], y = q[1], z = q[2], w = q[3];
       if (lean) {
-        const hands = ride(car,lean,dt,haste);
-        if (id === 'secondwind' && !guide) { // the coach asks for speed and braking; a rider has to find the pedals
+        const riding = id === 'secondwind' && !guide;
+        const hands = ride(car,lean,dt,riding ? haste * .95 : haste);
+        if (riding) { // the coach asks for speed and braking; a rider has to find the pedals
           const [air, , crank, blowing] = car.shed!, power = hands.throttle, left = !(Math.floor(crank) % 2);
-          hands.aero = power > .8 && (air >= .84 || blowing > 0) && Math.abs(hands.steer) < .42;
+          // Keep a toot going until the bend. Then freewheel, saving the next one until the speed has fallen.
+          hands.aero = blowing ? car.speed < 27 && power > .05 && Math.abs(hands.steer) < .84 :
+            car.speed < 22 && power > .8 && air >= .84 && Math.abs(hands.steer) < .32;
+          const push = air > .92 && !hands.aero && car.speed > 14 ? 0 : power;
           hands.handbrake = hands.brake;
-          hands.throttle = left ? 0 : power; hands.brake = left ? power : 0;
+          hands.throttle = left ? 0 : push; hands.brake = left ? push : 0;
         }
         return hands;
       }

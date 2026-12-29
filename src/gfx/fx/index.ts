@@ -276,7 +276,7 @@ class Fx implements Effects {
 
   private pan = 0;
   private breath(car: VehicleState, dt: number, now: number) {
-    const air = car.shed![0], v = car.vel, p = turn(car.quat, 0, seam(air), .81 + width(air));
+    const air = Math.max(0, Math.min(1, car.shed![0])), v = car.vel, p = turn(car.quat, 0, seam(air), .81 + width(air));
     const x = car.pos[0] + p[0], y = car.pos[1] + p[1], z = car.pos[2] + p[2], back = turn(car.quat, 0, 0, 3 + air * 4);
     for (let n = this.due(59, 24 + 43 * air, dt, 5); n > 0; n--) {
       const a = this.rnd() * dt;

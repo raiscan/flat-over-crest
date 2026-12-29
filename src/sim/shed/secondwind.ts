@@ -69,7 +69,10 @@ export function antics(tuning: Tuning): Antics {
           if (!helped || state[0] < .89) state[0] = Math.min(1, state[0] + work * FILL * (state[3] ? .1 : 1));
           hands.throttle = load * (.72 + .28 * saturate((STROKE - time) * 6));
           time += dt;
-          if (time >= STROKE - 1e-8) { steps++; foot = time = 0; }
+          if (time >= STROKE - 1e-8) {
+            if (!helped && foot === 2) held = 0; // give the left foot time before the easy rider takes over
+            steps++; foot = time = 0;
+          }
           state[2] = steps + time / STROKE;
         }
         if ((hands.aero || stray) && state[0] > (state[3] ? .001 : .025) && !hands.brake) {

@@ -260,3 +260,19 @@ test('two engines need the worklet only once, and one that is switched off is si
   const engine = new Engine(), run = (rpm: number) => { const out = [[new Float32Array(128)], [new Float32Array(128)]]; let sum = 0; for (let i = 0; i < 40; i++) { for (const [o] of out) o.fill(0); expect(engine.process([], out, { rpm: [rpm], throttle: [1], boost: [0.5], gearHz: [200], limiter: [0], doppler: [1], shift: [0], note: [0], car: [1] })).toBe(true); for (const x of out[0][0]) sum += Math.abs(x); } return sum; };
   expect(run(5000)).toBeGreaterThan(1); expect(run(0)).toBe(0);
 });
+
+test('even a rider from another computer can spend at most one cushion at a time', async () => {
+  const { ctx, library, nodes, frame, rival } = await scene();
+  const shed = new ShedSound('secondwind', ctx, new Horn(ctx, {} as AudioNode), library);
+  const before = nodes.BufferSource.length;
+  const hear = (time: number, age: number) => {
+    rival.car.shed = [2, 0, 47, age];
+    shed.update(rival.car, frame, time, 1, 1, 0, false, 'own');
+  };
+  hear(1, .01); hear(1.1, .11); hear(1.2, .21);
+  const made = nodes.BufferSource.slice(before);
+  expect(made).toHaveLength(1); expect(made[0].buffer.duration).toBeLessThanOrEqual(2.8);
+  hear(1.3, 0); expect(made[0].to.gain.value).toBe(0);
+  hear(1.4, .01); expect(nodes.BufferSource.length).toBe(before + 2);
+  shed.retire(1.5);
+});
