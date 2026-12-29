@@ -14,6 +14,7 @@ import { Powertrain } from './powertrain';
 import { matador } from './shed/monsters';
 import { MACHINES, type Body } from './shed';
 import { LATE } from './shed/lean';
+import { START } from '../shared/bullring';
 import { arenaTuning, Bank } from './arena';
 import { bodyOf, eases, feelOf, tuningFor, tuningOf, type Tuning } from './tuning';
 
@@ -450,7 +451,8 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
       lend(); antics.after(frame,events); take();
       if (frame.remount) {
         const left = accumulator;
-        place(car.s,0,false,frame.remount);
+        if (arena) place(pos[0]+START,pos[2],false,frame.remount,yaw);
+        else place(car.s,0,false,frame.remount);
         accumulator = left; frame.remount = 0;
         return;
       }

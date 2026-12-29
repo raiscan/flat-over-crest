@@ -121,3 +121,24 @@ test('only full help chooses something to hit and it lets the driver turn away',
   p[0] = -32; p[2] = 2;
   expect(bank.guide(p,-1,0,0,.78)).toBe(.78);
 });
+
+test('the bicycle, quads and stone wheels turn here and a fall puts the rider back where they came off', () => {
+  for (const id of ['secondwind', 'buspass', 'collie', 'six', 'bog', 'candles', 'soletrader', 'billycan'] as const) {
+    const v = createVehicle(stage, ground, id), run = new ArenaRun(ground, id);
+    const events: SimEvent[] = [], hands = { ...neutral }, p = v.state.pos;
+    v.setAids(LEVELS.medium); v.setHeld(false); v.place(0);
+    let across = 0, step = 0, remount = false;
+    for (let i = 0; i < 24 / STEP; i++) {
+      const x = p[0], z = p[2];
+      hands.steer = i > 450 && i < 690 ? .65 : i > 1060 && i < 1300 ? -.75 : 0;
+      hands.brake = id === 'secondwind' && Math.floor(i / 51) % 2 === 0 ? 1 : 0;
+      hands.throttle = 1 - hands.brake;
+      events.length = 0; v.step(STEP, hands, events); run.step(v, STEP, hands, events);
+      for (const e of events) if (e.type === 'trick' && e.what === 'mount') remount = true;
+      step = Math.max(step, Math.hypot(x - p[0], z - p[2])); across = Math.max(across, Math.abs(p[2]));
+    }
+    expect(across).toBeGreaterThan(20);
+    if (id === 'candles') expect(remount).toBeTrue();
+    expect(step).toBeLessThan(.5);
+  }
+});
