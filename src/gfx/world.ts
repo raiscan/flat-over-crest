@@ -151,11 +151,11 @@ export class World implements WorldView {
   /** a sharpness chosen by hand stays; 0 means we find it ourselves */
   private choose() {
     const s = this.settings; if (!s) return; if (s.renderScale) { this.pace = null; this.scale = s.renderScale; return; }
-    const id = `${this.width}x${this.height}:${s.quality}:${this.r.rayTracing ? 1 : 0}`; if (this.pace && id === this.paceId) return; this.paceId = id; this.pace = new Pace(remembered(id) ?? firstScale(this.width, this.height)); this.scale = this.pace.scale;
+    const id = `${this.width}x${this.height}:${s.quality}:${this.r.rayTracing ? 1 : 0}:2`; /* 2: what was found while a quick screen still cost sharpness no longer counts */ if (this.pace && id === this.paceId) return; this.paceId = id; this.pace = new Pace(remembered(id) ?? firstScale(this.width, this.height)); this.scale = this.pace.scale;
   }
   settled() { return this.r.g.done(); }
-  /** the page is running but nothing is drawn: a good moment to see how fast the screen itself is */
-  idle() { this.pace?.watch(performance.now()); }
+  /** the page is running but nothing is drawn: a good moment to see how fast the screen itself is. `loading`: nor is anything for a while, and then it is another scene */
+  idle(loading = false) { this.pace?.watch(performance.now()); if (loading) this.pace?.leave(); }
   carReady(whole = false) { return this.car.ready(whole); }
   /** the other player's car, and on a circuit the whole field; made when they are first wanted */ private guests: Guest[];
   /** what every car has to know about the stage */ private stands: ((c: Car) => void) | null = null;
@@ -185,7 +185,7 @@ export class World implements WorldView {
   resize(width: number, height: number) { if (!width || !height) return; this.width = width; this.height = height; this.choose(); if (this.canvas.width !== width || this.canvas.height !== height) { this.canvas.width = width; this.canvas.height = height; } this.r.resize(width, height, this.scale); this.stats.scale = this.scale; }
   frame(scene: SceneFrame) {
     const r = this.r, c = scene.camera; if (!r.terrain) return; this.last = scene; this.inside = false;
-    if (this.pace) { this.backlog ??= new Backlog(r.g.gl); if (this.pace.frame(performance.now(), this.backlog.waiting(), c.mode === 'menu' || scene.dt === 0)) { this.scale = this.pace.scale; r.resize(this.width, this.height, this.scale); this.stats.scale = this.scale; remember(this.paceId, this.scale); } }
+    if (this.pace) { this.backlog ??= new Backlog(r.g.gl); const p = this.pace, looked = p.looking, other = p.frame(performance.now(), this.backlog.waiting(), c.mode === 'menu' || scene.dt === 0); if (other) { this.scale = p.scale; r.resize(this.width, this.height, this.scale); this.stats.scale = this.scale; } if ((other || looked) && !p.looking) remember(this.paceId, this.scale); }
     r.view.basis([...c.pos], [...c.right], [...c.up], [...c.back]); r.view.fov = c.fov; r.view.near = c.near; if (c.cut) r.reset = true;
     r.lens = scene.lens; r.stops = scene.exposure; r.film = scene.filter as typeof r.film;
     r.behind = scene.car && c.mode === 'cockpit' ? scene.car : null; r.probeAt = scene.car ? [scene.car.pos[0], scene.car.pos[1] + 0.9, scene.car.pos[2]] : null; this.car.rain = r.air.rain; this.car.update(scene); let by = scene.rival, least = 1e18; for (let i = 0; i < this.guests.length; i++) { const o = i ? scene.others?.[i - 1] : scene.rival; this.guests[i]!.update(scene, o ?? null); if (!o) continue; const far = (o.car.pos[0] - c.pos[0]) ** 2 + (o.car.pos[2] - c.pos[2]) ** 2; if (far < least) { least = far; by = o; this.nearest = i; } }
