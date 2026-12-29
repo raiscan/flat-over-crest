@@ -269,19 +269,38 @@ test('a pillion rides on the replay and in the mirror, takes a shadow, and gets 
 test('a rival who took the simpler car borrows the close steering wheel too, keeping their own colours', async () => {
   const r = new Renderer(plugIn()), owner = new Car(r), rival = new Car(r, owner);
   const fine = Promise.withResolvers<void>();
-  line.before = name => name === 'car/vesper/car.glb' ? fine.promise : undefined;
+  line.before = name => name === 'car/halfstep/car.glb' ? fine.promise : undefined;
   try {
-    await owner.choose('vesper');
+    await owner.choose('halfstep');
     const own = owner.model!, loan = own.twin(), simple = loan.cabin!;
     rival.adopt(loan);
     expect(own.fine).toBe(false);
     colours(loan.crew, [.79,.04,.009], [.61,.59,.53], [.18,.51,.11]);
     const dyes = loan.crew[0].dyes.slice();
-    fine.resolve(); await own.whole;
-    expect(own.fine).toBe(true); expect(own.cabin === simple).toBe(false);
     const scene: SceneFrame = { dt: 1/60, camera: newCamera(), car: vehicleState(), ghost: null, lights: { head: false, brake: false, reverse: false },
       horn: false, events: [], lens: null, exposure: 0, filter: 'none', doors: false, tyres: 'gravel', ringed: false };
-    rival.update(scene);
+    owner.update(scene); rival.update(scene);
+    scene.camera.cut = false;
+    fine.resolve(); await own.whole;
+    expect(own.fine).toBe(true); expect(own.cabin === simple).toBe(false);
+    expect(own.cabin!.first).toBeGreaterThan(simple.first);
+    // New vehicle parts have taken the first rows of the old crew. No joint should
+    // be blurred from its neighbour for the first picture in the close drawing.
+    for (const car of [owner, rival]) {
+      car.update(scene);
+      const data = car['rig']['data'], cabin = car.model!.cabin!;
+      for (let i = cabin.first; i < cabin.parts.length; i++) {
+        const row = 20 * i;
+        expect(data.slice(row + 8, row + 16)).toEqual(data.slice(row, row + 8));
+        expect(data[row + 16]).toBe(data[row + 19]);
+      }
+    }
+    // From the next picture the new rows have their own motion again.
+    const wrist = 20 * own.crew[0].wrist, before = owner['rig']['data'].slice(wrist, wrist + 8);
+    scene.car!.handwheel = .57; owner.update(scene);
+    const data = owner['rig']['data'];
+    expect(data.slice(wrist + 8, wrist + 16)).toEqual(before);
+    expect(data.slice(wrist, wrist + 8)).not.toEqual(before);
     expect(loan.cabin === own.cabin).toBe(true); expect(loan.arms === own.arms).toBe(true);
     expect(loan.crew[0].joints).toBe(own.crew[0].joints);
     expect(loan.crew[0].dyes).toEqual(dyes);

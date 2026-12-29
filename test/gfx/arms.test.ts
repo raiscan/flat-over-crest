@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { CAR_SPEC, ALL_CARS, type CarId } from '../../src/contracts.ts';
 import { special } from '../../src/shared/shed.ts';
-import { type Arms, follow, giveArms, hold } from '../../src/gfx/arms.ts';
+import { type Arms, follow, giveArms, hold, pieces } from '../../src/gfx/arms.ts';
 import { type Node, parseGLB } from '../../src/gfx/glb.ts';
 import { steering } from '../../src/sim/tuning.ts';
 import { Cabin } from '../../src/gfx/people/cabin.ts';
@@ -44,11 +44,23 @@ for (const id of cars) test(`${id}: arms from the shoulder to the rim, however f
 for (const id of cars) test(`${id}: every distance has the same steering marks and the old sleeves are gone`, () => {
   let first: Arms | null = null;
   for (const level of ['car', 'car_lod1', 'car_lod2']) {
-    const nodes = read(id, level); if (!nodes) continue; const area = (n?: Node) => { let sum = 0; for (const p of n?.parts ?? []) for (let i = 0; i < p.index.length; i += 3) { const [a, b, c] = [0, 1, 2].map(k => [0, 1, 2].map(x => p.position[p.index[i + k] * 3 + x])), u = b.map((v, k) => v - a[k]), w = c.map((v, k) => v - a[k]); sum += Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]) / 2; } return sum; };
+    const nodes = read(id, level)!; const area = (n?: Node) => { let sum = 0; for (const p of n?.parts ?? []) for (let i = 0; i < p.index.length; i += 3) { const [a, b, c] = [0, 1, 2].map(k => [0, 1, 2].map(x => p.position[p.index[i + k] * 3 + x])), u = b.map((v, k) => v - a[k]), w = c.map((v, k) => v - a[k]); sum += Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]) / 2; } return sum; };
     const crew = () => nodes.find(n => n.name === 'crew_driver'), before = area(crew()), a = giveArms(measureCabin(nodes, id), id)!;
     expect(a).not.toBeNull();
     expect(nodes.some(n => n.name.startsWith('hands'))).toBe(false);
     expect(area(crew())).toBeLessThan(.97 * before);
+    // None of the old driver's black gloves may remain out in front of the visor.
+    for (const p of crew()!.parts) if (p.material === 'interior') {
+      for (let i = 2; i < p.position.length; i += 3) expect(p.position[i]).toBeGreaterThan(-.32);
+    }
+    if (id === 'bull' && level !== 'car_lod2') {
+      const book = nodes.find(n => n.name === 'crew_codriver')!.parts.find(p => p.material === 'interior')!;
+      const lines = pieces(book).list.filter(js => {
+        const y = js.map(i => book.position[3*i+1]);
+        return Math.min(...y) > .09 && Math.max(...y) < .095 && Math.max(...y) - Math.min(...y) < .002;
+      });
+      expect(lines).toHaveLength(6);
+    }
     const names = nodes.map(n => n.name);
     for (const anchor of ['fit_grip','fit_shoulder','fit_along','fit_wrist']) expect(names.filter(n => n === anchor).length).toBe(1);
     const cabin = new Cabin(id, nodes, []), pose = hold(a, .5, straight);
