@@ -160,6 +160,7 @@ export function tuned(m: Build): Tuning {
 /** what a drive has taken out of the car, and what it feels like just now. The game shows it, the bill adds it up */
 export interface Strain {
   /** the faults as they are by now; those of the car itself stay as they were until somebody writes these into it */ ills: Ills; side: -1 | 1;
+  /** the tyres we started on */ readonly bald: boolean;
   metres: number;
   /** 0 cold, 1 boiling */ heat: number; /** seconds spent boiling on this road */ hot: number;
   /** 0 cold, 1 the pedal goes soft */ discs: number;
@@ -178,7 +179,7 @@ export function createOwned(stage: StageData, ground: Ground, m: Build): Owned {
   const car = createVehicle(stage,ground,m.id,live), c = car.state, { ills } = now, wet = /rain|storm|mist|snow|night|dusk/.test(stage.spec.look) ? .3 : 0;
   const k = m.kit ?? {}, wear = risks(m);
   const tough = { guard: !!m.parts.guard, suspension: share(m.parts,'suspension'), cage: !!m.parts.cage }, cool = cooling(m);
-  const strain: Strain = { ills, side: m.side, metres: 0, heat: .45, hot: 0, discs: 0, smoke: 0, steam: 0, worst: 0, knocks: 0, spilt: 0, blame: {}, news: [] };
+  const strain: Strain = { ills, bald: (ills.tyres ?? 0) >= TROUBLE, side: m.side, metres: 0, heat: .45, hot: 0, discs: 0, smoke: 0, steam: 0, worst: 0, knocks: 0, spilt: 0, blame: {}, news: [] };
   const hands: Controls = { steer: 0, throttle: 0, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false };
   let walk = least(first), time = 0, damp = wet, stale = false, seen = 0, faded = false, boiled = false, lastX = 0, lastZ = 0, side = 0, calm = 0, by = '';
 
