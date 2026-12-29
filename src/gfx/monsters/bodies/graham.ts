@@ -5,6 +5,7 @@ import { add, tau } from '../kit.ts';
 import { cloth, fold, stitch, strip } from '../cloth.ts';
 import { gull } from '../gull.ts';
 
+const name = 'SPOOKY GRAHAM';
 const lilac = '#914eba', shadow = '#692e89', pink = '#eba5c6', chrome = 'metal_bright', tea = '#d8b68a';
 const bores = [[.064, 2.309, .216], [.515, 2.25, .125]];
 const plum = 'primary', cream = 'secondary', honey = 'accent', cherry = '#ac214b', icing = '#ffe5ca';
@@ -77,7 +78,7 @@ function valance(k: BodyKit, s: number) {
   k.drape(side, [3.98, .936], lilac, p => {
     for (let j = 0; j <= 10; j++) p.fill('#803ea3', [j * 10 - .62, 100], [j * 10, 42 - 34 * Math.cos(j)], [j * 10 + .62, 100]);
     for (let j = 0; j < 6; j++) for (const y of [7, 93]) rose(p, 6.9 + j * 17.12, y, 1.63, 4.21);
-    const name = 'SPOOKY GRAHAM', w = 93 / name.length;
+    const w = 93 / name.length;
     for (let i = 0; i < name.length; i++) {
       const x = 4.65 + w * i, y = 17 + (i === 9 ? 6 : 1.1 * Math.sin(i * 2.13));
       p.text('#562565', name[i], x, y + 1.8, w * .724, 62, .015, 2.91);
@@ -292,7 +293,7 @@ function sheet(k: BodyKit) {
   }, () => end(k, 1));
 }
 export default {
-  id: 'graham', name: 'Spooky Graham', frames: ['stilts'],
+  id: 'graham', name, frames: ['stilts'],
   line: 'The most feared van on the circuit.',
   paint: ['#892753', '#eda1ac', '#fda43c'],
   horn: [[0, .29, 163, 275, .61, 'sine'], [.232, .475, 273, 134, .63, 'sine'],
