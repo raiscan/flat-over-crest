@@ -5,7 +5,7 @@ import { all, axes, beam, block, c, cover, hull, line, peg, pot, sheet, silencer
 import { arm, bars, body, bright, clocks, coil, crosser, cycle, dark, drive, gaiter, hide, pipe, plate, board, label, rubber, sides, white, paint, type Make } from './motorcycle.ts';
 
 const { sin, cos, PI } = Math, head: V = c(0, .774, 1.195), tail: V = c(0, -.985, .955);
-const make: Make = { ...crosser, rims: [.267, .2286], blocks: [.015, 38, .02, .036], legs: [.105, .62, .0215, .0295, bright], lead: .055, discs: { front: .148, rear: .12 }, stand: .36, clothes: 'cross', mate: 'wax', block: [.62, .82], rim: { base: [.72, .47, .12], metallic: .85, roughness: .32 },
+const make: Make = { ...crosser, helmets: ['raid', 'trail'], rims: [.267, .2286], blocks: [.015, 38, .02, .036], legs: [.105, .62, .0215, .0295, bright], lead: .055, discs: { front: .148, rear: .12 }, stand: .36, clothes: 'cross', mate: 'wax', block: [.62, .82], rim: { base: [.72, .47, .12], metallic: .85, roughness: .32 },
   bend: [[.085, 1.19, -.28], [.2, 1.255, -.268]], still: true,
   own: { alloy: { base: [.55, .55, .54], roughness: .4, metallic: .85 }, scarlet_steel: { base: [.62, .028, .016], roughness: .3, metallic: .1, clearcoat: .7 }, soot: { base: [.028, .028, .03], roughness: .5, metallic: .3 } } };
 /** Bands by height, a little higher in front. bike_print.py paints them. */
