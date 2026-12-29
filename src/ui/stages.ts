@@ -60,17 +60,17 @@ export const STAGES_CSS = css`
 .foc-stages .mine.plain { height: 96u; }
 .foc-stages .them { display: none; position: absolute; right: 0; top: 157u; width: 346u; height: 84u; padding: 0 14u; flex-direction: column; justify-content: center; align-items: flex-start; gap: 7u; text-align: left; pointer-events: auto; z-index: 2; border-left: 12u solid; box-sizing: border-box; }
 .foc-stages .them.on { display: flex; } .foc-stages .them b { font: 600 34u/1 'FOC Cond', sans-serif; letter-spacing: .03em; text-transform: uppercase; white-space: nowrap; color: #fff; text-shadow: 0 1u 5u rgba(0,0,0,.75); } .foc-stages .them .foc-label { color: #fff; text-shadow: 0 1u 5u rgba(0,0,0,.75); }
-.foc-way { position: absolute; pointer-events: auto; display: flex; align-items: center; gap: 22u; font: 600 36u/1 'FOC Cond', sans-serif; white-space: nowrap; background: rgba(8,10,11,.72); padding: 8u 16u; border-radius: 8u; }
-.foc-way span.dir { display: flex; gap: 10u; align-items: center; color: var(--dim); }
-.foc-way span.dir.on { color: var(--sig); }
-.foc-way .foc-ico, .foc-way .foc-medal { width: 34u; height: 34u; }
-.foc-way:disabled { cursor: default; }
-.foc-stages .foc-way { top: 268u; left: 0; }
-.foc.compact .foc-way { font-size: 25u; gap: 12u; padding: 6u 9u; }
-.foc.compact .foc-way .foc-ico, .foc.compact .foc-way .foc-medal { width: 24u; height: 24u; }
-.foc.compact .foc-way .foc-key { height: 26u; min-width: 26u; font-size: 20u; }
-.foc.compact .foc-stages .foc-way { top: 111u; }
-.foc-stages .mapbox { position: absolute; left: 0; top: 336u; width: 600u; bottom: 150u; }
+.foc-direction { position: absolute; pointer-events: auto; display: flex; align-items: center; gap: 22u; font: 600 36u/1 'FOC Cond', sans-serif; white-space: nowrap; background: rgba(8,10,11,.72); padding: 8u 16u; border-radius: 8u; }
+.foc-direction span.dir { display: flex; gap: 10u; align-items: center; color: var(--dim); }
+.foc-direction span.dir.on { color: var(--sig); }
+.foc-direction .foc-ico, .foc-direction .foc-medal { width: 34u; height: 34u; }
+.foc-direction:disabled { cursor: default; }
+.foc-stages .foc-direction { top: 280u; left: 0; }
+.foc.compact .foc-direction { font-size: 25u; gap: 12u; padding: 6u 9u; }
+.foc.compact .foc-direction .foc-ico, .foc.compact .foc-direction .foc-medal { width: 24u; height: 24u; }
+.foc.compact .foc-direction .foc-key { height: 26u; min-width: 26u; font-size: 20u; }
+.foc.compact .foc-stages .foc-direction { top: 111u; }
+.foc-stages .mapbox { position: absolute; left: 0; top: 348u; width: 600u; bottom: 150u; }
 .foc-stages .times { position: absolute; left: 648u; right: 0; top: 262u; padding: 0 22u 2u; background: rgba(8,10,11,.66); } .foc-stages .times .foc-trow:last-child { border-bottom: 0; } .foc-stages .times .foc-trow { height: 45u; } .foc-stages .times .foc-trow.best { height: 72u; }
 .foc-trow { display: flex; align-items: center; gap: 16u; height: 49u; border-bottom: var(--hairline) solid var(--faint); font: 500 28u/1 'FOC Cond', sans-serif; letter-spacing: .12em; text-transform: uppercase; }
 .foc-trow .foc-medal { width: 26u; height: 26u; }
@@ -199,10 +199,15 @@ export class Shots {
 const WAYS: readonly number[] = [0, 1, 2];
 
 /** the places, and after them the eight stages of Dust Run in one row, once somebody has a trophy from there */
+const WAY_BACK: Partial<Record<PlaceId, string>> = {
+  ferry: 'Off the ship and up into the woods.',
+  gorge: 'Through the red rock, down to the ship.',
+  medina: 'Out of the great square and into the narrow streets.',
+};
 const DESERT: PlaceId = 'dunes', ROWS: readonly PlaceId[] = [...OPEN, DESERT];
 
 export class Way {
-  readonly el = h('button', 'foc-way');
+  readonly el = h('button', 'foc-direction');
   private home: StageSpec | null = null;
   constructor(private ctx: Ctx, private change: (spec: StageSpec | null) => void) {
     this.el.type = 'button'; this.el.addEventListener('click', e => {
@@ -350,7 +355,7 @@ export class StagesScreen implements Screen {
     if (race) { const { who } = rivalry; clear(this.them); add(this.them, [h('span', 'foc-label', 'You against'), h('b', '', who.name)]); this.them.style.background = who.livery.primary; this.them.style.borderColor = who.livery.accent; }
     const units = this.ctx.settings().units;
     this.name.textContent = spec.name;
-    this.line.textContent = PLACE_LINE[place];
+    this.line.textContent = spec.back ? WAY_BACK[place] ?? PLACE_LINE[place] : PLACE_LINE[place];
     const mine = ++this.serial, cached = this.cache.get(spec.id);
     this.fill(spec, cached ?? null);
     if (cached) { this.map.draw(cached, false); this.profile.draw(cached); this.caption(cached, units, place); }

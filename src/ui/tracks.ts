@@ -22,10 +22,10 @@ export const TRACKS_CSS = css`
 .foc-track .foc-medal { position: absolute; right: 20u; top: 18u; width: 76u; height: 76u; filter: drop-shadow(0 3u 8u rgba(0,0,0,.6)); }
 .foc-track .foc-medal.home { right: 102u; }
 .foc.compact .foc-track .foc-medal.home { right: 62u; }
-.foc-tracks .foc-way { bottom: 62u; right: 0; }
-.foc.compact .foc-tracks .foc-way { bottom: 48u; }
-.foc-tracks .foc-note { position: absolute; left: 0; bottom: 64u; font-size: 36u; color: var(--ink); min-height: 0; max-width: calc(100% - 550u); }
-.foc.compact .foc-tracks .tiles { top: 60u; gap: 12u; } .foc.compact .foc-track { height: 190u; } .foc.compact .foc-track b { font-size: 34u; left: 14u; bottom: 10u; } .foc.compact .foc-track .foc-medal { width: 48u; height: 48u; right: 10u; top: 10u; } .foc.compact .foc-tracks .foc-note { font-size: 26u; bottom: 50u; }
+.foc-tracks .foc-direction { bottom: 62u; right: 0; }
+.foc.compact .foc-tracks .foc-direction { bottom: 48u; }
+.foc-tracks .foc-note { position: absolute; left: 0; bottom: 64u; font-size: 32u; color: var(--ink); min-height: 0; max-width: calc(100% - 560u); }
+.foc.compact .foc-tracks .tiles { top: 60u; gap: 12u; } .foc.compact .foc-track { height: 182u; } .foc.compact .foc-track b { font-size: 34u; left: 14u; bottom: 10u; } .foc.compact .foc-track .foc-medal { width: 48u; height: 48u; right: 10u; top: 10u; } .foc.compact .foc-tracks .foc-note { font-size: 23u; bottom: 50u; max-width: calc(100% - 400u); }
 `;
 
 /** a heat on this circuit; the final follows from its results */

@@ -39,10 +39,10 @@ export const TWO_CSS = css`
 .foc-two .road.dim { opacity: .45; }
 .foc-two .road .name { position: absolute; left: 0; right: 0; bottom: 0; padding: 90u 28u 22u; background: linear-gradient(0deg, rgba(5,7,8,.86), rgba(5,7,8,0)); font: 600 72u/1 'FOC Cond', sans-serif; text-transform: uppercase; }
 .foc-two .road .name small { display: block; font: 500 28u/1 'FOC Cond', sans-serif; letter-spacing: .16em; margin-bottom: 10u; color: var(--sig); }
-.foc-two .road .foc-way { top: 16u; left: 50%; transform: translateX(-50%); }
-.foc-two .road > button:not(.foc-way) { position: absolute; top: 0; bottom: 0; width: 130u; display: flex; align-items: center; justify-content: center; }
+.foc-two .road .foc-direction { top: 16u; left: 50%; transform: translateX(-50%); }
+.foc-two .road > button:not(.foc-direction) { position: absolute; top: 0; bottom: 0; width: 130u; display: flex; align-items: center; justify-content: center; }
 .foc-two .road > button:first-of-type { left: 0; } .foc-two .road > button:nth-of-type(2) { right: 0; }
-.foc-two .road > button:not(.foc-way) .foc-ico { width: 78u; height: 78u; filter: drop-shadow(0 0 8u #000); opacity: .8; }
+.foc-two .road > button:not(.foc-direction) .foc-ico { width: 78u; height: 78u; filter: drop-shadow(0 0 8u #000); opacity: .8; }
 .foc-two .road.is-focus { outline: 7u solid var(--sig); outline-offset: -7u; }
 .foc-two .call { position: absolute; right: 0; top: 400u; bottom: 0; width: 900u; background: rgba(8,10,11,.88); display: flex; flex-direction: column; justify-content: center; padding: 0 44u; }
 .foc-two .call p { font: 500 48u/1.15 'FOC Cond', sans-serif; }
