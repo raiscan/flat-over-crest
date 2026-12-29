@@ -113,17 +113,24 @@ function land(_: StageSpec, N: Noise2, M: Noise2) {
       }
       const blade = smoothstep(4830, 5010, s) * smoothstep(5670, 5540, s);
       if (blade > 0) {
-        const crack = Math.abs(N.at(x / 25, n / 23)) + .45 * Math.abs(M.at(x / 8, n / 9)), rib = (.35 - crack) * smoothstep(4, 9, foot);
-        near = lerp(near, high - Math.min(310, (2.26 + .21 * rib) * Math.max(0, far - 4.2)) * (.99 + .14 * rough) + 4 * rib, blade);
+        // The knife edge has ribs of harder rock standing out of the face, on two different slants.
+        const rib = 1 - Math.min(1, 4.3 * Math.abs(N.at((x - n * .42) / 34, n / 64)));
+        const cleft = Math.max(0, 1 - 5.6 * Math.abs(M.at((x + n * .51) / 29, n / 42)));
+        const flank = smoothstep(2, 22, foot), bank = Math.max(0, far - 4.62 + rough * .94);
+        const buttress = (rib * 18 - cleft * 9 + rough * 22 + 4 * N.at(x / 5, n / 6)) * flank * Math.min(2.6, 1 + foot / 46);
+        const depth = Math.max(bank * 1.52, Math.min(360, 2.26 * bank) - buttress);
+        near = lerp(near, high - depth, blade);
       }
-      if (s > 5580) near += smoothstep(5580, 5780, s) * hill * (6.8 * rough + Math.min(100, .54 * foot) * lerp(-side, .4, smoothstep(6280, 6420, s)));
+      if (s > 5580) near += smoothstep(5580, 5780, s) * hill * (10 * rough + Math.min(100, .54 * foot) * lerp(-side, .4, smoothstep(6280, 6420, s)));
       // The shelf narrows on the run to the flag. Leave room only where the telescopes stand.
       if (s > 6320) {
         const finish = smoothstep(6650, 6708, s), ledge = Math.max(0, far - 6 - finish * 64);
         near = lerp(near, high + rough * hill * 1.8 - .96 * ledge, smoothstep(6320, 6500, s));
       }
       const span = 118 + 94 * Math.max(gallery, ladder, blade, smoothstep(5540, 6040, s));
-      h = lerp(near, h, smoothstep(12 + 44 * Math.max(gallery, ladder), span, far));
+      const ragged = smoothstep(4800, 5000, s) * smoothstep(8, 54, foot);
+      const shelf = ragged > 0 ? far + ragged * (34 * rough - 22 * Math.abs(N.at(x / 82 + 7, n / 123))) : far;
+      h = lerp(near, h, smoothstep(12 + 44 * Math.max(gallery, ladder), span, shelf));
     }
     if (n < 550 && n > -970 && x > -160 && x < 540) {
       const beach = Math.min(x - 8 + .078 * Math.max(0, n - 135) + 20 * smoothstep(108, 265, n) * rough,
@@ -157,7 +164,7 @@ function dress(k: Kit, when: 'first' | 'last') {
 }
 
 export const nose: Later = {
-  params: { ...pass.params, half: [4.4, 3.65], maxGrade: .218, topSpeed: 58, grip: 7.1, cutSlope: 2.1, fillSlope: 16, ditch: .05,
+  params: { ...pass.params, half: [4.4, 3.65], maxGrade: .218, topSpeed: 58, grip: 7.1, cutSlope: 2.1, fillSlope: 3.15, ditch: .05,
     treeline: () => 335, density: .026, homes: 0, bluff: 0, stones: .28, skirts: .26, onward: .62 },
   species: { ...pass.species, ...orchard },
   roads: [{ id: 'nose-1', name: 'The Nosebleed', look: 'nose_cloud', seed: 923, length: LONG, difficulty: .76 }],

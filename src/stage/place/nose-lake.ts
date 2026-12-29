@@ -42,9 +42,22 @@ function quay(k: Kit, m: Mason) {
     m.put(...offset(a, -2.4), yaw, .82, 3.9 + .2 * w, .88, trim(z - .6, 'stone', .8));
     if (!stall) return;
     for (const u of [-a, a]) {
-      m.put(...offset(u, l * .5 + .08), yaw, a * 1.21, 3.82, .18, trim(y - 1.25, 'wood', .35));
-      m.put(...offset(u, l * .5 + 1.03), yaw, a * 1.88, .11, 2.4, trim(y + 2.6, 'cloth', tone));
-      m.put(...offset(u, l * .5 + 2.19), yaw, a * 1.88, .42, .08, trim(y + 2.2, 'cloth', tone));
+      // A shop window in the shade, baskets and boxes on the counter, shutters folded back.
+      const v = l * .5, style = u < 0 ? 1 - tone : tone;
+      m.put(...offset(u, v + .08), yaw, a * 1.49, 3.82, .18, trim(y - 1.25, 'steel', .03));
+      for (const e of [-1, 1]) {
+        m.put(...offset(u + .79 * a * e, v + .16), yaw, .21 * a, 3.82, .16, trim(y - 1.25, 'crate', tone));
+        m.put(...offset(u + .85 * a * e, v + 2.13), yaw, .063, 3.73, .063, trim(y - 1.15, 'steel', .24));
+      }
+      m.put(...offset(u, v + .66), yaw, a * 1.57, 2.1, 1.14, trim(y - 1.21, 'wood', .32));
+      m.put(...offset(u, v + .85), yaw, a * 1.65, .09, 1.12, trim(y + .89, 'wood', .66));
+      for (let j = -2; j <= 2; j++) {
+        const x = u + .298 * a * j, hue = (2.12 + style + j * .32) % 1;
+        m.put(...offset(x, v + .77), yaw, .28 * a, .21, .77, trim(y + .97, 'wood', .83));
+        m.put(...offset(x, v + .77), yaw, .25 * a, .16 + .19 * hue, .69, trim(y + 1.16, 'crate', hue));
+      }
+      m.put(...offset(u, v + 1.03), yaw, a * 1.88, .11, 2.4, trim(y + 2.6, 'cloth', tone));
+      m.put(...offset(u, v + 2.19), yaw, a * 1.88, .42, .08, trim(y + 2.2, 'cloth', tone));
     }
   };
   for (const [n, w, h, colour] of [[9, 9, 8.8, .08], [20, 12, 11, .84], [30, 7.8, 8.6, .36], [39.5, 11, 7, .65], [51, 11, 9.6, .21], [63, 12, 8.1, .78], [77, 15, 11, .35]] as const)
@@ -73,11 +86,11 @@ function quay(k: Kit, m: Mason) {
   for (const [a, b] of [[-21, 115], [-32, 123], [-65, 115], [-77, 114], [-78, 131], [-78, 150], [-78, 174], [-50, 151]] as const) plant(k, ELM, a, b, .75 + k.rng.next() * .29, k.rng.next() * 6.28);
   // A low wall follows the back of the bridge over the mill race.
   const p = k.at(295, 0);
-  m.put(p.x, -p.z, p.psi + Math.PI / 2, 28, 11.34, 10.55, trim(-1, 'stone', .59, 'arch'));
+  m.put(p.x, -p.z, p.psi + Math.PI / 2, 28, 11.34, 10.55, trim(-1, 'shale', .59, 'arch'));
   for (const side of [-1, 1]) for (let s = 279; s < 312; s += 1.8) {
     const a = k.at(s, 4.87 * side), y = k.at(s, 0).y;
-    m.put(a.x, -a.z, a.psi, .53, 2.62, 1.86, { ...trim(y - 1.82, 'stone', .59), solid: true });
-    m.put(a.x, -a.z, a.psi, .64, .18, 1.89, trim(y + .8, 'stone', .87));
+    m.put(a.x, -a.z, a.psi, .53, 2.62, 1.86, { ...trim(y - 1.82, 'shale', .59), solid: true });
+    m.put(a.x, -a.z, a.psi, .64, .18, 1.89, trim(y + .8, 'shale', .93));
   }
 }
 
@@ -98,7 +111,7 @@ export function gardens(k: Kit, m: Mason) {
         if (!(i % 4)) m.put(p.x, -p.z, p.psi, .088, 1.53, .088, { stuff: 'wood', up: -.33, tone: .29, solid: false });
         if (edge) {
           const a = k.at(s, d - sign * 1.52);
-          if (k.clearOf(a.x, a.z) > 2) m.put(a.x, -a.z, a.psi, .62, 2.54, 2.23, { stuff: 'stone', tone: .34 + .11 * k.rng.next(), up: -1.76, solid: j === 0 });
+          if (k.clearOf(a.x, a.z) > 2) m.put(a.x, -a.z, a.psi, .62, 2.54, 2.23, { stuff: 'shale', tone: .52 + .11 * k.rng.next(), up: -1.76, solid: j === 0 });
         }
       }
     }

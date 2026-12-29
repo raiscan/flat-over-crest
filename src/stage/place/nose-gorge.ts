@@ -3,7 +3,7 @@ import { Hit } from '../../contracts.ts';
 import type { Kit } from '../props.ts';
 import type { Mason, Piece } from './masonry.ts';
 
-const stone = (up: number, tone = .32, solid = false): Piece => ({ stuff: 'stone', tone, up, solid, level: true });
+const stone = (up: number, tone = .32, solid = false): Piece => ({ stuff: 'shale', tone, up, solid, level: true });
 function gallery(k: Kit, m: Mason, start: number, count: number, tunnel: boolean) {
   for (let i = 0; i < count; i++) {
     const s = start + 4 * i, p = k.at(s, 0), { y, psi } = p;
@@ -69,7 +69,7 @@ export function wall(k: Kit, m: Mason, y: number) {
     for (let x = -114; x <= 284; x += 5) m.put(x, n, 0, .092, .93, .092, { ...concrete, up: y + .28, stuff: 'steel' });
   }
   // Spillway, gatehouses and the catwalk above the water.
-  for (const x of [-78, -45, 87, 209]) {
+  for (const x of [-78, -45, 142, 209]) {
     m.put(x, 1814, 0, 8.4, 42, 12, { ...concrete, up: y - 36 });
     m.put(x, 1813, 0, 9, 4.1, 13, { ...stone(y + 6, .73), stuff: 'plaster', windows: 'tall' });
     m.put(x, 1813, 0, 10, 2.1, 14, { ...stone(y + 10.1), stuff: 'slate', shape: 'hip' });

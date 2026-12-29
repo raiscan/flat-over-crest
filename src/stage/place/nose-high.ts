@@ -61,7 +61,9 @@ function observatory(k: Kit, m: Mason) {
   for (const [s, d, r, h] of [[k.L + 39, -27, 19, 726], [k.L + 82, 48, 12, 721]] as const) {
     // Turn the long opening in the dome towards the road. The shutters ride above the skin on two rails.
     const { x, z, psi } = k.at(s, d), n = -z, yaw = psi + Math.PI + d * .014, side = dcos(yaw), down = dsin(yaw);
-    m.put(x, n, yaw, 2 * r - 1, h - 692, 2 * r - 1, { ...cap(692, 'concrete', .84, 'round'), windows: 'tall', solid: true });
+    m.put(x, n, yaw, 2 * r - 1, h - 692, 2 * r - 1, { ...cap(692, 'shale', .83, 'round'), solid: true });
+    m.put(x, n, yaw, 2 * r - .6, 5.6, 2 * r - .6, { ...cap(h - 7.8, 'concrete', .76, 'round'), windows: 'tall' });
+    m.put(x, n, yaw, 2 * r + .45, .43, 2 * r + .45, cap(h - 8.2, 'steel', .26, 'round'));
     m.put(x, n, yaw, 2 * r + .48, 2.2, 2 * r + .48, cap(h - 2.2, 'steel', .18, 'round'));
     m.put(x, n, yaw, 2 * r, r, 2 * r, cap(h, 'paint', .97, 'dome'));
     for (let i = 0; i < 16; i++) {
@@ -87,8 +89,8 @@ export function high(k: Kit, m: Mason) {
   ladder(k, m);
   for (const [s, side] of [[4075, 1], [4270, -1], [4465, 1], [4660, -1], [4830, 1]] as const) k.take(s - 43, s + 43, side);
   for (const [a, e, b] of [[5016, 1, 5088], [5168, -1, 5200], [5376, -1, 5460], [5526, 1, 5588]] as const) for (let s: number = a; s < b; s += 14) {
-    const p = k.at(s, e * 4.73);
-    m.put(p.x, -p.z, p.psi, .38, 1.26, .58, { stuff: 'stone', tone: .75, up: -.79, solid: false });
+    const p = k.at(s, e * 4.2);
+    m.put(p.x, -p.z, p.psi, .35, 1.68, .48, { stuff: 'shale', tone: .71, up: k.at(s, 0).y - 1.21, level: true, solid: false });
   }
   pass(k, m); observatory(k, m);
 }

@@ -9,8 +9,8 @@ export const SHAPES: readonly Shape[] = ['box', 'gable', 'hip', 'round', 'cone',
 /** half the opening of an arch, and how high its pillars are, for one so wide and so high */
 export const archOf = (wide: number, high: number): [half: number, spring: number] => { const o = Math.min(0.39 * wide, 0.8 * high); return [o, Math.max(0.05, 0.9 * high - o)]; };
 /** what it is made of; how that looks is in src/gfx/desert/masonry.ts */
-export type Stuff = 'plaster' | 'stone' | 'mud' | 'slate' | 'tile' | 'wood' | 'steel' | 'paint' | 'crate' | 'cloth' | 'lamp' | 'concrete' | 'leaf' | 'snow' | 'water';
-export const STUFFS: readonly Stuff[] = ['plaster', 'stone', 'mud', 'slate', 'tile', 'wood', 'steel', 'paint', 'crate', 'cloth', 'lamp', 'concrete', 'leaf', 'snow', 'water'];
+export type Stuff = 'plaster' | 'stone' | 'mud' | 'slate' | 'tile' | 'wood' | 'steel' | 'paint' | 'crate' | 'cloth' | 'lamp' | 'concrete' | 'leaf' | 'snow' | 'water' | 'shale';
+export const STUFFS: readonly Stuff[] = ['plaster', 'stone', 'mud', 'slate', 'tile', 'wood', 'steel', 'paint', 'crate', 'cloth', 'lamp', 'concrete', 'leaf', 'snow', 'water', 'shale'];
 /** rows of windows in its four sides: tall ones with bars, small ones deep in mud, round ones of a ship, large doors of a shed */
 export type Windows = 'none' | 'tall' | 'small' | 'round' | 'doors';
 export const WINDOWS: readonly Windows[] = ['none', 'tall', 'small', 'round', 'doors'];

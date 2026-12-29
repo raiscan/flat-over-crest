@@ -106,6 +106,9 @@ void groundPaint(inout vec3 c, inout float r, float d, float e, vec3 world, vec3
   mountainPaint(c,r,d,e,world,N,n1,n2,n3,dist);
   if (on && p.y>690.0 && p.y<1735.0 && p.x<0.0) {
     float film=smoothstep(0.29,0.67,chaff); c*=0.81-0.20*film; r=mix(0.36,0.17,film);
+    // The bend under the gallery gets its light through the open side.
+    float roof = smoothstep(1552.0,1560.0,p.y) * (1.0-smoothstep(1624.0,1637.0,p.y));
+    c *= 1.0 - roof*0.68; r += roof*0.18;
     if (p.y<1310.0) {
       float scatter=smoothstep(-1.47,-0.10,e+n3*0.32)*smoothstep(0.42,0.72,n1)*(1.0-smoothstep(0.04,0.20,px));
       vec2 q=p*7.0; float leaf=1.0-smoothstep(0.18,0.33,length((fract(q)-0.5)*vec2(1.0,1.8)));
@@ -115,6 +118,22 @@ void groundPaint(inout vec3 c, inout float r, float d, float e, vec3 world, vec3
   if (!on) {
     float scree=smoothstep(349.0,402.0,world.y+35.0*(chaff-0.5))*(1.0-smoothstep(545.0,590.0,world.y));
     c=mix(c,mix(vec3(0.068,0.057,0.055),vec3(0.45,0.41,0.38),n2)*(.79+0.53*n3),scree*0.77);
+    // On the steep faces work in metres up the rock. A bed can be traced across whole gullies.
+    float face = (1.0 - smoothstep(0.48,0.82,N.y)) * smoothstep(86.0,145.0,world.y);
+    if (face > 0.01) {
+      vec2 q = vec2(p.x*0.72-p.y*0.61, world.y+0.28*p.x+0.12*p.y);
+      float fold = vnoise(q * vec2(0.019,0.033)), grit = vnoise(q * vec2(0.24,0.095));
+      q += vec2(2.4,6.2) * (fold-0.5) + 0.86 * grit + 0.415 * n1;
+      float rift = vnoise3(world * vec3(0.13,0.066,0.16) + 0.72*grit);
+      float chip = fbm2(q * vec2(1.18,1.76) + rift*1.4);
+      float seam = q.y * 0.42 + 0.16*chip + 0.83*rift, line = abs(fract(seam) - 0.5);
+      float fault = vnoise(vec2(q.x * 0.11, floor(seam)));
+      float shale = 0.18*fault + 0.27*fold + 0.19*chip + 0.36*rift;
+      float crag = (1.0 - smoothstep(0.005,0.08+px*0.06,line)) * (1.0-smoothstep(0.25,1.35,px));
+      vec3 rock = mix(vec3(0.047,0.054,0.061),vec3(0.27,0.245,0.208),smoothstep(0.28,0.73,shale));
+      rock *= (0.29+0.36*n3+0.54*grit+0.46*chip) * (1.0-0.44*crag*grit);
+      c = mix(c,rock,face*0.78); r = mix(r,0.67,face);
+    }
   }
 }
 `;

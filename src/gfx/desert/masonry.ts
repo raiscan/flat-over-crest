@@ -38,6 +38,14 @@ vec3 dents(vec3 p) { return vec3(vnoise(p.yz) + 0.5 * vnoise(p.zy * 2.7 + 3.0), 
       float cut = tone * (1.0 - smoothstep(0.30, 0.75, N.y)), up = vUV.y, bed = vnoise3(vec3(vAt.x * 0.12, up * 6.0, vAt.z * 0.12)) * 0.6 + vnoise3(vec3(vAt.x * 0.6, up * 17.0, vAt.z * 0.6)) * 0.4, grain = vnoise3(vAt * 7.0);
       c = mix(vec3(0.80, 0.84, 0.90), mix(vec3(0.56, 0.63, 0.74), vec3(0.80, 0.84, 0.90), bed), cut) * (0.93 + 0.12 * grain); float grit = smoothstep(0.50, 0.74, vnoise3(vAt * 2.3) * 0.55 + vnoise3(vAt * 13.0) * 0.45) * (1.0 - smoothstep(0.05, 0.75, up)) * (1.0 - smoothstep(5.3, 6.1, vUV.x)); c = mix(c, vec3(0.25, 0.21, 0.17), 0.5 * grit);
       s.normal = normalize(N + (dents(vAt * 3.1) * 0.55 + dents(vAt * 11.0) * 0.30) * fine * mix(1.0, 0.45, cut)); r = 0.75; s.model = MODEL_CLOTH; s.param = 0.5; }
+    else if (what == 15) { // dry stone and the blocks of slate used to line the galleries
+      vec2 bed = p + 0.028 * vec2(n1, n2) + 0.047 * vec2(n3, n1);
+      vec2 q = course(bed, vec2(0.79, 0.35));
+      float vein = vnoise(bed * vec2(1.7, 21.0) + 0.8 * n2), joint = 1.0 - smoothstep(0.002, 0.035 + px, q.x);
+      c = mix(vec3(0.060, 0.067, 0.080), vec3(0.285, 0.237, 0.194), q.y * 0.71 + vein * 0.29);
+      c *= (0.26 + 1.25 * tone) * (0.53 + 0.72 * n3 + 0.18 * n2) * (1.0 - 0.78 * fine * joint);
+      s.normal = normalize(N + (dents(vAt * 1.9) * 0.16 + dents(vAt * 13.0) * 0.24) * fine); r = 0.46 + 0.25 * n1;
+    }
     else if (what == 14) { // the overflow of the mill race, falling in threads
       vec2 flow = p * vec2(8.0, 0.38); flow.y += uTime.x * 4.15;
       float streak = vnoise(flow + 0.39 * n2) * 0.65 + vnoise(flow * 2.3 - vec2(0.0, uTime.x * 1.9)) * 0.35;
