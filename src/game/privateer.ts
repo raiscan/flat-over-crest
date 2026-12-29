@@ -173,13 +173,13 @@ export class Privateer {
     const tests = LEVELS.flatMap(l => l.tests.map(t => t.id)); this.done = new Set(list(k.done).filter((t): t is string => tests.includes(t as string))); this.fine = new Set(list(k.fine).filter((t): t is string => this.done.has(t as string)));
     this.cabinet = readCabinet(k.cabinet); this.club = region(k.club) ? k.club : null; this.request = CLASSES.find(c => c.id === k.request);
     // A game from before Dust Run leaves out what it doesn't know when it writes, and signs with the old name. The copy brings that back
-    // for the same career. The journey under way as well, as long as nothing else was entered and its car is still there.
+    // for the same career. The journey under way as well, as long as nothing else was entered and its car is still there, wherever it stands now.
     if (k.writer !== 'dust') try {
-      const copy = obj(JSON.parse(this.storage().getItem(POSTCARD) ?? 'null')), trip = obj(copy.event);
+      const copy = obj(JSON.parse(this.storage().getItem(POSTCARD) ?? 'null')), car = obj(copy.car), motor = kept.findIndex(m => m && m.id === car.id && m.since === car.since && m.paid === car.paid);
       if (copy.seed === this.seed && typeof copy.entries === 'number' && copy.entries <= this.entries) {
         k.raids = copy.raids;
         k.marks = { ...obj(k.marks), ...Object.fromEntries(RAID_ROADS.map(({ id }) => [id, obj(copy.marks)[id]])) };
-        if (!k.event && copy.entries === this.entries && copy.week === this.week && copy.car && kept[trip.motor as number]?.id === copy.car) k.event = trip;
+        if (!k.event && copy.entries === this.entries && copy.week === this.week && motor >= 0) k.event = { ...obj(copy.event), motor };
       }
     } catch { /* No copy. */ }
     { const r = obj(k.raids); this.raids = { runs: Math.floor(num(r.runs, 0, 9999, 0)), best: Math.floor(num(r.best, 0, 8, 0)) }; }
@@ -205,8 +205,8 @@ export class Privateer {
       const store = this.storage();
       try { if (this.older && this.known && store.getItem(BEFORE) === null) store.setItem(BEFORE, this.known); } catch { /* No room for a copy. The career itself comes first. */ }
       store.setItem(KEY, text); this.known = text; this.older = false;
-      const away = event?.kind === 'raid';
-      if (away || this.away) store.setItem(POSTCARD, JSON.stringify({ seed, week, entries: this.entries, raids: this.raids, marks: Object.fromEntries(RAID_ROADS.map(({ id }) => [id, this.marks[id]])), ...(away && { event, car: motors[event.motor]?.id }) })); this.away = away;
+      const away = this.event?.kind === 'raid' ? this.event.motor : null;
+      if (away || this.away) store.setItem(POSTCARD, JSON.stringify({ seed, week, entries: this.entries, raids: this.raids, marks: Object.fromEntries(RAID_ROADS.map(({ id }) => [id, this.marks[id]])), ...(away && { event, car: { id: away.id, since: away.since, paid: away.paid } }) })); this.away = !!away;
     } catch { /* Then it lasts until the page is closed. */ }
   }
 

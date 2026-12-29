@@ -68,6 +68,11 @@ test('the same weekend opens to a Club car, waits for payment and shows the next
   expect(el.querySelector('.pv-journey .here b')!.textContent).toBe(roads[2]!.name);
   camp.enter(); camp.nav('up'); camp.nav('ok'); camp.nav('ok'); camp.nav('back'); expect(book.late).toBe(0);
   camp.nav('down'); camp.nav('ok'); expect(driven).toHaveLength(1); camp.nav('ok'); expect(driven[1]).toBe(roads[2]!.id);
+  // Two minutes left: the clock shows what the button under the finger takes, whichever one was lit before.
+  Object.assign(book.event!.motor, { ills: { steering: .85 }, known: ['steering'] }); book.event!.service = { spent: 12, done: [] }; camp.enter(); const page = camp.el as unknown as El, seconds = (q: string) => page.querySelector(q)!.textContent.match(/\d+/)![0];
+  page.querySelectorAll('.pv-row').find(r => /steering/i.test(r.textContent))!.click(); const [whole, quick] = page.querySelectorAll('.pv-press'); expect(quick!.textContent).toContain('Quick');
+  quick!.click(); const little = seconds('.cost'); expect(seconds('.armed')).toBe(little); expect(book.event!.service.spent).toBe(12);
+  camp.nav('ok'); camp.nav('right'); whole!.click(); expect(seconds('.armed')).toBe(seconds('.cost')); expect(Number(seconds('.cost'))).toBeGreaterThan(Number(little)); expect(book.event!.service.spent).toBe(12);
 });
 
 test('the bill names the car if the other party was in one', () => {

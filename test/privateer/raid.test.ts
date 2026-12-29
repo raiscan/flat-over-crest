@@ -77,10 +77,12 @@ test('a reader that does not know the event still opens the rest of the book', (
 test('a game from before Dust Run writes the book in between: the journey, the results and the money are still there', () => {
   // That one knew neither the event nor its roads. It kept what it knew and signed with the old name.
   const key = 'foc.v1.privateer', older = (s: Pick<Storage, 'getItem' | 'setItem'>, change = {}) => { const old = JSON.parse(s.getItem(key)!); delete old.raids; for (const { id } of roads) delete old.marks[id]; s.setItem(key, JSON.stringify({ ...old, writer: 'atlas', event: null, ...change })); return new Privateer(() => s); };
-  const { p, s } = career(); p.raids = { runs: 2, best: 3 }; p.motors.push(readMotor({ id: 'pip' })!);
+  const { p, s } = career(); p.raids = { runs: 2, best: 3 }; p.motors.push(readMotor({ ...p.motors[0], paid: p.motors[0]!.paid + 50 })!);
   const same = (q: Privateer) => { expect(q.event).toEqual(p.event); expect(q.event!.motor).toBe(q.motors[0]!); expect([q.money, q.week, q.late, q.raids, q.marks]).toEqual([p.money, p.week, p.late, p.raids, p.marks]); };
   p.enter('raid', cls.id); same(older(s, { chosen: 1 })); p.save();
   p.drive(); p.finish(run, { ...nothing, ills: { tyres: .7, steering: .85 } }); p.service({ kind: 'mend', fault: 'steering' }); p.service({ kind: 'mend', fault: 'tyres' }); expect(p.late).toBeGreaterThan(0); same(older(s)); p.save();
+  // Another car was sold there, and the one that is entered stands somewhere else now.
+  { const { motors } = JSON.parse(s.getItem(key)!), q = older(s, { motors: [motors[1], motors[0]] }); expect(q.event!.motor).toBe(q.motors[1]!); expect(q.event!.motor).toEqual(p.event!.motor); p.save(); }
   // Only for the same career and weekend, with the same entry and its car. Whoever has gone home stays at home.
   const book = JSON.parse(s.getItem(key)!); for (const other of [{ week: book.week + 1 }, { entries: book.entries + 1 }, { motors: [book.motors[1]] }, { seed: book.seed + 1 }]) { expect(older(s, other).event).toBeNull(); p.save(); }
   expect(older(s, { seed: book.seed + 1 }).raids.runs).toBe(0); p.save();
