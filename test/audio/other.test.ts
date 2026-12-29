@@ -310,3 +310,21 @@ test('read the push bike out with a word already in the book until its name is r
   words['second-wind'] = [1, 2];
   expect(book.find('Second Wind')?.seconds).toBe(2);
 });
+
+test('the point where the rider got off cannot pump or open the valve', async () => {
+  const { ctx, library, nodes, frame } = await scene();
+  const shed = new ShedSound('secondwind', ctx, new Horn(ctx, {} as AudioNode), library);
+  const before = nodes.BufferSource.length;
+  frame.hill = 'sand';
+  let time = 1;
+  const hear = (mark: number) => {
+    frame.car.shed = [.5, mark, mark ? 1 : 0, mark ? .23 : 0];
+    shed.update(frame.car, frame, time += .02, 1, 1, 0, false, 'own');
+  };
+  hear(0); hear(.01); hear(0); hear(-.01);
+  expect(nodes.BufferSource.length).toBe(before);
+  frame.hill = undefined;
+  hear(.01);
+  expect(nodes.BufferSource.length).toBeGreaterThan(before);
+  shed.retire(time);
+});

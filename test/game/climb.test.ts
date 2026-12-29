@@ -1,0 +1,176 @@
+import { expect, test } from 'bun:test';
+import { CameraRig, DRIVE_CAMERAS, newCamera } from '../../src/game/camera.ts';
+import { HillBook, Round, crowd, higher, ribbon, type Mark } from '../../src/game/climb.ts';
+import { RunTape, vehicleState } from '../../src/game/pose.ts';
+import { Ghost, packGhost } from '../../src/game/records.ts';
+import { LEVELS } from '../../src/shared/help.ts';
+import { HILLS, landing, slide, solo } from '../../src/shared/climb.ts';
+import { HillBike } from '../../src/sim/climb.ts';
+import { gas } from '../sim/fixture.ts';
+import { createGround, generateStage } from '../../src/stage/index.ts';
+
+test('one saddle, two wheels', () => {
+  expect(solo('conker')).toBe(true); expect(solo('puddle')).toBe(true); expect(solo('secondwind')).toBe(true);
+  expect(solo('vesper')).toBe(false); expect(solo('piggyback')).toBe(false);
+  expect(solo('toString')).toBe(false);
+});
+
+test('see the crest from the start and look up the bank from every seat', async () => {
+  for (const hill of HILLS) {
+    const stage = await generateStage(hill), ground = createGround(stage);
+    const bike = new HillBike(stage, ground, 'conker'), camera = newCamera(), rig = new CameraRig(stage, ground, camera);
+    rig.setCar(bike.id);
+    const look = (s: number, mode: typeof DRIVE_CAMERAS[number]) => {
+      bike.place(s); rig.cut(); rig.update(bike.state, mode, false, 0, 1 / 60);
+      const [x, y, z] = camera.pos;
+      expect(y).toBeGreaterThan(ground.height(x, z) + .1);
+      return -Math.asin(camera.back[1]);
+    };
+    const up = look(0, 'chase');
+    expect(up).toBeGreaterThan(.12);
+    expect(up + camera.fov / 2).toBeGreaterThan(Math.atan2(hill.rise, hill.length));
+    for (const view of DRIVE_CAMERAS) expect(look(.65 * hill.length, view), view).toBeGreaterThan(view === 'far' || view === 'chase' ? .1 : .35);
+    look(.65 * hill.length, 'chase');
+    // On the ledge the left side is a cliff face. Stand out over the drop instead.
+    expect(camera.up[1]).toBeGreaterThan(.96);
+    expect(camera.pos[0] * (hill.hill === 'rock' ? 1 : -1)).toBeGreaterThan(2.7);
+    bike.state.shed![1] = 4.5; bike.state.shed![2] = bike.state.pos[0]; bike.state.shed![3] = bike.state.pos[2]; rig.cut(); rig.update(bike.state, 'chase', false, 0, 1 / 60);
+    expect(camera.back[1]).toBeGreaterThan(.6); expect(camera.back[2]).toBeLessThan(-.35);
+  }
+});
+
+test('a replay sees over the last lip and the helicopter follows a wide line', async () => {
+  const stage = await generateStage(HILLS[0]), ground = createGround(stage);
+  const bike = new HillBike(stage, ground, 'conker'), camera = newCamera(), rig = new CameraRig(stage, ground, camera);
+  rig.setCar(bike.id); bike.setAids(LEVELS.full);
+  for (const view of ['replay', 'helicopter'] as const) {
+    const hands = gas(), car = bike.state;
+    bike.place(0); rig.cut();
+    if (view === 'helicopter') {
+      bike.step(1, { ...hands, throttle: 0, steer: -.42 }, []);
+    }
+    let least = 100, far = 0;
+    for (let i = 0; i < 40 * 30 && !bike.end; i++) {
+      bike.step(1 / 30, hands, []); rig.update(car, view, false, 0, 1 / 30);
+      const [x, y, z] = camera.pos;
+      far = Math.max(far, Math.abs(x - car.pos[0]));
+      for (let j = 0; j < 48; j++) {
+        const f = j / 48;
+        const h = ground.height(x + f * (car.pos[0] - x), z + f * (car.pos[2] - z));
+        least = Math.min(least, y + f * (car.pos[1] + 1 - y) - h);
+      }
+    }
+    expect(least, view).toBeGreaterThan(0);
+    if (view === 'helicopter') expect(far).toBeLessThan(12);
+  }
+});
+
+test('seeking straight to a tumble keeps both the rider and the bike this side of the dune', async () => {
+  const stage = await generateStage(HILLS[0]), ground = createGround(stage);
+  const bike = new HillBike(stage, ground, 'conker'), camera = newCamera(), rig = new CameraRig(stage, ground, camera);
+  const car = bike.state, hands = gas();
+  rig.setCar(bike.id); bike.setAids(LEVELS.off);
+  for (let i = 0; i < 1800 && !bike.end; i++) bike.step(1 / 60, hands, []);
+  expect(bike.end).toBe('back');
+  for (let i = 0; i < 12; i++) {
+    bike.step(.1, hands, []); rig.cut(); rig.update(car, 'replay', false, 0, 0);
+    const [x, y, z] = camera.pos, [, t, left, at] = car.shed!;
+    const rx = landing('sand', left, at, t), rz = slide(at, t);
+    for (const [px, py, pz] of [[car.pos[0], car.pos[1] + .25, car.pos[2]], [rx, ground.height(rx, rz) + .9, rz]]) {
+      let clear = 10;
+      for (let j = 1; j < 60; j++) {
+        const u = j / 60;
+        clear = Math.min(clear, y + u * (py - y) - ground.height(x + u * (px - x), z + u * (pz - z)));
+      }
+      expect(clear).toBeGreaterThan(0);
+    }
+  }
+});
+
+const hill = HILLS[0];
+const mark: Mark = { bike: 'conker', x: 3, s: 63, height: hill.bronze, time: null };
+const top: Mark = { ...mark, height: hill.rise, s: hill.length, time: 23 };
+
+test('height wins until somebody goes over, then time wins', () => {
+  expect(ribbon(hill, mark)).toBe('bronze'); expect(ribbon(hill, { ...mark, height: hill.silver })).toBe('silver'); expect(ribbon(hill, top)).toBe('gold');
+  expect(higher({ ...mark, height: hill.bronze - 1, s: hill.length }, mark)).toBe(false);
+  expect(higher({ ...mark, height: hill.rise }, top)).toBe(false);
+  expect(higher({ ...top, time: 22.99 }, top)).toBe(true);
+  expect(higher({ ...top }, top)).toBe(false);
+});
+
+test('a fourth go starts another round and unseating the rider does not improve the mark', async () => {
+  const stage = await generateStage(hill), ground = createGround(stage), round = new Round(), bike = new HillBike(stage, ground, 'conker');
+  for (const height of [12, 43, 39]) {
+    round.next(); bike.height = height; bike.time = 5; bike.end = 'back'; round.finish(bike);
+  }
+  expect(round.best?.height).toBe(43); expect(round.best?.time).toBeNull();
+  round.next(); expect(round.best).toBeNull(); expect(round.tries).toHaveLength(0);
+});
+
+test('two windows, a full book, a broken flag and a reset all leave every old save alone', () => {
+  const old = [['foc.v1.records', 'times'], ['foc.v1.ghost.random-1', 'keep'], ['foc.v1.settings', 'the old car']] as [string, string][];
+  const disk = new Map(old), store = () => ({
+    getItem: (k: string) => disk.get(k) ?? null,
+    setItem: (k: string, v: string) => { if (v.length > 300) throw new Error('full'); disk.set(k, v); },
+    removeItem: (k: string) => { disk.delete(k); },
+  });
+  const a = new HillBook(store), b = new HillBook(store);
+  expect(a.keep(hill, top, () => 'x'.repeat(400))).toBe(true);
+  expect(b.keep(hill, mark, () => { throw new Error('no need to pack'); })).toBe(false);
+  expect(b.best(hill)).toEqual({ ...top, ghost: undefined });
+  expect(b.keep(hill, { ...top, bike: 'puddle', time: 1 }, () => 'no')).toBe(false);
+  expect(b.keep(hill, { ...top, time: 20 }, () => 'film')).toBe(true);
+  expect(new HillBook(store).best(hill)?.ghost).toBe('film');
+  for (const saved of ['{', 'null', JSON.stringify({ [hill.id]: { ...top, x: 99e5 } }), JSON.stringify({ [hill.id]: { ...mark, time: 1 } })]) {
+    disk.set('foc.v1.climb', saved); expect(new HillBook(store).best(hill)).toBeNull();
+  }
+  b.reset(); expect([...disk]).toEqual(old); expect(b.best(hill)).toBeNull();
+  // Two films that don't fit. Both flags do.
+  const c = new HillBook(store), film = () => 'x'.repeat(401);
+  c.keep(hill, mark, film); c.keep(HILLS[1], { ...mark, height: 20 }, film);
+  expect(c.best(hill)?.ghost).toHaveLength(401);
+  const again = new HillBook(store); expect(again.best(hill)?.height).toBe(mark.height); expect(again.best(HILLS[1])?.height).toBe(20);
+  b.reset();
+  const blocked = new HillBook(() => { throw new Error('blocked'); });
+  expect(blocked.keep(hill, mark, () => null)).toBe(true); expect(blocked.best(hill)?.height).toBe(mark.height);
+});
+
+test('the ghost follows both tyres off centre all the way to the mark', async () => {
+  const stage = await generateStage(hill), ground = createGround(stage), tape = new RunTape(), bike = new HillBike(stage, ground, 'conker');
+  const dt = 1 / 120, full = gas(); bike.place(0, -3); tape.push(bike.state, 0);
+  for (let i = 1; i <= 120 * 66 && !bike.end; i++) {
+    bike.step(dt, full, []); if (!(i % 2) || bike.end) tape.push(bike.state, i * dt);
+  }
+  expect(bike.end).not.toBeNull(); expect(bike.time).toBe(Math.round(bike.time * 120) / 120);
+  const ghost = Ghost.open(packGhost(tape, stage.road, hill, bike.id), stage.road, hill)!;
+  const last = ghost.sample(ghost.duration);
+  for (let i = 0; i < 3; i++) expect(Math.abs(last.pos[i] - bike.state.pos[i])).toBeLessThan(.01);
+  expect(last.shed).toBeDefined(); expect(ghost.duration).toBeCloseTo(bike.time, 6);
+});
+
+test('people get louder as the climb goes on and jump when a flag goes by, in feet as well', () => {
+  const car = vehicleState(), frame = { crowd: 0, crowdDistance: 0 };
+  const at = (metres: number, feet = false, t = 0) => {
+    car.pos[1] = metres; car.shed = [1, t, 0, 0];
+    frame.crowdDistance = 30;
+    const jump = crowd(frame, hill, car, 0, feet);
+    return { jump, level: frame.crowd / (1 + (frame.crowdDistance / 12) ** 2.15) };
+  };
+  expect(at(9).jump).toBe(false);
+  expect(at(10).jump).toBe(true);
+  expect(at(18.5, true).jump).toBe(true);
+  expect(at(18.5).jump).toBe(false);
+  expect(at(40).level).toBeGreaterThan(at(10).level);
+  expect(at(70).level).toBeGreaterThan(at(40).level);
+  expect(at(hill.rise, false, -1).jump).toBe(true);
+  expect(at(32, false, 1.55).jump).toBe(false);
+  expect(at(32, false, 2.7).jump).toBe(true);
+});
+
+test('the landing point of a push bike cannot be saved as a pedal stroke', async () => {
+  const stage = await generateStage(hill), tape = new RunTape(), car = vehicleState();
+  car.shed = [.6, 0, 4, .3]; tape.push(car, 0);
+  car.shed = [.6, .01, 33, -72]; tape.push(car, 1, true);
+  expect(packGhost(tape, stage.road, hill, 'secondwind')).toBeNull();
+});

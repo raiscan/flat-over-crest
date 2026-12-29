@@ -46,6 +46,8 @@ export const LOOKS = [
 export type LookId = (typeof LOOKS)[number];
 
 export interface StageSpec {
+  /** A short motorcycle hill climb. The finish is the lip, and the score is height. */
+  hill?: 'sand' | 'grass' | 'rock';
   /** 'glen-1', or 'random-<place>-<seed>' */
   id: string;
   name: string;
@@ -388,6 +390,7 @@ export interface Vehicle {
 export type CameraMode = 'chase' | 'far' | 'bonnet' | 'bumper' | 'cockpit' | 'replay' | 'menu';
 
 export interface AudioFrame {
+  hill?: StageSpec['hill'];
   car: VehicleState;
   camera: { pos: Vec3; forward: Vec3; up: Vec3; vel: Vec3; mode: CameraMode };
   place: PlaceId;
@@ -731,6 +734,10 @@ export interface SceneFrame {
   car: VehicleState | null;
   /** best run so far, drawn as a see-through car; null = none */
   ghost: CarPose | null;
+  /** The rider stays at the point of the fall while the bike goes back down. */
+  hill?: StageSpec['hill'];
+  /** Where the back tyre got to on the best climb to date. Stable for the whole run. */
+  hillMark?: { x: number; s: number; height: number } | null;
   /** the other player's car, solid and real */
   rival?: RivalFrame | null;
   /** a van on the verge, neither a competitor nor a source of race sounds */ parked?: RivalFrame | null;
@@ -740,6 +747,8 @@ export interface SceneFrame {
   /** what this car does not have, by the beginning of its name in the model: 'wing', 'lamps', 'flap' */ bare?: readonly string[];
   /** old bruises nobody has paid for: 0 none .. 1 a wreck; below zero they are on its left */ battered?: number;
   /** blue smoke from the exhaust and steam from the bonnet, 0..1 */ fumes?: readonly [number, number];
+  /** A front wheel at the lip or a fall brings the people on a bank to their feet. */
+  cheering?: boolean;
   /** the horn is sounding: spectators wave and jump */
   horn: boolean;
   /** what happened since the last picture: dust, splashes, sparks, loosened panels */

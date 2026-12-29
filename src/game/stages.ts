@@ -1,4 +1,6 @@
 import type { Ground, StageData, StageSpec } from '../contracts.ts';
+import { hillById } from '../shared/climb.ts';
+import { hillRoad } from '../stage/climb.ts';
 import { referenceTime } from '../sim/index.ts';
 import { spawnWorker } from '../shared/files.ts';
 import { createGround, generateStage } from '../stage/index.ts';
@@ -65,7 +67,7 @@ export class Stages {
     const ground = createGround(stage);
     report(0.64, 'Checking the road');
     await task();
-    stage.medals = knownMedals(spec) ?? await this.driveForMedals(stage, ground, report);
+    if (!spec.hill) stage.medals = knownMedals(spec) ?? await this.driveForMedals(stage, ground, report);
     const loaded = { stage, ground, preview: makePreview(stage.road, stage.splits, stage.medals) };
     if (spec.id === 'glen-1') this.glen = loaded;
     report(0.73, 'Setting the gold time');
@@ -97,6 +99,7 @@ export class Stages {
   }
 
   private async previewRoad(spec: StageSpec): Promise<StagePreview> {
+    if (spec.hill) return makePreview(hillRoad(hillById(spec.id)!), []);
     const worker = spawnWorker('game');
     if (!worker) {
       await task();

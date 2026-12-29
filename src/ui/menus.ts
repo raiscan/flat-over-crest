@@ -285,6 +285,7 @@ export class RaceMenu extends Doors {
       ...(CAR_SPEC.pip.soon ? [] : [{ name: 'Career', blurb: ctx.host.privateer.on ? 'Your own car, your own money, your own fault.' : 'Start with an old banger and work your way up to the World Cup.', act: () => ctx.open(ctx.host.privateer.on ? 'privateer' : 'career') }]), // it begins with that car
       { name: 'Cups', blurb: 'Win cups, and get new cars.', shields: ctx.host.rxwc.roads.length ? ['rwc', 'rxwc'] : ['rwc'], act: () => ctx.open('cups', true) },
       ...(ctx.host.two ? [{ name: 'Two players', blurb: 'Two computers, one road. Race each other.', act: () => ctx.open('two') }] : []),
+      { name: 'Hill climb', blurb: 'Take a motorbike up a hill. We can lend you one.', act: () => ctx.open('hills') },
       { name: 'Random stage', blurb: 'A brand-new road from a few words. Give the code to a friend and race the same one.', act: () => ctx.open('random', true) },
     ], [pageHead('Main menu / Race')], 'menu', 'Main menu');
   }
@@ -304,11 +305,11 @@ export class PauseScreen implements Screen {
   private where = h('div', 'foc-label where');
   private time = h('div', 't');
   private home: BigItem;
-  constructor(private ctx: Ctx, private actions: { resume: () => void; /** missing in a race of two, which cannot be stopped, and in the career for grown-ups, where a road is driven once */ retry?: () => void; photo?: () => void; quit: () => void; /** the career for grown-ups: what is lost when somebody leaves now; null: nothing yet */ lost?: () => keyof typeof LOST | null }) {
-    this.home = { name: actions.lost ? 'Go home' : 'Leave the stage', blurb: actions.retry ? 'Back to the menu. This run will not count.' : 'Give up. The other player drives on.', act: actions.quit };
+  constructor(private ctx: Ctx, private actions: { hill?: boolean; resume: () => void; /** missing in a race of two, which cannot be stopped, and in the career for grown-ups, where a road is driven once */ retry?: () => void; photo?: () => void; quit: () => void; /** the career for grown-ups: what is lost when somebody leaves now; null: nothing yet */ lost?: () => keyof typeof LOST | null }) {
+    this.home = actions.hill ? { name: 'Leave the hill', blurb: 'Choose another hill or bike. This try will not count.', act: actions.quit } : { name: actions.lost ? 'Go home' : 'Leave the stage', blurb: actions.retry ? 'Back to the menu. This run will not count.' : 'Give up. The other player drives on.', act: actions.quit };
     this.list = new BigList(ctx, [
       { name: 'Carry on', blurb: '', act: actions.resume },
-      ...(actions.retry ? [{ name: 'Start again', blurb: 'Back to the start line. The clock starts from nought.', act: actions.retry }] : []),
+      ...(actions.retry ? [{ name: 'Start again', blurb: actions.hill ? 'Back to the gate. Pick a line and give it the beans.' : 'Back to the start line. The clock starts from nought.', act: actions.retry }] : []),
       ...(actions.photo ? [{ name: 'Photo mode', blurb: 'Stop time and take a picture.', act: actions.photo }] : []),
       { name: 'Options', blurb: '', act: () => ctx.open('options', true) },
       { name: 'How to drive', blurb: '', act: () => ctx.open('howto', true) },
