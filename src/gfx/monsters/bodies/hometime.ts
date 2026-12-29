@@ -226,7 +226,7 @@ function hook(k: BodyKit, pin: V) {
     });
   });
   k.rotate(pin, [0, bow, 0], () => k.rotate(tip, [0, -1.324, 0], () => gull(k, tip, ([x, y, p]) => {
-    // The smallest of Lord Cone's spares.
+    // A traffic cone small enough to carry home.
     k.box(black, [x, y - .11, p], [.124, .019, .124]);
     k.tube('#ff5615', [x, y - .1, p], [x, y + .009, p], .058, .01, 7);
     if (!far) k.tube(pale, [x, y - .053, p], [x, y - .027, p], .04, .029, 7);
