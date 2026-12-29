@@ -11,7 +11,7 @@
  */
 import { BIKES, CAR_SPEC, type CarId, type GarageBike, type ShedCar } from '../contracts.ts';
 import { frameOf } from './bikes.ts';
-import { monster } from './monsters.ts';
+import { monsterFrame } from './monsters.ts';
 
 export const inShed = (id: CarId): id is ShedCar => !!CAR_SPEC[id]?.shed;
 /** a motorbike that stands in the garage among the cars and is bought like one */
@@ -32,7 +32,7 @@ export const DEEDS = { tipped: 'royal', nap: 'potato', knocks: 'fishtank', splas
 export type Deed = keyof typeof DEEDS;
 export const JUMP = 10, KNOCKS = 30, SPLASHES = 5, TOOTS = 10;
 /** the trucks: so fast, never faster than that (m/s), so many seconds on the grass and metres backwards */ export const FLAT = 50, SLOW = 13.9, FIELD = 10, BACKWARDS = 50;
-export const stickers = (id: CarId) => !frameOf(id) && id !== 'piggyback' && !monster(id);
+export const stickers = (id: CarId) => !frameOf(id) && id !== 'piggyback' && !monsterFrame(id);
 
 /** A word on the button and the name of the event sent by the machine. A pizza counts only when it gets there. */
 export const TRICK: Record<ShedCar, { word: string; event: string; one: string; plural: string }> = {

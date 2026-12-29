@@ -7,7 +7,7 @@
  * Curvature k: positive for a LEFT turn (psi increases with s).  Bank: rise per metre towards the right.
  */
 
-import { MONSTERS, MONSTER_SPEC } from './shared/monsters.ts';
+import { MATADOR, MONSTERS, MONSTER_SPEC } from './shared/monsters.ts';
 
 export type Vec3 = [number, number, number];
 export type Quat = [number, number, number, number]; // x y z w
@@ -600,7 +600,7 @@ export const CAR_SPEC: Record<CarId, CarSpec> = {
   turnip: { maker: 'Kitami', name: 'Turnip', line: 'The smallest truck there is, on its way to market. Mind the turnips!', wheelbase: 1.9, track: 1.224, radius: 0.285, tyre: 0.089, size: [1.45, 1.74, 3.28], top: 1.86, eye: [0.3, 1.36, -0.72], pipes: [[0.73, 0.4, 0.6]], paint: 'colours', limit: 9000, cross: true, works: { primary: '#fdfdfb', secondary: '#5aa0c8', accent: '#a64b8f' } },
   ladybird: { maker: 'Folk', name: 'Ladybird', line: 'Round, red and always in a good mood. Its engine sits at the back.', wheelbase: 2.4, track: 1.34, radius: 0.322, tyre: 0.0975, rear: [0.322, 0.1175], size: [1.74, 1.42, 4.01], eye: [0.33, 1.12, 0.16], pipes: [[-0.092, 0.346, 2.26], [0.092, 0.346, 2.26]], paint: 'colours', limit: 7000, cross: true, dots: true, works: { primary: '#d42a22', secondary: '#1c1a20', accent: '#fff3b0' } },
   cabbage: { maker: 'Wade', name: 'Cabbage', line: 'A big round taxi. It turns on a dinner plate.', wheelbase: 2.85, track: 1.45, radius: 0.33, tyre: 0.1025, size: [1.72, 1.71, 4.55], top: 1.8, eye: [0.38, 1.36, 0.02], pipes: [[0.42, 0.27, 2.35]], paint: 'colours', limit: 4200, cross: true, works: { primary: '#3f8f46', secondary: '#2f7236', accent: '#ffb01f' } },
-  moonster: { maker: 'Lambkin', name: 'Moonster', line: 'A monster truck with spots, horns and a V8. It spits fire!', wheelbase: 3.0, track: 2.28, radius: 0.725, tyre: 0.3, size: [2.89, 2.57, 4.57], eye: [0.36, 2.29, 0.06], lid: [2.3, 1.62], pipes: [[-0.66, 2.565, -1.254], [-0.66, 2.565, -1.024], [-0.66, 2.565, -0.794], [-0.66, 2.565, -0.564], [0.66, 2.565, -1.254], [0.66, 2.565, -1.024], [0.66, 2.565, -0.794], [0.66, 2.565, -0.564]], up: true, paint: 'colours', limit: 6000, cross: true, works: { primary: '#fbf8f0', secondary: '#1c1a20', accent: '#f2b51d' } },
+  moonster: MATADOR,
   // a truck
   daft: { maker: 'Plinth', name: 'Daft', line: 'It moves sofas. It is also overtaking you.', wheelbase: 4.1, track: 2.04, radius: 0.76, tyre: 0.25, size: [2.54, 4.74, 6.9], top: 5.14, eye: [0.52, 2.77, -2.04], gaze: 2, lid: [2.32, 3.2], behind: [10.4, 6.8], pipes: [[-1.41, 5.12, 0.24], [1.41, 5.12, 0.24]], up: true, soot: true, brawn: 1, lamps: 1.8, paint: 'colours', limit: 2400, works: { primary: '#f2e8d0', secondary: '#2f7d5b', accent: '#e2a72e' } },
   leek: { maker: 'Kitami', name: 'Leek', line: 'Straight from the field. Then across the next one.', wheelbase: 3.4, track: 1.86, radius: 0.6, tyre: 0.18, size: [2.12, 2.97, 5.5], top: 3.27, eye: [0.47, 2.44, -1.5], gaze: 2, lid: [2.12, 2.7], behind: [8.8, 5.1], pipes: [[1.1, 0.9, -0.06]], soot: true, lamps: 1.7, paint: 'colours', limit: 2800, works: { primary: '#2f6b3c', secondary: '#f1efe2', accent: '#a3c65c' } },

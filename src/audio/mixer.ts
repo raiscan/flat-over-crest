@@ -245,7 +245,8 @@ export class RallyAudio {
   private changeShed(car: CarId, shell = bodyFor(car)) {
     this.nextHonk = 0;
     this.shed?.retire(this.now());
-    this.shed = special(car) ? new ShedSound(car, this.ctx, this.horn, this.library, this.horn, this.mate, shell) : undefined;
+    const machine = car === 'moonster' ? 'stilts' : car;
+    this.shed = special(machine) ? new ShedSound(machine, this.ctx, this.horn, this.library, this.horn, this.mate, shell) : undefined;
   }
 
   /** the engine that is heard */
@@ -255,7 +256,7 @@ export class RallyAudio {
   setCar(car: CarId, real = false, own: OwnEngine | null = null, body?: string): void {
     const was = this.voice, shell = bodyFor(car, body); this.real = real; this.own = own;
     if (car === this.carId && shell === this.shed?.shell) { if (this.voice !== was) this.engine?.setCar(this.voice, this.now()); return; }
-    if (this.shed || special(car)) this.changeShed(car, shell);
+    if (this.shed || special(car) || car === 'moonster') this.changeShed(car, shell);
     this.carId = car;
     this.acoustics = carSound[car];
     this.cueFlags = 0;

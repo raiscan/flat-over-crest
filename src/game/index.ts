@@ -7,7 +7,7 @@ import { CarModel } from '../gfx/carmodel.ts';
 import { createWorld } from '../gfx/index.ts';
 import { AIRS } from '../gfx/places.ts';
 import { Popup } from '../gfx/popup.ts';
-import { monster } from '../shared/monsters.ts';
+import { monster, monsterFrame } from '../shared/monsters.ts';
 import { bodyFor } from '../gfx/monsters/rack.ts';
 import { CO_DRIVER } from '../shared/codrivers.ts';
 import { mateOf } from '../shared/onesies.ts';
@@ -796,7 +796,7 @@ class Rally {
 
   private begin(loaded: LoadedStage): void {
     const { stage, preview } = loaded, id = recordKey(stage.spec, this.activeReal);
-    this.input.newRun(monster(this.activeCar)); this.hud.rear = false;
+    this.input.newRun(monsterFrame(this.activeCar)); this.hud.rear = false;
     this.phase = 'intro'; this.intro = this.clock = this.ticks = this.trip = 0;
     if (this.dials && this.hired && this.motor) {
       this.dials.odometer = travelled(this.motor); this.dials.running = this.motor.running ?? 0;
@@ -1006,8 +1006,8 @@ class Rally {
     } else if (state === 'countdown') {
       this.count(Math.max(0, this.countdown - STEP));
     } else if (state === 'running') {
-      if (this.justForFun && inShed(this.activeCar)) {
-        if (controls.aero && !this.pressing) { this.hud.presses!++; if (this.deeds) this.shed.used(this.activeCar); }
+      if (this.activeCar === 'moonster' || this.justForFun && inShed(this.activeCar)) {
+        if (controls.aero && !this.pressing) { this.hud.presses!++; if (this.deeds && this.activeCar !== 'moonster') this.shed.used(this.activeCar); }
         this.pressing = !!controls.aero;
       }
       this.ticks++;
@@ -1341,8 +1341,8 @@ class Rally {
     if (!paused && this.greeting.length) { if (this.phase === 'intro' || this.phase === 'countdown') this.tell(this.greeting, true); this.greeting = []; }
     if (!paused) { for (let i = 0; i < this.events.length; i++) this.audio.event(this.events[i]); for (const t of this.world!.thuds) this.audio.thud(t); }
     // what is heard is seen: only for the picture, after the film and the other player have got theirs. The tractor has its own time for it
-    if (this.audio.bang() > 0.25 && !paused && (!CAR_SPEC[this.activeCar].up || monster(this.activeCar))) this.events.push(FLAME);
-    if (this.audio.bang(true) > 0.25 && this.scene.rival && !paused && (!CAR_SPEC[this.scene.rival.id].up || monster(this.scene.rival.id))) this.duel?.rival.events.push(FLAME);
+    if (this.audio.bang() > 0.25 && !paused && (!CAR_SPEC[this.activeCar].up || monsterFrame(this.activeCar))) this.events.push(FLAME);
+    if (this.audio.bang(true) > 0.25 && this.scene.rival && !paused && (!CAR_SPEC[this.scene.rival.id].up || monsterFrame(this.scene.rival.id))) this.duel?.rival.events.push(FLAME);
     if (this.phase !== 'running' || paused || !this.settings.rumble || this.clock < this.rumbleAt) return;
     let slip = 0, rough = 0;
     for (let i = 0; i < 4; i++) {

@@ -81,7 +81,8 @@ export class OtherCar {
     const shell = bodyFor(id, other.livery.body), hum = shell?.engine === 'hum', voice = hum ? 'piggyback' : voiceOf(id, other.engine);
     if (voice !== this.car || shell !== this.shed?.shell || id === 'piggyback' && this.shed?.mate !== (other.mate ?? 'rory')) {
       this.shed?.retire(time);
-      this.shed = special(id) ? new ShedSound(id, this.ctx, this.horn, this.library, this.hills, other.mate, shell) : undefined;
+      const machine = id === 'moonster' ? 'stilts' : id;
+      this.shed = special(machine) ? new ShedSound(machine, this.ctx, this.horn, this.library, this.hills, other.mate, shell) : undefined;
     }
     if (voice !== this.car) { this.car = voice; this.engine?.setCar(voice, time); }
     const sound = this.sounds[id], cockpit = camera.mode === 'cockpit', trackside = camera.mode === 'replay' || camera.mode === 'far';

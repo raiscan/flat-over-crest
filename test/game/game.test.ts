@@ -389,9 +389,9 @@ test('a graphics card that gives up twice in a short time is remembered, once is
 
 test('the jet opens the view for an instant, unless the driver turned camera shake off', () => {
   const stage = flatStage();
-  for (const mode of ['chase', 'cockpit', 'bonnet', 'photo'] as const) for (const shake of [0, 1]) {
+  for (const id of ['stilts', 'moonster'] as const) for (const mode of ['chase', 'cockpit', 'bonnet', 'photo'] as const) for (const shake of [0, 1]) {
     const car = vehicleState(), rig = new CameraRig(stage, { height: () => 0, sample: (_x, _z, out) => out }, newCamera());
-    rig.setCar('stilts');
+    rig.setCar(id);
     rig.update(car, mode, false, shake, 1 / 60);
     const plain = rig.view.fov;
     for (let i = 1; i <= 10; i++) {

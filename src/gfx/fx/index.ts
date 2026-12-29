@@ -6,7 +6,7 @@ import { PAN, SPIT, STEAM as FULL, WHISTLE } from '../../shared/bikes.ts';
 import { AGAIN } from '../../shared/dressed.ts';
 import { CAR_SPEC, Hit, Surface, type CarPose, type CarSpec, type Ground, type GroundHit, type RivalFrame, type SceneFrame, type SimEvent, type StageData, type Vec3, type VehicleState } from '../../contracts.ts';
 import { height as muzzleHeight } from '../../shared/fishtank.ts';
-import { MONSTERS, TRAVEL } from '../../shared/monsters.ts';
+import { MONSTERS, TRAVEL, prizeScale } from '../../shared/monsters.ts';
 import { cleats } from '../monsters/wheel.ts';
 import { paired, Tread } from './tyres.ts';
 import { PLACE, type OldPlace } from '../../stage/places.ts';
@@ -57,6 +57,7 @@ export interface Effects {
 type RGB = [number, number, number];
 type Load = Tow['marks'];
 const bars = new Map(MONSTERS.map(id => [CAR_SPEC[id], { n: cleats[id], beam: TRAVEL[id].beam }]));
+bars.set(CAR_SPEC.moonster, { n: cleats.stilts, beam: 0 });
 /** whatever stirs up the ground: a car on its wheels, a horse on its rockers */
 type Roller = VehicleState | Load;
 /** seconds after the foot has come off: flames in step with the bangs of the tractor (src/audio/mixer.ts) */
@@ -157,8 +158,8 @@ class Fx implements Effects {
       if (car && this.car.up && !bars.has(this.car)) this.stacks(car, dt, now); if (car && this.car.soot) this.soot(car, dt, now);
       if (car && scene.fumes && !this.car.electric) this.fumes(car, scene.fumes, dt, now);
       for (const e of scene.events) this.event(e, car, now);
-      if (car && this.car === CAR_SPEC.stilts) this.jet(0, car, scene.camera.pos, dt, now);
-      if (scene.ghost?.shed) this.jet(-1, scene.ghost, scene.camera.pos, dt, now, true);
+      if (car && (this.car === CAR_SPEC.stilts || this.car === CAR_SPEC.moonster)) this.jet(0, car, scene.camera.pos, dt, now, false, this.car === CAR_SPEC.moonster);
+      if (scene.ghost?.shed) this.jet(-1, scene.ghost, scene.camera.pos, dt, now, true, scene.ghost.car === 'moonster');
       if (scene.rival) this.guest(scene.rival, scene.camera.pos, dt, now); if (scene.others) for (let i = 0; i < scene.others.length; i++) this.guest(scene.others[i]!, scene.camera.pos, dt, now, 296 + i * 64, i + 2);
       if (this.show.weather) this.fall(scene, dt, now);
       this.own?.update(this.lent, scene, dt, now, this.air.wind * 5);
@@ -185,7 +186,7 @@ class Fx implements Effects {
   /** the other player's car raises dust like ours, as long as anybody can see it; what it splashes does not reach our lens */
   private guest(o: RivalFrame, eye: Vec3, dt: number, now: number, desk = 64, seat = 1) {
     if (Math.hypot(o.car.pos[0] - eye[0], o.car.pos[2] - eye[2]) > 260) return;
-    if (o.id === 'stilts') this.jet(seat, o.car, eye, dt, now, o.ghost);
+    if (o.id === 'stilts' || o.id === 'moonster') this.jet(seat, o.car, eye, dt, now, o.ghost, o.id === 'moonster');
     if (o.ghost) return;
     const { car, hitWater, hitMud } = this;
     this.desk = desk; this.car = CAR_SPEC[o.id]; if (this.show.wheels) { this.wheels(o.car, dt, now); if (this.guestTowed && desk === 64) this.drag(this.guestTowed, 192, dt, now); }
@@ -336,13 +337,13 @@ class Fx implements Effects {
     for (let n = this.due(57, steam * 26, dt, 4); n > 0; n--) { const a = this.rnd() * dt; this.puff(now - a, at[0] + fx * (half - 0.25) - vx * a + this.sym() * 0.45, at[1] + 0.85, at[2] + fz * (half - 0.25) - vz * a + this.sym() * 0.45, vx * 0.85 + this.sym() * 0.4, vy * 0.3 + 1.2 + this.rnd(), vz * 0.85 + this.sym() * 0.4, at[1], [0.86, 0.88, 0.9], 0.2, 1.6 + this.rnd(), 1.1 + this.rnd(), 0.25 + 0.75 * steam, 0, 1.4, 0.8); }
   }
 
-  private jet(seat: number, car: CarPose, eye: Vec3, dt: number, now: number, faint = false) {
+  private jet(seat: number, car: CarPose, eye: Vec3, dt: number, now: number, faint = false, prize = false) {
     const mount = this.turbine?.(seat);
     if (!mount) return;
     let fire = this.burners.get(mount);
     if (!fire) {
       if (!car.shed?.[2]) return;
-      this.burners.set(mount, fire = new Burner());
+      this.burners.set(mount, fire = new Burner(prize ? prizeScale : 1));
     }
     const tail = fire.draw(this.specks, car, mount, eye, now, dt, faint, () => this.rnd(), !!this.air.stars || !!this.air.aurora);
     if (tail) this.puff(now, tail.x, tail.y, tail.z, tail.vx, tail.vy, tail.vz, tail.y - 3, GREY, .32, .83, .47, .37, 0, 3, .4);

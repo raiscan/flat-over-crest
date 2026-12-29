@@ -6,6 +6,7 @@ import type { Place } from '../shed/index.ts';
 import { SPECK, type Specks } from './specks.ts';
 
 export class Burner {
+  constructor(private readonly scale = 1) {}
   private flame = 0;
   private owing = 0;
   private last = -1;
@@ -37,7 +38,7 @@ export class Burner {
     this.owing %= 1; this.credit -= n;
     if (!n) return;
     const vel = v ?? this.velocity, q = quatMul(car.quat, mount.q), axis = rotate(q, [0, 0, 1]);
-    const at = rotate(car.quat, mount.at), lip = outlet.z - outlet.pivot;
+    const at = rotate(car.quat, mount.at), lip = (outlet.z - outlet.pivot) * this.scale;
     const x = p[0] + at[0] + lip * axis[0], y = p[1] + at[1] + lip * axis[1], z = p[2] + at[2] + lip * axis[2];
     const dx = eye[0] - x, dy = eye[1] - y, dz = eye[2] - z;
     const along = (dx * axis[0] + dy * axis[1] + dz * axis[2]) / Math.max(1, Math.hypot(dx, dy, dz));
@@ -46,10 +47,10 @@ export class Burner {
     const strength = (ghost ? .16 : 1) * Math.min(1, Math.max(.32, 4.7 - along * 4.48));
     const closing = !burn && !ghost;
     for (let i = 0; i < n - Number(closing); i++) {
-      const core = this.core = !this.core, a = this.angle += 2.4, r = outlet.radius * (.026 + .071 * rnd()), ray = this.ray;
+      const core = this.core = !this.core, a = this.angle += 2.4, r = outlet.radius * this.scale * (.026 + .071 * rnd()), ray = this.ray;
       ray[0] = Math.cos(a); ray[1] = Math.sin(a); ray[2] = 0; rotate(q, ray, ray);
       const age = (i + .25 + .5 * rnd()) / n * Math.min(.035, dt), speed = 50 + 5 * rnd(), drift = (core ? .3 : 1.5) * (rnd() - .28);
-      const size = outlet.radius * (core ? .532 : .956) * (.91 + .18 * rnd());
+      const size = outlet.radius * this.scale * (core ? .532 : .956) * (.91 + .18 * rnd());
       const life = (core ? .034 : .072) * (.96 + .08 * rnd()) * (burst === 8 ? 1.19 : .59 + .41 * power);
       const light = strength * power * (core ? 2.24 : night ? .087 : .189);
       specks.add(now - age, SPECK.Flame, x + r * ray[0] - age * vel[0], y + r * ray[1] - age * vel[1], z + r * ray[2] - age * vel[2],

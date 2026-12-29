@@ -338,3 +338,23 @@ test('hold the horn to burn. The film keeps both readings, the record book stays
     game.finish(); expect(result.shed?.jet).toBeUndefined(); host.quit();
   } finally { hold(false); hand.mockRestore(); }
 });
+
+test('the garage Matador keeps its records and replay with the rear axle and the jet in use', async () => {
+  (host.purse as Purse).give('moonster'); host.purse.unwrapped('moonster');
+  const road = TRACKS[1]!, down = (on: boolean) => keyboard.dispatchEvent(Object.assign(new Event(on ? 'keydown' : 'keyup', { cancelable: true }), { key: 'j', code: 'KeyJ' }));
+  game.settings({ car: 'moonster', real: false }); menus.setDevice('keyboard');
+  await game.start(road.id); game.drive(null); game.skipCountdown(); pictures(2);
+  expect(game.settings({}).car).toBe('moonster');
+  expect(root.querySelector('.foc-rear')?.classList.contains('working')).toBeFalse();
+  type('l'); down(true); type('b'); pictures(3); down(false);
+  expect(root.querySelector('.foc-rear')?.classList.contains('working')).toBeTrue();
+  expect(game.state.car!.wheels[2].steer).toBeCloseTo(11 * Math.PI / 180, 4);
+  expect(game.state.car!.shed?.[2]).toBeGreaterThan(.25);
+  pictures(16); game.finish();
+  expect(result.shed).toBeUndefined(); expect(result.record).toBeTrue(); expect(result.medal).toBe('gold');
+  game.replay(); pictures(1);
+  const reel = game.state.scene.reel!, copy = structuredClone(game.state.scene.car!);
+  expect(reel.events?.filter(e => e.event.type === 'trick')).toHaveLength(1);
+  reel.sample(.43, copy); expect(copy.shed?.[2]).toBeGreaterThan(.25); expect(copy.wheels[2].steer).toBeGreaterThan(.16);
+  menus.nav('back'); host.quit();
+});

@@ -1,4 +1,4 @@
-import { monster } from '../shared/monsters.ts';
+import { monsterFrame } from '../shared/monsters.ts';
 import { proxyTruck } from './monsters/build.ts';
 import { assemble } from './monsters/coach.ts';
 import { bodyFor } from './monsters/rack.ts';
@@ -156,10 +156,10 @@ export class CarModel {
   shell?: Shell; springs?: Hinge[];
   private signs?: Signs; private printedNumber?: number;
   private constructor(private g: Device, readonly id: CarId, private readonly guest = false, readonly mate?: CoDriverId) {
-    const side = monster(id) ? tileSize : guest && room.small ? 512 : 1024, array = (format: 'srgb8a' | 'rgba8', name: string) => g.texture({ kind: 'array', width: side, height: side, depth: 8, format, levels: 0, filter: 'mip', wrap: 'repeat', aniso: 4, name });
+    const side = monsterFrame(id) ? tileSize : guest && room.small ? 512 : 1024, array = (format: 'srgb8a' | 'rgba8', name: string) => g.texture({ kind: 'array', width: side, height: side, depth: 8, format, levels: 0, filter: 'mip', wrap: 'repeat', aniso: 4, name });
     this.colors = array('srgb8a', 'car colours'); this.bumps = array('rgba8', 'car bumps'); this.livery = this.canvas(guest);
   }
-  private canvas(guest: boolean): Tex { const n = (monster(this.id) ? 1024 : room.small ? 2048 : 4096) / (guest ? 2 : 1); return this.g.texture({ width: n, height: n, format: 'srgb8a', levels: 0, filter: 'mip', aniso: 8, name: 'livery' }); }
+  private canvas(guest: boolean): Tex { const n = (monsterFrame(this.id) ? 1024 : room.small ? 2048 : 4096) / (guest ? 2 : 1); return this.g.texture({ width: n, height: n, format: 'srgb8a', levels: 0, filter: 'mip', aniso: 8, name: 'livery' }); }
   /** The same kind of car in other colours. Let go of it before the one it borrows from. */
   twin(): CarModel {
     const t: CarModel = Object.assign(Object.create(CarModel.prototype), this, { of: this, guest: true, supplied: 0, mask: null, decals: null, digits: null, skin: null, sheets: new Map(), fetching: null, letGo: undefined, coat: null });
@@ -191,7 +191,7 @@ export class CarModel {
   }
   private async bring(choice?: Choice): Promise<CarModel> {
     const m = this, { id, guest } = this, dir = homeOf(id);
-    if (monster(id)) {
+    if (monsterFrame(id)) {
       const signs = m.signs = new Signs(), shell = m.shell = bodyFor(id, choice?.look.body);
       const middle = assemble(id, 1, shell, signs), far = assemble(id, 2, shell, signs);
       const fine = guest && room.small ? null : assemble(id, 0, shell, signs);
@@ -272,11 +272,11 @@ export class CarModel {
     let since = performance.now();
     const make = async (glass: boolean) => {
       let checkAt = 8192;
-      const belly = glass || monster(this.id) ? [] : bellyOf(CAR_SPEC[this.id]); let n = belly.length * 8, t = belly.length * 36; for (const q of sorted) for (const p of q.parts) if (GLASS.has(p.material) === glass) { n += p.position.length / 3; t += p.index.length; }
+      const belly = glass || monsterFrame(this.id) ? [] : bellyOf(CAR_SPEC[this.id]); let n = belly.length * 8, t = belly.length * 36; for (const q of sorted) for (const p of q.parts) if (GLASS.has(p.material) === glass) { n += p.position.length / 3; t += p.index.length; }
       const bytes = new ArrayBuffer(Math.max(1, n) * 36), f = new Float32Array(bytes), s = new Int16Array(bytes), u = new Uint8Array(bytes), idx = new Uint32Array(t); let v = 0, k = 0;
       for (const q of sorted) {
         if (!glass && first.has(q)) { if (!sets.length) ends.push(k); sets.push(k); } else if (!glass && wheel(q) >= 0 && !sets.length) ends.push(k); const part = this.index.get(q.name) ?? 0;
-        for (const p of q.parts) { if (GLASS.has(p.material) !== glass) continue; const mat = this.material(/^needle_/.test(q.name) && !/^(dash|metal)/.test(p.material) ? NEEDLE + p.material : p.material), c = p.position.length / 3, tyre = (!own.length || !!frameOf(this.id) && own[1 + this.fitted]!.includes(q)) && p.material === 'tyre' && wheel(q) >= 0 && !monster(this.id) ? outline(p.position) : null; if (tyre && this.lods.length !== 1) /* the finest shape there is so far, not the coarsest */ { const { radius, half } = tyre, [r, h, back, wide] = this.tread, behind = wheel(q) > 1; this.tread = !CAR_SPEC[this.id].rear ? [radius, half, radius, half] : behind ? [r, h, radius, half] : [radius, half, back, wide]; }
+        for (const p of q.parts) { if (GLASS.has(p.material) !== glass) continue; const mat = this.material(/^needle_/.test(q.name) && !/^(dash|metal)/.test(p.material) ? NEEDLE + p.material : p.material), c = p.position.length / 3, tyre = (!own.length || !!frameOf(this.id) && own[1 + this.fitted]!.includes(q)) && p.material === 'tyre' && wheel(q) >= 0 && !monsterFrame(this.id) ? outline(p.position) : null; if (tyre && this.lods.length !== 1) /* the finest shape there is so far, not the coarsest */ { const { radius, half } = tyre, [r, h, back, wide] = this.tread, behind = wheel(q) > 1; this.tread = !CAR_SPEC[this.id].rear ? [radius, half, radius, half] : behind ? [r, h, radius, half] : [radius, half, back, wide]; }
           for (let i = 0; i < c; i++) { const o = (v + i) * 36, F = o >> 2, S = o >> 1; f[F] = p.position[i * 3]; f[F + 1] = p.position[i * 3 + 1]; f[F + 2] = p.position[i * 3 + 2]; for (let a = 0; a < 3; a++) s[S + 6 + a] = Math.round(Math.max(-1, Math.min(1, p.normal[i * 3 + a])) * 32767); f[F + 5] = p.uv ? p.uv[i * 2] : 0; f[F + 6] = p.uv ? p.uv[i * 2 + 1] : 0; for (let a = 0; a < 4; a++) u[o + 28 + a] = p.color ? p.color[i * 4 + a] : a === 1 || a === 2 ? 60 : 255; u[o + 32] = part; const d = glass && q.name === 'glass' && paneAt(panes, p.position, p.normal, i); if (d) { u[o + 32] = this.index.get(d.name) ?? part; for (let a = 0; a < 3; a++) f[F + a] -= d.at[a]; } u[o + 33] = mat; if (tyre) { u[o + 34] = tyre.under[i]; u[o + 35] = tyre.lean[i]; } }
           for (let i = 0; i < p.index.length; i++) idx[k + i] = p.index[i] + v; k += p.index.length; v += c;
           if (live && v >= checkAt) {
@@ -363,7 +363,7 @@ void main() { a = uHas.x > 0.5 ? texture(uCol, vUV) : vec4(1.0); b = vec4(0.5, 0
   private table(table: Table) {
     this.names.forEach((full, i) => {
       if (i >= MAX_MATERIALS) return; const name = full.replace(NEEDLE, ''), e = table[name], f = FALLBACK[name] ?? FALLBACK.trim, layer = this.layerOf.get(name) ?? -1, own: number[] = e?.base_color ?? e?.base ?? f, c = name === 'lamp_reverse' ? own.map(x => x * 0.6) : own, /* off, it is clear plastic over a dark hollow, not white paint */ textured = this.colored.has(name), taxi = this.names.includes('lamp_roof'), lamp = taxi && name === 'lamp_indicator' ? undefined : name === 'lamp_roof' ? 'indicator' as const : /^lamp_(head|drive|tail|brake|reverse|indicator)$/.exec(name)?.[1] as 'head' | undefined;
-      const kind = lamp ? KIND[lamp] : name.startsWith('fire_') ? KIND.fire : name === 'paint' ? KIND.paint : name === 'tyre' || name === 'slick' ? KIND.tyre : name === 'rim' ? KIND.rim : name === 'disc' ? KIND.disc : name === 'mesh' ? KIND.mesh : name === 'suit' ? KIND.cloth : name === 'mirror' ? KIND.mirror : name === 'dash' || name === 'torch' || name === 'ping' /* what the blade on the tail says: lit at night like a dial */ || name.startsWith('bulb_') && (this.id === 'piggyback' || monster(this.id)) || full !== name ? KIND.dial : INSIDE.has(name) ? KIND.inside : KIND.plain;
+      const kind = lamp ? KIND[lamp] : name.startsWith('fire_') ? KIND.fire : name === 'paint' ? KIND.paint : name === 'tyre' || name === 'slick' ? KIND.tyre : name === 'rim' ? KIND.rim : name === 'disc' ? KIND.disc : name === 'mesh' ? KIND.mesh : name === 'suit' ? KIND.cloth : name === 'mirror' ? KIND.mirror : name === 'dash' || name === 'torch' || name === 'ping' /* what the blade on the tail says: lit at night like a dial */ || name.startsWith('bulb_') && (this.id === 'piggyback' || monsterFrame(this.id)) || full !== name ? KIND.dial : INSIDE.has(name) ? KIND.inside : KIND.plain;
       const shiny = /mirror|reflector/.test(name), metal = shiny || /^metal_|disc/.test(name) || (name === 'rim' && CAR_SPEC[this.id].paint !== 'colours') ? 1 : name === 'steel_worn' ? f[4] : (this.suit || this.springs) && e?.metallic !== undefined ? e.metallic : 0, coat = name === 'paint' ? (CAR_SPEC[this.id].paint === 'colours' ? 1 : 0.45) : e?.clearcoat !== undefined && e.clearcoat > 0.25 && !shiny ? Math.min(1, e.clearcoat * 1.4) : name === 'visor' ? 1 : f[5] > 0.4 ? f[5] : 0;
       this.works.set([textured ? 1 : c[0], textured ? 1 : c[1], textured ? 1 : c[2], name === 'mirror' ? 0.03 : shiny ? 0.05 : Math.max(0.12, layer >= 0 && e?.textures?.roughness ? 1 : e?.roughness ?? f[3]), metal, coat, kind, layer], i * 8);
     });
@@ -392,7 +392,7 @@ void main() { a = uHas.x > 0.5 ? texture(uCol, vUV) : vec4(1.0); b = vec4(0.5, 0
 
   /** paint the car in the player's colours, or in metal */
   paint(l: Livery, metal: number, later = false) {
-    this.coat = [l, metal]; clearTimeout(this.letGo); if (this.fetching) return; const need = monster(this.id) ? 0 : sheetsFor(this.id, l);
+    this.coat = [l, metal]; clearTimeout(this.letGo); if (this.fetching) return; const need = monsterFrame(this.id) ? 0 : sheetsFor(this.id, l);
     if (need > this.supplied) {
       this.strip();
       this.fetching = this.sources(need).finally(() => { this.fetching = null; if (!this.gone && this.supplied) this.paint(...this.coat!); });

@@ -362,7 +362,7 @@ export class GameInput {
     }
     out.shiftUp = this.shiftUp; out.shiftDown = this.shiftDown;
     if (this.truck) {
-      // On these three the press of the left stick switches the steering. Only the horn counts as the trick.
+      // On these trucks the press of the left stick switches the steering. Only the horn counts as the trick.
       const on = (out.rear !== undefined) !== (this.aero || !!this.ui.touch.rearTap);
       out.rear = !on ? undefined : this.device === 'keyboard' ? Number(keys.get('KeyK') === 'drive') - Number(keys.get('KeyJ') === 'drive') : this.rightStick;
       out.aero = this.horn || this.tooted;

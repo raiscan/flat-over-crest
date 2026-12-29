@@ -242,3 +242,24 @@ test('the horn on Stilts shows what that body will do, including on the touch bu
   }
   expect(finger('matador')).not.toBe(finger('pickup'));
 });
+
+test('the Matador in the garage wears its own body and paint, and the horn is for a single shot', () => {
+  const { root, ui, purse, settings, car } = game(undefined, 'moonster');
+  purse.give('moonster'); settings().cars.moonster.wrap = 'stars';
+  ui.go('garage');
+  expect(car()).toBe('moonster'); expect(root.textContent).toContain('Matador');
+  const rows = root.querySelectorAll('.foc-row').filter(r => r.style.display !== 'none').map(r => r.querySelector('.k')!.textContent);
+  expect(rows).toContain('Paint'); expect(rows).toContain('Start number');
+  expect(rows.indexOf('Body')).toBe(rows.indexOf('Paint') + 1); expect(rows).not.toContain('Stickers');
+  expect(settings().cars.moonster.wrap).toBe('stars');
+  const seat = new El('div'), horn = new El('button'), ctx = { settings, host: {}, device: 'keyboard' } as Ctx;
+  const sign = new TrickSign(ctx, 'moonster', seat as unknown as HTMLElement, horn as unknown as HTMLElement);
+  expect(seat.textContent).toContain('Jet'); expect(seat.textContent).not.toContain('Hold');
+  ctx.device = 'touch'; sign.device(); expect(horn.querySelector('.foc-trick-pic')).toBeTruthy();
+  const face = horn.querySelector('.face')!;
+  for (const charge of [1, .04, .99, 1]) {
+    sign.frame({ pose: { shed: [charge, 0, 0, 1 - charge] } } as HudFrame);
+    expect(face.classList.contains('ready')).toBe(charge === 1);
+  }
+  sign.remove(); ui.dispose();
+});
