@@ -2,7 +2,9 @@ import { expect, test } from 'bun:test';
 import { suits } from '../../src/shared/fit.ts';
 import { STAGES } from '../../src/stage/stages.ts';
 import { DEFAULTS } from '../../src/game/records.ts';
-import { fitWords, thumbsFor } from '../../src/ui/setup.ts';
+import { open, close } from './page.ts';
+import type { Ctx } from '../../src/ui/core.ts';
+import { SetupScreen, fitWords, thumbsFor } from '../../src/ui/setup.ts';
 
 test('three thumbs to collect on every road; the team starts with one', () => {
   for (const spec of STAGES) {
@@ -18,4 +20,16 @@ test('a set-up in a word or two', () => {
   expect(fitWords({ tyres: 'team', springs: 0, gears: 0 })).toBe('Team');
   expect(fitWords({ tyres: 'snow', springs: -1, gears: 1 })).toBe('Snow \u00b7 Soft \u00b7 Fast');
   expect(fitWords({ tyres: 'team', springs: 1, gears: 0 })).toBe('Hard');
+});
+
+test('a set of wide tyres for the quad, then the usual ones when the driver changes back', () => {
+  open();
+  try {
+    const settings = structuredClone(DEFAULTS), page = new SetupScreen({ device: 'keyboard', signs: 'letters', host: { sound() {} }, bound: () => null, settings: () => settings, change: (edit: (x: typeof settings) => void) => edit(settings), mind: () => STAGES[0], consider() {}, insist() {} } as unknown as Ctx);
+    const blocks = () => page.el.querySelectorAll('.foc-tile')[3]!.querySelectorAll('.pic circle').length;
+    settings.car = 'vesper'; page.enter(); const before = blocks(); page.leave();
+    settings.car = 'six'; page.enter(); expect(page.el.querySelector('.title')!.textContent).toBe('Set up the bike'); expect(blocks()).toBeGreaterThan(before);
+    for (const what of ['blocks', 'grooves', 'studs']) { page.nav('right'); expect(page.says()[2]).toContain(what); }
+    page.leave(); settings.car = 'vesper'; page.enter(); expect(blocks()).toBe(before); expect(page.el.querySelector('.where b')!.textContent).toBe('Set up the car');
+  } finally { close(); }
 });

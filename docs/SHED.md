@@ -140,6 +140,8 @@ All five count as motorbikes. Each front tyre has its own spring. The rider move
 
 [The figures](../src/sim/shed/quads.ts) put the weight of an 81 kg rider as far as 23.6 cm to either side. Help for slides gets the rider across early and braces a foot on the outside peg. Without it a tight turn on tar can put the rider on the road. The first two places in `car.shed` hold the button and the fall, as on a solo bike. The last two tell [the picture](../src/gfx/shed/quads.ts) how far the rider has moved across and forward.
 
+[The tyres](../src/gfx/quadtyres.ts) have two rows of blocks for gravel and take two steel studs in each block for snow. The flat road tread has three grooves for rain. Both back axles of Hit for Six take a wider tyre.
+
 Hit for Six puts 64 per cent of its drive through the two back axles. The two wheels behind on each side share a shaft and rock about a sprung pivot. [The suspension](../src/sim/vehicle.ts) takes the ground under both ends, 75 cm apart. The pivot rides halfway between until a stop takes the weight. The tape keeps just the pivot and the turn of the shaft. The picture reads the ground again for the two ends. The [saddles, pegs and clocks](../src/shared/quads.ts) are shared with [the drawings](../art/range/quad.ts).
 
 ### How the solo bikes ride
