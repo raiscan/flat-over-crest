@@ -103,7 +103,7 @@ The [kit](../src/gfx/monsters/kit.ts) closes the solids, shades the corners and 
 
 ### Paint, signs and numbers
 
-Use `primary`, `secondary`, `accent` for the player's colours. Use six-digit hex strings for fixed colours. For real materials use `metal_dark`, `metal_bright`, `trim`, `glass`, `mirror`, `wood`, `rubber`, `fabric`, `matt`, `fur`, `scales`, `privet`. Check a light and a dark paint job. The player's stripe can be exactly the same colour as the door.
+Use `primary`, `secondary`, `accent` for the player's colours. Use six-digit hex strings for fixed colours. For real materials use `metal_dark`, `metal_bright`, `bronze`, `verdigris`, `trim`, `glass`, `mirror`, `wood`, `rubber`, `fabric`, `matt`, `fur`, `scales`, `privet`. Check a light and a dark paint job. The player's stripe can be exactly the same colour as the door.
 
 Each sign has its own 100 by 100 drawing, origin at the upper left as you look at it. Faces are `front`, `back`, `left`, `right`, `top`. A matched pair costs one piece of the 1024 square sheet. Use only the three paint colours and six-digit hex on the sheet. The pen draws in order.
 
@@ -162,6 +162,7 @@ k.reveal('lid', () => k.box('accent', [0, k.floor + .23, k.tail - .8], [.32, .16
 ```
 
 - `rear` pulls by this many radians with full left on the rear wheels, the opposite on full right. Positive Y rotation turns the nose left. `horn` pulls by this many radians at the middle of the trick. `hop` moves the pin by [x,y,z] at the same instant. `delay` and `duration` override when the pull starts and how long it takes, in seconds. Default lengths are .61, 1.02 and 1.74 for Stilts, Pogo and Sixpence.
+- `m.pitch` is in radians, positive nose up. `m.landings` counts land events at 3 m/s or more, including on film. `m.pass` is −1 while a faster car is alongside on the left, +1 on the right, 0 at other times. It needs a race with other cars in the picture.
 - `move: m => …` returns extra radians for the spring. Read `m.horn` for progress from 0 to 1, 0 at rest. `m.rear` is +1 left through −1 right. `m.spin` is the wheel angle, `m.speed` is in m/s, `m.time` and `m.air` in seconds. `m.throttle` and `m.brake` run from 0 to 1. Try `move: m => .24 * m.rear + .07 * Math.sin(8 * m.time)`. Keep this function short and free of side effects. `spin: -.5` adds half the road wheel rotation after the spring, useful for a pulley. It has no end stops.
 - `low` changes just the lower stop. Use zero for a lid. `stop` is a short sound on reaching a stop with some speed. `off` plays on release. `parent: 'lid'` attaches a second hinge to the first. Declare the child after the parent, outside its callback, in the same coordinates as the rest of the drawing.
 - `lose: 8, hit: 3` breaks the fastener on the third knock of at least 8 m/s. Leave `hit` out for the first. For several parts to come off in order give each its own hinge and use the same speed with increasing `hit`. `k.reveal(key, draw)` draws what's under a lost part, only after it's gone. Use the original hinge key. A second knock on the same post counts only after .16 s.

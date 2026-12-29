@@ -143,3 +143,20 @@ test('a hinge follows a turned panel, and folded beams and curved pipes meet at 
     k.curve('primary', [[-.16, 3.25, -.24], [-.16, 3.8, -.24], [.16, 3.8, -.24], [.16, 3.25, -.24]], .041);
   })).triangles).toBeGreaterThan(1000);
 });
+
+test('a level head, the car going by and a blind that slips one place on a hard landing, even on film', () => {
+  const k = new BodyKit('sixpence', 0);
+  let pitch = 0, pass = 0, landings = 0;
+  k.spring('blind', [0, 2, 0], { move(m) { ({ pitch, pass, landings } = m); return 0; } }, () => {});
+  const s = springs(k.hinges), car = vehicleState(), host = vehicleState();
+  car.quat = [Math.sin(.3), 0, 0, Math.cos(.3)]; host.pos[0] = -3.1; host.vel[2] = -4;
+  const m: Moment = { car, time: 0, dt: 1 / 60, events: [], push: [0, 0, 0], parked: false, inside: false, race: {} as Moment['race'], host };
+  s.update(m); expect(pitch).toBeCloseTo(.6, 5); expect(pass).toBe(-1);
+  host.pos[0] = 3.1; s.update(m); expect(pass).toBe(1);
+  host.vel[2] = 0; m.events = [{ type: 'land', speed: 2.8 }, { type: 'land', speed: 3 }]; s.update(m);
+  expect(pass).toBe(0); expect(landings).toBe(1);
+  m.reel = { time: 6, duration: 7, sample() {}, events: [1, 3, 5].map(time => ({ time, event: { type: 'land' as const, speed: 4 } })) };
+  s.update(m); expect(landings).toBe(3);
+  m.reel.time = 4; s.update(m); expect(landings).toBe(2);
+  s.reset(); m.events = []; m.reel = null; s.update(m); expect(landings).toBe(0);
+});

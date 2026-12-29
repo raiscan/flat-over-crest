@@ -17,6 +17,8 @@ export interface Body extends BodySound {
 export type Face = 'left' | 'right' | 'front' | 'back' | 'top';
 export interface Motion {
   /** Seconds. Rear is +1 for full lock left, −1 right. Horn is 0 at rest and 0 to 1 through a trick. Spin is wheel angle in radians. */
+  /** Radians nose up. Hard landings this run. Overtaken on the left (−1), right (+1) or nobody (0). */
+  pitch: number; landings: number; pass: number;
   time: number; rear: number; horn: number; spin: number; throttle: number; speed: number; air: number; brake: number;
 }
 export type Spring = {

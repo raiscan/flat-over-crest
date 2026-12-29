@@ -1,4 +1,4 @@
-import type { Quat, VehicleState } from '../../contracts.ts';
+import type { Quat, SimEvent, VehicleState } from '../../contracts.ts';
 import { knock } from '../../shared/monster-sound.ts';
 import { TRAVEL } from '../../shared/monsters.ts';
 import { vehicleState } from '../../shared/pose.ts';
@@ -40,6 +40,23 @@ function flight(h: Hinge) {
   return { release, draw };
 }
 
+/** The faster car has drawn level, close enough to see somebody peep out from behind a curtain. */
+function alongside(a: VehicleState, b?: VehicleState | null) {
+  if (!b || a === b) return 0;
+  const dx = b.pos[0] - a.pos[0], dz = b.pos[2] - a.pos[2];
+  if (dx * dx + dz * dz > 64 || Math.abs(a.pos[1] - b.pos[1]) > 2.5) return 0;
+  const [x, y, z, w] = a.quat, sn = 2 * (x * z + w * y), cs = 1 - 2 * (x * x + y * y);
+  const side = dx * cs - dz * sn;
+  return Math.abs(side) > 1 && Math.abs(dx * sn + dz * cs) < 2.2 &&
+    (a.vel[0] - b.vel[0]) * sn + (a.vel[2] - b.vel[2]) * cs > 1 ? Math.sign(side) : 0;
+}
+function passing({ car, race, host }: Moment) {
+  if (!race) return 0;
+  let side = alongside(car, host) || alongside(car, race.rival?.car);
+  if (!side && race.others) for (const other of race.others) if ((side = alongside(car, other.car))) break;
+  return side;
+}
+
 /** Damped hinges take the forces felt in the cabin, with stops at either end. A group may ride on a previous pin.
  * Only a fresh knock counts towards the next broken clip. The tape has the original times, including on rewind. */
 export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
@@ -58,10 +75,10 @@ export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
       toss: spec.toss ? flight(hinges[index]) : undefined, gone: Infinity, count: 0, lastHit: -1, hit: -1, broken: false,
       omega: (spec.hz ?? 2.6) * tau, phase: index * 2.4, angle: 0, rate: 0 };
   });
-  const motion: Motion = { time: 0, rear: 0, horn: 0, spin: 0, speed: 0, throttle: 0, air: 0, brake: 0 };
+  const motion: Motion = { pitch: 0, landings: 0, pass: 0, time: 0, rear: 0, horn: 0, spin: 0, speed: 0, throttle: 0, air: 0, brake: 0 };
   let when = -1, cursor = 0, sample: VehicleState | undefined;
   function reset() {
-    cursor = 0; when = -1;
+    cursor = motion.landings = 0; when = -1;
     for (const p of pins) {
       p.angle = p.rate = p.count = 0; p.gone = Infinity; p.broken = false; p.lastHit = p.hit = -1;
       moving.set(p.name, p.spec.show ? null : p.out);
@@ -82,6 +99,10 @@ export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
       }
     }
   }
+  function event(m: Moment, e: SimEvent, t: number) {
+    if (e.type === 'impact') impact(m, t, e.speed);
+    else if (e.type === 'land' && e.speed >= 3) motion.landings++;
+  }
   function update(m: Moment) {
     const time = motion.time = m.reel?.time ?? m.time, tape = m.reel?.events, { car } = m;
     if (time < when || m.parked || (tape && time > when + .24)) reset();
@@ -89,11 +110,14 @@ export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
     if (tape) {
       while (cursor < tape.length && tape[cursor].time <= time) {
         const e = tape[cursor++];
-        if (e.event.type === 'impact') impact(m, e.time, e.event.speed);
+        event(m, e.event, e.time);
       }
-    } else if (!m.parked) for (const e of m.events) if (e.type === 'impact') impact(m, time, e.speed);
+    } else if (!m.parked) for (const e of m.events) event(m, e, time);
     const dt = Math.min(.1, Math.max(0, m.dt)), n = Math.max(1, Math.ceil(dt * 120)), h = dt / n;
     const speed = Math.min(1.35, Math.max(-.54, car.speed / 25)), [x, y, z] = m.push;
+    const q = car.quat;
+    motion.pitch = Math.asin(Math.max(-1, Math.min(1, 2 * (q[0] * q[3] - q[1] * q[2]))));
+    motion.pass = passing(m);
     motion.rear = Math.max(-1, Math.min(1, car.wheels[2].steer / TRAVEL[id].rear)); motion.spin = car.wheels[2].spin;
     motion.speed = car.speed; motion.throttle = car.throttle; motion.brake = car.brake; motion.air = car.airTime;
     for (const p of pins) {
