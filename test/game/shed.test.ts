@@ -135,6 +135,21 @@ test('a machine this version has never heard of stays in the book, and nonsense 
   for (const cars of [[7], [null], ['<b>']]) { map.set('foc.v1.shed', JSON.stringify({ v: 1, cars, knocks: 0, splashes: 0, times: {} })); expect(new Shed(store).has('potato')).toBe(false); }
 });
 
+test('ten seconds rolling in one go opens the push bike without losing a newer key', () => {
+  const { map, store } = shelf(), key = 'foc.v1.shed';
+  const before = JSON.stringify({ v: 1, cars: ['future', 'royal'], tried: ['future'], last: 'tomorrow', knocks: 3, splashes: 1, times: { 'future:glen-1': 82 } });
+  map.set(key, before);
+  const s = new Shed(store);
+  expect(s.last).toBe('vesper'); expect(s.has('royal')).toBe(true);
+  expect(s.coast(9, true)).toBeNull(); s.coast(.1, false);
+  expect(s.coast(9, true)).toBeNull(); s.moved();
+  expect(s.coast(9, true)).toBeNull(); s.begin();
+  for (let n = 0; n < 599; n++) expect(s.coast(1 / 60, true)).toBeNull();
+  expect(map.get(key)).toBe(before); expect(s.coast(1 / 60, true)).toBe('secondwind');
+  expect(s.coast(10, true)).toBeNull();
+  expect(JSON.parse(map.get(key)!)).toEqual({ ...JSON.parse(before), cars: ['future', 'royal', 'secondwind'] });
+});
+
 test('each truck has a deed. A bale can give two keys at once and a bouncy landing still counts once', () => {
   const { store } = shelf(), s = new Shed(store), car = vehicleState();
   s.deed('knocks', 29);

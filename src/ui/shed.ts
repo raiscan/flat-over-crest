@@ -108,18 +108,19 @@ export const SHED_CSS = css`
 .foc.compact .foc-shed-door .foc-trick-pic { width: 28u; height: 28u; }
 .foc.compact .foc-garage .show.fun .name { font-size: 64u; }
 .foc.compact .foc-garage .show.fun .get { font-size: 24u; margin-top: 12u; }
-.foc.compact .foc-shed .shelf { top: 64u; bottom: 70u; gap: 9u; width: 462u; }
+.foc.compact .foc-shed .foc-prompts { gap: 18u; }
+.foc.compact .foc-shed .shelf { grid-auto-rows: 42u; top: 64u; bottom: 70u; gap: 9u; width: 462u; }
 .foc.compact .foc-shed .tile b { bottom: 7u; font-size: 21u; letter-spacing: .03em; }
 .foc.compact .foc-shed .tile.all { gap: 2u; } .foc.compact .foc-shed .tile.all b { font-size: 18u; }
 .foc.compact .foc-shed .tile.all .foc-trick-pic { width: 26u; height: 26u; }
-.foc.compact .foc-shed .tile .foc-ico { width: 19u; height: 19u; top: 7u; right: 7u; }
+.foc.compact .foc-shed .tile .foc-ico { width: 16u; height: 16u; top: 4u; right: 7u; }
 .foc.compact .foc-shed .picture { bottom: 28u; }
 .foc.compact .foc-shed .tile .foc-trick-pic, .foc.compact .foc-shed .clue .foc-trick-pic { width: 50u; height: 50u; }
 .foc.compact .foc-shed .under { gap: 8u; }
 .foc.compact .foc-machine { top: 58u; }
 .foc.compact .foc-machine .foc-label { font-size: 21u; }
 .foc.compact .foc-machine .model { font-size: 70u; }
-.foc.compact .foc-shed .clue { font-size: 22u; padding: 8u 14u; max-width: 468u; gap: 10u; }
+.foc.compact .foc-shed .clue { font-size: 22u; padding: 8u 14u; max-width: 424u; gap: 10u; }
 .foc.compact .foc-take { padding: 10u 14u; gap: 9u; font-size: 29u; }
 .foc.compact .foc-take .foc-trick-pic, .foc.compact .foc-take .foc-ico { width: 30u; height: 30u; }
 .foc.compact .foc-uncover .foc-machine { top: 21%; max-width: 460u; }
@@ -246,6 +247,8 @@ export function trickPic(id: ShedCar | 'jet' | 'door' | 'wink', who?: Settings['
       pic.append(pen('M9 34q3-21 24-21 19 0 22 19l-4 3Z', '#b9a16a', '#b9a16a', 2), pen('M12 33q14-7 34 0 9 1 14 8-23-6-48-8Z', '#8a744a', '#8a744a', 2), pen('M32 13v19M20 17l4 15M45 17l-3 15', 'none', dark, 2), dot(32, 12, 3), pen('M14 52q9 7 18 0 9 7 18 0', 'none', white, 5)); break;
     case 'centopiedi':
       pic.append(...[0, 1, 2, 3].map(i => dot(12 + i * 13, 38 - [0, 9, 9, 0][i]!, 8.5, i % 2 ? '#5fae4e' : '#b9d77a')), pen('M9 48v8m13-17v8m13-8v8m13 1v8', 'none', white, 3), pen('M52 30q1-12 8-15M48 30q-2-13 4-18', 'none', white, 2.5), dot(54, 36, 2, dark)); break;
+    case 'secondwind':
+      pic.append(dot(27, 34, 20, '#ff7599', dark), pen('M44 41l14 6 2-12-14-1', '#ff7599', dark, 3), pen('M15 32q3-10 12-10m18 0 7-8m-1 14 9-1m-26-15 2-8', 'none', white, 4)); break;
     case 'soupkitchen':
       pic.append(pen('M10 30h36v14q0 11-11 11H21q-11 0-11-11Z', red, red, 2), pen('M7 29h42', 'none', white, 4), pen('M46 34h13', 'none', white, 5), pen('M20 22q-5-5 0-10m9 10q-5-5 0-10m9 10q-5-5 0-10', 'none', white, 3)); break;
     case 'sidekick':
@@ -297,7 +300,7 @@ export class TrickSign {
   remove(): void { this.el.remove(); toggle(this.horn, 'trick', false); }
 }
 
-export const PASSWORD: Record<ShedCar, string> = { runnerbean: 'mop', royal: 'tilt', potato: 'boing', fishtank: 'blub', puddle: 'zoom', margherita: 'yum', longweekend: 'doze', fullenglish: 'beans', boilwash: 'socks', kettle: 'choo', sidekick: 'boot', piggyback: 'oink', dafter: 'hiss', marketday: 'leek', greatgrandad: 'ahem', centopiedi: 'wave', soupkitchen: 'soup',
+export const PASSWORD: Record<ShedCar, string> = { runnerbean: 'mop', royal: 'tilt', potato: 'boing', fishtank: 'blub', puddle: 'zoom', margherita: 'yum', longweekend: 'doze', fullenglish: 'beans', boilwash: 'socks', kettle: 'choo', sidekick: 'boot', piggyback: 'oink', dafter: 'hiss', marketday: 'leek', greatgrandad: 'ahem', centopiedi: 'wave', soupkitchen: 'soup', secondwind: 'parp',
   stilts: 'loft', pogo: 'whee', sixpence: 'snip' };
 export function deed(id: ShedCar, shed: NonNullable<UIHost['shed']>): string {
   switch (id) {
@@ -317,6 +320,7 @@ export function deed(id: ShedCar, shed: NonNullable<UIHost['shed']>): string {
     case 'marketday': return 'Drive across the grass for ten seconds.';
     case 'greatgrandad': return 'Finish a road without going over 50 km/h (31 mph). He never does.';
     case 'centopiedi': return 'Drive fifty metres backwards.';
+    case 'secondwind': return 'Roll for ten seconds without touching go.';
     case 'soupkitchen': return 'Finish a road at night. Supper is on the stove.';
     case 'stilts': return 'Knock over a bale of hay.';
     case 'pogo': return 'Land three jumps in one run.';

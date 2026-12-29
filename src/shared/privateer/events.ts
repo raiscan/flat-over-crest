@@ -2,7 +2,7 @@
  * What is on: licence tests, rallies, a sprint every week, and the ice-cream round for hard times. The roads are those of the child's career
  * (src/shared/career.ts); fees, prizes, rivals and scrutineers are its elder brother's.
  */
-import { CAR_SPEC, type StageSpec } from '../../contracts.ts';
+import { CAR_SPEC, DUST, type StageSpec } from '../../contracts.ts';
 import type { PrivateCar } from './cars.ts';
 import { LEVELS, RIVALS, more, type Goal, type Level, type LevelId, type Test } from '../career.ts';
 import { factsOf } from '../places.ts';
@@ -81,11 +81,13 @@ export { RIVALS };
 /** they do not slow down for anybody */
 const BEHIND = [0.5, 0.8, 1.1, 1.4, 1.75, 2.1, 2.6];
 const MISHAPS = ['found a ditch', 'is looking for a wheel', 'took a farm gate along', 'stopped for a sheep', 'chose the scenic road', 'is waiting for a tractor', 'landed on the roof, and is fine', 'has a hedge in the radiator'] as const;
+/** and on the way through the desert */
+const DESERT = ['is digging', 'followed a camel', 'has sand in the tea', 'took the wrong ship', 'is waiting for the wind to stop', 'asked for the way, and got a carpet', 'is looking for a wheel', 'went round the same dune twice'] as const;
 /** What one of them does on one road; `seed` belongs to the entry, so the next rally is another day. Everybody has a better or a worse one, and sometimes a very bad one */
 export function rival(cls: Class, who: number, seed: number, spec: StageSpec): { time: number; mishap?: string } {
-  const local = !who && !spec.id.startsWith('random-') && region(spec.place);
+  const local = !who && !spec.id.startsWith('random-') && region(spec.place), desert = DUST.indexOf(spec.place), words = desert < 0 ? MISHAPS : DESERT;
   const luck = hash01(spec.seed * 31 + who, spec.length, seed) - 0.5, bad = hash01(spec.seed * 17 + who, spec.length + 1, seed), time = paceFor(cls, spec) * (1 + cls.ease * ((local ? 0.32 : BEHIND[who]!) + 0.9 * luck)) + 1;
-  return bad < 0.055 ? { time: time + 14 + 640 * bad, mishap: MISHAPS[Math.floor(hash01(who, spec.length + 2, seed) * MISHAPS.length)]! } : { time };
+  return bad < 0.055 ? { time: time + 14 + 640 * bad, mishap: words[Math.floor(hash01(who, spec.length + 2, seed) * words.length)]! } : { time };
 }
 export interface Row { name: string; /** number among the rivals; -1: you */ who: number; time: number; /** on the last of these roads */ mishap?: string }
 /** the table after so many roads; `times` are yours with everything added that the officials have found */

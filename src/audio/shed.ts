@@ -16,6 +16,10 @@ const eight: EngineVoice = {
 
 /** A single fires once in two turns, except on the scooter. The twin fires left then right a full turn apart. */
 export const SHED_VOICES: Record<ShedCar | GarageBike, EngineVoice> = {
+  secondwind: {
+    cylinders: 1, runners: [1], transmission: [1], pulseMs: 1, pressureScale: 1, riseMs: .1, decayMs: 1, reboundMs: 1, pipeMs: 1,
+    shellMs: 1, pipeReflect: 0, collectorDamping: 0, intake: 0, jitter: 0, roughness: 0, loadMs: 8, spoolMs: 60, turbos: 0, mesh: 0, bass: 0, level: 0,
+  },
   piggyback: {
     cylinders: 1, runners: [1], transmission: [1], pulseMs: 1, pressureScale: 1, riseMs: .1, decayMs: 1, reboundMs: 1, pipeMs: 1,
     shellMs: 1, pipeReflect: 0, collectorDamping: 0, intake: 0, jitter: 0, roughness: 0, loadMs: 8, spoolMs: 60, turbos: 0, mesh: 0, bass: 0,
@@ -229,6 +233,7 @@ export const SHED_HORNS: Record<ShedCar | GarageBike, HornSpec> = {
   // The programme is over.
   boilwash: { tune: [[0, 1976, .1], [.17, 1976, .1], [.34, 1976, .1]], chord: [], flare: 4200, ring: 3, soft: 1.9, attack: .003, scoop: 1, least: .03, level: .085 },
   // It is a kettle: first a breath, then a whistle that climbs, and it does not want to stop.
+  secondwind: { tune: [], chord: [1760], flare: 3400, ring: 6, soft: .7, attack: .004, scoop: 1, least: .06, level: .145 },
   kettle: { tune: [], chord: [], kettle: [1180, 1224], flare: 1700, ring: 1.2, soft: 2.6, attack: .05, scoop: 1, least: .3, level: .14 },
   // It has one because it must.
   toaster: { tune: [], chord: [554], flare: 3100, ring: 3.2, soft: 1.3, attack: .003, scoop: .98, least: .1, level: .155 },
@@ -277,6 +282,7 @@ export const SHED_SOUNDS: Record<ShedCar | GarageBike, CarSound> = {
   longweekend: { cabinHz: 8200, cabinTail: .7, tail: 1, body: 1.06, outsideHz: 9800, free: true, ground: 1.2, lever: 1.3 },
   fullenglish: { cabinHz: 7400, cabinTail: .7, tail: .95, body: .96, outsideHz: 9000, free: true, ground: 1.1, lever: 1 },
   boilwash: { cabinHz: 8300, cabinTail: .7, tail: .96, body: 1.05, outsideHz: 11000, free: true, ground: 1.05, lever: 1.2 },
+  secondwind: { cabinHz: 9200, cabinTail: 0, tail: 0, body: 0, outsideHz: 11200, free: true, ground: 1.3, lever: 0 },
   kettle: { cabinHz: 8600, cabinTail: .7, tail: .9, body: 1, outsideHz: 10400, free: true, ground: 1.5, lever: 0 },
   toaster: { cabinHz: 8600, cabinTail: .7, tail: .96, body: 1.06, outsideHz: 11400, free: true, ground: 1.05, lever: 1.3 },
   settee: { cabinHz: 6200, cabinTail: .75, tail: .9, body: .92, outsideHz: 8200, free: true, ground: 1.05, lever: .9 },

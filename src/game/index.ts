@@ -7,6 +7,7 @@ import { CarModel } from '../gfx/carmodel.ts';
 import { createWorld } from '../gfx/index.ts';
 import { AIRS } from '../gfx/places.ts';
 import { Popup } from '../gfx/popup.ts';
+import { flaps } from '../shared/secondwind.ts';
 import { monster, monsterFrame } from '../shared/monsters.ts';
 import { bodyFor } from '../gfx/monsters/rack.ts';
 import { CO_DRIVER } from '../shared/codrivers.ts';
@@ -80,6 +81,7 @@ const HOME = new Set<UIScreen>(['who', 'menu', 'race', 'tracks', 'career', 'priv
 /** and those on which one walks round it */
 const ROUND = new Set<UIScreen>(['garage', 'shed', 'stickers', 'prize']);
 type Phase = 'menu' | 'intro' | 'countdown' | 'running' | 'finished' | 'replay';
+const freewheel: Controls = { ...neutral, handbrake: .3 };
 const rolling: Controls = { ...neutral, brake: 0.3 };
 const MOVED = 'The book changed in another window. This drive did not count.';
 const GO = ['go'], COUNT = ['three', 'two', 'one'];
@@ -352,10 +354,10 @@ class Rally {
     window.addEventListener('pointerdown', this.unlock, true);
     window.addEventListener('resize', this.resize);
     window.addEventListener('focus', () => { this.focus = true; this.previousStamp = 0; });
-    // the game is open in two windows, and the other one has written something. A drive reads the book again when the car comes back.
+    // the game is open in two windows, and the other one has written something. A drive reads the book again when the car comes back, also one that is still loading.
     window.addEventListener('storage', e => {
       if (this.shed.look(e) && (this.screen === 'shed' || this.screen === 'garage')) { this.sheet(); this.ui.shedChanged?.(); }
-      if ((!this.hired || this.phase === 'menu') && this.privateer.look() && this.screen === 'privateer') this.ui.go('privateer');
+      if ((!this.hired || this.phase === 'menu' && this.screen !== 'loading') && this.privateer.look() && this.screen === 'privateer') this.ui.go('privateer');
     });
     // inside somebody else's page the keys belong to that page: whoever moves the mouse over the game wants them here
     window.addEventListener('pointermove', () => { if (!document.hasFocus()) window.focus(); });
@@ -577,7 +579,7 @@ class Rally {
       bay: (look, run) => { this.showroom.bay = look; this.rollers = run && { drive: run.drive, pressure: new Pressure(), time: 0 }; },
       opening: () => this.playOpening(),
       leave: () => { this.undress(); tractor(this.purse, this.privateer.village); }, // on the way out he looks whether it is due
-      drive: () => { if (p.noPicture) { this.ui.toast('Reload before driving'); return; } const road = p.drive(); if (!road) return; this.dress(p.event!.motor); const { grid } = p; void this.start(road, { ghost: false, privateer: true, ...(p.event!.kind === 'cross' && { cross: { heat: grid === null, grid: grid ?? 5 } }) }); },
+      drive: () => { if (p.noPicture) { this.ui.toast('Reload before driving'); return; } const road = p.drive(); if (!road) { this.ui.go('privateer'); return; } this.dress(p.event!.motor); const { grid } = p; void this.start(road, { ghost: false, privateer: true, ...(p.event!.kind === 'cross' && { cross: { heat: grid === null, grid: grid ?? 5 } }) }); },
     };
   }
   private regulars(): Foe[] {
@@ -990,11 +992,12 @@ class Rally {
     if (state === 'running' || state === 'countdown' || state === 'intro') {
       controls = this.gameControls === 'bot' ? this.bot!.control(car, STEP) : this.gameControls ?? (live && this.screen !== 'drive' ? car.speed > 0.8 ? rolling : neutral : this.input.step(car.speed, STEP, CAR_SPEC[this.activeCar].shed));
     }
-    if (state === 'finished') controls = car.speed > 0.8 ? homeward(this.bot!.control(car, STEP)) : neutral;
+    if (state === 'finished') controls = car.speed > 0.8 ? homeward(this.bot!.control(car, STEP), this.activeCar === 'secondwind') : neutral;
+    if (controls === rolling && this.activeCar === 'secondwind') controls = freewheel;
     if (this.field) { const { drivers } = this.field; for (let i = 0; i < drivers.length; i++) vehicle.meet(drivers[i]!.ghost ? null : drivers[i]!.car, drivers[i]!.who.car, NEWS, i, drivers[i]!.mass); this.field.step(STEP, car, this.activeCar, vehicle.mass); }
     if (this.passer && (state === 'running' || state === 'finished')) { this.passer.step(STEP, car, this.clock); vehicle.meet(this.passer.here ? this.passer.car : null, undefined, 0, 0, VAN.mass, VAN_SHAPE); }
     if (this.foe) { vehicle.meet(this.foe.car, this.foe.who.car, NEWS, 0, this.foe.mass); this.foe.step(STEP, car, this.activeCar, undefined, vehicle.mass); }
-    if (this.field && car.joker && state === 'running' && this.aids.lane > 0) controls = this.field.care(STEP, car, controls);
+    if (this.field && car.joker && state === 'running' && this.aids.lane > 0) controls = this.field.care(STEP, car, controls, this.activeCar === 'secondwind');
     if (this.laps) vehicle.turnOff(state === 'running' && this.aids.lane > 0 && this.laps.due(car));
     this.hud.rear = controls.rear !== undefined;
     vehicle.step(STEP, controls, this.events);
@@ -1018,7 +1021,10 @@ class Rally {
       const speed = Math.hypot(car.vel[0], car.vel[2]);
       this.topSpeed = Math.max(speed, this.topSpeed);
       if (this.deeds && !car.upsideDown && !car.airTime && !this.shed.has('boilwash')) this.found(this.shed.turned(car.angVel[1] * STEP, STEP));
-      if (this.deeds) this.found(this.shed.drove(car, speed, STEP));
+      if (this.deeds) {
+        this.found(this.shed.drove(car, speed, STEP));
+        this.found(this.shed.coast(STEP, car.speed > 1 && !car.airTime && !car.upsideDown && controls.throttle < .05));
+      }
       if (car.airTime > 0) this.airDistance += speed * STEP;
       else if (beforeAir > 0) {
         if (this.lesson?.goal === 'jump' && this.airDistance > 4) this.ui.toast(`${Math.floor(this.airDistance)} metres!`);
@@ -1083,7 +1089,7 @@ class Rally {
     this.timeOff = on ? 0 : this.timeOff + STEP; if (this.timeOff > 2.5) this.remark('offroad');
     const parking = this.lesson?.goal === 'stop' && car.s > road.length - 60; // there one may well have to go back a little
     this.timeWrong = car.s < beforeS - 0.013 && !parking ? this.timeWrong + STEP : Math.max(0, this.timeWrong - STEP * 2); if (this.timeWrong >= 2) this.remark('wrongway');
-    const closed = offLimits(this.current!.stage, car), help = this.rescue.step(car, controls, road.wide ? lane : road, ground, STEP, closed); // the two ways of a fork have bands of their own
+    const closed = offLimits(this.current!.stage, car), help = this.rescue.step(car, controls, road.wide ? lane : road, ground, STEP, closed, this.activeCar === 'secondwind'); // the two ways of a fork have bands of their own
     if (help === 'water') this.resetCar(tooHot(this.current!.stage.props, car.pos[0], car.pos[2]) ? 'Phew, hot! Back on the road' : 'Fished out of the water');
     else if (help === 'edge') this.resetCar('Caught you! Back on the road');
     else if (help === 'road') this.resetCar(closed && !car.upsideDown ? 'The joker is closed' : undefined);
@@ -1184,6 +1190,7 @@ class Rally {
 
   private seek(time: number): void {
     this.playback.time = clamp(time, 0, this.playback.duration);
+    this.audioFrame.sought = true;
     this.replaySample = -1;
     this.rig?.cut();
     this.world?.resetCar();
@@ -1308,7 +1315,7 @@ class Rally {
     scene.lights.reverse = car.gear < 0;
     const m = this.motor; scene.bare = m ? this.bare : undefined; scene.battered = m ? this.bruises : undefined; scene.fumes = undefined; scene.lights.power = undefined;
     if (m) { const { strain } = this.owned ?? {}, dark = (strain?.ills.lamp ?? ill(m, 'lamp')) >= TROUBLE; scene.lights.power = (m.parts.lamps ? 1 : 0.55) * (dark ? 0.55 : 1); if (strain && this.phase !== 'replay') { this.fumes[0] = strain.smoke; this.fumes[1] = strain.steam; scene.fumes = this.fumes; } }
-    scene.horn = !paused && foreground && this.screen === 'drive' && (this.phase === 'countdown' || this.phase === 'running') && (this.input.horn || this.looms());
+    scene.horn = !paused && foreground && this.screen === 'drive' && (this.phase === 'countdown' || this.phase === 'running') && (this.input.horn || this.looms() || this.activeCar === 'secondwind' && !!car.shed?.[3]);
     this.updateAudio(time, paused);
     if (this.screen === 'drive') this.updateHud();
     this.world!.frame(scene);
@@ -1337,7 +1344,9 @@ class Rally {
     audio.forest = factsOf(audio.place)?.woods ?? (audio.place === 'glen' || audio.place === 'jarvi' ? 0.82 : audio.place === 'terra' ? 0.16 : 0.46);
     audio.heard = this.world?.heard ?? 0; audio.paused = paused; audio.rival = this.scene.rival; audio.others = this.heard.length ? this.heard : this.scene.others;
     audio.servo = this.blade(dt, this.activeCar, car, false); if (audio.easing) audio.easing = this.phase === 'finished' ? Math.max(0, audio.easing - dt / 0.9) : 0;
+    audio.replaySpeed = this.phase === 'replay' ? this.playback.speed : 1;
     this.audio.update(dt, audio);
+    audio.sought = false;
     if (!paused && this.greeting.length) { if (this.phase === 'intro' || this.phase === 'countdown') this.tell(this.greeting, true); this.greeting = []; }
     if (!paused) { for (let i = 0; i < this.events.length; i++) this.audio.event(this.events[i]); for (const t of this.world!.thuds) this.audio.thud(t); }
     // what is heard is seen: only for the picture, after the film and the other player have got theirs. The tractor has its own time for it
@@ -1352,7 +1361,8 @@ class Rally {
       rough += w.surface === Surface.Tarmac || w.surface === Surface.WetTarmac ? 0 : Math.abs(w.travel);
     }
     const light = Math.min(0.15, rough * 0.95) * saturate(Math.abs(car.speed) / 20) + Math.min(0.12, slip * 0.012);
-    const pull = 0.16 * (CAR_SPEC[this.activeCar].brawn ?? 0) * car.throttle * car.boost; // one has it in one's hands
+    const parp = this.activeCar === 'secondwind' && car.shed?.[3] ? (.14 + .42 * car.shed[0]) * (.78 + .22 * Math.sin(flaps(car.shed[3], car.shed[0]) * 6.283185)) : 0;
+    const pull = parp || 0.16 * (CAR_SPEC[this.activeCar].brawn ?? 0) * car.throttle * car.boost; // one has it in one's hands
     if (light > 0.022 || Math.max(this.rumbleHit, pull) > 0.02) this.input.rumble(Math.max(this.rumbleHit, pull), Math.max(light, this.rumbleLight), 85);
     this.rumbleAt = this.clock + 0.081;
     this.rumbleHit = this.rumbleLight = 0;

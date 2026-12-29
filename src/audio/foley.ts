@@ -6,7 +6,7 @@ const seconds = {
   pull: .55, bounce: .99, cups: .48, feathers: .77, recline: .4, fall: 1.16, mount: .49, thump: .29, wheelie: .36, bravo: .55, pizza: .71,
   fly: .43, grunt: .49, squeak: 1.36, flap: 1, tread: 1, scrape: 1, push: 1.67, sprint: 1.04, page: .43, chatter: .29, bucket: .33,
   track: 1, crawl: 1, chain: 1, door: 1, squeal: 1, turret: 1,
-  notch: .7,
+  notch: .7, pump: .31, creak: .29,
   sizzle: SPIT + .1,
   spin: SPIN + .5,
   whistle: WHISTLE + .2, match: .7,
@@ -82,6 +82,13 @@ export function strike(what: Noise, take: number): Float32Array {
   const { out, rand, k, ring, air, tin, bump, spring, drops } = parts(seconds[what] + (loop ? .4 : 0), take);
   const tau = 2 * Math.PI;
   switch (what) {
+    case 'pump':
+      air(.01, 570, 4880, .077, .48, .036); ring(.085, 844 * k, .032, .24, 401 * k, .055);
+      tin(.21, 1570 * k, .17);
+      break;
+    case 'creak':
+      for (let n = 0; n < 9; n++) ring(.014 * n, 320 * k + 9 * n, .021, .38, 193 * k, .009);
+      break;
     case 'burner':
       // A bed of short overlapping puffs. Most of the energy is below the engine's bark.
       for (let i = 0; i < 39; i++) {
