@@ -9,7 +9,7 @@ import pickup from './bodies/pickup.ts';
 export function assemble(id: Monster, lod: number, body: Body = pickup, signs?: Signs) {
   if (!body.frames.includes(id)) throw Error(body.name + ' does not fit ' + id);
   const k = new Kit(id, lod), shell = new BodyKit(id, lod, signs);
-  frame(k); body.draw(shell);
+  frame(k, body.engine === 'hum'); body.draw(shell);
   const panels = shell.finish(), nodes = [...k.finish(), ...panels], table = colours(nodes);
   grain(nodes);
   return { nodes, table, body, panels, hinges: shell.hinges, signs: shell.signs };

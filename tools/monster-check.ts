@@ -115,6 +115,7 @@ export function checkShell(id: Monster, lod: number, body: Body, sheet?: Signs) 
   }
   if (hinges.length > 72) fail('Leave room for the suspension and engine. Use at most 72 moving and hidden parts.');
   sound(body.horn);
+  for (const v of [3, 6, 10, 16, 26, 40]) { sound(body.bend?.(v)); sound(body.landing?.(v)); }
   if (body.paint && (body.paint.length !== 3 || body.paint.some(c => !/^#[0-9a-f]{6}$/i.test(c)))) fail('The three works colours need six hex digits each.');
   for (const h of hinges) {
     sound(h.spec.stop); sound(h.spec.off);

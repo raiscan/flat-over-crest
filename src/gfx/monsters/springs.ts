@@ -75,7 +75,7 @@ export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
       toss: spec.toss ? flight(hinges[index]) : undefined, gone: Infinity, count: 0, lastHit: -1, hit: -1, broken: false,
       omega: (spec.hz ?? 2.6) * tau, phase: index * 2.4, angle: 0, rate: 0 };
   });
-  const motion: Motion = { pitch: 0, landings: 0, pass: 0, toots: 0, time: 0, rear: 0, horn: 0, spin: 0, speed: 0, throttle: 0, air: 0, brake: 0 };
+  const motion: Motion = { frontLeft: 0, frontRight: 0, pitch: 0, landings: 0, pass: 0, toots: 0, time: 0, rear: 0, horn: 0, spin: 0, speed: 0, throttle: 0, air: 0, brake: 0 };
   let when = -1, cursor = 0, sample: VehicleState | undefined;
   function reset() {
     cursor = motion.landings = motion.toots = 0; when = -1;
@@ -119,6 +119,7 @@ export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
     const q = car.quat;
     motion.pitch = Math.asin(Math.max(-1, Math.min(1, 2 * (q[0] * q[3] - q[1] * q[2]))));
     motion.pass = passing(m);
+    motion.frontLeft = car.wheels[0].travel; motion.frontRight = car.wheels[1].travel;
     motion.rear = Math.max(-1, Math.min(1, car.wheels[2].steer / TRAVEL[id].rear)); motion.spin = car.wheels[2].spin;
     motion.speed = car.speed; motion.throttle = car.throttle; motion.brake = car.brake; motion.air = car.airTime;
     for (const p of pins) {

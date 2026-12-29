@@ -4,6 +4,28 @@ import { crank } from './rig.ts';
 
 const iron = 'metal_dark', bright = 'metal_bright', black = 'trim', steel = 'rim';
 
+/** Four lead boxes, three copper bridges and a pair of heavy cables. Each box contributes twelve volts. */
+export function battery(k: Kit) {
+  const [, y, z] = crank(k.id), near = !k.lod, n = k.pick(14, 9, 5);
+  const p = (x: number, h: number, l: number): V => [x, y + h, z + l];
+  k.tube(iron, p(0, -.08, -.332), p(0, -.08, .332), .198, .198, n);
+  k.box(steel, p(0, .148, 0), [.81, .072, .697], near ? .024 : 0);
+  if (near) for (let j = -4; j <= 4; j++) k.tube(steel, p(0, -.08, j * .06), p(0, -.08, j * .06 + .011), .211, .211, n);
+  k.both(s => {
+    const x = s * .192;
+    for (const l of [-.163, .163]) {
+      k.box('secondary', p(x, .28, l), [.356, .202, .301], near ? .015 : 0);
+      k.box(black, p(x, .396, l), [.372, .05, .313]);
+      if (!k.lod) for (const t of [-1, 1]) k.tube(t < 0 ? bright : 'harness', p(x + .083 * s * t, .409, l), p(x + .083 * s * t, .452, l), .022, .018, 6);
+    }
+    if (k.lod < 2) {
+      k.box(bright, p(.275 * s, .45, 0), [.031, .013, .356]);
+      k.path(s < 0 ? black : 'harness', [p(.109 * s, .45, -.163), p(.1 * s, .456, -.33), p(.152 * s, .01, -.394), p(.118 * s, -.07, -.298)], .017, 5);
+    }
+  });
+  if (k.lod < 2) k.box(bright, p(0, .45, .163), [.234, .013, .031]);
+}
+
 /** Rock the banks together. The exhaust tips stop where the backfire starts. */
 export function engine(k: Kit) {
   const at = crank(k.id), [, y, z] = at, near = !k.lod, far = k.lod === 2, old = k.id === 'stilts';

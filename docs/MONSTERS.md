@@ -49,7 +49,7 @@ All measurements are in metres. X goes to the driver's right, Y goes up, Z goes 
 | `pogo` | ±1.25 | −1.79, 1.79 | .80 × .47 | .36 / .39 | .63 / .192 |
 | `sixpence` | ±1.20 | −2.02, 1.15, 2.89 | .74 × .43 | .25 / .31 | .55 / .192 |
 
-L3 or L switches rear steering on. It starts off on every run. The rear wheels then turn against the front at one ninth of their angle. The right stick takes over by up to 11° either way. J and K do the same on a keyboard. The horn does the trick. Allow the full 11° on all three frames.
+L3 or L switches rear steering on. It starts off on every run. The rear wheels then turn against the front at one ninth of their angle. On Pogo only, above 60 km/h this tapers to one fifth at 90. The right stick takes over by up to 11° either way. J and K do the same on a keyboard. The horn does the trick. Allow the full 11° on all three frames.
 
 The two back wheels each side of Sixpence ride on a beam. Allow another .19 up at one end and down at the other. The middle pair steers less. `k.arch(z, low)` gives the height you need above the swept tread at that Z, down to `low`. Leave a couple of centimetres for the straight line between adjacent sections. See `skirts` in the tinwork.
 
@@ -164,6 +164,7 @@ k.reveal('lid', () => k.box('accent', [0, k.floor + .23, k.tail - .8], [.32, .16
 
 - `rear` pulls by this many radians with full left on the rear wheels, the opposite on full right. Positive Y rotation turns the nose left. `horn` pulls by this many radians at the middle of the trick. `hop` moves the pin by [x,y,z] at the same instant. `delay` and `duration` override when the pull starts and how long it takes, in seconds. Default lengths are .61, 1.02 and 1.74 for Stilts, Pogo and Sixpence.
 - `m.toots` counts the tricks that went off, starting at 1 during the first trick. For a sleeping gull give `{ sleep: true }` as the fourth argument to `gull`.
+- `m.frontLeft` and `m.frontRight` give the travel of each front hub from rest, in metres. Positive is up.
 - `m.pitch` is in radians, positive nose up. `m.landings` counts land events at 3 m/s or more, including on film. `m.pass` is −1 while a faster car is alongside on the left, +1 on the right, 0 at other times. It needs a race with other cars in the picture.
 - `move: m => …` returns extra radians for the spring. Read `m.horn` for progress from 0 to 1, 0 at rest. `m.rear` is +1 left through −1 right. `m.spin` is the wheel angle, `m.speed` is in m/s, `m.time` and `m.air` in seconds. `m.throttle` and `m.brake` run from 0 to 1. Try `move: m => .24 * m.rear + .07 * Math.sin(8 * m.time)`. Keep this function short and free of side effects. `spin: -.5` adds half the road wheel rotation after the spring, useful for a pulley. It has no end stops.
 - `low` changes just the lower stop. Use zero for a lid. `stop` is a short sound on reaching a stop with some speed. `off` plays on release. `parent: 'lid'` attaches a second hinge to the first. Declare the child after the parent, outside its callback, in the same coordinates as the rest of the drawing.
@@ -176,7 +177,8 @@ k.reveal('lid', () => k.box('accent', [0, k.floor + .23, k.tail - .8], [.32, .16
 
 - `line` is one short sentence for the garage. `say` is a line kept for later. Nobody speaks it.
 - `paint: ['#692145', '#ffed93', '#d99925']` sets this body's three colours before the player changes them. Omit it to use the frame's.
-- `engine: 'hum'` substitutes a quiet motor for the V8. Otherwise leave the field out.
+- `engine: 'hum'` substitutes a quiet motor and four batteries for the V8 and its pipes. Otherwise leave the field out.
+- `bend(speed)` and `landing(speed)` can pick a sound on a clean turn or a hard landing. Return a list of steps made in advance, or undefined. Speed is m/s along the road for a bend and down on to it for a landing. The picture can pass on four different sounds at once.
 - `horn`, `stop` and `off` take a list of steps. Each step is `[start, length, fromHz, toHz, amount, voice]`. Start and length are seconds, relative to the button or the knock. Start several at once for several pipes. Use 0 to 1 for amount, 12 to 9000 Hz, at most 48 steps in four seconds. Voices are `horn`, `sine`, `whine`, `noise`, `clack`, `ring` and `thump`. For a sound of your own see [the synthesiser](../src/audio/monster.ts). These two steps give a sleepy hoot with a rattle at the end.
 
 ```ts

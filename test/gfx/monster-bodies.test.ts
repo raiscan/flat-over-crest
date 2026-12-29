@@ -1,12 +1,13 @@
 import { expect, test } from 'bun:test';
 import { effect } from '../../src/audio/monster.ts';
-import { listen } from '../../src/shared/monster-sound.ts';
+import { listen, knock } from '../../src/shared/monster-sound.ts';
 import { gull } from '../../src/gfx/monsters/gull.ts';
 import { CAR_SPEC } from '../../src/contracts.ts';
 import { MONSTERS } from '../../src/shared/monsters.ts';
 import { CarModel } from '../../src/gfx/carmodel.ts';
 import { Device } from '../../src/gfx/gl.ts';
 import { line, plugIn, unplug } from './fakecard.ts';
+import { assemble } from '../../src/gfx/monsters/coach.ts';
 import { BodyKit, type Body } from '../../src/gfx/monsters/body.ts';
 import pickup from '../../src/gfx/monsters/bodies/pickup.ts';
 import { springs } from '../../src/gfx/monsters/springs.ts';
@@ -172,4 +173,16 @@ test('a print goes round the folds of a sheet without a join, even over a sleepi
   expect(checkShell('pogo', 0, folded).triangles).toBeGreaterThan(50);
   const k = new BodyKit('pogo', 1);
   expect(() => k.drape([[], []], [1, 1], 'primary', () => {})).toThrow('rectangular grid');
+});
+
+test('the quiet motor leaves the exhaust at home and four separate clinks can be heard together', () => {
+  const body = { ...pickup, engine: 'hum' as const };
+  const { nodes } = assemble('sixpence', 0, body);
+  expect(nodes.some(n => ['motor', 'mouth', 'belt'].includes(n.name))).toBeFalse();
+  expect(checkBody(body, 0)).toHaveLength(9);
+  const c = vehicleState(), notes = [82, 126, 322, 429].map(hz => [[0, .21, hz, hz, .4, 'ring']] as const);
+  for (const n of notes) { knock(c, n); knock(c, n); }
+  expect(listen(vehicleState())).toBeUndefined();
+  for (const n of notes) expect(listen(c)).toBe(n);
+  expect(listen(c)).toBeUndefined();
 });

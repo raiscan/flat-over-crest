@@ -2,7 +2,7 @@
 import { Kit, tau, type V } from './kit.ts';
 import { axleZ, corners, joints } from './rig.ts';
 import { wheel } from './wheel.ts';
-import { engine, seat } from './cockpit.ts';
+import { battery, engine, seat } from './cockpit.ts';
 
 const iron = 'metal_dark', bright = 'metal_bright', black = 'trim';
 
@@ -216,6 +216,6 @@ function chassis(k: Kit) {
   }
 }
 
-export function frame(k: Kit) {
-  runningGear(k); chassis(k); engine(k); seat(k);
+export function frame(k: Kit, electric = false) {
+  runningGear(k); chassis(k); if (electric) battery(k); else engine(k); seat(k);
 }
