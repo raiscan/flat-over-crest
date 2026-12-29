@@ -42,6 +42,9 @@ function sane<T extends object>(saved: unknown, normal: T): T {
   return out;
 }
 
+/** A circuit win or a medal with a slower machine can come after the fastest run. */
+const withMedal = (fast: StageRecord, other?: StageRecord): StageRecord => other && gradeOf(other.medal) > gradeOf(fast.medal) ? { ...fast, medal: other.medal } : fast;
+
 export class Records {
   private entries: Record<string, StageRecord> = Object.create(null);
 
@@ -54,7 +57,7 @@ export class Records {
       if (!data || typeof data !== 'object') return;
       for (const [id, value] of Object.entries(data)) {
         const r = value as StageRecord | null, mine = this.entries[id];
-        if (r && Number.isFinite(r.best) && r.best >= 0 && Array.isArray(r.splits) && r.splits.every(t => Number.isFinite(t) && t >= 0) && (!mine || r.best < mine.best)) this.entries[id] = r;
+        if (r && Number.isFinite(r.best) && r.best >= 0 && Array.isArray(r.splits) && r.splits.every(t => Number.isFinite(t) && t >= 0)) this.entries[id] = mine && mine.best <= r.best ? withMedal(mine, r) : withMedal(r, mine);
       }
     } catch { /* Storage may be blocked or contain older data. */ }
   }
@@ -141,9 +144,10 @@ export class Records {
 
   save(id: string, record: StageRecord, ghost: string | null): void {
     const before = this.entries[id]; this.look(); const now = this.entries[id];
-    if (now && now !== before && now.best <= record.best) return; // a faster run from another tab, with its own ghost
-    this.entries[id] = gradeOf(now?.medal) > gradeOf(record.medal) ? { ...record, medal: now!.medal } : record; // won is won, also when the times to beat were easier then
+    const keep = now && now !== before && now.best <= record.best; // a faster run from another tab, with its own ghost
+    this.entries[id] = keep ? withMedal(now, record) : withMedal(record, now);
     try {
+      if (keep) { if (this.entries[id] !== now) this.write(RECORDS, JSON.stringify(this.entries)); return; }
       const storage = this.storage(), key = ghostKey(id);
       storage.removeItem(key);
       this.write(RECORDS, JSON.stringify(this.entries));

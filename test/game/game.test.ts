@@ -415,3 +415,12 @@ test('the jet opens the view for an instant, unless the driver turned camera sha
     expect(rig.view.fov).toBeCloseTo(plain, 4);
   }
 });
+
+test('two windows keep the faster ghost and the better medal together in either direction', () => {
+  const data = new Map<string, string>(), storage = () => ({ getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => data.set(k, v), removeItem: (k: string) => data.delete(k) }) as unknown as Storage;
+  const a = new Records(storage), b = new Records(storage), fast = { best: 105, medal: 'bronze' as const, splits: [55, 105] }, slow = { best: 111, medal: 'gold' as const, splits: [56, 111] };
+  for (const id of ['soggy-1', 'soggy-1-back']) {
+    a.save(id, fast, 'fast'); b.save(id, slow, 'slow'); a.save('glen-1', fast, null);
+    const saved = new Records(storage); expect(saved.get(id)).toEqual({ ...fast, medal: 'gold' }); expect(saved.ghost(id)).toBe('fast');
+  }
+});
