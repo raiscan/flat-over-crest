@@ -8,13 +8,13 @@ import { assemble } from '../src/gfx/monsters/coach.ts';
 import { add, cross, sub } from '../src/gfx/monsters/kit.ts';
 import { axleZ } from '../src/gfx/monsters/rig.ts';
 import type { Node } from '../src/gfx/glb.ts';
-import { monster, MONSTER_SPEC, TRAVEL } from '../src/shared/monsters.ts';
+import { bodyKey, monster, MONSTER_SPEC, TRAVEL } from '../src/shared/monsters.ts';
 
 export const home = 'src/gfx/monsters/bodies/';
 const pathOf = (file: string) => resolve(file.includes('/') ? file : home + file.replace(/\.ts$/, '') + '.ts');
 export async function readBody(file: string) {
   const path = pathOf(file), body = (await import(path)).default as Body;
-  if (!body || typeof body.draw !== 'function' || !/^[a-z][a-z0-9]{1,23}$/.test(body.id) || body.id !== basename(path, '.ts')
+  if (!body || typeof body.draw !== 'function' || !bodyKey(body.id) || body.id !== basename(path, '.ts')
     || !body.name?.trim() || !Array.isArray(body.frames) || !body.frames.length || !body.frames.every(monster)) {
     throw Error('Export one body with id matching the filename, name, frames and draw(k).');
   }
