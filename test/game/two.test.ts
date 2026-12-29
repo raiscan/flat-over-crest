@@ -271,6 +271,6 @@ test('the crowd crosses the table, the flower stays with the driver', async () =
   await until(() => game.shed.roses === 1);
   expect(root.querySelector('.foc-ole')?.textContent).toBe('OLÉ!');
   await until(() => { other.update(performance.now(), () => 0); return other.rival.signals & Signal.Cheer; });
-  game.finish(); await until(() => game.state.screen === 'two' && text().includes('different truck'));
+  game.finish(); await until(() => game.state.screen === 'two' && text().includes('One rose.'));
   other.out(); press('Back');
 }, 15_000);

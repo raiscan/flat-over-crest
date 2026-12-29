@@ -17,7 +17,7 @@ import { TONE, coin, icon, logotype, medalDisc, noteSign, noteWords, trophy } fr
 import { FACES, SATNAV } from './hud/scales.ts';
 import { Sample } from './hud/sample.ts';
 import { RouteMap } from './route.ts';
-import { cheatRose, stillToGo, underCover } from './roses.ts';
+import { cheatRose, stems, underCover } from './roses.ts';
 import { deed, shedDoor, showDoor, trickPic, trickWord } from './shed.ts';
 import { forFun, inShed, motorbike, stickers } from '../shared/shed.ts';
 import { wonIn } from '../shared/career.ts';
@@ -652,7 +652,7 @@ export class GarageScreen implements Screen {
       { label: 'Co-driver', hidden: () => ctx.settings().car !== 'piggyback' || locked(), help: 'The same person calls the corners in your other cars.',
         value: () => { const who = ctx.settings().coDriver; return who === 'off' ? 'Nobody' : CO_DRIVER[who].name + ', ' + ONESIE[who].animal; },
         step: d => { changeReader(ctx, d); this.dress(); } },
-      { label: 'Body', hidden: () => !monster(ctx.settings().car) || locked(), get help() { return self.covered ? 'Honk in the air. Land on your wheels.' : 'Try another body.'; },
+      { label: 'Body', hidden: () => !monster(ctx.settings().car) || locked(), get help() { return self.covered ? '' : 'Try another body.'; },
         value: () => this.covered ? 'Under cover' : bodyFor(ctx.settings().car, own(ctx.settings()).body)?.name ?? '',
         step: d => {
           const { car, cars } = ctx.settings(); if (!monster(car)) return;
@@ -700,7 +700,7 @@ export class GarageScreen implements Screen {
     if (this.covered) {
       this.shown = '';
       this.side.replaceChildren(h('div', 'show fun rise', h('div', 'who', h('div', 'foc-label foc-shadow maker', 'Under cover')),
-        h('div', 'name', stillToGo(this.ctx.host)), h('div', 'rule'), h('p', 'line', 'A different truck for each rose.')));
+        stems(this.ctx.host)));
       return;
     }
     if (board) this.dress();

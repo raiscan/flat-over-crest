@@ -5,7 +5,7 @@ import { JUMP, KNOCKS, SPLASHES, TRICK, inShed, motorbike } from '../shared/shed
 import { mateOf } from '../shared/onesies.ts';
 import { readerFace } from './onesies.ts';
 import { KERNELS } from '../shared/potato.ts';
-import { cheatRose, rose, roseLine, stillToGo, underCover } from './roses.ts';
+import { cheatRose, rose, roseLine, stems, underCover } from './roses.ts';
 import { css } from './css.ts';
 import { Prompts, keyGlyph, padKey, pageHead, type Ctx, type Screen } from './core.ts';
 import { carPhoto } from './cups.ts';
@@ -97,6 +97,7 @@ export const SHED_CSS = css`
 .foc-machine .model { font: 700 108u/.96 'FOC Cond', sans-serif; text-transform: uppercase; margin-top: 8u; }
 .foc-shed .under { position: absolute; right: 0; bottom: 0; display: flex; gap: 16u; align-items: stretch; }
 .foc-shed .clue { display: flex; align-items: center; gap: 18u; background: rgba(10,12,13,.86); border-radius: 9u; padding: 12u 25u; font-size: 29u; line-height: 1.2; max-width: 760u; text-wrap: balance; }
+.foc-shed .clue:empty { display: none; }
 .foc-take { font-size: 42u; padding: 18u 26u; }
 .foc-take .foc-trick-pic { width: 50u; height: 50u; background: var(--night); border-radius: 50%; animation: foc-wink .36s var(--ease); }
 @keyframes foc-wink { 40% { transform: rotate(-21deg) scale(1.23); } }
@@ -386,8 +387,7 @@ export class ShedScreen implements Screen {
     }
     if (!id) {
       ctx.host.machine?.('stilts', true);
-      this.plate.append(h('div', 'foc-label', 'Under cover'), h('div', 'model', stillToGo(ctx.host)));
-      add(this.line, ['Honk in the air. Land on your wheels. A different truck for each rose.']);
+      this.plate.append(h('div', 'foc-label', 'Under cover'), stems(ctx.host));
       add(this.button, [trickPic('wink'), 'Cheat', icon('right')]); return;
     }
     ctx.host.machine?.(id);

@@ -5,6 +5,9 @@ import { css } from './css.ts';
 import { h, s, svg } from './dom.ts';
 
 export const ROSE_CSS = css`
+.foc-stems { display: block; width: 304u; height: 168u; margin-top: 12u; filter: drop-shadow(0 4u 5u #140a0a80); }
+.foc-machine .foc-stems { margin-left: auto; }
+.foc.compact .foc-stems { width: 228u; height: 126u; }
 .foc-rose-line { display: flex; align-items: center; gap: 21u; margin-top: 30u; font-size: 34u; }
 .foc-rose-line b { font: 700 58u/1 'FOC Cond', sans-serif; color: var(--sig); transform: skew(-10deg) rotate(-5deg); }
 .foc-rose-line .foc-rose { width: 164u; height: 68u; transform: rotate(-12deg); }
@@ -34,17 +37,12 @@ export const ROSE_CSS = css`
 }
 `;
 
-/** The stem draws the underline. */
-export function rose() {
-  const ink = '#200f16';
-  const cut = (fill: string, d: string, width = 3) => s('path', { d, fill, stroke: width ? ink : 'none', 'stroke-width': width, 'stroke-linejoin': 'round' });
-  return svg('0 0 260 106', 'foc-rose',
-    cut('#48974e', 'M6 62Q99 97 208 65L209 71Q145 93 92 86L80 93L83 85Q43 83 5 66Z'),
-    cut('#78be56', 'M143 82Q123 83 103 66Q126 60 143 82Z'),
-    cut('#32885c', 'M168 80Q151 105 124 98Q145 78 168 80Z'),
-    cut('#9cd55d', 'M150 91L162 82L142 93Z', 0),
-    cut('#48974e', 'M203 73Q184 76 171 57Q191 65 207 53L219 68L223 92Z'),
-    cut('#c70f34', 'M193 63Q184 54 190 45Q186 30 198 21Q196 12 214 14Q235 2 248 23Q260 24 253 42L250 57Q236 80 213 76Q193 77 193 63Z', 4),
+const ink = '#200f16';
+const cut = (fill: string, d: string, width = 3) => s('path', { d, fill, stroke: width ? ink : 'none', 'stroke-width': width, 'stroke-linejoin': 'round' });
+const outline = 'M193 63Q184 54 190 45Q186 30 198 21Q196 12 214 14Q235 2 248 23Q260 24 253 42L250 57Q236 80 213 76Q193 77 193 63Z';
+function bloom() {
+  return s('g', { class: 'bloom' },
+    cut('#c70f34', outline, 4),
     cut('#ff3646', 'M193 50Q188 34 212 18Q232 9 243 23Q231 19 215 31Q197 42 207 56Z', 2),
     cut('#ff634d', 'M210 45Q210 29 229 26Q243 26 239 36Q229 30 222 38L229 42Z', 2),
     cut('#f92537', 'M192 42Q201 61 228 41L253 28Q244 58 210 65Q200 62 192 42Z', 2),
@@ -53,8 +51,31 @@ export function rose() {
     cut('#ffc7a8', 'M197 38Q205 21 222 19Q208 25 197 38M206 51Q217 49 235 39Q218 54 206 51', 0));
 }
 
+/** The stem draws the underline. */
+export function rose() {
+  return svg('0 0 260 106', 'foc-rose',
+    cut('#48974e', 'M6 62Q99 97 208 65L209 71Q145 93 92 86L80 93L83 85Q43 83 5 66Z'),
+    cut('#78be56', 'M143 82Q123 83 103 66Q126 60 143 82Z'),
+    cut('#32885c', 'M168 80Q151 105 124 98Q145 78 168 80Z'),
+    cut('#9cd55d', 'M150 91L162 82L142 93Z', 0),
+    cut('#48974e', 'M203 73Q184 76 171 57Q191 65 207 53L219 68L223 92Z'),
+    bloom());
+}
+
 export function underCover(host: UIHost): boolean { return !!host.shed?.roses && !host.purse.owns('car:moonster'); }
-export function stillToGo(host: UIHost): string { return host.shed?.roses === 1 ? 'Two more roses' : 'One more rose'; }
+
+/** The other two buds are a question. No rule book on the wall. */
+export function stems(host: UIHost) {
+  const n = host.shed?.roses ?? 0;
+  return svg('0 0 300 168', 'foc-stems', ...[0, 1, 2].map(i =>
+    s('g', { transform: `translate(${50 + i * 100} ${i === 1 ? 40 : 49}) rotate(${(i - 1) * 6})` },
+      cut('#539c43', 'M-7 110Q-9 83-3 59Q2 34-5 20L5 18Q12 34 4 62Q-3 85 0 109Z'),
+      cut('#62b44e', 'M1 74Q-19 78-33 50Q-5 53 1 74Z'),
+      cut('#8dc54d', 'M2 56Q11 35 35 36Q22 56 2 56Z'),
+      cut('#39864a', 'M-1 37Q-24 27-25 14Q0 24 20 12Q15 28-1 37Z'),
+      s('g', { transform: 'rotate(-31) translate(-222 -43)' },
+        i < n ? bloom() : s('path', { class: 'bud', d: outline, fill: '#210b13', 'fill-opacity': .56, stroke: '#ffedce', 'stroke-dasharray': '7 6', 'stroke-width': 3 })))));
+}
 
 export function cheatRose(ctx: Ctx, fromGarage = false): boolean {
   if (!underCover(ctx.host) || !ctx.host.shed!.cheatRose()) return false;
@@ -63,8 +84,8 @@ export function cheatRose(ctx: Ctx, fromGarage = false): boolean {
 }
 
 export function roseLine(result: Rose): HTMLElement {
-  const words = result === 1 ? 'One rose. Try a different truck.' : result === 2 ? 'Two roses. Try a different truck.' :
-    result === 'again' ? 'This truck has a rose already. Try a different truck.' : result === 3 ? 'Three roses!' : '';
+  const words = result === 1 ? 'One rose.' : result === 2 ? 'Two roses.' :
+    result === 'again' ? 'This truck has one already.' : result === 3 ? 'Three roses!' : '';
   return h('div', 'foc-rose-line', rose(), h('b', '', 'OLÉ!'), words);
 }
 

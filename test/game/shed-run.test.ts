@@ -381,7 +381,9 @@ test('one rose per truck, kept even when the winning run stops short', async () 
     const line = root.querySelector('.foc-run .foc-rose-line')?.textContent;
     expect(line).toContain('OLÉ!');
     if (expected === 'again') expect(line).toContain('already');
-    if (expected === 'cheer') expect(line).toBe('OLÉ!'); else expect(line).toContain('different truck');
+    if (expected === 'cheer') expect(line).toBe('OLÉ!');
+    if (expected === 1 || expected === 2) expect(line).toContain(expected === 1 ? 'One rose.' : 'Two roses.');
+    expect(line).not.toContain('different truck');
     host.quit();
   }
   expect(game.shed.roses).toBe(3);

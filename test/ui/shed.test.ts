@@ -235,11 +235,14 @@ test('nothing on the rack gives the surprise away before the first rose', () => 
   expect(root.textContent).not.toMatch(/under cover|rose|matador/i);
   press('right'); expect(settings().cars.stilts.body).toBe('pickup');
   shed.catchRose('pogo', 'pickup'); press('left');
-  expect(root.textContent).toContain('Two more roses'); expect(root.textContent).not.toMatch(/matador/i);
+  expect(root.querySelectorAll('.foc-stems .bloom')).toHaveLength(1);
+  expect(root.querySelectorAll('.foc-stems .bud')).toHaveLength(2);
+  expect(root.textContent).not.toMatch(/matador|honk in|different truck/i);
   expect(settings().cars.stilts.body).toBe('pickup');
   press('left'); expect(settings().cars.stilts.body).toBe('nobumping');
   shed.catchRose('sixpence', 'pickup'); press('right');
-  expect(root.textContent).toContain('One more rose');
+  expect(root.querySelectorAll('.foc-stems .bloom')).toHaveLength(2);
+  expect(root.querySelectorAll('.foc-stems .bud')).toHaveLength(1);
   press('right'); expect(settings().cars.stilts.body).toBe('pickup');
   press('left', 'back'); expect(settings().cars.stilts.body).toBe('pickup');
   ui.dispose();
@@ -262,7 +265,9 @@ test('the red sheet has its own Cheat only after a rose, including in a full she
     shed.catchRose('sixpence', 'pickup'); ui.shedChanged!();
     press('left'); if (!all) press('left');
     expect(root.querySelector('.shelf .is-focus')?.textContent).toBe('Under cover');
-    expect(root.querySelector('.foc-machine .model')?.textContent).toBe('Two more roses');
+    expect(root.querySelectorAll('.foc-machine .bloom')).toHaveLength(1);
+    expect(root.querySelectorAll('.foc-machine .bud')).toHaveLength(2);
+    expect(root.textContent).not.toMatch(/honk in|different truck/i);
     expect(root.querySelector('.foc-take')?.textContent).toBe('Cheat');
     expect(car()).toBe('vesper'); expect(purse.owns('car:moonster')).toBeFalse();
     press('ok'); expect(purse.owns('car:moonster')).toBeTrue();
