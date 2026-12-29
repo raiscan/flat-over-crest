@@ -114,6 +114,7 @@ class Fx implements Effects {
   constructor(private r: Renderer) { this.puffs = new Puffs(r); this.specks = new Specks(r); this.weather = new Weather(r); this.stones = new Stones(r); this.tracks = new Tracks(r); this.lens = new Lens(r); this.aurora = new AuroraLayer(r); this.lent = { rnd: () => this.rnd(), due: (slot, ...a) => this.due(256 - this.desk + slot, ...a), puff: (...a) => this.puff(...a), specks: this.specks }; }
 
   async load(stage: StageData, ground: Ground) {
+    this.tracks.stage(stage.spec.hill ? stage.spec.length : 0);
     this.place = PLACE[stage.spec.place].like; this.air = AIRS[stage.spec.look]; this.pal = lateLook(stage.spec.place)?.palette ?? PALETTES[this.place]; this.veils = lateLook(stage.spec.place)?.veils ?? 1; this.ground = ground;
     this.weather.rain = this.air.rain; this.weather.snow = this.air.snow; this.weather.motes = ({ jarvi_evening: 0.7, jarvi_day: 0.3, terra_low: 0.45, terra_noon: 0.2, glen_break: 0.35 } as Record<string, number>)[stage.spec.look] ?? this.air.motes ?? 0;
     // houses as in art/props/dressing.py: the chimney stands to one side of the ridge
@@ -199,6 +200,18 @@ class Fx implements Effects {
       // what the tread flings: backwards when it spins, sideways when it slides
       const tx = -fx * w.slipLong + rx * w.slipLat, ty = -fy * w.slipLong + ry * w.slipLat, tz = -fz * w.slipLong + rz * w.slipLat;
       const px = w.px, py = w.py, pz = w.pz, late = Math.min(1, speed / 6) * (rear ? 0.55 : 0.2) / Math.max(speed, 1), bx = px - vx * late, bz = pz - vz * late, /* clouds form a little behind the tyre: one sees it stand on the road */ work = (speed * 0.035 + slip * 0.16) * load, o = i * 8; k.px = px; k.py = py; k.pz = pz; k.tx = tx; k.tz = tz; k.slip = slip;
+      // A knobbly tyre fans sand and clods out over the drop. The taller the bank the further they can fall.
+      if (this.tracks.fixed && rear && w.slipLong > .05) {
+        const sand = w.surface === Surface.FirmSand || w.surface === Surface.SoftSand;
+        const colour = sand ? pal.dust : m.tuft ? pal.tuft : pal.clod;
+        const dig = Math.min(1.5, (sand ? 1 : .65) * Math.min(1, speed * .2 + slip * .4) * (.52 + .18 * slip));
+        for (let n = this.due(o + 7, dig * 540, dt, 48); n > 0; n--) {
+          const a = this.rnd() * dt, back = 2 + this.rnd() * (5 + dig * 3), side = this.sym() * back * .32, high = this.rnd(), light = .46 + this.rnd() * .85;
+          this.specks.add(now - a, SPECK.Clod, px - vx * a + this.sym() * .07, py + .085, pz - vz * a + this.sym() * .07,
+            -fx * back + rx * side, high * (2.6 + dig) - fy * back * .29, -fz * back + rz * side, py - Math.max(0, fy * 5),
+            (sand ? .008 : .014) * (.6 + this.rnd()), .52 + high * .55, .54, 1, .47, .95, colour[0] * light, colour[1] * light, colour[2] * light, this.rnd());
+        }
+      }
       // ---- dust: a tight jet at the tyre, then billows that hang
       if (m.dust > 0.02) {
         const k = m.dust * (rear ? 1 : 0.55);
@@ -371,7 +384,9 @@ class Fx implements Effects {
         case Surface.Water: wiped = 1; break;
       }
       const puddle = Math.max(0, Math.min(1, (w.wet - 0.75) * 4)); wiped = Math.max(wiped, puddle);
-      t.mark(first + i, w.px, w.pz, w.spin * spec.radius, (i > 1 && spec.rear ? spec.rear[1] : spec.tyre) + Math.min(0.22, Math.abs(w.slipLat) * 0.025), groove * press, wiped, cleared, thrown);
+      const tyre = (i > 1 && spec.rear ? spec.rear[1] : spec.tyre) + Math.min(0.22, Math.abs(w.slipLat) * 0.025);
+      const churn = t.fixed && i > 1;
+      t.mark(first + i, w.px, w.pz, w.spin * spec.radius, churn ? Math.max(.14, tyre) : tyre, groove * (churn ? 1.25 : press), wiped, cleared, thrown);
     }
   }
 

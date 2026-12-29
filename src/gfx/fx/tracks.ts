@@ -69,12 +69,20 @@ export class Tracks implements Veil {
     this.stamp = g.program('fx:trackStamp', STAMP_VERTEX, STAMP_FRAGMENT); this.decal = g.program('fx:trackDecal', FULL_VERTEX, DECAL_FRAGMENT); this.fadeP = g.program('fx:trackFade', FULL_VERTEX, `${HEAD}layout(location = 0) out vec4 o; void main() { o = vec4(1.01 / 255.0); }`);
     this.clear();
   }
-  clear() { this.fresh = true; this.had.fill(false); }
+  private span = TRACK_SIZE;
+  /** A whole climb fits in the same picture. Leave the grooves in it from one try to the next. */
+  stage(length = 0) {
+    this.span = length ? Math.max(TRACK_SIZE, length * 1.24) : TRACK_SIZE;
+    this.fresh = true; this.clear();
+  }
+  get fixed() { return this.span > TRACK_SIZE; }
+  clear() { if (!this.fixed) this.fresh = true; this.had.fill(false); }
   bind(p: Program) { p.t('uTrackMap', this.tex); }
 
   /** before anything is stamped this frame: follow the car, wipe what has come into reach, dim */
   begin(x: number, z: number, now: number) {
-    const g = this.r.g, n = TRACK_TEXELS, cell = TRACK_SIZE / n, ox = Math.floor(x / cell) - n / 2, oz = Math.floor(z / cell) - n / 2;
+    if (this.fixed) { x = 0; z = -.4 * this.span; }
+    const g = this.r.g, n = TRACK_TEXELS, cell = this.span / n, ox = Math.floor(x / cell) - n / 2, oz = Math.floor(z / cell) - n / 2;
     g.setTarget(this.target); g.blend('none'); g.depth(false, false); g.cull('none');
     if (this.fresh || Math.abs(ox - this.ox) >= n || Math.abs(oz - this.oz) >= n) { g.scissor(false); g.clearColor(0, 0, 0, 0, 0); this.fresh = false; }
     else {
@@ -90,7 +98,7 @@ export class Tracks implements Veil {
       this.fadeAt = now; const gl = g.gl; g.blend('add'); gl.blendEquation(gl.FUNC_REVERSE_SUBTRACT); this.fade(g);
       g.blend('none');
     }
-    this.r.main.set4('Track', x, z, 1 / TRACK_SIZE, 1);
+    this.r.main.set4('Track', x, z, 1 / this.span, 1);
   }
   private fadeP: Program;
   private fade(g: Device) { g.full(this.fadeP); }
