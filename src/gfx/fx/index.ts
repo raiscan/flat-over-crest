@@ -2,6 +2,7 @@
  * Everything the car throws up and everything that falls from the sky: dust, grit, mud, water, snow, rain, sparks, tyre marks.
  * See NOTES.txt in this folder for what the rest of the renderer has to call.
  */
+import { CHEESES } from '../../shared/cheese.ts';
 import { PAN, SPIT, STEAM as FULL, WHISTLE } from '../../shared/bikes.ts';
 import { AGAIN } from '../../shared/dressed.ts';
 import { CAR_SPEC, Hit, Surface, type CarSpec, type Ground, type GroundHit, type RivalFrame, type SceneFrame, type SimEvent, type StageData, type Vec3, type VehicleState } from '../../contracts.ts';
@@ -140,7 +141,7 @@ class Fx implements Effects {
     // jumped about in the replay: what hung in the air there does not hang in the air here
     const reel = scene.reel ? scene.reel.time : -1; if (reel >= 0 && (reel < this.reel - 0.02 || reel > this.reel + 1)) for (const p of [this.puffs.pool, this.specks.pool, this.stones.pool]) if (p.aliveUntil > now) p.clear(); this.reel = reel;
     if (dt > 0) {
-      if (car && this.show.wheels) { this.wheels(car, dt, now); if (this.towed) this.drag(this.towed, 128, dt, now); this.marks(car, now, other); }
+      if (car && this.show.wheels) { this.wheels(car, dt, now); if (this.towed) this.drag(this.towed, 128, dt, now); this.marks(car, now, other, scene.cheese); }
       const smoke = OILY.get(this.car), pot = BOIL.get(this.car); if (car && smoke) this.oil(car, dt, now, smoke); if (car?.shed && pot) this.boil(car, dt, now, pot);
       if (car && this.car.up) this.stacks(car, dt, now); if (car && this.car.soot) this.soot(car, dt, now);
       if (car && scene.fumes && !this.car.electric) this.fumes(car, scene.fumes, dt, now);
@@ -350,10 +351,18 @@ class Fx implements Effects {
   }
 
   /** what each tyre leaves on the ground */
-  private marks(car: VehicleState, now: number, them: RivalFrame | null) {
+  private marks(car: VehicleState, now: number, them: RivalFrame | null, race?: SceneFrame['cheese']) {
     const other = them?.car; this.tracks.begin(car.pos[0], car.pos[2], now); this.press(car, 0, this.car); this.furrow(this.towed, 8);
     // the picture of the ground reaches 24 m each way and then begins again: marks from further off would lie in the wrong place
     if (other && Math.max(Math.abs(other.pos[0] - car.pos[0]), Math.abs(other.pos[2] - car.pos[2])) < 21) { this.press(other, 4, CAR_SPEC[them!.id]); this.furrow(this.guestTowed, 10); } else for (const i of [4, 5, 6, 7, 10, 11]) this.tracks.lift(i);
+    if (race) for (let i = 0; i < race.wheels.length; i++) {
+      const w = race.wheels[i];
+      if (w.number < 0 || w.age <= 0 || w.caught >= 0 || w.split >= 0 || !w.touching) this.tracks.lift(12 + i);
+      else {
+        const k = CHEESES[w.kind];
+        this.tracks.mark(12 + i, w.x, w.z, w.spin * k.radius, w.side ? k.radius : k.width, .17 + .15 * k.radius, .48, .22, 0);
+      }
+    }
     this.tracks.end();
   }
   /** two narrow furrows where something is dragged along */

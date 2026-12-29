@@ -7,6 +7,8 @@ import { CameraRig, newCamera } from '../src/game/camera.ts';
 import { neutral } from '../src/game/input.ts';
 import { FRAME, type Bike } from '../src/shared/bikes.ts';
 import { CHEESES, type Wheel } from '../src/shared/cheese.ts';
+import { inGarage } from '../src/shared/shed.ts';
+import { ride } from './climb.ts';
 import { HILLS } from '../src/shared/climb.ts';
 import { LEVELS } from '../src/shared/help.ts';
 import { clamp } from '../src/shared/mathx.ts';
@@ -32,13 +34,16 @@ export function climb(stage: StageData, ground: Ground, id: Bike, line: number, 
   const aim = (s: number) => line * clamp(s / 68, 0, 1), hand = { ...neutral, steer: Math.atan(aim(30) / 30) / .65 };
   for (let i = 0; i < 120; i++) bike.step(dt, hand, events);
   const delay = new Float64Array(40), costs = new Float64Array(offsets.length);
+  const seen: number[] = [];
   let wanted = 0, turns = 0, easing = 0;
   for (let i = 0; i < 120 * 66 && !bike.end; i++) {
     rig.update(car, 'chase', false, 0, dt);
-    if (dodge && i % 8 === 0) {
+    if (i % 8 === 0) {
       for (let j = 0; j < costs.length; j++) costs[j] = Math.abs(offsets[j]) * .25 + Math.abs(wanted - offsets[j]) * .18;
       for (const w of race.live.wheels) {
         if (w.number < 0 || w.age <= 0 || w.caught >= 0 || !visible(cam, w, ground)) continue;
+        seen[w.number] ??= bike.time;
+        if (!dodge || w.split >= 0) continue;
         const gap = -w.z - car.s;
         if (gap < -1) continue;
         const t = gap / Math.max(6, w.vz - car.vel[2] + 2);
@@ -47,7 +52,7 @@ export function climb(stage: StageData, ground: Ground, id: Bike, line: number, 
         for (let j = 0; j < costs.length; j++) costs[j] += Math.max(0, room - Math.abs(cross - lane - offsets[j])) * 6 / (1 + t);
       }
       const next = offsets[costs.indexOf(Math.min(...costs))];
-      if (next !== wanted) { wanted = next; turns++; }
+      if (dodge && next !== wanted) { wanted = next; turns++; }
     }
     const old = delay[i % delay.length]; delay[i % delay.length] = wanted;
     const ahead = Math.max(4.2, car.speed * .9);
@@ -57,7 +62,8 @@ export function climb(stage: StageData, ground: Ground, id: Bike, line: number, 
     hand.throttle = easing > 0 ? .51 : 1; easing -= dt;
     events.length = 0; bike.step(dt, hand, events);
   }
-  return { id, line, row, dodge, turns, time: bike.time, height: bike.height, end: bike.end };
+  const warning = race.live.hit < 0 ? Infinity : bike.time - (seen[race.live.hit] ?? bike.time);
+  return { id, line, row, dodge, turns, warning, time: bike.time, height: bike.height, end: bike.end };
 }
 
 if (import.meta.main) {
@@ -66,7 +72,7 @@ if (import.meta.main) {
   if (!bikes.length) throw new Error('No such bike');
   let eyes = 0, straight = 0, over = 0;
   const totals: Record<string, number> = {};
-  let failed = false;
+  let failed = false, least = Infinity;
   console.log('              looks up         stays put         best');
   for (const id of bikes) {
     let quickest = Infinity, up = 0;
@@ -74,6 +80,7 @@ if (import.meta.main) {
       const r = climb(stage, ground, id, line, row, dodge);
       if (!r.end || !Number.isFinite(r.time + r.height)) throw new Error(id + ' still going');
       const k = (dodge ? 'looks ' : 'stays ') + r.end; totals[k] = (totals[k] ?? 0) + 1;
+      least = Math.min(least, r.warning);
       if (r.end === 'top') {
         if (dodge) { up++; eyes++; quickest = Math.min(quickest, r.time); } else straight++;
         return '+';
@@ -83,9 +90,13 @@ if (import.meta.main) {
     const a = run(true), b = run(false);
     console.log(id.padEnd(13), a, b, quickest.toFixed(2));
     if (up) over++;
-    else if ((BIKES as readonly Bike[]).includes(id)) failed = true;
+    if (!up || inGarage(id) && quickest >= hill.beat[id]) failed = true;
   }
   const n = bikes.length * 15;
   console.log('Over', over + '/' + bikes.length, 'bikes', eyes + '/' + n, 'looking up,', straight + '/' + n, 'staying put'); console.log(totals);
-  if (args.includes('--check') && (failed || eyes <= straight)) process.exitCode = 1;
+  const loan = new HillBike(stage, ground, 'conker');
+  const kids = Array.from({ length: 10 }, (_, i) => ride(loan, hill.width * (i / 9 - .5) * 1.6, 'child', i));
+  const bronze = kids.filter(r => r.height >= hill.bronze).length, wins = kids.filter(r => r.why === 'top').length;
+  console.log('Least warning', least.toFixed(2) + ' s. Late steering with full help on the Conker', bronze + '/10 past bronze,', wins, 'over.');
+  if (args.includes('--check') && (failed || bikes.length > 1 && (eyes < n / 2 || straight > n / 4) || least < 1 / 3 || bronze < 9 || wins < 1 || wins > 2)) process.exitCode = 1;
 }

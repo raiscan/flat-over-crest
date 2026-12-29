@@ -1383,7 +1383,7 @@ class Rally {
       crowdDist = Math.min(crowdDist, dx * dx + dz * dz);
     }
     audio.crowdDistance = Math.sqrt(crowdDist);
-    audio.horn = this.scene.horn;
+    audio.horn = this.scene.horn; audio.cheese = this.scene.cheese;
     this.cheer = audio.horn ? 1 : Math.max(0, this.cheer - dt * 0.55); // they answer the horn, and calm down again
     if (this.scene.hill && this.vehicle instanceof HillBike) {
       this.scene.cheering = crowd(audio, this.vehicle.hill, car, this.cheer, this.settings.units === 'mph');

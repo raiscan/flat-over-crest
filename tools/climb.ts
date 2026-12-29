@@ -27,7 +27,7 @@ export interface Ride { id: Bike; x: number; s: number; time: number; height: nu
 export function ride(v: HillBike, line: number, way: Way, go = 0): Ride {
   const c = v.state, { hill, id } = v, events: SimEvent[] = [], hands = { ...neutral };
   const child = way === 'child', manual = way === 'short shift';
-  v.setAids(child ? LEVELS.full : LEVELS.off); v.setAutoGears(!manual); v.place(0);
+  v.setAids(child ? LEVELS.full : LEVELS.off); v.setAutoGears(!manual); v.place(0); if (child) v.cheese?.reset(go);
   const delay = Math.round((.28 + .14 * go / 9) / dt), watch = new Float64Array(delay);
   const want = (s: number) => {
     if (hill.hill === 'rock') return shelf(s) + line / hill.width * room(s) * Math.min(1, s / 48);

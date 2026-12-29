@@ -305,7 +305,7 @@ export function createProps(r: Renderer): Props {
         if (nearView || nearCar || p.x !== p.homeX || p.z !== p.homeZ || p.look > .001) {
           updateSpectator(p, s.ground, dt, car, horn);
         }
-        if (cheese) direct(p, cheese, car, s.ground);
+        if (cheese) direct(p, cheese, car, s.ground, dt);
         if (nearView) {
           writePose(s.poses, i, p, time, !s.visible[i] || r.reset);
           upload = true;

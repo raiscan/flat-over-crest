@@ -135,7 +135,8 @@ export function fair(hill: Hill, out: Collector) {
     }
   }
   wall(-13.8, 65, -9.6, 65, .55, .54);
-  for (const x of [-11, -6, 0, 6, 11]) for (const side of [-1, 1]) put('roller', x + side * .8, hill.length + .32, side * 2.04, x);
+  for (const x of [-13.1, -11, -8.5, -6, -3, 0, 3, 6, 8.5, 11]) for (const side of [-1, 1]) put('roller', x + side * .8, hill.length + .32, side * 2.04, x);
+  for (const side of [-1, 1]) put('heaver', side * .48, hill.length + 1.27, side * 2.87);
   put('starter', -3.85, 1.1, -1.12);
   for (let i = -7; i <= 7; i++) put('catcher', i * 2.35, -12.9, 0, i);
   return props;

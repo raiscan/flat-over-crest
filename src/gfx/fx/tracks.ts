@@ -1,3 +1,4 @@
+import { RACK } from '../../shared/cheese.ts';
 import type { Device, Program, Target, Tex } from '../gl.ts';
 import { COMMON, FULL_VERTEX } from '../glsl.ts';
 import type { Renderer } from '../renderer.ts';
@@ -60,7 +61,7 @@ void main() {
 
 export class Tracks implements Veil {
   order = 5; readonly tex: Tex; private target: Target; private stamp: Program; private decal: Program;
-  private ox = 0; private oz = 0; private fresh = true; /** eight wheels, ours and then the other player's, and two furrows of what each of them drags along */ private last = new Float64Array(36); private had = new Array<boolean>(12).fill(false); private fadeAt = 0; private cx = 0; private cz = 0;
+  private ox = 0; private oz = 0; private fresh = true; /** eight tyres, four furrows from what they tow and one for each cheese */ private last = new Float64Array(3 * (12 + RACK)); private had = new Array<boolean>(12 + RACK).fill(false); private fadeAt = 0; private cx = 0; private cz = 0;
   /** draw the marks over the picture (until the terrain shader samples them itself) */
   asDecal = true; /** how dark groove, wiped, cleared and thrown are in the laid-over version */ look: [number, number, number, number] = [0.42, 0.16, 0.14, 0.36];
   /** seconds between dimming steps: 255 steps to nothing */ fadeEvery = 1.2;

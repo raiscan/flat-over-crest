@@ -390,6 +390,7 @@ export interface Vehicle {
 export type CameraMode = 'chase' | 'far' | 'bonnet' | 'bumper' | 'cockpit' | 'replay' | 'menu';
 
 export interface AudioFrame {
+  cheese?: import('./shared/cheese.ts').CheeseFrame;
   car: VehicleState;
   camera: { pos: Vec3; forward: Vec3; up: Vec3; vel: Vec3; mode: CameraMode };
   place: PlaceId;

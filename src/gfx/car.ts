@@ -58,6 +58,13 @@ class Rig {
     this.fresh = false;
   }
   point(i: number, out: V) { for (let k = 0; k < 3; k++) out[k] = this.pos[k] + this.data[i * 20 + 4 + k]; }
+  joint(i: number, out: V, q: Quat) {
+    const o = 20 * i;
+    if (!this.data[o + 7]) return false;
+    this.point(i, out);
+    for (let k = 0; k < 4; k++) q[k] = this.data[o + k];
+    return true;
+  }
   /** Take a copy before the next picture changes it. */
   still(i: number) {
     const o = 20*i, d = this.data;
@@ -526,6 +533,11 @@ export class Car implements Drawable {
   /** pose for everything that asks where the car is: ray tracing, shade under the car, lamps */
   get glow(): ArrayLike<number> { return this.lampGlow; }
   get soilColor(): V { return this.dirtColor; }
+  /** Where to put something the rider wears or holds, after the bones have moved. */
+  joint(name: string, out: V, q: Quat) {
+    const i = this.model?.index.get(name);
+    return this.shown && i !== undefined && this.rig.joint(i, out, q);
+  }
   get headlamp() { return this.act?.headlamp; }
   get where(): { pos: V; quat: Quat; on: boolean } { return { pos: this.rig.pos, quat: this.rig.quat, on: this.shown }; }
 }

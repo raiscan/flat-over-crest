@@ -126,8 +126,8 @@ export function layOut(stage: StageData, ground: Ground) {
         }
         break;
       }
-      case 'catcher': case 'roller': case 'starter':
-        person(p.type === 'starter' ? 3 : p.type === 'catcher' || yaw > 0 ? 0 : 2, x, z, yaw, rng, p.type === 'roller' ? undefined : y);
+      case 'catcher': case 'roller': case 'heaver': case 'starter':
+        person(p.type === 'starter' ? 3 : p.type === 'catcher' || yaw > 0 ? 0 : 2, x, z, yaw, rng, p.type === 'roller' || p.type === 'heaver' ? undefined : y);
         appoint(people[people.length - 1], props[props.length - 1], p.type, n ?? 0); break;
       case 'marshal': person(rng.int(16, 17), x, z, yaw, rng); break;
       case 'photographer': person(rng.int(18, 19), x, z, yaw, rng); break;

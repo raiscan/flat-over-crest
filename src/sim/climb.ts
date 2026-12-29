@@ -152,6 +152,7 @@ export class HillBike implements Vehicle {
       const bank = this.ground.height(this.x + dx, -this.s + dz) - this.ground.height(this.x - dx, -this.s - dz);
       this.side = end === 'back' || bank < (end === 'stuck' ? .68 : 0) ? -1 : 1;
       if (end === 'back') this.rise = 2.2;
+      if (this.cheese) car.airTime = 0;
       if (end === 'cheese') { this.rise = 3.5; car.speed = -2; }
       if (end === 'rock') {
         events.push({ type: 'land', speed: Math.max(2, car.speed * .54) });
@@ -175,7 +176,7 @@ export class HillBike implements Vehicle {
       this.aimed = this.yaw; // the rider chose the line, even with all the steering help on
       this.started = true;
     }
-    this.time += dt; this.cheese?.step(this.s, false);
+    this.time += dt; this.cheese?.step(this.s, false, this.aids.lane * .25);
     const h = this.ground.sample(this.x, -this.s, this.tyre), v = car.speed, g = c.gravity, a = this.slope(), normal = g * dcos(a);
     const surface = surfaces[h.surface], help = this.aids.slides * .25, line = this.aids.lane * .25;
     const grass = this.hill.hill === 'grass', rock = this.hill.hill === 'rock';
@@ -183,10 +184,11 @@ export class HillBike implements Vehicle {
     const offset = rock ? this.x - shelf(this.s) : grass ? this.x - rut(this.s, track) : 0;
     const groove = grass ? (1 - smoothstep(.27, 1.03, Math.abs(offset))) * smoothstep(22, 49, this.s) : 0;
     const target = rock ? (this.x - shelf(this.s + 10)) * .10 + this.aimed * .5 : this.aimed;
-    const stick = clamp(hands.steer + line * (this.yaw - target) * 2.4 * (1 - .7 * Math.abs(hands.steer)), -1, 1);
+    const steer = this.cheese?.steer(car, hands.steer, line) ?? hands.steer;
+    const stick = clamp(steer + line * (this.yaw - target) * 2.4 * (1 - .7 * Math.abs(hands.steer)), -1, 1);
     const rate = this.lean.rate(v, surface[0]), to = datan(-stick * this.lean.top(v, surface[0]) / g), roll = this.roll;
     this.roll += clamp((to - roll) * this.lean.pull, -rate, rate) * dt;
-    const turn = (g * dsin(this.roll) / dcos(this.roll)) / Math.max(3, v) * (1 - .82 * saturate(this.lift * 2.5));
+    const turn = (g * dsin(this.roll) / dcos(this.roll)) / Math.max(3, v) * (1 - .82 * saturate(this.lift * 2.5)) * (this.bounce ? .09 : 1);
     // A rut pushes on both tyres. Cross it squarely to break free.
     const toe = groove * (datan((this.x - rut(this.s + 3, track)) / 3) - this.yaw) * Math.min(1, v / 5);
     this.yaw = clamp(this.yaw + (turn + toe * 3.8) * dt, -1.18, 1.18);
@@ -197,7 +199,7 @@ export class HillBike implements Vehicle {
     this.request = 0;
     // A spade tyre cuts into the face. Harder pull transfers weight to the rear until the front has none.
     const load = clamp(1 - c.front + (drive * c.cg) / (normal * c.wheelbase), .35, 1);
-    const rubber = this.cheese ? 1.46 : rock ? 1.13 - .59 * smoothstep(.4, .88, Math.abs(offset) / room(this.s)) : grass ? 1 + .42 * groove : 1;
+    const rubber = this.cheese ? this.cheese.grip(this.x, this.s) : rock ? 1.13 - .59 * smoothstep(.4, .88, Math.abs(offset) / room(this.s)) : grass ? 1 + .42 * groove : 1;
     const grip = rubber * surface[0] * tyres.rearGrip * tyres.traction * 1.79 * normal * load * (1 - .22 * Math.abs(this.roll));
     const spin = Math.max(0, drive - grip) * (1 - this.aids.spin * .21);
     this.spin += (spin - this.spin) * 9 * dt;
@@ -212,14 +214,16 @@ export class HillBike implements Vehicle {
     const torque = thrust * (c.cg * dcos(tilt) + arm * dsin(tilt)) - normal * (arm * dcos(tilt) - c.cg * dsin(tilt));
     this.tip += (torque * c.mass / (c.pitchInertia + c.mass * (arm * arm + c.cg * c.cg)) - 3.1 * this.tip - (6 + 22 * help) * tilt) * dt;
     this.lift = Math.max(0, tilt + this.tip * dt); if (!this.lift) this.tip = 0;
-    const horizontal = speed * dcos(a), vx = -horizontal * dsin(this.yaw), forward = horizontal * dcos(this.yaw);
+    const jump = this.cheese?.takeOff(car, speed, a);
+    const horizontal = jump ? jump.across : speed * dcos(a), vx = -horizontal * dsin(this.yaw), forward = horizontal * dcos(this.yaw);
     this.x += vx * dt; this.s += forward * dt;
-    this.pitch = this.slope() + this.lift;
-    this.springs(normal + (this.pitch - this.lift - a) * speed * HZ, thrust - this.drive.brake);
+    const height = this.ground.height(this.x, -this.s), slope = this.slope();
+    if (jump) this.bounce = jump.land(height, slope, g, car, events);
+    this.pitch = (jump ? jump.pitch : slope) + this.lift;
+    this.springs(this.bounce ? 0 : normal + (this.pitch - this.lift - a) * speed * HZ, thrust - this.drive.brake);
     car.angVel[0] = this.tip; car.angVel[1] = turn; car.angVel[2] = (this.roll - roll) / dt;
-    car.vel[0] = vx; car.vel[1] = speed * dsin(a); car.vel[2] = -forward;
+    car.vel[0] = vx; car.vel[1] = jump ? jump.up : speed * dsin(a); car.vel[2] = -forward;
     this.publish();
-    const height = this.ground.height(this.x, -this.s);
     if (height > this.height) { this.height = Math.min(height, this.hill.rise - .01); this.markX = this.x; this.markS = this.s; }
     this.lost = speed < .45 && (this.s > 30 || this.time > 2) ? this.lost + dt : 0;
     if (this.lift > .58) this.finish('back', events);
@@ -260,12 +264,13 @@ export class HillBike implements Vehicle {
     const car = this.state, top = this.end === 'top', g = this.tuning.chassis.gravity;
     this.after += dt;
     const t = this.after, slope = this.slope(), was = car.speed;
+    const flight = top && this.bounce ? this.cheese?.jump : undefined;
     const roll = this.roll, tilt = this.pitch;
     this.drive.release(car);
     this.spin *= 1 - 6 * dt;
     if (top) {
       car.shed![1] = -t;
-      car.brake = was > 0 ? .67 : 0;
+      car.brake = was > 0 && !flight ? .67 : 0;
       car.speed = Math.max(0, was - (5 + 4 * smoothstep(6, 14, was)) * dt);
       this.lift *= 1 - 6 * dt; this.roll *= 1 - 5 * dt;
     }
@@ -284,12 +289,16 @@ export class HillBike implements Vehicle {
         this.bounce = 0; this.rise = this.rise < -1 ? -this.rise * .54 : 0;
       }
     }
-    const across = car.speed * dcos(slope);
+    const across = flight ? flight.across : car.speed * dcos(slope);
     car.vel[0] = -across * dsin(this.yaw); car.vel[1] = car.speed * dsin(slope) + this.rise; car.vel[2] = -across * dcos(this.yaw);
     this.x += car.vel[0] * dt; this.s -= car.vel[2] * dt;
-    this.pitch = slope + this.lift;
+    if (flight) {
+      this.bounce = flight.land(this.ground.height(this.x, -this.s), this.slope(), g, car, events);
+      car.vel[1] = flight.up;
+    }
+    this.pitch = (flight ? flight.pitch : slope) + this.lift;
     car.angVel[0] = (this.pitch - tilt) * HZ; car.angVel[1] = 0; car.angVel[2] = (this.roll - roll) * HZ;
-    this.springs(g, 0);
+    this.springs(flight && this.bounce ? 0 : g, 0);
     this.publish();
   }
 

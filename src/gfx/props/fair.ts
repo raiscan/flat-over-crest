@@ -21,14 +21,20 @@ export function appoint(p: Spectator, instance: PropInstance, role: string, stat
   p.scale = instance.sx = instance.sy = instance.sz = (big ? 1.08 : 1) + .047 * p.phase;
 }
 
-export function direct(p: Spectator, race: CheeseFrame, car: VehicleState | null, ground: Ground) {
+export function direct(p: Spectator, race: CheeseFrame, car: VehicleState | null, ground: Ground, dt = 1 / 60) {
   const job = p.duty;
   if (!job) {
     p.point = 0;
     if (p.style < 16 && !p.escaping && car && Math.abs(car.pos[2] - p.z) < 42) {
-      for (const w of race.wheels) if (w.number >= 0 && w.age > -15 && w.age < 68) {
-        p.point = smoothstep(-15, 6, w.age) * (1 - smoothstep(30, 68, w.age));
-        break;
+      if (race.smell >= 0 && Math.abs(car.pos[2] - p.z) < 17 && race.tick - race.smell < 530) {
+        const t = race.tick - race.smell;
+        p.point = -smoothstep(0, 32, t) * (1 - smoothstep(425, 530, t));
+      } else for (let i = 0; i < race.wheels.length; i++) {
+        const w = race.wheels[i];
+        if (w.number >= 0 && w.age > -15 && w.age < 68) {
+          p.point = smoothstep(-15, 6, w.age) * (1 - smoothstep(30, 68, w.age));
+          break;
+        }
       }
     }
     return;
@@ -44,28 +50,29 @@ export function direct(p: Spectator, race: CheeseFrame, car: VehicleState | null
     job.signal = 1 - smoothstep(0, 52, race.tick);
     return;
   }
-  let best = Infinity;
-  const bottom = job.role === 'catcher';
+  const bottom = job.role === 'catcher', help = job.role === 'heaver';
   for (let i = 0; i < race.wheels.length; i++) {
     const w = race.wheels[i];
-    if (w.number < 0) continue;
+    if (w.number < 0 || w.split >= 0) continue;
     if (bottom) {
-      if (w.z < -9 || Math.round(w.x / 2.35) !== job.station) continue;
-      const d = Math.abs(w.z - 12);
-      if (d >= best) continue;
-      best = d;
-    } else if (w.age > 34 || Math.abs(w.x - job.station) > .5) continue;
-    job.wheel = w;
+      if (w.catcher !== job.station) continue;
+    } else if (w.age > 34 || Math.abs(w.x - job.station) > .5 || help && w.kind !== 'giant') continue;
+    job.wheel = w; break;
   }
   const w = job.wheel;
   if (bottom) {
-    const ready = w ? smoothstep(-9, 10, w.z) : 0;
+    const ready = w ? smoothstep(-17, 10, w.z) : 0;
     p.x = p.homeX + (w ? w.x - p.homeX : 0) * ready;
     p.yaw = p.homeYaw;
     p.head = 0;
     job.bend = ready * (1 - smoothstep(0, 45, w?.caught ?? 0));
   } else if (w && !p.escaping) {
     p.yaw = p.homeYaw; p.head = 0;
+    if (w.age < 0 && !p.hold) {
+      // A pair coming back from a leap must walk to their wheel, even if it is halfway back to the table.
+      p.z += clamp(w.z - (help ? 1.27 : .32) - p.z, -7 * dt, 7 * dt);
+      p.y = ground.height(p.x, p.z);
+    }
     job.bend = smoothstep(-66, -6, w.age) * (1 - smoothstep(3, 34, w.age));
   }
 }
@@ -74,7 +81,8 @@ type Reach = (hand: number, weight: number, x: number, y: number, z: number, ex:
 export function gesture(p: Spectator, reach: Reach) {
   const job = p.duty;
   if (!job) {
-    if (p.point) reach(0, p.point, .43, .52, -.93, .7, -.6, 0);
+    if (p.point && p.point < 0) reach(1, -p.point, -.29, .2, -.37, .6, -.9, .8, .8);
+    else if (p.point) reach(0, p.point, .43, .52, -.93, .7, -.6, 0);
     return;
   }
   if (job.role === 'starter') {
@@ -83,7 +91,7 @@ export function gesture(p: Spectator, reach: Reach) {
   }
   const w = job.wheel;
   if (!w) return;
-  const catchIt = job.role === 'catcher', power = catchIt ? smoothstep(-9, 10, w.z) : 1 - smoothstep(0, 34, w.age);
+  const catchIt = job.role === 'catcher', power = catchIt ? smoothstep(-17, 10, w.z) : 1 - smoothstep(0, 34, w.age);
   const dx = (w.x - p.x) / p.scale, dz = (w.z - p.z) / p.scale, r = CHEESES[w.kind].radius;
   const c = Math.cos(p.yaw), s = Math.sin(p.yaw);
   const x = c * dx - s * dz, z = c * dz + s * dx;
