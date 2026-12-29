@@ -10,50 +10,37 @@ const pitch = .81, first = -1.218;
 
 const ivory = '#fff0cf', port = '#761930', black = '#271c1c';
 
+const name = 'Not a Bus';
+
 function lettering(k: BodyKit, s: number) {
-  const left = s < 0, w = left ? 3.787 : 2.748, x = 1.175 * s, y = 2.366, z = 1.091;
-  k.box(nickel, [x, y, z], [.048, .273, w + .069], k.lod ? 0 : .019);
-  k.sign(face(s), [x + s * .029, y, z], [w, .244], ivory, p => {
-    p.box(port, .4, 5, 99.2, 90);
-    p.text(ivory, left ? 'WE ARE SORRY FOR ANY EXCITEMENT.' : 'THIS IS A TRAIN.', 2.3, 21, 95.4, 58, .101, 1.76);
-  });
+  const w = 3.89, h = .469, x = 1.201 * s, y = 2.348, z = 1.139;
+  k.box(nickel, [x, y, z], [.071, h + .041, w + .062], k.lod ? 0 : .02);
+  k.words(face(s), [x + s * .039, y, z], [w, h], name, port, ivory);
   k.number(face(s), [s * 1.216, 2.356, first], .342);
 }
 
-const third = 2 * Math.PI / 3;
-function destination(k: BodyKit, rear = false) {
-  const s = rear ? 1 : -1, y = rear ? 3.371 : 3.381, z = rear ? 3.641 : -2.172, pin: V = [0, y, z];
-  k.box(cream, [0, y, z - s * .122], [1.793, .415, .356], .096);
-  k.box(ink, pin, [1.662, .338, .148], .046);
+function destination(k: BodyKit) {
+  const y = 3.381, z = -2.133, pin: V = [0, y, z];
+  k.box(cream, [0, y, z + .093], [1.793, .415, .356], .096);
+  k.box(ink, [0, y, z - .043], [1.662, .345, .152], .046);
   if (k.lod !== 2) for (const t of [-1, 1]) {
-    k.box(nickel, [0, y + t * .139, z + s * .084], [1.602, .034, .063]);
-    k.box(nickel, [.777 * t, y, z + s * .084], [.049, .288, .068]);
+    k.box(nickel, [0, y + t * .144, z - .159], [1.602, .037, .086]);
+    k.box(nickel, [.777 * t, y, z - .159], [.049, .288, .089]);
   }
-  // Two ends of the same roll. A soft landing leaves both blinds where they are.
-  k.spring(rear ? 'rearBlind' : 'blind', pin, { limit: third, hz: 5.1, damping: .69,
-    move: m => ((m.landings + 1) % 3 - 1) * third }, () => {
-    for (const [i, word] of ['ALL STATIONS', 'SOME STATIONS', 'A FIELD'].entries()) {
-      k.rotate(pin, [-i * third, 0, 0], () => {
-        k.sign(rear ? 'back' : 'front', [0, y, z + s * .088], [1.537, .297], black, p => {
-          const start = [6, 4, 22][i];
-          p.text(ivory, word, start, 21, 100 - 2 * start, 58, 0, 1.81);
-        });
-      });
-    }
+  // A hard landing pulls half a name below the sill. The next one shakes it back into place.
+  k.spring('blind', pin, { limit: .041, low: -.76, hz: 4.5, damping: .47,
+    move: m => m.landings % 2 ? -.714 : 0 }, () => {
+    k.words('front', [0, y, z - .161], [1.519, .274], name, black, ivory);
   });
 }
 
-function plate(k: BodyKit) {
-  k.box(nickel, [0, 2.394, 3.739], [1.244, .273, .06], .017);
-  k.sign('back', [0, 2.394, 3.773], [1.193, .232], ivory, p => {
-    p.text(black, 'BUS', 5, 21, 41, 59, .038, 1.78);
-    p.box('#dbcaa3', 46, 9, 51, 82);
-  });
-  const tape: V = [.243, 2.404, 3.784];
-  k.rotate(tape, [0, 0, .09], () => k.sign('back', tape, [.732, .215], '#d39952', p => {
-    p.line('#f8bc6f', 5, [0, 4], [99, 4]);
-    p.text(black, 'TRA1N', 6, 21, 88, 58, .139, 1.83);
-  }));
+function vents(k: BodyKit) {
+  k.box(ink, [0, 2.396, 3.731], [1.169, .244, .038], .014);
+  for (let j = 0; j < k.pick(5, 4, 2); j++) {
+    const w = Math.abs(2.2 - j);
+    k.box(nickel, [0, 2.299 + .194 * j / k.pick(4, 3, 1), 3.762], [1.161 - w * .04, k.lod === 2 ? .054 : .024, .052]);
+  }
+  k.tube(line, [0, 2.397, 3.739], [0, 2.397, 3.804], .081, .069);
 }
 
 function saloon(k: BodyKit) {
@@ -137,7 +124,7 @@ function brightwork(k: BodyKit) {
       if (near) for (let j = -2; j <= 2; j++) k.box(nickel, [0, 3.704 + .018 * z, z + .09 * j], [.648, .025, .031]);
     }
   }
-  plate(k);
+  vents(k);
 }
 
 function windows(k: BodyKit, s: number) {
@@ -266,7 +253,7 @@ function coach(k: BodyKit) {
     mouldings(k, s); lettering(k, s);
   });
   screen(k); screen(k, true); tickets(k); saloon(k); entry(k); brightwork(k);
-  destination(k); destination(k, true);
+  destination(k);
 }
 
 const marker = '#332721', tape = '#d69a4f', highlight = '#edbb79', soot = '#3b342f', redLead = '#a2281c';
@@ -544,8 +531,8 @@ function engine(k: BodyKit) {
 }
 
 export default {
-  id: 'replacement', name: 'Replacement Bus', frames: ['sixpence'],
-  line: 'The train is a bus today. It will call at everywhere, briefly, from above.',
+  id: 'replacement', name, frames: ['sixpence'],
+  line: 'It will call at everywhere, briefly, from above.',
   paint: [red, cream, '#cf7444'],
   horn: [[0, .067, 372, 121, .396, 'clack'], [.046, 1.339, 707, 611, .081, 'noise'],
     [.084, .564, 857, 851, .625, 'ring'], [.089, .394, 1647, 1644, .179, 'sine'],
