@@ -45,6 +45,19 @@ test('pick a line in your own time, climb, fall once, then ride again from rest'
   expect(v.state).toEqual(new HillBike(stage, ground, 'conker').state);
 });
 
+test('steering help holds the line chosen at the gate, even when the thumb comes off the stick', () => {
+  const bike = new HillBike(stage, ground, 'conker'), events: SimEvent[] = [];
+  bike.setAids(LEVELS.full);
+  for (const side of [-1, 1]) {
+    bike.place(0);
+    const aim = gas(0, side);
+    for (let i = 0; i < 120; i++) bike.step(tick, aim, events);
+    expect(bike.started).toBe(false);
+    for (let i = 0; i < 600 && !bike.end; i++) bike.step(tick, full, events);
+    expect(bike.state.d * side).toBeGreaterThan(10);
+  }
+});
+
 test('the same inputs give the same ride at 30, 60 and 120 pictures a second', () => {
   for (const id of BIKES) {
     const bike = new HillBike(stage, ground, id);

@@ -65,6 +65,7 @@ export class HillBike implements Vehicle {
   private x = 0;
   private s = 0;
   private yaw = 0;
+  private aimed = 0;
   private roll = 0;
   private pitch = 0;
   private lift = 0;
@@ -103,7 +104,7 @@ export class HillBike implements Vehicle {
     car.vel.fill(0); car.angVel.fill(0);
     for (const w of car.wheels) { w.steer = w.travel = w.spin = w.spinRate = w.slipLat = w.slipLong = 0; }
     this.end = null; this.started = fast > 0 || s > 0; car.speed = fast;
-    this.request = this.accumulator = this.time = this.after = this.lost = this.bounce = this.rise = this.lift = this.tip = this.yaw = this.roll = this.spin = 0;
+    this.request = this.accumulator = this.time = this.after = this.lost = this.bounce = this.rise = this.lift = this.tip = this.yaw = this.aimed = this.roll = this.spin = 0;
     this.markS = this.markX = this.height = 0;
     this.drive.reset(car);
     this.x = x; this.s = s - b.wheelbase / 2;
@@ -140,16 +141,19 @@ export class HillBike implements Vehicle {
     if (this.end) { this.coast(events); return; }
     if (!this.started) {
       if (!this.drive.starts(hands)) {
-        this.yaw = clamp(this.yaw - hands.steer * dt * .65, -.63, .63);
+        const room = datan(this.hill.width * .96 / this.hill.length);
+        const limit = lerp(.63, room, this.aids.lane * .25);
+        this.yaw = clamp(this.yaw - hands.steer * dt * (.65 - .06 * this.aids.lane), -limit, limit);
         this.s = -c.wheelbase * dcos(this.yaw) / 2; this.x = c.wheelbase * dsin(this.yaw) / 2;
         this.publish(); return;
       }
+      this.aimed = this.yaw; // the rider chose the line, even with all the steering help on
       this.started = true;
     }
     this.time += dt;
     const h = this.ground.sample(this.x, -this.s, this.tyre), v = car.speed, g = c.gravity, a = this.slope(), normal = g * dcos(a);
     const surface = surfaces[h.surface], help = this.aids.slides * .25, line = this.aids.lane * .25;
-    const stick = clamp(hands.steer + line * this.yaw * 2.4 * (1 - .7 * Math.abs(hands.steer)), -1, 1);
+    const stick = clamp(hands.steer + line * (this.yaw - this.aimed) * 2.4 * (1 - .7 * Math.abs(hands.steer)), -1, 1);
     const rate = this.lean.rate(v, surface[0]), to = datan(-stick * this.lean.top(v, surface[0]) / g), roll = this.roll;
     this.roll += clamp((to - roll) * this.lean.pull, -rate, rate) * dt;
     const turn = (g * dsin(this.roll) / dcos(this.roll)) / Math.max(3, v) * (1 - .82 * saturate(this.lift * 2.5));
