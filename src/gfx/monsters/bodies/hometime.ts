@@ -111,10 +111,9 @@ function ironwork(k: BodyKit) {
     }
   });
   scraper(k);
-  const p: V = [0, 3.626, -.632];
-  k.box(cream, [0, 3.604, -.632], [1.365, .039, .375], .011);
-  k.rotate(p, [0, Math.PI, 0], () => k.words('top', p, [1.339, .324], 'THIS WAY UP', pale, '#213442'));
   if (!far) {
+    for (let j = -2; j <= 2; j++)
+      k.tube(cream, [j * .278, 3.596, -1.44], [j * .278, 3.61, .231], .025, .025, 5);
     // Mud on the hatch above the scraper. One small boot and one very large one.
     const lid: V = [0, 2.586, -2.175];
     k.rotate(lid, [-.117, 0, 0], () => {
@@ -242,13 +241,9 @@ function bed(k: BodyKit) {
     k.box(steel, [i * .166, 2.353, 1.706], [.029, .014, 2.151]);
   k.both(s => {
     const x = s * 1.321;
-    k.box(orange, [s * 1.316, 2.135, 1.49], [.132, .413, 2.635], !k.lod ? .049 : 0);
-    k.sign(face(s), [s * 1.386, 2.141, 1.499], [2.464, .269], '#213442', pen => {
-      pen.line('#ffa14b', 2.69, [1, 8], [99, 8]);
-      pen.line('#ffa14b', 2.69, [1, 92], [99, 92]);
-      pen.text(pale, s < 0 ? "WE'LL SAY NO MORE ABOUT IT" : 'SAME TIME NEXT WEEK', 2.4, 22, 95.2, 56, .097, 1.76);
-    });
-    k.box(wear, [x, 2.348, 1.493], [.127, .029, 2.539]);
+    k.box(orange, [s * 1.316, 2.211, 1.49], [.132, .575, 2.635], !k.lod ? .043 : 0);
+    k.words(face(s), [s * 1.386, 2.212, 1.49], [2.516, .486], 'HOME TIME', '#213442', pale);
+    k.box(wear, [x, 2.501, 1.493], [.127, .029, 2.539]);
     if (far) return;
     k.box(steel, [x, 1.941, 1.49], [.135, .043, 2.54]);
     for (let j = 0; j < 2; j++) {
@@ -266,8 +261,6 @@ function bed(k: BodyKit) {
       k.box(amber, [s * 1.41, 1.929, z], [.019, .052, .088]);
     }
   });
-  k.box(steel, [.809, 2.418, 2.807], [.709, .194, .058], !k.lod ? .009 : 0);
-  k.plate('back', [.809, 2.419, 2.839], 'N1GHT', .656);
 }
 
 function recovery(k: BodyKit) {
@@ -472,6 +465,14 @@ function sleeper(k: BodyKit) {
       [2.102, 2.343, 2.76, .471], [2.31, 2.603, 2.757, .501]], 1);
   });
   k.box(black, [0, 2.368, 1.757], [1.039, .092, .835], .028);
+  // The arrows on the folded edge of its roof point the wrong way.
+  const hem = (y: number): V[] => [-.453, .453].map(x => [x, y, 2.111 + .8 * (y - 2.343)]);
+  k.drape([hem(2.583), hem(2.416)], [.906, .219], '#12151a', pen => {
+    for (const x of [14, 86]) {
+      pen.box(amber, x - 2.7, 9, 5.4, 42);
+      pen.fill(amber, [x - 9, 48], [x, 93], [x + 9, 48]);
+    }
+  });
   k.box(black, [0, 2.816, 2.719], [1.204, .136, .16], .047);
   k.both(s => {
     for (const i of [0, 1]) littleWheel(k, s, i);
@@ -489,7 +490,7 @@ function sleeper(k: BodyKit) {
 
 export default {
   id: 'hometime', name: 'Home Time', frames: ['stilts'],
-  line: 'Rescued 114 champions. Every one of them said they had meant to do that.',
+  line: 'All 114 champions said they had meant to do that.',
   paint: ['#f55114', '#ffefc4', '#297f88'],
   horn: [
     [0, .153, 866, 862, .56, 'sine'], [.006, .143, 1732, 1724, .106, 'sine'],
