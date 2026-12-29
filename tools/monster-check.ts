@@ -90,7 +90,7 @@ function sound(steps?: Steps) {
   }
 }
 function turn(t: Tri, { spec, axis, pin }: Hinge, f: number) {
-  const max = spec.limit ?? 1, theta = f < 0 ? (spec.low ?? -max) * -f : max * f;
+  const max = spec.limit ?? 1, theta = spec.motor || spec.spin ? Math.PI * f : f < 0 ? (spec.low ?? -max) * -f : max * f;
   const c = Math.cos(theta), s = Math.sin(theta);
   return t.map(a => {
     const r = sub(a, pin);
@@ -188,7 +188,7 @@ export function checkShell(id: Monster, lod: number, body: Body, sheet?: Signs) 
         const sweep = (points: Tri, depth: number) => {
           if (depth === chain.length) { if (depth) verify(points, p.material, node.name, false, hub); return; }
           const h = chain[depth], spec = h.spec;
-          if (spec.show || !(spec.force || spec.wind || spec.throttle || spec.move || spec.flutter || spec.hang || spec.rear || spec.horn || spec.spin)) {
+          if (spec.show || !(spec.force || spec.wind || spec.throttle || spec.move || spec.flutter || spec.hang || spec.rear || spec.horn || spec.spin || spec.motor)) {
             sweep(points, depth + 1); return;
           }
           for (const f of (chain.length === 1 ? [-1, -.5, .5, 1] : [-1, 0, 1])) sweep(turn(points, h, f), depth + 1);
