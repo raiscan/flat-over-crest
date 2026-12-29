@@ -125,7 +125,7 @@ export class ClubHud {
     if (!changed && this.speed === p.speed && this.angle === p.angle && this.amount === amount && this.result === p.result && this.hint === p.hint && this.reason === p.reason && this.pull === p.pull && this.unit === units && this.free === free) return;
     this.speed = p.speed; this.angle = p.angle; this.amount = amount; this.result = p.result; this.hint = p.hint; this.reason = p.reason; this.pull = p.pull; this.unit = units; this.free = free;
     const { test, mark, result } = p, goal = test?.goal;
-    const why = goal === 'flicks' || !test && p.reason === 'count';
+    const why = goal === 'flicks' || !test && !!p.reason;
     this.note.hidden = !why && !test && !free;
     if (this.note.hidden) return;
     let answer = 'Free practice', words = 'Pause for set-up and lap times.', number = '';

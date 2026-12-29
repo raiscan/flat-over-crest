@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { close, open, type El } from './page.ts';
+import { fixture } from '../sim/fixture.ts';
 import { Practice } from '../../src/game/practice.ts';
 import { makePreview } from '../../src/game/rules.ts';
 import { testOf } from '../../src/shared/career.ts';
@@ -31,6 +32,18 @@ test('the instructor on snow, in both units, leaves the stage clock to its own r
   expect(note.textContent).toContain('21.7° of 22°'); // a near miss mustn't read as a pass
   p.reason = 'count'; p.value = 1; hud.frame(frame); expect(note.textContent).toContain('That counts!'); expect(note.textContent).toContain('1 / 2');
   p.reset(LOOPS[1]); hud.frame(frame); expect(note.textContent).toContain('Back to snow');
+  // Coming straight from the map, the same advice is there on the snow straight.
+  const free = new Practice(p.motor), car = fixture().vehicle().state, snow = LOOPS[2];
+  hud.begin({ ...info, practice: free }); frame.time = 9; frame.speed = 16;
+  const instructor = el.querySelector('.mile-note')!;
+  const miss = (s: number, serial: number) => {
+    car.s = s; free.step(9 + serial, car.pos[2], car, 16, 0, [], 0, { serial, speed: 16, angle: .21, reason: 'early' }); hud.frame(frame);
+  };
+  miss(100, 1); expect(instructor.hidden).toBe(true);
+  miss(snow.base + snow.bend, 2); expect(instructor.hidden).toBe(true);
+  miss(snow.base + 100, 3); expect(instructor.hidden).toBe(false);
+  expect(instructor.textContent).toContain('Wait a blink before the handbrake.');
+  expect(instructor.textContent).not.toContain('/ 2');
   hud.begin({ ...info, spec: testOf('i3')!.road, practice: undefined }); hud.frame(frame);
   expect(el.querySelector('.mile-clock')).toBeNull(); expect(el.querySelector('.mile-note')).toBeNull();
 });

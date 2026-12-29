@@ -95,7 +95,9 @@ export class Practice {
     const lesson = loop === this.home && !this.finished ? this.lesson : undefined;
     if (pencil && this.serial !== pencil.serial) {
       this.serial = pencil.serial;
-      if (pencil.reason === 'count' || this.reason !== 'count' || this.fade - now < 2) {
+      // Even without a test, teach between the snow line and the fifty board. Leave the bends to the driver.
+      const coach = this.test ? this.test.goal === 'flicks' && loop === this.home : loop === LOOPS[2] && s < loop.bend - 50;
+      if (coach && (pencil.reason === 'count' || this.reason !== 'count' || this.fade - now < 2)) {
         this.reason = pencil.reason; this.speed = pencil.speed; this.angle = pencil.angle; this.fade = now + SHOW_FLICK;
       }
     }
