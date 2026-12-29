@@ -61,8 +61,8 @@ try {
   await page.setViewportSize(stone ? { width: 1920, height: 1080 } : { width: 3440, height: 1440 }); await shot('wide');
   await page.setViewportSize({ width: 1280, height: 720 });
   if (stone) {
-    await page.keyboard.type('parp'); await page.waitForTimeout(1800);
-    assert(await page.evaluate(() => window.game!.shed.has('secondwind')));
+    await click('[data-car="secondwind"]'); await click('.foc-take'); await page.waitForTimeout(1800);
+    assert(await page.evaluate(() => window.game!.shed.has('secondwind') && !window.game!.shed.has('soletrader')));
   }
   await page.keyboard.type(stone ? 'toes' : 'oink'); assert(await page.evaluate(([id]) => window.game!.shed.has(id), [first] as const));
   await page.waitForTimeout(1800); await shot(stone ? 'sole-trader' : 'piggyback');
