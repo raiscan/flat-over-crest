@@ -1,4 +1,5 @@
-import { type Press, mix, clamp } from './press.ts';
+import { Press, mix, clamp } from './press.ts';
+import type { Pair } from './kit.ts';
 
 const ivory = 0xfff4d1, white = 0xffffff;
 const bevel = (c: number, d: number, light: number, w = 4) => mix(c, light > 0 ? white : 0x160e23, clamp(1 - d / w) * Math.abs(light) * .8);
@@ -272,7 +273,7 @@ function nobumping(p: Press) {
   p.bend = hill;
   p.add(rails, 13);
   p.print((x, y, d, l) => bevel(mix(0xff9928, 0xffdf57, d / 9), d, l, 3), 4.4, plum, 1.6, 0xffe393, 2, 7, 0x8e1c36);
-  const bulbs: [number, number][] = [];
+  const bulbs: Pair[] = [];
   for (const s of rails.split('|')) {
     const a = s.split(' ').map(Number);
     for (let j = 2; j < a.length; j += 2) {
@@ -286,6 +287,17 @@ function nobumping(p: Press) {
   for (const [x, y] of bulbs) p.dot(x, y, 7.2);
   p.print((x, y, d, l) => mix(0xffb11b, 0xfffff1, d / 2.7 + l * .4), 1.5, 0x86202a);
   p.add(gleam, 0, 508, -14, 1.92); p.add(gleam, 0, 830, 73, 1.3); p.print(white);
+  return bulbs;
+}
+
+// Drill the holes from the same drawing as the rings round the bulbs.
+let holes: Pair[] | undefined;
+export function bumpLights() {
+  if (!holes) {
+    const p = new Press(), dots = nobumping(p), { left, top, width, height } = p.bounds();
+    holes = dots.map(([x, y]) => [(x - left) / width, (y - top) / height]);
+  }
+  return holes;
 }
 
 function movinghouse(p: Press) {

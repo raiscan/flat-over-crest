@@ -95,3 +95,27 @@ test('a wash of paint stops at the same edge as the outline, including past the 
   expect(Buffer.compare(a.decals, b.decals)).toBe(0);
   expect(Buffer.compare(a.mask, b.mask)).toBe(0);
 });
+
+test('the lamps on the spring sit over their printed sockets on both sides of the dodgem', () => {
+  const sheet = new Signs(), size: [number, number] = [3.139, .537], ground = '#111322';
+  const { x, y, w, h } = sheet.reserve(ground, size, p => p.name('nobumping'));
+  const { decals } = sheet.print();
+  for (const lod of [0, 1, 2]) {
+    const k = new BodyKit('stilts', lod, sheet);
+    k.spring('ring', [0, 2.208, .172], {}, () => k.both(s => k.name(face(s), [1.628 * s, 2.208, .172], size, 'nobumping', ground)));
+    const ring = k.finish().find(n => n.name === 'spring_ring')!;
+    const lights = ring.parts.find(p => p.material === 'bulb_fff3bb')!;
+    expect(lights.index.length / 3).toBe([5088, 2120, 324][lod]);
+    const pos = lights.position, centres = [0, 0];
+    // The poles span the lens, which is at most 14 mm proud. Work back from its centre to the sheet.
+    for (let i = 0; i < pos.length; i += 3 * [14, 7, 5][lod]) {
+      const side = Math.sign(pos[i]);
+      centres[side > 0 ? 1 : 0]++;
+      if (Math.max(Math.abs(pos[i]), Math.abs(pos[i + 3])) > 1.642) throw Error('Lamp beyond the rubber.');
+      const u = .5 - side * pos[i + 2] / size[0], v = .5 - pos[i + 1] / size[1];
+      const pixel = (paper * (y + Math.floor(v * h)) + x + Math.floor(u * w)) * 4;
+      if (decals[pixel] < 225 || decals[pixel + 1] < 156 || decals[pixel + 2] < 80) throw Error('Lamp off its socket.');
+    }
+    expect(centres).toEqual(lod === 2 ? [27, 27] : [106, 106]);
+  }
+});

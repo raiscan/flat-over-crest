@@ -53,7 +53,7 @@ export class Press {
     this.cuts = []; this.bend = undefined;
   }
 
-  run(w: number, h: number) {
+  bounds() {
     let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
     for (const { cuts, key, rim, dx, dy } of this.layers) for (const { r, loops } of cuts) {
       const e = r + key + rim + 1;
@@ -62,7 +62,12 @@ export class Press {
         right = Math.max(right, x + e + Math.max(0, dx)); bottom = Math.max(bottom, y + e + Math.max(0, dy));
       }
     }
-    const sx = w / (right - left), sy = h / (bottom - top), scale = Math.min(sx, sy);
+    return { left, top, width: right - left, height: bottom - top };
+  }
+
+  run(w: number, h: number) {
+    const { left, top, width, height } = this.bounds();
+    const sx = w / width, sy = h / height, scale = Math.min(sx, sy);
     const rgba = new Uint8ClampedArray(w * h * 4), field = new Float32Array(w * h), buf = new Float32Array(w * h);
     for (const { cuts, ink, key, dark, rim, edge, dx, dy, wall } of this.layers) {
       field.fill(-1e4);
