@@ -20,12 +20,13 @@ import hedge from './bodies/hedge.ts';
 import movinghouse from './bodies/movinghouse.ts';
 import slipper from './bodies/slipper.ts';
 import ducks from './bodies/ducks.ts';
+import crocula from './bodies/crocula.ts';
 
 export const bodies: readonly Body[] = [
   pickup,
   triple, wobbly, fullfat, unhitched, graham, hometime, nobumping, matador,
   overbite, snooze, numbernine, lamb, paws,
-  hedge, movinghouse, slipper, ducks,
+  hedge, movinghouse, slipper, ducks, crocula,
 ];
 const racks = new Map<string, readonly Body[]>(MONSTERS.map(id => [id, bodies.filter(b => b.frames.includes(id))]));
 

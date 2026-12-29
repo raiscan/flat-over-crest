@@ -816,8 +816,8 @@ function sunCream(k: BodyKit) {
 }
 
 export default {
-  id: 'crocula', name: 'Count Crocula', frames: ['sixpence'],
-  line: 'He would like the curtains drawn.',
+  id: 'crocula', name: 'COUNT CROCULA', frames: ['sixpence'],
+  line: 'Wears factor fifty.',
   paint: ['#659946', '#171427', '#e3123b'],
   horn: organ,
   landing: speed => speed > 9 ? chatter : bite,
