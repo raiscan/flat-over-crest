@@ -93,7 +93,7 @@ export function dressCoast(k: Kit, coast: Coast): void {
       if (spec.back) {
         let best = 0; cue = -1;
         for (let s = 120; s < L - 60; s += 4) {
-          const i = Math.round(s - road.s0), d = Math.hypot(q.x - road.x[i], q.z - road.z[i]); if (d > 270) continue;
+          const i = Math.round(s - road.s0), dx = q.x - road.x[i], dz = q.z - road.z[i], d = Math.sqrt(dx * dx + dz * dz); if (d > 270) continue;
           const v = from(s, q.x, q.z, 1.5, -1) / d; if (v > best) { best = v; cue = s + 40; }
         }
       }
