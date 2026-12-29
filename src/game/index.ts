@@ -239,7 +239,12 @@ class Rally {
   /** what this run is about, when it is a test of the career */
   private lesson: Lesson | null = null;
   /** with all the help the car steers itself: nobody could learn the flick like that */
-  private get aids(): Aids { if (this.motor) return aidsFor(this.motor); const now = aidsOf(this.settings); return this.lesson?.goal === 'flicks' ? atMost(now, 'strong') : now; }
+  private get aids(): Aids {
+    if (this.motor) return aidsFor(this.motor);
+    if (this.vehicle instanceof HillBike && this.hillBook.help) return aidsOf({ help: this.hillBook.help, aids: this.settings.aids });
+    const now = aidsOf(this.settings);
+    return this.lesson?.goal === 'flicks' ? atMost(now, 'strong') : now;
+  }
   private cheer = 0;
   private airDistance = 0;
   private longestJump = 0;
@@ -461,6 +466,7 @@ class Rally {
   private applySettings(value: Settings): void {
     const previous = this.settings;
     this.settings = value;
+    if (value.help !== previous.help || value.help === 'custom' && value.aids !== previous.aids) this.hillBook.help = undefined;
     if (value.camera !== previous.camera && DRIVE_CAMERAS.includes(value.camera)) {
       this.mode = value.camera;
       this.rig?.cut();

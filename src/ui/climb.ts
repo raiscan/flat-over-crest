@@ -1,10 +1,10 @@
 /** A hill and a bike. Neither choice changes the car parked in the hall. */
-import { CAR_SPEC } from '../contracts.ts';
+import { CAR_SPEC, type HelpLevel } from '../contracts.ts';
 import type { Bike } from '../shared/bikes.ts';
 import { HILLS, solo } from '../shared/climb.ts';
 import { inGarage, inShed, MOTORBIKES } from '../shared/shed.ts';
 import { ribbon, type Mark, type HillResult } from '../game/climb.ts';
-import { stageTime } from './format.ts';
+import { helpStep, HELP_NAME, stageTime } from './format.ts';
 import { ActionBar, pageHead, Prompts, type Ctx, type Screen } from './core.ts';
 import { carPhoto } from './cups.ts';
 import { css } from './css.ts';
@@ -78,6 +78,16 @@ export const CLIMB_CSS = css`
 .foc.compact .foc-hill-end .next { font-size: 23u; }
 `;
 
+const hints: Record<HelpLevel, string> = {
+  off: 'Ease off as the front wheel lifts. Too much and over you go.',
+  light: 'A little help with wheelspin. Watch the front wheel.',
+  medium: 'Some help with the throttle. You pick the line and steer.',
+  strong: 'The rider leans forward and catches the throttle. You steer.',
+  extra: 'The rider helps you steer. Pick a line and give it the beans.',
+  full: 'Aim at the gate and hold Go. The rider helps you stay on course.',
+  custom: 'Your own mix of help with wheelspin, slides and steering.',
+};
+
 export class HillsScreen implements Screen {
   readonly el: HTMLElement;
   private prompts: Prompts;
@@ -89,6 +99,7 @@ export class HillsScreen implements Screen {
   private name = h('b', '');
   private kind = h('div', 'foc-label');
   private note = h('p', '');
+  private how = h('div', 'foc-label');
   private photo = h('div', '');
   private banks = HILLS.map(hill => {
     const tall = h('div', 'tall'), best = h('div', 'tall lapel'), el = h('button', 'bank', tall, best, h('div', 'name foc-shadow', h('div', 'foc-label', hill.going), h('b', '', hill.name)));
@@ -112,7 +123,7 @@ export class HillsScreen implements Screen {
     this.el = h('div', 'foc-screen foc-page foc-hills', h('div', 'foc-shade full'), h('div', 'foc-safe',
       pageHead('Race / Hill climb'), h('div', 'routes rise', ...this.banks.map(b => b.el)),
       h('div', 'start rise', h('div', 'bike', swap(-1), this.photo, h('div', 'which', this.kind, this.name), swap(1)),
-        h('div', 'words foc-shadow', h('div', 'foc-label', 'How high can you get?'), this.note), ride), this.prompts.el));
+        h('div', 'words foc-shadow', this.how, this.note), ride), this.prompts.el));
   }
 
   enter() {
@@ -128,13 +139,22 @@ export class HillsScreen implements Screen {
     });
     this.pick(this.index); this.showBike(); this.refresh();
   }
+  private get help() { return this.ctx.host.hillBook?.help ?? this.ctx.settings().help; }
+  private aid(d: -1 | 1) {
+    const book = this.ctx.host.hillBook;
+    if (!book) return;
+    book.help = helpStep(this.help, d);
+    this.ctx.host.sound('move');
+    this.how.textContent = 'Hill help · ' + HELP_NAME[book.help]; this.note.textContent = hints[book.help];
+    this.refresh();
+  }
   refresh() {
-    this.prompts.set([{ nav: 'ok', label: 'Ride!' }, { nav: 'left', label: 'Hill', only: 'keys' }, ...(this.bikes.length > 1 ? [{ nav: 'tabL' as const, pair: 'tabR' as const, label: 'Bike', only: 'keys' as const }] : []), { nav: 'back', label: 'Race' }]);
+    this.prompts.set([{ nav: 'ok', label: 'Ride!' }, { nav: 'left', label: 'Hill', only: 'keys' }, { nav: 'up', label: 'Help · ' + HELP_NAME[this.help] }, ...(this.bikes.length > 1 ? [{ nav: 'tabL' as const, pair: 'tabR' as const, label: 'Bike', only: 'keys' as const }] : []), { nav: 'back', label: 'Race' }]);
   }
   private pick(i: number) {
     i = (i + HILLS.length) % HILLS.length;
     if (this.index !== i) this.ctx.host.sound('move');
-    this.index = i; this.note.textContent = HILLS[i].hint;
+    this.index = i; this.how.textContent = 'How high can you get?'; this.note.textContent = HILLS[i].hint;
     this.banks.forEach(({ el }, j) => toggle(el, 'is-focus', i === j));
   }
   private swap(d: number) {
@@ -156,11 +176,11 @@ export class HillsScreen implements Screen {
     this.ctx.host.sound('select'); this.ctx.host.startStage(hill, { ghost: true, bike: this.bike });
   }
   place() { return HILLS[this.index].place; }
-  says() { return [HILLS[this.index].name, CAR_SPEC[this.bike].name, HILLS[this.index].hint]; }
+  says() { return [HILLS[this.index].name, CAR_SPEC[this.bike].name, 'Help ' + HELP_NAME[this.help], this.note.textContent!]; }
   nav(input: NavInput) {
     if (input === 'left' || input === 'right') this.pick(this.index + (input === 'left' ? -1 : 1));
-    else if (input === 'tabL' || input === 'up') this.swap(-1);
-    else if (input === 'tabR' || input === 'down') this.swap(1);
+    else if (input === 'tabL' || input === 'tabR') this.swap(input === 'tabL' ? -1 : 1);
+    else if (input === 'up' || input === 'down') this.aid(input === 'up' ? 1 : -1);
     else if (input === 'ok' || input === 'start') this.go();
     else if (input === 'back') { this.ctx.host.sound('back'); this.ctx.open('race'); }
   }

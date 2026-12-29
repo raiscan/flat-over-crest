@@ -437,14 +437,14 @@ export class Hud {
       const { height, hill, started, id } = f.climb, feet = this.units === 'mph', unit = feet ? .3048 : 1, suffix = feet ? ' ft' : ' m';
       const now = Math.floor(height / unit), code = now * 4 + Number(feet) + (started ? 2 : 0);
       const best = this.ctx.host.hillBook?.best(hill), fun = inShed(id), timed = !fun && best?.time != null;
-      const which = fun ? 0 : height < hill.bronze ? 1 : height < hill.silver ? 2 : 3;
+      const which = fun || timed ? 0 : height < hill.bronze ? 1 : height < hill.silver ? 2 : 3;
       const target = (f.climbTry ?? 1) * 16 + which * 4 + Number(feet) + (timed ? 2 : 0);
       if (this.target !== target) {
         this.target = target;
         this.tryWord.textContent = 'Try ' + (f.climbTry ?? 1) + ' of 3';
         this.personal.textContent = fun ? 'Just for fun' : best ? 'Best ' + (best.time === null ? Math.floor(best.height / unit) + suffix : stageTime(best.time)) : '';
         clear(this.goal);
-        if (timed) this.goal.append(icon('clock'), h('span', '', ''));
+        if (timed) this.goal.append(icon('clock'), h('span', '', stageTime(f.time).slice(0, -1)));
         else {
           const next = which === 1 ? hill.bronze : which === 2 ? hill.silver : hill.rise;
           this.goal.append(fun ? icon('flag') : medalDisc(which === 1 ? 'bronze' : which === 2 ? 'silver' : 'gold', undefined, 'bike'), h('span', '', Math.floor(next / unit) + suffix));

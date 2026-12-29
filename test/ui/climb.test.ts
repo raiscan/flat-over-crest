@@ -4,19 +4,21 @@ import { BIKES, type CarId, type StageSpec } from '../../src/contracts.ts';
 import { DEFAULTS } from '../../src/game/records.ts';
 import { FRAME } from '../../src/shared/bikes.ts';
 import { HILLS } from '../../src/shared/climb.ts';
-import { Round, type Try } from '../../src/game/climb.ts';
+import { HillBook, Round, type Try } from '../../src/game/climb.ts';
 import { altitude, HillScore, HillsScreen } from '../../src/ui/climb.ts';
 import type { Ctx } from '../../src/ui/core.ts';
-import type { StartOptions } from '../../src/ui/types.ts';
+import { Hud } from '../../src/ui/hud.ts';
+import type { HudFrame, StartOptions } from '../../src/ui/types.ts';
 
 beforeAll(open); afterAll(close);
 
 function rider(car: CarId, owns: CarId[]) {
   const starts: StartOptions[] = [], where: string[] = [], settings = { ...DEFAULTS, car };
-  const host = { sound() {}, purse: { has: (key: string) => owns.includes(key.slice(4) as CarId) }, startStage: (hill: StageSpec, options: StartOptions) => { starts.push(options); where.push(hill.id); } };
+  const hillBook = new HillBook(() => ({ getItem: () => null, setItem() {}, removeItem() {} }));
+  const host = { hillBook, sound() {}, purse: { has: (key: string) => owns.includes(key.slice(4) as CarId) }, startStage: (hill: StageSpec, options: StartOptions) => { starts.push(options); where.push(hill.id); } };
   const page = new HillsScreen({ host, device: 'keyboard', signs: 'letters', settings: () => settings, open: (screen: string) => where.push(screen) } as unknown as Ctx);
   page.enter();
-  return { page, starts, where, settings, el: page.el as unknown as El };
+  return { page, starts, where, settings, hillBook, el: page.el as unknown as El };
 }
 
 test('a car driver can ride at once and keeps the car', () => {
@@ -38,6 +40,41 @@ test('choose any available solo bike, and only those, with the two shoulder butt
   const one = rider('vesper', ['billycan']);
   one.page.nav('tabR'); one.el.querySelector('.ride')!.click();
   expect(one.starts[0].bike).toBe('billycan');
+});
+
+test('the rider can try all the help on a hill and keep the old settings for the road', () => {
+  const { page, settings, hillBook, el } = rider('vesper', []);
+  settings.help = 'extra'; page.enter();
+  expect(el.textContent).toContain('Help · Extra');
+  page.nav('up');
+  expect(hillBook.help).toBe('full'); expect(el.textContent).toContain('hold Go');
+  page.nav('right'); expect(el.textContent).toContain(HILLS[1].hint);
+  page.enter(); expect(el.textContent).toContain('Help · Full');
+  page.nav('down'); page.nav('down'); expect(hillBook.help).toBe('strong');
+  hillBook.reset(); page.enter(); expect(el.textContent).toContain('Help · Extra');
+  expect(settings.help).toBe('extra');
+});
+
+test('the target becomes a clock after gold and stays visible as a flag goes by', () => {
+  const hill = HILLS[0], book = new HillBook(() => ({ getItem: () => null, setItem() {}, removeItem() {} }));
+  const hud = new Hud({ device: 'keyboard', signs: 'letters', host: { hillBook: book, sound() {}, resetCar() {} } } as unknown as Ctx);
+  hud.setUnits('kmh'); hud.setCar('conker');
+  const el = hud.el as unknown as El, goal = el.querySelector('.goal')!, up = el.querySelector('.foc-rise')!;
+  const climb = { hill, id: 'conker' as const, height: 0, time: 0, end: null, started: false };
+  const frame: HudFrame = { climb, climbTry: 1, speed: 0, gear: 1, rpm: 1300, rpmRedline: 0, rpmMax: 0, shiftLight: false, time: 0, countdown: -10,
+    s: 0, penalty: 0, wrongWay: false, resetPrompt: false, photoHint: false, ghostGap: NaN, ghostS: NaN };
+  hud.frame(frame);
+  expect(up.textContent).toContain('0 m'); expect(goal.textContent).toContain('16 m');
+  climb.started = true; climb.height = 20;
+  hud.frame(frame); expect(goal.textContent).toContain('46 m');
+  book.keep(hill, { bike: 'conker', height: hill.rise, x: 0, s: hill.length, time: 25 }, () => null);
+  frame.climbTry = 2; climb.height = 0; climb.started = false;
+  hud.frame(frame); expect(goal.textContent).toContain('0:00.0');
+  climb.started = true; frame.time = 8.22; climb.height = 15.99;
+  hud.frame(frame); climb.height = 16.01; hud.frame(frame);
+  expect(up.textContent).toContain('16 m'); expect(goal.textContent).toContain('0:08.2');
+  hud.setUnits('mph'); hud.frame(frame);
+  expect(up.textContent).toContain('52 ft'); expect(goal.textContent).toContain('0:08.2');
 });
 
 test('again comes first on the third try too, with the highest mark picked out', () => {

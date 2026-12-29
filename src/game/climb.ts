@@ -1,4 +1,5 @@
 /** Best height on each hill. A full store may cost us a ghost, never one of the roads. */
+import type { HelpLevel } from '../contracts.ts';
 import type { Bike } from '../shared/bikes.ts';
 import { HILLS, type Hill } from '../shared/climb.ts';
 import { inGarage } from '../shared/shed.ts';
@@ -30,6 +31,8 @@ function valid(hill: Hill, m?: Best): m is Best {
 }
 
 export class HillBook {
+  /** For this visit only. Change the help on a hill without touching the settings for the roads. */
+  help?: HelpLevel;
   private marks: Record<string, Best> = {};
   constructor(private store: () => Store = () => localStorage) { this.read(); }
   private read() {
@@ -56,7 +59,7 @@ export class HillBook {
     }
     return true;
   }
-  reset() { this.marks = {}; try { this.store().removeItem(KEY); } catch { /* memory only */ } }
+  reset() { this.help = undefined; this.marks = {}; try { this.store().removeItem(KEY); } catch { /* memory only */ } }
 }
 
 export class Round {
