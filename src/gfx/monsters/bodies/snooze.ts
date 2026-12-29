@@ -1,10 +1,10 @@
-/** Snooze. A high brass bed with an alarm on the offside. */
+/** Big Snooze. A high brass bed with an alarm on the offside. */
 import type { Body, BodyKit, Pair, Sign, Step, V } from '../body.ts';
 import { add, cross, normal, sub, tau } from '../kit.ts';
 import { cloth, fold, stitch, strip } from '../cloth.ts';
 import { gull } from '../gull.ts';
 
-const name = 'SNOOZE';
+const name = 'BIG SNOOZE';
 const brass = 'bronze', gold = '#f5bb46', sock = '#116249', cream = '#fff8dc';
 const peach = '#f8b57d', navy = '#21315b', blue = '#407ebb', berry = '#b7193e', clip = 14;
 const arch = (z: number) => 3.34 + .32 * Math.cos(z * 1.19) ** 2;
@@ -123,11 +123,12 @@ function bed(k: BodyKit) {
   k.lights(-2.854, 2.815, 2.269, 1.029, false);
   k.both(s => {
     const side = s === 1 ? 'right' : 'left';
-    k.number(side, [1.399 * s, 2.24, -2.357], .433, navy);
-    k.box(gold, [1.436 * s, 2.309, -.645], [.158, .538, 2.893], near ? .038 : 0);
-    k.sign(side, [1.521 * s, 2.309, -.645], [2.818, .51], navy, p => {
-      for (const y of [5, 95]) stitch(p, gold, y, 32, .57);
-      p.text(cream, name, 5, 14, 90, 72, .074, 1.8);
+    k.box(gold, [1.378 * s, 2.236, 1.753], [.086, .366, .512], near ? .022 : 0);
+    k.number(side, [1.427 * s, 2.236, 1.753], .467, navy);
+    k.box(gold, [1.436 * s, 2.309, -.917], [.158, .538, 3.437], near ? .038 : 0);
+    k.sign(side, [1.521 * s, 2.309, -.917], [3.362, .51], navy, p => {
+      for (const y of [5, 95]) stitch(p, gold, y, 38, .53);
+      p.text(cream, name, 4, 13, 92, 74, .074, 1.97);
     });
   });
 }
