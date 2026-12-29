@@ -8,8 +8,8 @@ import { lamp } from './open.ts';
 import { Press, X, Y, Z, mul, plus, type V } from './press.ts';
 
 const { sin, cos, PI } = Math;
-function wheel(p: Press, hub: string, at: V, s: number, r: number, w: number) {
-  const n = p.count(40, 22, 12), face = mul(X, s), lip = r * .515, tyre = [[-1, .5], [-1, .68], [-.94, .83], [-.78, .923], [-.4, .95], [.4, .95], [.78, .923], [.94, .83], [1, .68], [1, .5]];
+function wheel(p: Press, hub: string, at: V, s: number, r: number, w: number, racing: boolean) {
+  const n = p.count(40, 22, 12), face = mul(X, s), lip = r * (racing ? .657 : .515), tyre = [[-1, .5], [-1, .68], [-.94, .83], [-.78, .923], [-.4, .95], [.4, .95], [.78, .923], [.94, .83], [1, .68], [1, .5]];
   p.node(hub, at);
   p.lathe(hub, 'tyre', at, face, tyre.map(([x, y]) => [x * w, y * r]), n, (_, u, v) => [u, v / 9]);
   if (p.lod < 2) for (let i = 0; i < 24; i++) for (const k of sides) {
@@ -40,7 +40,7 @@ export async function quad(id: Quad, head: V, tail: V, draw: (p: Press) => void,
     p.node(body);
     for (const [i, f] of axles.entries()) for (const s of sides) {
       const a = 'FRM'[i], at: V = [s * h, r, f];
-      wheel(p, 'wheel_' + a + (s < 0 ? 'L' : 'R'), at, s, r, w);
+      wheel(p, 'wheel_' + a + (s < 0 ? 'L' : 'R'), at, s, r, i && spec.rear ? spec.rear[1] : w, id === 'six');
       if (!lod) proxy.tube(body, rubber, plus(at, X, -w), plus(at, X, w), r, 10, true);
     }
     p.node(bars, [0, y, z - .085]);

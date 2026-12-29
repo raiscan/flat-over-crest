@@ -52,12 +52,12 @@
  },
  "rim": {
   "base": [
-   0.26,
-   0.258,
-   0.247
+   0.712,
+   0.383,
+   0.084
   ],
-  "roughness": 0.31,
-  "metallic": 0.83
+  "metallic": 0.87,
+  "roughness": 0.28
  },
  "caliper": {
   "base": [
@@ -222,21 +222,66 @@
  },
  "alloy": {
   "base": [
-   0.295,
-   0.323,
-   0.358
+   0.322,
+   0.346,
+   0.375
   ],
-  "metallic": 0.89,
-  "roughness": 0.31
+  "metallic": 0.84,
+  "roughness": 0.29
+ },
+ "red": {
+  "base": [
+   0.672,
+   0.022,
+   0.009
+  ],
+  "metallic": 0.41,
+  "roughness": 0.27
  },
  "bronze": {
   "base": [
-   0.647,
-   0.365,
-   0.155
+   0.914,
+   0.427,
+   0.103
   ],
-  "metallic": 0.94,
-  "roughness": 0.245
+  "metallic": 0.91,
+  "roughness": 0.234
+ },
+ "temper": {
+  "base": [
+   0.237,
+   0.164,
+   0.463
+  ],
+  "metallic": 0.91,
+  "roughness": 0.21
+ },
+ "indigo": {
+  "base": [
+   0.067,
+   0.112,
+   0.525
+  ],
+  "metallic": 0.937,
+  "roughness": 0.226
+ },
+ "titanium": {
+  "base": [
+   0.543,
+   0.432,
+   0.29
+  ],
+  "metallic": 0.89,
+  "roughness": 0.27
+ },
+ "graphite": {
+  "base": [
+   0.019,
+   0.025,
+   0.032
+  ],
+  "metallic": 0.48,
+  "roughness": 0.49
  },
  "needles": {
   "rpm": {

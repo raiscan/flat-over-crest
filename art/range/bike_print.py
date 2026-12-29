@@ -259,7 +259,11 @@ def candles():
 
 def six():
     board('SAETTA', navy, navy)
-    word(512, 705, "HIT FOR SIX", 115, navy)
+    m.polygon([(0, 527), (280, 527), (76, 879), (0, 879)], accent)
+    m.polygon([(1024, 527), (1024, 879), (798, 879), (978, 527)], primary)
+    word(523, 709, "HIT FOR SIX", 154, navy)
+    word(252, 315, "SAETTA", 109, cream)
+    word(250, 431, "1400   •   24V", 64, gold)
     sheet('#11161a'); clocks('#12171c', cream, '#929ca2', red, 'S', 16, 280)
 
 def bog():
