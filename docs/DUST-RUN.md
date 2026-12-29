@@ -90,8 +90,8 @@ What has to change for it, outside the new places: `wide` in `RoadData`; `rescue
 
 | | Normal game | Grown-up career |
 |---|---|---|
-| Entry | from Race, any car one has | in the calendar, for a fee *(proposed: every ten weeks or so, from the Club class)* |
-| Damage | every stage starts fresh | carries over; camp after every stage, minutes as in the service park, late minutes cost seconds |
+| Entry | from Race, any car one has | in the calendar for a fee, every ten weeks from the Club class |
+| Damage | every stage starts fresh | carries over, with 14 minutes in camp between stages and ten seconds for each minute late |
 | Once more? | *(proposed)* as often as one likes before going on; the better time stays | never: the road is driven once, as in every rally there |
 | Break | kept after every stage, goes on any day | the same |
 | Prize | the trophy of the class and the sticker; the roads with the first trophy; the Grandad, the Daft and the Toaster by the medals on all eight stages; some coins | the place in the table, money |
@@ -131,7 +131,7 @@ Each ends with something to drive. If a step does not reach its mark, we stop an
 4. **Scenery**, stage by stage, the ship and the city last. *Mark: every end is recognised in the next beginning, and it weighs what it may.*
    *Built:* `src/stage/place/decor.ts` and `links.ts`, plain pieces that the shader paints. It weighs nothing but code.
 5. **The career**: fee, camp, damage. *Mark: a careful driver in a plain car arrives, a wild one arrives late.*
-   *Built:* `src/shared/privateer/raid.ts`, see `docs/PRIVATEER.md`.
+   *Built.* The calendar and the camp use `src/shared/privateer/raid.ts`. The programme, job card and album are in `src/ui/privateer/`. Run `bun tools/screens.ts --only privateer-raid` to go from the calendar to the prize with a break in camp. It drives the first and last stages in part and writes the six between into the book. For the whole drive see `docs/PRIVATEER.md`.
 6. **Bikes and trucks.** *Built.* Which truck comes with the class and what the others cost: `FIRST_TRUCK` and `TRUCK_PRICE` in `src/shared/prizes.ts`.
 
 ## What could go wrong
