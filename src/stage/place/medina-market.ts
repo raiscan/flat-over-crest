@@ -1,5 +1,5 @@
 import { Hit } from '../../contracts.ts';
-import { STOCK, type Stock } from '../../shared/market.ts';
+import { lightStock, STOCK, type Stock } from '../../shared/market.ts';
 import { datan2, dcos, dsin } from '../dmath.ts';
 import type { Kit } from '../props.ts';
 import type { Town } from './earth.ts';
@@ -31,9 +31,9 @@ export function wares(k: Kit): void {
   const put = (at: number, what: Stock, size = 1, back = 0) => {
     const s = Math.abs(at), side = Math.sign(at), [span, radius, high] = STOCK[what], half = span * size, r = radius * size;
     const edge = 4.36 + side * .14 * dsin(s / 28) + .08 * dsin(s / 13) + back, d = side * (edge + r), { x, y, z, psi } = k.at(s, d);
-    const yaw = psi + side * Math.PI / 2 + (what === 'stall_spice' || what === 'cart' ? 0 : .14 * dsin(s * 3)), dx = half * dcos(yaw), dz = -half * dsin(yaw);
+    const yaw = psi + side * Math.PI / 2 + (lightStock(what) ? .14 * dsin(s * 3) : 0), dx = half * dcos(yaw), dz = -half * dsin(yaw);
     k.props.push({ type: 'market:' + what, s, d, x, y, z, yaw, n: size });
-    k.out.segment(x - dx, z - dz, x + dx, z + dz, r, y + high * size, what === 'cart' || what === 'stall_spice' ? Hit.Post : Hit.Fence);
+    k.out.segment(x - dx, z - dz, x + dx, z + dz, r, y + high * size, lightStock(what) ? Hit.Fence : Hit.Post);
   };
   const fruit = (s: number) => { put(s, 'baskets', 1.24); put(s + 1.75, 'crate', 1.21, .25); put(s + 2.95, 'crate', .98); };
   const spices = (s: number) => { put(s, 'stall_spice', .96, .24); put(s + 3.7, 'sacks', 1.13); put(s - 3, 'crate', 1.2); };

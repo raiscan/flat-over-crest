@@ -4,3 +4,5 @@ export const STOCK = {
   sacks: [.39, .56, .84], baskets: [.32, .54, .49], crate: [.16, .29, .83], jar: [0, .4, 1.15], plant: [0, .29, .93],
 } as const;
 export type Stock = keyof typeof STOCK;
+/** These cost as little speed as a fence and the Fish Tank can blow them over. */
+export const lightStock = (what: string) => what in STOCK && what !== 'cart' && what !== 'stall_spice';

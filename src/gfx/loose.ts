@@ -13,7 +13,7 @@ import { vehicleState } from '../shared/pose.ts';
 import { hash01 } from '../shared/rng.ts';
 import { clamp } from '../shared/mathx.ts';
 import { bodyOf } from '../sim/tuning.ts';
-import { STOCK, type Stock } from '../shared/market.ts';
+import { lightStock, STOCK, type Stock } from '../shared/market.ts';
 import type { PropInstance } from './props/layout.ts';
 
 type V3 = readonly [number, number, number];
@@ -297,7 +297,7 @@ export class Loose {
     const wind = this.gust ??= new Ram(), back = (a[0] - c.x) * c.sin + (a[2] - c.z) * c.cos > 0;
     wind.vx = c.sin * (back ? 10 : -10); wind.vz = c.cos * (back ? 10 : -10);
     for (const t of cell) {
-      if (t.gone || t.kind !== 'bay' && t.kind !== 'post') continue;
+      if (t.gone || t.kind !== 'bay' && t.kind !== 'post' && !lightStock(t.kind)) continue;
       const x = t.half * t.cos, z = -t.half * t.sin, k = caught(a, t.x - x, t.z - z, 2 * x, 2 * z, t.top);
       if (k < 0) continue;
       const first = this.bodies.length;

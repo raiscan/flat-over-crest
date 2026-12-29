@@ -254,3 +254,10 @@ test('an unwary wooden fence behind the Fish Tank gets the blast, the one in fro
   f.loose.reset(); f.loose.live(dt, c, 'fishtank'); expect(f.hidden.has(1)).toBe(true);
   f.loose.reset(); f.loose.live(dt, c, 'vesper'); expect(f.hidden.size).toBe(0);
 });
+
+test('the Fish Tank blows the jars off the street but leaves the cart and spice stall standing', () => {
+  const f = new Field(['jar', 'baskets', 'cart', 'stall_spice'].map(name => prop('market:' + name, 0, -4.2))), c = car();
+  c.shed = [1, 0, 0, 0]; f.loose.live(dt, c, 'fishtank'); expect(f.hidden.size).toBe(0);
+  c.shed = [.003, 0, 1, .5]; f.loose.live(dt, c, 'fishtank');
+  expect([...f.hidden]).toEqual([0, 1]); expect(f.loosened.some(b => b.vz < -2)).toBe(true);
+});
