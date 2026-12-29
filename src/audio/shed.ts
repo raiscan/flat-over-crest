@@ -180,7 +180,7 @@ export const SHED_VOICES: Record<ShedCar | GarageBike, EngineVoice> = {
   },
   collie: {
     cylinders: 1, burbles: .46, cough: true, runners: [1.29], transmission: [1],
-    pulseMs: 8.1, pressureScale: 1.42, riseMs: .23, decayMs: 1.7, reboundMs: 2.25, pipeMs: 5.7, shellMs: 2.7, pipeReflect: .53, collectorDamping: .61,
+    pulseMs: 8.1, pressureScale: 1.42, riseMs: .23, decayMs: 1.7, reboundMs: 2.25, pipeMs: 3.85, shellMs: 2.2, pipeReflect: .78, collectorDamping: .61,
     intake: 1.07, jitter: 183, roughness: .28, loadMs: 12, spoolMs: 60, turbos: 0, mesh: 1.22, bass: .6, rattle: 2.14, edge: .41, rasp: .58, level: .89,
   },
   buspass: {
