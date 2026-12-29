@@ -75,7 +75,7 @@ test('just the throttle takes every frame over the jump, back off the bank and a
     const gas = { ...neutral, throttle: 1 };
     let height = 0, air = 0, edge = -100, clear = 100, roll = 0, stuck = 0, still = 0, crossed = false, back = false;
     for (let i = 0; i < 120 * 45; i++) {
-      log.length = 0; v.step(STEP, gas, log); run.step(v, STEP, gas, log, view);
+      log.length = 0; v.step(STEP, gas, log); run.step(v, STEP, gas, log);
       const [x, y, z] = c.pos;
       edge = Math.max(edge, outside(x, z)); height = Math.max(height, y); air = Math.max(air, c.airTime);
       crossed ||= x > START; back ||= crossed && x < START - 5;
@@ -141,4 +141,34 @@ test('the bicycle, quads and stone wheels turn here and a fall puts the rider ba
     if (id === 'candles') expect(remount).toBeTrue();
     expect(step).toBeLessThan(.5);
   }
+});
+
+test('rescue by hand or after a roll cannot pay for the hop or keep the clock going', () => {
+  const v = createVehicle(stage, ground, 'stilts'), run = new ArenaRun(ground, 'stilts', true), log: SimEvent[] = [];
+  v.setHeld(false); v.setAids(LEVELS.medium);
+  const c = v.state, board = run.chain!;
+  c.quat[0] = 1; c.quat[1] = c.quat[2] = c.quat[3] = 0; c.airTime = .6;
+  for (let i = 0; i < 100; i++) run.step(v, STEP, neutral, log);
+  expect(c.vel[1]).toBeGreaterThan(2);
+  for (let i = 0; i < 10800 - 100; i++) {
+    if (i && !(i % 120)) run.right(v);
+    log.length = 0; v.step(STEP, neutral, log); run.step(v, STEP, neutral, log);
+  }
+  expect(board.score).toBe(0); expect(board.done).toBeTrue();
+});
+
+test('the rider can steer a hop in the ring without being steered back onto an imaginary road', () => {
+  const fly = (steer: number) => {
+    const v = createVehicle(stage, ground, 'piggyback'), c = v.state, log: SimEvent[] = [];
+    v.setHeld(false); v.setAids(LEVELS.medium); v.place(START + 10, 11, true, 6, Math.PI / 2);
+    const hands = { ...neutral, throttle: .4 };
+    for (let j = 0; j < 96; j++) v.step(STEP, hands, log);
+    const heading = () => { const [x,y,z,w] = c.quat; return Math.atan2(2*(x*z+y*w), 1-2*(x*x+y*y)); };
+    const before = heading(), hop = { ...hands, aero: true, steer };
+    for (let j = 0; j < 180; j++) v.step(STEP, hop, log);
+    expect(c.airTime).toBeGreaterThan(1.4);
+    return heading() - before;
+  };
+  expect(Math.abs(fly(0))).toBeLessThan(.06);
+  expect(Math.abs(fly(.65))).toBeGreaterThan(.3);
 });

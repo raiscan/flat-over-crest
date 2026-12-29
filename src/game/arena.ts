@@ -1,7 +1,7 @@
-import type { CarId, Controls, Ground, SceneFrame, SimEvent, Vehicle } from '../contracts.ts';
+import type { CarId, Controls, Ground, SimEvent, Vehicle } from '../contracts.ts';
 import { Chain } from './chain.ts';
 import { START } from '../shared/bullring.ts';
-import { Smash } from '../sim/smash.ts';
+import { Smash, type Look } from '../sim/smash.ts';
 import { ArenaGround } from '../stage/arena-ground.ts';
 import { datan2 } from '../stage/dmath.ts';
 
@@ -15,8 +15,8 @@ export class ArenaRun {
   }
   private down = 0;
   private stalled = 0;
-  step(vehicle: Vehicle, dt: number, hands: Controls, events: SimEvent[], view?: SceneFrame['camera'], from = 0) {
-    this.smash.step(vehicle.state, dt, events, view);
+  step(vehicle: Vehicle, dt: number, hands: Controls, events: SimEvent[], look?: Look, from = 0) {
+    this.smash.step(vehicle.state, dt, events, look);
     this.chain?.step(vehicle.state, events, from, this.smash.falling);
     const { quat: q, vel } = vehicle.state;
     const tilt = q[0] * q[0] + q[2] * q[2], stuck = vel[0] * vel[0] + vel[2] * vel[2] < 9;
@@ -29,7 +29,7 @@ export class ArenaRun {
   }
 
   right(vehicle: Vehicle, nudge = false) {
-    this.chain?.mistake();
+    this.chain?.rescue();
     const { pos, quat: q } = vehicle.state, yaw = datan2(2 * (q[0] * q[2] + q[1] * q[3]), 1 - 2 * (q[0] * q[0] + q[1] * q[1]));
     vehicle.place(pos[0] + START, pos[2], false, nudge ? 3.8 : 0, yaw);
     this.down = this.stalled = 0;

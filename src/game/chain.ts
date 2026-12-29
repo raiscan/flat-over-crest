@@ -16,6 +16,7 @@ export class Chain {
   shout: 'ole' | 'ooh' | '' = '';
   private tick = 0; private left = 0; private span = WINDOW;
   private last = -1; private again = 0; private at = -1000; private bumped = -1000;
+  private recovering = false; private ready = 0;
   private air = 0; private trick = false; private two = 0; private slide = 0; private still = 0; private roof = 0;
 
   private add(what: Move, value: number, direct = true) {
@@ -37,6 +38,11 @@ export class Chain {
     while (this.cups < CUPS.length && this.roses >= CUPS[this.cups]) { this.cups++; this.shout = 'ole'; }
   }
 
+  rescue() {
+    this.mistake();
+    this.air = this.two = this.slide = 0; this.trick = false; this.recovering = true;
+  }
+
   mistake() {
     // A roof, the hop back and a button tap can all be the same mishap.
     if (this.done || !this.chain || this.tick - this.bumped < 1.7 * HZ) return;
@@ -53,9 +59,11 @@ export class Chain {
     for (let i = start; i < events.length; i++) {
       const e = events[i];
       if (e.type === 'smash') this.add(e.kind, e.kind === Hit.Tin ? 230 : e.kind === Hit.Loo ? 145 : e.kind === Hit.Domino ? e.direct ? 110 : 55 : 170, e.direct);
-      if (e.type === 'trick') {
+      // The jet can relight as often as you like. The crowd gives it the same four seconds as the jack.
+      if (e.type === 'trick' && !this.recovering && this.tick >= this.ready && speed > 1.5) {
+        this.ready = this.tick + 4 * HZ;
         if (this.air || c.airTime) this.trick = true;
-        if (speed > 1.5) this.add(TRICK, this.trick ? 420 : 190);
+        this.add(TRICK, this.trick ? 420 : 190);
       }
     }
     if (this.air && !c.airTime) {
@@ -66,7 +74,9 @@ export class Chain {
       }
       this.trick = false;
     }
-    this.air = c.airTime;
+    // Long springs can still touch on the way up. Wait for the way down.
+    this.air = this.recovering ? 0 : c.airTime;
+    if (this.recovering && wheels && !c.airTime && c.vel[1] <= 0) this.recovering = false;
     this.two = wheels === 2 && !c.upsideDown && speed > 3 ? this.two + STEP : 0;
     if (this.two > .42) { this.add(WHEELS, 175); this.two = -.68; }
     this.slide = wheels >= 2 && speed > 6 && Math.abs(side) > Math.max(3, speed * .29) * wheels ? this.slide + STEP : 0;
@@ -88,22 +98,27 @@ export class Chain {
 const KEY = 'foc.v1.bullring';
 export class Best {
   private high = 0;
+  private seen: string | null = null;
   constructor(private readonly storage: () => Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> = () => localStorage) {}
   get score() {
     try {
-      const n = Number(this.storage().getItem(KEY));
-      if (Number.isSafeInteger(n) && n > this.high) this.high = n;
+      const value = this.storage().getItem(KEY);
+      // Keep a score we couldn't write, unless another window has changed or wiped the book.
+      if (value !== this.seen) {
+        this.seen = value;
+        const n = Number(value); this.high = Number.isSafeInteger(n) && n > 0 ? n : 0;
+      }
     } catch { /* Keep it for the visit. */ }
     return this.high;
   }
   finish(score: number) {
     if (!Number.isSafeInteger(score) || score <= this.score) return false;
     this.high = score;
-    try { this.storage().setItem(KEY, String(score)); } catch { /* As above. */ }
+    try { const value = String(score); this.storage().setItem(KEY, value); this.seen = value; } catch { /* As above. */ }
     return true;
   }
   reset() {
     this.high = 0;
-    try { this.storage().removeItem(KEY); } catch { /* Storage switched off. */ }
+    try { this.storage().removeItem(KEY); this.seen = null; } catch { /* Storage switched off. */ }
   }
 }

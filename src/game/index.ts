@@ -1156,7 +1156,7 @@ class Rally {
       this.clock = this.ticks * STEP;
       if (this.arena) {
         const run = this.arena.chain, roses = run?.roses;
-        this.arena.step(vehicle, STEP, controls, this.events, this.scene.camera, fromEvents);
+        this.arena.step(vehicle, STEP, controls, this.events, this.input, fromEvents);
         if (run) {
           const flowers = run.roses - roses!, shout = this.clock >= this.oleUntil ? run.shout : '';
           if (flowers && (!this.roseAt || this.clock - this.roseAt > CHEER)) this.roseAt = this.clock;

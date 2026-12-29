@@ -76,8 +76,8 @@ export function antics({ chassis: c }: Tuning): Antics {
       s[2] = flapping ? wings : Math.max(flying ? .39 : 0, s[2] - dt * 4);
       const tilt = (car.brake * .11 - car.throttle * .072) * saturate(1 - speed / 28) + .083 * saturate((ahead - 21) / 5);
       b.nose = pitchInertia * (115 * (grade + (grounded ? tilt : .055 * wings) - pitch) - 18 * b.pitchRate);
-      const lane = (b.aids?.lane ?? 0) * .25, look = Math.min(i + Math.round(speed * .46), road.count - 1);
-      const line = wrapPi(road.psi[look] - b.yaw) + clamp(car.d * .103, -.74, .74);
+      const arena = b.stage.spec.arena, lane = (b.aids?.lane ?? 0) * .25, look = Math.min(i + Math.round(speed * .46), road.count - 1);
+      const line = arena ? 0 : wrapPi(road.psi[look] - b.yaw) + clamp(car.d * .103, -.74, .74);
       let carve = datan(yawRate * ahead / gravity);
       if (grounded) {
         // The brake lets go at walking speed, or it would ask for reverse. From there the motor brings the board to rest,
@@ -90,11 +90,11 @@ export function antics({ chassis: c }: Tuning): Antics {
         // Catch a sideways touchdown while their knees are still bent. Keep the board pointing down the road.
         if (settle) {
           b.shove -= mass * settle * clamp(aside * 7, -18, 18);
-          b.turn += yawInertia * settle * clamp(19 * wrapPi(road.psi[i] - b.yaw) + 2.1 * car.d, -4, 4);
+          if (!arena) b.turn += yawInertia * settle * clamp(19 * wrapPi(road.psi[i] - b.yaw) + 2.1 * car.d, -4, 4);
         }
         b.turn -= yawInertia * ((14 + 31 * help) * (1 - settle) * (slip - clamp(slip, -.1, .1)) + 2.7 * yawRate);
         // Beyond the crown, help a rider who is already steering back. Only lane help can do it hands off.
-        const rescue = Math.max(lane, saturate(steer * car.d * 5) * saturate((b.aids?.turning ?? 0) - 2));
+        const rescue = arena ? 0 : Math.max(lane, saturate(steer * car.d * 5) * saturate((b.aids?.turning ?? 0) - 2));
         const edge = rescue * saturate((Math.abs(car.d) - 1.18) * .5) * saturate(ahead * .25);
         if (edge) {
           const guide = clamp(line * 2.5, -1.36, 1.36);
@@ -114,7 +114,7 @@ export function antics({ chassis: c }: Tuning): Antics {
         carve *= .44;
       }
       b.lean = rollInertia * (clamp(105 * (clamp(carve, -.57, .57) - roll), -37, 37) - 16 * b.rollRate);
-      stuck = car.throttle > .5 && ahead < .7 && car.gear > 0 && Math.abs(car.d) > 2 ? stuck + dt : 0;
+      stuck = !arena && car.throttle > .5 && ahead < .7 && car.gear > 0 && Math.abs(car.d) > 2 ? stuck + dt : 0;
     },
     after(b, events) {
       const { car, dt } = b, s = car.shed!, help = (b.aids?.slides ?? 2) * .25;

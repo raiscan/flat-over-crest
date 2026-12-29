@@ -4,7 +4,7 @@ import type { StageSpec } from '../../src/contracts.ts';
 import { DEFAULTS } from '../../src/game/records.ts';
 import { Shed } from '../../src/game/shed.ts';
 import type { Ctx } from '../../src/ui/core.ts';
-import { RingHUD, ringResult } from '../../src/ui/arena.ts';
+import { ARENA_CSS, RingDoor, RingHUD, ringResult } from '../../src/ui/arena.ts';
 import { ShedScreen } from '../../src/ui/shed.ts';
 import type { NavInput, StartOptions } from '../../src/ui/types.ts';
 
@@ -51,4 +51,20 @@ test('the count, the cups and the held bar follow the score, also after the bell
   const result = ringResult({ ring: { ...board, best: 63600 }, record: false });
   expect(result.textContent).toContain('63,600'); expect(result.textContent).toContain('×8');
   hud.frame(zero); expect(read('.ring-roses b').textContent).toBe('0'); expect(hud.el.querySelectorAll('.won')).toHaveLength(0);
+});
+
+test('a circuit and its directions cannot cover the clock for points', () => {
+  const hidden = ARENA_CSS.match(/\.foc-hud\.for-points :is\(([^)]+)\)\s*\{\s*display:\s*none/)![1].split(/,\s*/);
+  for (const part of ['.foc-field', '.foc-msg', '.foc-hint']) expect(hidden).toContain(part);
+});
+
+test('the door lends an available truck when the last vehicle has gone', () => {
+  const starts: StartOptions[] = [], cars = ['vesper'];
+  const ctx = { host: { purse: { owns: () => false }, sound() {}, startStage(_: StageSpec, o: StartOptions) { starts.push(o); } },
+    device: 'keyboard', signs: 'letters', settings: () => DEFAULTS, cars: () => cars } as unknown as Ctx;
+  const door = new RingDoor(ctx, () => {});
+  door.open(); door.nav('down'); door.nav('right'); door.nav('right'); door.nav('ok');
+  expect(starts[0].arena).toBe('vesper');
+  cars.pop(); door.open(); door.nav('ok');
+  expect(starts[1].arena).toBe('pogo');
 });

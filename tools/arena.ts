@@ -1,7 +1,6 @@
 /** bun tools/arena.ts [--rounds 32] — one standing lap, then the price of a cup. */
 import { POINTS } from '../src/shared/arena-set.ts';
 import { hash01 } from '../src/shared/rng.ts';
-import { CameraRig, newCamera } from '../src/game/camera.ts';
 import type { Controls, SimEvent } from '../src/contracts.ts';
 import { ArenaRun } from '../src/game/arena.ts';
 import { neutral } from '../src/game/input.ts';
@@ -18,7 +17,7 @@ import { createGround } from '../src/stage/ground.ts';
 
 const grounds = (points: boolean) => { const stage = points ? bullring(POINTS) : bullring(); return { stage, ground: createGround(stage) }; };
 const empty = grounds(false), set = grounds(true);
-// No shortcuts to the score. Only the feet, steering, second stick and horn. The camera matters when the rows stand up again.
+// No shortcuts to the score. Only the feet, steering, second stick and horn.
 const goals = [
   [-13,0],[13,0],[40,0],[46,-10],[27,-29],[8,-26],[-13,-33],[-41,-13],[-42,15],[-17,23],[-6,29],[21,26],[40,10],
   [24,0],[9,0],[-14,0],[-37,-10],[-27,-27],[-2,-32],[29,-22],[42,-13],[37,14],[20,22],[4,29],[-23,20],[-41,6],[-39,-10],
@@ -29,9 +28,9 @@ function trial(id: Monster, who: Driver, seed = 0) {
   const lap = who === 'lap', bank = who === 'bank' || who === 'bank+horn';
   const { stage, ground } = lap ? empty : set;
   const run = new ArenaRun(ground, id, !lap), board = run.chain!, v = createVehicle(stage, ground, id), c = v.state;
-  const events: SimEvent[] = [], pedal: Controls = { ...neutral }, cam = newCamera(), rig = new CameraRig(stage, ground, cam), flight = new Flight();
+  const events: SimEvent[] = [], pedal: Controls = { ...neutral }, flight = new Flight();
   const rx = lap ? 56 : EAST + 1.4, rz = lap ? 40 : SOUTH + 1.4;
-  rig.setCar(id); v.setAids(LEVELS.medium); v.setHeld(false);
+  v.setAids(LEVELS.medium); v.setHeld(false);
   if (lap || bank) v.place(START, -rz); else v.place(0);
   let target = 0, since = 0, tapped = -5, bronze = 0, atBell = 0, ticks = 0, hits = 0, turnIn = 4.5, duration = 1, lock = 0;
   let before = -Math.PI / 2, angle = 0, metres = 0, speed = 0, furthest = 0;
@@ -68,8 +67,7 @@ function trial(id: Monster, who: Driver, seed = 0) {
       if (distance < 5 || distance < 9 && Math.abs(error) > 1.28 || t - since > 6) { target++; since = t; }
     }
     if (pedal.aero) tapped = t;
-    events.length = 0; v.step(STEP, flight.hands(c,pedal), events); run.step(v, STEP, pedal, events, cam);
-    if (!(ticks++ % 2)) rig.update(c, 'chase', false, 1, STEP * 2);
+    events.length = 0; v.step(STEP, flight.hands(c,pedal), events); run.step(v, STEP, pedal, events); ticks++;
     metres += pace * STEP; speed = Math.max(speed, pace);
     if (lap) continue;
     for (const e of events) if (e.type === 'smash') hits++;

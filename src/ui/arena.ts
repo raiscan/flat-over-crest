@@ -57,6 +57,7 @@ export class RingDoor implements Screen {
     if (this.ctx.host.purse.owns('car:moonster')) this.trucks.push('moonster');
     this.cars = [...this.trucks, ...others];
     if (car && monsterFrame(car) && this.trucks.includes(car)) this.car = car;
+    if (!(this.game ? this.trucks : this.cars).includes(this.car)) this.car = 'pogo';
     const n = this.ctx.host.ringBest?.() ?? 0; this.best.textContent = n ? 'Best   ' + points(n) : '';
     this.show(car ? undefined : this.look?.body);
   }
@@ -172,7 +173,7 @@ export const ARENA_CSS = css`
 .foc .ring-cups .foc-cup { display: block; width: 68u; height: 68u; }
 .foc .ring-roses { display: flex; align-items: center; font: 700 110u/.95 'FOC Cond', sans-serif; }
 .foc .ring-roses .foc-rose { width: .93em; height: .38em; transform: rotate(-78deg); }
-.foc-hud.for-points :is(.foc-dash,.foc-signals,.foc-photo-hint,.foc-fan) { display: none; }
+.foc-hud.for-points :is(.foc-dash,.foc-signals,.foc-field,.foc-msg,.foc-hint,.foc-fan) { display: none; }
 .foc-hud.for-points .foc-trick-seat { bottom: 214u; }
 .ring-hud, .ring-hud > div { position: absolute; }
 .ring-hud { inset: 0; font: 700 100u/1 'FOC Cond', sans-serif; color: #fff8e9; font-variant-numeric: tabular-nums; }

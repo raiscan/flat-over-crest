@@ -1,6 +1,6 @@
 /** One visit to the ring. All the times here run with the wheels, including when a row is out of sight.
  * A struck domino schedules two waves. A truck overtaking one can bring those times forward, never backwards. */
-import { CAR_SPEC, type CarId, type SceneFrame, type SimEvent, type VehicleState } from '../contracts';
+import { CAR_SPEC, type CarId, type SimEvent, type VehicleState } from '../contracts';
 import { HIGH } from '../shared/arena-set';
 import { clamp, saturate } from '../shared/mathx';
 import type { ArenaGround, Line, Tile } from '../stage/arena-ground';
@@ -8,11 +8,12 @@ import { datan2, dcos, dsin } from '../stage/dmath';
 
 const FALL = .52;
 const duration = (t: Tile) => t.direct ? clamp(2.2 / (t.speed + 1), .083, .29) : FALL;
-type View = SceneFrame['camera'];
+export type Look = { lookBack: boolean; lookAside: number };
 export class Smash {
   falling = false;
   time = 0;
   private sin = 0; private cos = 1;
+  private eyeX = 0; private eyeZ = 1;
   private readonly width: number; private readonly length: number;
   constructor(readonly floor: ArenaGround, id: CarId) {
     const s = CAR_SPEC[id].size;
@@ -31,11 +32,9 @@ export class Smash {
     return Math.abs(dx) < 7 && Math.abs(dz) < 7 && Math.abs(dx * this.cos - dz * this.sin) < this.width + r && Math.abs(dx * this.sin + dz * this.cos) < this.length + r;
   }
 
-  private away(c: VehicleState, view: View | undefined, x: number, z: number, reach: number) {
-    if ((x - c.pos[0]) ** 2 + (z - c.pos[2]) ** 2 < (14 + reach) ** 2) return false;
-    // Wait until the whole thing is behind the eye. Looking back, and the other way round the truck in a photograph, both count.
-    return view ? (x - view.pos[0]) * view.back[0] + (z - view.pos[2]) * view.back[2] > reach + 2
-      : (x - c.pos[0]) * this.sin + (z - c.pos[2]) * this.cos > reach + 8;
+  private away(c: VehicleState, x: number, z: number, reach: number) {
+    // Beyond even the long chase arm. Turn back with the button, but never use the last picture to change the ground.
+    return !c.airTime && (x - c.pos[0]) * this.eyeX + (z - c.pos[2]) * this.eyeZ > reach + 16;
   }
 
   strike(row: Line, i: number, speed: number, forwards: boolean) {
@@ -59,23 +58,30 @@ export class Smash {
   /** The leading edge of the top just reaches the back of the next one. Measuring the gap perpendicular to that face
    * works both while the next one stands still and as it tips away. Only the very last one goes flat. */
   private tip(t: Tile, next: Tile | undefined, loo: boolean) {
-    if (!next || next.direction !== t.direction) {
+    if (!next) {
       const p = saturate((this.time - t.start) / duration(t));
       t.tilt = t.direction * Math.PI / 2 * Math.min(1, p * (.68 + p * 1.24)); return;
     }
     const x = t.x - next.x, z = t.z - next.z, a = Math.abs(next.tilt);
-    const gap = saturate((Math.sqrt(x*x + z*z) * dcos(a) - (loo ? 1.15 : .34)) / (loo ? 2.4 : 2.5));
+    const apart = Math.sqrt(x*x + z*z), depth = loo ? 1.15 : .34, height = loo ? 2.4 : 2.5;
+    if (next.direction !== t.direction) {
+      // Two approaching faces meet halfway between their hinges, even if one gets there first.
+      const half = saturate((apart - depth) / (2 * height));
+      t.tilt = t.direction * datan2(half, Math.sqrt(1 - half * half)) * saturate((this.time - t.start) / (duration(t) * .28));
+      return;
+    }
+    const gap = saturate((apart * dcos(a) - depth) / height);
     const angle = a + datan2(gap, Math.sqrt(1 - gap * gap));
     const p = this.time >= next.start ? 1 : (this.time - t.start) / (next.start - t.start);
     t.tilt = t.direction * Math.min(loo ? .991 : 1.336, angle * p * (.62 + p * .38));
   }
 
-  private row(row: Line, c: VehicleState, speed: number, events: SimEvent[], view?: View) {
+  private row(row: Line, c: VehicleState, speed: number, events: SimEvent[]) {
     const tiles = row.tiles, n = tiles.length;
     if (row.last > 0 && this.time > row.till + .05) {
       if (this.time < row.till + 7) return;
       let unseen = true;
-      for (let i = 0; i < n && unseen; i++) unseen = this.away(c, view, tiles[i].x, tiles[i].z, 3);
+      for (let i = 0; i < n && unseen; i++) unseen = this.away(c, tiles[i].x, tiles[i].z, 3);
       if (!unseen) return;
       this.floor.stand(row);
     }
@@ -98,21 +104,23 @@ export class Smash {
     this.falling ||= this.time < row.till;
   }
 
-  step(c: VehicleState, dt: number, events: SimEvent[], view?: View) {
+  step(c: VehicleState, dt: number, events: SimEvent[], look?: Look) {
     this.time += dt; this.falling = false;
     const q = c.quat, a = datan2(2 * (q[0] * q[2] + q[1] * q[3]), 1 - 2 * (q[0] * q[0] + q[1] * q[1]));
     this.sin = dsin(a); this.cos = dcos(a);
+    const eye = a - (look?.lookAside ?? 0) * Math.PI / 6, side = look?.lookBack ? -1 : 1;
+    this.eyeX = side * dsin(eye); this.eyeZ = side * dcos(eye);
     const speed = Math.sqrt(c.vel[0] * c.vel[0] + c.vel[2] * c.vel[2] + c.vel[1] * c.vel[1]);
-    for (const row of this.floor.rows) this.row(row, c, speed, events, view);
+    for (const row of this.floor.rows) this.row(row, c, speed, events);
     for (const p of this.floor.stock) {
       if (p.broken < 0) {
         if (speed > .55 && c.pos[1] < HIGH + p.high && this.near(c, p.x, p.z, p.r)) {
           p.broken = this.time; this.hit(events, p.hit, speed);
         }
-      } else if (this.time - p.broken > 11 && this.away(c, view, p.x, p.z, p.r + 1)) p.broken = -1;
+      } else if (this.time - p.broken > 11 && this.away(c, p.x, p.z, p.r + 1)) p.broken = -1;
     }
     for (const p of this.floor.cars) {
-      if (p.touched > 0 && this.time - p.touched > 13 && this.away(c, view, p.x, p.z, p.length)) {
+      if (p.touched > 0 && this.time - p.touched > 13 && this.away(c, p.x, p.z, p.length)) {
         p.flat = p.pressure = 0; p.touched = -1;
       }
       if (p.flat >= 1) continue;

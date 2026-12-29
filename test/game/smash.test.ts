@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { Hit, type CarId, type SimEvent } from '../../src/contracts.ts';
 import { ArenaRun } from '../../src/game/arena.ts';
-import { newCamera } from '../../src/game/camera.ts';
+import { CameraRig, newCamera } from '../../src/game/camera.ts';
 import { neutral } from '../../src/game/input.ts';
 import { STEP } from '../../src/game/rules.ts';
 import { fromEdge, HIGH, POINTS, SETS } from '../../src/shared/arena-set.ts';
@@ -34,7 +34,7 @@ test('the set is a list. Just drive has no row or shop and a different game can 
 test('a tap in the middle sends a row both ways, to the last tile. None stands up while it can be seen', () => {
   const { smash, log, c } = start(0, 10), row = floor.rows[1], mid = row.tiles.length >> 1;
   const events = () => log.filter(e => e.type === 'smash' && e.kind === Hit.Domino);
-  const eye = newCamera(); eye.pos = [0, 4, 15]; eye.back = [0, 0, 1];
+  const eye = { lookBack: false, lookAside: 0 };
   const wait = (ticks: number) => { for (let j = 0; j < ticks; j++) smash.step(c, STEP, log, eye); };
   smash.strike(row, mid, 5, true); wait(24);
   expect(events().map(e => e.type === 'smash' && e.nth)).toEqual([mid, mid - 1, mid + 1]);
@@ -42,7 +42,7 @@ test('a tap in the middle sends a row both ways, to the last tile. None stands u
   expect(smash.falling).toBeTrue(); wait(229); expect(smash.falling).toBeTrue();
   wait(29); expect(smash.falling).toBeFalse(); expect(events().length).toBe(row.tiles.length);
   wait(8 * 120); expect(row.tiles.every(t => t.tipped)).toBeTrue();
-  eye.back[2] = -1; wait(1); expect(row.tiles.every(t => !t.tipped && !t.tilt)).toBeTrue();
+  eye.lookBack = true; wait(1); expect(row.tiles.every(t => !t.tipped && !t.tilt)).toBeTrue();
 });
 
 test('the top of each domino rests on the next face as they fall, even when the bumper catches up', () => {
@@ -133,4 +133,46 @@ test('the shelves, garden and house stand on the flat. A truck can break each on
     expect(log.filter(e => e.type === 'smash' && e.target === p.hit)).toHaveLength(1);
   }
   for (const row of floor.rows) for (const t of row.tiles) expect(floor.height(t.x, t.z)).toBeCloseTo(0);
+});
+
+test('two waves meeting in the middle leave a tent, also when one gets there first', () => {
+  for (const row of floor.rows) {
+    const { smash, log, c } = start(0, 10), t = row.tiles;
+    smash.strike(row, 0, 6, true); smash.strike(row, t.length - 1, 6, false);
+    for (let i = 0; i < 480; i++) smash.step(c, STEP, log);
+    const j = t.findIndex(tile => tile.direction < 0), a = t[j - 1], b = t[j];
+    const reach = (row.loo ? 2.4 : 2.5) * (Math.sin(a.tilt) - Math.sin(b.tilt)) + (row.loo ? 1.15 : .34);
+    expect(a.tilt).toBeGreaterThan(0); expect(b.tilt).toBeLessThan(0);
+    expect(reach).toBeCloseTo(Math.hypot(a.x - b.x, a.z - b.z), 3);
+  }
+});
+
+test('a roof stands up on the same tick at 30, 60 and 144 pictures a second', () => {
+  const stand = (hz: number) => {
+    const { smash, c, log } = start(0, 10), p = floor.cars[0];
+    c.pos[0] = p.x; c.pos[2] = p.z - 32;
+    p.flat = p.pressure = 1; p.touched = 1; smash.time = 14.01;
+    const eye = Object.assign(newCamera(), { lookBack: false, lookAside: 0 }), rig = new CameraRig(ring, floor, eye);
+    rig.setCar('pogo');
+    let picture = 0;
+    for (let i = 0; i < 350; i++) {
+      const half = Math.max(0, Math.PI / 2 - i * STEP * .7);
+      c.quat[1] = Math.sin(half); c.quat[3] = Math.cos(half);
+      if (picture <= i * STEP) { rig.update(c, 'chase', false, 1, 1 / hz); picture += 1 / hz; }
+      smash.step(c, STEP, log, eye);
+      if (!p.flat) return i;
+    }
+    throw Error('The car stayed flat');
+  };
+  const tick = stand(60);
+  expect(tick).toBeGreaterThan(120); expect(stand(30)).toBe(tick); expect(stand(144)).toBe(tick);
+});
+
+test('looking over the shoulder keeps a car flat, even on a straight', () => {
+  const { smash, c, log } = start(0, 10), p = floor.cars[0];
+  c.pos[0] = p.x - 25; c.pos[2] = p.z - 23;
+  p.flat = p.pressure = 1; p.touched = 1; smash.time = 15;
+  smash.step(c, STEP, log, { lookBack: true, lookAside: 0 }); expect(p.flat).toBe(1);
+  smash.step(c, STEP, log, { lookBack: false, lookAside: 1 }); expect(p.flat).toBe(1);
+  smash.step(c, STEP, log, { lookBack: false, lookAside: 0 }); expect(p.flat).toBe(0);
 });

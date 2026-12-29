@@ -81,3 +81,30 @@ test('the best in the ring has one key, survives a visit and never evicts an old
   const full = new Best(() => { throw new Error('closed'); });
   expect(full.finish(10)).toBeTrue(); expect(full.score).toBe(10);
 });
+
+test('relighting a jet can earn one trick every four seconds, even across the end of a chain', () => {
+  const { c, run, trick, wait } = drive();
+  const light = () => run.step(c, [trick], 0, false);
+  light();
+  for (let i = 1; i < 8; i++) { wait(59); light(); }
+  expect(run.score).toBe(190); expect(run.chain).toBe(0);
+  wait(59); light(); expect(run.score).toBeGreaterThan(190);
+});
+
+test('a wipe in the other window lets the next score go in the book', () => {
+  const data = new Map<string, string>(), store = () => ({ getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => data.set(k, v), removeItem: (k: string) => data.delete(k) });
+  const here = new Best(store); here.finish(8300);
+  new Best(store).reset();
+  expect(here.score).toBe(0); expect(here.finish(500)).toBeTrue(); expect(new Best(store).score).toBe(500);
+});
+
+test('a rescue forgets a flight and its trick until touchdown, then the next jump counts', () => {
+  const { run, c, trick, wait } = drive();
+  c.airTime = .4; wait(1); run.rescue();
+  c.airTime = 0; c.vel[1] = 2; wait(1);
+  c.airTime = .3; run.step(c, [trick], 0, false);
+  c.airTime = 0; c.vel[1] = -1; wait(1);
+  expect(run.score).toBe(0); expect(run.shout).toBe('');
+  c.airTime = .5; wait(1); c.airTime = 0; wait(1);
+  expect(run.score).toBeGreaterThan(0); expect(run.shout).toBe('');
+});
