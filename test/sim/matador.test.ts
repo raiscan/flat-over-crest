@@ -34,3 +34,13 @@ test('a shove at a tap, then one charge spent however long the switch is held', 
   expect(events.filter(e => e.type === 'trick')).toHaveLength(2);
   jet.place(5, 0, true, 0); expect(jet.state.shed).toBeUndefined();
 });
+
+test('the Matador jet stops pushing at 42 m/s along a one-in-four climb', () => {
+  const hill = fixture(Surface.Tarmac, s => s / 4), jet = hill.vehicle('moonster'), twin = hill.vehicle('moonster');
+  for (const v of [jet, twin]) { v.setAids(LEVELS.off); v.place(5, 0, true, 42.8); }
+  expect(jet.state.speed).toBeGreaterThan(42);
+  expect(-jet.state.vel[2]).toBeLessThan(42);
+  jet.step(dt, { ...gas(0), aero: true }, []); twin.step(dt, gas(0), []);
+  expect(jet.state.shed?.[2]).toBe(1);
+  expect(jet.state.vel).toEqual(twin.state.vel);
+});

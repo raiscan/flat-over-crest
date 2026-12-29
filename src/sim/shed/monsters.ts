@@ -51,10 +51,10 @@ export function matador(): Antics {
       s[0] = 1 - s[3];
     },
     push(b) {
-      const { car, dt, ahead, tuning } = b, s = car.shed;
+      const { car, dt, tuning } = b, s = car.shed;
       if (!s?.[2]) return;
       const u = Math.max(0, 1 - (s[1] - dt) / duration);
-      const thrust = tuning.chassis.mass * 8.6 * u * u * saturate((42 - ahead) / 14);
+      const thrust = tuning.chassis.mass * 8.6 * u * u * saturate((42 - car.speed) / 14); // along the jet, even on a climb
       nozzle(b, thrust, .53 - .31 * car.throttle);
     },
   };
