@@ -124,7 +124,7 @@ export function settle(stage: StageData, ground: Ground, known: (name: string) =
     const i = at(s), side = rng.chance(0.5) ? 1 : -1, d = side * ((side > 0 ? road.halfR[i] : road.halfL[i]) + h.off[0] + (h.off[1] - h.off[0]) * rng.next() ** 1.7 + 0.6); return [road.x[i] + Math.cos(road.psi[i]) * d, road.z[i] - Math.sin(road.psi[i]) * d];
   };
   // birds on a lake come first and may be anywhere along the stage: there are few lakes in view
-  const floating = herds.filter(h => h.kind === 'lake'), dry = deal.filter(h => h.kind !== 'lake'), birds = Math.min(3, deal.length - dry.length), n = Math.max(dry.length, deal.length - 1);
+  const floating = herds.filter(h => h.kind === 'lake'), dry = deal.filter(h => h.kind !== 'lake'), birds = Math.min(3, deal.length - dry.length), n = dry.length ? Math.max(dry.length, deal.length - 1) : 0; // where only birds live, as on the Moose Loop, nobody stands on the bank
   const opener = herds.find(h => h.opens);
   for (let g = floating.length ? -birds : 0; g < n; g++) {
     const here = g === 0 ? opener : undefined, span = here ? here.opens![1] - here.opens![0] : g < 0 ? length - 90 : (length - 40) / n, s0 = here ? here.opens![0] : g < 0 ? 45 : 45 + g * ((length - 40) / n), first = here ?? (g < 0 ? floating[0] : dry[g % dry.length]), tries = g < 0 ? 420 : 260; let best: { h: Herd; x: number; z: number; s: number; v: number } | null = null;
