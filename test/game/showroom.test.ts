@@ -92,3 +92,23 @@ test('the red cover waits for its truck, then the fire stays in the shed when th
   for (let j = 0; j < 91; j++) draw();
   expect(room.revealing).toBeFalse(); expect(room.scene.car!.shed).toBeUndefined();
 });
+
+test('there is room for the flame at the side and the hem in front', () => {
+  for (const ratio of [4 / 3, 16 / 9, 844 / 390]) {
+    const room = new Showroom(); room.reveal('stilts', true); room.scene.shed!.shown();
+    const draw = () => room.update(1 / 60, 'stilts', 'round', ratio, false, fit, 'gravel', 0);
+    const point = (x: number, y: number, z: number) => {
+      const { pos, right, up, back, fov } = room.scene.camera;
+      const dot = (v: typeof pos) => (x - pos[0]) * v[0] + (y - pos[1]) * v[1] + (z - pos[2]) * v[2];
+      const depth = -dot(back) * Math.tan(fov / 2);
+      return [.5 + .5 * dot(right) / depth / ratio, .5 - .5 * dot(up) / depth];
+    };
+    draw();
+    expect(point(-1.33, 0, -3.26)[1]).toBeLessThan(.98);
+    expect(point(1.3, 3.26, -2.93)[0] - point(-1.3, 3.26, -2.93)[0]).toBeLessThan(-.1);
+    for (let i = 1; i < 240; i++) {
+      draw();
+      if (i > 105 && i % 10 === 0) expect(point(0, 3.16, 7.1)[0]).toBeLessThan(.99);
+    }
+  }
+});
