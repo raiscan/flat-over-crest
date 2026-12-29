@@ -3,7 +3,7 @@ import type { Node } from '../glb.ts';
 import { tau } from './kit.ts';
 
 const area = 128, count = area * area;
-export const textures = ['wood', 'fur', 'scales', 'rubber', 'fabric', 'matt', 'privet'];
+export const textures = ['wood', 'fur', 'scales', 'rubber', 'fabric', 'matt', 'privet', 'torch'];
 const cache = new Map<string, { w: number; h: number; px: Uint8Array; bump: Uint8Array }>();
 export const tileSize = area;
 export function tile(name: string) {
@@ -28,7 +28,7 @@ export function tile(name: string) {
       const row = y * 6, u = (x * 6 + .5 * (Math.floor(row) % 2)) % 1 - .5, v = row % 1 - .5;
       const spine = Math.abs(v + Math.abs(u) * .62 - .145);
       h = .19 + rnd * .26 + .76 * Math.max(0, 1 - 4 * u * u - 1.75 * spine) + .26 * Math.max(0, 1 - spine * 22);
-    } else if (name === 'fabric') h += .16 * Math.sin(tau * x * 32) + .16 * Math.cos(tau * y * 32);
+    } else if (name === 'fabric' || name === 'torch') h += .16 * Math.sin(tau * x * 32) + .16 * Math.cos(tau * y * 32);
     relief[q] = h;
     px[q * 4] = px[q * 4 + 1] = px[q * 4 + 2] = Math.min(255, 163 + 119 * h);
     px[q * 4 + 3] = 255;

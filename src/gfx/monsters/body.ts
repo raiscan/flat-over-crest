@@ -18,7 +18,7 @@ export type Face = 'left' | 'right' | 'front' | 'back' | 'top';
 export interface Motion {
   /** Seconds. Rear is +1 for full lock left, −1 right. Horn is 0 at rest and 0 to 1 through a trick. Spin is wheel angle in radians. */
   /** Radians nose up. Hard landings this run. Overtaken on the left (−1), right (+1) or nobody (0). */
-  pitch: number; landings: number; pass: number;
+  pitch: number; landings: number; pass: number; toots: number;
   time: number; rear: number; horn: number; spin: number; throttle: number; speed: number; air: number; brake: number;
 }
 export type Spring = {
@@ -83,6 +83,11 @@ export class BodyKit extends Kit {
     const i = this.labels.length;
     this.labels.push(this.signs.reserve(back, size, draw));
     this.rotate(at, turns[side], () => this.box('sign_' + i, at, [size[0], size[1], .004]));
+  }
+  /** Lay a print across folds. Rows from the top down, each from the left as one looks at it. */
+  drape(rows: V[][], size: Pair, back: string, draw: (pen: Sign) => void, thickness = .004) {
+    const { x, y, w, h } = this.signs.reserve(back, size, draw);
+    this.cloth(rows, thickness, x / paper, y / paper, w / paper, h / paper);
   }
   number(side: Face, at: V, width = .36, back = 'primary') {
     this.sign(side, at, [width, width * .693], back, pen => { pen.numbered = true; });

@@ -89,6 +89,7 @@ The [kit](../src/gfx/monsters/kit.ts) closes the solids, shades the corners and 
 | `k.sign(face,p,[w,h],back,pen => …)` | Printed panel with a back and four edges. See below. |
 | `k.number(face,p,width?,back?)` | Start number in the driver's own paint scheme. Give the plate .004 clearance from the door. |
 | `k.aerial(pin,height?,m?,key?)` | A steel whip with a coloured tip. Pick different keys for a pair. |
+| `k.drape(rows,[w,h],back,draw,thickness?)` | Print a sign across folds. Give a rectangular grid of points, top row first, left to right as you face it. Thickness goes behind it, .004 m by default. It has a back and a hem on every edge. |
 | `k.flag(key,pin,[w,h],m?)` | A springy pennant. Pin its top corner to a pole. |
 | `k.flap(side,pin,w?,h?,m?)` | A rubber flap hanging down from its top edge. |
 | `k.spring(key,pin,settings,draw)` | Hinge a group of solid parts. See below. |
@@ -103,7 +104,7 @@ The [kit](../src/gfx/monsters/kit.ts) closes the solids, shades the corners and 
 
 ### Paint, signs and numbers
 
-Use `primary`, `secondary`, `accent` for the player's colours. Use six-digit hex strings for fixed colours. For real materials use `metal_dark`, `metal_bright`, `bronze`, `verdigris`, `trim`, `glass`, `mirror`, `wood`, `rubber`, `fabric`, `matt`, `fur`, `scales`, `privet`. Check a light and a dark paint job. The player's stripe can be exactly the same colour as the door.
+Use `primary`, `secondary`, `accent` for the player's colours. Use six-digit hex strings for fixed colours. For real materials use `metal_dark`, `metal_bright`, `bronze`, `verdigris`, `trim`, `glass`, `mirror`, `wood`, `rubber`, `fabric`, `matt`, `fur`, `scales`, `privet`. For lilac cloth lit from behind in the dark use `torch`. Check a light and a dark paint job. The player's stripe can be exactly the same colour as the door.
 
 Each sign has its own 100 by 100 drawing, origin at the upper left as you look at it. Faces are `front`, `back`, `left`, `right`, `top`. A matched pair costs one piece of the 1024 square sheet. Use only the three paint colours and six-digit hex on the sheet. The pen draws in order.
 
@@ -162,6 +163,7 @@ k.reveal('lid', () => k.box('accent', [0, k.floor + .23, k.tail - .8], [.32, .16
 ```
 
 - `rear` pulls by this many radians with full left on the rear wheels, the opposite on full right. Positive Y rotation turns the nose left. `horn` pulls by this many radians at the middle of the trick. `hop` moves the pin by [x,y,z] at the same instant. `delay` and `duration` override when the pull starts and how long it takes, in seconds. Default lengths are .61, 1.02 and 1.74 for Stilts, Pogo and Sixpence.
+- `m.toots` counts the tricks that went off, starting at 1 during the first trick. For a sleeping gull give `{ sleep: true }` as the fourth argument to `gull`.
 - `m.pitch` is in radians, positive nose up. `m.landings` counts land events at 3 m/s or more, including on film. `m.pass` is −1 while a faster car is alongside on the left, +1 on the right, 0 at other times. It needs a race with other cars in the picture.
 - `move: m => …` returns extra radians for the spring. Read `m.horn` for progress from 0 to 1, 0 at rest. `m.rear` is +1 left through −1 right. `m.spin` is the wheel angle, `m.speed` is in m/s, `m.time` and `m.air` in seconds. `m.throttle` and `m.brake` run from 0 to 1. Try `move: m => .24 * m.rear + .07 * Math.sin(8 * m.time)`. Keep this function short and free of side effects. `spin: -.5` adds half the road wheel rotation after the spring, useful for a pulley. It has no end stops.
 - `low` changes just the lower stop. Use zero for a lid. `stop` is a short sound on reaching a stop with some speed. `off` plays on release. `parent: 'lid'` attaches a second hinge to the first. Declare the child after the parent, outside its callback, in the same coordinates as the rest of the drawing.

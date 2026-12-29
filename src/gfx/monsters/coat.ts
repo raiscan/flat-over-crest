@@ -6,6 +6,7 @@ const finishes: Record<string, Finish> = {
   paint: { base: [.72, .72, .72], clearcoat: .8, roughness: .29 },
   helmet: { base: [.92, .91, .86], roughness: .19 }, suit: { base: [.086, .113, .135], roughness: .82 },
   visor: { base: [.012, .021, .025], roughness: .14 }, tyre: { base: [.022, .023, .025], roughness: .79 }, trim: { base: [.012, .013, .016], roughness: .62 },
+  torch: { base: [.59, .39, .87], roughness: .85 },
   bronze: { base: [.354, .179, .077], metallic: .89, roughness: .39 },
   verdigris: { base: [.068, .214, .169], metallic: .17, roughness: .66 },
   metal_dark: { base: [.135, .142, .15], metallic: 1, roughness: .43 },
