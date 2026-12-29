@@ -1,9 +1,16 @@
 /** Numbers into words the way a timing screen writes them. Pure functions, tested in test/ui. */
 
-import { HELP_LEVELS, Surface, type AidId, type HelpLevel, type LookId, type PlaceId, type StageSpec, type SurfaceId } from '../contracts.ts';
+import { HELP_LEVELS, Surface, isTruck, type CarId, type AidId, type HelpLevel, type LookId, type PlaceId, type StageSpec, type SurfaceId } from '../contracts.ts';
+import { motorbike } from '../shared/shed.ts';
 import type { CupId } from '../shared/prizes.ts';
 import type { Shown } from './glyphs.ts';
 import { FACTS, everywhere, type WeatherIcon } from '../shared/places.ts';
+
+const SPECIAL: Partial<Record<CarId, string>> = {
+  sidekick: 'Sidecar', bull: 'Tractor', fishtank: 'Tank', potato: 'Sofa', piggyback: 'Board', errand: 'Van', dripper: 'Van',
+  turnip: 'Truck', moonster: 'Truck', dafter: 'Truck', marketday: 'Truck', greatgrandad: 'Truck', centopiedi: 'Truck', soupkitchen: 'Truck',
+};
+export const machineWord = (id: CarId): string => SPECIAL[id] ?? (motorbike(id) ? 'Bike' : isTruck(id) ? 'Truck' : 'Car');
 
 function two(n: number): string { return n < 10 ? '0' + n : '' + n; }
 
