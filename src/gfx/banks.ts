@@ -42,18 +42,23 @@ void groundWeights(inout float w[LAYERS], inout float puddle, float d, float e, 
   w[2] = peat; w[3] = turf * (1. - moor); w[7] = turf * moor;
   w[6] = crag; w[0] = .33 * groove + .25 * smoothstep(.48, .72, n1) * peat;
   // A shine on the churned ground and standing water only where the bank levels out.
-  puddle = -1.1 + .78 * peat + .3 * groove + .26 * (n1 - .5) - .1 * (1. - N.y);
-  if (N.y < .98) puddle = min(-.1, puddle);
+  puddle = -1.21 + .62 * peat + .27 * groove + .53 * (n1 - .5) - .1 * (1. - N.y);
+  if (N.y > .985) puddle += .26 * groove * smoothstep(.47, .76, n3);
+  // From the gate the narrow channels break the reflection of the sky into small glints.
+  puddle -= .84 * smoothstep(9., 27., length(xz - uCam.xz)) * (.33 + .67 * smoothstep(.17, .57, n1));
 }
 #define PAINT
 void groundPaint(inout vec3 c, inout float r, float d, float e, vec3 world, vec3 N, float n1, float n2, float n3, float dist) {
   float lime = vnoise(world.xz * .082 + 9.) * .62 + n2 * .38;
   c *= mix(vec3(1.), vec3(1.16, 2.22, 1.03) * (.78 + .52 * lime), turf);
-  c *= mix(vec3(1.), vec3(1.34, .72, .37) * (.77 + .36 * n2), peat);
-  c *= 1. - .3 * groove;
-  r = mix(r, .69, peat * .76 + groove * .2);
+  // Gloss in the wet channel, broken earth each side. A broad mirror on a slope picks up the whole pale sky.
+  float channel = smoothstep(.48, .95, groove);
+  c = mix(c, vec3(1.48, .52, .15) * (.029 + c.r * .61) * (.69 + .54 * n2), peat);
+  c *= 1. - .38 * channel;
+  r = mix(r, .67, peat);
+  r = mix(r, 1.67, max(peat, groove) * smoothstep(12., 36., dist));
 }
-`, { SINK: '0.05', GROOVE: '0.08' });
+`, { SINK: '0.05', GROOVE: '0.08', MOOR: 1 });
 
 const SLABS = ground([.21, .20, .19], .9, GROUNDS.col.layers, COMMON_HEAD + `
 float loose;
@@ -71,8 +76,8 @@ void groundPaint(inout vec3 c, inout float r, float d, float e, vec3 world, vec3
   float lip = smoothstep(.0, .027, crack) * (1. - smoothstep(.027, .054, crack));
   float worn = 1. - loose;
   c *= mix(vec3(.70, .71, .75), vec3(1.25, 1.10, .95), worn) * (.72 + .36 * n1 + .22 * n3);
-  float bed = .5 + .5 * sin(world.y * 1.42 + n1 + world.x * .62 + 1.75 * n2);
-  c *= mix(vec3(1.0), mix(vec3(.56,.56,.61), vec3(1.26,1.19,1.06), smoothstep(.28, .72, bed)), loose * .74);
+  float fissure = vnoise(p * .12), bed = .5 + .5 * sin(world.y * .58 + 4.2 * n1 + world.x * .37 + 5.3 * fissure + n2);
+  c *= mix(vec3(1.0), mix(vec3(.57,.59,.63), vec3(1.24,1.17,1.06), smoothstep(.17, .81, bed)), loose * (.27 + .38 * fissure));
   c *= 1.0 + worn * (.17 * lip - .75 * seam) * (1.0 - smoothstep(13., 46., dist));
   r = mix(.69, .97, loose);
 }
