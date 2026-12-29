@@ -367,10 +367,12 @@ export function act(id: CarId): Act {
         mate.lean -= .19 * wave;
         // Down at the page, and up again when it jumps about.
         mate.nod = front ? .16 : .34 - .5 * hop - .1 * up; mate.look = .3 * lean + .05 * sin(1.3 * m.time);
+        // With arms fully stretched in the wave, hold the sides of the belt or the sleeves go through the coat.
+        const tight = Math.max(up, .6 * hop) * (1 - wave);
         for (let s = -1; s <= 1; s += 2) {
           if (front) { mate.hand(s, .13 * s, .80, -.40).elbow(s, .8 * s, -.3, .1); mate.foot(s, seat.foot[0] * s, seat.foot[1], seat.foot[2]).knee(s, .2 * s, 1, -.4); continue; }
           // Round the waist, and right round when the front comes up.
-          offset(hand, coat.at, coat.q, s * lerp(.165, .07, Math.max(up, .6 * hop)), .115, lerp(-.045, -.165, Math.max(up, .6 * hop)));
+          offset(hand, coat.at, coat.q, s * lerp(.165, .07, tight), .115, lerp(-.045, -.165, tight));
           if (seat.arms && !hop) tipped(hand, s * seat.arms[0], seat.arms[1], seat.arms[2]); else if (seat.arms) for (let i = 0; i < 3; i++) hand[i] = lerp(i ? seat.arms[i] : s * seat.arms[0], hand[i], Math.min(1, hop * 1.4));
           mate.hand(s, hand[0], hand[1], hand[2]).elbow(s, (seat.arms ? .3 : .75) * s, -.5, seat.arms ? 1 : .35);
           mate.foot(s, s * (seat.foot[0] + .12 * up + .06 * hop), seat.foot[1] + .1 * up + .05 * hop, seat.foot[2] + .12 * up).knee(s, .5 * s, .4, -1);

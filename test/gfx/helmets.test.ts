@@ -8,6 +8,7 @@ import { vehicleState } from '../../src/game/pose.ts';
 import { parseGLB, type Node } from '../../src/gfx/glb.ts';
 import { add, length, rotate, sub } from '../../src/gfx/mat.ts';
 import { KNOT } from '../../src/gfx/shed/bikes.ts';
+import { LOWER } from '../../src/gfx/shed/crew.ts';
 import { actOf, type Act, type Moment } from '../../src/gfx/shed/index.ts';
 import { dt, fixture, gas } from '../sim/fixture.ts';
 
@@ -81,6 +82,14 @@ test('the passenger keeps clear for the whole hands-off jump on either pair of h
       v.step(dt, { ...gas(1, s > 12 && s < 31 ? steer : 0), aero }, events);
       m.car = v.state; m.time += dt; act.update(m);
       wave = Math.max(wave, m.car.shed![3]);
+      if (m.car.shed![3] > .99) {
+        const coat = act.pose('crew_rider_chest', [0, 0, 0, 1], [0, 0, 0])!;
+        for (const side of [-1, 1]) {
+          const sleeve = act.pose('crew_mate_sleeve_' + (side < 0 ? 'L' : 'R'), [0, 0, 0, 1], [0, 0, 0])!;
+          const glove = add(sleeve.at, rotate(sleeve.q, [0, -LOWER, 0])), belt = add(coat.at, rotate(coat.q, [side * .165, .115, -.045]));
+          expect(length(sub(glove, belt))).toBeLessThan(.01);
+        }
+      }
       if (gap() <= 0) overlaps++;
       if (oldGap() <= 0) oldOverlaps++;
     }
