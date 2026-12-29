@@ -180,7 +180,8 @@ export const MONSTER_MACHINES: Record<Monster, Machine> = {
         ...blower, idle: 970, launch: 2980, resume: 6490, shiftUp: 6080, shiftDown: 3250, speeds: [31, 44, 69, 98, 134],
         torque: [720, 1020, 1300, 1430, 1520, 1550, 1450, 1320], rearShare: .67, inertia: 168, brake: 82900, handbrake: 62000,
       },
-      tyres: { ...rubber, frontGrip: .838, rearGrip: .88, traction: 1.195, wide: 1.6 }, crash: crush, steering: { lock: TRAVEL.sixpence.lock, rate: 2.2 }, driver: { minPace: .32, paceRange: .34, sprint: 23 },
+      // Each rear pair is rated for twice what one front tyre carries. The four shares must still add up to four.
+      tyres: { ...rubber, frontGrip: .838, rearGrip: .88, traction: 1.195, wide: 4 / 3 }, crash: crush, steering: { lock: TRAVEL.sixpence.lock, rate: 2.2 }, driver: { minPace: .32, paceRange: .34, sprint: 23 },
     },
   },
 };

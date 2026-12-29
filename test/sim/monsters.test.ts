@@ -112,3 +112,18 @@ test('when Stilts is going over, power and front lock towards the low side can c
     } else expect(Math.abs(roll())).toBeGreaterThan(1.2);
   }
 });
+
+test('Sixpence can follow the bends with just the pedal and full help', () => {
+  const bend = (s: number) => s < 100 ? 0 : .016 * Math.sin((s - 100) * .038);
+  for (const ground of [Surface.Tarmac, Surface.Gravel, Surface.Snow]) {
+    const v = fixture(ground, undefined, bend, 550).vehicle('sixpence'), events: SimEvent[] = [], go = gas();
+    v.setAids(LEVELS.full); v.place(0);
+    let wide = 0;
+    for (let i = 0; i < 3900 && v.state.s < 550; i++) {
+      events.length = 0; v.step(1 / 60, go, events);
+      wide = Math.max(wide, Math.abs(v.state.d));
+    }
+    expect(v.state.s).toBeGreaterThanOrEqual(550);
+    expect(wide).toBeLessThan(1.6); // 3.4 m of road each side, 1.63 m of truck
+  }
+});
