@@ -213,6 +213,8 @@ bun art/range/look.ts pogo --body tophat --lod 2 --primary '#eed214' --number 28
 
 `--pose` takes `rest`, `lock`, `crab`, `bump`, `droop`, `drive`, `horn`, `hang` (11 m/s knock), `lost` (24 m/s), `lemon` or `cherry`. Use `--bare` for the frame, `--body-only` for the shell. For a very particular view use `--views 37:14:9:31` (angle, elevation, distance, field of view). Angles on this switch are degrees. The range is a quick shape check. Inspect the actual paint, lamps, mud and shadows in the game.
 
+For a jet, `--pose horn` lights the flame. To compare cold, firing and cooling, leave out the pose and try `--time .45 --shed '1,0,0,0;.25,3,1,.75;.06,4.24,0,.94' --views 90:6:18:40`. The last two numbers in each row give the flame and heat.
+
 Keep the source below 30,000 bytes compressed with Brotli. These limits are for the body alone, including fittings and every piece that can break off.
 
 | Distance | Corners | Triangles |
