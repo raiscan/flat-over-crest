@@ -19,7 +19,7 @@ const EVERYBODY = ALL_CARS.filter(id => goes(id) && (CARS.includes(id) || motorb
 /** --only conker,leek: just these, the others keep what they have. For new machines */
 const only = process.argv.indexOf('--only'), WHO = only < 0 ? EVERYBODY : EVERYBODY.filter(id => process.argv[only + 1]!.split(',').includes(id));
 /** what the horn is worth on those that have a boost: the computer never touches it (tools/medals.ts) */
-const HORN: Partial<Record<CarId, number>> = { puddle: 0.97, margherita: 0.9, sidekick: 0.9 };
+const HORN: Partial<Record<CarId, number>> = { buspass: .96, puddle: 0.97, margherita: 0.9, sidekick: 0.9 };
 /**
  * Gold is measured on the best line there is, with the feet of somebody who dares (tools/quickline.ts), for every machine by itself: the computer keeps to the middle of the road, brakes for every crest and never plans for more
  * than 114 mph, and on these stages, with long straights, a clear view and open country, all of that costs it up to a fifth. Its own time still says what silver and bronze are, and how quick the others in the table drive.
@@ -44,6 +44,8 @@ if (one >= 0) {
     const enough = alone(id, real) * usual * 1.02, on = (list: readonly Way[], tuned: typeof setups) => Math.min(...tuned.map(f => quickest(list, id, f).time)), quick = on([...few], setups); let best = quick, n = 0;
     const search = (tuned: typeof setups) => { let vain = 0; for (let q = 0; q < ranked.length && (road || best > enough && vain < 20); q += 4) { const now = Math.min(best, on(ranked.slice(q, q + 4), tuned)); vain = now < best * 0.997 || now === Infinity ? 0 : vain + 4; best = now; n += 4; } }; if (quick > enough) search(setups);
     if (best > enough * 1.02) { const thumbs = suits(stage.spec, id, real); search((['tyres', 'springs', 'gears'] as const).filter(k => thumbs[k] !== undefined && thumbs[k] !== TEAM[k]).map(k => tuningFor(id, { ...TEAM, [k]: thumbs[k] }, real))); }
+    // The solid axle skips in the market. Of all nine sets of springs and gears, stiff and long was quickest by two seconds.
+    if (id === 'candles' && stage.spec.place === 'medina') best = Math.min(best, on(all, [tuningFor(id, { ...TEAM, springs: 1, gears: 1 }, real)]));
     if (n) console.error(`${stage.spec.id} ${id}${real ? ' real' : ''}: ${quick.toFixed(1)} s, after ${n} more ways ${best.toFixed(1)}`); done.set(key, best); return best;
   };
   const line = (id: CarId, real: boolean) => Math.min(alone(id, real) * slow(id) * 1.055 + 0.5, GOLD * Math.min(own(id, real), id === 'daft' ? alone(id, real) : Infinity) /* on the tar of the pass whoever dares with two thousand horses is off it: there the computer is quicker */ * (CAR_SPEC[id].fan ? FAN : HORN[id] ?? 1)), gold = line('vesper', false), best = (real: boolean) => WHO.map(id => Math.round((line(id, real) / gold - 1) * 1000));
