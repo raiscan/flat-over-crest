@@ -10,6 +10,8 @@ export const CHEESES = {
 };
 export type Cheese = keyof typeof CHEESES;
 export const RACK = 12;
+/** The two ends of the hedge between the hill and the green. */
+export const HEDGE = 28, GAP = 9.6;
 export const FLAG = 96;
 export const RUNNERS: readonly (readonly [number, Cheese])[] = [[-11, 'skip'], [-8.5, 'blue'], [-6, 'round'], [-3, 'soft'], [3, 'giant'], [6, 'round'], [11, 'skip']];
 

@@ -259,20 +259,23 @@ export class CameraRig {
 
   private trackside(car: VehicleState, dt: number): boolean {
     const list = this.stage.cameras, fast = Math.max(0, car.speed), hill = this.stage.spec.hill;
+    const down = !!this.downhill;
     this.shotTime += dt;
     this.recheck -= dt;
     if (this.recheck <= 0) {
       this.recheck = hill ? 0 : 0.18;
       const current = list[this.shot], reach = Math.max(115, fast * 2.4); // a tree that hides the car for a moment ends no shot
+      const passed = current && (down ? car.s < current.s - 28 || car.s > current.s + reach + 20 : car.s > current.s + 28 || car.s < current.s - reach - 20);
       this.blind = current && !this.lineClear(current.x, current.y, current.z) ? this.blind + 1 : 0;
-      if (!current ? this.shotTime > 2 || this.mustCut : this.shotTime > 0.75 && (car.s > current.s + 28 || car.s < current.s - reach - 20) || this.blind > (hill ? 0 : 3)) {
+      if (!current ? this.shotTime > 2 || this.mustCut : this.shotTime > 0.75 && passed || this.blind > (hill ? 0 : 3)) {
         let chosen = -1, score = Infinity;
         for (let i = 0; i < list.length; i++) {
-          const q = list[i], ahead = q.s - car.s;
-          if (q.kind === 'heli' || ahead < fast * 1.4 - 28 && !(this.mustCut && ahead > -22) || ahead > reach || this.wide && this.leafy(q.x, q.y, q.z) && q.kind === 'high') continue;
+          const q = list[i], ahead = down ? car.s - q.s : q.s - car.s;
+          const behind = down ? ahead < -28 : ahead < fast * 1.4 - 28 && !(this.mustCut && ahead > -22);
+          if (q.kind === 'heli' || behind || ahead > reach || this.wide && this.leafy(q.x, q.y, q.z) && q.kind === 'high') continue;
           const rank = Math.abs(ahead - 25) + (ahead < 0 ? 25 : 0);
           if (rank >= score || !this.lineClear(q.x, q.y, q.z) || this.veiled(q.x, q.y, q.z, this.head[0], this.head[1], this.head[2])) continue;
-          const road = this.stage.road, by = clamp(Math.round(q.s - 12 - road.s0), 0, road.count - 1); // and where the car will be when it is large in the picture
+          const road = this.stage.road, by = clamp(Math.round(q.s + (down ? 12 : -12) - road.s0), 0, road.count - 1); // and where the car will be when it is large in the picture
           if (!this.veiled(q.x, q.y, q.z, road.x[by], road.y[by] + 0.8, road.z[by])) { chosen = i; score = rank; }
         }
         if (chosen !== this.shot) {
@@ -285,6 +288,10 @@ export class CameraRig {
     const shot = list[this.shot];
     if (!shot) return false;
     this.arm[0] = shot.x; this.arm[1] = shot.y; this.arm[2] = shot.z;
+    // Look in from below the gate. Behind the people you see nothing but their hats.
+    if (down && shot.s > this.stage.road.length) { this.arm[0] = 7; this.arm[1] += .65; this.arm[2] += 9; }
+    // On the steep face keep the giant beyond the rider as it comes past.
+    else if (down && shot.x > 0) { this.arm[0] = -shot.x; this.arm[1] = this.ground.height(-shot.x, shot.z) + 3.6; }
     return true;
   }
 

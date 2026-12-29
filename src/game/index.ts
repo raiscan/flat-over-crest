@@ -983,7 +983,7 @@ class Rally {
         this.audio.ui(record ? 'record' : !inShed(bike.id) && time !== null ? 'medal' : 'finish');
         return;
       }
-      if (bike.cheese && bike.end === 'top') this.hillBook.down.unlock();
+      if (bike.cheese && bike.end === 'top') this.hillBook.down.unlock(!this.records.trying);
       const ride = this.round.finish(bike);
       const record = !this.records.trying && this.hillBook.keep(hill, ride, () => packGhost(this.tape, bike.stage.road, hill, bike.id));
       this.ui.go('hillScore', { hill, ride, round: this.round, record });

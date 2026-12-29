@@ -1,5 +1,6 @@
 /** The people get a flat green for the start and a shelf above the brow. In between are five old ways through the grass. */
 import type { PropPlacement } from '../contracts.ts';
+import { GAP, HEDGE } from '../shared/cheese.ts';
 import { Rng } from '../shared/rng.ts';
 import type { Hill } from '../shared/climb.ts';
 import { smoothstep } from '../shared/mathx.ts';
@@ -145,5 +146,10 @@ export function fair(hill: Hill, out: Collector) {
     for (let i = 0; i < 5; i++) put('bale', side * 18, -15.7 + 2.16 * i, side * 1.57);
   }
   for (let i = -7; i <= 7; i++) put('catcher', i * 2.35, -13.6, 0, i);
+  // A short, soft hedge on either side of the field gate. Keep the centre clear all the way down.
+  for (const side of [-1, 1]) for (let x = GAP; x < hill.width; x += .63) {
+    const s = HEDGE + rng.range(-.1, .1);
+    out.add(garden.heath[0], side * x, land(side * x, s) - .06, -s, rng.range(0, 6.28), rng.range(.47, .65), 0, 0, rng.next());
+  }
   return props;
 }

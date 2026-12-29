@@ -29,6 +29,13 @@ test('a win, a quicker second and a shed ride, through two windows', () => {
   expect(disk.get('foc.v1.climb')).toBe('other heights');
 });
 
+test('a test drive opens the race for this visit only', () => {
+  const { store } = memory(), book = new DownBook(store);
+  book.unlock(false);
+  expect(book.open).toBeTrue();
+  expect(new DownBook(store).open).toBeFalse();
+});
+
 test('a place is worth more than the film when space runs short', () => {
   const { disk, store } = memory();
   disk.set('foc.v1.cheese', '{');

@@ -145,8 +145,7 @@ class Field implements CheeseFrame {
     const k = CHEESES[w.kind], r = k.radius, dt = (1 - .24 * this.race.help) / 120;
     w.vy -= 9.81 * dt;
     w.x += w.vx * dt; w.y += w.vy * dt; w.z += w.vz * dt;
-    // Soft hedge inside the two ropes. A heavy wheel punches through the leaves
-    // and comes out listing. A glancing blow turns it back into the field.
+    // The bank under the side hedge tips a wheel struck square on. A glancing blow turns it back.
     const side = Math.sign(w.x), space = this.hill.width - .65 - k.width;
     if (Math.abs(w.x) > space && side * w.vx > 0) {
       w.x = side * space;

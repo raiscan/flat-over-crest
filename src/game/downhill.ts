@@ -50,7 +50,11 @@ export class DownBook {
     }
   }
 
-  unlock() { if (!this.open) { this.read(); this.open = true; this.write(); } }
+  unlock(save = true) {
+    if (this.open) return;
+    this.read(); this.open = true;
+    if (save) this.write();
+  }
 
   keep(bike: Bike, time: number, place: number, pack: () => string | null) {
     if (!valid(place) || !clocked(bike, time)) return false;

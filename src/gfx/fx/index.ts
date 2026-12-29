@@ -2,7 +2,7 @@
  * Everything the car throws up and everything that falls from the sky: dust, grit, mud, water, snow, rain, sparks, tyre marks.
  * See NOTES.txt in this folder for what the rest of the renderer has to call.
  */
-import { CHEESES } from '../../shared/cheese.ts';
+import { CHEESES, GAP, HEDGE, RACK } from '../../shared/cheese.ts';
 import { PAN, SPIT, STEAM as FULL, WHISTLE } from '../../shared/bikes.ts';
 import { AGAIN } from '../../shared/dressed.ts';
 import { CAR_SPEC, Hit, Surface, type CarSpec, type Ground, type GroundHit, type RivalFrame, type SceneFrame, type SimEvent, type StageData, type Vec3, type VehicleState } from '../../contracts.ts';
@@ -350,13 +350,28 @@ class Fx implements Effects {
     }
   }
 
+  private hedge = new Float32Array(RACK + 1);
+  /** Send the leaves with the wheel that punched through the hedge. */
+  private scatter(slot: number, now: number, x: number, y: number, z: number, vz: number) {
+    const before = this.hedge[slot]; this.hedge[slot] = z;
+    if ((before < -HEDGE) === (z < -HEDGE) || Math.abs(before - z) > 5 || Math.abs(x) < GAP - .4) return;
+    const foot = this.ground!.height(x, -HEDGE);
+    if (y > foot + .62) return;
+    this.burst(now, SPECK.Flake, 37, x, foot + .43, -HEDGE, 0, 1, .36 * vz, 3, 0, 3.6, this.pal.leaf, .034, 1.6, 1, .55, 1.7);
+  }
+
   /** what each tyre leaves on the ground */
   private marks(car: VehicleState, now: number, them: RivalFrame | null, race?: SceneFrame['cheese']) {
     const other = them?.car; this.tracks.begin(car.pos[0], car.pos[2], now); this.press(car, 0, this.car); this.furrow(this.towed, 8);
     // the picture of the ground reaches 24 m each way and then begins again: marks from further off would lie in the wrong place
     if (other && Math.max(Math.abs(other.pos[0] - car.pos[0]), Math.abs(other.pos[2] - car.pos[2])) < 21) { this.press(other, 4, CAR_SPEC[them!.id]); this.furrow(this.guestTowed, 10); } else for (const i of [4, 5, 6, 7, 10, 11]) this.tracks.lift(i);
+    if (race) {
+      const tyre = car.wheels[0];
+      this.scatter(RACK, now, tyre.px, tyre.py, tyre.pz, car.vel[2]);
+    }
     if (race) for (let i = 0; i < race.wheels.length; i++) {
       const w = race.wheels[i];
+      if (w.number >= 0 && w.age > 0) this.scatter(i, now, w.x, w.y - CHEESES[w.kind].radius, w.z, w.vz);
       if (w.number < 0 || w.age <= 0 || w.caught >= 0 || w.split >= 0 || !w.touching) this.tracks.lift(12 + i);
       else {
         const k = CHEESES[w.kind];

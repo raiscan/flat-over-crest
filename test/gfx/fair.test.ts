@@ -153,3 +153,29 @@ test('the spare shirts step out of the picture after the giant tips a rider off'
   }
   expect(clear).toBeGreaterThan(1);
 });
+
+test('the tripods follow the rider down, from the near side of the flag to the green', () => {
+  const bike = new HillBike(stage, ground, 'conker'), events: SimEvent[] = [];
+  bike.setAids(LEVELS.full); bike.descend();
+  const camera = newCamera(), rig = new CameraRig(stage, ground, camera);
+  rig.setCar(bike.id); rig.downhill = bike.cheese!.live;
+  const car = bike.state, go = gas();
+  let furthest = 0, covered = 0;
+  for (let i = 0; i < 800 && bike.after < 3; i++) {
+    bike.step(1 / 60, go, events);
+    rig.update(car, 'replay', false, 0, 1 / 60);
+    if (i === 0) expect(camera.pos[2]).toBeGreaterThan(car.pos[2]);
+    const [x, y, z] = camera.pos, dx = car.pos[0] - x, dy = car.pos[1] + 1.4 - y, dz = car.pos[2] - z;
+    const d2 = dx * dx + dy * dy + dz * dz;
+    furthest = Math.max(furthest, Math.sqrt(d2));
+    if (car.s > 38 && car.s < 85) for (const w of rig.downhill.wheels) {
+      if (w.number < 0) continue;
+      const at = ((w.x - x) * dx + (w.y - y) * dy + (w.z - z) * dz) / d2;
+      if (at > 0 && at < 1 && Math.hypot(x + at * dx - w.x, y + at * dy - w.y, z + at * dz - w.z) < CHEESES[w.kind].radius) covered++;
+    }
+  }
+  expect(bike.end).toBe('home');
+  expect(furthest).toBeLessThan(50);
+  expect(covered).toBe(0);
+  expect(Math.abs(camera.pos[2] - car.pos[2])).toBeLessThan(30);
+});

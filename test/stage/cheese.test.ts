@@ -2,6 +2,8 @@ import { expect, test } from 'bun:test';
 import { Surface, type GroundHit } from '../../src/contracts.ts';
 import { settle } from '../../src/gfx/animals/place.ts';
 import { layOut } from '../../src/gfx/props/layout.ts';
+import { CHEESES, GAP, HEDGE } from '../../src/shared/cheese.ts';
+import { CheeseRun } from '../../src/sim/cheese.ts';
 import { HILLS } from '../../src/shared/climb.ts';
 import { createGround, generateStage } from '../../src/stage/index.ts';
 
@@ -39,6 +41,25 @@ test('leave the whole width clear down to the catchers', () => {
     } else if (p.type === 'flags' || p.type === 'cow' || p.type === 'crowd' || p.type === 'tape') {
       expect(Math.abs(p.x)).toBeGreaterThan(hill.width);
     }
+  }
+});
+
+test('a heavy wheel in each row goes straight through the low hedge beside the gate', () => {
+  const plants = stage.scatter.find(group => group.kind === 'gorse_01')!.data, ends: number[] = [];
+  for (let i = 0; i < plants.length; i += 8) if (Math.abs(plants[i + 2] + HEDGE) < .2) ends.push(plants[i]);
+  expect(ends.filter(x => Math.abs(x) < GAP - .1)).toHaveLength(0);
+  const rack = new CheeseRun(hill, ground);
+  for (let row = 0; row < 3; row++) {
+    rack.reset(row);
+    let through = false;
+    for (let i = 0; i < 1200 && !through; i++) {
+      rack.step(0, false);
+      for (const w of rack.live.wheels) {
+        if (w.number < 0 || w.kind !== 'round' || Math.abs(w.z + HEDGE) > .2 || w.vz < 18) continue;
+        if (ends.some(x => Math.abs(x - w.x) < .4) && w.y - CHEESES.round.radius < ground.height(w.x, w.z) + .4) through = true;
+      }
+    }
+    expect(through).toBeTrue();
   }
 });
 
