@@ -45,6 +45,11 @@ function dressBack(stage: StageData, k: Kit): PropPlacement[] {
     } else if (type === 'sign_croc') {
       const water = k.carver.plan.pools.find(p => p.ford && !p.dry) ?? k.carver.plan.pools.find(p => !p.ford);
       const q = stage.shut ? stage.shut.to + 40 : (water?.s ?? s) + 85; move(p, q, Math.sign(d) * (half(q, d) + 2.4));
+    } else if (type === 'sign_boomerang' || type === 'sign_nothing' && !stage.shut) {
+      const boom = type === 'sign_boomerang', side = Math.sign(d), mark = stage.props.find(q => q.type === (boom ? 'boomerang' : 'roadhouse'))!;
+      const at = mark.s + (boom ? 90 : -42);
+      const q = [at, at + 8, at - 8, at + 16].find(t => k.free(t - 2, t + 2, side)) ?? at;
+      move(p, q, side * (half(q, side) + 2.1));
     } else if (type === 'sign_roo' && stage.shut) move(p, 170, Math.sign(d) * (half(170, d) + 2.4));
     else if (type === 'crossing' && p.path) p.s = Math.max(0, p.s - 350 - 240); // the sleigh crosses 350 m after its cue, with 240 m to bring it into view
     else if (type === 'split' || type.startsWith('sign_')) p.yaw += Math.PI;

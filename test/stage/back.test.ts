@@ -36,3 +36,16 @@ for (const id of ['glen-1', 'col-1']) test(id + ' from the other end', async () 
   }
   expect(referenceTime(stage, ground, .8)).toBeFinite();
 }, 60000);
+
+test('the warning in the bush comes before the boomerang', async () => {
+  let seen = 0;
+  for (const spec of STAGES.filter(s => s.place === 'outback')) {
+    const { props, road } = await generateStage(otherWay(spec));
+    const by = (type: string) => props.find(p => p.type === type);
+    if (by('sign_nothing')) expect(by('sign_nothing')!.s - by('roadhouse')!.s).toBeWithin(24, 60);
+    const sign = by('sign_boomerang'); if (!sign) continue;
+    seen++; expect(by('boomerang')!.s - sign.s).toBeWithin(70, 110);
+    expect(Math.cos(sign.yaw - road.psi[Math.round(sign.s - road.s0)]!)).toBeLessThan(-.9);
+  }
+  expect(seen).toBeGreaterThan(0);
+}, 60000);
