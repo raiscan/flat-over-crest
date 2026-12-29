@@ -61,6 +61,7 @@ for (const id of Object.keys(FRAME) as Bike[]) test(id + ' stands on its foot an
       return act.pose(name, p.turn, p.at);
     };
     m.parked = true; act.update(m); expect(part('stand')!.q[2]).toBeGreaterThan(.05);
+    if (id === 'teaspoon') expect(Math.abs(part('wheel_FL')!.q[1])).toBeLessThan(.08); // the parked wheel turns inside the nose
     expect(part('crew_rider_head')).toBeNull();
     m.parked = false; act.update(m); expect(part('stand')).toBeNull();
     expect(part('crew_rider_head')).toBeTruthy();

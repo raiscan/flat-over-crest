@@ -256,7 +256,7 @@ def tyre():
             x = k * Wd / 68; dh.rectangle([x, v * H - 8, x + 11, v * H + 8], fill=178)
     for half in (0, 1):
         st = Image.new('L', (Wd, 100), 0)
-        it = [fit_h(text_img('VELTREX', 100, W, CBI, .15), 50), fit_h(bolt(200, W), 52), fit_h(text_img('GRAVEL MASTER', 100, W, CB, .04), 36), fit_h(text_img('245/50 R19  106Y', 100, W, CSB, .02), 22)]
+        it = [fit_h(text_img('VELTREX', 100, W, CBI, .15), 50), fit_h(bolt(200, W), 52), fit_h(text_img('MASTER OF NONE', 100, W, CB, .04), 36).resize((348, 32)), fit_h(text_img('245/50 R19  106Y', 100, W, CSB, .02), 22)]
         gap = (Wd / 2 - sum(t.width for t in it)) / len(it)          # the ring closes: no word is cut at the seam
         for rep in range(2):
             x = rep * Wd / 2 + gap / 2
