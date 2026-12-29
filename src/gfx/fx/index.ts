@@ -228,6 +228,13 @@ class Fx implements Effects {
 
   private puff(now: number, x: number, y: number, z: number, vx: number, vy: number, vz: number, ground: number, c: RGB, size: number, grow: number, life: number, thick: number, kind = 0, drag = 1.6, lift = 0.2) {
     const s = this.spec, v = 0.92 + 0.16 * this.rnd(); s.size = size; s.grow = grow; s.life = life; s.thick = thick; s.kind = kind; s.drag = drag; s.lift = lift; s.r = c[0] * v; s.g = c[1] * v; s.b = c[2] * v;
+    // On the watered sand the plumes are a long way apart. Soften each one with two lighter curls.
+    if (this.ring && !kind && size >= .22 && grow > 1.1) {
+      s.thick *= .34;
+      const d = size * .52;
+      this.puffs.add(now, x + d, y, z - d, vx, vy, vz, ground, s, this.rnd());
+      this.puffs.add(now, x - d, y + d, z, vx, vy, vz, ground, s, this.rnd());
+    }
     this.puffs.add(now, x, y, z, vx, vy, vz, ground, s, this.rnd());
   }
 
