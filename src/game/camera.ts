@@ -413,28 +413,29 @@ export class CameraRig {
       const down = lookBack ? 1 : smoothstep(.07, 1.44, fall);
       // For a moment we see both of them. Then the camera stays with the rider, watching the bike go on down.
       const near = smoothstep(.03, .43, fall) * (1 - smoothstep(.72, 1.18, fall));
-      const hold = smoothstep(.2, 1.13, fall), wide = smoothstep(2.12, 4.76, fall);
+      const hold = smoothstep(0, .2, fall), wide = smoothstep(2.12, 4.76, fall);
       const side = hill === 'rock' ? 1 : -1;
       const angle = lerp(this.heading * (1 - .38 * high) + side * (.055 + (far ? .33 : .63) * high + 1.03 * win), side * (2.14 + .44 * wide), down);
       const dx = Math.sin(angle), dz = Math.cos(angle), past = -side * high * (1 - down) * .37;
-      const distance = lerp((far ? 8.3 : 4.95 + .27 * high) + .45 * speedMix, 3.94 + 1.83 * wide, down) - 1.1 * near;
-      let x = p[0], y = p[1], z = p[2];
+      const distance = lerp((far ? 8.3 : 4.95 + .27 * high) + .45 * speedMix, 3.94 + 1.83 * wide, down) + near * (1.64 * smoothstep(.13, .54, fall) - .8);
+      let x = p[0], y = p[1], z = p[2], px = x, py = y, pz = z;
       if (hold && car.shed) {
-        const px = landing(hill, car.shed[2], car.shed[3]), pz = slide(car.shed[3]);
-        x = lerp(x, px, hold); y = lerp(y, this.ground.height(px, pz), hold); z = lerp(z, pz, hold);
+        px = landing(hill, car.shed[2], car.shed[3], fall); pz = slide(car.shed[3], fall);
+        py = this.ground.height(px, pz);
+        // Give the bike at most a metre of the shot once the rider has let go.
+        const gap = Math.hypot(px - x, py - y, pz - z);
+        const follow = hold * (1 - (1 - smoothstep(.65, 1.34, fall)) / Math.max(2.5, gap));
+        x = lerp(x, px, follow); y = lerp(y, py, follow); z = lerp(z, pz, follow);
       }
       arm[0] = x + dx * distance; arm[2] = z + dz * distance;
       const lift = lerp((far ? 2 : .9) - .66 * high + .62 * win, 3.42 + 4.54 * wide, down) + near * .27;
       arm[1] = Math.max(this.ground.height(arm[0], arm[2]) + .46, y + lift + jitter * Math.sin(phase));
       aim[0] = x + past * dz; aim[2] = z - past * dx + down * (.68 + .96 * wide);
       const edge = hill === 'rock' ? (1 - high) * (1 - down) : 0;
-      aim[1] = y + lerp(far ? 3.75 - 1.2 * high : 1.81 - .87 * high, .43 + .41 * smoothstep(1.3, 2.1, t) - .7 * wide, down) + .26 * near + edge * .31;
+      aim[1] = y + lerp(far ? 3.75 - 1.2 * high : 1.81 - .87 * high, .43 + .41 * smoothstep(1.3, 2.1, t) - .7 * wide, down) + (.43 - .71 * smoothstep(.42, .84, fall)) * near + edge * .31;
       fov = lerp((far ? 54 : 56) + high + speedMix * 4, 58, down) + edge * 3;
       if (hill === 'grass' && (car.s > 48 || fall)) {
-        if (fall && car.shed) {
-          const px = landing(hill, car.shed[2], car.shed[3], fall), pz = slide(car.shed[3], fall);
-          this.aboveRocks(px, this.ground.height(px, pz) + .97 - .23 * smoothstep(.25, .81, fall), pz, dt, cut);
-        } else this.aboveRocks(p[0], p[1] + .97, p[2], dt, cut);
+        this.aboveRocks(px, py + .97 - .23 * smoothstep(.25, .81, fall), pz, dt, cut);
       } else this.overStone = 0;
       if (hill === 'sand') {
         const above = y + .83 * (1 - wide);

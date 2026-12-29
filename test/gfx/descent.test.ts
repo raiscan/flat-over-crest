@@ -14,6 +14,12 @@ import { gas } from '../sim/fixture.ts';
 
 const dt = 1 / 120, hill = HILLS[0], stage = await generateStage(hill), ground = createGround(stage);
 
+// Include the first turn in the air. When a biker meets a rock the bike can be several metres lower already.
+function pictureHeight(camera: ReturnType<typeof newCamera>, p: Vec3) {
+  const axis = (v: Vec3) => v.reduce((a, b, j) => a + (p[j] - camera.pos[j]) * b, 0);
+  return axis(camera.up) / (-axis(camera.back) * Math.tan(camera.fov / 2));
+}
+
 function follow(bike: HillBike, bank = stage, floor = ground) {
   const who = act(bike.id);
   const m: Moment = { car: bike.state, ground: floor, hill: bank.spec.hill, dt, parked: false, inside: false, push: [0, 0, 0], events: [], time: 0 };
@@ -45,12 +51,12 @@ test('the rider lands on the face and gets to their feet as the bike goes on dow
     update();
     if (i % 2) continue;
     tape.push(bike.state, i * dt);
+    if (i <= 126) expect(Math.abs(pictureHeight(camera, bike.state.pos))).toBeLessThan(.91);
     const hip = point('chest'), [x, y, z] = hip;
     chest.push(hip);
     expect(y).toBeGreaterThan(ground.height(x, z) + .1);
     if (i > 155) {
-      const axis = (v: Vec3) => v.reduce((a, b, j) => a + (hip[j] - camera.pos[j]) * b, 0);
-      expect(Math.abs(Math.atan2(axis(camera.up), -axis(camera.back)))).toBeLessThan(camera.fov * .47);
+      expect(Math.abs(pictureHeight(camera, hip))).toBeLessThan(.94);
     }
   }
   const [x, y, z] = chest[360], atRest = chest[158];
@@ -112,6 +118,7 @@ test('the camera looks over the boulders to see the rider get up', async () => {
     bike.step(dt, full, events); update();
     if (i < 48 || i % 6) continue;
     const head = point('head'), p = camera.pos;
+    expect(Math.abs(pictureHeight(camera, head))).toBeLessThan(.84);
     let hit = false;
     for (let j = 1; j < 12; j++) {
       const t = j / 12, x = p[0] + (head[0] - p[0]) * t, y = p[1] + (head[1] - p[1]) * t, z = p[2] + (head[2] - p[2]) * t;
