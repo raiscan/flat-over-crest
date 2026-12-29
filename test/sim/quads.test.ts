@@ -1,0 +1,121 @@
+import { makeEngineModel, engineVoices } from '../../src/audio/engine-model';
+import { actOf } from '../../src/gfx/shed';
+import { tuningFor } from '../../src/sim/tuning';
+import { expect, test } from 'bun:test';
+import { Surface, type SimEvent } from '../../src/contracts';
+import { LEVELS } from '../../src/shared/help';
+import { QUADS, type Quad } from '../../src/shared/quads';
+import { referenceTime } from '../../src/sim';
+import { fixture, gas, dt, run, winding } from './fixture';
+import { jump, slipAngle } from './measure';
+
+test('the solid back axle spins both wheels together as the rider hangs off to the inside', () => {
+  const slide = (pedal: number) => {
+    const v = fixture().vehicle('candles'), c = v.state, [, , left, right] = c.wheels;
+    v.place(0, 0, true, 17); v.setAids(LEVELS.off);
+    run(v, 68, gas(pedal, .65));
+    expect(left.spinRate).toBe(right.spinRate); expect(left.spin).toBe(right.spin);
+    return { hang: c.shed![2], angle: Math.abs(slipAngle(c)), away: c.shed![1] };
+  };
+  const loose = slide(.8); expect(loose.away).toBe(0); expect(loose.hang).toBeGreaterThan(.2);
+  expect(loose.angle).toBeGreaterThan(25); expect(slide(1).angle).toBeLessThan(loose.angle);
+  const over = jump(undefined, 'candles'); expect(over.airtime).toBeGreaterThan(.75); expect(over.upright).toBe(true);
+});
+
+test('too much lock on tar lifts the inside wheels, then the rider gets back on', () => {
+  for (const level of ['off', 'strong', 'full'] as const) {
+    const v = fixture(Surface.Tarmac).vehicle('candles'), events: SimEvent[] = [];
+    v.place(0, 0, true, 18); v.setAids(LEVELS[level]);
+    let lifts = 0;
+    for (let i = 0; i < 105; i++) {
+      v.step(dt, gas(.17, .8), events);
+      if (v.state.wheels.some(w => !w.contact)) lifts++;
+    }
+    expect(lifts > 0).toBe(level === 'off');
+    run(v, 100, gas(.3), events);
+    expect(events.flatMap(e => e.type === 'trick' ? [e.what] : [])).toEqual(level === 'off' ? ['fall', 'mount'] : []);
+  }
+});
+
+for (const id of Object.keys(QUADS) as Quad[]) test(id + ' goes round the bends with the robot or just the throttle', () => {
+  for (const surface of [Surface.Gravel, Surface.Tarmac, Surface.Snow, Surface.Sand]) {
+    const { stage, ground } = fixture(surface, undefined, winding, 600);
+    expect(referenceTime(stage, ground, 1, id)).toBeLessThan(90);
+    const v = fixture(surface, undefined, winding, 600).vehicle(id), events: SimEvent[] = [];
+    v.setAids(LEVELS.full);
+    for (let i = 0; i < 5400 && v.state.s < 600; i++) v.step(dt, gas(), events);
+    expect(v.state.s).toBeGreaterThanOrEqual(600); expect(v.state.shed![1]).toBe(0);
+  }
+});
+
+test('the six turns three firing strokes per revolution and puts its power through both ends', () => {
+  const { drive } = tuningFor('six');
+  expect(drive.limit).toBe(14000); expect(drive.rearShare).toBeWithin(.55, .7);
+  expect(drive.torque[13] * 13000 * Math.PI / 30000).toBeWithin(200, 203);
+  const v = fixture().vehicle('six'); v.setHeld(true); run(v, 72, gas());
+  expect(v.state.rpm).toBeWithin(13500, 14001);
+  const model = makeEngineModel(24000, engineVoices.six), pipe = new Float32Array(24000);
+  model.render(pipe, new Float32Array(pipe.length), 14000, 1, 0, 0, false, 1);
+  const note = (hz: number) => {
+    let a = 0, b = 0;
+    for (let i = 12000; i < pipe.length; i++) { const x = i * Math.PI * hz / 12000; a += pipe[i] * Math.sin(x); b += pipe[i] * Math.cos(x); }
+    return Math.hypot(a, b);
+  };
+  expect(note(700)).toBeGreaterThan(10 * Math.max(note(680), note(720)));
+});
+
+test('a single step under the middle left tyre lifts that corner of the rocker, and the pivot feels half of it', () => {
+  const f = fixture(Surface.Gravel, (s, x) => x < 0 && Math.abs(s + .615) < .1 ? .112 : 0), car = f.vehicle('six').state;
+  const a = actOf('six')!;
+  a.update({ car, ground: f.ground, parked: false, inside: false, dt, time: 0, push: [0, 0, 0], events: [] });
+  const rise = (wheel: string) => a.pose('wheel_' + wheel, [0, 0, 0, 1], [0, 0, 0])!.at[1];
+  expect(car.wheels[2].travel).toBeCloseTo(.056, 2);
+  expect(rise('ML') - rise('RL')).toBeCloseTo(.112, 3);
+  expect(rise('MR') - rise('RR')).toBeCloseTo(0, 3);
+});
+
+test('both axles lock for the climb in deep snow', () => {
+  const climb = fixture(Surface.DeepSnow, s => .28 * s), v = climb.vehicle('bog');
+  run(v, 90, gas(1, .34));
+  const [l, r, a, b] = v.state.wheels;
+  expect(l.spinRate).toBe(r.spinRate); expect(a.spinRate).toBe(b.spinRate);
+  run(v, 210, gas());
+  expect(v.state.s).toBeGreaterThan(21);
+});
+
+test('a whistle gathers up a skid after the handbrake comes off', () => {
+  const skid = (aero: boolean) => {
+    const v = fixture().vehicle('collie');
+    v.place(0, 0, true, 15); run(v, 41, gas(.8, .59, 0, 1)); run(v, 30, { ...gas(.6), aero });
+    return Math.abs(slipAngle(v.state));
+  };
+  expect(skid(true)).toBeLessThan(.5 * skid(false));
+});
+
+test('one notch past Hare needs the throttle and a fresh press', () => {
+  const ride = (throttle: number, aero: boolean) => {
+    const v = fixture().vehicle('buspass'), events: SimEvent[] = [];
+    v.place(0, 0, true, 15); run(v, 75, { ...gas(throttle), aero }, events);
+    const speed = v.state.speed;
+    run(v, 200, { ...gas(throttle), aero }, events);
+    expect(events.filter(e => e.type === 'trick' && e.what === 'hare')).toHaveLength(+aero);
+    return speed;
+  };
+  expect(ride(0, true)).toBe(ride(0, false));
+  expect(ride(1, true)).toBeGreaterThan(ride(1, false) + 3);
+});
+
+test('Four Candles can skim along on the back axle on dry tar and full help keeps the nose down', () => {
+  const frontUp = (help: keyof typeof LEVELS) => {
+    const v = fixture(Surface.Tarmac).vehicle('candles'), events: SimEvent[] = [];
+    v.setAids(LEVELS[help]); let up = 0;
+    for (let i = 0; i < 240; i++) {
+      v.step(dt, gas(), events);
+      const [l, r, a, b] = v.state.wheels;
+      if (!l.contact && !r.contact && a.contact && b.contact) up++;
+    }
+    return up;
+  };
+  expect(frontUp('off')).toBeGreaterThan(90);
+  expect(frontUp('full')).toBe(0);
+});

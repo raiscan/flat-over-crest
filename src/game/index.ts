@@ -37,7 +37,7 @@ import { LATER, type Later } from '../stage/places.ts';
 import { LOOK_ICON } from '../ui/format.ts';
 import { toggleFull, watchFull } from '../ui/fullscreen.ts';
 import { createUI } from '../ui/index.ts';
-import { redOf } from '../ui/hud/scales.ts';
+import { redOf, topOf } from '../ui/hud/scales.ts';
 import type {
   CareerView, DustView, HudFrame, PhotoParams, PrivateerView, RaceInfo, ReplayCommand, ReplayFrame, ResultsData, RwcView, SplitEvent, StartOptions, UIScreen,
 } from '../ui/types.ts';
@@ -769,7 +769,7 @@ class Rally {
     const limit = this.scene.limit = engine?.limit ?? limitOf(this.activeCar, this.activeReal);
     // Privateer marks the actual cut. The shift light gives the earlier warning.
     this.hud.rpmRedline = engine ? limit : redOf(limit);
-    this.hud.rpmMax = (Math.floor(limit / 1000) + 1) * 1000;
+    this.hud.rpmMax = topOf(limit, this.activeCar);
     const t = bike?.tuning ?? this.owned?.tuning ?? tuningFor(this.activeCar, this.fit, this.activeReal);
     this.topGear = t.drive.speeds.length - 1; this.up = t.drive.shiftUp;
     this.dials = { car: this.motor?.id ?? this.activeCar, year: this.motor?.year, top: t.drive.speeds[this.topGear], high: this.hud.rpmMax, red: this.hud.rpmRedline,

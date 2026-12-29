@@ -252,6 +252,43 @@ def boilwash():
     word(512, 705, 'BOIL  WASH', 128, '#3f7fb0')
     sheet('#e8ebec'); clocks('#f7f8f8', '#2a2f35', '#9aa3a8', '#3f7fb0', 'N', 13, 320)
 
+def candles():
+    board('KITAMI', navy, navy)
+    word(512, 705, "FOUR CANDLES", 115, navy)
+    sheet('#11161a'); clocks('#12171c', cream, '#929ca2', red, 'K', 12, 160)
+
+def six():
+    board('SAETTA', navy, navy)
+    m.polygon([(0, 527), (280, 527), (76, 879), (0, 879)], accent)
+    m.polygon([(1024, 527), (1024, 879), (798, 879), (978, 527)], primary)
+    word(523, 709, "HIT FOR SIX", 154, navy)
+    word(252, 315, "SAETTA", 109, cream)
+    word(250, 431, "1400   •   24V", 64, gold)
+    sheet('#11161a'); clocks('#12171c', cream, '#929ca2', red, 'S', 16, 280)
+
+def bog():
+    board('HONCHO', navy, navy)
+    word(512, 705, "BOG STANDARD", 115, navy)
+    sheet('#11161a'); clocks('#12171c', cream, '#929ca2', red, 'H', 9, 160)
+
+def collie():
+    board('WADE', navy, navy)
+    word(512, 705, "THAT'LL DO", 115, navy)
+    sheet('#11161a'); clocks('#12171c', cream, '#929ca2', red, 'W', 8, 120)
+
+def buspass():
+    # The same dyed wool going each way. Half the warp shows through the weft.
+    cloth = Image.new('RGB', (256, 256))
+    def yarn(t):
+        u = t % 48
+        return (235, 194, 96) if u == 18 else (252, 229, 207) if 39 <= u < 41 else (18, 42, 54) if u < 12 or 15 <= u < 21 else (172, 27, 41)
+    cloth.putdata([tuple((x + y) // 2 for x, y in zip(yarn(a), yarn(b))) for a in range(256) for b in range(256)])
+    cloth.save(here / 'rug.webp', quality=96)
+
+    board('TUPPENCE', navy, navy)
+    word(512, 705, "BUS PASS", 115, navy)
+    sheet('#11161a'); clocks('#12171c', cream, '#929ca2', red, 'T', 12, 160)
+
 def kettle():
     """Hardly any paint on it: the frame, and brass clocks for the steam and the speed."""
     board('TUPPENCE', '#5a3214', '#5a3214')
@@ -300,7 +337,7 @@ def secondwind():
     board('TUPPENCE', '#30261d', '#663014')
     sheet('#202020')
 
-{'secondwind': secondwind, 'puddle': puddle, 'margherita': margherita, 'billycan': billycan, 'conker': conker, 'mousetrap': mousetrap, 'lighthouse': lighthouse, 'elbows': elbows, 'carryon': carryon, 'organetto': organetto, 'teaspoon': teaspoon, 'longweekend': longweekend, 'fullenglish': fullenglish, 'boilwash': boilwash, 'kettle': kettle, 'toaster': toaster, 'settee': settee, 'tembo': tembo, 'tabby': tabby, 'carousel': carousel}[bike]()
+{'secondwind': secondwind, 'puddle': puddle, 'margherita': margherita, 'billycan': billycan, 'conker': conker, 'mousetrap': mousetrap, 'lighthouse': lighthouse, 'elbows': elbows, 'carryon': carryon, 'organetto': organetto, 'teaspoon': teaspoon, 'longweekend': longweekend, 'fullenglish': fullenglish, 'boilwash': boilwash, 'kettle': kettle, 'toaster': toaster, 'settee': settee, 'tembo': tembo, 'tabby': tabby, 'carousel': carousel, 'buspass': buspass, 'collie': collie, 'bog': bog, 'candles': candles, 'six': six}[bike]()
 mask.save(here / 'livery_mask.png', optimize=True)
 film.save(here / 'livery_decals.webp', lossless=True, method=5)
 panel.save(here / 'dash_col.webp', quality=94, method=5)

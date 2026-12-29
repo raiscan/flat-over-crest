@@ -72,7 +72,7 @@ export const SHED_CSS = css`
 .foc-shed .shelf { position: absolute; left: 0; top: 100u; bottom: 108u; width: 792u; display: grid; grid-template-columns: repeat(${ACROSS}, 1fr); grid-template-rows: repeat(${Math.ceil(SHED.length / ACROSS)}, minmax(0, 1fr)); grid-auto-rows: 65u; gap: 13u; }
 .foc-shed .tile { position: relative; background: rgba(10,12,13,.84); border: var(--hairline) solid var(--hair); border-radius: 10u; display: flex; flex-direction: column; justify-content: center; align-items: center; transition: transform .2s var(--ease), background .15s; }
 .foc-shed .picture { position: absolute; inset: 0 0 38u; background: center / contain no-repeat; display: grid; place-items: center; }
-.foc-shed .picture .foc-trick-pic { width: 92u; height: 92u; }
+.foc-shed .picture .foc-trick-pic { width: 92u; height: min(92u, 100%); }
 .foc-shed .picture[style*="background-image"] .foc-trick-pic { display: none; }
 .foc-shed .tile b { position: absolute; bottom: 13u; font: 600 28u/1 'FOC Cond', sans-serif; text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; }
 .foc-shed .tile .foc-ico { display: none; position: absolute; top: 12u; right: 12u; width: 26u; height: 26u; }
@@ -103,7 +103,8 @@ export const SHED_CSS = css`
 .foc.compact .foc-shed-door .foc-trick-pic { width: 28u; height: 28u; }
 .foc.compact .foc-garage .show.fun .name { font-size: 64u; }
 .foc.compact .foc-garage .show.fun .get { font-size: 24u; margin-top: 12u; }
-.foc.compact .foc-shed .foc-prompts { gap: 18u; }
+.foc.compact .foc-shed .foc-prompts { gap: 10u; }
+.foc.compact .foc-shed .foc-prompt { gap: 7u; letter-spacing: .07em; }
 .foc.compact .foc-shed .shelf { top: 64u; bottom: 70u; gap: 9u; width: 548u; grid-auto-rows: 50u; }
 .foc.compact .foc-shed .tile b { bottom: 5u; font-size: 20u; letter-spacing: .03em; }
 .foc.compact .foc-shed .tile.all { gap: 2u; } .foc.compact .foc-shed .tile.all b { font-size: 18u; }
@@ -115,7 +116,7 @@ export const SHED_CSS = css`
 .foc.compact .foc-machine { top: 58u; }
 .foc.compact .foc-machine .foc-label { font-size: 21u; }
 .foc.compact .foc-machine .model { font-size: 70u; }
-.foc.compact .foc-shed .clue { font-size: 22u; padding: 8u 14u; max-width: 424u; gap: 10u; }
+.foc.compact .foc-shed .clue { font-size: 22u; padding: 8u 14u; max-width: 390u; gap: 10u; }
 .foc.compact .foc-take { padding: 10u 14u; gap: 9u; font-size: 29u; }
 .foc.compact .foc-take .foc-trick-pic, .foc.compact .foc-take .foc-ico { width: 30u; height: 30u; }
 .foc.compact .foc-uncover .foc-machine { top: 21%; max-width: 460u; }
@@ -241,6 +242,10 @@ export function trickPic(id: ShedCar | 'door' | 'wink', who?: Settings['coDriver
         pic.append(footprint(k, 32 + k * 13, k < 0 ? 16 : 3, 1, c));
       }
       break;
+    case 'buspass':
+      pic.append(pen('M24 28Q-1 -1 11 5Q25 9 32 26Q39 5 53 5Q65 7 40 28C69 57 28 67 14 50Q9 39 24 28Z', white, white, 3), dot(24, 38, 4, dark), dot(40, 38, 4, dark), dot(32, 46, 4, red), pen('M8 28H1 M8 35H4 M52 28H60 M52 35H62', 'none', yellow)); break;
+    case 'collie':
+      pic.append(pen('M7 7L27 16H37L57 7L53 42L32 58L11 42Z', dark, white, 3), pen('M32 13L37 32L47 43L32 56L17 43L27 32Z', white, white, 2), dot(21, 29, 4, yellow), dot(43, 29, 4, yellow), dot(32, 42, 6, dark), pen('M26 54Q32 65 38 54', red, red, 3)); break;
     case 'soupkitchen':
       pic.append(pen('M10 30h36v14q0 11-11 11H21q-11 0-11-11Z', red, red, 2), pen('M7 29h42', 'none', white, 4), pen('M46 34h13', 'none', white, 5), pen('M20 22q-5-5 0-10m9 10q-5-5 0-10m9 10q-5-5 0-10', 'none', white, 3)); break;
     case 'sidekick':
@@ -293,7 +298,7 @@ export class TrickSign {
 }
 
 export const PASSWORD: Record<ShedCar, string> = { runnerbean: 'mop', royal: 'tilt', potato: 'boing', fishtank: 'blub', puddle: 'zoom', margherita: 'yum', longweekend: 'doze', fullenglish: 'beans', boilwash: 'socks', kettle: 'choo', sidekick: 'boot', piggyback: 'oink', dafter: 'hiss', marketday: 'leek', greatgrandad: 'ahem', centopiedi: 'wave', soupkitchen: 'soup', secondwind: 'parp',
-  soletrader: 'toes' };
+  soletrader: 'toes', collie: 'woof', buspass: 'hare' };
 export function deed(id: ShedCar, shed: NonNullable<UIHost['shed']>): string {
   switch (id) {
     case 'runnerbean': return 'Yours already.';
@@ -313,6 +318,8 @@ export function deed(id: ShedCar, shed: NonNullable<UIHost['shed']>): string {
     case 'greatgrandad': return 'Finish a road without going over 50 km/h (31 mph). He never does.';
     case 'centopiedi': return 'Drive fifty metres backwards.';
     case 'secondwind': return 'Roll for ten seconds without touching go.';
+    case 'buspass': return 'Make two bus stops. Get up to speed between them.';
+    case 'collie': return 'Go five metres backwards on the grass.';
     case 'soupkitchen': return 'Finish a road at night. Supper is on the stove.';
     case 'soletrader': return 'Press Go and Brake together after the lights.';
   }
