@@ -36,7 +36,7 @@ function dune(t: number) {
 function sand(hill: Hill, x: number, s: number) {
   const top = summit(hill, x);
   const t = Math.min(108, 30 + (s - 30) * 78 / (top - 30));
-  const side = smoothstep(52, 135, Math.abs(x)), behind = smoothstep(top + 28, top + 145, s);
+  const side = smoothstep(52, 135, Math.abs(x)), behind = smoothstep(top + 53, top + 157, s);
   const away = Math.max(smoothstep(51, 112, Math.abs(x)), smoothstep(22, 121, -s), behind);
   // A glassy lip smooths out just as the back wheel goes over. No two lines share a contour.
   const flutes = 1.53 * rib(x, s) * smoothstep(30, 55, t) * (1 - smoothstep(88, 108, t));
@@ -89,7 +89,7 @@ const STANDS = [47, 65, 89];
 
 function height(hill: Hill, x: number, s: number, d = hill.hill === 'grass' ? hollow(x, s) : 0) {
   if (hill.hill === 'sand') return sand(hill, x, s);
-  const rock = hill.hill === 'rock', far = Math.max(smoothstep(28, 100, Math.abs(x)), smoothstep(20, 75, -s), smoothstep(hill.length + 26, hill.length + 110, s));
+  const rock = hill.hill === 'rock', far = Math.max(smoothstep(28, 100, Math.abs(x)), smoothstep(20, 75, -s), smoothstep(hill.length + 53, hill.length + 136, s));
   const near = rock ? scarp(hill, x, s) : fell(hill, x, s, d);
   if (hill.hill === 'rock' && x < -3 && x > -16 && s > 45 && s < 99) {
     // Cut a little stand into the wall above the loose plates. Nobody has to stand sideways on a cliff.

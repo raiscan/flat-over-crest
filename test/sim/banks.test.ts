@@ -84,3 +84,44 @@ test('a clear line with the loan bike on either hill, and a chance of gold with 
     }
   }
 });
+
+test('the forks come out under power and take the steps without moving the contact patches', () => {
+  const g = createGround(rock), bike = new HillBike(rock, g, 'conker'), events: SimEvent[] = [];
+  const { chassis } = bike.tuning, full = gas(), car = bike.state, [front, , rear] = car.wheels;
+  bike.setAids(LEVELS.full);
+  let low = 0, high = 0, squat = 0, error = 0, light = 0;
+  for (let i = 0; i < 120 * 40 && !bike.end; i++) {
+    bike.step(1 / 120, full, events);
+    if (car.s < 30) squat = Math.max(squat, rear.travel - front.travel);
+    if (car.s > 45) {
+      low = Math.min(low, front.travel); high = Math.max(high, front.travel);
+      if (front.load < 1 && rear.load > 80) light++;
+    }
+    if (rear.contact) error = Math.max(error, Math.abs(rear.py - g.height(rear.px, rear.pz)));
+  }
+  expect(bike.end).toBe('top');
+  expect(squat).toBeGreaterThan(.03); expect(high - low).toBeGreaterThan(.04);
+  expect(high).toBeLessThanOrEqual(chassis.bump); expect(low).toBeGreaterThanOrEqual(-chassis.droop);
+  expect(error).toBeLessThan(.003); expect(light).toBeGreaterThan(1);
+  bike.place(0);
+  expect([front.travel, rear.travel]).toEqual([0, 0]);
+});
+
+
+test('a quick finish leaves room to stop on top and a fall leaves no spinning wheels when the film ends', () => {
+  const g = createGround(grass), ev: SimEvent[] = [];
+  for (const id of ['carryon', 'conker'] as const) {
+    const bike = new HillBike(grass, g, id), full = gas(), car = bike.state;
+    bike.setAids(LEVELS.off);
+    for (let i = 0; i < 4400 && !bike.end; i++) bike.step(1 / 120, full, ev);
+    expect(bike.end).toBe(id === 'carryon' ? 'top' : 'back');
+    const result = [bike.height, bike.time, bike.markX, bike.markS];
+    for (let i = 0; i < 735; i++) bike.step(1 / 120, full, ev);
+    expect([bike.height, bike.time, bike.markX, bike.markS]).toEqual(result);
+    expect(car.speed).toBe(0);
+    expect(Math.hypot(...car.vel)).toBeLessThan(.001);
+    for (const tyre of car.wheels) expect(tyre.spinRate).toBeCloseTo(0);
+    if (bike.end === 'top') expect(car.pos[1]).toBeCloseTo(bike.height, 1);
+    else expect(car.pos[1]).toBeLessThan(bike.height - 20);
+  }
+});
