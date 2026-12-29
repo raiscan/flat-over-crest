@@ -274,3 +274,12 @@ test('a bumper takes the hardest knock in a picture, including on a seek', () =>
   m.reel.time = 2.4; s.update(m); expect(age).toBeCloseTo(.4); expect(speed).toBe(14);
   m.reel.time = 1; s.update(m); expect(age).toBe(Infinity); expect(speed).toBe(0);
 });
+
+test('a coloured bulb can face the crowd on either side without adding lamps to the nose', () => {
+  const lamp = (finish: string) => draw(k => k.both(s => k.oval(finish, [s, 2.8, 0], [.03, .03, .03])));
+  const { table } = assemble('stilts', 0, lamp('bulb_ffda83'));
+  expect(table.bulb_ffda83.base[0]).toBe(1);
+  expect(table.bulb_ffda83.base[1]).toBeCloseTo(.701, 2);
+  expect(table.bulb_ffda83.base[2]).toBeCloseTo(.227, 2);
+  expect(() => assemble('stilts', 0, lamp('bulb_badhex'))).toThrow('Unknown finish');
+});
