@@ -1,4 +1,6 @@
 /** Best height on each hill. A full store may cost us a ghost, never one of the roads. */
+import type { AudioFrame, HelpLevel, VehicleState } from '../contracts.ts';
+import { clamp, smoothstep } from '../shared/mathx.ts';
 import type { Bike } from '../shared/bikes.ts';
 import { HILLS, type Hill } from '../shared/climb.ts';
 import { inGarage } from '../shared/shed.ts';
@@ -30,6 +32,8 @@ function valid(hill: Hill, m?: Best): m is Best {
 }
 
 export class HillBook {
+  /** For this visit only. Change the help on a hill without touching the settings for the roads. */
+  help?: HelpLevel;
   private marks: Record<string, Best> = {};
   constructor(private store: () => Store = () => localStorage) { this.read(); }
   private read() {
@@ -56,7 +60,7 @@ export class HillBook {
     }
     return true;
   }
-  reset() { this.marks = {}; try { this.store().removeItem(KEY); } catch { /* memory only */ } }
+  reset() { this.help = undefined; this.marks = {}; try { this.store().removeItem(KEY); } catch { /* memory only */ } }
 }
 
 export class Round {
@@ -70,4 +74,16 @@ export class Round {
     if (higher(ride, this.best)) this.best = ride;
     return ride;
   }
+}
+
+/** A few voices on the run-up. By the lip the whole bank is shouting. Give them a jump as each sign goes by. */
+export function crowd(frame: Pick<AudioFrame, 'crowdDistance' | 'crowd'>, hill: Hill, car: VehicleState, answer: number, feet: boolean) {
+  const t = car.shed?.[1] ?? 0, height = Math.max(0, car.pos[1]);
+  const at = clamp(height / hill.rise, 0, 1), spacing = feet ? 30 * .3048 : 10;
+  const passed = height >= spacing && height % spacing < Math.max(1.25, car.speed * .28);
+  const cheer = t < 0 ? t > -3.2 : t > 0 ? t < .86 || t > 2.35 && t < 3.14 : passed || at > .93;
+  const swell = t > 0 ? (1 - smoothstep(1, 5.8, t)) * .14 : .32 * at + .27 * at * at;
+  frame.crowdDistance = Math.min(frame.crowdDistance, 13 - at * 9);
+  frame.crowd = .24 + .13 * clamp(car.speed / 12, 0, 1) + swell + Math.max(cheer ? .15 : 0, .26 * answer);
+  return cheer;
 }

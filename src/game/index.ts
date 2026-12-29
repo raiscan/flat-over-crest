@@ -8,7 +8,7 @@ import { createWorld } from '../gfx/index.ts';
 import { AIRS } from '../gfx/places.ts';
 import { Popup } from '../gfx/popup.ts';
 import { hillById, solo } from '../shared/climb.ts';
-import { HillBike } from '../sim/climb.ts';
+import { HillBike, RUN_OUT } from '../sim/climb.ts';
 import { CO_DRIVER } from '../shared/codrivers.ts';
 import { mateOf } from '../shared/onesies.ts';
 import { factsOf } from '../shared/places.ts';
@@ -65,7 +65,7 @@ import { RXWC } from '../shared/rwc.ts';
 import { JUMP, SLOW, forFun, inShed, special } from '../shared/shed.ts';
 import { Shed } from './shed.ts';
 import { Purse } from './purse.ts';
-import { HillBook, Round, ribbon } from './climb.ts';
+import { HillBook, Round, crowd, ribbon } from './climb.ts';
 import { Ghost, kept, packGhost, Records } from './records.ts';
 import { horn, Passer, VAN, VAN_SHAPE, wreck } from './passer.ts';
 import { Rescue, arrived, offLimits, room, tooHot } from './rescue.ts';
@@ -239,7 +239,12 @@ class Rally {
   /** what this run is about, when it is a test of the career */
   private lesson: Lesson | null = null;
   /** with all the help the car steers itself: nobody could learn the flick like that */
-  private get aids(): Aids { if (this.motor) return aidsFor(this.motor); const now = aidsOf(this.settings); return this.lesson?.goal === 'flicks' ? atMost(now, 'strong') : now; }
+  private get aids(): Aids {
+    if (this.motor) return aidsFor(this.motor);
+    if (this.vehicle instanceof HillBike && this.hillBook.help) return aidsOf({ help: this.hillBook.help, aids: this.settings.aids });
+    const now = aidsOf(this.settings);
+    return this.lesson?.goal === 'flicks' ? atMost(now, 'strong') : now;
+  }
   private cheer = 0;
   private airDistance = 0;
   private longestJump = 0;
@@ -461,6 +466,7 @@ class Rally {
   private applySettings(value: Settings): void {
     const previous = this.settings;
     this.settings = value;
+    if (value.help !== previous.help || value.help === 'custom' && value.aids !== previous.aids) this.hillBook.help = undefined;
     if (value.camera !== previous.camera && DRIVE_CAMERAS.includes(value.camera)) {
       this.mode = value.camera;
       this.rig?.cut();
@@ -805,7 +811,7 @@ class Rally {
     this.topSpeed = this.airDistance = this.longestJump = this.rumbleHit = this.rumbleLight = this.rumbleAt = 0;
     this.splitTimes.length = 0; this.laps = stage.road.lap ? new Laps(stage) : null;
     const test = this.job ? testOf(this.job) : undefined; this.lesson = test ? new Lesson(test.goal) : null; this.vehicle!.setAids(this.aids);
-    this.results = null; this.scene.hillMark = null;
+    this.results = null; this.scene.hillMark = null; this.scene.hill = undefined;
     this.replayCut = false;
     if (this.vehicle instanceof HillBike) {
       this.round = new Round();
@@ -868,6 +874,7 @@ class Rally {
     if (this.building && !this.worldBusy && (this.current || !sameStage(this.building, STAGES[0]))) { this.stages.drop(); this.world?.expect(null, true); }
     this.phase = 'menu';
     this.ghost = null;
+    this.scene.hill = undefined; this.scene.hillMark = null;
     this.calls = null;
     this.tape.clear(true);
     this.results = null;
@@ -941,7 +948,7 @@ class Rally {
     this.clock = this.ticks = this.trip = this.rumbleAt = this.rumbleHit = this.rumbleLight = 0;
     this.tape.prepare(72); this.phase = 'running'; this.round.next();
     const best = this.hillBook.best(bike.hill), film = best?.ghost ?? null;
-    this.scene.hillMark = best;
+    this.scene.hillMark = best; this.scene.hill = bike.hill.hill;
     this.ghost = this.requested?.options.ghost && !inShed(bike.id) && best && Ghost.carOf(film) === best.bike
       ? Ghost.open(film, bike.stage.road, bike.hill) : null;
     bike.place(0); bike.cheese?.reset(this.round.tries.length); this.syncPose();
@@ -950,7 +957,7 @@ class Rally {
   }
 
   private ride(bike: HillBike, from: number) {
-    if (this.phase === 'menu' || bike.after >= 6) return;
+    if (this.phase === 'menu' || bike.after >= RUN_OUT) return;
     const car = bike.state, hands = this.phase === 'finished' || this.gameControls === 'bot' ? neutral : this.gameControls ?? this.input.step(car.speed, STEP, CAR_SPEC[bike.id].shed);
     bike.step(STEP, hands, this.events);
     if (!bike.started) return;
@@ -1210,7 +1217,14 @@ class Rally {
   }
 
   private watchReplay(): void {
-    if ((!this.results && !(this.vehicle instanceof HillBike)) || this.tape.count < 2) return;
+    if (this.tape.count < 2) return;
+    if (this.vehicle instanceof HillBike) {
+      if (this.phase !== 'finished') return;
+      // Even a very quick press deserves the whole fall. Only the film wants these last few thumps.
+      const from = this.events.length;
+      for (let i = Math.round((RUN_OUT - this.vehicle.after) / STEP); i > 0; i--) this.ride(this.vehicle, this.events.length);
+      this.events.length = from;
+    } else if (!this.results) return;
     this.phase = 'replay';
     this.playback.speed = 1;
     this.playback.duration = this.tape.duration;
@@ -1371,7 +1385,12 @@ class Rally {
     audio.crowdDistance = Math.sqrt(crowdDist);
     audio.horn = this.scene.horn;
     this.cheer = audio.horn ? 1 : Math.max(0, this.cheer - dt * 0.55); // they answer the horn, and calm down again
-    audio.crowd = saturate(1 - audio.crowdDistance / 70) * lerp(0.42, 1, Math.max(this.cheer, saturate(Math.abs(car.speed) / 29))) * (1 + 0.5 * this.cheer);
+    if (this.scene.hill && this.vehicle instanceof HillBike) {
+      this.scene.cheering = crowd(audio, this.vehicle.hill, car, this.cheer, this.settings.units === 'mph');
+    } else {
+      this.scene.cheering = false;
+      audio.crowd = saturate(1 - audio.crowdDistance / 70) * lerp(0.42, 1, Math.max(this.cheer, saturate(Math.abs(car.speed) / 29))) * (1 + 0.5 * this.cheer);
+    }
     audio.forest = factsOf(audio.place)?.woods ?? (audio.place === 'glen' || audio.place === 'jarvi' ? 0.82 : audio.place === 'terra' ? 0.16 : 0.46);
     audio.heard = this.world?.heard ?? 0; audio.paused = paused; audio.rival = this.scene.rival; audio.others = this.heard.length ? this.heard : this.scene.others;
     audio.servo = this.blade(dt, this.activeCar, car, false); if (audio.easing) audio.easing = this.phase === 'finished' ? Math.max(0, audio.easing - dt / 0.9) : 0;

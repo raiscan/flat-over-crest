@@ -139,7 +139,7 @@ if (import.meta.main) {
     const loan = new HillBike(stage, ground, 'conker');
     const children = Array.from({ length: 10 }, (_, i) => ride(loan, hill.width * (i / 9 - .5) * 1.6, 'child', i));
     const bronze = children.filter(r => r.height >= hill.bronze).length, gold = children.filter(r => r.why === 'top').length;
-    if (check && (bronze < 9 || gold < 1 || gold > 3)) {
+    if (check && (bronze < 9 || gold < 1 || gold > 2)) {
       console.error(hill.name, 'child with full help', bronze, 'bronze or better,', gold, 'gold'); process.exitCode = 1;
     }
     rides.push(...children);

@@ -1,6 +1,6 @@
 /** The tyres of a hill bike work along the slope. The wheelbase, not a metre of road in the middle of the hill, says how steep it is. */
 import { Surface, type Aids, type Controls, type Ground, type GroundHit, type SimEvent, type StageData, type Vehicle, type VehicleState } from '../contracts.ts';
-import type { Bike } from '../shared/bikes.ts';
+import { LID, type Bike } from '../shared/bikes.ts';
 import { hillById, room, rut, shelf, summit, type Hill } from '../shared/climb.ts';
 import { LEVELS } from '../shared/help.ts';
 import { clamp, lerp, saturate, smoothstep } from '../shared/mathx.ts';
@@ -13,6 +13,8 @@ import type { Lean } from './shed/lean.ts';
 import { tuningFor, type Tuning } from './tuning.ts';
 
 const HZ = 120, dt = 1 / HZ;
+/** Seconds of sliding or waving at the crowd after the mark. */
+export const RUN_OUT = 6;
 export type End = 'top' | 'back' | 'stuck' | 'out' | 'rock' | 'cheese';
 
 /** The team puts a big sprocket on the back. The road bikes already have enough torque to spin a knobbly tyre. */
@@ -46,7 +48,7 @@ class Motor extends Powertrain implements HillDrive {
     return (this.torque(2, car.handbrake) + this.torque(3, car.handbrake)) / (c.mass * c.radius);
   }
   release(car: VehicleState) {
-    car.throttle = 0; car.rpm = Math.max(this.t.drive.idle, car.rpm - dt * this.t.drive.revFall);
+    car.shifting = car.limiter = false; car.throttle = 0; car.rpm = Math.max(this.t.drive.idle, car.rpm - dt * this.t.drive.revFall);
   }
 }
 
@@ -70,6 +72,7 @@ export class HillBike implements Vehicle {
   private aimed = 0;
   private roll = 0;
   private pitch = 0;
+  private readonly rates = new Float64Array(2);
   private lift = 0;
   private tip = 0;
   private spin = 0;
@@ -104,7 +107,7 @@ export class HillBike implements Vehicle {
     const car = this.state, { chassis: b } = this.tuning;
     car.shed = [1, 0, 0, 0]; car.shifting = car.limiter = false;
     car.throttle = car.brake = car.handbrake = car.airTime = car.boost = car.handwheel = 0;
-    car.vel.fill(0); car.angVel.fill(0);
+    car.vel.fill(0); car.angVel.fill(0); this.rates.fill(0);
     for (const w of car.wheels) { w.steer = w.travel = w.spin = w.spinRate = w.slipLat = w.slipLong = 0; }
     this.end = null; this.started = fast > 0 || s > 0; car.speed = fast;
     this.request = this.accumulator = this.time = this.after = this.lost = this.bounce = this.rise = this.lift = this.tip = this.yaw = this.aimed = this.roll = this.spin = 0;
@@ -135,8 +138,20 @@ export class HillBike implements Vehicle {
     else {
       const car = this.state;
       events.push({ type: 'trick', what: 'fall', pos: [...car.pos], size: end === 'back' ? 1 : .6 });
+      // The last three numbers travel on the tape. Time after the fall (negative for a win), then the fixed point the rider left.
+      car.shed![2] = car.pos[0]; car.shed![3] = car.pos[2];
+      if (this.id === 'margherita') {
+        // The rider sits down just short of lunch. The event gives the film the same landing spot.
+        const z = car.pos[2] + 2.57, x = this.hill.hill === 'rock' ? shelf(-z) : car.pos[0] - .37;
+        car.shed![0] = 0;
+        events.push({ type: 'trick', what: 'pizza', pos: [x, this.ground.height(x, z) + .045, z], size: .65 });
+      }
       if (end === 'back') this.rise = 2.2;
       if (end === 'cheese') { this.rise = 3.5; car.speed = -2; }
+      if (end === 'rock') {
+        events.push({ type: 'land', speed: Math.max(2, car.speed * .54) });
+        this.rise = Math.min(3, car.speed * .22); car.speed = -.17 * car.speed;
+      }
     }
   }
 
@@ -195,6 +210,7 @@ export class HillBike implements Vehicle {
     const horizontal = speed * dcos(a), vx = -horizontal * dsin(this.yaw), forward = horizontal * dcos(this.yaw);
     this.x += vx * dt; this.s += forward * dt;
     this.pitch = this.slope() + this.lift;
+    this.springs(normal + (this.pitch - this.lift - a) * speed * HZ, thrust - this.drive.brake);
     car.angVel[0] = this.tip; car.angVel[1] = turn; car.angVel[2] = (this.roll - roll) / dt;
     car.vel[0] = vx; car.vel[1] = speed * dsin(a); car.vel[2] = -forward;
     this.publish();
@@ -210,6 +226,21 @@ export class HillBike implements Vehicle {
     else if (this.lost >= .48 || this.time > 65) this.finish('stuck', events);
   }
 
+  /** Load the rear under power. The change in grade compresses both springs at the foot and lets them go over the lip. */
+  private springs(rise: number, pull: number) {
+    const c = this.tuning.chassis, w = this.state.wheels, g = c.gravity;
+    const down = clamp(rise, 0, 2.6 * g), front = clamp(c.front * down - pull * c.cg / c.wheelbase, 0, down);
+    for (let i = 0; i < 2; i++) {
+      const a = w[i * 2], b = w[i * 2 + 1], mass = .5 * c.mass * (i ? 1 - c.front : c.front);
+      const load = .5 * c.mass * (i ? down - front : front);
+      const rate = this.rates[i], damp = rate > 0 ? c.compression : c.rebound;
+      const next = rate + dt * (load - mass * g - c.spring * a.travel - damp * rate) / mass;
+      const raised = clamp(a.travel + next * dt, -c.droop, c.bump);
+      this.rates[i] = (raised - a.travel) * HZ;
+      a.travel = b.travel = raised;
+    }
+  }
+
   private hitsStone() {
     const a = this.stage.colliders.circles, front = this.state.wheels[0];
     for (let i = 0; i < a.length; i += 5) {
@@ -220,18 +251,28 @@ export class HillBike implements Vehicle {
   }
 
   private coast(events: SimEvent[]) {
-    if (this.after >= 6) return;
+    if (this.after >= RUN_OUT) return;
     const car = this.state, top = this.end === 'top', g = this.tuning.chassis.gravity;
     this.after += dt;
     const t = this.after, slope = this.slope(), was = car.speed;
+    const roll = this.roll, tilt = this.pitch;
     this.drive.release(car);
     this.spin *= 1 - 6 * dt;
-    if (top) { car.speed = Math.max(0, was - 5 * dt); this.lift *= 1 - 6 * dt; }
+    if (top) {
+      car.shed![1] = -t;
+      car.brake = was > 0 ? .67 : 0;
+      car.speed = Math.max(0, was - (5 + 4 * smoothstep(6, 14, was)) * dt);
+      this.lift *= 1 - 6 * dt; this.roll *= 1 - 5 * dt;
+    }
     else {
-      car.shed![1] = Math.min(.71, t * .55);
-      this.roll = lerp(this.roll, 1.32, dt * 5);
-      car.speed = Math.max(-13, was - dt * (g * dsin(slope) + clamp(was * 3, -1, 1) * 2.8));
-      if (this.end === 'back') this.lift = .58 + 5.7 * smoothstep(0, 1.3, t);
+      if (this.id === 'margherita') car.shed![0] = Math.min(1, t / LID);
+      car.shed![1] = t;
+      this.roll = lerp(this.roll, 1.32 + .14 * dsin(t * 14) * (1 - smoothstep(1, 2, t)), dt * 5);
+      // The bars dig in. Be at rest before the tape runs out or the wheels keep throwing dirt for ever.
+      const free = 1 - smoothstep(4.32, 5.9, t);
+      car.speed = free ? clamp(was - dt * (g * dsin(slope) + clamp(was * 3, -1, 1) * 2.8), -13 * free, 36 * free) : 0;
+      if (this.end === 'back') this.lift = .58 + (2 * Math.PI - .58) * smoothstep(0, 1.22, t);
+      else this.lift *= 1 - 4 * dt;
       this.rise -= g * dt; this.bounce += this.rise * dt;
       if (this.bounce <= 0) {
         if (this.rise < -1.4) events.push({ type: 'land', speed: -this.rise });
@@ -242,22 +283,30 @@ export class HillBike implements Vehicle {
     car.vel[0] = -across * dsin(this.yaw); car.vel[1] = car.speed * dsin(slope) + this.rise; car.vel[2] = -across * dcos(this.yaw);
     this.x += car.vel[0] * dt; this.s -= car.vel[2] * dt;
     this.pitch = slope + this.lift;
+    car.angVel[0] = (this.pitch - tilt) * HZ; car.angVel[1] = 0; car.angVel[2] = (this.roll - roll) * HZ;
+    this.springs(g, 0);
     this.publish();
   }
 
   private publish() {
     const car = this.state, { x, s, yaw, pitch, roll, ground } = this, c = this.tuning.chassis;
-    const q = car.quat, a = dcos(yaw / 2), b = dsin(yaw / 2), u = dcos(pitch / 2), v = dsin(pitch / 2), r = dcos(roll / 2), t = dsin(roll / 2);
+    const fork = car.wheels[0].travel, back = car.wheels[2].travel, body = pitch + datan((back - fork) / c.wheelbase);
+    const q = car.quat, a = dcos(yaw / 2), b = dsin(yaw / 2), u = dcos(body / 2), v = dsin(body / 2), r = dcos(roll / 2), t = dsin(roll / 2);
     q[0] = a * v * r + b * u * t; q[1] = b * u * r - a * v * t; q[2] = a * u * t - b * v * r; q[3] = a * u * r + b * v * t;
     const reach = c.wheelbase * dcos(pitch), dx = -dsin(yaw) * reach, dz = -dcos(yaw) * reach, dy = dsin(pitch) * c.wheelbase;
     const y = Math.max(ground.height(x, -s), ground.height(x + dx, -s + dz) - dy) + this.bounce;
     car.d = car.pos[0] = x + dx * .5; car.pos[1] = y + dy * .5; car.pos[2] = -s + dz * .5; car.s = -car.pos[2];
+    // Keep s and d at the middle of the contact patches. Only the sprung frame pitches and sinks about that point.
+    const drop = .5 * (fork + back);
+    car.pos[0] -= dsin(yaw) * dsin(pitch) * drop;
+    car.pos[1] -= dcos(pitch) * drop;
+    car.pos[2] -= dcos(yaw) * dsin(pitch) * drop;
     for (let i = 0; i < 4; i++) {
       const front = i < 2, w = car.wheels[i], h = ground.sample(x + (front ? dx : 0), -s + (front ? dz : 0), this.tyre);
       w.px = x + (front ? dx : 0); w.pz = -s + (front ? dz : 0); w.py = y + (front ? dy : 0);
       w.surface = h.surface; w.wet = h.wet; w.steer = front ? car.handwheel : 0;
       w.contact = w.py - h.y < .05;
-      w.load = w.contact ? this.mass * c.gravity * .5 * (front ? c.front : 1 - c.front) : 0;
+      w.load = w.contact ? Math.max(0, this.mass * c.gravity * .5 * (front ? c.front : 1 - c.front) + w.travel * c.spring) : 0;
       w.slipLong = front || !w.contact ? 0 : Math.min(12, this.spin * 1.4) + car.throttle * car.speed * .07;
       w.spinRate = (car.speed + w.slipLong) / c.radius; w.spin += w.spinRate * dt;
     }

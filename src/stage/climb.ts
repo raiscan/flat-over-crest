@@ -7,7 +7,7 @@ import { Rng } from '../shared/rng.ts';
 import { boulder, EARLY, sp, WALL_KINDS } from './kinds.ts';
 import { CLIFFS } from './species.ts';
 import { Collector } from './scatter.ts';
-import { datan, datan2, dsin, dcos } from './dmath.ts';
+import { datan2, dsin, dcos } from './dmath.ts';
 import { meadow } from './cheese.ts';
 import { assemble } from './tiles.ts';
 
@@ -37,7 +37,7 @@ function dune(t: number) {
 function sand(hill: Hill, x: number, s: number) {
   const top = summit(hill, x);
   const t = Math.min(108, 30 + (s - 30) * 78 / (top - 30));
-  const side = smoothstep(52, 135, Math.abs(x)), behind = smoothstep(top + 28, top + 145, s);
+  const side = smoothstep(52, 135, Math.abs(x)), behind = smoothstep(top + 53, top + 157, s);
   const away = Math.max(smoothstep(51, 112, Math.abs(x)), smoothstep(22, 121, -s), behind);
   // A glassy lip smooths out just as the back wheel goes over. No two lines share a contour.
   const flutes = 1.53 * rib(x, s) * smoothstep(30, 55, t) * (1 - smoothstep(88, 108, t));
@@ -70,13 +70,15 @@ function scarp(hill: Hill, x: number, s: number) {
   const joints = .057 * dsin(1.49 * t + .83 * x) + .035 * dsin(.94 * x - .84 * t);
   const cliff = Math.max(0, -d - ledge), edge = Math.max(0, d - ledge);
   // Break the walls into beds that run across the gully. Keep the ledge itself (and thus the steps) exact.
-  const shelves = .36 * x + .16 * s + 1.17 * dsin(.19 * s - .4 * x);
-  const strata = 3.7 * Math.abs(dsin(shelves)) + 1.2 * Math.abs(dsin(2.56 * shelves + .28 * s)) + .47 * dsin(2.41 * x + .75 * s);
+  const bed = .27 * x + .115 * s + 1.77 * dsin(.12 * s - .26 * x) + .98 * dsin(.19 * s + .15 * x);
+  const strata = (3.7 + 1.8 * dsin(.26 * s - .08 * x)) * Math.abs(dsin(bed)) + 1.47 * Math.abs(dsin(2.36 * bed + .28 * s)) + .68 * dsin(1.41 * x + .75 * s);
   const spur = 5.2 * dsin(.105 * x + .16 * s) + 6 * dsin(.04 * x - .13 * s);
   const base = smoothstep(24, 52, t), lip = smoothstep(99, 109, s);
   const left = Math.min(16 + .65 * spur, cliff * 1.83) + (strata - 2) * smoothstep(1, 5, cliff);
-  const drop = Math.min(66 + spur + .44 * edge, edge * 4.16) + (strata - 2) * smoothstep(1.1, 7, edge);
-  const abyss = 1 - lip * (1 - smoothstep(12, 26, x));
+  const cleft = dsin(.21 * s - .09 * x + .79 * dsin(bed));
+  const lips = 4.7 * smoothstep(.2, .76, cleft) + 3.1 * smoothstep(-.65, -.38, cleft);
+  const drop = Math.min(66 + spur + .44 * edge, edge * 4.16) + (strata + lips - 4.9) * smoothstep(1.1, 7, edge);
+  const abyss = 1 - lip * (1 - smoothstep(9 + 1.1 * cleft, 19 + .3 * spur, x));
   return face + scar * joints + base * (left * (1 - lip) - drop * abyss);
 }
 
@@ -89,7 +91,7 @@ const STANDS = [47, 65, 89];
 function height(hill: Hill, x: number, s: number, d = hill.hill === 'grass' ? hollow(x, s) : 0) {
   if (hill.hill === 'cheese') return meadow(hill, x, s);
   if (hill.hill === 'sand') return sand(hill, x, s);
-  const rock = hill.hill === 'rock', far = Math.max(smoothstep(28, 100, Math.abs(x)), smoothstep(20, 75, -s), smoothstep(hill.length + 26, hill.length + 110, s));
+  const rock = hill.hill === 'rock', far = Math.max(smoothstep(28, 100, Math.abs(x)), smoothstep(20, 75, -s), smoothstep(hill.length + 53, hill.length + 136, s));
   const near = rock ? scarp(hill, x, s) : fell(hill, x, s, d);
   if (hill.hill === 'rock' && x < -3 && x > -16 && s > 45 && s < 99) {
     // Cut a little stand into the wall above the loose plates. Nobody has to stand sideways on a cliff.
@@ -118,12 +120,14 @@ function groundCover(hill: Hill, mask: Uint8Array, k: number, x: number, s: numb
   const tyre = 1 - smoothstep(.07, .84, d + .035 * speck), rut = 1 - smoothstep(1.1, 2.5, d + .24 * speck);
   const bog = smoothstep(35, 63, s) * (1 - smoothstep(89, 109, s)) * (1 - smoothstep(18, 24, Math.abs(x)));
   const torn = smoothstep(-7, 48, s) * rut * (.35 + .65 * smoothstep(31, 55, s));
+  // The turf is flat for the run-up. Three strips of freshly pressed grass show the way into the grooves.
+  const flat = smoothstep(3, 16, s) * (1 - smoothstep(30, 44, s)) * (1 - smoothstep(.35, 1.15, d + .032 * speck));
   const wet = .33 + .53 * Math.max(bog * (.88 + .16 * dsin(.57 * x + .54 * s)), torn) + .04 * speck;
   const rock = smoothstep(68, 93, s + 2.5 * speck + 4.5 * dsin(.72 * x)) * (1 - smoothstep(107, 115, s));
   mask[k] = Math.round(Math.min(242, wet * 255));
-  mask[k + 1] = Math.round(tyre * smoothstep(4, 36, s) * 103);
+  mask[k + 1] = Math.round(Math.max(.84 * flat, tyre * smoothstep(4, 36, s)) * 103);
   mask[k + 2] = Math.round(255 * rock);
-  mask[k + 3] = Math.round((1 - Math.max(torn, rock, bog)) * (Math.abs(x) > 20 ? 216 : 115));
+  mask[k + 3] = Math.round((1 - Math.max(torn, rock, bog, flat)) * (Math.abs(x) > 20 ? 216 : 115));
 }
 
 export function hillRoad(hill: Hill): RoadData {
@@ -241,8 +245,9 @@ function pasture(hill: Hill, out: Collector) {
       for (let i = 0; i < n; i++) {
         const x = side * (x0 + dx * (i + .5) / n), s = s0 + ds * (i + .5) / n;
         const yaw = datan2(ds, dx * side), k = sp(rng.pick(WALL_KINDS), 1, 1, 1, 0, 1.1);
-        const tilt = datan((height(hill, x + dcos(yaw), s + dsin(yaw)) - height(hill, x - dcos(yaw), s - dsin(yaw))) * .5);
-        out.add(k, x, height(hill, x, s) - .1, -s, yaw, 1.02, dsin(yaw) * tilt, dcos(yaw) * tilt, rng.next());
+        // The model shears by rise over run. On a bank this steep, using the angle leaves daylight between the stones.
+        const left = height(hill, x - dcos(yaw), s - dsin(yaw)), right = height(hill, x + dcos(yaw), s + dsin(yaw)), slope = (right - left) / 2;
+        out.add(k, x, (left + right) * .5 - .13, -s, yaw, 1.065, dsin(yaw) * slope, dcos(yaw) * slope, rng.next());
       }
     };
     wall(15, 29, 61, 29); wall(25, 29, 25, 99); wall(26, -18, 56, -18);

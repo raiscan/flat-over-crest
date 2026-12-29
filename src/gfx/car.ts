@@ -57,6 +57,7 @@ class Rig {
     });
     this.fresh = false;
   }
+  point(i: number, out: V) { for (let k = 0; k < 3; k++) out[k] = this.pos[k] + this.data[i * 20 + 4 + k]; }
   /** Take a copy before the next picture changes it. */
   still(i: number) {
     const o = 20*i, d = this.data;
@@ -337,7 +338,7 @@ export class Car implements Drawable {
       for (const e of f.events) this.knock(e, car); if (!this.parked) this.cargo?.update(car, f.events, this.ground, f.dt); this.soil(car, f.dt); this.lamps(f); this.count(m, car.s, f.begun ?? 0, f.odometer); this.red = redPlaces(m.id, f.limit ?? Infinity, m.needles.rpm[2], m.dials);
       const dt = Math.max(f.dt, 1e-3), acc: V = f.dt > 0 ? [(car.vel[0] - this.lastVel[0]) / dt, (car.vel[1] - this.lastVel[1]) / dt, (car.vel[2] - this.lastVel[2]) / dt] : [0, 0, 0]; this.lastVel = [...car.vel]; const inv: Quat = [-car.quat[0], -car.quat[1], -car.quat[2], car.quat[3]], la = qturn(inv, acc), ease = 1 - Math.exp(-f.dt * 7); for (let k = 0; k < 3; k++) this.bodyLean[k] += (Math.max(-20, Math.min(20, la[k])) - this.bodyLean[k]) * ease; this.sway(la, f.dt);
       const shake = Math.min(1, Math.abs(car.speed) / 30); this.flapSwing += (Math.max(-0.2, Math.min(0.9, car.speed * 0.013)) + Math.sin(this.time * 31) * 0.10 * shake - this.flapSwing) * (1 - Math.exp(-f.dt * 14)); this.sweep(f.dt, car.speed); this.pull(m, car, f); this.ribbons.update(car, f);
-      if (m.popup) this.pop.update(f.dt, car.pos, car.speed, this.parked ? car.throttle > 0.04 || car.rpm > CAR_SPEC[m.id].limit * 0.5 : car.blade); if (this.acting !== m) { this.acting = m; this.act = special(m.id) ? actOf(m.id) : null; } if (this.act) { const o = this.moment; o.car = car; o.events = f.events; o.dt = f.dt; o.time = this.time; o.push = this.bodyLean; o.parked = this.parked; o.mate = m.mate; o.standing = f.shed?.standing; o.inside = this.inside; o.pillion = f.pillion; o.ground = this.ground; o.camera = this.mine ? undefined : f.camera; o.aspect = this.r.view.aspect; o.reel = this.mine ? null : f.reel; this.act.update(o); } this.pose(this.rig, m, car.pos, car.quat, car.wheels, car, f.dt, false);
+      if (m.popup) this.pop.update(f.dt, car.pos, car.speed, this.parked ? car.throttle > 0.04 || car.rpm > CAR_SPEC[m.id].limit * 0.5 : car.blade); if (this.acting !== m) { this.acting = m; this.act = special(m.id) ? actOf(m.id) : null; } if (this.act) { const o = this.moment; o.car = car; o.events = f.events; o.dt = f.dt; o.time = this.time; o.push = this.bodyLean; o.parked = this.parked; o.mate = m.mate; o.standing = f.shed?.standing; o.inside = this.inside; o.pillion = f.pillion; o.hill = f.hill; o.ground = this.ground; o.camera = this.mine ? undefined : f.camera; o.aspect = this.r.view.aspect; o.reel = this.mine ? null : f.reel; this.act.update(o); } this.pose(this.rig, m, car.pos, car.quat, car.wheels, car, f.dt, false);
       const b = this.r.main; void b;
     }
     const g = f.ghost, other = g && this.ghostFor(g); this.ghostOn = other;
@@ -373,7 +374,7 @@ export class Car implements Drawable {
     if (!this.ghostAct || !g.shed) return; const o = this.ghostMoment, c = o.car, way = Math.hypot(g.pos[0] - c.pos[0], g.pos[2] - c.pos[2]);
     if (f.dt > 0 && way < f.dt * 110) { c.speed += (way / f.dt - c.speed) * (1 - Math.exp(-f.dt * 9)); c.s += way; }
     for (let i = 0; i < 3; i++) c.pos[i] = g.pos[i]!; for (let i = 0; i < 4; i++) { c.quat[i] = g.quat[i]!; Object.assign(c.wheels[i]!, g.wheels[i]!); }
-    c.shed = g.shed; o.dt = f.dt; o.time = this.time; o.pillion = f.pillion; o.ground = CAR_SPEC[m.id].shed ? null : this.ground; this.ghostAct.update(o);
+    c.shed = g.shed; o.dt = f.dt; o.time = this.time; o.pillion = f.pillion; o.hill = f.hill; o.ground = CAR_SPEC[m.id].shed ? null : this.ground; this.ghostAct.update(o);
   }
   private ghostAct: Act | null = null; private haunted: CarModel | null = null;
   private readonly ghostMoment: Moment = { car: { ...vehicleState(), rpm: 2600 }, events: [], dt: 0, time: 0, push: [0, 0, 0], parked: false, inside: false };
@@ -460,9 +461,24 @@ export class Car implements Drawable {
   /** passes in which our own car has no business: the pictures taken from its middle, and the light that comes out of it */
   private absent(pass: 'main' | 'g' | 'shadow' | 'probe', i: number): boolean { return this.faint && (pass === 'probe' || pass === 'shadow') || !this.mine && (pass === 'probe' || pass === 'shadow' && i === LAMP_VIEW); }
   private seen: boolean[] = [];
+  private rider: V = [0, 0, 0];
   collect(kind: 'main' | 'shadow' | 'probe', index: number, v: { planes: Float64Array; planeCount: number; pos: ArrayLike<number> }) {
-    const p = this.rig.pos; if (this.absent(kind, index)) return; const x = p[0] - v.pos[0], y = p[1] + 0.6 - v.pos[1], z = p[2] - v.pos[2]; this.seen[kind === 'main' ? 0 : kind === 'shadow' ? 1 + index : 8 + index] = this.shown && sphereVisible(v.planes, v.planeCount, x, y, z, this.tow ? 4.8 : CAR_SPEC[this.want].size[2] > 5 ? 6.9 /* a truck as tall as a house */ : this.act ? 4.2 : 2.9);
-    if (kind === 'main') { const d = Math.hypot(x, y, z) * (this.r.view.fov / 1.0); this.lodMain = this.inside || d < 16 ? 0 : d < 48 ? 1 : 2; }
+    if (this.absent(kind, index)) return;
+    const p = this.rig.pos, x = p[0] - v.pos[0], y = p[1] + .6 - v.pos[1], z = p[2] - v.pos[2];
+    let visible = this.shown && sphereVisible(v.planes, v.planeCount, x, y, z, this.tow ? 4.8 : CAR_SPEC[this.want].size[2] > 5 ? 6.9 /* a truck as tall as a house */ : this.act ? 4.2 : 2.9);
+    let distance = kind === 'main' ? Math.hypot(x, y, z) : 0;
+    // The bike can be out of sight while the rider is still right in front of the camera.
+    if (this.shown && this.act && this.moment.hill && (this.moment.car.shed?.[1] ?? 0) > 0) {
+      const part = this.model!.index.get('crew_rider_chest');
+      if (part !== undefined) {
+        this.rig.point(part, this.rider);
+        const a = this.rider[0] - v.pos[0], b = this.rider[1] - v.pos[1], c = this.rider[2] - v.pos[2];
+        visible ||= sphereVisible(v.planes, v.planeCount, a, b, c, 4.2);
+        if (kind === 'main') distance = Math.min(distance, Math.hypot(a, b, c));
+      }
+    }
+    this.seen[kind === 'main' ? 0 : kind === 'shadow' ? 1 + index : 8 + index] = visible;
+    if (kind === 'main') { const d = distance * this.r.view.fov; this.lodMain = this.inside || d < 16 ? 0 : d < 48 ? 1 : 2; }
   }
   private bindBody(p: Program, m: CarModel, rig: Rig, eye: ArrayLike<number>, ghost: boolean) {
     const plain = ghost || m.shaped && (!!CAR_SPEC[m.id].rear || this.tyres[0] !== m.fitted); // those have shapes of their own (biketyres.ts, farmtyres.ts)

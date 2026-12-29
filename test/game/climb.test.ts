@@ -1,8 +1,9 @@
 import { expect, test } from 'bun:test';
 import { CameraRig, DRIVE_CAMERAS, newCamera } from '../../src/game/camera.ts';
-import { HillBook, Round, higher, ribbon, type Mark } from '../../src/game/climb.ts';
-import { RunTape } from '../../src/game/pose.ts';
+import { HillBook, Round, crowd, higher, ribbon, type Mark } from '../../src/game/climb.ts';
+import { RunTape, vehicleState } from '../../src/game/pose.ts';
 import { Ghost, packGhost } from '../../src/game/records.ts';
+import { LEVELS } from '../../src/shared/help.ts';
 import { HILLS, solo } from '../../src/shared/climb.ts';
 import { HillBike } from '../../src/sim/climb.ts';
 import { gas } from '../sim/fixture.ts';
@@ -33,10 +34,37 @@ test('see the crest from the start and look up the bank from every seat', async 
     // On the ledge the left side is a cliff face. Stand out over the drop instead.
     expect(camera.up[1]).toBeGreaterThan(.96);
     expect(camera.pos[0] * (hill.hill === 'rock' ? 1 : -1)).toBeGreaterThan(2.7);
-    bike.state.shed![1] = .55; rig.cut(); rig.update(bike.state, 'chase', false, 0, 1 / 60);
+    bike.state.shed![1] = 4.5; bike.state.shed![2] = bike.state.pos[0]; bike.state.shed![3] = bike.state.pos[2]; rig.cut(); rig.update(bike.state, 'chase', false, 0, 1 / 60);
     expect(camera.back[1]).toBeGreaterThan(.6); expect(camera.back[2]).toBeLessThan(-.35);
   }
 });
+
+test('a replay sees over the last lip and the helicopter follows a wide line', async () => {
+  const stage = await generateStage(HILLS[0]), ground = createGround(stage);
+  const bike = new HillBike(stage, ground, 'conker'), camera = newCamera(), rig = new CameraRig(stage, ground, camera);
+  rig.setCar(bike.id); bike.setAids(LEVELS.full);
+  for (const view of ['replay', 'helicopter'] as const) {
+    const hands = gas(), car = bike.state;
+    bike.place(0); rig.cut();
+    if (view === 'helicopter') {
+      bike.step(1, { ...hands, throttle: 0, steer: -.42 }, []);
+    }
+    let least = 100, far = 0;
+    for (let i = 0; i < 40 * 30 && !bike.end; i++) {
+      bike.step(1 / 30, hands, []); rig.update(car, view, false, 0, 1 / 30);
+      const [x, y, z] = camera.pos;
+      far = Math.max(far, Math.abs(x - car.pos[0]));
+      for (let j = 0; j < 48; j++) {
+        const f = j / 48;
+        const h = ground.height(x + f * (car.pos[0] - x), z + f * (car.pos[2] - z));
+        least = Math.min(least, y + f * (car.pos[1] + 1 - y) - h);
+      }
+    }
+    expect(least, view).toBeGreaterThan(0);
+    if (view === 'helicopter') expect(far).toBeLessThan(12);
+  }
+});
+
 const hill = HILLS[0];
 const mark: Mark = { bike: 'conker', x: 3, s: 63, height: hill.bronze, time: null };
 const top: Mark = { ...mark, height: hill.rise, s: hill.length, time: 23 };
@@ -91,4 +119,23 @@ test('the ghost follows both tyres off centre all the way to the mark', async ()
   const last = ghost.sample(ghost.duration);
   for (let i = 0; i < 3; i++) expect(Math.abs(last.pos[i] - bike.state.pos[i])).toBeLessThan(.01);
   expect(last.shed).toBeDefined(); expect(ghost.duration).toBeCloseTo(bike.time, 6);
+});
+
+test('people get louder as the climb goes on and jump when a flag goes by, in feet as well', () => {
+  const car = vehicleState(), frame = { crowd: 0, crowdDistance: 0 };
+  const at = (metres: number, feet = false, t = 0) => {
+    car.pos[1] = metres; car.shed = [1, t, 0, 0];
+    frame.crowdDistance = 30;
+    const jump = crowd(frame, hill, car, 0, feet);
+    return { jump, level: frame.crowd / (1 + (frame.crowdDistance / 12) ** 2.15) };
+  };
+  expect(at(9).jump).toBe(false);
+  expect(at(10).jump).toBe(true);
+  expect(at(18.5, true).jump).toBe(true);
+  expect(at(18.5).jump).toBe(false);
+  expect(at(40).level).toBeGreaterThan(at(10).level);
+  expect(at(70).level).toBeGreaterThan(at(40).level);
+  expect(at(hill.rise, false, -1).jump).toBe(true);
+  expect(at(32, false, 1.55).jump).toBe(false);
+  expect(at(32, false, 2.7).jump).toBe(true);
 });
