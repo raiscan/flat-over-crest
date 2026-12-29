@@ -144,12 +144,15 @@ test('on the mountain road each machine races its own ghost, and again goes stra
   page.retry(); expect(g.game.state.phase).toBe('countdown'); expect(g.game.state.data).toBe(ground);
   expect(info.ghost).toBe(true); expect(g.game.state.car.s).toBeCloseTo(0, 2);
   until('running'); pictures(6); expect(g.game.state.scene.ghost).not.toBeNull();
+  toasts.length = 0; g.game.teleport(535); pictures(6);
+  expect(toasts).not.toContain('The vines');
   page.quit(); await rest(); expect(shown.at(-1)).toBe('hills');
   for (const car of ['conker', 'daft'] as const) {
     page.purse.things.add('car:' + car); g.game.settings({ car });
     await g.game.start(NOSE.id); until('running'); pictures(90);
     expect(info.ghost).toBe(false); expect(page.record(NOSE.id)).toBeNull();
     g.game.finish(); pictures(1);
+    expect(info.preview.medals.gold).toBe(results.medals.gold); expect(info.preview.medals.silver).toBe(results.medals.silver);
     expect(results.ascent.car).toBe(car); expect(results.ascent.board).toHaveLength(8); expect(results.medal).toBe('gold');
     expect(kept.has('foc.v1.ghost.' + noseKey(car))).toBe(true);
     page.retry(); expect(info.ghost).toBe(true);

@@ -813,13 +813,17 @@ class Rally {
   }
 
   private begin(loaded: LoadedStage): void {
-    const { stage, preview } = loaded, id = recordKey(stage.spec, this.activeReal, this.activeCar);
+    const { stage } = loaded, id = recordKey(stage.spec, this.activeReal, this.activeCar);
+    const target = stage.spec.place === 'nose' && noseTimes(this.activeCar, this.activeReal);
+    const preview = target ? { ...loaded.preview, medals: target } : loaded.preview;
     this.phase = 'intro'; this.intro = this.clock = this.ticks = this.trip = 0;
     if (this.dials && this.hired && this.motor) {
       this.dials.odometer = travelled(this.motor); this.dials.running = this.motor.running ?? 0;
     }
     this.countdown = COUNTDOWN;
-    this.resetAt = this.rescues = this.timeWrong = this.timeOff = this.dazed = 0; this.parts = (LATER[stage.spec.place as keyof typeof LATER] as Later | undefined)?.drawn?.names().slice(1) ?? [];
+    this.resetAt = this.rescues = this.timeWrong = this.timeOff = this.dazed = 0;
+    // The split itself already says the name on the climb.
+    this.parts = stage.spec.place === 'nose' ? [] : (LATER[stage.spec.place as keyof typeof LATER] as Later | undefined)?.drawn?.names().slice(1) ?? [];
     this.rescue.clear();
     this.topSpeed = this.airDistance = this.longestJump = this.rumbleHit = this.rumbleLight = this.rumbleAt = 0;
     this.splitTimes.length = 0; this.laps = stage.road.lap ? new Laps(stage) : null;
