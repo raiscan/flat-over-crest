@@ -106,8 +106,8 @@ function fittings(k: BodyKit) {
     k.tube(brass, [1.251 * s, 2.711, 1.683], [s * 1.307, 2.711, 1.683], .218, .208, k.pick(19, 10, 6));
     k.number(s < 0 ? 'left' : 'right', [s * 1.312, 2.711, 1.683], .267, brass);
     k.tube(silver, [s * .765, 2.173, 1.816], [s * .078, 2.866, 2.32], .076, .067);
-    k.words(s < 0 ? 'left' : 'right', [1.352 * s, 2.249, -.036], [2.794, .24],
-      s < 0 ? 'NOW TAKING NEW PATIENTS (FROM 2041)' : 'BRUSHES TWICE A YEAR', shell, ivory);
+    k.box(shell, [1.278 * s, 2.171, .073], [.143, .515, 2.375], near ? .038 : 0);
+    k.words(s < 0 ? 'left' : 'right', [1.354 * s, 2.171, .073], [2.29, .466], 'TWICE A DAY', shell, ivory);
     k.tube('lamp_head', [s * .728, 2.214, -2.353], [s * .728, 2.214, -2.456], .098, .092, k.pick(17, 9, 6));
     k.box('lamp_tail', [s * .663, 2.185, 2.519], [.273, .081, .122], .025);
     k.box('lamp_brake', [s * .663, 2.273, 2.519], [.273, .082, .122], .025);
@@ -131,7 +131,6 @@ function fittings(k: BodyKit) {
     else clasp();
   });
   k.box(rose, [0, 2.211, 2.393], [1.82, .276, .308], .082);
-  k.plate('back', [0, 2.203, 2.555], 'OPEN W1D', .724);
   k.spring('brush', [-1.054, 2.612, 1.91], { wind: .197, flutter: .082, force: [.144, .143, -.27], hz: 3.3, limit: .37, lose: 19, toss: [-2, 1.6, 3] }, () => {
     k.tube('#38b6ae', [-1.054, 2.582, 1.91], [-1.09, 3.604, 2.052], .071, .04);
     k.box('#38b6ae', [-1.09, 3.694, 2.05], [.089, .35, .121], .039);
@@ -144,7 +143,7 @@ function fittings(k: BodyKit) {
 }
 
 export default {
-  id: 'overbite', name: 'Overbite', line: 'The gold one has been wobbly since Tuesday.', frames: ['pogo'],
+  id: 'overbite', name: 'TWICE A DAY', line: 'The gold one has been wobbly since Tuesday.', frames: ['pogo'],
   paint: ['#ef4e80', '#fffadf', '#f6ad22'],
   horn: [[0, .108, 422, 97, .61, 'thump'], [.079, .091, 1463, 394, .5, 'clack'],
     [.163, .083, 1224, 213, .46, 'clack'], [.234, .082, 1470, 383, .46, 'clack'],
