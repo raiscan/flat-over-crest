@@ -1,10 +1,11 @@
 import { expect, test } from 'bun:test';
-import type { SimEvent, Vec3 } from '../../src/contracts.ts';
+import { CAR_SPEC, type SimEvent, type Vec3 } from '../../src/contracts.ts';
 import { CameraRig, newCamera } from '../../src/game/camera.ts';
 import { RunTape } from '../../src/game/pose.ts';
 import { act } from '../../src/gfx/shed/bikes.ts';
 import { offset } from '../../src/gfx/shed/crew.ts';
 import type { Moment } from '../../src/gfx/shed/index.ts';
+import { FRAME } from '../../src/shared/bikes.ts';
 import { HILLS } from '../../src/shared/climb.ts';
 import { LEVELS } from '../../src/shared/help.ts';
 import { vehicleState } from '../../src/shared/pose.ts';
@@ -71,6 +72,30 @@ test('the rider lands on the face and gets to their feet as the bike goes on dow
   }
   bike.place(0); update();
   expect(point('chest')[1]).toBeLessThan(1.25);
+});
+
+test('a bike can land on a handlebar or the side of a tyre without burying either in the dune', () => {
+  const bike = new HillBike(stage, ground, 'conker'), car = bike.state, events: SimEvent[] = [], full = gas();
+  const [width, height, fore] = FRAME.conker.grip, half = bike.tuning.chassis.wheelbase / 2;
+  const p: Vec3 = [0, 0, 0];
+  const space = (x: number, y: number, z: number) => {
+    offset(p, car.pos, car.quat, x, y, z);
+    return p[1] - ground.height(p[0], p[2]);
+  };
+  bike.setAids(LEVELS.off);
+  for (let i = 0; !bike.end && i < 4000; i++) bike.step(dt, full, events);
+  expect(bike.end).toBe('back');
+  let bars = Infinity, tyres = Infinity;
+  for (let i = 0; i < 216; i++) {
+    bike.step(dt, full, events);
+    for (const side of [-1, 1]) {
+      bars = Math.min(bars, space(width * side, height, fore));
+      const radius = side < 0 ? CAR_SPEC.conker.radius : CAR_SPEC.conker.rear?.[0] ?? CAR_SPEC.conker.radius;
+      tyres = Math.min(tyres, space(0, radius, (half + radius) * side));
+    }
+  }
+  expect(bars).toBeWithin(-.01, .03);
+  expect(tyres).toBeWithin(-.08, .1);
 });
 
 test('the rider throws both hands up on top and has the bars back at the start', () => {
