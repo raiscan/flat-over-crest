@@ -3,6 +3,7 @@
 import { inShed, TRICK } from '../shared/shed.ts';
 import { CAR_SPEC, type StageSpec } from '../contracts.ts';
 import { PHOTO_FILTERS, type NavInput, type PhotoFilter, type PhotoParams, type ReplayFrame, type ResultsData, type StagePreview } from './types.ts';
+import { EXAM } from '../shared/privateer/events.ts';
 import { lessonOf } from './career.ts';
 import { pointed } from './aloud.ts';
 import { ActionBar, Form, Prompts, cycle, pageHead, type Ctx, type FormRow, type Screen } from './core.ts';
@@ -185,7 +186,8 @@ export class LoadingScreen implements Screen {
     this.placeEl.textContent = heat ? QUALIFYING : raid ? `${whereabouts(spec)} · ${raid}` : whereabouts(spec);
     this.name.textContent = spec.name;
     this.facts.textContent = [distance(spec.length, this.ctx.settings().units), LOOK_NAME[spec.look], against && `You against ${against}`].filter(Boolean).join('  \u00b7  ');
-    const lesson = lessonOf(spec, heat), club = this.ctx.host.privateer?.driving;
+    const club = this.ctx.host.privateer?.driving, exam = club && this.ctx.host.privateer.book.event;
+    const lesson = exam && exam.kind === 'test' && exam.id === 'i3' ? EXAM.i3[1] : lessonOf(spec, heat);
     const car = this.ctx.settings().car, other = this.ctx.host.two?.view().other?.car;
     this.tip.textContent = raid ? 'Take care of the car. It has to get you home as well.' : inShed(car) ? `Try the horn.  ·  ${TRICK[car].word}` : lesson ?? TIPS[(club ? this.ctx.host.privateer.book.week : this.tipIdx) % TIPS.length];
     if (!inShed(car) && !(other && inShed(other)) && !lesson && !club) { this.tipIdx++; try { localStorage.setItem('foc.ui.tip', String(this.tipIdx % TIPS.length)); } catch { /* fine */ } }
