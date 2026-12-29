@@ -331,7 +331,7 @@ export class RallyAudio {
     this.blow(car.fan ?? 1, near * (cockpit ? 1 : 0.8), doppler, time);
     const speedWeight = Math.sqrt(clamp(speed / 40)) * clamp(speed / 3);
     const loose = tyreNoise(car, this.wheelBed, this.carId === 'fishtank');
-    const { ground = 1 } = acoustics;
+    const { ground = 1 } = acoustics, { brawn = 0 } = CAR_SPEC[this.carId]; // a wall of five metres by two and a half: up there the wind goes on rising where others have long had all of it
     const groundNear = (trackside ? near : 1) * ground;
     this.automate(this.tyreFilter.frequency, cockpit ? 1850 : Math.max(950, 8000 / (1 + distance * 0.045)),
       time, 0.045, 24);
@@ -354,7 +354,7 @@ export class RallyAudio {
     const wind = this.common.get('wind');
     if (wind) {
       this.automate(wind.level, (frame.wind * (1 - 0.36 * frame.forest) * 0.19 +
-        speedWeight * (cockpit ? 0.1 : 0.33) * ground) * (trackside ? 0.7 : 1), time, 0.13);
+        (speedWeight + brawn * 0.8 * clamp((speed - 30) / 50)) * (cockpit ? 0.1 : 0.33) * ground) * (trackside ? 0.7 : 1), time, 0.13);
       this.automate(wind.rate, 0.79 + speedWeight * 0.36, time, 0.13);
     }
     const crowd = this.common.get('crowd');

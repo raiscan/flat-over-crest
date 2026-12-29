@@ -64,7 +64,7 @@ import { JUMP, SLOW, forFun, inShed, special } from '../shared/shed.ts';
 import { Shed } from './shed.ts';
 import { Purse } from './purse.ts';
 import { Ghost, kept, packGhost, Records } from './records.ts';
-import { Passer, VAN, VAN_SHAPE, wreck } from './passer.ts';
+import { horn, Passer, VAN, VAN_SHAPE, wreck } from './passer.ts';
 import { Rescue, arrived, offLimits, room, tooHot } from './rescue.ts';
 import { Revving } from './revving.ts';
 import { Showroom } from './showroom.ts';
@@ -1285,7 +1285,7 @@ class Rally {
     scene.lights.reverse = car.gear < 0;
     const m = this.motor; scene.bare = m ? this.bare : undefined; scene.battered = m ? this.bruises : undefined; scene.fumes = undefined; scene.lights.power = undefined;
     if (m) { const { strain } = this.owned ?? {}, dark = (strain?.ills.lamp ?? ill(m, 'lamp')) >= TROUBLE; scene.lights.power = (m.parts.lamps ? 1 : 0.55) * (dark ? 0.55 : 1); if (strain && this.phase !== 'replay') { this.fumes[0] = strain.smoke; this.fumes[1] = strain.steam; scene.fumes = this.fumes; } }
-    scene.horn = !paused && foreground && this.screen === 'drive' && (this.phase === 'countdown' || this.phase === 'running') && this.input.horn;
+    scene.horn = !paused && foreground && this.screen === 'drive' && (this.phase === 'countdown' || this.phase === 'running') && (this.input.horn || this.looms());
     this.updateAudio(time, paused);
     if (this.screen === 'drive') this.updateHud();
     this.world!.frame(scene);
@@ -1329,7 +1329,8 @@ class Rally {
       rough += w.surface === Surface.Tarmac || w.surface === Surface.WetTarmac ? 0 : Math.abs(w.travel);
     }
     const light = Math.min(0.15, rough * 0.95) * saturate(Math.abs(car.speed) / 20) + Math.min(0.12, slip * 0.012);
-    if (light > 0.022 || this.rumbleHit > 0.02) this.input.rumble(this.rumbleHit, Math.max(light, this.rumbleLight), 85);
+    const pull = 0.16 * (CAR_SPEC[this.activeCar].brawn ?? 0) * car.throttle * car.boost; // one has it in one's hands
+    if (light > 0.022 || Math.max(this.rumbleHit, pull) > 0.02) this.input.rumble(Math.max(this.rumbleHit, pull), Math.max(light, this.rumbleLight), 85);
     this.rumbleAt = this.clock + 0.081;
     this.rumbleHit = this.rumbleLight = 0;
   }
@@ -1351,6 +1352,12 @@ class Rally {
   }
 
   /** The engine of the car in the garage, for as long as it is really seen there. A tap on the screen is a short stab at the pedal, however short */
+  /** The Daft and its brother announce themselves as the van of The Big Nothing does: long, short, short, and once more when they are past */
+  private looms(): boolean {
+    const { car, rival, others } = this.scene; if (!car || !CAR_SPEC[this.activeCar].brawn || this.phase !== 'running') return false;
+    for (let i = -1; i < (others?.length ?? 0); i++) { const by = i < 0 ? rival : others![i]; if (by && !by.ghost && car.speed > by.car.speed + 5 && horn(car.s - by.car.s)) return true; }
+    return false;
+  }
   private readonly popup = new Popup(); private readonly revving = new Revving(); private press = { on: false, until: 0 }; private buzzAt = 0;
   private rollers?: { drive: Drive; time: number; pressure: Pressure };
   private rev(dt: number, stamp: number, foreground: boolean): void {

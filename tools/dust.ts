@@ -46,7 +46,7 @@ if (one >= 0) {
     if (best > enough * 1.02) { const thumbs = suits(stage.spec, id, real); search((['tyres', 'springs', 'gears'] as const).filter(k => thumbs[k] !== undefined && thumbs[k] !== TEAM[k]).map(k => tuningFor(id, { ...TEAM, [k]: thumbs[k] }, real))); }
     if (n) console.error(`${stage.spec.id} ${id}${real ? ' real' : ''}: ${quick.toFixed(1)} s, after ${n} more ways ${best.toFixed(1)}`); done.set(key, best); return best;
   };
-  const line = (id: CarId, real: boolean) => Math.min(alone(id, real) * slow(id) * 1.055 + 0.5, GOLD * own(id, real) * (CAR_SPEC[id].fan ? FAN : HORN[id] ?? 1)), gold = line('vesper', false), best = (real: boolean) => WHO.map(id => Math.round((line(id, real) / gold - 1) * 1000));
+  const line = (id: CarId, real: boolean) => Math.min(alone(id, real) * slow(id) * 1.055 + 0.5, GOLD * Math.min(own(id, real), id === 'daft' ? alone(id, real) : Infinity) /* on the tar of the pass whoever dares with two thousand horses is off it: there the computer is quicker */ * (CAR_SPEC[id].fan ? FAN : HORN[id] ?? 1)), gold = line('vesper', false), best = (real: boolean) => WHO.map(id => Math.round((line(id, real) / gold - 1) * 1000));
   console.log(JSON.stringify([[gold, m.silver, m.bronze, m.gold].map(t => Math.round(t * 100) / 100), pace(false), pace(true), best(false), best(true)])); process.exit();
 }
 /** --rows folder: what `--one gorge-1` has printed lies there as gorge-1.json, for whoever lets the stages run beside each other */

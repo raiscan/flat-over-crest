@@ -176,7 +176,9 @@ export const SHED_VOICES: Record<ShedCar | GarageBike, EngineVoice> = {
     cough: true, rattle: 1.45, rasp: .77, edge: .36, pops: [[.42, .165]], level: .79,
   },
   // The trucks in fancy dress have the engines of those in the garage. Only the old one has to clear its throat now and then.
-  dafter: TRUCK_VOICES.daft, marketday: TRUCK_VOICES.leek, greatgrandad: { ...TRUCK_VOICES.grandad, cough: true, pops: [[.55, .05], [.3, .21]] }, centopiedi: TRUCK_VOICES.millepiedi, soupkitchen: TRUCK_VOICES.kitchensink,
+  // The big one with the silencers thrown away: two whistles, a cannonade at every breath it takes (when src/gfx/fx draws the flames).
+  dafter: { ...TRUCK_VOICES.daft, whistle: [360, 2450, 0.27, 300, 1200], pops: [[0.95, 0.02], [0.7, 0.1], [0.85, 0.21], [0.55, 0.34], [0.65, 0.47], [0.4, 0.63]], bang: 0.95, rasp: 0.95 },
+  marketday: TRUCK_VOICES.leek, greatgrandad: { ...TRUCK_VOICES.grandad, cough: true, pops: [[.55, .05], [.3, .21]] }, centopiedi: TRUCK_VOICES.millepiedi, soupkitchen: TRUCK_VOICES.kitchensink,
 };
 
 /** One squeeze. Even a long press leaves room for the trick. */
