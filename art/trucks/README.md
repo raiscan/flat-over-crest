@@ -100,7 +100,7 @@ The computer drove all of them over the 29 roads and circuits and the first thre
 | Grandad | 6: dunes, sandstorm, dust and savanna | `rolling`: its tyres roll a fifth easier, which is worth most where the ground is soft |
 | Millepiedi | 6: the salt, the island, the long straights | the smallest front for its power, and two more gears |
 
-None of the four falls over on a flat road, whatever is done with the wheel, at any speed and with any level of help. The Daft does when the wheel is held right over for long, one way and then the other: not without help, from 60 km/h with some of it, never with full help. The Dafter does so more easily, and never with full help either.
+None of the four falls over on a flat road, whatever is done with the wheel, at any speed and with any level of help. The Daft does when the wheel is held right over for long, one way and then the other: from 140 km/h without help, from 60 with some of it, never with full help. The Dafter does so more easily, and never with full help either.
 
 ## In fancy dress
 
