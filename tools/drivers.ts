@@ -8,7 +8,7 @@ import { Rng } from '../src/shared/rng.ts';
 import { forSale, lineOf, type PrivateCar } from '../src/shared/privateer/cars.ts';
 import { crossTable } from '../src/shared/privateer/calendar.ts';
 import { CLASSES, CUPS, NEED, SIGNATURES, region, checks, levelFor, paceFor, passMark, table, type Class, type Region } from '../src/shared/privateer/events.ts';
-import { FAULTS, TROUBLE, canHave, repairPrice, type FaultId, type Ills } from '../src/shared/privateer/faults.ts';
+import { FAULTS, HOT_GRACE, HOT_WEAR, PER_KM, TROUBLE, oilWear, canHave, repairPrice, type FaultId, type Ills } from '../src/shared/privateer/faults.ts';
 import { gain, ill, mile, troubles, type Motor } from '../src/shared/privateer/motor.ts';
 import { listPrice, lookFee, quote, type Offer } from '../src/shared/privateer/paper.ts';
 import { FULL, GROUPS, steps } from '../src/shared/privateer/parts.ts';
@@ -172,7 +172,7 @@ function choose(p: Privateer, cls: Class, d: Driver, paceOf: ReturnType<typeof p
   const day = p.weekend(), seed = p.week * 97, wear = risks(m);
   const price = (f: FaultId, severity: number) => canHave(m.id, f) ? repairPrice(m.id, f, severity) : 0;
   const cost = d.knock * (price('body', .2) * .7 + price('radiator', .35) * .45 + price('steering', .35) * .4 + price('lamp', 1) * .4)
-    + price('tyres', .5) * .044 + price('dampers', .5) * .014 + price('engine', .5) * .004 * (wear.engine - 1);
+    + price('tyres', .5) * PER_KM.tyres*1.3/TROUBLE + price('dampers', .5) * PER_KM.dampers/TROUBLE + price('engine', .5) * PER_KM.engine/TROUBLE * (wear.engine - 1);
   function fair(kind: 'rally' | 'sprint' | 'cross', c: Class, roads: StageSpec[], region?: Region) {
     const id = kind === 'rally' ? c.id + 'r' : c.id, cross = kind === 'cross', times = roads.map(r => predict(r, cap(c))), prizes = p.prizes(kind, id);
     let pay = -p.fee(kind, id) - cost * sum(roads.map(km)) * (cross ? (HEAT + 4) * 1.5 : 1);
@@ -204,11 +204,14 @@ function choose(p: Privateer, cls: Class, d: Driver, paceOf: ReturnType<typeof p
 function damage(m: Motor, length: number, d: Driver, rng: Rng): Toll {
   const ills = { ...m.ills }, wear = risks(m);
   const add = (f: keyof Ills, x: number) => { if (canHave(m.id, f)) ills[f] = Math.min(1, ill({ ills }, f) + x); };
-  add('tyres', .022 * length); add('dampers', .007 * length); add('discs', .006 * length);
-  add('engine', .002 * length * (wear.engine + 12 * ill(m, 'sump'))); add('clutch', .004 * length * wear.clutch);
+  const km = length * 1.02, hot = Math.max(0, ill(m,'radiator')-.55)/.45 * Math.max(0, km*55-20-HOT_GRACE);
+  add('tyres', PER_KM.tyres * 1.3 * km * (m.kit?.camber ? 1.2 : 1));
+  add('dampers', PER_KM.dampers * km); add('discs', PER_KM.discs * km * (m.kit?.pads ? 1.4 : 1));
+  add('engine', PER_KM.engine * km * wear.engine * oilWear(ill(m,'sump')) + hot * HOT_WEAR * .7);
+  add('clutch', PER_KM.clutch * km * wear.clutch); add('synchros', PER_KM.synchros * km * (m.kit?.flat ? 1.8 : 1));
   if (rng.chance(1 - Math.exp(-d.knock * length))) {
     const hard = rng.range(.1, 1) ** 1.6;
-    add('body', .1 + .4 * hard);
+    add('body', .1 + .4 * hard); add('dampers', .04 * hard * (m.parts.suspension === 3 ? .4 : 1));
     if (rng.chance(.45)) add('radiator', .15 + .5 * hard);
     if (rng.chance(.4)) add('lamp', 1);
     if (rng.chance(.4)) add('steering', .1 + .6 * hard);
@@ -327,7 +330,7 @@ export function camp(p: Privateer) {
   const list = p.tasks, e = p.event!, park = e.service!, jobs: string[] = [];
   let need = 0;
   for (const t of list) {
-    if (t.job.kind !== 'mend') continue;
+    if (t.job.kind !== 'mend' || t.job.fault === 'tyres' && ill(e.motor,'tyres') < TROUBLE) continue;
     need += t.minutes;
     const { fault } = t.job, quick = list.find(q => q.job.kind === 'bodge' && q.job.fault === fault);
     const left = minutesFor(e) - park.spent, doIt = t.minutes <= left ? t : quick ?? t;

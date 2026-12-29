@@ -4,7 +4,7 @@ import { Hit } from '../../src/contracts.ts';
 import { knock, PER_KM } from '../../src/shared/privateer/faults.ts';
 import { CLASSES, checks, classOf } from '../../src/shared/privateer/events.ts';
 import { CAMP, RAID_EVERY, minutesFor, raidOf, untilRaid } from '../../src/shared/privateer/raid.ts';
-import { LATE, MOST_LATE } from '../../src/shared/privateer/service.ts';
+import { LATE, MOST_LATE, tasks, work } from '../../src/shared/privateer/service.ts';
 import { weekendOf } from '../../src/shared/privateer/calendar.ts';
 import { journey } from '../../src/shared/dust.ts';
 import { EVERY, TRACKS } from '../../src/stage/stages.ts';
@@ -102,5 +102,52 @@ test('the plain car gets home in every class, on time with wear, late after a wa
       else expect(out.rally!.rows.find(row => row.who < 0)!.time).toBe(roads.length * run.time + late);
     }
     expect(p.raids.runs).toBe(1); expect(late > 0).toBe(crash);
+  }
+});
+
+test('two mechanics count only the differences from arrival, even across a night away', () => {
+  const { p, s } = career(), m = p.motor!;
+  m.parts = { ...m.parts, tyres: 2, suspension: 3, brakes: 2, gearbox: 1, body: 3 };
+  m.fit = { tyres: 'team', gears: 0, springs: 0, engine: 0 };
+  p.settings(m,'A',true); p.adjust(m,'bias',-1); p.adjust(m,'bars',1); p.setup(m,{ tyres:'snow', gears:-1 }); p.settings(m,'B',true); p.settings(m,'A',false);
+  p.enter('raid',cls.id); p.drive(); p.finish(run,nothing);
+  const money = p.money, spent = () => p.event!.service!.spent;
+  expect(p.service({ kind:'tea' })).toBe(true);
+  expect(p.service({ kind:'page', page:'B' })).toBe(true); expect(spent()).toBe(19); expect(p.late).toBe(50);
+  expect(p.service({ kind:'tyres', tyre:'gravel' })).toBe(true); expect(spent()).toBe(19);
+  expect(p.service({ kind:'adjust', key:'gears', value:0 })).toBe(true); expect(spent()).toBe(11); expect(p.late).toBe(0);
+  expect(p.service({ kind:'adjust', key:'boost', value:1 })).toBe(false);
+  const q = new Privateer(() => s);
+  expect(q.motor!.knobs).toEqual({ bars:1, bias:-1 }); expect(q.motor!.fit.tyres).toBe('gravel');
+  expect(q.service({ kind:'page', page:'A' })).toBe(true); expect(q.event!.service!.spent).toBe(2); expect(q.money).toBe(money);
+  expect(q.motor!.fit).toEqual(m.notes!.A!.fit); expect(q.motor!.notes).toEqual(m.notes);
+  expect(p.service({ kind:'adjust', key:'bias', value:1 })).toBe(false);
+});
+
+test('the park has the same knobs, including the electric ones, and only for parts on the car', () => {
+  const m = career().p.motor!;
+  m.kit = { controller:'controller', switch:'switch', map:'works' };
+  for (const [key, minutes] of [['springs',5],['gears',8],['damping',2],['bars',4],['height',5],['bias',1],['wing',3],['map',1],['boost',1],['steps',1],['split',1]] as const) {
+    if (key === 'steps' || key === 'split') m.id = 'dressrehearsal';
+    const options = tasks(m).filter(t => t.job.kind === 'adjust' && t.job.key === key);
+    expect(options).toHaveLength(2);
+    for (const t of options) expect([t.price,t.minutes]).toEqual([0,minutes]);
+    work(m,options[0]!.job);
+    expect(key === 'springs' || key === 'gears' ? m.fit[key] : m.knobs![key]).toBe(-1);
+  }
+  expect(tasks(readMotor({ id:'pip' })!).some(t => t.job.kind === 'adjust' || t.job.kind === 'tyres')).toBe(false);
+});
+
+test('a new set and a change of compound need only four minutes, in either order', () => {
+  for (const first of [true,false]) {
+    const { p, s } = career(), m = p.motor!;
+    p.enter('raid',cls.id); p.drive(); const bill = p.finish(run,{ ...nothing, ills:{ tyres:.35 }, hot:63 }); expect(bill!.hot).toBe(63);
+    const cash = p.money, price = p.price(m,'tyres');
+    const change = { kind:'tyres', tyre:'snow' } as const, replace = { kind:'mend', fault:'tyres' } as const;
+    expect(p.service(first ? change : replace)).toBe(true); expect(p.event!.service!.spent).toBe(4);
+    const q = new Privateer(() => s); expect(q.service(first ? replace : change)).toBe(true);
+    expect(q.money).toBe(cash-price); expect(q.event!.service!.spent).toBe(4); expect(q.motor!.fit.tyres).toBe('snow');
+    expect(q.motor!.ills.tyres).toBeUndefined(); expect(q.service({ kind:'tyres', tyre:'team' })).toBe(true);
+    expect(q.event!.service!.spent).toBe(4);
   }
 });

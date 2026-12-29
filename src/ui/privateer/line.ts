@@ -2,14 +2,14 @@
 import type { Kind } from '../../game/privateer.ts';
 import { suits } from '../../shared/fit.ts';
 import { rating, CEILINGS } from '../../sim/workshop.ts';
-import { CLASSES, NEED, PURIST } from '../../shared/privateer/events.ts';
+import { CLASSES, EXAM, NEED, PURIST, levelFor } from '../../shared/privateer/events.ts';
 import { FAULT, TROUBLE, WEAR_WORD } from '../../shared/privateer/faults.ts';
 import { ill, nameOf, troubles } from '../../shared/privateer/motor.ts';
 import { SYSTEM, SYSTEMS, purist, setting } from '../../shared/privateer/tech.ts';
 import { h } from '../dom.ts';
 import { LOOK_ICON, QUALIFYING, type WeatherIcon } from '../format.ts';
 import { stateOf } from './desk.ts';
-import { Offers, WHY, remedy, scrutineer } from './events.ts';
+import { Offers, WHY, remedy, scrutineer, wants } from './events.ts';
 import { capital, listed, many, pounds, roadLine, say, title, type Line, type Row } from './kit.ts';
 import { programme } from './programme.ts';
 import { itinerary } from './journey.ts';
@@ -24,23 +24,27 @@ const SKY: Record<WeatherIcon, string> = {
 
 export class LinePage extends Offers {
   /** what somebody wants to enter */ on: { kind: Kind; id: string } = { kind: 'sprint', id: 'l' };
+  /** On a second attempt even a long card opens at the button. */
+  again(): void { this.card.go(true); }
   protected lines(): Row[] {
     const { sh, sh: { book, ctx }, on: { kind, id } } = this, m = book.motor, units = ctx.settings().units, roads = book.roads({ kind, id }), road = roads[0]!, fee = book.fee(kind, id), why = book.bar(kind, id), name = book.nameOf({ kind, id }), cls = book.classFor(kind, id), laps = kind === 'cross';
+    const test = kind === 'test' && levelFor(cls).tests.find(t => t.id === id);
     const limit = kind === 'rally' || kind === 'raid' || kind === 'sprint' || laps ? CEILINGS[CLASSES.indexOf(cls)] : Infinity, capped = m && rating(m) > limit;
-    const rows: Row[] = [{ head: name, right: laps ? QUALIFYING : roads.length > 1 ? `${kind === 'raid' ? 'Stage' : 'Road'} 1 of ${roads.length}` : '' },
+    const rows: Row[] = [{ head: name, right: test ? cls.name + ' licence' : laps ? QUALIFYING : roads.length > 1 ? `${kind === 'raid' ? 'Stage' : 'Road'} 1 of ${roads.length}` : '' },
       { id: 'go', cls: 'big', k: `Out to ${road.name}`, note: why && why !== 'money' ? WHY[why] : roadLine(road, units), v: pounds(fee),
-        card: () => ({ body: [title(road.name, roadLine(road, units)), laps ? programme(book, cls) : null, say(m && !why ? this.word(m) : why === 'money' ? 'The club takes cash. The club takes only cash.' : 'Not like this.', 'quote'), capped ? say(`The club fits a restrictor free. ${cls.name} allows ${limit} kW per tonne.`, 'sig') : null, ...(why === 'scrutineer' ? scrutineer(cls, m) : []), m && !why ? say(`That leaves ${pounds(book.money - fee)} in the tin, for whatever falls off.`) : null, laps ? say(`One lap for your place on the grid. Then the final, four laps. In between there are ${cls.minutes} minutes for what is bent. Whoever is not ready in time starts from the last row.`, 'dim') : kind === 'raid' ? say(`Seven nights, ${CAMP} minutes each for repairs. Nobody is ever out. Just late.`, 'dim') : roads.length > 1 ? say(`Then ${listed(roads.slice(1).map(r => r.name))}, with ${cls.minutes} minutes in the service park before each.`, 'dim') : null, kind === 'raid' ? itinerary(sh) : null],
+        card: () => ({ body: [title(road.name, roadLine(road, units)), test ? h('p', 'want', wants(cls, test, units)) : laps ? programme(book, cls) : null, test ? h('p', 'fine', wants(cls, test, units, true) + ' for distinction') : null, say(test && test.id === 'i3' && !why ? (units === 'mph' ? '30–37 mph. ' : '50–60 km/h. ') + EXAM[test.id]![1] : m && !why ? this.word(m) : why === 'money' ? 'The club takes cash. The club takes only cash.' : 'Not like this.', 'quote'), capped ? say(`The club fits a restrictor free. ${cls.name} allows ${limit} kW per tonne.`, 'sig') : null, ...(why === 'scrutineer' ? scrutineer(cls, m) : []), m && !why ? say(`That leaves ${pounds(book.money - fee)} in the tin, for whatever falls off.`) : null, laps ? say(`One lap for your place on the grid. Then the final, four laps. In between there are ${cls.minutes} minutes for what is bent. Whoever is not ready in time starts from the last row.`, 'dim') : kind === 'raid' ? say(`Seven nights, ${CAMP} minutes each for repairs. Nobody is ever out. Just late.`, 'dim') : roads.length > 1 ? say(`Then ${listed(roads.slice(1).map(r => r.name))}, with ${cls.minutes} minutes in the service park before each.`, 'dim') : null, kind === 'raid' ? itinerary(sh) : null],
           buttons: [why === 'scrutineer' ? remedy(sh, cls) : why ? { label: why === 'money' ? `${pounds(fee - book.money)} short` : WHY[why], off: true, act: () => {} } : { label: `Pay ${pounds(fee)}, and go`, step: kind === 'raid', act: () => this.pay() }] }) },
-      { id: 'purse', k: 'What there is to win', note: 'And what the others drive', v: h('span', '', h('i', '', `first ${pounds(book.prizes(kind, id)[0]!)}`)), card: () => ({ body: [title('What there is to win', `${cls.name} class`), this.prizes(book.prizes(kind, id)), kind === 'rally' && (book.best[cls.id] ?? 9) > 3 ? say(`${cls.patron.who} adds ${pounds(cls.patron.sum)} the first time you are among the first three.`, 'dim') : null, laps ? programme(book, cls) : null, this.beside(cls,capped ? limit : undefined), this.extra()] }) }];
+    ];
+    if (!test) rows.push({ id: 'purse', k: 'What there is to win', note: 'And what the others drive', v: h('span', '', h('i', '', `first ${pounds(book.prizes(kind, id)[0]!)}`)), card: () => ({ body: [title('What there is to win', `${cls.name} class`), this.prizes(book.prizes(kind, id)), kind === 'rally' && (book.best[cls.id] ?? 9) > 3 ? say(`${cls.patron.who} adds ${pounds(cls.patron.sum)} the first time you are among the first three.`, 'dim') : null, laps ? programme(book, cls) : null, this.beside(cls,capped ? limit : undefined), this.extra()] }) });
     if (m) {
       const known = troubles(m).filter(f => m.known.includes(f)), helps = SYSTEMS.filter(s => setting(m, s)).map(s => SYSTEM[s].short).concat(m.kit?.launch ? ['Launch control'] : [], m.kit?.flat ? ['Flat shift'] : []), turn = (d: -1 | 1) => { const n = book.motors.length; book.choose((book.chosen + d + n) % n); sh.show(null); this.redraw(); };
       rows.push({ head: 'As it stands here' },
         { id: 'car', k: `${m.year} ${nameOf(m.id)}`, note: `${stateOf(m)}. To the garage?`, /* what stands between the arrows is what they change */ v: book.motors.length > 1 ? `${book.chosen + 1} of ${book.motors.length}` : known.length ? h('span', 'sig', WEAR_WORD(Math.max(...known.map(f => ill(m, f))))) : '', ...(book.motors.length > 1 ? { turn } : {}),
           card: () => ({ body: [title(`${m.year} ${nameOf(m.id)}`, stateOf(m)), known.length ? h('ul', 'pv-checks one', ...known.slice(0, 5).map(f => h('li', '', `${FAULT[f].name}: ${WEAR_WORD(ill(m, f))}`))) : say('It ticks over, and looks at the road.')], buttons: [{ label: 'To the garage', act: () => sh.go('garage') }] }) },
         ...fittings(sh, m, () => this.redraw(), road).map((l): Line => ({ ...l, card: () => ({ ...l.card!(), buttons: [{ label: 'To set-up', act: () => sh.go('setup', l.id) }] }) })),
-        { id: 'helps', k: 'What helps you', note: helps.length ? helps.join(', ') : `Nothing. That pays ${Math.round(PURIST * 100)}% more`, v: helps.length ? '' : 'Unaided', card: () => ({ body: [title(helps.length ? capital(many(helps.length, 'helper')) : 'Nobody but you'), say(purist(m) ? 'Whatever could help is switched off, or was never there. The old hands add a tenth to the prize for that.' : 'What this car has and what is switched on. Everything can be switched off, and then the prize is a tenth higher.')], buttons: [{ label: 'To set-up', act: () => sh.go('setup', 'abs') }] }) });
+        { id: 'helps', k: 'What helps you', note: helps.length ? helps.join(', ') : test ? 'Nothing' : `Nothing. That pays ${Math.round(PURIST * 100)}% more`, v: helps.length ? '' : 'Unaided', card: () => ({ body: [title(helps.length ? capital(many(helps.length, 'helper')) : 'Nobody but you'), say(test ? 'The examiner leaves the switches to you.' : purist(m) ? 'Whatever could help is switched off, or was never there. The old hands add a tenth to the prize for that.' : 'What this car has and what is switched on. Everything can be switched off, and then the prize is a tenth higher.')], buttons: [{ label: 'To set-up', act: () => sh.go('setup', 'abs') }] }) });
     }
-    return [...rows, { id: 'home', k: 'Not today', cls: 'mild', note: 'Nothing is paid yet', ok: () => sh.go('calendar', kind === 'rally' ? id : kind) }];
+    return [...rows, { id: 'home', k: 'Not today', cls: 'mild', note: 'Nothing is paid yet', ok: () => test ? sh.go('events', id) : sh.go('calendar', kind === 'rally' ? id : kind) }];
   }
   /** what one ought to hear before it is too late */
   private word(m: NonNullable<LinePage['sh']['book']['motor']>): string {

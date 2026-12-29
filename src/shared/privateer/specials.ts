@@ -1,5 +1,6 @@
 /** Optional work alongside the twelve works kits. A socket holds one part. The old part goes in the deal,
  * never in a second, invisible bill. Prices before the maker's multiplier. Weights in kg, net of what came off. */
+import type { Parts } from './parts.ts';
 import { CAR_SPEC, type Fit } from '../../contracts.ts';
 import { lineOf, type PrivateCar } from './cars.ts';
 
@@ -133,3 +134,17 @@ export function readKnobs(value: Record<string, unknown>): Knobs {
   for (const x of Object.keys(DIALS) as Dial[]) if (value[x] === -1 || value[x] === 1) out[x] = value[x];
   return out;
 }
+
+export type Equipment = Extras & { parts: Parts; id?: PrivateCar };
+export function adjustable({ id, parts, kit: k }: Equipment, key: Dial): boolean {
+  switch (key) {
+    case 'steps': case 'split': return id === 'dressrehearsal';
+    case 'boost': return !!k?.controller;
+    case 'map': return !!k?.switch && !!k.map;
+    case 'bars': return !!k?.bars || parts.suspension === 3;
+    case 'height': case 'damping': return (parts.suspension ?? 0) >= 2;
+    case 'bias': return !!k?.bias || parts.brakes === 2;
+    case 'wing': return parts.body === 3;
+  }
+}
+export const dial = (m: Equipment, key: Dial) => adjustable(m,key) ? m.knobs?.[key] ?? 0 : 0;
