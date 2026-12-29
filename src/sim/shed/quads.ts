@@ -16,7 +16,7 @@ const racer: Changes = {
   drive: {
     idle: 1700, launch: 5750, resume: 10100, shiftUp: 9700, shiftDown: 5850, shiftTime: .086, speeds: [16, 51, 74, 95, 117, 141],
     torque: [12, 19, 26, 33, 38, 42, 46, 49, 51, 47, 39, 31], turboShare: 0, revRise: 24300, revFall: 18800, engineBrake: 10, blip: 7900,
-    rearShare: 1, centreLock: 0, axleLock: 0, inertia: .69, brake: 3640, frontBias: .68, handbrake: 1750,
+    solidRear: true, rearShare: 1, centreLock: 0, axleLock: 0, inertia: .69, brake: 3640, frontBias: .68, handbrake: 1750,
   },
   steering: { rate: 3.8, lock: .54, speedScale: .0053, ratio: 1, liftStart: 19, liftFull: 34, hold: 4.6 },
   tyres: { bite: 1.52, slideRate: .36, rearGrip: 1.035, frontGrip: .99, loadSensitivity: .065, rolling: .74, rough: 16, digging: .023, traction: 1.11 },
@@ -51,7 +51,7 @@ function ride(button?: 'fetch' | 'hare'): Antics {
     },
     push(b) {
       const { car, dt, tuning: { chassis: c, drive }, grounded } = b, w = car.wheels, state = car.shed!;
-      const single = drive.rearShare === 1, help = b.aids ? b.aids.slides / 4 : .82;
+      const single = drive.solidRear, help = b.aids ? b.aids.slides / 4 : .82;
       if (single || b.ahead < 9) { lock(car, 2); if (!single) lock(car, 0); }
       if (down) return;
       // Ride the pegs. Anticipate the corner from the bars with help, otherwise wait to feel the side force.
@@ -115,7 +115,7 @@ const six: Changes = {
     fastCompression: 4270, peakLoad: 21400, drag: .651,
   },
   drive: {
-    ...racer.drive, idle: 1800, launch: 9200, resume: 13600, shiftUp: 13400, shiftDown: 9100, shiftTime: .067, bite: .56,
+    ...racer.drive, solidRear: false, idle: 1800, launch: 9200, resume: 13600, shiftUp: 13400, shiftDown: 9100, shiftTime: .067, bite: .56,
     speeds: [22, 84, 120, 151, 183, 216, 252], torque: [22, 32, 46, 55, 59, 66, 72, 85, 98, 116, 129, 141, 151, 148, 125, 100],
     revRise: 38500, revFall: 23700, engineBrake: 26, blip: 12000, bangs: true, rearShare: .64, centreLock: 18, axleLock: 8,
     inertia: 1.88, brake: 8330, frontBias: .574, handbrake: 3890,
@@ -133,7 +133,7 @@ const bog: Changes = {
     bumpRate: 84000, fastCompression: 3700, peakLoad: 18600, drag: .664,
   },
   drive: {
-    ...racer.drive, idle: 1160, launch: 3470, resume: 7920, shiftUp: 7380, shiftDown: 3750, shiftTime: .13,
+    ...racer.drive, solidRear: false, idle: 1160, launch: 3470, resume: 7920, shiftUp: 7380, shiftDown: 3750, shiftTime: .13,
     speeds: [21, 36, 60, 84, 109, 135], torque: [30, 55, 74, 83, 89, 94, 94, 88, 72, 50],
     revRise: 18500, revFall: 12600, engineBrake: 21, blip: 5600, rearShare: .54, centreLock: 32, axleLock: 15,
     inertia: 1.62, brake: 6740, frontBias: .601, handbrake: 3200,

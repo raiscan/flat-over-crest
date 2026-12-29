@@ -1,6 +1,6 @@
 import { CAR_SPEC, type CarId, type Quat, type Vec3 as V } from '../../contracts.ts';
-import { CALL, QUADS, TANDEM, type Quad } from '../../shared/quads.ts';
-import { smoothstep } from '../../shared/mathx.ts';
+import { CALL, QUADS, ROCKER, TANDEM, type Quad } from '../../shared/quads.ts';
+import { clamp, smoothstep } from '../../shared/mathx.ts';
 import { angles, Figure, offset, turn } from './crew.ts';
 import type { Act, Place } from './index.ts';
 
@@ -28,8 +28,7 @@ export function act(id: CarId): Act {
             offset(point, car.pos, q, (i - .5) * spec.track, 0, spec.wheelbase / 2 + s * TANDEM);
             rocker[i] += s * .5 * (m.ground.height(point[0], point[2]) - point[1]);
           }
-          const limit = Math.max(0, Math.min(.14, height[i] + .145, .19 - height[i]));
-          rocker[i] = Math.max(-limit, Math.min(limit, rocker[i]));
+          rocker[i] = clamp(rocker[i], -ROCKER, ROCKER);
         }
       }
       const side = state?.[2] ?? 0, reach = state?.[3] ?? 0, steer = wheels[0].steer;
