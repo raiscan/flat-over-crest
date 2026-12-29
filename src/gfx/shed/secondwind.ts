@@ -32,7 +32,7 @@ export class Bicycle {
       rider.foot(s, o[0], o[1] + .012, o[2] + PEDAL.heel).knee(s, s * .145, .26, -1);
     }
     const flap = age ? sin(2 * PI * flaps(age, air)) : 0;
-    const shake = age ? .022 * flap : smoothstep(.78, 1, air) * .034 * sin(m.time * 64);
+    const shake = age ? .022 * flap : feet ? smoothstep(.78, 1, air) * .034 * sin(m.time * 64) : 0;
     this.full = Math.round(air * FOLDS);
     angles(this.sack.q, 0, 0, shake);
     this.upper.at[1] = seam(air) + .011; this.lower.at[1] = seam(air) - .011;
