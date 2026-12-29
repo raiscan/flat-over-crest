@@ -31,6 +31,8 @@ bun art/range/look.ts pogo --body tophat --proof --size 420x300 --out shots/hat.
 bun test ./test/gfx/monster-bodies.test.ts
 ```
 
+**One name, both sides, no other words.** Use a bold drawing of the same short name the garage shows. Leave a clean panel at least 2.2 m long and .45 m high on each side. The start number stays. An object, a colour or the way it moves can tell the joke.
+
 For a new idea give the default export a `line`, three `paint` colours, a `horn` and the shape in `draw`. Keep the id for the life of the drawing, including future changes of name.
 
 The first command checks every frame in `frames` at all three distances. It takes a path too. The second gives you twelve views. Look from the seat first. Then check the underside on full lock, the truck taking a landing and the same truck in the air. Look once more in somebody else's colours.
@@ -109,10 +111,10 @@ Use `primary`, `secondary`, `accent` for the player's colours. Use six-digit hex
 Each sign has its own 100 by 100 drawing, origin at the upper left as you look at it. Faces are `front`, `back`, `left`, `right`, `top`. A matched pair costs one piece of the 1024 square sheet. Use only the three paint colours and six-digit hex on the sheet. The pen draws in order.
 
 ```ts
-k.sign('back', [0, k.floor + .22, k.tail + .02], [1.08, .24], 'primary', pen => {
+k.both(s => k.sign(s < 0 ? 'left' : 'right', [1.04 * s, k.floor + .28, .13], [2.22, .46], 'primary', pen => {
   pen.fill('accent', [0, 8], [100, 8], [91, 95], [4, 90]);
-  pen.text('#ffffee', 'MIND OUT', 9, 23, 82, 56, .16, 1.7);
-});
+  pen.text('#ffffee', 'TOP HAT', 9, 23, 82, 56, .16, 1.7);
+}));
 ```
 
 - `text(ink,words,x?,y?,w?,h?,slant?,weight?)` fits capitals and digits into a box. See [the alphabet](../src/gfx/monsters/sign.ts) for punctuation.
@@ -133,15 +135,12 @@ A hinge pin is in the same coordinates as the drawing. Give each pin its own key
 
 ### A second panel, a trailer and the gull
 
-`k.words(face, at, [width,height], words, back?, ink?)` fits a line of text on a panel. Use separate calls for each side. `k.plate(face, at, words, width?, back?, ink?)` has a border and takes up to seven letters or digits, spaces extra. The defaults are a .55 m yellow plate and dark ink. Use `k.number` too for the start number.
+`k.words(face, at, [width,height], words, back?, ink?)` fits a line of text on a panel. Use the same name on each side. `k.plate(face, at, words, width?, back?, ink?)` has a border and takes up to seven letters or digits, spaces extra. Keep joke plates off the truck. Use `k.number` for the start number.
 
 ```ts
 import { gull } from '../gull.ts';
 
-// On a pickup. The sandwiches have put on weight.
-k.words('left', [-.985, k.floor + .19, k.tail - .95], [1.52, .21], 'MIND YOUR LUNCH');
-k.words('right', [.985, k.floor + .19, k.tail - .95], [1.52, .21], 'TOO LATE');
-k.plate('back', [0, k.floor + .22, k.tail + .015], 'GULL 1');
+// The gull has pinched a sandwich.
 gull(k, [.74, k.belt + .048, k.tail - .64], beak => {
   k.box('#edca82', beak, [.082, .033, .055]);
 });
