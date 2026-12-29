@@ -280,3 +280,27 @@ test('every word works without an extra press, even the P in mop', () => {
   }
   menus.nav('back'); expect(game.state.screen).toBe('garage'); type('BLUB'); expect(game.settings({}).car).toBe('fishtank'); menus.nav('back');
 });
+
+test('a rear steer tap on the road survives a rescue, goes on the film and starts off again on retry', async () => {
+  game.shed.open('pogo'); menus.setDevice('keyboard');
+  const { cars } = game.settings({});
+  game.settings({ car: 'pogo', cars: { ...cars, pogo: { ...cars.pogo, body: 'overbite' } } });
+  await game.start('glen-1'); game.drive(null); game.skipCountdown(); pictures(2);
+  const lamp = () => root.querySelector('.foc-rear')!.classList.contains('working');
+  const hold = (on: boolean) => keyboard.dispatchEvent(Object.assign(new Event(on ? 'keydown' : 'keyup', { cancelable: true }), { key: 'j', code: 'KeyJ' }));
+  const axle = () => game.state.car!.wheels[2].steer;
+  expect(lamp()).toBeFalse(); expect(axle()).toBe(0);
+  type('l'); hold(true); pictures(4);
+  expect(lamp()).toBeTrue(); expect(axle()).toBeCloseTo(11 * Math.PI / 180, 4);
+  expect(game.state.car!.shed?.[1]).toBe(0);
+  hold(false); pictures(3); expect(axle()).toBeCloseTo(0);
+  host.resetCar(); pictures(3); expect(lamp()).toBeTrue();
+  type('b'); pictures(7); expect(game.state.car!.shed?.[1]).toBeGreaterThan(0);
+  game.finish(); game.replay(); pictures(1);
+  const reel = game.state.scene.reel!, copy = structuredClone(game.state.scene.car!);
+  expect(reel.events?.filter(e => e.event.type === 'trick')).toHaveLength(1);
+  reel.sample(.53, copy); expect(copy.wheels[2].steer).toBeCloseTo(11 * Math.PI / 180, 4);
+  menus.nav('back'); host.retry(); await driving(); game.skipCountdown(); game.drive(null); pictures(3);
+  expect(lamp()).toBeFalse(); expect(axle()).toBe(0); expect(game.settings({}).cars.pogo.body).toBe('overbite');
+  game.finish(); host.quit();
+});
