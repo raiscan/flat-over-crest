@@ -7,6 +7,7 @@ import { costume } from '../../src/audio/onesies';
 import { OtherCar } from '../../src/audio/other';
 import { Horn } from '../../src/audio/horn';
 import { ShedSound } from '../../src/audio/tricks';
+import { WordBook } from '../../src/audio/voice';
 import { vehicleState } from '../../src/game/pose';
 
 /** a sound card made of paper: it only remembers what every knob was turned to */
@@ -298,4 +299,14 @@ test('one closing of the cushion in slow motion, and a fresh sound after a seek'
   const third = nodes.BufferSource[before + 2];
   expect(third.buffer.duration / third.playbackRate.value).toBeCloseTo(.9 * 2.8 * 4, 2);
   shed.retire(time);
+});
+
+test('read the push bike out with a word already in the book until its name is recorded', async () => {
+  const words = (await Bun.file('assets/audio/voices/rory/codriver.json').json())['voice-words'];
+  const book = new WordBook();
+  Object.assign(book, { words, sound: { buffer: {}, shift: 0 } });
+  expect(book.find('Whoopee')).toBeDefined();
+  expect(book.find('Second Wind')).toEqual(book.find('Whoopee'));
+  words['second-wind'] = [1, 2];
+  expect(book.find('Second Wind')?.seconds).toBe(2);
 });
