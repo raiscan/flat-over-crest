@@ -33,9 +33,10 @@ export function crank(onHill = false) {
   let waiting = false, helped = false, pressing = false;
   return {
     prop: false, brake: 0, power: 0,
+    get easy() { return helped; },
     get stray() { return stray; },
     reset(car: VehicleState) {
-      car.shed![0] = 0;
+      this.power = this.brake = car.shed![0] = 0; this.prop = false;
       steps = time = foot = load = held = last = stray = creak = 0;
       waiting = helped = pressing = false;
     },
