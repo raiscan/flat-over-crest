@@ -263,7 +263,7 @@ export interface Ground {
 // ------------------------------------------------------------------------------------------------ driving
 
 export interface Controls {
-  /** Rear steering on the big tyres, -1 left to +1 right. At rest the other hand steers for you. */ rear?: number;
+  /** Big tyres. Missing means the switch is off. Zero for automatic, −1 left to +1 right on the other stick. */ rear?: number;
   /** -1 full left .. +1 full right */
   steer: number;
   throttle: number;

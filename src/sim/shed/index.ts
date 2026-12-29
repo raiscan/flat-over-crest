@@ -41,6 +41,8 @@ export interface Antics {
   hands?(b: Body, hands: Controls, events: SimEvent[]): void;
   /** where the front wheel goes, radians to the left, when the driver (and whoever steers along) holds the stick there, -1 to 1: for whatever has to lean before it turns. `slip` is how far it slides sideways, as an angle, `counter` what the help would steer against that */
   bars?(b: Body, stick: number, slip: number, counter: number): number;
+  /** Once the front wheels have turned, move the other end of the machine. */
+  rear?(b: Body, stick: number | undefined): void;
   /** just before the forces move it. A kick of so many newton seconds is that much divided by `dt`, once */
   push?(b: Body, events: SimEvent[]): void;
   /** it has moved: angles, their speeds and `car.vel` may be put right once more */

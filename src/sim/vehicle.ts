@@ -293,6 +293,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     const rate = steering.rate*dt/(1+steering.rateSpeed*speed)*(steer*(target-steer)<0 ? steering.returnRate : 1);
     steer += clamp(target-steer,-rate,rate);
     wheels[0].steer = wheels[1].steer = steer;
+    antics?.rear?.(frame,input.rear);
     car.handbrake = input.handbrake;
     if (aero) { aero.update(car,!!input.aero,dt,yawRate*speed); engine.drain = aero.watts; }
     engine.update(car,held,pedal,brake,shift,throttleCut,events);
