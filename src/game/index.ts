@@ -1,5 +1,5 @@
 import {
-  CAR_SPEC, Hit, Surface, limitOf, liveryOf, type Aids, type AudioFrame, type CarId, type CameraMode, type Controls, type Fit, type Ground, type GroundHit, type RivalFrame, type SceneFrame,
+  CAR_SPEC, Hit, Surface, limitOf, liveryOf, type Aids, type AudioFrame, type CarId, type CameraMode, type Controls, type Fit, type Ground, type GroundHit, type Reel, type RivalFrame, type SceneFrame,
   type Settings, type ShedCar, type SimEvent, type StageData, type StageSpec, type Vehicle, type VehicleState, type WorldView,
 } from '../contracts.ts';
 import { createAudio } from '../audio/index.ts';
@@ -176,7 +176,10 @@ class Rally {
     time: 0, countdown: 5, penalty: 0, wrongWay: false, resetPrompt: false, photoHint: false, ghostGap: NaN, ghostS: NaN,
   };
   private readonly splitEvent: SplitEvent = { index: 0, finish: false, time: 0, delta: NaN, against: 'none' };
-  private readonly reel = ((tape: RunTape) => ({ time: 0, events: tape.events, get duration() { return tape.duration; }, sample: (time: number, out: VehicleState) => tape.sample(time, out) }))(this.tape);
+  private readonly reel: Reel = ((tape: RunTape, race: Rally) => ({
+    time: 0, events: tape.events, get duration() { return tape.duration; }, sample: (time: number, out: VehicleState) => tape.sample(time, out),
+    get rival() { return race.current?.stage.spec.place === 'medina' && race.world?.company ? race.foe : null; },
+  }))(this.tape, this);
   private readonly playback: ReplayFrame = { time: 0, duration: 0, playing: false, speed: 1, cameraName: REPLAY_VIEWS[0].name };
   /** the other player in the house */
   private readonly duel = Duel.find({

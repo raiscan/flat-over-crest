@@ -216,7 +216,7 @@ export class Loose {
   readonly bodies: Body[] = []; readonly strips: Strip[] = []; readonly mine = new Ram(); readonly theirs = new Ram();
   /** bodies and strips that move, arches that sway */ awake = 0; /** seconds of the picture that are not a whole step yet */ left = 0;
   private spare: Body[] = []; private readonly near = new Map<number, Thing[]>(); private readonly around = new Set<number>(); private readonly solid = new Map<number, Solid[]>(); private readonly arches = new Map<number, { feet: Float64Array; rate: Float64Array; on: boolean }>();
-  private time = 0; private quiet = false; private reel: Reel | null = null; private reelCar: CarId = 'vesper'; private tick = -1; private readonly pose = vehicleState(); private readonly hit: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, wet: 0, s: 0, d: 0 }; private touched = false;
+  private time = 0; private quiet = false; private reel: Reel | null = null; private reelCar: CarId = 'vesper'; private tick = -1; private readonly pose = vehicleState(); private readonly rival = vehicleState(); private readonly hit: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, wet: 0, s: 0, d: 0 }; private touched = false;
 
   constructor(readonly things: Thing[], private readonly ground: Ground, solid: ColliderData, people: readonly Stood[], private readonly snowy: boolean, private readonly hands: Hands) {
     for (const t of things) {
@@ -256,10 +256,14 @@ export class Loose {
 
   private run(reel: Reel, time: number, id: CarId) {
     const want = Math.floor(time / STEP + 1e-6); if (this.tick < 0 || want < this.tick) { this.reset(); this.tick = 0; }
-    const jumped = want - this.tick > 90;
+    const jumped = want - this.tick > 90, rival = reel.rival;
     while (this.tick < want) {
-      if (!this.awake && this.tick + SKIP <= want) { reel.sample((this.tick + SKIP) * STEP, this.pose); if (this.alone(this.pose.pos)) { this.tick += SKIP; this.time = this.tick * STEP; continue; } }
-      this.quiet = jumped && want - this.tick > 4; this.tick++; reel.sample(this.tick * STEP, this.pose); this.mine.keep(null); this.mine.set(this.pose, id, 1); this.step(); this.time = this.tick * STEP;
+      if (!rival && !this.awake && this.tick + SKIP <= want) { reel.sample((this.tick + SKIP) * STEP, this.pose); if (this.alone(this.pose.pos)) { this.tick += SKIP; this.time = this.tick * STEP; continue; } }
+      this.quiet = jumped && want - this.tick > 4; this.tick++; reel.sample(this.tick * STEP, this.pose); this.mine.keep(null); this.mine.set(this.pose, id, 1);
+      this.theirs.keep(null);
+      const other = rival?.sampleCar(this.tick * STEP, this.rival);
+      if (other) this.theirs.set(this.rival, other, 1);
+      this.step(); this.time = this.tick * STEP;
     }
     this.quiet = false;
   }

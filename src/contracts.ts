@@ -762,6 +762,8 @@ export interface SceneFrame {
   /** How much coloured smoke and paper to throw at the finish in the square. Zero elsewhere. */ salute?: number;
 }
 export interface Reel {
+  /** The other driver in this race, never a personal ghost. */
+  rival?: { sampleCar(time: number, out: VehicleState): CarId | null } | null;
   time: number; readonly duration: number; sample(time: number, out: VehicleState): unknown;
   /** To put what has already landed back in its place after winding through a throw. */
   readonly events?: readonly { time: number; event: SimEvent }[];

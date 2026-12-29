@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { Hit, Surface, type ColliderData, type Ground, type GroundHit, type Reel, type SimEvent, type StageData, type SurfaceId, type Thud, type VehicleState } from '../../src/contracts.ts';
+import { FoeDriver } from '../../src/game/foe.ts';
+import { FOES } from '../../src/shared/foes.ts';
 import { marketModels } from '../../src/gfx/loosemarket.ts';
 import { parseGLB } from '../../src/gfx/glb.ts';
 import { BUSY, Loose, MOST, SHAPES, TAPES, thingsOf, type Body, type Stood } from '../../src/gfx/loose.ts';
@@ -155,6 +157,19 @@ describe('time and replay', () => {
     for (let i = 0; i <= 14 * 60; i++) { r.time = i / 60; watched.loose.replay(r, 'vesper'); if (i % 90 === 0) at.set(i, state(watched.loose)); }
     for (const i of [810, 90, 360, 270, 720, 180, 0, 810, 540]) { r.time = i / 60; jumped.loose.replay(r, 'vesper'); expect(state(jumped.loose), `second ${i / 60}`).toBe(at.get(i)!); }
     const slow = new Field(props()); for (let t = 0; t <= 6; t += 1 / 240) { r.time = t; slow.loose.replay(r, 'vesper'); } r.time = 6; slow.loose.replay(r, 'vesper'); expect(state(slow.loose)).toBe(at.get(360)!);
+  });
+  test('a rival alone breaks the jars, even after winding the film back and forth', () => {
+    const { stage, ground } = fixture(), foe = new FoeDriver(FOES[0], stage, ground, .9, 1), r = reel(straight(72, 80), 3);
+    const props = [prop('market:jar', 0, 0)], watched = new Field(props), jumped = new Field(props);
+    for (let i = 0; i <= 90; i++) { straight(72)(i / 60, foe.car); foe.tape.push(foe.car, i / 60); }
+    r.rival = foe;
+    for (let i = 0; i <= 180; i++) { r.time = i / 60; watched.loose.replay(r, 'vesper'); }
+    expect(watched.hidden.has(0)).toBe(true);
+    for (const time of [3, .1, 3]) {
+      r.time = time; jumped.loose.replay(r, 'vesper');
+      if (time === 3) expect(state(jumped.loose)).toBe(state(watched.loose)); else expect(jumped.hidden.size).toBe(0);
+    }
+    r.rival = null; jumped.loose.reset(); jumped.loose.replay(r, 'vesper'); expect(jumped.hidden.size).toBe(0);
   });
   test('a long jump makes no noise and does not take long', () => {
     const f = new Field(props()), r = reel((t, out) => straight(80)(t - 200, out), 300); r.time = 230; const t0 = performance.now(); f.loose.replay(r, 'vesper'); expect(performance.now() - t0).toBeLessThan(400); expect(f.loose.bodies.length).toBeGreaterThan(10); expect(f.heard).toHaveLength(0);
