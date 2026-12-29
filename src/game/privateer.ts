@@ -492,6 +492,10 @@ export class Privateer {
   borrow(o: Offer): boolean {
     if (this.noPicture || this.look() || this.money < EXCESS) return false;
     const t = this.ticket(o); if (!t) return false;
+    for (const key of SYSTEMS) {
+      const n = o.motor.set[key]; if (n !== undefined && range(t.motor,key).includes(n)) t.motor.set[key] = n;
+    }
+    for (const key of Object.keys(readKnobs(o.motor.knobs ?? {})) as Dial[]) if (adjustable(t.motor,key)) (t.motor.knobs ??= {})[key] = o.motor.knobs![key]!;
     this.event = { kind: 'trial', id: 'l', seed: this.seed, week: this.week, motor: t.motor, pure: false, times: [], service: null };
     return true;
   }

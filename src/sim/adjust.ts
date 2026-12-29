@@ -1,27 +1,14 @@
 /** The rolling road and the car get the same adjustments. Everything works on fresh copies from the workshop,
  * never on the maker's tables. A control does nothing if the part it came with has been sold. */
 import { saturate } from '../shared/mathx';
-import { EXTRA, offered, extraPrice, trade, type Extra, type Kit, type Dial, type Extras } from '../shared/privateer/specials';
+import { EXTRA, offered, extraPrice, trade, type Extra, type Kit, dial, type Equipment } from '../shared/privateer/specials';
 import { lineOf, type PrivateCar } from '../shared/privateer/cars';
 import type { Motor } from '../shared/privateer/motor';
-import type { Parts } from '../shared/privateer/parts';
 import { CHARGERS, turbine, type Drive } from './induction';
 import type { Tuning } from './tuning';
 import { ROAD } from './road';
 
-export type Equipment = Extras & { parts: Parts; id?: PrivateCar };
-export function adjustable({ id, parts, kit: k }: Equipment, key: Dial): boolean {
-  switch (key) {
-    case 'steps': case 'split': return id === 'dressrehearsal';
-    case 'boost': return !!k?.controller;
-    case 'map': return !!k?.switch && !!k.map;
-    case 'bars': return !!k?.bars || parts.suspension === 3;
-    case 'height': case 'damping': return (parts.suspension ?? 0) >= 2;
-    case 'bias': return !!k?.bias || parts.brakes === 2;
-    case 'wing': return parts.body === 3;
-  }
-}
-export const dial = (m: Equipment, key: Dial) => adjustable(m,key) ? m.knobs?.[key] ?? 0 : 0;
+export { adjustable, dial, type Equipment } from '../shared/privateer/specials';
 
 // With an on-demand coupling the rear wheels only take torque when the fronts slip.
 function layout(d: Drive) {
