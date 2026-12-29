@@ -7,7 +7,49 @@ export const textures = ['wood', 'fur', 'scales', 'rubber', 'fabric', 'matt', 'p
 const cache = new Map<string, { w: number; h: number; px: Uint8Array; bump: Uint8Array }>();
 export const tileSize = area;
 const weave = (name: string) => name === 'wool' ? 'fur' : name;
+
+/** Long straight lines on the sleeve, circles packed in staggered rows on the cut.
+ * The colour of the actual fibre comes from its finish, so every shade shares this tile. */
+function bristles() {
+  const px = new Uint8Array(count * 4), bump = new Uint8Array(count * 4);
+  const hash = (i: number) => {
+    const a = Math.imul(i ^ (i << 7), 120647683);
+    return (Math.imul(a ^ (a >>> 13), 203819687) >>> 16) / 65536;
+  };
+  for (let j = 0; j < area; j++) for (let i = 0; i < area; i++) {
+    const k = 4 * (j * area + i), grain = hash(i * 137 + j * 3271);
+    let c: number, x: number, y = 0;
+    if (j < 48) {
+      const a = (i + .5) / 4, tooth = Math.floor(a), f = a - tooth;
+      const dark = hash(tooth * 1103 + 124);
+      c = (.572 + dark * .417) * (.757 + .243 * j / 44) * (.063 + 1.011 * Math.sin(Math.PI * f));
+      if (f < .5 && f > .25) c += .125 + .238 * hash(tooth * 991);
+      const drift = .271 * Math.sin(.295 * i) + .146 * Math.sin(.64 * i);
+      c *= .9 + drift;
+      if (j > 39 - 8 * dark) c += .243;
+      if (j > 40 && tooth % 3 === 1) c += .105;
+      x = .518 * Math.cos(Math.PI * f);
+    } else {
+      const row = Math.floor(j / 4), col = Math.floor(i / 4 + .5 * (row & 1));
+      const n = col + row * 41, r = hash(17 + n * 389);
+      const dx = i / 4 + .5 * (row & 1) - col - .228 - .309 * hash(n + 83);
+      const dy = j / 4 - row - .216 - .337 * hash(96 * n + 127);
+      c = dx * dx + dy * dy < .179 ? .839 + r * .221 - .337 * dy : .33 + .173 * r;
+      x = .534 * dx; y = .534 * dy;
+    }
+    const value = Math.min(255, (c + .053 * (grain - .5)) * 255);
+    px[k] = value; px[k + 1] = value * .978; px[k + 2] = value * .956; px[k + 3] = 255;
+    bump[k] = 128 + 116 * x; bump[k + 1] = 128 + 116 * y; bump[k + 2] = 245 - 32 * c; bump[k + 3] = 255;
+  }
+  return { w: area, h: area, px, bump };
+}
+
 export function tile(name: string) {
+  // The bundle supplies its own coordinates. Leave it out of the world projection in grain().
+  if (name.startsWith('bristle_')) {
+    if (!cache.has('bristle')) cache.set('bristle', bristles());
+    return cache.get('bristle');
+  }
   name = weave(name);
   const found = cache.get(name);
   if (found || !textures.includes(name)) return found;
