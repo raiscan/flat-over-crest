@@ -4,6 +4,7 @@ import { Rescue, arrived, room } from '../../src/game/rescue.ts';
 import { LEVELS } from '../../src/shared/help.ts';
 import { createBot, createVehicle } from '../../src/sim/index.ts';
 import { createGround, generateStage, stageById } from '../../src/stage/index.ts';
+import { hillHeight } from '../../src/stage/land.ts';
 import { makePlan } from '../../src/stage/plan.ts';
 import { checkNotes, checkRoad, checkTiles } from './checks.ts';
 
@@ -33,3 +34,8 @@ for (const [id, want] of Object.entries(WANTED)) {
     }
   }, 240000);
 }
+
+test('the land of a drawn stage is exact as far as one can stray: further out it goes over to coarse squares, with a step', () => {
+  for (const place of DUST) { const { land, track: { road } } = makePlan(stageById(`${place}-1`)!); expect(land.exact).toBeDefined(); let out = 0;
+    for (let i = 0; i < road.count; i++) if (!land.near.covers(Math.abs(road.x[i]!) + 200, Math.abs(road.z[i]!) + 200, 8)) out++; expect([place, out]).toEqual([place, 0]); expect(hillHeight(land, road.x[0]!, road.z[0]!)).toBe(land.exact!(road.x[0]!, road.z[0]!)); }
+});

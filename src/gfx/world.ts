@@ -58,11 +58,11 @@ export class World implements WorldView {
     this.r.dustBehind = rear => this.fx.dust.behind(rear); this.r.glass = this.fx.lens; this.r.marks = this.fx.tracks; this.fx.tracks.asDecal = false;
   }
 
-  async prepare(progress: (done: number, label: string) => void) { progress(0.1, 'Rolling out the car'); do await this.car.choose(this.wanted, this.reader); while (this.car.model?.id !== this.wanted || this.car.model.mate !== this.reader); /* somebody may have chosen another one meanwhile */ await this.r.g.finishPrograms(d => progress(0.5 + d * 0.5, 'Switching on the lights'), this.hall.programs); this.hall.open(); progress(1, 'Ready'); void frameYield().then(this.show); }
+  async prepare(progress: (done: number, label: string) => void) { progress(0.1, 'Rolling out the car'); do await this.car.choose(this.wanted, this.reader); while (this.car.model?.id !== this.wanted || this.car.model.mate !== this.reader); /* somebody may have chosen another one meanwhile */ await this.r.g.linked(this.hall.programs, d => progress(0.5 + d * 0.5, 'Switching on the lights')); this.hall.open(); progress(1, 'Ready'); void frameYield().then(this.show); }
   private show = () => {}; /** once the car can be seen */ private readonly seen = new Promise<void>(done => { this.show = done; });
   /** counts changes of mind */ private turn = 0;
   expect(spec: StageSpec | null, instead: boolean) {
-    if (instead) { this.turn++; overtake(spec ? stageFiles(spec) : []); } else if (spec) expect(stageFiles(spec)); if (!spec) return; const turn = this.turn;
+    if (instead) { this.turn++; overtake(spec ? stageFiles(spec) : []); } else if (spec) expect(stageFiles(spec)); if (!spec) return; if (!this.r.g.gl.isContextLost()) this.r.foresee(spec.place); const turn = this.turn;
     // plants unpack and decode while the road is being made; a moment later, so that whatever was given up has let go of them
     setTimeout(() => {
       if (turn !== this.turn) return; const mayCome = !room.small || !this.road || this.road === spec.place; if (mayCome && this.hall.ready) { this.plant(spec.place); return; }
@@ -137,6 +137,7 @@ export class World implements WorldView {
     const s = this.settings; if (!s) return; if (s.renderScale) { this.pace = null; this.scale = s.renderScale; return; }
     const id = `${this.width}x${this.height}:${s.quality}:${this.r.rayTracing ? 1 : 0}`; if (this.pace && id === this.paceId) return; this.paceId = id; this.pace = new Pace(remembered(id) ?? firstScale(this.width, this.height)); this.scale = this.pace.scale;
   }
+  settled() { return this.r.g.done(); }
   /** the page is running but nothing is drawn: a good moment to see how fast the screen itself is */
   idle() { this.pace?.watch(performance.now()); }
   carReady(whole = false) { return this.car.ready(whole); }
