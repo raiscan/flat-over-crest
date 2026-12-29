@@ -23,6 +23,7 @@ const loose: Record<ShedCar | GarageBike, Noise[]> = {
   kettle: ['whistle', 'fall', 'mount', 'chatter'],
   billycan: ['fall', 'mount', 'chatter'], conker: ['fall', 'mount', 'chatter'], mousetrap: ['fall', 'mount', 'chatter'], lighthouse: ['fall', 'mount', 'chatter'], elbows: ['fall', 'mount', 'chatter'], carryon: ['fall', 'mount', 'chatter'], organetto: ['fall', 'mount', 'chatter'], teaspoon: ['fall', 'mount', 'chatter'], toaster: ['fall', 'mount', 'chatter'], settee: ['fall', 'mount', 'chatter'], tembo: ['fall', 'mount', 'chatter'], tabby: ['fall', 'mount', 'chatter'], carousel: ['fall', 'mount', 'chatter'], piggyback: ['fly', 'grunt', 'squeak', 'mount'],
   sidekick: ['push', 'sprint', 'fall', 'mount', 'page', 'lean', 'right', 'chatter'],
+  six: ['fall', 'mount', 'chatter'],
   candles: ['fall', 'mount', 'chatter'],
   dafter: ['steam', 'chatter'], marketday: ['toss', 'chatter'], greatgrandad: ['cap', 'chatter'], centopiedi: ['wave', 'chatter'], soupkitchen: ['dinner', 'chatter', 'cups'],
 };

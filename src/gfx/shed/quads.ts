@@ -1,5 +1,5 @@
-import type { CarId, Vec3 as V } from '../../contracts.ts';
-import { QUADS, type Quad } from '../../shared/quads.ts';
+import { CAR_SPEC, type CarId, type Vec3 as V } from '../../contracts.ts';
+import { QUADS, TANDEM, type Quad } from '../../shared/quads.ts';
 import { smoothstep } from '../../shared/mathx.ts';
 import { angles, Figure, offset, turn } from './crew.ts';
 import type { Act, Place } from './index.ts';
@@ -10,12 +10,26 @@ const origin: V = [0, 0, 0];
 export function act(id: CarId): Act {
   const { grip: [x, y, z], hip, peg, mate, rest, dials } = QUADS[id as Quad];
   const rider = new Figure('rider'), reader = new Figure('mate'), bars = pose(), hand: V = [0, 0, 0], up = pose(), part = pose();
+  const spin = [0, 0], rocker = [0, 0], point: V = [0, 0, 0], hub = pose(), height = [0, 0], spec = CAR_SPEC[id];
   const pivot = z - .085;
   bars.at[1] = y; bars.at[2] = pivot;
   let along = false, inside = false, fall = 0, speed = 0, rpm = 0;
   return {
     update(m) {
       const { car } = m, state = car.shed, wheels = car.wheels, q = car.quat;
+      if (id === 'six') {
+        // The tape has the spring at each pivot. The road under the two ends gives their difference.
+        for (let i = 0; i < 2; i++) {
+          spin[i] = wheels[i + 2].spin; height[i] = wheels[i + 2].travel; rocker[i] = 0;
+          if (!m.ground || m.parked) continue;
+          for (let s = -1; s <= 1; s += 2) {
+            offset(point, car.pos, q, (i - .5) * spec.track, 0, spec.wheelbase / 2 + s * TANDEM);
+            rocker[i] += s * .5 * (m.ground.height(point[0], point[2]) - point[1]);
+          }
+          const limit = Math.max(0, Math.min(.14, height[i] + .145, .19 - height[i]));
+          rocker[i] = Math.max(-limit, Math.min(limit, rocker[i]));
+        }
+      }
       const side = state?.[2] ?? 0, reach = state?.[3] ?? 0, steer = wheels[0].steer;
       const roll = Math.atan2(2 * (q[0] * q[1] + q[2] * q[3]), 1 - 2 * (q[0] * q[0] + q[2] * q[2]));
       speed = Math.abs(car.speed); rpm = car.rpm; fall = (state?.[1] ?? 0) % 1; inside = m.inside;
@@ -46,6 +60,18 @@ export function act(id: CarId): Act {
       if (fall) angles(up.q, 0, 0, -roll * smoothstep(0, .125, fall) * (1 - smoothstep(.86, 1, fall)));
     },
     pose(name, _q, at) {
+      if (id === 'six' && (name.startsWith('axle_') || name.startsWith('wheel_')) && name[6] !== 'F' && name !== 'axle_F') {
+        const mid = name.endsWith('M') || name[6] === 'M', s = mid ? -1 : 1;
+        const l = height[0] + s * rocker[0], r = height[1] + s * rocker[1];
+        hub.at[0] = at[0]; hub.at[2] = at[2];
+        if (name.startsWith('axle_')) {
+          hub.at[1] = at[1] + .5 * (l + r); angles(hub.q, 0, 0, Math.atan((r - l) / spec.track));
+        } else {
+          const right = name[7] === 'R';
+          hub.at[1] = at[1] + (right ? r : l); angles(hub.q, 0, -spin[+right], 0);
+        }
+        return hub;
+      }
       if (name === 'bars') return bars;
       if (name === 'needle_rpm' || name === 'needle_speed') {
         const a = 1.135 - 2.27 * Math.min(1, name === 'needle_rpm' ? rpm / dials[0] : speed * 3.6 / dials[1]);

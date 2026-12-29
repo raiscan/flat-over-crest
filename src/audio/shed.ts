@@ -162,6 +162,12 @@ export const SHED_VOICES: Record<ShedCar | GarageBike, EngineVoice> = {
     intake: 1.6, jitter: 64, roughness: .15, loadMs: 5, spoolMs: 65, turbos: 0, mesh: 1.15, bass: .38,
     rattle: .6, edge: .56, shrink: .1, howl: [236, 54, .32, .68], tear: [7000, .62], rasp: .55, pops: [[.34, .05], [.22, .15]], level: .93,
   },
+  six: {
+    cylinders: 6, runners: [.52, .55, .54, .56, .53, .545], transmission: [1.04, .97, 1.01, .98, 1.02, .98],
+    pulseMs: 2.76, pressureScale: 1.13, riseMs: .054, decayMs: .59, reboundMs: .89, pipeMs: 2.82, shellMs: 1.07, pipeReflect: .54, collectorDamping: .26,
+    intake: 1.94, jitter: 24, roughness: .055, loadMs: 3, spoolMs: 63, turbos: 0, mesh: 1.26, bass: .26,
+    rattle: .41, edge: .69, shrink: .1, howl: [462, 85, .42, .7], tear: [9250, .73], rasp: .57, pops: [[.57, .045], [.3, .12]], level: .98,
+  },
   candles: {
     cylinders: 1, burbles: .32, runners: [.86], transmission: [1],
     pulseMs: 6, pressureScale: 1.7, riseMs: .09, decayMs: 1.24, reboundMs: 1.8, pipeMs: 4.5, shellMs: 1.8, pipeReflect: .61, collectorDamping: .38,
@@ -234,6 +240,7 @@ export const SHED_HORNS: Record<ShedCar | GarageBike, HornSpec> = {
   tabby: { tune: [], chord: [440, 554], flare: 2800, ring: 3.2, soft: 1.25, attack: .004, scoop: .98, least: .11, level: .122 },
   // It has one because the road asks for it.
   carousel: { tune: [], chord: [523], flare: 2500, ring: 3, soft: 1.3, attack: .005, scoop: .95, least: .1, level: .155 },
+  six: { tune: [], chord: [660], flare: 2400, ring: 3, soft: 1.3, attack: .005, scoop: .95, least: .1, level: .16 },
   candles: { tune: [], chord: [495], flare: 2400, ring: 3, soft: 1.3, attack: .005, scoop: .95, least: .1, level: .16 },
   sidekick: { tune: [[0, 338, .286]], chord: [], flare: 1360, ring: 3.65, soft: .81, attack: .012, scoop: 1, least: .05, level: .169,
     bend: [[0, .71], [.14, 1.03], [.34, 1.16], [.63, 1.08], [1, .62]], mouth: { hz: [[0, 540], [.22, 1560], [.68, 1320], [1, 480]], q: 1.31 } },
@@ -275,6 +282,7 @@ export const SHED_SOUNDS: Record<ShedCar | GarageBike, CarSound> = {
   tembo: { cabinHz: 7300, cabinTail: .7, tail: .95, body: .98, outsideHz: 9300, free: true, ground: 1.15, lever: 1.05 },
   tabby: { cabinHz: 7900, cabinTail: .7, tail: .95, body: 1, outsideHz: 10200, free: true, ground: 1.05, lever: 1 },
   carousel: { cabinHz: 8500, cabinTail: .7, tail: .98, body: 1.05, outsideHz: 10600, free: true, ground: 1.2, lever: 1.1 },
+  six: { cabinHz: 8900, cabinTail: .7, tail: .97, body: 1, outsideHz: 11300, free: true, ground: 1.15, lever: 1.1 },
   candles: { cabinHz: 8900, cabinTail: .7, tail: .97, body: 1, outsideHz: 11300, free: true, ground: 1.15, lever: 1.1 },
   sidekick: { cabinHz: 7800, cabinTail: .72, tail: 1, body: .95, outsideHz: 9400, free: true, ground: 1.15, lever: 1.1 },
   dafter: { cabinHz: 1240, cabinTail: 0.83, tail: 1.22, body: 1.14, outsideHz: 6100, free: true, lever: 0.58 },

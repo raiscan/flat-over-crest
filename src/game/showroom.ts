@@ -24,7 +24,7 @@ export function whole(id: CarId): { x: [number, number]; top: number; z: [number
 const BEST = Math.PI + 0.74;
 /** Keep the lamp beyond the cushions. Step round a little farther to see both wheels of a bike. */
 export function firstView(id: CarId) {
-  return id === 'piggyback' ? BEST + .43 : id === 'potato' ? Math.PI - .55 : frameOf(id) ? BEST + .24 : id === 'soupkitchen' ? -BEST /* the kitchen is on its right */ : BEST;
+  return id === 'six' ? BEST + .385 : id === 'piggyback' ? BEST + .43 : id === 'potato' ? Math.PI - .55 : frameOf(id) ? BEST + .24 : id === 'soupkitchen' ? -BEST /* the kitchen is on its right */ : BEST;
 }
 /** where the walk round it begins in the shed: a little earlier if its good side is the one we come from */
 const begin = (id: CarId): number => firstView(id) - (id === 'soupkitchen' ? .8 : 0);

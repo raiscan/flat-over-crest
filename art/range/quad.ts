@@ -1,7 +1,7 @@
 /** Running gear, controls and the two on the saddle. */
 import { mkdirSync, readFileSync } from 'node:fs';
 import { CAR_SPEC } from '../../src/contracts.ts';
-import { QUADS, type Quad } from '../../src/shared/quads.ts';
+import { QUADS, TANDEM, type Quad } from '../../src/shared/quads.ts';
 import { crew, crewMaterials, notes, type Clothes } from './crew.ts';
 import { bars, blue, body, bright, clocks, coil, dark, paint, pipe, rubber, sides } from './motorcycle.ts';
 import { lamp } from './open.ts';
@@ -32,21 +32,25 @@ export async function quad(id: Quad, head: V, tail: V, draw: (p: Press) => void,
   const spec = CAR_SPEC[id], dir = 'assets/car/' + id + '/', { grip: [x, y, z], peg, rest, dials } = QUADS[id];
   const { wheelbase, radius: r, tyre: w, track } = spec, h = track / 2;
   mkdirSync(dir + 'tex', { recursive: true });
+  const axles = [-wheelbase / 2, wheelbase / 2 + (id === 'six' ? TANDEM : 0)];
+  if (id === 'six') axles.push(wheelbase / 2 - TANDEM);
   const used = new Set<string>(), proxy = new Press(2);
   for (const lod of [0, 1, 2]) {
     const p = new Press(lod);
     p.node(body);
-    for (const a of ['F', 'R']) for (const s of sides) {
-      const f = (a === 'F' ? -1 : 1) * wheelbase / 2, at: V = [s * h, r, f];
+    for (const [i, f] of axles.entries()) for (const s of sides) {
+      const a = 'FRM'[i], at: V = [s * h, r, f];
       wheel(p, 'wheel_' + a + (s < 0 ? 'L' : 'R'), at, s, r, w);
       if (!lod) proxy.tube(body, rubber, plus(at, X, -w), plus(at, X, w), r, 10, true);
     }
     p.node(bars, [0, y, z - .085]);
     p.tube(body, dark, [0, y - .32, z - .085], [0, y, z - .085], .028);
+    p.box(body, dark, [0, y - .059, z - .185], [.241, .101, .132], .024);
+    p.tube(body, bright, [0, y - .106, z - .085], [0, y - .049, z - .194], .022);
     clocks(p, [0, y + .016, z - .188], .057, body);
     for (const s of sides) {
-      for (const f of [-wheelbase / 2, wheelbase / 2]) {
-        const name = f < 0 ? 'axle_F' : 'axle_R', end: V = [s * (h - w), r, f];
+      for (const [i, f] of axles.entries()) {
+        const name = 'axle_' + 'FRM'[i], end: V = [s * (h - w), r, f];
         p.node(name, [0, r, f]);
         p.tube(name, dark, [0, r, f], [s * h, r, f], .026);
         for (const d of [-.127, .127]) p.tube(name, bright, [0, r + .042, f + d], end, .014);

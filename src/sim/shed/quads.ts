@@ -90,4 +90,25 @@ function ride(): Antics {
   };
 }
 
-export const quads = { candles: { changes: racer, antics: ride } } satisfies Record<string, Machine>;
+// Six four-valve cylinders, 1,400 cc, 201 kW at 13,000. Short first gear, then keep it above nine.
+const six: Changes = {
+  chassis: {
+    ...racer.chassis, mass: 532, front: .397, cg: .616, belly: .265, yawInertia: 396, pitchInertia: 385, rollInertia: 144,
+    spring: 16800, compression: 1280, rebound: 1790, antiRollFront: 3400, antiRollRear: 2600, bumpRate: 116000,
+    fastCompression: 4270, peakLoad: 21400, drag: .651,
+  },
+  drive: {
+    ...racer.drive, idle: 1800, launch: 9200, resume: 13600, shiftUp: 13400, shiftDown: 9100, shiftTime: .067, bite: .56,
+    speeds: [22, 84, 120, 151, 183, 216, 252], torque: [22, 32, 46, 55, 59, 66, 72, 85, 98, 116, 129, 141, 151, 148, 125, 100],
+    revRise: 38500, revFall: 23700, engineBrake: 26, blip: 12000, bangs: true, rearShare: .64, centreLock: 18, axleLock: 8,
+    inertia: 1.88, brake: 8330, frontBias: .574, handbrake: 3890,
+  },
+  tyres: { ...racer.tyres, wide: 1.21, frontGrip: 1.035, rearGrip: 1.075, maxSpin: 290 },
+  steering: { ...racer.steering, lock: .52, speedScale: .0041, liftStart: 31, liftFull: 49 },
+  driver: { ...racer.driver, sprint: 39, braking: .66, paceRange: .385 },
+};
+
+export const quads = {
+  candles: { changes: racer, antics: ride },
+  six: { changes: six, antics: ride },
+} satisfies Record<string, Machine>;
