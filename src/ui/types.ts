@@ -141,7 +141,7 @@ export interface RaceInfo {
 
 /** one of the two players, for the page they meet on */
 export interface TwoSide {
-  car: CarId;
+  car: CarId; body?: string;
   /** false while the line to them is broken */ here: boolean;
   ready: boolean;
   /** seconds, in the race before */ time: number | null;
