@@ -21,7 +21,12 @@ export async function readBody(file: string) {
   }
   return body;
 }
-export const packed = (file: string) => brotliCompressSync(readFileSync(pathOf(file))).byteLength;
+export function packed(file: string) {
+  const source = readFileSync(pathOf(file), 'utf8');
+  // Charge each jet truck the whole engine, even when two share one drawing.
+  const engine = /from ['"]\.\.\/jet\.ts['"]/.test(source) ? brotliCompressSync(readFileSync(home + '../jet.ts')).byteLength : 0;
+  return brotliCompressSync(source).byteLength + engine;
+}
 // Curved wings, brush tufts and the turbine trade a tighter size limit for more triangles.
 const sculpture = new Map([['paws', 14000], ['numbernine', 20000], ['blower', 16000], ['matador', 16000]]);
 type Tri = [V, V, V];

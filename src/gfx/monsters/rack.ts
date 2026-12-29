@@ -10,6 +10,7 @@ import unhitched from './bodies/unhitched.ts';
 import graham from './bodies/graham.ts';
 import hometime from './bodies/hometime.ts';
 import nobumping from './bodies/nobumping.ts';
+import matador from './bodies/matador.ts';
 import overbite from './bodies/overbite.ts';
 import snooze from './bodies/snooze.ts';
 import lamb from './bodies/lamb.ts';
@@ -21,7 +22,7 @@ import ducks from './bodies/ducks.ts';
 
 export const bodies: readonly Body[] = [
   pickup,
-  triple, wobbly, fullfat, unhitched, graham, hometime, nobumping,
+  triple, wobbly, fullfat, unhitched, graham, hometime, nobumping, matador,
   overbite, snooze, lamb, paws,
   hedge, movinghouse, slipper, ducks,
 ];

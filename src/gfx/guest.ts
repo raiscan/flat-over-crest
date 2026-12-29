@@ -51,6 +51,6 @@ export class Guest {
   write(b: FrameBlock) {
     const m = this.car.model; if (!this.on || !m || this.car.faint) { b.set4('RivPos', 0, -1e4, 0, 0).set4('RivQuat', 0, 0, 0, 1).set4('RivSize', 0).set4('RivLamp', 0); return; }
     const { pos, quat } = this.car.where, g = this.car.glow, s = CAR_SPEC[m.id].size, power = g[0] > 0 ? this.r.air.lampPower ?? 14 : 0;
-    b.set4('RivPos', pos[0], pos[1], pos[2], 1 + power).set('RivQuat', quat).set4('RivSize', s[0] / 2, s[2] / 2, 0.2, s[1] * 0.85).set4('RivLamp', (g[2] * 0.35 + g[3] * 0.5) * 0.056, g[4] * 0.28, s[2] / 2, s[0] * 0.36);
+    b.set4('RivPos', pos[0], pos[1], pos[2], 1 + power).set('RivQuat', quat).set4('RivSize', s[0] / 2, s[2] / 2, 0.2, s[1] * 0.85).set4('RivLamp', this.car.tailGlow, this.car.backGlow, s[2] / 2, s[0] * 0.36);
   }
 }

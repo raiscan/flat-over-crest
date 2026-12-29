@@ -547,6 +547,15 @@ export class Car implements Drawable {
   /** pose for everything that asks where the car is: ray tracing, shade under the car, lamps */
   get glow(): ArrayLike<number> { return this.lampGlow; }
   get soilColor(): V { return this.dirtColor; }
+  turbine(ghost = false) {
+    if (!(ghost ? this.ghostOn : this.model)?.shell?.jet) return;
+    const rig = ghost ? this.ghostRig : this.rig;
+    return (ghost ? this.ghostAct : this.act)?.pose('spring_turbine', rig.quat, rig.pos);
+  }
+  /** Spill orange light on the ground behind the exhaust through the two existing tail lights. */
+  private get burn() { return this.shown && this.model?.shell?.jet ? this.moment.car.shed?.[2] ?? 0 : 0; }
+  get tailGlow() { return (this.glow[2] * .35 + this.glow[3] * .5) * .056 + 1.65 * this.burn; }
+  get backGlow() { return this.glow[4] * .28 + .32 * this.burn; }
   get headlamp() { return this.act?.headlamp; }
   get where(): { pos: V; quat: Quat; on: boolean } { return { pos: this.rig.pos, quat: this.rig.quat, on: this.shown }; }
 }
