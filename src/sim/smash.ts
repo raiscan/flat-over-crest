@@ -1,0 +1,126 @@
+/** One visit to the ring. All the times here run with the wheels, including when a row is out of sight.
+ * A struck domino schedules two waves. A truck overtaking one can bring those times forward, never backwards. */
+import { CAR_SPEC, type CarId, type SceneFrame, type SimEvent, type VehicleState } from '../contracts';
+import { HIGH } from '../shared/arena-set';
+import { clamp, saturate } from '../shared/mathx';
+import type { ArenaGround, Line, Tile } from '../stage/arena-ground';
+import { datan2, dcos, dsin } from '../stage/dmath';
+
+const FALL = .52;
+const duration = (t: Tile) => t.direct ? clamp(2.2 / (t.speed + 1), .083, .29) : FALL;
+type View = SceneFrame['camera'];
+export class Smash {
+  falling = false;
+  time = 0;
+  private sin = 0; private cos = 1;
+  private readonly width: number; private readonly length: number;
+  constructor(readonly floor: ArenaGround, id: CarId) {
+    const s = CAR_SPEC[id].size;
+    this.width = s[0] / 2; this.length = s[2] / 2;
+    floor.reset();
+  }
+
+  private hit(events: SimEvent[], target: number, speed: number, direct = true) {
+    const { kind, pos, nth } = this.floor.targets[target];
+    events.push({ type: 'smash', kind, pos, target, nth, speed, direct });
+  }
+
+  /** Touching the rectangle on the floor, rather than a circle round the whole machine. */
+  private near(c: VehicleState, x: number, z: number, r: number) {
+    const dx = x - c.pos[0], dz = z - c.pos[2];
+    return Math.abs(dx) < 7 && Math.abs(dz) < 7 && Math.abs(dx * this.cos - dz * this.sin) < this.width + r && Math.abs(dx * this.sin + dz * this.cos) < this.length + r;
+  }
+
+  private away(c: VehicleState, view: View | undefined, x: number, z: number, reach: number) {
+    if ((x - c.pos[0]) ** 2 + (z - c.pos[2]) ** 2 < (14 + reach) ** 2) return false;
+    // Wait until the whole thing is behind the eye. Looking back, and the other way round the truck in a photograph, both count.
+    return view ? (x - view.pos[0]) * view.back[0] + (z - view.pos[2]) * view.back[2] > reach + 2
+      : (x - c.pos[0]) * this.sin + (z - c.pos[2]) * this.cos > reach + 8;
+  }
+
+  strike(row: Line, i: number, speed: number, forwards: boolean) {
+    const tiles = row.tiles, tile = tiles[i], time = this.time;
+    if (tile.direct) return;
+    tile.direct = true;
+    // The bumper can catch something already on its way down. Finish the fall under the wheel.
+    if (tile.start <= time) return;
+    tile.start = time; tile.direction = forwards ? 1 : -1; tile.speed = speed;
+    for (let way = -1; way <= 1; way += 2) {
+      for (let j = i + way; j >= 0 && j < tiles.length; j += way) {
+        const t = tiles[j], when = time + Math.abs(j - i) * (row.loo ? .225 : .168);
+        if (t.start <= when) break;
+        t.start = when; t.direction = way; t.speed = 3.6;
+      }
+    }
+    row.last = Math.max(0, row.last);
+  }
+
+  private tip(t: Tile, last: boolean, loo: boolean) {
+    const p = saturate((this.time - t.start) / duration(t));
+    const rest = last ? Math.PI * .5 : loo ? .991 : 1.336;
+    t.tilt = t.direction * (rest * Math.min(1, p * (.68 + p * 1.24)) - .034 * Math.max(0, 1 - Math.abs(p - .78) * 5));
+  }
+
+  private row(row: Line, c: VehicleState, speed: number, events: SimEvent[], view?: View) {
+    const tiles = row.tiles, n = tiles.length;
+    if (row.last > 0 && this.time > row.till + .05) {
+      if (this.time < row.till + 7) return;
+      let unseen = true;
+      for (let i = 0; i < n && unseen; i++) unseen = this.away(c, view, tiles[i].x, tiles[i].z, 3);
+      if (!unseen) return;
+      this.floor.stand(row);
+    }
+    // All direct contacts first. The result is the same whichever end of the row has number zero.
+    if (speed > .45) for (let i = 0; i < n; i++) {
+      const t = tiles[i];
+      if (t.direct || this.time - t.start > FALL || !this.near(c, t.x, t.z, row.loo ? .64 : .49)) continue;
+      if (c.pos[1] > this.floor.targets[t.hit].pos[1] + (row.loo ? 2.4 : 2.5)) continue;
+      this.strike(row, i, speed, -(c.vel[0] * t.sin + c.vel[2] * t.cos) >= 0);
+    }
+    if (row.last < 0) return;
+    row.till = 0;
+    for (let i = 0; i < n; i++) {
+      const t = tiles[i]; row.till = Math.max(row.till, t.start + duration(t));
+      if (t.start > this.time) continue;
+      if (!t.tipped) { t.tipped = true; this.hit(events, t.hit, t.speed, t.direct); row.last = this.time; }
+      if (this.time - t.start < FALL + .05) this.tip(t, i + t.direction < 0 || i + t.direction === n, row.loo);
+    }
+    this.falling ||= this.time < row.till;
+  }
+
+  step(c: VehicleState, dt: number, events: SimEvent[], view?: View) {
+    this.time += dt; this.falling = false;
+    const q = c.quat, a = datan2(2 * (q[0] * q[2] + q[1] * q[3]), 1 - 2 * (q[0] * q[0] + q[1] * q[1]));
+    this.sin = dsin(a); this.cos = dcos(a);
+    const speed = Math.sqrt(c.vel[0] * c.vel[0] + c.vel[2] * c.vel[2] + c.vel[1] * c.vel[1]);
+    for (const row of this.floor.rows) this.row(row, c, speed, events, view);
+    for (const p of this.floor.stock) {
+      if (p.broken < 0) {
+        if (speed > .55 && c.pos[1] < HIGH + p.high && this.near(c, p.x, p.z, p.r)) {
+          p.broken = this.time; this.hit(events, p.hit, speed);
+        }
+      } else if (this.time - p.broken > 11 && this.away(c, view, p.x, p.z, p.r + 1)) p.broken = -1;
+    }
+    for (const p of this.floor.cars) {
+      if (p.touched > 0 && this.time - p.touched > 13 && this.away(c, view, p.x, p.z, p.length)) {
+        p.flat = p.pressure = 0; p.touched = -1;
+      }
+      if (p.flat >= 1) continue;
+      let load = 0;
+      if (Math.abs(c.pos[0] - p.x) < 8 && Math.abs(c.pos[2] - p.z) < 8) for (let i = 0; i < 4; i++) {
+        const w = c.wheels[i], x = w.px - p.x, z = w.pz - p.z;
+        if (!w.contact || Math.abs(x * p.sin + z * p.cos) > p.length + .35) continue;
+        const overlap = saturate((p.half + .73 - Math.abs(x * p.cos - z * p.sin)) * 1.5);
+        load += overlap * w.load;
+      }
+      if (load > 900) {
+        if (p.touched < 0) this.hit(events, p.hit, speed);
+        p.touched = this.time;
+        p.pressure = Math.min(1, p.pressure + dt * clamp(load / 3700, 1.6, 13));
+      }
+      // Once the pillars have buckled, the top folds down a little further under its own weight.
+      if (p.pressure > .36) p.pressure = Math.min(1, p.pressure + 1.25 * dt);
+      p.flat = Math.min(p.pressure, p.flat + dt * (3.3 + 3 * saturate(load / 32000)));
+    }
+  }
+}

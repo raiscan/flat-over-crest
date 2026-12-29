@@ -39,12 +39,12 @@ test('the short gears stay here', () => {
 });
 
 test('the horn and the rear axle work before and after putting the truck back on its wheels', () => {
-  const v = createVehicle(stage, ground, 'pogo'), c = v.state, run = new ArenaRun(), log: SimEvent[] = [];
+  const v = createVehicle(stage, ground, 'pogo'), c = v.state, run = new ArenaRun(ground, 'pogo'), log: SimEvent[] = [];
   v.setHeld(false); v.setAids(LEVELS.medium); v.place(28, 14);
   const x = c.pos[0], z = c.pos[2]; c.quat[0] = 1; c.quat[1] = c.quat[2] = c.quat[3] = 0;
-  for (let i = 0; i < 95; i++) run.step(v, STEP);
+  for (let i = 0; i < 95; i++) run.step(v, STEP, neutral, log);
   expect(c.vel[1]).toBe(0);
-  for (let i = 0; i < 8; i++) run.step(v, STEP);
+  for (let i = 0; i < 8; i++) run.step(v, STEP, neutral, log);
   expect(c.vel[1]).toBeGreaterThan(1); expect(c.quat[0]).toBeCloseTo(0); expect(c.pos[0]).toBeCloseTo(x, 3); expect(c.pos[2]).toBeCloseTo(z, 3);
   expect(c.wheels[2].steer).toBe(0);
   v.step(STEP, { ...neutral, aero: true, rear: 1 }, log);
@@ -53,13 +53,13 @@ test('the horn and the rear axle work before and after putting the truck back on
 
 test('just the throttle takes every frame over the jump, back off the bank and away', () => {
   for (const id of MONSTERS) {
-    const v = createVehicle(stage, ground, id), c = v.state, run = new ArenaRun(), log: SimEvent[] = [];
+    const v = createVehicle(stage, ground, id), c = v.state, run = new ArenaRun(ground, id), log: SimEvent[] = [];
     const view = newCamera(), camera = new CameraRig(stage, ground, view);
     camera.setCar(id); v.setAids(LEVELS.medium); v.setHeld(false);
     const gas = { ...neutral, throttle: 1 };
     let height = 0, air = 0, edge = -100, clear = 100, roll = 0, stuck = 0, still = 0, crossed = false, back = false;
     for (let i = 0; i < 120 * 45; i++) {
-      log.length = 0; v.step(STEP, gas, log); run.step(v, STEP, gas);
+      log.length = 0; v.step(STEP, gas, log); run.step(v, STEP, gas, log, view);
       const [x, y, z] = c.pos;
       edge = Math.max(edge, outside(x, z)); height = Math.max(height, y); air = Math.max(air, c.airTime);
       crossed ||= x > START; back ||= crossed && x < START - 5;

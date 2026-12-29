@@ -13,7 +13,7 @@ import { createGround } from '../src/stage/ground.ts';
 
 const stage = bullring(), ground = createGround(stage);
 for (const id of MONSTERS) {
-  const v = createVehicle(stage, ground, id), c = v.state, run = new ArenaRun(), events: SimEvent[] = [], pedal = { ...neutral };
+  const v = createVehicle(stage, ground, id), c = v.state, run = new ArenaRun(ground, id), events: SimEvent[] = [], pedal = { ...neutral };
   const rx = 56, rz = 40;
   v.setAids(LEVELS.medium); v.setHeld(false); v.place(START, -rz);
   let before = -Math.PI / 2, angle = 0, metres = 0, speed = 0, t = 0;
@@ -26,7 +26,7 @@ for (const id of MONSTERS) {
     const look = phi + .27, goal = Math.atan2(x - rx * Math.cos(look), z - rz * Math.sin(look)), best = 12.5 + Math.abs(Math.sin(look)) * 4.6;
     pedal.steer = clamp((wrapPi(yaw - goal) * .73 + wrapPi(travel - goal) * .27) * 1.64, -1, 1);
     pedal.throttle = saturate((best - c.speed) * .57 + .11); pedal.brake = saturate((c.speed - best - 1.5) * .34);
-    events.length = 0; v.step(STEP, pedal, events); run.step(v, STEP, pedal);
+    events.length = 0; v.step(STEP, pedal, events); run.step(v, STEP, pedal, events);
     metres += pace * STEP; speed = Math.max(speed, pace);
   }
   if (t >= 60) throw new Error(id + ' did not get round');

@@ -1,17 +1,25 @@
-import type { Controls, Vehicle } from '../contracts.ts';
+import type { CarId, Controls, Ground, SceneFrame, SimEvent, Vehicle } from '../contracts.ts';
 import { START } from '../shared/bullring.ts';
+import { Smash } from '../sim/smash.ts';
+import { ArenaGround } from '../stage/arena-ground.ts';
 import { datan2 } from '../stage/dmath.ts';
 
 export class ArenaRun {
+  readonly smash: Smash;
+  constructor(ground: Ground, id: CarId) {
+    if (!(ground instanceof ArenaGround)) throw new Error('The ring needs its floor');
+    this.smash = new Smash(ground, id);
+  }
   private down = 0;
   private stalled = 0;
-  step(vehicle: Vehicle, dt: number, hands?: Controls) {
+  step(vehicle: Vehicle, dt: number, hands: Controls, events: SimEvent[], view?: SceneFrame['camera']) {
+    this.smash.step(vehicle.state, dt, events, view);
     const { quat: q, vel } = vehicle.state;
     const tilt = q[0] * q[0] + q[2] * q[2], stuck = vel[0] * vel[0] + vel[2] * vel[2] < 9;
     // Two wheels count as a trick. Lying on a door when the wheels don't pull any more doesn't.
     this.down = tilt > (stuck ? .31 : .46) && Math.abs(vel[1]) < 3 ? this.down + dt : Math.max(0, this.down - 2 * dt);
     // A short car can come to rest with the crest between its wheels. Help when it asks to drive on.
-    const pushing = hands && hands.throttle > .55 && !hands.brake && !hands.handbrake;
+    const pushing = hands.throttle > .55 && !hands.brake && !hands.handbrake;
     this.stalled = pushing && vel[0] * vel[0] + vel[2] * vel[2] < 1 && Math.abs(vel[1]) < 2 ? this.stalled + dt : 0;
     if (this.down > .83 || this.stalled > 1.45) this.right(vehicle, this.stalled > 1.45);
   }

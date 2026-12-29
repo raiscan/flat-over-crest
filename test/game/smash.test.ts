@@ -1,0 +1,85 @@
+import { expect, test } from 'bun:test';
+import { Hit, type CarId, type SimEvent } from '../../src/contracts.ts';
+import { ArenaRun } from '../../src/game/arena.ts';
+import { newCamera } from '../../src/game/camera.ts';
+import { neutral } from '../../src/game/input.ts';
+import { STEP } from '../../src/game/rules.ts';
+import { fromEdge, HIGH, POINTS, SETS } from '../../src/shared/arena-set.ts';
+import { START } from '../../src/shared/bullring.ts';
+import { LEVELS } from '../../src/shared/help.ts';
+import { MONSTERS } from '../../src/shared/monsters.ts';
+import { createVehicle } from '../../src/sim/vehicle.ts';
+import { ArenaGround } from '../../src/stage/arena-ground.ts';
+import { bullring } from '../../src/stage/bullring.ts';
+import { createGround } from '../../src/stage/ground.ts';
+
+const ring = bullring(POINTS), floor = createGround(ring) as ArenaGround;
+const pedal = { ...neutral, throttle: 1 };
+function start(x: number, z: number, heading = 0, id: CarId = 'pogo') {
+  const v = createVehicle(ring, floor, id), c = v.state, run = new ArenaRun(floor, id), log: SimEvent[] = [];
+  v.setHeld(false); v.setAids(LEVELS.medium); v.place(x + START, z, true, 0, heading);
+  const tick = () => { v.step(STEP, pedal, log); run.step(v, STEP, pedal, log); };
+  return { c, tick, log, smash: run.smash };
+}
+test('the set is a list. Just drive has no row or shop and a different game can bring its own row', () => {
+  const drive = createGround(bullring()) as ArenaGround;
+  expect(drive.islands.length + drive.rows.length).toBe(0); expect(drive.cars.length).toBeGreaterThan(0);
+  expect(drive.height(-40, -13)).toBeCloseTo(0); expect(floor.height(-40, -13)).toBeCloseTo(HIGH);
+  const small = new ArenaGround(drive, [{ kind: 'row', count: 5, path: t => [-22, 12 + 6 * t] }]);
+  expect(small.targets.map(s => s.pos[2])).toEqual([12, 13.5, 15, 16.5, 18]);
+  expect(small.cars.length + small.islands.length).toBe(0);
+  expect(SETS.points.filter(p => p.kind === 'car').length).toBe(floor.cars.length);
+});
+
+test('a tap in the middle sends a row both ways, to the last tile. None stands up while it can be seen', () => {
+  const { smash, log, c } = start(0, 10), row = floor.rows[1], mid = row.tiles.length >> 1;
+  const events = () => log.filter(e => e.type === 'smash' && e.kind === Hit.Domino);
+  const eye = newCamera(); eye.pos = [0, 4, 15]; eye.back = [0, 0, 1];
+  const wait = (ticks: number) => { for (let j = 0; j < ticks; j++) smash.step(c, STEP, log, eye); };
+  smash.strike(row, mid, 5, true); wait(28);
+  expect(events().map(e => e.type === 'smash' && e.nth)).toEqual([mid, mid - 1, mid + 1]);
+  expect(row.tiles[mid - 1].tilt).toBeLessThan(0); expect(row.tiles[mid + 1].tilt).toBeGreaterThan(0);
+  expect(smash.falling).toBeTrue(); wait(351); expect(smash.falling).toBeTrue();
+  wait(20); expect(smash.falling).toBeFalse(); expect(events().length).toBe(row.tiles.length);
+  wait(8 * 120); expect(row.tiles.every(t => t.tipped)).toBeTrue();
+  eye.back[2] = -1; wait(1); expect(row.tiles.every(t => !t.tipped && !t.tilt)).toBeTrue();
+});
+
+test('a fast drive up the row can overtake the wave without scoring twice, even with a wave coming the other way', () => {
+  const { smash, log, tick } = start(-23.65, 16.22, -2.34), row = floor.rows[0];
+  for (let i = 0; i < 333; i++) tick();
+  expect(row.tiles.filter(t => t.direct).length).toBeGreaterThanOrEqual(9);
+  const struck = row.tiles.filter(t => t.tipped);
+  expect(struck.at(-1)!.start - struck[0].start).toBeLessThan(.16 * (struck.length - 1));
+  smash.strike(row, row.tiles.length - 1, 10, false);
+  for (let i = 0; i < 120 * 3; i++) tick();
+  const hits = log.filter(e => e.type === 'smash' && e.kind === Hit.Domino);
+  expect(hits.length).toBe(row.tiles.length); expect(new Set(hits.map(e => e.type === 'smash' && e.nth)).size).toBe(row.tiles.length);
+  expect(row.tiles.at(-2)?.direction).toBe(-1);
+});
+
+test('only a loaded tyre can start a roof folding, and the truck actually heaves on the row', () => {
+  for (const id of MONSTERS) {
+    const { c, tick, log } = start(-13, 0, -Math.PI / 2, id), p = floor.cars[0], height = () => floor.height(p.x, p.z);
+    let bump = 0, sink = 0, old = height();
+    expect(old).toBeCloseTo(p.high);
+    for (let i = 0; i < 540; i++) {
+      tick(); const h = height(); bump = Math.max(bump, c.pos[1]); sink = Math.max(sink, old - h); old = h;
+    }
+    expect(sink).toBeLessThan(.12); expect(height()).toBeCloseTo(p.fold);
+    expect(bump).toBeGreaterThan(1.15); expect(bump).toBeLessThan(4); expect(c.pos[0]).toBeGreaterThan(-5);
+    expect(log.filter(e => e.type === 'smash' && e.kind === Hit.Tin).length).toBeGreaterThanOrEqual(3);
+    floor.reset(); expect(height()).toBeCloseTo(p.high);
+  }
+});
+
+test('trucks get up the kerb on all sides, a rally car turns away', () => {
+  const shop = floor.islands[0];
+  for (const id of [...MONSTERS, 'vesper'] as const) for (const [x, z, yaw] of [[-55, -13, -Math.PI / 2], [-40, 3, 0], [-24, -13, Math.PI / 2], [-40, -29, Math.PI]]) {
+    const { c, tick, log } = start(x, z, yaw, id); let near = 100, air = 0;
+    for (let i = 0; i < 120 * 4; i++) { tick(); near = Math.min(near, fromEdge(shop, c.pos[0], c.pos[2])); air = Math.max(air, c.airTime); }
+    const got = log.filter(e => e.type === 'smash' && e.kind === Hit.China);
+    if (id === 'vesper') { expect(near).toBeGreaterThan(1); expect(got).toBeEmpty(); }
+    else { expect(near).toBeLessThan(-2); expect(air).toBeGreaterThan(.25); expect(got.length).toBeGreaterThanOrEqual(2); }
+  }
+});

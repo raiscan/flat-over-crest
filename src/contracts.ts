@@ -61,8 +61,8 @@ export interface StageSpec {
   difficulty: number;
   /** how high the biggest ramp is; 1.12 is the usual one */
   leap?: number;
-  /** Free of clocks, roads and medals. The place and look still say what the sand and sunlight are made of. */
-  arena?: 'drive';
+  /** No road, stages or medals. The place and look still say what the sand and sunlight are made of. */
+  arena?: 'drive' | 'points';
 }
 
 /** What a tyre (or a boot) is touching. */
@@ -186,8 +186,10 @@ export interface PropPlacement {
   seed?: number;
 }
 
-export const Hit = { Tree: 0, Rock: 1, Wall: 2, Barrier: 3, Post: 4, Bush: 5, Bale: 6, Building: 7, SnowBank: 8, /** one bay of a wooden fence */ Fence: 9, /** a snow pole */ Pole: 10, /** a light barrier of plastic, red or white: it gives way and takes some speed with it */ Block: 11 } as const;
-export type HitKind = (typeof Hit)[keyof typeof Hit];
+export const Hit = { Tree: 0, Rock: 1, Wall: 2, Barrier: 3, Post: 4, Bush: 5, Bale: 6, Building: 7, SnowBank: 8, /** one bay of a wooden fence */ Fence: 9, /** a snow pole */ Pole: 10, /** a light barrier of plastic, red or white: it gives way and takes some speed with it */ Block: 11,
+  /** Put out in the ring. A wheel can drive over the tin. */ Domino: 12, Loo: 13, China: 14, Tin: 15 } as const;
+export type RingHit = typeof Hit.Domino | typeof Hit.Loo | typeof Hit.China | typeof Hit.Tin;
+export type HitKind = Exclude<(typeof Hit)[keyof typeof Hit], RingHit>;
 
 /** Things the car can touch. People are never in here: they always get out of the way. */
 export interface ColliderData {
@@ -359,6 +361,7 @@ export const TRICKS = ['fire', 'bounce', 'tip', 'right', 'fall', 'mount', 'mop',
 export type Trick = (typeof TRICKS)[number];
 export type SimEvent =
   | { type: 'impact'; kind: HitKind | -1; speed: number; pos: Vec3; normal: Vec3; /** it was another car: which of them, as in `meet` */ car?: number }
+  | { type: 'smash'; kind: RingHit; target: number; nth: number; speed: number; direct: boolean; pos: Vec3 }
   | { type: 'land'; speed: number }
   | { type: 'splash'; size: number; pos: Vec3 }
   | { type: 'shift'; from: number; to: number }

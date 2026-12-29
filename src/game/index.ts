@@ -111,7 +111,7 @@ interface GameTest {
   drive(controls: Controls | 'bot' | null): void;
   /** `rival`: the first letters of somebody to race against (src/shared/foes.ts) */
   start(stageId: string, rival?: string, /** on a circuit: the heat, not the final */ heat?: boolean): Promise<void>;
-  teleport(s: number): void;
+  teleport(s: number, d?: number, yaw?: number): void;
   skipCountdown(): void;
   finish(): void;
   /** the run just driven, as a film */
@@ -395,7 +395,7 @@ class Rally {
           ?? (rally.requested?.spec.id === id ? rally.requested.spec : randomStage(id));
         const foe = rival && FOES.find(f => f.name.startsWith(rival)); return rally.start(spec, foe ? { ghost: false, against: foe.name } : heat ? { ghost: false, cross: { heat, grid: 5 } } : { ghost: true });
       },
-      teleport(s) { if (rally.vehicle) rally.place(s, true); },
+      teleport(s, d, yaw) { if (rally.vehicle) rally.place(s, true, 0, d, yaw); },
       skipCountdown() { if (rally.phase === 'intro' || rally.phase === 'countdown') rally.go(); },
       finish() { if (rally.phase === 'running') rally.finish(Math.max(STEP, rally.clock)); },
       replay() { if (rally.phase === 'finished') rally.watchReplay(); },
@@ -814,7 +814,7 @@ class Rally {
     this.replayCut = false;
     this.tape.prepare(Math.min(stage.medals.bronze + 30, 720));
     // In a race of two even an ordinary car can get a shove from a tank.
-    this.arena = stage.spec.arena ? new ArenaRun() : null;
+    this.arena = stage.spec.arena ? new ArenaRun(loaded.ground, this.activeCar) : null;
     const fun = this.justForFun = !!this.arena || forFun(this.activeCar) || !!this.duel?.racing && forFun(this.duel.theirCar);
     const { rwc, rxwc, dust } = this.requested!.options;
     this.deeds = !this.arena && !this.records.trying /* a gift that is gone tomorrow is none */ && !this.job && !this.hired && !this.duel?.racing && rwc === undefined && rxwc === undefined && dust === undefined;
@@ -917,13 +917,14 @@ class Rally {
     return v;
   }
 
-  private place(s: number, teleport = false, fast = 0): void {
+  private place(s: number, teleport = false, fast = 0, d?: number, yaw?: number): void {
     const car = this.vehicle;
     if (!car || !this.current || !Number.isFinite(s)) return;
     const road = this.current.stage.road;
     const at = clamp(s, road.s0 + 1, road.s0 + road.count - 2);
     const again = this.phase !== 'running'; // what was knocked down in this run stays down
-    car.place(at, this.lane(at), again, fast);
+    if (this.arena && d !== undefined) car.place(at, d, again, fast, yaw);
+    else car.place(at, this.lane(at), again, fast);
     this.duel?.jump();
     this.dazed = this.timeWrong = this.timeOff = this.airDistance = 0; this.shed.moved();
     this.rescue.clear();
@@ -1021,7 +1022,7 @@ class Rally {
       this.trip = this.owned ? this.owned.strain.metres : this.trip + Math.abs(car.speed) * STEP;
       const time = this.clock;
       this.clock = this.ticks * STEP;
-      if (this.arena) { this.arena.step(vehicle, STEP, controls); return; }
+      if (this.arena) { this.arena.step(vehicle, STEP, controls, this.events, this.scene.camera); return; }
       if (this.verge && this.activeCar === 'runnerbean') this.verge.step(car, this.clock, this.events);
       const speed = Math.hypot(car.vel[0], car.vel[2]);
       this.topSpeed = Math.max(speed, this.topSpeed);

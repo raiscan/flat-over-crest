@@ -22,7 +22,7 @@ const wheel = (): WheelState => ({
 
 export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'vesper', fit?: Fit | Tuning, jet = false): Vehicle {
   const arena = stage.spec.arena, tuning = arena ? arenaTuning(id,tuningOf(id,fit)) : tuningOf(id,fit);
-  const bank = arena ? new Bank(Math.min(3.65, tuning.crash.radius + tuning.crash.end + .2)) : null;
+  const bank = arena ? new Bank(Math.min(3.65, tuning.crash.radius + tuning.crash.end + .2), ground, id) : null;
   const { chassis: b, drive, steering, tyres, surfaces } = tuning;
   const dt = 1/b.hz, half = b.wheelbase/2, track = b.track/2, weight = b.gravity*b.mass/4, high = b.cg+b.lift;
   const inLine = b.feet?.every(x => x === 0);

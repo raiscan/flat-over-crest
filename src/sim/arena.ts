@@ -1,4 +1,6 @@
-import type { CarId, Vec3 } from '../contracts';
+import type { CarId, Ground, Vec3 } from '../contracts';
+import { fromEdge, type Island } from '../shared/arena-set';
+import { ArenaGround } from '../stage/arena-ground';
 import { BANK, EAST, outside, SOUTH } from '../shared/bullring';
 import { clamp, saturate } from '../shared/mathx';
 import { monster, type Monster } from '../shared/monsters';
@@ -16,11 +18,20 @@ export function arenaTuning(id: CarId, t: Tuning): Tuning {
  * Going straight at them we have to pick a side, and keep it until the nose is round. */
 export class Bank {
   private side = 0;
-  constructor(private radius: number) {}
+  private kerbs: Island[] | undefined;
+  constructor(private radius: number, ground: Ground, id: CarId) {
+    if (!monster(id) && ground instanceof ArenaGround && ground.islands.length) this.kerbs = ground.islands;
+  }
   turn(p: Vec3, v: Vec3, sy: number, cy: number, yawRate: number, reversing: boolean, dt: number) {
-    const edge = outside(p[0], p[2]), room = BANK - this.radius - edge;
+    let room = BANK - this.radius - outside(p[0], p[2]), x = p[0] / (EAST * EAST), z = p[2] / (SOUTH * SOUTH);
+    // Short wheels meet the buried tyres as a wall. Turn back off them in the same way as off the boards.
+    if (this.kerbs) for (const hill of this.kerbs) {
+      const u = p[0], v = p[2], gap = fromEdge(hill, u, v) - this.radius - .44;
+      if (gap >= room || gap > 3) continue;
+      room = gap; x = fromEdge(hill, u - .05, v) - fromEdge(hill, u + .05, v); z = fromEdge(hill, u, v - .05) - fromEdge(hill, u, v + .05);
+    }
     if (room > 3) { this.side = 0; return yawRate; }
-    const x = p[0] / (EAST * EAST), z = p[2] / (SOUTH * SOUTH), k = 1 / Math.sqrt(x * x + z * z), nx = x * k, nz = z * k;
+    const k = 1 / (Math.sqrt(x * x + z * z) || 1), nx = x * k, nz = z * k;
     const dir = reversing ? -1 : 1, face = -dir * (sy * nx + cy * nz), towards = v[0] * nx + v[2] * nz;
     if (room < 0) {
       p[0] += nx * room; p[2] += nz * room;
