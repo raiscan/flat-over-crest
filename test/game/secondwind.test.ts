@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { Surface, type SimEvent } from '../../src/contracts';
+import { Surface, type Controls, type SimEvent } from '../../src/contracts';
 import { Rescue } from '../../src/game/rescue';
 import { LEVELS } from '../../src/shared/help';
 import { fixture, gas } from '../sim/fixture';
@@ -31,6 +31,22 @@ test('a boot cannot hold on steep ice and cannot take the place of the brake or 
   for (const [surface, input] of [[Surface.Ice, wait], [Surface.Tarmac, { ...wait, aero: true }], [Surface.Tarmac, gas(0, 0, 0, .01)]] as const) {
     const bike = fixture(surface, s => s * .25).vehicle('secondwind');
     bike.step(1, input, []); expect(bike.state.s).toBeLessThan(-.3);
+  }
+});
+
+test('nobody is put back for standing on the brake, and the shoe catches the bike when the lever is let go', () => {
+  const both = gas(1, 0, 1), lever = gas(0, 0, 0, 1);
+  for (const [grade, stop] of [[0, both], [0, gas(1, 0, 0, 1)], [.31, lever], [.4, lever]] as const) {
+    const hill = fixture(Surface.Tarmac, s => s * grade), bike = hill.vehicle('secondwind'), c = bike.state, rescue = new Rescue();
+    let resets = 0;
+    const ride = (seconds: number, hands: Controls) => {
+      for (let i = 0; i < seconds / dt; i++) { bike.step(dt, hands, []); if (rescue.step(c, hands, hill.stage.road, hill.ground, dt, false, true) !== 'no') resets++; }
+    };
+    bike.setAids(LEVELS.full); ride(6, right);
+    const air = c.shed![0]; expect(air).toBeGreaterThan(.3);
+    ride(grade ? 2 : 12, stop); expect(c.speed).toBeLessThan(.35); expect(c.shed![0]).toBe(air);
+    const low = c.s; ride(4, right);
+    expect(resets).toBe(0); expect(c.s).toBeGreaterThan(low + (grade > .35 ? .5 : 1.5));
   }
 });
 

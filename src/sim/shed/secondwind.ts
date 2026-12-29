@@ -87,8 +87,9 @@ export function antics(tuning: Tuning): Antics {
     push(b, events) {
       rider.push!(b, events);
       const { car, dt, tuning: { chassis: c } } = b, state = car.shed!;
-      if (prop && !state[3] && Math.abs(b.ahead) < .18 && Math.abs(b.aside) < .18) {
+      if (prop && !state[3] && Math.abs(b.ahead) < .35 && Math.abs(b.aside) < .18) {
         // One shoe on the ground until the driven tyre takes the load. On ice even the boot slides.
+        // Tyres creep downhill under the brake: the shoe is quick enough for that when the lever is let go.
         const front = car.wheels[0], rear = car.wheels[2], rise = front.py - rear.py;
         if (front.contact && rear.contact && rise > 0 && rise < c.wheelbase * Math.min(.42, .6 * tuning.surfaces[rear.surface][0]))
           b.push = Math.max(b.push, -b.ahead * c.mass / dt);
