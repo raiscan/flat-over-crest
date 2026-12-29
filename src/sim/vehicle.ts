@@ -269,7 +269,8 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
       if (stage.spec.place === 'nose' && feel.lane === 1) {
         const psi = road.psi[along]!, across = vel[0]*dcos(psi) - vel[2]*dsin(psi);
         const soon = car.d + across*(spare < 1 ? 0.45 : .22);
-        room = saturate((2.35 - Math.max(Math.abs(car.d), Math.abs(soon)))*.75);
+        // A heavy bike can swing across the whole road before it rolls back. Give the rider the same allowance as on the way into a bend.
+        room = spare*saturate((2.35 - Math.max(Math.abs(car.d), Math.abs(soon)))*.75);
       }
       const bias = feel.lane*(1 - steering.easyOverride*Math.abs(stick)*room)*(1-free*saturate((most-speed)/8)); // out there it only takes the wheel of somebody who is about to leave
       stick = lerp(stick,guide.steer,bias);

@@ -112,7 +112,7 @@ test('a car stranded just below the ridge gets the same three seconds as one far
 });
 
 test('even a key held down all the way does not steer a beginner off the ridge', () => {
-  for (const id of ['vesper', 'lighthouse', 'daft'] as const) for (const steer of [-1, 1]) {
+  for (const id of ['vesper', 'lighthouse', 'longweekend', 'daft'] as const) for (const steer of [-1, 1]) {
     const v = createVehicle(stage, g, id, TEAM), c = v.state, dt = 1 / 120;
     v.setAids(LEVELS.full); v.place(4900);
     const held = { steer, throttle: 1, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false };
