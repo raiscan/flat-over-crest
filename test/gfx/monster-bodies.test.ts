@@ -146,10 +146,10 @@ test('a hinge follows a turned panel, and folded beams and curved pipes meet at 
   })).triangles).toBeGreaterThan(1000);
 });
 
-test('a level head, the car going by and a blind that slips one place on a hard landing, even on film', () => {
+test('pitch, passing cars, tricks and hard landings carry through to the replay', () => {
   const k = new BodyKit('sixpence', 0);
   let pitch = 0, pass = 0, landings = 0, toots = 0;
-  k.spring('blind', [0, 2, 0], { move(m) { ({ pitch, pass, landings, toots } = m); return 0; } }, () => {});
+  k.spring('motion', [0, 2, 0], { move(m) { ({ pitch, pass, landings, toots } = m); return 0; } }, () => {});
   const s = springs(k.hinges), car = vehicleState(), host = vehicleState();
   car.quat = [Math.sin(.3), 0, 0, Math.cos(.3)]; host.pos[0] = -3.1; host.vel[2] = -4;
   const m: Moment = { car, time: 0, dt: 1 / 60, events: [], push: [0, 0, 0], parked: false, inside: false, race: {} as Moment['race'], host };
@@ -241,4 +241,36 @@ test('a panel that drops only when the horn sounds must still miss the tyre', ()
   });
   expect(() => checkShell('pogo', 2, lift(.5))).not.toThrow();
   expect(() => checkShell('pogo', 2, lift(-.5))).toThrow('tyre');
+});
+
+test('a row of bottles lights up once on entry to a clean bend and remembers the speed', () => {
+  const k = new BodyKit('stilts', 0), car = vehicleState();
+  let age = 0, speed = 0;
+  k.spring('shine', [0, 3, 0], { move: m => { age = m.bend; speed = m.bendSpeed; return 0; } }, () => {});
+  const s = springs(k.hinges, 'stilts');
+  const tick = (time: number) => s.update({ car, time, events: [], dt: 1 / 60, inside: false, push: [0, 0, 0], parked: false });
+  car.speed = 10; tick(0);
+  car.angVel[1] = -.4; car.airTime = .12; tick(.02);
+  car.airTime = 0; car.wheels[2].slipLat = .46; tick(.04); expect(age).toBe(Infinity); expect(speed).toBe(0);
+  car.wheels[2].slipLat = .1; tick(.06); expect(age).toBe(0); expect(speed).toBe(10);
+  car.speed = 18; for (let i = 1; i <= 9; i++) tick(.06 + i / 10);
+  expect(age).toBeCloseTo(.9); expect(speed).toBe(10);
+  car.angVel[1] = 0; tick(.98); car.angVel[1] = -.3; tick(1);
+  expect(age).toBe(0); expect(speed).toBe(18);
+  tick(.16); expect(age).toBe(Infinity); expect(speed).toBe(0);
+});
+
+test('a bumper takes the hardest knock in a picture, including on a seek', () => {
+  const k = new BodyKit('pogo', 0), car = vehicleState();
+  let age = 0, speed = 0;
+  k.spring('ring', [0, 2, 0], { move: m => { age = m.knock; speed = m.knockSpeed; return 0; } }, () => {});
+  const s = springs(k.hinges);
+  const hit = (speed: number) => ({ type: 'impact' as const, speed, kind: -1 as const, pos: car.pos, normal: car.vel });
+  const m: Moment = { car, time: 1, events: [hit(11), hit(0), hit(4)], dt: 1 / 60, inside: false, push: [0, 0, 0], parked: false };
+  s.update(m); expect(age).toBe(0); expect(speed).toBe(11);
+  m.events = []; m.time = 1.3; s.update(m); expect(age).toBeCloseTo(.3);
+  m.reel = { time: 4.2, duration: 6, sample() {}, events: [{ time: 2, event: hit(14) }, { time: 4, event: hit(3) }] };
+  s.update(m); expect(age).toBeCloseTo(.2); expect(speed).toBe(3);
+  m.reel.time = 2.4; s.update(m); expect(age).toBeCloseTo(.4); expect(speed).toBe(14);
+  m.reel.time = 1; s.update(m); expect(age).toBe(Infinity); expect(speed).toBe(0);
 });

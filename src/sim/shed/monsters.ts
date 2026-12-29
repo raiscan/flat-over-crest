@@ -28,7 +28,7 @@ function antics(id: Monster, what: Trick): Antics {
       const w = car.wheels;
       if (stick === undefined) w[2].steer = w[3].steer = 0;
       else {
-        // A half-second turn at 90 km/h used to send Pogo round 46 degrees. Keep a fifth of its help there.
+        // A half-second turn at 90 km/h could send Pogo round 47 degrees. Keep a fifth of its help there.
         const ratio = TRAVEL[id].automatic * (id === 'pogo' ? clamp(1 - (Math.abs(car.speed) * 3.6 - 60) / 37.5, .2, 1) : 1);
         const ask = stick ? -clamp(stick, -1, 1) * rear : -w[0].steer * ratio;
         const diff = ask - w[2].steer, stroke = (stick ? 90 : 110) * Math.PI / 180 * dt;
@@ -56,7 +56,8 @@ function antics(id: Monster, what: Trick): Antics {
       }
       // Wind the wheels down towards the road in flight. Under power, steering down the hill can save a tip.
       if (!grounded) b.nose += c.pitchInertia * (1 - help) * (car.throttle - car.brake) * 3.2;
-      const catchIt = Math.max(help, saturate(-car.wheels[0].steer * roll * 5) * car.throttle);
+      // At positive roll the left wheel is low. Positive steer puts it back under the driver.
+      const catchIt = Math.max(help, grounded ? saturate(car.wheels[0].steer * roll * 13) * car.throttle : 0);
       b.lean -= c.rollInertia * catchIt * (clamp(roll, -.85, .85) * 13 + rollRate * 3);
     },
     after(b) {

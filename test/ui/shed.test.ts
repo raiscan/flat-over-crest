@@ -7,6 +7,7 @@ import { Purse } from '../../src/game/purse.ts';
 import { DEFAULTS, Records } from '../../src/game/records.ts';
 import { Shed } from '../../src/game/shed.ts';
 import { monster } from '../../src/shared/monsters.ts';
+import { rack } from '../../src/gfx/monsters/rack.ts';
 import { frameOf } from '../../src/shared/bikes.ts';
 import { STAGES, TRACKS } from '../../src/stage/index.ts';
 import { RearSign } from '../../src/ui/rear.ts';
@@ -208,4 +209,20 @@ test('the pickup comes first, the new body brings its colours and it leaves a ho
   press('down', 'right'); expect(row('Body').textContent).toContain('TRUCK & SON & SON');
   press('up', 'right'); expect(row('Body').textContent).toContain('TWICE A DAY'); expect(settings().cars.stilts.body).toBe('triple');
   ui.dispose();
+});
+
+test('all the coats on a rack can be tried on in turn and the pickup comes round again', () => {
+  for (const [id, extra] of [['stilts', 'triple'], ['pogo', 'lamb'], ['sixpence', 'ducks']] as const) {
+    const { root, ui, shed, settings, press } = game(undefined, id); shed.open('all'); ui.go('garage');
+    const list = rack(id);
+    expect(list.map(b => b.id)).toContain(extra);
+    press('down');
+    for (const body of [...list.slice(1), list[0]]) {
+      press('right');
+      expect(settings().cars[id].body).toBe(body.id);
+      expect(root.textContent).toContain(body.name);
+      expect(settings().cars[id].paint.primary).toBe(body.paint?.[0] ?? DEFAULTS.cars[id].paint.primary);
+    }
+    ui.dispose();
+  }
 });

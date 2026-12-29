@@ -1,5 +1,5 @@
-import { listen, type BodySound, type Steps } from '../shared/monster-sound.ts';
-import { bodyNoise } from './monster.ts';
+import { Bend, listen, type BodySound, type Steps } from '../shared/monster-sound.ts';
+import { bodyNoise, hornGain } from './monster.ts';
 import { knockSpeed } from '../shared/monster-impact.ts';
 import { monster } from '../shared/monsters.ts';
 import type { AudioFrame, CoDriverId, GarageBike, HornKind, ShedCar, SimEvent, Trick, Vec3, VehicleState } from '../contracts';
@@ -44,6 +44,7 @@ export class ShedSound {
   private readonly passenger?: Passenger;
   private readonly takes = new Map<Noise | 'call' | 'crowd', number>();
   private nextCall = 0;
+  private hornLevel?: number;
   private readonly live = new Set<AudioBufferSourceNode>();
   private frame?: AudioFrame;
   private last = -1;
@@ -51,7 +52,7 @@ export class ShedSound {
   private held = false;
   private toot = 0;
   private tapped = -1;
-  private bearing = 0; private turn = 0; private corner = 0;
+  private bearing = 0; private bend = new Bend();
   private machine?: VehicleState;
   private lifted = false;
   private vertical = 0;
@@ -144,13 +145,8 @@ export class ShedSound {
       const bearing = car.wheels[2].steer, slew = steady ? clamp(Math.abs(bearing - this.bearing) / (dt * 1.57)) : 0;
       this.roll(0, .83 + .52 * slew, .27 * slew, time); this.bearing = bearing;
       for (let note = listen(car); note; note = listen(car)) this.play(note, time, .82);
-      if (this.shell?.bend) {
-        const side = car.angVel[1] * speed, towards = Math.sign(side);
-        if (Math.abs(side) < 1.6) this.turn = 0;
-        if (steady && speed > 4 && !car.airTime && Math.abs(side) >= 3 && Math.abs(car.wheels[2].slipLat) < .36 && this.turn !== towards && time >= this.corner) {
-          this.turn = towards; this.corner = time + .6;
-          const sound = this.shell.bend(speed); if (sound) this.play(sound, time);
-        }
+      if (this.shell?.bend && this.bend.start(car, time, steady)) {
+        const sound = this.shell.bend(speed); if (sound) this.play(sound, time);
       }
     } else if (this.id === 'royal') this.roll(0, .72 + car.rpm / 6100, state?.[3] ? .035 : .087 + .06 * clamp(speed / 21), time);
     else if (this.beds.length) this.roll(0, speed / 13, .178 * clamp(speed / 4) * (1 - .38 * car.throttle), time);
@@ -226,6 +222,7 @@ export class ShedSound {
     const own = typeof name !== 'string', take = own ? 0 : this.takes.get(name) ?? 0;
     const buffer = own ? bodyNoise(ctx, name) : crowd ? this.library.get('crowd') : this.noise(name, take);
     if (!buffer) return;
+    if (own && name === this.shell?.horn) amount *= this.hornLevel ??= hornGain(buffer.getChannelData(0));
     if (!own) this.takes.set(name, (take + 1) % 4);
     const player = ctx.createBufferSource(), volume = ctx.createGain();
     player.buffer = buffer;
@@ -329,7 +326,7 @@ export class ShedSound {
 
   hush(time: number) {
     if (!this.frame) return;
-    this.frame = undefined; this.machine = undefined; this.last = -1; this.held = false; this.nextCall = this.turn = this.corner = 0;
+    this.frame = undefined; this.machine = undefined; this.last = -1; this.held = false; this.nextCall = 0; this.bend.reset();
     steer(this.out.gain, 0, time, .009);
     for (const player of this.live) player.stop(time + .048);
     for (const spot of this.spots) steer(spot.volume.gain, 0, time, .009);

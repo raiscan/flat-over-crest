@@ -162,6 +162,8 @@ k.reveal('lid', () => k.box('accent', [0, k.floor + .23, k.tail - .8], [.32, .16
 ```
 
 - `rear` pulls by this many radians with full left on the rear wheels, the opposite on full right. Positive Y rotation turns the nose left. `horn` pulls by this many radians at the middle of the trick. `hop` moves the pin by [x,y,z] at the same instant. `delay` and `duration` override when the pull starts and how long it takes, in seconds. Default lengths are .61, 1.02 and 1.74 for Stilts, Pogo and Sixpence.
+- `m.knock` is seconds since the last impact and `Infinity` before the first. `m.knockSpeed` is the jolt that reached the body in m/s. A post that gives way passes on less of the blow than a wall. When several things hit at once the hardest one counts. Both values follow the replay, even on rewind.
+- `m.bend` is seconds since the last clean corner began, `Infinity` before the first or just after seeking on the film. `m.bendSpeed` is the speed at entry in m/s. The sound uses the same trigger.
 - `m.toots` counts the tricks that went off, starting at 1 during the first trick. For a sleeping gull give `{ sleep: true }` as the fourth argument to `gull`.
 - `motor` turns a pin continuously in radians per second, including in the garage. It adds to the angle after the stops, like `spin`. `m.side` is lateral velocity, positive to the right of the truck in m/s.
 - `frontHub: -1` rides up and down with the front left wheel. Use `1` for the right. Draw the pin and everything hanging from it at full bump. Set it on the outermost hinge only. The pin follows the travel of the hub. It does not steer or turn with the wheel.
@@ -181,6 +183,7 @@ k.reveal('lid', () => k.box('accent', [0, k.floor + .23, k.tail - .8], [.32, .16
 - `engine: 'hum'` substitutes a quiet motor and four batteries for the V8 and its pipes. Otherwise leave the field out.
 - `bend(speed)` and `landing(speed)` can pick a sound on a clean turn or a hard landing. Return a list of steps made in advance, or undefined. Speed is m/s along the road for a bend and down on to it for a landing. The picture can pass on four different sounds at once.
 - `horn`, `stop` and `off` take a list of steps. Each step is `[start, length, fromHz, toHz, amount, voice]`. Start and length are seconds, relative to the button or the knock. Start several at once for several pipes. Use 0 to 1 for amount, 12 to 9000 Hz, at most 48 steps in four seconds. Voices are `horn`, `sine`, `whine`, `noise`, `clack`, `ring` and `thump`. For a sound of your own see [the synthesiser](../src/audio/monster.ts). These two steps give a sleepy hoot with a rattle at the end.
+- If the horn gets loud, the game turns it down to match the trumpets on the pickup. It keeps the balance between the notes.
 
 ```ts
 horn: [[0, .47, 146, 102, .6, 'horn'], [.38, .14, 740, 165, .28, 'clack']],
