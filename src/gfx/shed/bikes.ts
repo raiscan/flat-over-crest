@@ -90,7 +90,7 @@ class Lunch {
       }
       if (order && age > .09) age = 0;
       if (order && this.age > .12) this.target(ground, order[0], order[2], order[1]);
-      else if (this.which < 0 && (state[2] || state[3]) || age < .24 && this.age > .8) this.target(ground, state[2], state[3]);
+      else if (!m.hill && (this.which < 0 && (state[2] || state[3]) || age < .24 && this.age > .8)) this.target(ground, state[2], state[3]);
     }
     if (this.which >= 0 && age < FLIGHT && (seek || age <= RELEASE || this.age <= RELEASE || this.age > age + .12)) {
       // The rack may have travelled two metres before the lid is open.

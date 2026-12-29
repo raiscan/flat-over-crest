@@ -1,6 +1,6 @@
 /** The tyres of a hill bike work along the slope. The wheelbase, not a metre of road in the middle of the hill, says how steep it is. */
 import { Surface, type Aids, type Controls, type Ground, type GroundHit, type SimEvent, type StageData, type Vehicle, type VehicleState } from '../contracts.ts';
-import type { Bike } from '../shared/bikes.ts';
+import { LID, type Bike } from '../shared/bikes.ts';
 import { hillById, room, rut, shelf, summit, type Hill } from '../shared/climb.ts';
 import { LEVELS } from '../shared/help.ts';
 import { clamp, lerp, saturate, smoothstep } from '../shared/mathx.ts';
@@ -136,6 +136,12 @@ export class HillBike implements Vehicle {
       events.push({ type: 'trick', what: 'fall', pos: [...car.pos], size: end === 'back' ? 1 : .6 });
       // The last three numbers travel on the tape. Time after the fall (negative for a win), then the fixed point the rider left.
       car.shed![2] = car.pos[0]; car.shed![3] = car.pos[2];
+      if (this.id === 'margherita') {
+        // The rider sits down just short of lunch. The event gives the film the same landing spot.
+        const z = car.pos[2] + 2.57, x = this.hill.hill === 'rock' ? shelf(-z) : car.pos[0] - .37;
+        car.shed![0] = 0;
+        events.push({ type: 'trick', what: 'pizza', pos: [x, this.ground.height(x, z) + .045, z], size: .65 });
+      }
       if (end === 'back') this.rise = 2.2;
       if (end === 'rock') {
         events.push({ type: 'land', speed: Math.max(2, car.speed * .54) });
@@ -253,6 +259,7 @@ export class HillBike implements Vehicle {
       this.lift *= 1 - 6 * dt; this.roll *= 1 - 5 * dt;
     }
     else {
+      if (this.id === 'margherita') car.shed![0] = Math.min(1, t / LID);
       car.shed![1] = t;
       this.roll = lerp(this.roll, 1.32 + .14 * dsin(t * 14) * (1 - smoothstep(1, 2, t)), dt * 5);
       // The bars dig in. Be at rest before the tape runs out or the wheels keep throwing dirt for ever.

@@ -120,3 +120,28 @@ test('the camera looks over the boulders to see the rider get up', async () => {
     expect(hit).toBe(false);
   }
 });
+
+test('the lunch on the back of the scooter comes out of the box and lands in the same place on film', () => {
+  const bike = new HillBike(stage, ground, 'margherita'), who = act(bike.id), events: SimEvent[] = [];
+  const m: Moment = { car: bike.state, ground, hill: hill.hill, dt, parked: false, inside: false, push: [0, 0, 0], events, time: 0 };
+  const dish = () => {
+    who.update(m);
+    const pie = who.pose('pizza0', [0, 0, 0, 1], [0, 0, 0]);
+    if (!pie) return null;
+    const v: Vec3 = [0, 0, 0]; offset(v, m.car.pos, m.car.quat, pie.at[0], pie.at[1], pie.at[2]);
+    return v;
+  };
+  bike.place(43, 0); const hands = gas(0);
+  for (let i = 0; i < 120 && !bike.end; i++) bike.step(dt, hands, events);
+  expect(bike.end).toBe('stuck'); expect(dish()).toBeNull();
+  const flight = events.find(e => e.type === 'trick' && e.what === 'pizza')!;
+  expect(flight).toBeDefined(); events.length = 0;
+  for (let i = 0; i < 14; i++) bike.step(dt, hands, events);
+  expect(dish()).not.toBeNull();
+  for (let i = 0; i < 150; i++) bike.step(dt, hands, events);
+  const down = dish()!;
+  expect(down[1]).toBeCloseTo(ground.height(down[0], down[2]) + .01);
+  expect(down[2]).toBeGreaterThan(m.car.shed![3] + 2);
+  m.reel = { time: 3, duration: 6, events: [{ time: 1, event: flight }], sample() {} };
+  expect(dish()).toEqual(down);
+});
