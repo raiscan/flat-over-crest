@@ -11,7 +11,8 @@ import { icon } from '../glyphs.ts';
 import type { NavInput } from '../types.ts';
 
 export type Tab = 'map' | 'dealer' | 'tuner' | 'cups' | 'desk' | 'paper' | 'garage' | 'setup' | 'calendar' | 'events' | 'bank' | 'line' | 'service' | 'over' | 'shelf';
-export interface Shell { ctx: Ctx; book: Privateer; /** another page, and the row somebody has come for */ go(tab: Tab, row?: string): void; /** the start line, for this */ line(kind: Kind, id: string): void; /** something has been bought, sold or mended: money and prompts again */ changed(): void; /** this car stands behind the page */ show(m: Motor | null): void; /** all of it from the beginning */ renew(): void }
+export const canPractise = (sh: Shell) => !!sh.practise && !!sh.book.motor && !sh.book.event && !sh.book.noPicture;
+export interface Shell { ctx: Ctx; practise?(test?: string): void; book: Privateer; /** another page, and the row somebody has come for */ go(tab: Tab, row?: string): void; /** the start line, for this */ line(kind: Kind, id: string): void; /** something has been bought, sold or mended: money and prompts again */ changed(): void; /** this car stands behind the page */ show(m: Motor | null): void; /** all of it from the beginning */ renew(): void }
 export interface Page {
   readonly el: HTMLElement; enter(row?: string): void; leave?(): void; /** the shoulders never come here: they belong to the headings */ nav(input: NavInput): boolean;
   /** made with `foot`; the way back from the list and the headings are added outside */ prompts(): PromptDef[];

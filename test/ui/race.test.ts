@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { close, open, type El } from './page.ts';
 import { DEFAULTS } from '../../src/game/records.ts';
 import { FOES } from '../../src/shared/foes.ts';
+import { SPARE_MILE } from '../../src/shared/privateer/track.ts';
 import { STAGES, otherWay } from '../../src/stage/stages.ts';
 import type { Ctx } from '../../src/ui/core.ts';
 import { LoadingScreen, ResultsScreen } from '../../src/ui/race.ts';
@@ -54,6 +55,12 @@ test('whoever is beaten makes way for the next one, and whoever was quicker is t
   page.show({ ...run, rival: { name: 'Dusty Road', won: true, by: 3 } }); expect(told(page)).toContain('You won the race!'); expect(told(page)).toContain('You beat Dusty Road!'); expect(page.says()[0]).toBe('You beat Dusty Road!'); expect(rivalry.who.name).toBe('Lotta Speed');
   page.show({ ...run, rival: { name: 'Dusty Road', won: true, by: 3 } }); expect(rivalry.who.name).toBe('Lotta Speed'); // beaten twice: the next one is still the next one
   page.show(run); expect(told(page)).toContain('Stage complete'); expect(told(page)).not.toContain('Road');
+});
+
+test('the test track has its own welcome and gives the normal loading page back afterwards', () => {
+  const load = new LoadingScreen(ctx);
+  load.begin(SPARE_MILE); expect(told(load)).toContain('The Spare Mile'); expect(told(load)).toContain('Nothing to pay.');
+  load.begin(STAGES[0]); expect(told(load)).not.toContain('The Spare Mile'); expect(told(load)).not.toContain('Free practice');
 });
 
 test('the heat calls itself qualifying over one lap, on the way in and on its page, and says what the place is good for', () => {

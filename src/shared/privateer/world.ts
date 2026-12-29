@@ -60,10 +60,10 @@ export interface Flag {
   roads: readonly StageSpec[];
 }
 export interface Spot {
-  id: string; kind: keyof typeof GREEN | 'dealer' | 'race' | 'region' | 'circuit'; land: Isle; at: Point; flag?: Flag;
+  id: string; kind: keyof typeof GREEN | 'track' | 'dealer' | 'race' | 'region' | 'circuit'; land: Isle; at: Point; flag?: Flag;
 }
 /** A race starts at its first road. Put the pins a little apart even when two clubs choose the same land. */
-export function sites(w: Weekend): Spot[] {
+export function sites(w: Weekend, practice = false): Spot[] {
   const spots: Spot[] = [], pins: Partial<Record<Isle, number>> = {};
   function meeting(id: string, flag: Flag) {
     const land = landOf(flag.roads[0]!.place), i = pins[land] ?? 0; pins[land] = i + 1;
@@ -83,6 +83,7 @@ export function sites(w: Weekend): Spot[] {
   const { road, cls, entry, prizes } = w.sprint;
   meeting('sprint', { kind: 'sprint', name: road.name + ' sprint', cls, roads: [road], entry, first: prizes[0]! });
   for (const id of Object.keys(GREEN) as (keyof typeof GREEN)[]) spots.push({ id, kind: id, land: 'village', at: GREEN[id] });
+  if (practice) spots.push({ id: 'track', kind: 'track', land: 'village', at: [-1.4, 1.52] });
   for (const land of CUPS.filter(region)) spots.push({ id: land, kind: 'region', land, at: clubAt(land) });
   for (const id of CIRCUITS) if (w.cross?.road.place !== id) {
     const land = landOf(id); spots.push({ id, kind: 'circuit', land, at: trackAt(land) });

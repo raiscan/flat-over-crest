@@ -5,6 +5,7 @@ import { ROCKER, TANDEM } from '../shared/quads';
 import { factsOf } from '../shared/places';
 import { dsin, dcos, datan, datan2, dexp } from '../stage/dmath';
 import { Aero } from './aero';
+import { FlickGauge } from './flick';
 import { Band } from './band';
 import { Contacts, type Moving } from './collisions';
 import { createBot, steerLock } from './driver';
@@ -46,7 +47,8 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   const lean = MACHINES[id as ShedCar]?.lean?.(tuning);
   const contacts = new Contacts(stage.colliders,tuning,factsOf(stage.spec.place)?.lap?.scrape);
   const motors = tuning.electric ? new Motors(tuning,tuning.electric) : null, engine = motors ?? (id === 'soletrader' ? new Feet(tuning) : new Powertrain(tuning));
-  const gauges = { kw: 0, abs: false, tc: false, stability: false };
+  const pencil = stage.spec.practice ? new FlickGauge(steering) : undefined;
+  const gauges = { ...(pencil && { flick: pencil }), kw: 0, abs: false, tc: false, stability: false };
   const aero = tuning.aero ? new Aero(tuning,tuning.aero) : null, lift = tuning.aero?.at ?? 0, swift = !!CAR_SPEC[id].fan;
   const coach = createBot(stage,steering.easySkill,id,tuning);
   /** the same helpers for the longer way of a circuit, and whether they mean to go there next */
@@ -108,6 +110,8 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   // it stands on it and has cut no more than a corner.
   function follow() {
     ground.sample(pos[0],pos[2],centre);
+    // In the pits any of the three circuits is ours to take. There is no prescribed route or shortcut.
+    if (stage.spec.practice) { car.s = centre.s; car.d = centre.d; along = clamp(Math.round(car.s-road.s0),0,road.count-1); return; }
     if (lap) centre.s += lap*Math.round((road.s0+along-centre.s)/lap); // the ground knows one lap, the car how many it has driven
     // Across the inside of a bend the road goes by faster than the car, but not any faster than this.
     reach = Math.min(8,reach+3*dt*Math.sqrt(vel[0]*vel[0]+vel[2]*vel[2]));
@@ -207,7 +211,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     aero?.settle();
     yawRate = pitchRate = rollRate = steer = accumulator = shift = splash = scrape = throttleCut = swung = loose = against = pulled = 0;
     vel.fill(0); slopeX.fill(0); slopeZ.fill(0);
-    engine.reset(); contacts.reset(again); gauges.kw = 0; gauges.abs = gauges.tc = gauges.stability = false;
+    pencil?.reset(); engine.reset(); contacts.reset(again); gauges.kw = 0; gauges.abs = gauges.tc = gauges.stability = false;
     car.gear = 1; car.rpm = drive.idle; car.shifting = car.limiter = false;
     car.throttle = car.brake = car.handbrake = car.airTime = car.boost = 0;
     if (tuning.electric) car.power = 0;
@@ -252,13 +256,15 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
 
   // Swing away from the bend, come off the power, throw the car into it: the tail comes round by itself. Whoever does that
   // means it, so the help keeps out of it for a moment. It is still there to catch the slide with the steering.
-  function flick(stick: number, pedal: number, slip: number, events: SimEvent[]) {
+  function flick(stick: number, pedal: number, slip: number, hand: number, events: SimEvent[]) {
     loose = Math.max(0,loose-dt); gone += dt;
-    if (loose && !shown && Math.abs(slip) > steering.flickAngle) { shown = true; events.push({type:'flick'}); }
+    pencil?.step(dt,stick,hand,slip,loose);
+    if (loose && !shown && Math.abs(slip) > steering.flickAngle) { shown = true; events.push({type:'flick'}); pencil?.counted(); }
     if (Math.abs(stick) < steering.flickStick) return;
     const to = Math.sign(stick);
     if (to !== swung) {
-      if (gone < steering.flickGap && jab < steering.flickSwing && pedal < steering.flickPedal && car.speed > steering.flickSpeed && !car.airTime) { loose = steering.flickTime; shown = false; }
+      if (gone < steering.flickGap && jab < steering.flickSwing && pedal < steering.flickPedal && car.speed > steering.flickSpeed && !car.airTime) { loose = steering.flickTime; shown = false; pencil?.swing(hand); }
+      else if (pencil && swung && (!loose || shown)) pencil.missed(car,jab,gone,pedal);
       swung = to; jab = 0;
     }
     jab += dt; gone = 0;
@@ -269,7 +275,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     let pedal = input.throttle, brake = input.brake, stick = input.steer;
     const speed = Math.abs(car.speed), side = vel[0]*dy-vel[2]*sy;
     const slip = datan2(side,Math.max(steering.helpSpeed,car.speed));
-    if (!held) flick(input.steer,input.throttle,slip,events);
+    if (!held) flick(input.steer,input.throttle,slip,input.handbrake,events);
     const help = car.speed > 0 ? saturate(car.speed/steering.helpSpeed)*(1-input.handbrake) : 0, firm = help*(1-saturate(loose/steering.flickFade));
     /** in the open only a car that steers all by itself follows the track; the others are free, and may go so fast */
     const free = band && feel.lane < 1 && car.gear > 0 && speed > steering.helpSpeed && !input.handbrake && !held ? band.open(along) : 0;
