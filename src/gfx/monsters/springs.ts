@@ -18,10 +18,16 @@ function flight(h: Hinge) {
   const { pin, spec } = h, from: V = [0, 0, 0], v: V = [0, 0, 0], inv: Quat = [0, 0, 0, 1], turn: Quat = [0, 0, 0, 1];
   const down = spec.float ? 3.2 : 9.81, drag = spec.float ? 2.7 : 1.16, r = spec.roll ?? .053;
   const distance = (t: number) => (1 - Math.exp(-t * drag)) / drag;
-  let end = 0, floor = 0;
+  const start: Quat = [0, 0, 0, 1], heading: Quat = [0, 0, 0, 1];
+  let end = 0, floor = 0, sn = 0, cs = 1;
   function release(car: VehicleState, m: Moment) {
     rotate(car.quat, pin, from); rotate(car.quat, spec.toss!, v);
     for (let i = 0; i < 3; i++) { from[i] += car.pos[i]; v[i] += car.vel[i]; }
+    // Line up with the direction of travel before the first bounce. At release retain the truck's attitude.
+    for (let i = 0; i < 4; i++) start[i] = car.quat[i];
+    const yaw = Math.hypot(v[0], v[2]) < .01 ? Math.atan2(start[1], start[3]) : .5 * Math.atan2(-v[0], -v[2]);
+    sn = Math.sin(yaw); cs = Math.cos(yaw);
+    if (sn * start[1] + cs * start[3] < 0) { sn = -sn; cs = -cs; }
     floor = car.pos[1] + r;
     for (let i = 0; i < 3; i++) {
       end = Math.min(2.5, Math.max(.12, (v[1] + Math.sqrt(Math.max(0, v[1] * v[1] + 2 * down * (from[1] - floor)))) / down));
@@ -34,7 +40,14 @@ function flight(h: Hinge) {
     at[0] = from[0] + v[0] * d; at[2] = from[2] + v[2] * d;
     at[1] = from[1] + (floor - from[1]) * t / end + down * .5 * (t * (end - t) + bounce * (.43 - bounce));
     const spin = spec.roll ? Math.hypot(v[0], v[2]) * d / r : (spec.float ? 2 : 8) * (t + bounce);
-    turn[0] = -Math.sin(.5 * spin); turn[3] = Math.cos(.5 * spin);
+    const u = t / end, tilt = .5 * (spec.lay ?? 0) * u, s = Math.sin(.5 * spin), c = Math.cos(.5 * spin);
+    const a = Math.sin(tilt), b = Math.cos(tilt);
+    turn[0] = -s * b; turn[1] = s * a; turn[2] = c * a; turn[3] = c * b;
+    for (let i = 0; i < 4; i++) heading[i] = (1 - u) * start[i];
+    heading[1] += u * sn; heading[3] += u * cs;
+    const norm = Math.hypot(...heading);
+    for (let i = 0; i < 4; i++) heading[i] /= norm;
+    compose(turn, heading, turn);
     for (let i = 0; i < 3; i++) { at[i] -= car.pos[i]; inv[i] = -car.quat[i]; }
     inv[3] = car.quat[3]; rotate(inv, at, at); compose(q, inv, turn);
   }
