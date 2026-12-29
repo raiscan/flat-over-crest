@@ -17,7 +17,7 @@ import { TONE, coin, icon, logotype, medalDisc, noteSign, noteWords, trophy } fr
 import { FACES, SATNAV } from './hud/scales.ts';
 import { Sample } from './hud/sample.ts';
 import { RouteMap } from './route.ts';
-import { stillToGo, underCover } from './roses.ts';
+import { cheatRose, stillToGo, underCover } from './roses.ts';
 import { deed, shedDoor, showDoor, trickPic, trickWord } from './shed.ts';
 import { forFun, inShed, motorbike, stickers } from '../shared/shed.ts';
 import { wonIn } from '../shared/career.ts';
@@ -616,6 +616,7 @@ export class GarageScreen implements Screen {
     this.cover();
     const { ctx } = this, car = what === 'all' ? SHED.find(id => !this.mine(id)) ?? 'runnerbean' : what;
     const got = !this.mine(car) && ctx.host.shed!.open(what);
+    if (what === 'all' && cheatRose(ctx, true)) return;
     ctx.change(x => { x.car = x.taken[this.kind] = car; }); this.last = car;
     ctx.host.sound(got ? 'prize' : 'select'); this.fill(CAR); this.showCar();
     if (got) { this.side.appendChild(trickPic('wink')); ctx.host.reveal?.(car); }
@@ -666,7 +667,7 @@ export class GarageScreen implements Screen {
           ctx.change(x => { const truck = x.cars[car]; truck.body = next.id; if (match) truck.paint = { ...team(car, next.id) }; });
           this.showCar();
         } },
-      { label: 'Cheat', hidden: () => !shed() || !locked(), help: 'Go on. Nobody is looking.', act: () => this.cheat(ctx.settings().car as ShedCar) },
+      { label: 'Cheat', hidden: () => !this.covered && (!shed() || !locked()), help: 'Go on. Nobody is looking.', act: () => this.covered ? cheatRose(ctx, true) : this.cheat(ctx.settings().car as ShedCar) },
       { get label() { return `Buy this ${word()}`; }, hidden: () => shed() || !locked(), get help() { return spec().bike ? 'It is yours for good, on every road and round every circuit.' : isTruck(ctx.settings().car) ? 'It is yours for good, on every rally road and in Dust Run.' : self.where(ctx.settings().car) ? 'Or win it. Every cup brings a new car.' : 'It is yours for good.'; }, value: () => coins(PRICE.get(`car:${ctx.settings().car}`) ?? 0), act: () => this.pay() },
       { get label() { return `Set up the ${word()}`; }, hidden: () => shed() || locked(), help: 'Tyres, springs and gears. A thumbs-up shows what the next stage likes.', value: () => fitWords(own(ctx.settings()).fit), act: () => ctx.open('setup', true) },
       { label: 'Stickers', hidden: () => locked() || !stickers(ctx.settings().car), help: 'Racing stripes, flames, bananas \u2026 and worse.', value: () => wrapWord(own(ctx.settings()).wrap), act: () => ctx.open('stickers', true) },

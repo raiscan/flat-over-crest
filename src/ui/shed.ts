@@ -5,7 +5,7 @@ import { JUMP, KNOCKS, SPLASHES, TRICK, inShed, motorbike } from '../shared/shed
 import { mateOf } from '../shared/onesies.ts';
 import { readerFace } from './onesies.ts';
 import { KERNELS } from '../shared/potato.ts';
-import { roseLine } from './roses.ts';
+import { cheatRose, rose, roseLine, stillToGo, underCover } from './roses.ts';
 import { css } from './css.ts';
 import { Prompts, keyGlyph, padKey, pageHead, type Ctx, type Screen } from './core.ts';
 import { carPhoto } from './cups.ts';
@@ -84,6 +84,9 @@ export const SHED_CSS = css`
 .foc-shed .locked .picture { filter: grayscale(1) brightness(.44); }
 .foc-shed .locked .foc-ico { display: block; }
 .foc-shed .tile.all { grid-column: span ${ACROSS - SHED.length % ACROSS}; flex-direction: ${SHED.length % ACROSS ? 'column; gap: 4u' : 'row; gap: 14u'}; text-align: center; background: rgba(65,46,11,.9); color: var(--sig); }
+.foc-shed .tile.crimson { background: rgba(84,10,23,.92); }
+.foc-shed .tile.crimson .foc-rose { width: 66%; height: 92%; transform: rotate(-9deg); }
+.foc-shed .tile.all.more { grid-column: span ${ACROSS - (SHED.length + 1) % ACROSS}; flex-direction: row; gap: 14u; }
 .foc-shed .tile.all b { position: static; white-space: normal; ${SHED.length % ACROSS === ACROSS - 1 ? 'font-size: 24u;' : ''} }
 .foc-shed .tile.all .foc-trick-pic { width: 44u; height: 44u; }
 .foc-shed .tile:hover { background: rgba(55,59,61,.94); }
@@ -338,6 +341,8 @@ export class ShedScreen implements Screen {
   private line = h('div', 'clue');
   private button = h('button', 'foc-take');
   private worth = h('div', 'foc-label sig');
+  private tag = h('b');
+  private red = h('button', 'tile crimson', h('div', 'picture', rose()), this.tag);
   private all = h('button', 'tile all', trickPic('wink'), h('b', '', 'Cheat: all of them'));
   constructor(private ctx: Ctx) {
     this.prompts = new Prompts(ctx);
@@ -346,11 +351,12 @@ export class ShedScreen implements Screen {
       tile.type = 'button'; tile.dataset.car = id; carPhoto(id, photo);
       tile.addEventListener('click', () => { if (this.i === i && this.mine(id)) this.take(); else this.focus(i); }); return tile;
     });
-    this.all.type = this.button.type = 'button';
+    this.red.type = this.all.type = this.button.type = 'button';
+    this.red.addEventListener('click', () => this.focus(SHED.length));
     this.all.addEventListener('click', () => this.cheat('all')); this.button.addEventListener('click', () => this.take());
     this.el = h('div', 'foc-screen foc-shed', h('div', 'foc-shade left'),
       h('div', 'foc-safe', pageHead('Garage / The shed', this.worth),
-        h('div', 'shelf rise', ...this.tiles, this.all), this.plate, h('div', 'under', this.line, this.button), this.prompts.el));
+        h('div', 'shelf rise', ...this.tiles, this.red, this.all), this.plate, h('div', 'under', this.line, this.button), this.prompts.el));
   }
   private mine(id: ShedCar): boolean { return this.ctx.host.purse.has(`car:${id}`); }
   enter(): void { this.focus(Math.max(0, SHED.findIndex(id => id === this.ctx.settings().car)), false); }
@@ -359,18 +365,26 @@ export class ShedScreen implements Screen {
   refresh(): void { this.prompts.set([{ nav: 'left', label: 'Move' }, { nav: 'ok', label: 'Choose' }, { nav: 'tabR', label: 'Horn' }, { nav: 'back', label: 'Back' }]); }
   private focus(i: number, sound = true, wink = false): void {
     const { ctx } = this;
-    const full = SHED.every(id => this.mine(id));
-    this.all.style.display = full ? 'none' : ''; const n = SHED.length + Number(!full);
+    const full = SHED.every(id => this.mine(id)), red = underCover(ctx.host), last = SHED.length + Number(red);
+    this.red.style.display = red ? '' : 'none'; this.tag.textContent = red ? 'Under cover' : '';
+    this.all.style.display = full ? 'none' : ''; toggle(this.all, 'more', red); const n = last + Number(!full);
     if (sound && i !== this.i) ctx.host.sound('move');
     this.i = (i + n) % n;
-    this.column = this.i < SHED.length ? this.i % ACROSS : Math.max(this.column, SHED.length % ACROSS);
+    this.column = this.i < last ? this.i % ACROSS : Math.max(this.column, last % ACROSS);
     this.tiles.forEach((el, k) => { toggle(el, 'is-focus', k === this.i); toggle(el, 'locked', !this.mine(SHED[k]!)); });
-    const id = SHED[this.i], all = !id, mine = id && this.mine(id);
+    const id = SHED[this.i], all = this.i === last, mine = id && this.mine(id);
+    toggle(this.red, 'is-focus', !id && !all);
     toggle(this.all, 'is-focus', all); this.worth.textContent = all ? '' : motorbike(id) ? 'Wins medals too' : 'Just for fun';
     clear(this.plate); clear(this.button); clear(this.line);
     if (all) {
       this.plate.append(h('div', 'foc-label', 'Every last one'), h('div', 'model', 'All of them'));
       add(this.line, [trickPic('wink'), 'Off with the sheets.']); this.button.textContent = 'Cheat: all of them'; return;
+    }
+    if (!id) {
+      ctx.host.machine?.('stilts', true);
+      this.plate.append(h('div', 'foc-label', 'Under cover'), h('div', 'model', stillToGo(ctx.host)));
+      add(this.line, ['Honk in the air. Land on your wheels. A different truck for each rose.']);
+      add(this.button, [trickPic('wink'), 'Cheat', icon('right')]); return;
     }
     ctx.host.machine?.(id);
     this.plate.append(h('div', 'foc-label', CAR_SPEC[id].maker), h('div', 'model', CAR_SPEC[id].name));
@@ -381,12 +395,14 @@ export class ShedScreen implements Screen {
   cheat(what: ShedCar | 'all'): void {
     const id = what === 'all' ? SHED.find(c => !this.mine(c)) ?? 'runnerbean' : what;
     const got = !this.mine(id) && this.ctx.host.shed!.open(what);
+    if (what === 'all' && cheatRose(this.ctx)) return;
     this.focus(SHED.indexOf(id), false, got);
     this.ctx.host.sound(got ? 'prize' : 'select');
     if (got) this.ctx.host.reveal?.(id);
   }
   private take(): void {
     const id = SHED[this.i];
+    if (!id && this.i === SHED.length && cheatRose(this.ctx)) return;
     if (!id || !this.mine(id)) { this.cheat(id ?? 'all'); return; }
     this.ctx.host.sound('select'); this.ctx.change(x => { x.car = id; }); this.ctx.back();
   }
@@ -395,7 +411,7 @@ export class ShedScreen implements Screen {
     if (input === 'left' || input === 'right') this.focus(this.i + (input === 'left' ? -1 : 1));
     else if (input === 'up' || input === 'down') {
       // The cheat fills what the machines leave of the last row. Leave it by the column we came down, and step over a gap.
-      const n = this.tiles.length, last = Math.floor(n / ACROSS), step = input === 'up' ? last : 1, cheat = this.all.style.display !== 'none';
+      const n = this.tiles.length + Number(underCover(this.ctx.host)), last = Math.floor(n / ACROSS), step = input === 'up' ? last : 1, cheat = this.all.style.display !== 'none';
       let row = Math.floor(this.i / ACROSS), next = n;
       do { row = (row + step) % (last + 1); next = row * ACROSS + this.column; } while (next >= n && !cheat);
       this.focus(Math.min(next, n));
@@ -411,22 +427,33 @@ export class Uncover implements Screen {
   private at = 0; private timer = 0;
   private plate = h('div', 'foc-machine foc-shadow');
   private prompts: Prompts;
-  constructor(private ctx: Ctx, private ids: ShedCar[]) {
+  constructor(private ctx: Ctx, private ids: (ShedCar | 'matador')[], private back: 'results' | 'shed' | 'two' = 'results') {
     this.prompts = new Prompts(ctx);
     this.el = h('div', 'foc-screen foc-uncover', h('div', 'foc-shade left'),
       h('div', 'foc-safe', pageHead('The shed'), this.plate, this.prompts.el));
   }
   enter(): void {
     const id = this.ids[this.at]!, { host } = this.ctx;
-    clear(this.plate); this.plate.append(trickPic(id), h('div', 'foc-label sig', 'Yours now'), h('div', 'model rise', CAR_SPEC[id].name), h('p', '', CAR_SPEC[id].line));
-    host.machine?.(id); host.reveal?.(id); host.sound('prize');
+    clear(this.plate);
+    if (id === 'matador') {
+      this.plate.append(rose(), h('div', 'foc-label sig', 'Yours now'), h('div', 'model rise', bodyFor('stilts', id)!.name));
+      host.machine?.('stilts', true); host.reveal?.('stilts');
+    } else {
+      this.plate.append(trickPic(id), h('div', 'foc-label sig', 'Yours now'), h('div', 'model rise', CAR_SPEC[id].name), h('p', '', CAR_SPEC[id].line));
+      host.machine?.(id); host.reveal?.(id);
+    }
+    host.sound('prize');
     let tries = 0;
     const step = () => { this.timer = window.setTimeout(() => { if (host.revealing?.() && ++tries < 25) step(); else this.next(); }, 120); };
     this.timer = window.setTimeout(step, 2300);
   }
   refresh(): void { this.prompts.set([{ nav: 'ok', label: 'Next' }, { nav: 'back', label: 'Skip' }]); }
   leave(): void { clearTimeout(this.timer); this.ctx.host.machine?.(null); }
-  private next(): void { clearTimeout(this.timer); if (++this.at < this.ids.length) this.enter(); else this.ctx.open('results'); }
-  nav(input: NavInput): void { if (input === 'back' || input === 'start') this.ctx.open('results'); else if (input === 'ok') this.next(); }
+  private next(skip = false): void {
+    clearTimeout(this.timer);
+    if (this.ids[this.at] === 'matador') this.ctx.host.shed?.uncover();
+    if (!skip && ++this.at < this.ids.length) this.enter(); else this.ctx.open(this.back);
+  }
+  nav(input: NavInput): void { if (input === 'back' || input === 'start') this.next(true); else if (input === 'ok') this.next(); }
   says(): string[] { return ['Your new car!']; }
 }

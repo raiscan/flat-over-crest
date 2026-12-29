@@ -253,3 +253,33 @@ test('a coat that is still under a sheet cannot slip in through an old selection
   purse.give('moonster'); expect(purse.allowed(old).cars.stilts.body).toBe('matador');
   ui.dispose();
 });
+
+test('the red sheet has its own Cheat only after a rose, including in a full shed', () => {
+  for (const all of [false, true]) {
+    const { root, ui, shed, purse, press, car } = game();
+    if (all) shed.open('all');
+    ui.go('shed'); expect(root.textContent).not.toMatch(/under cover|roses|matador/i);
+    shed.catchRose('sixpence', 'pickup'); ui.shedChanged!();
+    press('left'); if (!all) press('left');
+    expect(root.querySelector('.shelf .is-focus')?.textContent).toBe('Under cover');
+    expect(root.querySelector('.foc-machine .model')?.textContent).toBe('Two more roses');
+    expect(root.querySelector('.foc-take')?.textContent).toBe('Cheat');
+    expect(car()).toBe('vesper'); expect(purse.owns('car:moonster')).toBeFalse();
+    press('ok'); expect(purse.owns('car:moonster')).toBeTrue();
+    expect(root.querySelector('.foc-uncover')).toBeTruthy();
+    press('ok'); expect(shed.pending).toBeFalse(); expect(ui.screen).toBe('shed');
+    expect(car()).toBe('vesper'); expect(shed.has('stilts')).toBeTrue();
+    ui.dispose();
+  }
+});
+
+test('all of them includes a red sheet only once somebody has found it', () => {
+  for (const earned of [false, true]) {
+    const { root, ui, shed, purse, press } = game();
+    if (earned) shed.catchRose('pogo', 'pickup');
+    ui.go('shed'); root.querySelector('.all')!.click();
+    expect(purse.owns('car:moonster')).toBe(earned); expect(SHED.every(id => shed.has(id))).toBeTrue();
+    if (earned) press('back');
+    expect(shed.pending).toBeFalse(); ui.dispose();
+  }
+});

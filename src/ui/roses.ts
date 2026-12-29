@@ -1,4 +1,5 @@
 import type { Rose } from '../game/shed.ts';
+import type { Ctx } from './core.ts';
 import type { UIHost } from './types.ts';
 import { css } from './css.ts';
 import { h, s, svg } from './dom.ts';
@@ -54,6 +55,12 @@ export function rose() {
 
 export function underCover(host: UIHost): boolean { return !!host.shed?.roses && !host.purse.owns('car:moonster'); }
 export function stillToGo(host: UIHost): string { return host.shed?.roses === 1 ? 'Two more roses' : 'One more rose'; }
+
+export function cheatRose(ctx: Ctx, fromGarage = false): boolean {
+  if (!underCover(ctx.host) || !ctx.host.shed!.cheatRose()) return false;
+  ctx.host.purse.roses?.(); ctx.open('shed', fromGarage);
+  return true;
+}
 
 export function roseLine(result: Rose): HTMLElement {
   const words = result === 1 ? 'One rose. Try a different truck.' : result === 2 ? 'Two roses. Try a different truck.' :

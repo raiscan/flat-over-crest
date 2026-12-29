@@ -72,8 +72,8 @@ export class Showroom {
     const i = SHED.findIndex(k => k === id), n = SHED.length;
     if (i >= 0) void this.next(visit, [SHED[(i + 1) % n], SHED[(i + n - 1) % n]]).catch(() => {});
   }
-  reveal(id: CarId) {
-    this.shed(id); this.scene.shed!.pull = 0; this.waiting = true; this.circle = begin(id); this.away = true;
+  reveal(id: CarId, red = false) {
+    this.shed(id, false, false, red); this.scene.shed!.pull = 0; this.waiting = true; this.circle = begin(id); this.away = true;
   }
   get revealing() { const t = this.scene.shed?.pull; return t !== undefined && t >= 0 && t < 1.5; }
   skip() { if (this.revealing) { this.scene.shed!.pull = undefined; this.waiting = false; this.away = true; } }

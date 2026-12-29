@@ -34,7 +34,7 @@ import { SETUP_CSS, SetupScreen } from './setup.ts';
 import { monster } from '../shared/monsters.ts';
 import { RearSign, REAR_CSS } from './rear.ts';
 import { inGarage, inShed } from '../shared/shed.ts';
-import { ole, ROSE_CSS } from './roses.ts';
+import { cheatRose, ole, ROSE_CSS } from './roses.ts';
 import { PASSWORD, SHED_CSS, ShedScreen, TrickSign, Uncover, trickPic } from './shed.ts';
 import { SHOP_CSS, ShopScreen } from './shop.ts';
 import { STICKERS_CSS, StickersScreen } from './stickers.ts';
@@ -244,7 +244,8 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       const id = parked; if (host.purse.has(`car:${id}`)) ctx.change(s => { s.car = id; }); parked = null;
     }
     screen = next;
-    current = next === 'results' && uncover ? uncover : next === 'results' && results.data?.career ? career : next === 'results' && results.data?.privateer ? privateer : made[next] ?? (made[next] = make(next) ?? undefined) ?? null;
+    if (next === 'shed' && host.shed?.pending) uncover = new Uncover(ctx, ['matador'], 'shed');
+    current = uncover ? uncover : next === 'results' && results.data?.career ? career : next === 'results' && results.data?.privateer ? privateer : made[next] ?? (made[next] = make(next) ?? undefined) ?? null;
     uncover = null;
     if (next === 'pause' && current instanceof PauseScreen && race) current.setInfo(race.spec.name, stageTime(lastTime));
     if (current) {
@@ -330,6 +331,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   const type = (e: KeyboardEvent) => {
     const page = cheats(); if (!page || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
     letters = e.key?.length === 1 ? (letters + e.key.toLowerCase()).slice(-5) : '';
+    if (letters.endsWith('rose') && cheatRose(ctx, page instanceof GarageScreen)) { e.preventDefault(); e.stopImmediatePropagation(); letters = ''; return; }
     const id = SHED.find(c => letters.endsWith(PASSWORD[c]));
     if (id) { e.preventDefault(); e.stopImmediatePropagation(); letters = ''; page.cheat(id); look(); }
   };
@@ -366,7 +368,8 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
         stack.push(plan?.from ?? (plan?.spec.id.startsWith('random-') ? 'random' : 'stages'));
       }
       if (next === 'loading' && data) { const { spec, against, heat } = data as { spec: StageSpec; against?: string; heat?: boolean }; loading.begin(spec, against, heat); }
-      if (next === 'results' && data) { const d = data as ResultsData; results.show(d); if (d.found?.length) uncover = new Uncover(ctx, d.found); if (d.career) career.show(d, d.career); if (d.privateer) privateer.show(d, d.privateer); }
+      if (next === 'results' && data) { const d = data as ResultsData; results.show(d); if (host.shed?.pending) uncover = new Uncover(ctx, ['matador', ...d.found ?? []]); else if (d.found?.length) uncover = new Uncover(ctx, d.found); if (d.career) career.show(d, d.career); if (d.privateer) privateer.show(d, d.privateer); }
+      if (next === 'two' && screen === 'drive' && host.shed?.pending && host.two?.view().me?.time != null) uncover = new Uncover(ctx, ['matador'], 'two');
       if (next === 'two' && data) (((made.two ??= make('two')!) as TwoScreen).brought = data as Reward);
       show(next);
     },

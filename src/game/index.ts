@@ -319,7 +319,7 @@ class Rally {
         this.audio.setCar(id ?? this.activeCar, !id && this.activeReal, null, coat?.body ?? (id ? this.settings.cars[id].body : this.activeTruck?.body));
         if (id || this.screen === 'garage') this.sheet(); else this.showroom.shed();
       },
-      reveal: id => this.showroom.reveal(id), revealing: () => this.showroom.revealing,
+      reveal: id => this.showroom.reveal(id, this.redSheet), revealing: () => this.showroom.revealing,
       rev: on => { this.press = { on, until: on ? performance.now() + 280 : this.press.until }; },
       hello: who => this.audio.hello(who),
       read: texts => { if (this.settings.aloud || !texts.length) this.audio.read(texts); },

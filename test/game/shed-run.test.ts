@@ -386,3 +386,45 @@ test('one rose per truck, kept even when the winning run stops short', async () 
   }
   expect(game.shed.roses).toBe(3);
 });
+
+test('a third rose kept through a retry has one unveiling, at the next finish or the shed door', async () => {
+  for (const where of ['finish', 'shed'] as const) {
+    host.resetProgress(); game.shed.open('all');
+    for (const id of ['pogo', 'stilts', 'sixpence'] as const) game.shed.catchRose(id, 'pickup');
+    (host.purse as Purse).roses();
+    game.settings({ car: 'pogo' }); await game.start('glen-1'); game.skipCountdown();
+    expect(game.shed.pending).toBeTrue();
+    if (where === 'finish') { game.finish(); expect(game.state.screen).toBe('results'); }
+    else { host.quit(); expect(game.shed.pending).toBeTrue(); menus.go('shed'); }
+    expect(game.state.garage.shed?.red).toBeTrue(); expect(game.state.garage.shed?.pull).toBe(0);
+    expect(game.settings({}).car).toBe('pogo');
+    menus.nav('back'); expect(game.shed.pending).toBeFalse();
+    if (where === 'finish') {
+      expect(root.querySelector('.is-in .foc-run')).toBeTruthy();
+      game.replay(); pictures(1); menus.nav('back');
+      expect(root.querySelector('.is-in .foc-run')).toBeTruthy(); host.quit();
+    } else { expect(menus.screen).toBe('shed'); menus.nav('back'); }
+  }
+});
+
+test('the four letters do nothing before the first flower and never change the chosen car', () => {
+  host.resetProgress(); game.settings({ car: 'vesper' }); menus.go('shed');
+  type('rose'); expect(host.purse.owns('car:moonster')).toBeFalse();
+  game.shed.catchRose('pogo', 'pickup'); type('rose');
+  expect(host.purse.owns('car:moonster')).toBeTrue(); expect(game.state.garage.shed?.red).toBeTrue();
+  menus.nav('back'); expect(game.settings({}).car).toBe('vesper');
+  expect(game.shed.pending).toBeFalse(); menus.nav('back');
+});
+
+test('a trial truck can do its trick but cannot bring a flower home', async () => {
+  host.resetProgress(); game.lend('stilts');
+  await game.start('glen-1'); game.skipCountdown(); game.drive(gas()); pictures(3);
+  const before = kept.get('foc.v1.shed'), c = game.state.car!;
+  c.vel[1] = 5; c.vel[2] = -28; pictures(2);
+  expect(c.airTime).toBeGreaterThan(0);
+  game.drive({ ...gas(), aero: true }); pictures(1); game.drive(gas()); pictures(27);
+  expect(c.shed![1]).toBeGreaterThan(0); expect(root.querySelector('.foc-ole')).toBeNull();
+  game.finish(); expect(result.rose).toBeUndefined();
+  expect(game.shed.roses).toBe(0); expect(kept.get('foc.v1.shed')).toBe(before);
+  host.quit();
+});
