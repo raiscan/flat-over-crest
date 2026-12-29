@@ -66,3 +66,29 @@ test('the turntable clears the makers, ticket and row of models, even with a hor
   room.close(); const scene = room.update(0, 'vesper', 'menu', 16 / 9, false, fit, 'gravel', 0);
   expect(scene.car!.pos).toEqual([0, 0, 0]);
 });
+
+test('the red cover waits for its truck, then the fire stays in the shed when the driver leaves', () => {
+  const room = new Showroom();
+  const draw = () => room.update(1 / 60, 'stilts', 'round', 16 / 9, false, fit, 'gravel', 0);
+  room.shed('stilts', true, false, true);
+  expect(draw().shed?.pull).toBe(-1); expect(draw().car?.shed).toBeUndefined();
+  room.reveal('stilts', true);
+  for (let j = 0; j < 120; j++) draw();
+  expect(room.scene.shed!.pull).toBe(0);
+  room.scene.shed!.shown();
+  const rear = () => room.scene.camera.pos[2];
+  expect(rear()).toBeLessThan(0);
+  for (let j = 0; j < 29; j++) draw();
+  expect(room.scene.car?.shed?.[2] ?? 0).toBe(0);
+  for (let j = 0; j < 37; j++) draw();
+  expect(room.scene.car?.shed?.[2]).toBeGreaterThan(.9);
+  for (let j = 0; j < 88; j++) draw();
+  expect(room.revealing).toBeTrue(); expect(rear()).toBeGreaterThan(0);
+  for (let j = 0; j < 120; j++) draw();
+  expect(room.revealing).toBeFalse(); expect(room.scene.car!.shed![2]).toBeGreaterThan(.9);
+  room.shed('royal', true); const other = draw();
+  expect(other.shed?.red).toBeFalse(); expect(other.car!.shed).toBeUndefined();
+  room.reveal('royal'); room.scene.shed!.shown();
+  for (let j = 0; j < 91; j++) draw();
+  expect(room.revealing).toBeFalse(); expect(room.scene.car!.shed).toBeUndefined();
+});

@@ -320,7 +320,7 @@ class Rally {
         this.audio.setCar(id ?? this.activeCar, !id && this.activeReal, null, coat?.body ?? (id ? this.settings.cars[id].body : this.activeTruck?.body));
         if (id || this.screen === 'garage') this.sheet(); else this.showroom.shed();
       },
-      reveal: id => this.showroom.reveal(id, this.redSheet), revealing: () => this.showroom.revealing,
+      reveal: id => this.showroom.reveal(id, this.redSheet), revealing: () => this.showroom.revealing, revealTime: () => this.showroom.scene.shed?.pull ?? 0,
       rev: on => { this.press = { on, until: on ? performance.now() + 280 : this.press.until }; },
       hello: who => this.audio.hello(who),
       read: texts => { if (this.settings.aloud || !texts.length) this.audio.read(texts); },
@@ -1446,12 +1446,17 @@ class Rally {
     if (this.world && !document.hidden && (this.sample || this.screen === 'garage' || this.phase === 'menu' && HOME.has(this.screen))) {
       if (!this.home) this.showroom.enter();
       // When the sheet has come off in the garage, step back to take in the reader as well.
-      const onShow = this.showroom.scene.shed;
+      const onShow = this.showroom.scene.shed, before = onShow?.pull ?? -1;
       if (this.screen === 'garage' && !this.sample && onShow?.id === 'piggyback' && !onShow.standing && (onShow.pull ?? -1) >= 1.5) this.sheet();
       const round = !!this.sample || ROUND.has(this.screen), id = this.showroom.scene.dealer ?? this.world.standing ?? this.settings.car, fit = (this.settings.cars[id] ?? this.settings.cars[this.settings.car]).fit, look = this.screen === 'setup' ? this.fitting ?? 'menu' : this.screen === 'stickers' ? 'stickers' : this.screen === 'privateer' ? 'beside' : round ? 'round' : 'menu';
       this.showroom.scene.learner = this.learner; this.showroom.scene.alone = !!CAR_SPEC[id].cross && this.settings.taken.rally !== id; /* the second seat goes in once it is taken for a rally */ this.showroom.scene.bare = this.motor ? this.bare : undefined; this.showroom.scene.battered = this.motor ? this.bruises : undefined;
       try { const scene = this.showroom.update(dt, id, look, innerWidth / innerHeight, round && this.doors, fit, fitted(fit.tyres, this.ahead), liftOf(fit)); shown = this.world.garage(this.house && !this.motor ? { ...scene, car: null } : scene); if (shown && !scene.shed && this.screen !== 'setup' && !this.house) this.portrait(); }
       catch (error) { console.error(error); this.fail('The graphics stopped drawing. Reload the game to continue.'); return true; }
+      if (onShow?.red && shown) {
+        const t = onShow.pull ?? -1;
+        if (before < .1 && t >= .1) this.audio.honk('cow');
+        if (before < .64 && t >= .64) this.audio.honk('own');
+      }
     }
     if (shown !== this.home) { this.home = shown; this.ui.indoors(shown); if (!shown) this.rig?.cut(); }
     if (!shown) return false;

@@ -444,6 +444,7 @@ export interface UIHost {
   machine?(id: ShedCar | null, red?: boolean): void;
   reveal?(id: ShedCar): void;
   revealing?(): boolean;
+  revealTime?(): number;
   readonly career: CareerView;
   readonly privateer: PrivateerView;
   readonly rwc: RwcView; readonly rxwc: RwcView; readonly dust: DustView;

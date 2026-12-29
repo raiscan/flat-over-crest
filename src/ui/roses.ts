@@ -65,8 +65,7 @@ export function rose() {
 export function underCover(host: UIHost): boolean { return !!host.shed?.roses && !host.purse.owns('car:moonster'); }
 
 /** The other two buds are a question. No rule book on the wall. */
-export function stems(host: UIHost) {
-  const n = host.shed?.roses ?? 0;
+export function stems(host: UIHost, n = host.shed?.roses ?? 0) {
   return svg('0 0 300 168', 'foc-stems', ...[0, 1, 2].map(i =>
     s('g', { transform: `translate(${50 + i * 100} ${i === 1 ? 40 : 49}) rotate(${(i - 1) * 6})` },
       cut('#539c43', 'M-7 110Q-9 83-3 59Q2 34-5 20L5 18Q12 34 4 62Q-3 85 0 109Z'),

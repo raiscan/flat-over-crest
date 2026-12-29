@@ -101,6 +101,8 @@ export const SHED_CSS = css`
 .foc-take { font-size: 42u; padding: 18u 26u; }
 .foc-take .foc-trick-pic { width: 50u; height: 50u; background: var(--night); border-radius: 50%; animation: foc-wink .36s var(--ease); }
 @keyframes foc-wink { 40% { transform: rotate(-21deg) scale(1.23); } }
+.foc-uncover .foc-machine .foc-rose { width: 250u; height: 110u; transform: rotate(-11deg); }
+.foc-uncover .foc-machine .foc-stems { margin-left: 0; }
 .foc-uncover .foc-machine { text-align: left; top: 30%; left: 0; right: auto; max-width: 640u; }
 .foc-uncover .foc-trick-pic { width: 124u; height: 124u; margin-bottom: 28u; }
 .foc-uncover .model { font-size: 126u; }
@@ -440,8 +442,19 @@ export class Uncover implements Screen {
     const id = this.ids[this.at]!, { host } = this.ctx;
     clear(this.plate);
     if (id === 'matador') {
-      this.plate.append(rose(), h('div', 'foc-label sig', 'Yours now'), h('div', 'model rise', bodyFor('stilts', id)!.name));
+      this.plate.append(stems(host, 3));
       host.machine?.('stilts', true); host.reveal?.('stilts');
+      let tries = 0, named = false;
+      const watch = () => {
+        if (!named && ((host.revealTime?.() ?? 4) >= 1.8 || tries === 46)) {
+          named = true;
+          this.plate.replaceChildren(rose(), h('div', 'foc-label sig', 'Yours now'), h('div', 'model rise', bodyFor('stilts', id)!.name), h('p', '', 'Hold the horn for the jet.'));
+          host.sound('prize');
+        }
+        if (++tries < 66 && (tries < 24 || host.revealing?.())) this.timer = window.setTimeout(watch, 120);
+        else this.next();
+      };
+      this.timer = window.setTimeout(watch, 120); return;
     } else {
       this.plate.append(trickPic(id), h('div', 'foc-label sig', 'Yours now'), h('div', 'model rise', CAR_SPEC[id].name), h('p', '', CAR_SPEC[id].line));
       host.machine?.(id); host.reveal?.(id);
