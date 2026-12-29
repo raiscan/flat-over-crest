@@ -257,7 +257,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     const free = band && feel.lane < 1 && car.gear > 0 && speed > steering.helpSpeed && !input.handbrake && !held ? band.open(along) : 0;
     const most = free ? band!.limit(along,pos[0],pos[2],vel[0],vel[2],surfaces[wheels[0].surface][0]*b.gravity) : Infinity;
     if ((feel.lane || feel.pedals || spare < 1) && car.gear > 0 && !input.handbrake && !held) {
-      const guide = (coachAside && (car.joker || turning) ? coachAside : coach).control(car,dt);
+      const guide = (coachAside && (car.joker || turning) ? coachAside : coach).control(car,dt,1,true);
       if (spare < 1) { // two wheels lean before they turn, and the help sees the bend before the driver does: where somebody is late it leans in for them. In open country there is no bend
         const wants = Math.sign(guide.steer), least = Math.abs(guide.steer)-spare-free, side = Math.abs(stick) > .1 ? Math.sign(stick) : 0;
         if (side !== pulled) { pulled = side; meant = side !== 0 && side*guide.steer < .05; } // who pulls where the road does not go means to; who still pulls when the bend is over is only late
@@ -436,7 +436,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     state:car, place, gauges,
     setAids(aids) { frame.aids = aids; feel = feelOf(tuning,aids); spare = aids && lean ? LATE[Math.max(aids.turning,Math.min(1,aids.slides))]*Math.min(1,.9/lean.whole) : 1; watch = aids && eases[Math.min(aids.bends,3)]; },
     turnOff(on) { turning = on; },
-    setAutoGears(on) { engine.automatic = on; },
+    setAutoGears(on) { engine.automatic = on || id === 'secondwind'; },
     mass: b.mass,
     meet(other, kind = id, lag = 0, seat = 0, weighs, shape) {
       if (!other) { contacts.others[seat] = null; return; }
