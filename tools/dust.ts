@@ -76,7 +76,7 @@ if (one >= 0) {
   // Compare with the time it actually drove. Taking a tenth off that too would put the scooter out of reach.
   const line = (id: CarId, real: boolean) => {
     const track = alone(id, real), quick = own(id, real) * (lamps ? 1 : CAR_SPEC[id].fan ? FAN : HORN[id] ?? 1);
-    return Math.min(lamps ? Infinity : track * slow(id) * 1.055 + 0.5, GOLD * Math.min(quick, track));
+    return lamps ? GOLD * quick : Math.min(track * slow(id) * 1.055 + 0.5, GOLD * Math.min(quick, track)); // in the storm nobody has checked whether the computer stayed between the lamps
   };
   const lead = line('vesper', false), gold = lamps ? Math.max(Math.round(lead * 100), Math.ceil(floor.get('vesperfalse')! * 100)) / 100 : lead;
   const best = (real: boolean) => WHO.map(id => {
