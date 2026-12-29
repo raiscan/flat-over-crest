@@ -222,7 +222,7 @@ test('two Pogos arrive with different bodies. A late change waits for the next r
   change('overbite');
   other.look({ ...entry, car: 'pogo', livery: { ...entry.livery, body: 'pickup' } });
   await until(() => game.duel!.theirs?.livery.body === 'pickup' && other.theirs?.livery.body === 'overbite');
-  expect(text()).toContain('Overbite'); expect(text()).toContain('Pickup');
+  expect(text()).toContain('TWICE A DAY'); expect(text()).toContain('Pickup');
   await off_we_go(); other.loaded(400); await until(() => game.state.phase === 'running');
   expect(world.applied!.cars.pogo.body).toBe('overbite');
   const truck = vehicleState(); truck.pos[2] = -26; truck.wheels[3].steer = -.125;
