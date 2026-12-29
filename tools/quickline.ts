@@ -6,6 +6,7 @@ import type { CarId, GroundHit, Ground, RoadData, StageData, VehicleState } from
 import { Surface } from '../src/contracts.ts';
 import { createBot, createVehicle, referenceTime } from '../src/sim/index.ts';
 import { TEAM, surfaces, tuningFor, type Tuning } from '../src/sim/tuning.ts';
+import { Rescue } from '../src/game/rescue.ts';
 import { LEVELS } from '../src/shared/help.ts';
 import { createGround, generateStage, stageById } from '../src/stage/index.ts';
 import { OUT } from '../src/stage/place/storm.ts';
@@ -14,12 +15,12 @@ import { OUT } from '../src/stage/place/storm.ts';
 export const byLamps = (stage: StageData) => stage.spec.place === 'storm';
 /** With three lamps in sight a driver needs about a machine's half-width and a little for judging the turn. The same 1.5 m for everybody. */
 const LAMP_CUT = OUT - 1.5;
-/** At 30 m/s a reaction of 0.4 s and braking at 5.5 m/s² need 94 m, about three lamps. Only that slow can one count on holding the throttle open all the way on the dirt. */
+/** At 30 m/s a reaction of 0.4 s and braking at 5.5 m/s² need 94 m, about three lamps. Use that speed to lay out a second line on the dirt. */
 const SLOW = 30;
 /** On the dirt line a driver who can see three lamps (110 m) can react in 0.4 s and brake at 5.5 m/s² from 38 m/s to 21 for a bend. */
 const SIGHT = 38;
 /** A line between the lamps is worth nothing if the machine cannot hold it. The wheels know which way of the fork they are on. */
-function outside(stage: StageData, c: VehicleState): boolean {
+export function outside(stage: StageData, c: VehicleState): boolean {
   const road = c.joker && stage.joker || stage.road, half = c.d < 0 ? road.halfL : road.halfR;
   return Math.abs(c.d) > half[Math.round(c.s - road.s0)]! + OUT;
 }
@@ -73,7 +74,7 @@ export function quickTime(stage: StageData, ground: Ground, line: RoadData, bold
 }
 /** The computer itself on that line, daring so many times as much as it does on the track; seconds, or Infinity if it comes to grief */
 export function botTime(stage: StageData, ground: Ground, line: RoadData, dare: number, id: CarId = 'vesper', fit: Tuning = tuningFor(id, TEAM, false), /** foot down as in quickTime, with the computer at the wheel */ bold = 0, limit = Infinity): number {
-  const lamps = byLamps(stage), v = createVehicle(stage, ground, id, fit), c = v.state, bot = createBot({ ...stage, road: line }, 1, id, { ...fit, driver: { ...fit.driver, sprint: 200 /* it never plans for more than 114 mph otherwise, whatever the car can do */, minPace: fit.driver.minPace * dare, paceRange: fit.driver.paceRange * dare } }), dt = 1 / 60; const plan = bold && new Float64Array(line.count);
+  const lamps = byLamps(stage), rescue = lamps && new Rescue(), v = createVehicle(stage, ground, id, fit), c = v.state, bot = createBot({ ...stage, road: line }, 1, id, { ...fit, driver: { ...fit.driver, sprint: 200 /* it never plans for more than 114 mph otherwise, whatever the car can do */, minPace: fit.driver.minPace * dare, paceRange: fit.driver.paceRange * dare } }), dt = 1 / 60; const plan = bold && new Float64Array(line.count);
   if (plan) { v.setAids(LEVELS.light); for (let q = line.count - 1; q >= 0; q--) plan[q] = Math.min(limit, Math.sqrt(bold / Math.max(1e-4, Math.abs(line.k[q]!))), Math.sqrt((plan[q + 1] ?? 1e3) ** 2 + 2 * 5.5)); }
   v.place(0); let i = 0, slow = 0;
   for (let frame = 1; frame <= 60 * (30 + stage.road.length / 3); frame++) {
@@ -85,7 +86,7 @@ export function botTime(stage: StageData, ground: Ground, line: RoadData, dare: 
       if (id === 'sidekick' || id === 'margherita') hands.aero = c.shed![0] === 1;
       if (id === 'puddle') hands.aero = hands.throttle > 0.8;
     }
-    v.step(dt, hands, []); if (lamps && (outside(stage, c) || bold === Infinity && c.speed > SLOW)) return Infinity; if (c.upsideDown || frame > 240 && c.speed < 2) { if (++slow > 60) return Infinity; } if (c.s >= stage.road.length) return (frame - (c.s - stage.road.length) / Math.max(1e-3, c.s - before)) * dt;
+    v.step(dt, hands, []); if (rescue && (outside(stage, c) || rescue.step(c, hands, c.joker && stage.joker || stage.road, ground, dt) !== 'no')) return Infinity; if (c.upsideDown || frame > 240 && c.speed < 2) { if (++slow > 60) return Infinity; } if (c.s >= stage.road.length) return (frame - (c.s - stage.road.length) / Math.max(1e-3, c.s - before)) * dt;
   } return Infinity;
 }
 /** one way of driving a stage: which line, and how */
@@ -99,10 +100,9 @@ export function ways(stage: StageData, ground: Ground, fast: readonly number[] =
     if (lamps) {
       // With so little room the rider has to lean in before the bend. Keep the computer's hands even with the foot down.
       for (const bold of [6, 9, 11]) out.push({ name: `${name}, foot down ${bold}`, line, time: (id, fit) => botTime(stage, ground, line, 1, id, fit, bold) });
-      // The dirt line saves going the long way round in sand. Try it with braking too, even for a machine too fast to hold it flat out.
+      // The dirt line saves going the long way round in sand. Let the driver brake for the bends.
       const dirt = quickLine(stage, ground, 0, humps, SLOW, road);
       for (const bold of [6, 9, 11]) out.push({ name: `${name}, dirt ${bold}`, line: dirt, dirt: true, time: (id, fit) => botTime(stage, ground, dirt, 1, id, fit, bold, SIGHT) });
-      out.push({ name: `${name}, flat out on dirt`, line: dirt, dirt: true, time: (id, fit) => botTime(stage, ground, dirt, 1, id, fit, Infinity) });
     } else if (open) for (const light of [9, 1.6]) for (const bold of [8.5, 11]) for (const held of [false, true]) out.push({ name: `${name}, foot down ${bold}, ${light} g${held ? ', held' : ''}`, line, time: (id, fit) => quickTime(stage, ground, line, bold, id, fit, light, held) });
   } return out;
 }
