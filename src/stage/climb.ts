@@ -143,7 +143,9 @@ function land(hill: Hill) {
   const tiles: RawTile[] = [], n = TILE_N * TILE_N;
   for (let level = 0; level < LEVEL_CELL.length; level++) {
     const cell = LEVEL_CELL[level], span = TILE_CELLS * cell;
-    const across = [4, 3, 2, 2, 2][level], up = level === 0 ? Math.ceil((hill.length + 16) / span) : level === 1 ? 4 : 2;
+    // Keep the quarter metres under the tyres and a few metres either side. A metre is plenty over the drop.
+    const across = level === 0 ? Math.ceil((hill.width + 6) / span) : level === 1 ? 3 : 2;
+    const up = level === 0 ? Math.ceil((hill.length + 16) / span) : level === 1 ? 4 : 2;
     for (let ix = -across; ix < across; ix++) for (let iz = -up; iz < (level ? 2 : 1); iz++) {
       const tile: RawTile = { level, ix, iz, height: new Float32Array(n), d: new Float32Array(n), s: new Float32Array(n), mask: new Uint8Array(4 * n) };
       for (let j = 0, i = 0; j < TILE_N; j++) for (let k = 0; k < TILE_N; k++, i++) {
