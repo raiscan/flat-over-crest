@@ -123,33 +123,32 @@ export class Signs {
 
   print(number = 7, plain = false) {
     const mask = new Uint8Array(paper * paper * 4), decals = new Uint8Array(mask.length);
-    let ink = '', dye = 0, r = 0, g = 0, b = 0;
+    const paints = ['primary', 'secondary', 'accent'], swatch = new Uint8Array(8), pair = new Uint32Array(swatch.buffer);
+    const inks = new Uint32Array(decals.buffer), sheets = new Uint32Array(mask.buffer);
+    let ink: string | undefined;
     function colour(value: string) {
       if (value === ink) return;
       ink = value;
-      dye = value === 'primary' ? 1 : value === 'secondary' ? 2 : value === 'accent' ? 3 : 0;
-      if (!dye) {
+      // Mask and decal travel together. Clear the last colour even where the next one is transparent.
+      swatch.fill(0); swatch[3] = 255;
+      const dye = paints.indexOf(value);
+      if (dye >= 0) swatch[dye] = 255;
+      else {
         if (!/^#[0-9a-f]{6}$/i.test(value)) throw Error('Use paint or six hex digits on a sign. Found ' + value);
-        const n = Number.parseInt(value.slice(1), 16); r = n >> 16; g = (n >> 8) & 255; b = n & 255;
+        const n = Number.parseInt(value.slice(1), 16);
+        swatch[4] = n >> 16; swatch[5] = n >> 8; swatch[6] = n; swatch[7] = 255;
       }
     }
-    function put(x: number, y: number) {
-      const i = (y * paper + x) * 4;
-      mask[i] = dye === 1 ? 255 : 0; mask[i + 1] = dye === 2 ? 255 : 0; mask[i + 2] = dye === 3 ? 255 : 0; mask[i + 3] = 255;
-      decals[i] = r; decals[i + 1] = g; decals[i + 2] = b; decals[i + 3] = dye ? 0 : 255;
-    }
-    const inks = new Uint32Array(decals.buffer), sheets = new Uint32Array(mask.buffer);
     function wash(x: number, y: number, w: number, h: number) {
       if (w <= 0 || h <= 0) return;
-      put(x, y);
       const i = y * paper + x;
       for (let j = i; j < i + h * paper; j += paper) {
-        inks.fill(inks[i], j, j + w); sheets.fill(sheets[i], j, j + w);
+        inks.fill(pair[1], j, j + w); sheets.fill(pair[0], j, j + w);
       }
     }
     for (let m = 0, x = 0; m < 3; m++) {
       const end = Math.ceil((m + 1) * paper / 3);
-      colour(['primary', 'secondary', 'accent'][m]); wash(x, paper - 32, end - x, 32); x = end;
+      colour(paints[m]); wash(x, paper - 32, end - x, 32); x = end;
     }
     let last: Image | undefined;
     for (const job of this.jobs.values()) {
@@ -230,7 +229,7 @@ function lay(inks: Uint32Array, decals: Uint8Array, image: Image) {
   const pixels = new Uint32Array(src.buffer);
   for (let j = 0, i = 0; j < rows; j++) for (let k = 0, d = ((top + j) * paper + left) * 4; k < cols; k++, i += 4, d += 4) {
     const alpha = src[i + 3];
-    if (!alpha) continue;
+    if (!alpha && decals[d + 3]) continue;
     // Keep coverage over the player's paint. Over a solid backing, blend here.
     if (alpha < 255 && decals[d + 3]) {
       for (let c = 0; c < 3; c++) decals[d + c] = Math.round(decals[d + c] + (src[i + c] - decals[d + c]) * alpha / 255);

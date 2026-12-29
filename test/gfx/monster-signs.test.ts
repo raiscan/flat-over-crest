@@ -71,6 +71,23 @@ test('a matched pair shares one print across all three models and keeps its soft
   expect(() => sheet.reserve('primary', [3, .47], p => p.name('triple', 10, 0, 95, 80))).toThrow('whole name');
 });
 
+test('the pale rim reaches below the transparent edge for the smaller livery', () => {
+  const p = new Press();
+  p.add('0 0 20 0 20 20 0 20');
+  p.print(0xf85a27, 2, 0x1c1213, 1, 0xffebb8);
+  const rgba = p.run(56, 56), at = (28 * 56 + 1) * 4;
+  expect([...rgba.slice(at, at + 8)]).toEqual([255, 235, 184, 0, 255, 235, 184, 255]);
+});
+
+test('taking off the race number leaves even the transparent edge of the name alone', () => {
+  const sheet = new Signs();
+  sheet.reserve('primary', [.43, .27], p => { p.numbered = true; });
+  const { y, h } = sheet.reserve('primary', [3, .54], p => p.name('triple'));
+  // The smaller livery samples four texels at a time. Even the colour under zero alpha contributes.
+  const panel = (plain: boolean) => sheet.print(14, plain).decals.subarray(y * paper * 4, (y + h) * paper * 4);
+  expect(Buffer.compare(panel(true), panel(false))).toBe(0);
+});
+
 test('the milk float shares the ink across the light box and the longer side panel', () => {
   const sheet = new Signs(), run = spyOn(Press.prototype, 'run');
   try {
