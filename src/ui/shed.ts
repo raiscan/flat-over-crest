@@ -27,7 +27,7 @@ export function trickWord(ctx: Ctx, car: ShedCar | 'moonster') {
 }
 
 /** Sheets side by side. The cheat takes what they leave of the last row. */
-// Four across keeps the two machines powered by feet on the same shelf.
+// The rows share the height, however many there are: the cheat and the red sheet come and go.
 const ACROSS = 4;
 
 export const SHED_CSS = css`
@@ -82,7 +82,7 @@ export const SHED_CSS = css`
 .foc.compact .foc-garage .show.reader .line { margin-top: 8u; font-size: 22u; }
 .foc-garage .show.fun .get { font-size: 31u; max-width: 710u; }
 .foc-garage .show.fun .get .foc-ico { width: 30u; height: 30u; flex: none; color: var(--sig); }
-.foc-shed .shelf { position: absolute; left: 0; top: 100u; bottom: 108u; width: 792u; display: grid; grid-template-columns: repeat(${ACROSS}, 1fr); grid-template-rows: repeat(${Math.ceil(SHED.length / ACROSS)}, minmax(0, 1fr)); grid-auto-rows: 65u; gap: 13u; }
+.foc-shed .shelf { position: absolute; left: 0; top: 100u; bottom: 108u; width: 792u; display: grid; grid-template-columns: repeat(${ACROSS}, 1fr); grid-auto-rows: minmax(0, 1fr); gap: 13u; }
 .foc-shed .tile { position: relative; background: rgba(10,12,13,.84); border: var(--hairline) solid var(--hair); border-radius: 10u; display: flex; flex-direction: column; justify-content: center; align-items: center; transition: transform .2s var(--ease), background .15s; }
 .foc-shed .picture { position: absolute; inset: 0 0 38u; background: center / contain no-repeat; display: grid; place-items: center; }
 .foc-shed .picture .foc-trick-pic { width: 92u; height: min(92u, 100%); }
@@ -124,7 +124,7 @@ export const SHED_CSS = css`
 .foc.compact .foc-garage .show.fun .get { font-size: 24u; margin-top: 12u; }
 .foc.compact .foc-shed .foc-prompts { gap: 10u; }
 .foc.compact .foc-shed .foc-prompt { gap: 7u; letter-spacing: .07em; }
-.foc.compact .foc-shed .shelf { top: 64u; bottom: 70u; gap: 9u; width: 548u; grid-auto-rows: 50u; }
+.foc.compact .foc-shed .shelf { top: 64u; bottom: 70u; gap: 9u; width: 548u; }
 .foc.compact .foc-shed .tile b { bottom: 5u; font-size: 20u; letter-spacing: .03em; }
 .foc.compact .foc-shed .tile.all { gap: 2u; } .foc.compact .foc-shed .tile.all b { font-size: 18u; }
 .foc.compact .foc-shed .tile.all .foc-trick-pic { width: 26u; height: 26u; }
