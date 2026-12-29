@@ -18,7 +18,7 @@ export class Dismount {
   private readonly spin: Quat = [0, 0, 0, 1];
   private separate = 0;
   private lost = false;
-  constructor(private boots: boolean) { this.who = new Figure('rider', boots); }
+  constructor(private steelShoe: boolean, bicycle = false) { this.who = new Figure('rider', steelShoe || bicycle); }
 
   update(m: Moment, time: number) {
     const { car, ground, hill } = m, state = car.shed!;
@@ -58,7 +58,7 @@ export class Dismount {
     }
     a.solve(); this.separate = smoothstep(0, hill === 'grass' ? .19 : .12, t);
     // The flat track rider's steel shoe has a mind of its own. It stops where it came off.
-    this.lost = this.boots && t > .42;
+    this.lost = this.steelShoe && t > .42;
     if (this.lost) {
       const k = smoothstep(.42, 1.03, t), bx = x0 + 1.6 * k, bz = z0 + .38;
       offset(this.boot.at, zero, inv, bx - car.pos[0], ground!.height(bx, bz) + .05 + 1.14 * (1 - k) + wave(t, .42, 1.03) - car.pos[1], bz - car.pos[2]);

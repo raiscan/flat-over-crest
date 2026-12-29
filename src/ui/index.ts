@@ -3,6 +3,7 @@
  * the canvas) and returns the handle the game talks to. See types.ts for who does what.
  */
 
+import { pedalState } from '../shared/secondwind.ts';
 import { ROW, TRUCK_ROW, sold } from '../shared/prizes.ts';
 import { instead, kindOf, mayGo, mayRace } from '../shared/rwc.ts';
 import { CAR_SPEC, SHED, isTruck, metalOf, type CarId, type ShedCar, type PlaceId, type Settings, type StageSpec, type TyreId } from '../contracts.ts';
@@ -390,7 +391,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       trick = !info.spec.hill && inShed(car) ? new TrickSign(ctx, car, hud.trickSeat, pad.horn) : undefined;
     },
 
-    hud(frame: HudFrame) { lastMark = frame.climb?.height ?? frame.time; if (screen === 'drive') { hud.frame(frame); trick?.frame(frame); if (race?.dials?.car === 'secondwind') pad.crank(frame.pose?.shed?.[2] ?? 0); } },
+    hud(frame: HudFrame) { lastMark = frame.climb?.height ?? frame.time; if (screen === 'drive') { hud.frame(frame); trick?.frame(frame); if (race?.dials?.car === 'secondwind') pad.crank(pedalState(frame.pose?.shed, frame.climb?.hill.hill)?.[2] ?? 0); } },
     split(event: SplitEvent) { hud.showSplit(event); },
     penalty(seconds, reason) { hud.showPenalty(seconds, reason); },
     replay(frame: ReplayFrame) { if (screen === 'replay') replayScreen?.frame(frame); },

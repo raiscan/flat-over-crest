@@ -167,3 +167,10 @@ test('people get louder as the climb goes on and jump when a flag goes by, in fe
   expect(at(32, false, 1.55).jump).toBe(false);
   expect(at(32, false, 2.7).jump).toBe(true);
 });
+
+test('the landing point of a push bike cannot be saved as a pedal stroke', async () => {
+  const stage = await generateStage(hill), tape = new RunTape(), car = vehicleState();
+  car.shed = [.6, 0, 4, .3]; tape.push(car, 0);
+  car.shed = [.6, .01, 33, -72]; tape.push(car, 1, true);
+  expect(packGhost(tape, stage.road, hill, 'secondwind')).toBeNull();
+});

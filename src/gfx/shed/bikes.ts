@@ -367,7 +367,7 @@ export function act(id: CarId): Act {
       if (fall) rider.tumble(fall, Math.floor(state![1]) + Number(!pegs), lean < 0 ? -1 : 1, bike === 'toaster' ? state![2] : 0);
       rider.solve(m); if (iron) for (let i = 0; i < 2; i++) boot!.settle(rider, i);
       if (bicycle && !fall) for (let i = 0; i < 2; i++) axis(rider.boots[i].q, 1, 0, 0, 0);
-      if (away) (landing ??= new Dismount(!!skim)).update(m, sinceMark);
+      if (away) (landing ??= new Dismount(!!skim, !!bicycle)).update(m, sinceMark);
       mated = !!m.pillion && !m.parked && !m.inside;
       if (mated) {
         const seat = PILLION[bike], front = bike === 'margherita' || bike === 'secondwind', coat = rider.pose('crew_rider_chest')!;

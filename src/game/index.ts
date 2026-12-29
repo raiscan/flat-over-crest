@@ -9,7 +9,7 @@ import { AIRS } from '../gfx/places.ts';
 import { Popup } from '../gfx/popup.ts';
 import { hillById, solo } from '../shared/climb.ts';
 import { HillBike, RUN_OUT } from '../sim/climb.ts';
-import { flaps } from '../shared/secondwind.ts';
+import { flaps, pedalState } from '../shared/secondwind.ts';
 import { CO_DRIVER } from '../shared/codrivers.ts';
 import { mateOf } from '../shared/onesies.ts';
 import { factsOf } from '../shared/places.ts';
@@ -973,7 +973,10 @@ class Rally {
     this.clock = bike.time; this.trip += car.speed * STEP;
     for (let i = from; i < this.events.length; i++) this.tape.events.push({ time, event: this.events[i] });
     const finish = bike.end && this.phase === 'running';
-    if (finish || !(this.ticks % 2)) this.tape.push(car, time);
+    // Never blend a pedal angle with the place where the rider landed.
+    const dismount = !!finish && bike.id === 'secondwind';
+    if (dismount) copyCar(this.previous, car);
+    if (finish || !(this.ticks % 2)) this.tape.push(car, time, dismount);
     if (finish) {
       this.phase = 'finished';
       const hill = bike.hill, ride = this.round.finish(bike);
@@ -1379,7 +1382,7 @@ class Rally {
     scene.lights.reverse = car.gear < 0;
     const m = this.motor; scene.bare = m ? this.bare : undefined; scene.battered = m ? this.bruises : undefined; scene.fumes = undefined; scene.lights.power = undefined;
     if (m) { const { strain } = this.owned ?? {}, dark = (strain?.ills.lamp ?? ill(m, 'lamp')) >= TROUBLE; scene.lights.power = (m.parts.lamps ? 1 : 0.55) * (dark ? 0.55 : 1); if (strain && this.phase !== 'replay') { this.fumes[0] = strain.smoke; this.fumes[1] = strain.steam; scene.fumes = this.fumes; } }
-    scene.horn = !paused && foreground && this.screen === 'drive' && (this.phase === 'countdown' || this.phase === 'running') && (this.input.horn || this.looms() || this.activeCar === 'secondwind' && !!car.shed?.[3]);
+    scene.horn = !paused && foreground && this.screen === 'drive' && (this.phase === 'countdown' || this.phase === 'running') && (this.input.horn || this.looms() || this.activeCar === 'secondwind' && !!pedalState(car.shed, scene.hill)?.[3]);
     this.updateAudio(time, paused);
     if (this.screen === 'drive') this.updateHud();
     this.world!.frame(scene);
@@ -1402,7 +1405,7 @@ class Rally {
       crowdDist = Math.min(crowdDist, dx * dx + dz * dz);
     }
     audio.crowdDistance = Math.sqrt(crowdDist);
-    audio.horn = this.scene.horn;
+    audio.horn = this.scene.horn; audio.hill = this.scene.hill;
     this.cheer = audio.horn ? 1 : Math.max(0, this.cheer - dt * 0.55); // they answer the horn, and calm down again
     if (this.scene.hill && this.vehicle instanceof HillBike) {
       this.scene.cheering = crowd(audio, this.vehicle.hill, car, this.cheer, this.settings.units === 'mph');
@@ -1430,7 +1433,8 @@ class Rally {
       rough += w.surface === Surface.Tarmac || w.surface === Surface.WetTarmac ? 0 : Math.abs(w.travel);
     }
     const light = Math.min(0.15, rough * 0.95) * saturate(Math.abs(car.speed) / 20) + Math.min(0.12, slip * 0.012);
-    const parp = this.activeCar === 'secondwind' && car.shed?.[3] ? (.14 + .42 * car.shed[0]) * (.78 + .22 * Math.sin(flaps(car.shed[3], car.shed[0]) * 6.283185)) : 0;
+    const feet = this.activeCar === 'secondwind' && pedalState(car.shed, this.scene.hill);
+    const parp = feet && feet[3] ? (.14 + .42 * feet[0]) * (.78 + .22 * Math.sin(flaps(feet[3], feet[0]) * 6.283185)) : 0;
     const pull = parp || 0.16 * (CAR_SPEC[this.activeCar].brawn ?? 0) * car.throttle * car.boost; // one has it in one's hands
     if (light > 0.022 || Math.max(this.rumbleHit, pull) > 0.02) this.input.rumble(Math.max(this.rumbleHit, pull), Math.max(light, this.rumbleLight), 85);
     this.rumbleAt = this.clock + 0.081;
