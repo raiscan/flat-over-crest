@@ -60,7 +60,10 @@ test('lock the brakes, roll over the line and see the same winning wheel after a
     const v = new HillBike(stage, ground, 'conker'), e: SimEvent[] = [];
     v.setAids(LEVELS.off); v.descend();
     const brakes = gas(0, 0, 1), race = v.cheese!;
-    for (let i = 0; i < 12 * hz; i++) v.step(1 / hz, i >= 3 * hz && i < 4 * hz ? brakes : go, e);
+    let i = 0;
+    for (; i < 12 * hz && !v.end; i++) v.step(1 / hz, i >= 3 * hz && i < 4 * hz ? brakes : go, e);
+    expect(race.show(race.live.tick * dt).wheels).toEqual(race.live.wheels);
+    for (; i < 12 * hz; i++) v.step(1 / hz, go, e);
     expect(v.end).toBe('home'); expect(v.down!.place).toBeGreaterThan(1);
     expect(v.down!.fallen).toBeGreaterThan(1);
     expect(e.filter(x => x.type === 'trick' && x.what === 'fall')).toHaveLength(1);

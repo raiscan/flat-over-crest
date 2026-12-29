@@ -106,7 +106,8 @@ class Field implements CheeseFrame {
         w.y = this.ground.height(w.x, w.z) + CHEESES[w.kind].radius + lift * 1.55;
         w.lean *= .93;
         w.x = w.catchX + lift * (w.catcher * 2.35 - w.catchX);
-        if (this.down) {
+        // The live race is scored after the wheels move. A replay already knows who won.
+        if (this.down && this.tick > this.finish) {
           const winner = this.winner === w.number, walk = smoothstep(33, 267, Math.min(this.tick - this.finish, w.caught + 33));
           // Carry it across behind the rider before stepping forward for the picture.
           const out = smoothstep(130, 267, Math.min(this.tick - this.finish, w.caught + 33));
