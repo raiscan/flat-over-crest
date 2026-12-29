@@ -208,7 +208,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       case 'help': return new HelpScreen(ctx);
       case 'pad': return host.pad ? new PadScreen(ctx, host.pad) : null;
       case 'pause': return new PauseScreen(ctx, {
-        hill: !!race?.spec.hill,
+        hill: !!race?.spec.hill, arena: !!race?.spec.arena,
         resume: () => show('drive'),
         retry: race?.rival || host.privateer.driving ? undefined : () => host.retry(),
         photo: race?.rival ? undefined : () => ctx.open('photo', true),
@@ -393,7 +393,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     indoors(on) { backdrop.indoors(on); },
     portrait(source, box) { ctx.portrait.take(source, box, lookOf(host.getSettings())); },
     waiting(label) { backdrop.wait(screen === 'garage' ? label : null); },
-    stageReady(info: RaceInfo) { if (!!race?.rival !== !!info.rival || !!race?.spec.hill !== !!info.spec.hill || once !== host.privateer.driving) delete made.pause; once = host.privateer.driving; race = info; lastMark = 0; loading.setPreview(info.preview); hud.choose(host.getSettings()); hud.begin(info);
+    stageReady(info: RaceInfo) { if (!!race?.rival !== !!info.rival || !!race?.spec.hill !== !!info.spec.hill || !!race?.spec.arena !== !!info.spec.arena || once !== host.privateer.driving) delete made.pause; once = host.privateer.driving; race = info; lastMark = 0; loading.setPreview(info.preview); hud.choose(host.getSettings()); hud.begin(info);
       trick?.remove(); rear?.remove(); const car = info.dials?.car ?? host.getSettings().car;
       pad.pedals(car === 'secondwind');
       rear = monsterFrame(car) ? new RearSign(hud.trickSeat, pad, car === 'sixpence') : undefined;

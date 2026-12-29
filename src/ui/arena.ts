@@ -58,7 +58,7 @@ export class RingDoor implements Screen {
     this.cars = [...this.trucks, ...others];
     if (car && monsterFrame(car) && this.trucks.includes(car)) this.car = car;
     const n = this.ctx.host.ringBest?.() ?? 0; this.best.textContent = n ? 'Best   ' + points(n) : '';
-    this.show();
+    this.show(car ? undefined : this.look?.body);
   }
   private show(body?: string) {
     const id = this.car, s = this.ctx.settings();
@@ -206,6 +206,8 @@ export const ARENA_CSS = css`
 .foc.compact .ring-hud .ring-cups { transform-origin: top right; }
 .foc.compact .ring-hud .ring-chain { transform-origin: bottom right; }
 .foc.compact .foc-hud.for-points .foc-trick-seat { bottom: 155u; }
-.foc.touching .ring-hud .ring-chain { left: 50%; transform: translateX(-50%); transform-origin: bottom left; scale: .68; }
-.foc.touching .ring-hud .ring-cups { top: 95u; }
+.foc.touching .ring-hud .ring-chain { top: 0; bottom: auto; right: 338u; transform-origin: top right; scale: .67; }
+.foc.compact.touching .ring-hud .ring-chain { right: 242u; scale: .56; }
+.foc.compact .foc-ring-pick .ring-go { margin-top: 13u; }
+.foc.compact .foc-ring-pick .foc-take { min-height: 80u; font-size: 45u; padding: 12u 23u; }
 `;

@@ -23,6 +23,8 @@ test('one door in the shed lends a truck and stays shut in a race', () => {
   expect(screen.choosing).toBeTrue(); screen.nav('tabR'); screen.nav('ok');
   expect(starts[0][0].arena).toBe('points'); expect(starts[0][1].arena).toBe('pogo');
   expect(starts[0][1].arenaLook?.body).not.toBe('pickup');
+  screen.leave(); screen.enter(); screen.nav('ok');
+  expect(starts.pop()![1].arenaLook).toEqual(starts[0][1].arenaLook);
   screen.nav('down'); screen.nav('right'); screen.nav('right'); screen.nav('ok');
   expect(starts[1][0].arena).toBe('drive'); expect(starts[1][1].arena).toBe('vesper');
   screen.nav('right'); screen.nav('ok'); expect(starts[2][1].arena).toBe('potato');
