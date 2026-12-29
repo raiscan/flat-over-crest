@@ -2,11 +2,11 @@
  * bun tools/cheese.ts [--shed] [--bike conker] [--check]
  * The rider can see a wheel only in the chase camera, over the ground in front.
  * It takes forty steps for the rider to answer a change (a third of a second). */
-import { BIKES, type Ground, type SimEvent, type StageData } from '../src/contracts.ts';
+import { BIKES, type Controls, type Ground, type SimEvent, type StageData, type VehicleState } from '../src/contracts.ts';
 import { CameraRig, newCamera } from '../src/game/camera.ts';
 import { neutral } from '../src/game/input.ts';
 import { FRAME, type Bike } from '../src/shared/bikes.ts';
-import { CHEESES, type Wheel } from '../src/shared/cheese.ts';
+import { CHEESES, FLAG, type Wheel } from '../src/shared/cheese.ts';
 import { inGarage } from '../src/shared/shed.ts';
 import { ride } from './climb.ts';
 import { HILLS, solo } from '../src/shared/climb.ts';
@@ -25,6 +25,13 @@ function visible(c: ReturnType<typeof newCamera>, w: Wheel, ground: Ground) {
     if (ground.height(c.pos[0] + t * x, c.pos[2] - d) > c.pos[1] + y * t) return false;
   }
   return true;
+}
+
+/** Change feet each half turn. Let the air go when the cushion is full. */
+function pedal(hand: Controls, car: VehicleState, tick: number) {
+  const [air, , , open] = car.shed!;
+  hand.brake = Number(tick % 144 < 72); hand.throttle = 1 - hand.brake;
+  hand.aero = air >= .99 || open > 0 && air > .01;
 }
 
 export function climb(stage: StageData, ground: Ground, id: Bike, line: number, row: number, dodge: boolean) {
@@ -60,6 +67,7 @@ export function climb(stage: StageData, ground: Ground, id: Bike, line: number, 
     hand.steer = clamp(error * 7 + car.angVel[1] * .56, -.95, .95);
     if (!car.wheels[0].contact && car.angVel[0] > .16) easing = .12;
     hand.throttle = easing > 0 ? .51 : 1; easing -= dt;
+    if (id === 'secondwind') pedal(hand, car, i);
     events.length = 0; bike.step(dt, hand, events);
   }
   const warning = race.live.hit < 0 ? Infinity : bike.time - (seen[race.live.hit] ?? bike.time);
@@ -77,9 +85,10 @@ export function race(stage: StageData, ground: Ground, id: Bike) {
   for (const line of [null, 11, 8.5, 6, 4, 2, 0, -2, -4, -6, -8.5, -11]) {
     bike.setAids(line === null ? LEVELS.full : LEVELS.off);
     bike.place(0); bike.descend();
-    hands.steer = 0;
+    hands.steer = hands.brake = 0; hands.throttle = 1; hands.aero = false;
     for (let t = 0; t < 120 * 61 && !bike.end; t++) {
       if (line !== null) {
+        if (id === 'secondwind') pedal(hands, car, Math.max(0, t - FLAG));
         const x = line * Math.min(1, (stage.road.length - car.s + 8) / 46);
         hands.steer = clamp(Math.atan2(car.d - x, 12) * 3.6 + car.angVel[1] * .56, -1, 1);
       }

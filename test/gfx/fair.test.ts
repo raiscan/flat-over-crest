@@ -5,6 +5,8 @@ import { layOut } from '../../src/gfx/props/layout.ts';
 import { inHand, POSE_STRIDE, writePose } from '../../src/gfx/props/pose.ts';
 import { HILLS } from '../../src/shared/climb.ts';
 import { CameraRig, newCamera } from '../../src/game/camera.ts';
+import { act, KNOT } from '../../src/gfx/shed/bikes.ts';
+import type { Moment } from '../../src/gfx/shed/index.ts';
 import { offset } from '../../src/gfx/shed/crew.ts';
 import { FRAME } from '../../src/shared/bikes.ts';
 import type { SimEvent, Vec3 } from '../../src/contracts.ts';
@@ -178,4 +180,23 @@ test('the tripods follow the rider down, from the near side of the flag to the g
   expect(furthest).toBeLessThan(50);
   expect(covered).toBe(0);
   expect(Math.abs(camera.pos[2] - car.pos[2])).toBeLessThan(30);
+});
+
+test('the scarf stays on the rider when the push bike goes down on its side', () => {
+  const bike = new HillBike(stage, ground, 'secondwind'), dt = 1 / 120, events: SimEvent[] = [];
+  bike.setAids(LEVELS.off); bike.descend();
+  const pose = act(bike.id)!, hands = gas(), knot: Vec3 = [0, 0, 0];
+  const m: Moment = { car: bike.state, ground, hill: hill.hill, dt, parked: false, inside: false, push: [0, 0, 0], events, time: 0 };
+  let loose = 0;
+  for (let i = 0; i < 1200; i++) {
+    hands.handbrake = Number(i >= 390 && i < 545);
+    bike.step(dt, hands, events); m.time += dt; pose.update(m); events.length = 0;
+    if (!bike.down!.fallen) continue;
+    const coat = pose.pose('crew_rider_chest', [0, 0, 0, 1], [0, 0, 0])!;
+    offset(knot, coat.at, coat.q, ...KNOT);
+    const scarf = pose.pose('crew_rider_scarf', [0, 0, 0, 1], [0, 0, 0])!;
+    loose = Math.max(loose, Math.hypot(knot[0] - scarf.at[0], knot[1] - scarf.at[1], knot[2] - scarf.at[2]));
+  }
+  expect(bike.down!.fallen).toBeGreaterThan(1);
+  expect(loose).toBeLessThan(1e-6);
 });

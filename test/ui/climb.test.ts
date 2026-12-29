@@ -3,12 +3,13 @@ import { close, open, type El } from './page.ts';
 import { BIKES, type CarId, type StageSpec } from '../../src/contracts.ts';
 import { DEFAULTS } from '../../src/game/records.ts';
 import { FRAME } from '../../src/shared/bikes.ts';
-import { HILLS } from '../../src/shared/climb.ts';
+import { HILLS, solo } from '../../src/shared/climb.ts';
 import { HillBook, Round, type Try } from '../../src/game/climb.ts';
 import { altitude, HillScore, HillsScreen } from '../../src/ui/climb.ts';
 import type { Ctx } from '../../src/ui/core.ts';
 import { PauseScreen } from '../../src/ui/menus.ts';
 import { Hud } from '../../src/ui/hud.ts';
+import { wantGhost } from '../../src/ui/stages.ts';
 import type { HudFrame, StartOptions } from '../../src/ui/types.ts';
 
 beforeAll(open); afterAll(close);
@@ -28,13 +29,16 @@ test('a car driver can ride at once and keeps the car', () => {
   page.nav('ok'); page.nav('back');
   expect(starts).toEqual([{ bike: 'conker', ghost: true }]); expect(where).toEqual([HILLS[0].id, 'race']);
   expect(settings.car).toBe('vesper');
+  wantGhost(false); page.nav('ok'); wantGhost(true);
+  expect(starts[1].ghost).toBe(false);
 });
 
 test('choose any available solo bike, and only those, with the two shoulder buttons', () => {
   const { page, starts, where, settings } = rider('mousetrap', [...Object.keys(FRAME) as CarId[], 'vesper', 'sidekick', 'piggyback']);
-  for (const _ of Object.keys(FRAME)) { page.nav('start'); page.nav('tabR'); }
+  const bikes = Object.keys(FRAME).filter(solo);
+  for (const _ of bikes) { page.nav('start'); page.nav('tabR'); }
   expect(starts[0].bike).toBe('mousetrap');
-  expect(starts.map(o => String(o.bike)).sort()).toEqual(Object.keys(FRAME).sort());
+  expect(starts.map(o => String(o.bike)).sort()).toEqual(bikes.sort());
   expect(BIKES.every(b => starts.some(x => x.bike === b))).toBe(true);
   page.nav('tabL'); page.nav('left'); page.nav('ok');
   expect(where.at(-1)).toBe(HILLS.at(-1)!.id); expect(settings.car).toBe('mousetrap');
@@ -89,6 +93,20 @@ test('the target becomes a clock after gold and stays visible as a flag goes by'
   expect(up.textContent).toContain('16 m'); expect(goal.textContent).toContain('0:08.2');
   hud.setUnits('mph'); hud.frame(frame);
   expect(up.textContent).toContain('52 ft'); expect(goal.textContent).toContain('0:08.2');
+});
+
+test('the push bike tells you which foot goes first and when to sound the horn', () => {
+  const { page, el, starts } = rider('secondwind', ['conker', 'secondwind']);
+  page.nav('start'); expect(starts[0].bike).toBe('secondwind');
+  expect(el.textContent).toContain('Pedal');
+  page.nav('tabR'); expect(el.textContent).not.toContain('Pedal');
+  const ctx = { device: 'keyboard', signs: 'letters', host: { sound() {}, resetCar() {} } } as unknown as Ctx;
+  const hud = new Hud(ctx), gate = (hud.el as unknown as El).querySelector('.foc-climb-go')!;
+  hud.setCar('secondwind'); hud.drawPrompts();
+  expect(gate.textContent).toContain('Pedal in turn'); expect(gate.textContent).toContain('B');
+  Object.assign(ctx, { device: 'gamepad' }); hud.drawPrompts();
+  expect(gate.textContent).toContain('LT'); expect(gate.textContent).toContain('RT'); expect(gate.textContent).toContain('RB');
+  hud.setCar('conker'); hud.drawPrompts(); expect(gate.textContent).toContain('Go!');
 });
 
 test('a tyre that stops inches short shows the fraction still to go in feet', () => {

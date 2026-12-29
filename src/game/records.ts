@@ -194,6 +194,8 @@ const fine = (road: RoadData) => (road.count > 13_000 ? 2 : 5);
 /** the number a car has on a ghost: its place in CARS; the trucks have a row of their own further on, so that both lists can grow */
 
 export function packGhost(tape: RunTape, road: RoadData, spec: StageSpec, id: CarId = 'vesper'): string | null {
+  // A shed ride on a hill has no ghost. Its landing point cannot go in a ghost's pedal track.
+  if (spec.hill && id === 'secondwind') return null;
   const count = Math.ceil(tape.duration * HZ) + 1;
   if (count < 2 || count > 60_000) return null;
   const stride = STRIDE + (motorbike(id) ? RIDER : 0), bytes = new Uint8Array(HEADER + count * stride), data = new DataView(bytes.buffer), car = vehicleState();

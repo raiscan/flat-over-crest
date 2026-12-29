@@ -3,6 +3,7 @@
  * the canvas) and returns the handle the game talks to. See types.ts for who does what.
  */
 
+import { pedalState } from '../shared/secondwind.ts';
 import { ROW, TRUCK_ROW, sold } from '../shared/prizes.ts';
 import { instead, kindOf, mayGo, mayRace } from '../shared/rwc.ts';
 import { CAR_SPEC, SHED, isTruck, metalOf, type CarId, type ShedCar, type PlaceId, type Settings, type StageSpec, type TyreId } from '../contracts.ts';
@@ -386,10 +387,11 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     waiting(label) { backdrop.wait(screen === 'garage' ? label : null); },
     stageReady(info: RaceInfo) { if (!!race?.rival !== !!info.rival || !!race?.spec.hill !== !!info.spec.hill || once !== host.privateer.driving) delete made.pause; once = host.privateer.driving; race = info; lastMark = 0; down = false; loading.setPreview(info.preview); hud.choose(host.getSettings()); hud.begin(info);
       trick?.remove(); const car = info.dials?.car ?? host.getSettings().car;
+      pad.pedals(car === 'secondwind');
       trick = !info.spec.hill && inShed(car) ? new TrickSign(ctx, car, hud.trickSeat, pad.horn) : undefined;
     },
 
-    hud(frame: HudFrame) { down = !!frame.climb?.down; lastMark = down ? frame.time : frame.climb?.height ?? frame.time; if (screen === 'drive') { hud.frame(frame); trick?.frame(frame); } },
+    hud(frame: HudFrame) { down = !!frame.climb?.down; lastMark = down ? frame.time : frame.climb?.height ?? frame.time; if (screen === 'drive') { hud.frame(frame); trick?.frame(frame); if (race?.dials?.car === 'secondwind') pad.crank(pedalState(frame.pose?.shed, frame.climb?.hill.hill)?.[2] ?? 0); } },
     split(event: SplitEvent) { hud.showSplit(event); },
     penalty(seconds, reason) { hud.showPenalty(seconds, reason); },
     replay(frame: ReplayFrame) { if (screen === 'replay') replayScreen?.frame(frame); },

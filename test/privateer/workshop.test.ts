@@ -13,13 +13,41 @@ import { ROAD } from '../../src/sim/road.ts';
 import { tuningFor, type Tuning } from '../../src/sim/tuning.ts';
 import { bench, createOwned, kilowatts, sound, tuned, type Build } from '../../src/sim/workshop.ts';
 import { Rng } from '../../src/shared/rng.ts';
-import { fixture } from '../sim/fixture.ts';
+import { fixture, gas, run } from '../sim/fixture.ts';
 
 const build = (id: Build['id'], parts: Parts = {}, ills: Build['ills'] = {}): Build => ({ id, parts, ills, side: 1, fit: newFit() });
 /** those whose model is still being built as well */
 const all = Object.keys(LINES) as Build['id'][], works = all.filter(id => !lineOf(id).humble);
 /** their finished machine is not the rally car of the normal game: the works never made one, or hardly made it stronger */
 const own: Build['id'][] = ['citizen', 'errand', 'dripper', 'teatime', 'twostep'];
+
+describe('a knock in the market', () => {
+  const road = (kind: number, goods?: string) => {
+    const { stage, ground } = fixture(); stage.spec.place = 'medina';
+    stage.colliders.segments = Float32Array.of(0, -8, 0, -8, .4, 1.15, kind);
+    if (goods === 'sign') {
+      stage.props.push({ type: 'arrow_R', s: 8, d: 0, x: 0, y: 0, z: -8, yaw: 0 }, { type: 'market:stall_spice', s: 8, d: 1.2, x: 1.2, y: 0, z: -8, yaw: 0 });
+      stage.colliders.segments = new Float32Array(); stage.colliders.circles = Float32Array.of(0, -8, .16, 1.2, Hit.Post);
+    } else if (goods) stage.props.push({ type: 'market:' + goods, s: 8, d: 0, x: 0, y: 0, z: -8, yaw: 0 });
+    return createOwned(stage, ground, build('vesper', FULL));
+  };
+  test('rescue leaves a jar broken until the next start', () => {
+    const car = road(Hit.Fence, 'jar'), pass = (again?: boolean) => {
+      const hits: SimEvent[] = []; car.place(0, 0, again, 20); run(car, 45, gas(), hits);
+      return hits.filter(e => e.type === 'impact' && e.kind === Hit.Fence).length;
+    };
+    expect([pass(), pass(false), pass()]).toEqual([1, 0, 1]);
+  });
+  test('the repair list tells the goods apart from a fence and a post', () => {
+    const sign = road(Hit.Post, 'sign'); sign.place(0, 0, true, 20); run(sign, 45, gas()); expect(sign.strain.blame.body?.by).toBe('a post');
+    for (const [kind, goods, other] of [[Hit.Fence, 'jar', 'a fence'], [Hit.Post, 'cart', 'a post']] as const) {
+      for (const what of [goods, undefined]) {
+        const car = road(kind, what); car.place(0, 0, true, 20); run(car, 45, gas());
+        expect(car.strain.blame.body?.by).toBe(what ? 'the market goods' : other);
+      }
+    }
+  });
+});
 
 describe('from the dealer to the works', () => {
   test('with every part a rally car is the real one of the normal game, to the last digit, whatever is chosen for it', () => {

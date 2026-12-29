@@ -184,7 +184,7 @@ export interface PropPlacement {
   seed?: number;
 }
 
-export const Hit = { Tree: 0, Rock: 1, Wall: 2, Barrier: 3, Post: 4, Bush: 5, Bale: 6, Building: 7, SnowBank: 8, /** one bay of a wooden fence */ Fence: 9, /** a snow pole */ Pole: 10, /** a light barrier of plastic, red or white: it gives way and takes some speed with it */ Block: 11 } as const;
+export const Hit = { Tree: 0, Rock: 1, Wall: 2, Barrier: 3, Post: 4, Bush: 5, Bale: 6, Building: 7, SnowBank: 8, /** one bay of a wooden fence */ Fence: 9, /** a snow pole */ Pole: 10, /** a light barrier of plastic, red or white: it gives way and takes some speed with it */ Block: 11, /** a rounded bank of packed earth */ Kerb: 12 } as const;
 export type HitKind = (typeof Hit)[keyof typeof Hit];
 
 /** Things the car can touch. People are never in here: they always get out of the way. */
@@ -352,7 +352,7 @@ export interface VehicleState {
 }
 
 /** the tricks of the shed, by the word that physics, picture and sound know them by (src/sim/shed/) */
-export const TRICKS = ['fire', 'bounce', 'tip', 'right', 'fall', 'mount', 'mop', 'twang', 'lean', 'tipped', 'wheelie', 'thump', 'bravo', 'pizza', 'delivered', 'push', 'page', 'fly', 'grunt', 'notch', 'sizzle', 'spin', 'whistle', 'toss', 'cap', 'wave', 'dinner', 'steam'] as const;
+export const TRICKS = ['fire', 'bounce', 'tip', 'right', 'fall', 'mount', 'mop', 'twang', 'lean', 'tipped', 'wheelie', 'thump', 'bravo', 'pizza', 'delivered', 'push', 'page', 'fly', 'grunt', 'notch', 'sizzle', 'spin', 'whistle', 'toss', 'cap', 'wave', 'dinner', 'steam', 'parp', 'creak'] as const;
 export type Trick = (typeof TRICKS)[number];
 export type SimEvent =
   | { type: 'impact'; kind: HitKind | -1; speed: number; pos: Vec3; normal: Vec3; /** it was another car: which of them, as in `meet` */ car?: number }
@@ -391,6 +391,7 @@ export type CameraMode = 'chase' | 'far' | 'bonnet' | 'bumper' | 'cockpit' | 're
 
 export interface AudioFrame {
   cheese?: import('./shared/cheese.ts').CheeseFrame;
+  hill?: StageSpec['hill'];
   car: VehicleState;
   camera: { pos: Vec3; forward: Vec3; up: Vec3; vel: Vec3; mode: CameraMode };
   place: PlaceId;
@@ -406,6 +407,9 @@ export interface AudioFrame {
   /** the player leans on the horn */
   horn: boolean;
   paused: boolean;
+  /** How fast the tape runs, and whether the player has just moved to a different place on it. */
+  replaySpeed?: number;
+  sought?: boolean;
   /** the other player's car */
   rival?: RivalFrame | null;
   /** and the rest of the field on a circuit */ others?: readonly RivalFrame[];
@@ -466,7 +470,7 @@ export const DEALER_ONLY = [
   'curvy', 'passe', 'blur', 'chaperone', 'cattlegrid', 'shortcrust', 'tentpeg', 'luggage', 'boxroom', 'treeline',  'knucklebone', 'brolly', 'hedgefund', 'halfstep', 'soprabito', 'foldaway', 'dressrehearsal', 'snowbun', 'quickmarch', 'feedbag',
 ] as const;
 /** Out of the shed behind the garage (src/shared/shed.ts): things with an engine that nobody asked for. They go on every road and round every circuit, and nothing they do counts: no time, no medal, no coin, no cup, no career */
-export const SHED = ['runnerbean', 'royal', 'potato', 'fishtank', 'puddle', 'margherita', 'longweekend', 'fullenglish', 'boilwash', 'kettle', 'sidekick', 'piggyback', 'dafter', 'marketday', 'greatgrandad', 'centopiedi', 'soupkitchen'] as const;
+export const SHED = ['runnerbean', 'royal', 'potato', 'fishtank', 'puddle', 'margherita', 'longweekend', 'fullenglish', 'boilwash', 'kettle', 'sidekick', 'piggyback', 'dafter', 'marketday', 'greatgrandad', 'centopiedi', 'soupkitchen', 'secondwind'] as const;
 export type ShedCar = (typeof SHED)[number];
 /** Motorbikes that stand in the garage and are bought with coins like a car. They win what a car wins, on every road and every circuit. Neither career and neither championship has a class for them, so they are no CARS */
 export const BIKES = ['billycan', 'conker', 'mousetrap', 'lighthouse', 'elbows', 'carryon', 'organetto', 'teaspoon', 'toaster', 'settee', 'tembo', 'tabby', 'carousel'] as const;
@@ -633,6 +637,7 @@ export const CAR_SPEC: Record<CarId, CarSpec> = {
   marketday: { maker: 'Kitami', name: 'Market Day', line: 'Six for the price of five. Hold on to your carrots.', wheelbase: 3.4, track: 1.86, radius: 0.6, tyre: 0.18, size: [2.12, 2.95, 5.3], top: 3.46, eye: [0.47, 2.44, -1.5], gaze: 2, lid: [1.98, 2.76], behind: [8.8, 5.1], pipes: [[1.1, 0.9, -0.06]], soot: true, lamps: 1.7, paint: 'colours', limit: 2800, works: { primary: '#4f8f4a', secondary: '#f3efe0', accent: '#dd4a2c' }, shed: true },
   greatgrandad: { maker: 'Wade', name: 'Great-Grandad', line: 'Glasses, moustache, cap. Now he can see the road.', wheelbase: 4, track: 1.88, radius: 0.6, tyre: 0.18, size: [2.24, 3.02, 6.4], top: 3.27, eye: [0.46, 2.45, -0.3], gaze: 2, lid: [2.3, 1.3], behind: [9.6, 5.2], pipes: [[1.02, 0.6, 1.16]], soot: true, lamps: 1.7, paint: 'colours', limit: 2400, works: { primary: '#7c2f2a', secondary: '#8a7a5c', accent: '#c8352b' }, shed: true },
   centopiedi: { maker: 'Brenta', name: 'Centopiedi', line: 'A hundred feet. It wears six of them on the road.', wheelbase: 3.6, track: 2, radius: 0.63, tyre: 0.2, size: [2.42, 2.76, 6.7], top: 3.48, eye: [0.47, 2.34, -1.95], gaze: 2, lid: [1.9, 3.12], behind: [10, 5.2], pipes: [[-1.32, 3.06, -0.95], [1.32, 3.06, -0.95]], up: true, soot: true, lamps: 1.8, paint: 'colours', limit: 2500, works: { primary: '#8fb339', secondary: '#4c6b1f', accent: '#e8622c' }, shed: true },
+  secondwind: { maker: 'Tuppence', name: 'Second Wind', line: 'Left, right, nice and slow. Hold the horn for a second wind.', wheelbase: 1.18, track: .18, radius: .35, tyre: .024, size: [.73, 1.22, 2.1], top: 1.92, eye: [0, 1.65, .06], gaze: 3.3, lid: [1.22, .79], pipes: [], paint: 'colours', limit: 6000, works: { primary: '#242321', secondary: '#f2d798', accent: '#b1482a' }, shed: true },
   soupkitchen: { maker: 'Norrbo', name: 'Soup Kitchen', line: 'Today: soup. Tomorrow: soup. Mind the pans.', wheelbase: 3.9, track: 2, radius: 0.63, tyre: 0.19, size: [2.48, 3.54, 6.5], top: 4.37, eye: [0.5, 2.6, -1.75], gaze: 2, lid: [2.02, 3.04], behind: [10.6, 6.3], pipes: [[-1.24, 0.72, 0.16], [1.24, 0.72, 0.16]], soot: true, lamps: 1.8, paint: 'colours', limit: 2300, works: { primary: '#e9e4d6', secondary: '#2b6a8c', accent: '#e6b422' }, shed: true },
 };
 /** an engine that is not the one CAR_SPEC speaks of: rpm where it stops, and whether it is a diesel */
@@ -770,8 +775,11 @@ export interface SceneFrame {
   /** seconds since the clock started for this run; 0 before that and in the menus */ begun?: number;
   /** in a replay: where on the tape we are, and the car at any other moment of it. What lies beside the road is worked out from there, so that one can jump about */
   reel?: Reel | null;
+  /** How much coloured smoke and paper to throw at the finish in the square. Zero elsewhere. */ salute?: number;
 }
 export interface Reel {
+  /** The other driver in this race, never a personal ghost. */
+  rival?: { sampleCar(time: number, out: VehicleState): CarId | null } | null;
   time: number; readonly duration: number; sample(time: number, out: VehicleState): unknown;
   /** To put what has already landed back in its place after winding through a throw. */
   readonly events?: readonly { time: number; event: SimEvent }[];

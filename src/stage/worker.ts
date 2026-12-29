@@ -1,5 +1,5 @@
 import { Carver } from './carve.ts';
-import type { Job } from './generate.ts';
+import { finish, type Job } from './generate.ts';
 import { buildLand, posted, type Land } from './land.ts';
 import { choosePlan, drawnRoad, tryRoute } from './plan.ts';
 
@@ -7,7 +7,7 @@ import { choosePlan, drawnRoad, tryRoute } from './plan.ts';
 let land: Land | null = null, carver: Carver | null = null;
 const reply = (id: number, result: unknown, transfer: Transferable[] = []) => (self as unknown as Worker).postMessage({ id, result }, transfer);
 
-self.onmessage = (e: MessageEvent<Job>) => {
+self.onmessage = async (e: MessageEvent<Job>) => {
   const job = e.data;
   try {
     switch (job.type) {
@@ -15,6 +15,10 @@ self.onmessage = (e: MessageEvent<Job>) => {
       case 'route': return reply(job.id, tryRoute(job.spec, land!, job.run));
       case 'lay': return reply(job.id, { ...choosePlan(job.spec, land!, [drawnRoad(job.spec, land!)]), land: null });
       case 'plan': carver = new Carver({ ...job.plan, land: land! }); return reply(job.id, true);
+      case 'town': {
+        const stage = await finish(carver!.plan.spec, carver!.plan, job.raw, () => {});
+        return reply(job.id, stage, stage.terrain.levels.flatMap(l => [l.height.buffer, l.coarse.buffer, l.d.buffer, l.s.buffer, l.mask.buffer] as Transferable[]));
+      }
       case 'tiles': { const out = job.list.map(t => carver!.tile(t.level, t.ix, t.iz)); return reply(job.id, out, out.flatMap(t => [t.height.buffer, t.d.buffer, t.s.buffer, t.mask.buffer] as Transferable[])); }
     }
   } catch (problem) { (self as unknown as Worker).postMessage({ id: job.id, error: String((problem as Error)?.stack ?? problem) }); }

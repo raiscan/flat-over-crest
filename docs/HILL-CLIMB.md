@@ -13,6 +13,8 @@ Left and right choose a hill. The shoulders of the controller, or **Q** and **E*
 
 **Up and down** change the help for this visit to the hills. The help on the road stays as you left it. With full help pick a line at the gate and hold the right trigger. On the keyboard hold **↑**. The rider will help you keep to your line and ease off as the front wheel comes up. Without help that bit is yours. Lift too late and you'll be sitting in the sand watching your bike come down. Lift too early and it may never get up there.
 
+On **Second Wind**, squeeze the left trigger, then the right, in a steady rhythm. On the keyboard try **S**, then **↑**. Each push fills the pink bag. Save the wind for the steep bit. Give the horn a short squeeze (**B** on the keyboard), then keep pedalling to fill up again. One long blast can flip you over. With full help, hold Go to pedal.
+
 The rider throws both hands up on the summit. Miss it and you may have time to get up and bow while the bike is still coming down.
 
 **Again** is the first button. Press **A** or **Enter** as soon as a ride ends. **View** or **R** takes you straight back to the gate even halfway up. Watch a replay or go back to **Hills** if you fancy a change.
@@ -39,6 +41,7 @@ The chalk on the green is the finish. You can cross it on your bottom. Bronze fo
 bun tools/climb.ts --check --lines 25 --map hill-maps
 bun tools/climb.ts --bike conker --hill grass
 bun tools/climb.ts --shed --hill sand
+bun tools/climb.ts --shed --bike secondwind --lines 25 --check
 bun tools/cheese.ts --shed --check
 ```
 
@@ -46,7 +49,9 @@ By default the first tool tries Mount Sandwich, Ben Slippy and The Cheese Grater
 
 `--check` asks that each garage bike tried can beat its time. In ten goes with full help the Conker should get at least bronze nine times and gold once or twice. Try the usual 25 lines before failing a time on the strength of a narrow search.
 
-On Hard Cheese the [second tool](../tools/cheese.ts) tries every line against every row, first looking up and then holding the line. The rider sees only what clears the ground in chase view and reacts a third of a second later. `+` means over the top, `c` hit by cheese, `s` stuck, `b` over backwards and `o` outside the tape. On the way down the first column gives the place with full help and the throttle held. The next eleven give the places without help, from left to right as you face down the hill. An exclamation mark means a tumble. The tool checks that each bike can get up against all three rows, beat the whole field coming down upright and finish upright in the first four with full help.
+With Second Wind the five runs on each line try legs alone, an early blast, a single full blast, short toots and a full blast each time the bag fills. The checks look for bronze on legs alone, silver with one good blast and a line over the top with short toots. The clumsy rider holds Go for ten tries with full help.
+
+On Hard Cheese the [second tool](../tools/cheese.ts) tries every line against every row, first looking up and then holding the line. The rider sees only what clears the ground in chase view and reacts a third of a second later. `+` means over the top, `c` hit by cheese, `s` stuck, `b` over backwards and `o` outside the tape. On Second Wind the rider pedals every 0.6 seconds and blows the horn when the bag fills. On the way down the first column gives the place with full help and Go held down. The next eleven give the places without help, from left to right as you face down the hill. An exclamation mark means a tumble. The tool checks that each bike can get up against all three rows, beat the whole field coming down upright and finish upright in the first four with full help.
 
 ## Under the wheels
 

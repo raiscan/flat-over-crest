@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { BIKES, Surface, type SimEvent } from '../../src/contracts.ts';
 import { HILLS, summit } from '../../src/shared/climb.ts';
 import { LEVELS } from '../../src/shared/help.ts';
+import { tuningFor } from '../../src/sim/tuning.ts';
 import { HillBike } from '../../src/sim/climb.ts';
 import { createGround, generateStage, EVERY } from '../../src/stage/index.ts';
 import { ride } from '../../tools/climb.ts';
@@ -59,7 +60,7 @@ test('steering help holds the line chosen at the gate, even when the thumb comes
 });
 
 test('the same inputs give the same ride at 30, 60 and 120 pictures a second', () => {
-  for (const id of BIKES) {
+  for (const id of [...BIKES, 'secondwind'] as const) {
     const bike = new HillBike(stage, ground, id);
     bike.setAids(LEVELS.full);
     const trial = (hz: number) => {
@@ -106,3 +107,55 @@ test('a drive can start on either trigger, with no engine or gears', () => {
   expect(bike.state.s).toBeGreaterThan(3); expect(bike.time).toBeGreaterThan(1);
   expect(bike.state.rpm).toBe(0); expect(bike.state.gear).toBe(0);
 });
+
+test('the push bike starts on the high foot, pumps and spends air without turning a motor', () => {
+  const bike = new HillBike(stage, ground, 'secondwind'), c = bike.state, events: SimEvent[] = [];
+  const left = gas(0, 0, 1), both = gas(1, 0, 1), horn = { ...gas(0), aero: true };
+  bike.setAids(LEVELS.off); bike.setAutoGears(false);
+  bike.step(1, both, events); bike.step(.5, horn, events);
+  expect(bike.started).toBe(false); expect(c.shed).toEqual([0, 0, 0, 0]);
+  bike.step(.6, left, events);
+  expect(bike.started).toBe(true); expect(c.speed).toBeGreaterThan(0);
+  expect(c.shed![0]).toBeCloseTo(.105); expect(c.shed![2]).toBe(1);
+  bike.step(.6, full, events); const speed = c.speed;
+  expect(c.shed![2]).toBe(2);
+  bike.step(.3, horn, events);
+  expect(c.speed).toBeGreaterThan(speed); expect(c.shed![0]).toBeLessThan(.2); expect(c.shed![3]).toBeCloseTo(.3);
+  bike.step(tick, both, events);
+  expect(c.brake).toBe(1); expect(c.shed![3]).toBe(0);
+  expect(c.gear).toBe(0); expect(c.rpm).toBe(0);
+  bike.place(0); expect(c.shed).toEqual([0, 0, 0, 0]);
+  bike.setAids(LEVELS.full); bike.step(3, full, events);
+  expect(c.shed![2]).toBeGreaterThan(3);
+});
+
+test('the cushion still pushes when the back tyre has no grip at all', () => {
+  const normal = tuningFor('secondwind'), bald = { ...normal, tyres: { ...normal.tyres, traction: 0 } };
+  const roll = (tyres: typeof normal) => {
+    const bike = new HillBike(stage, ground, 'secondwind', tyres);
+    bike.place(0, 0, true, 5); bike.state.shed![0] = 1;
+    bike.step(.5, { ...gas(0), aero: true }, []);
+    return bike.state.speed;
+  };
+  expect(roll(bald)).toBeGreaterThan(7);
+  expect(roll(bald)).toBe(roll(normal));
+});
+
+test('save the wind for the face and leave some in the bag to fill on the way up', async () => {
+  for (const h of HILLS) {
+    const road = h === hill ? stage : await generateStage(h);
+    const v = new HillBike(road, createGround(road), 'secondwind');
+    // On the fourth hill the first wheel comes straight down the middle. Take the gap on its left.
+    if (h.hill === 'cheese') expect(ride(v, 0, 'one blast').why).toBe('cheese');
+    const line = h.hill === 'sand' ? -47 : h.hill === 'cheese' ? -9 : 0;
+    const legs = ride(v, line, 'legs'), early = ride(v, line, 'too soon');
+    expect(legs.height).toBeGreaterThan(h.bronze); expect(legs.height).toBeLessThan(h.silver);
+    expect(early.height).toBeLessThan(h.silver);
+    expect(ride(v, line, 'one blast').height).toBeGreaterThan(h.silver);
+    expect(ride(v, line, 'short toots').why).toBe('top');
+    const kids = Array.from({ length: 10 }, (_, i) => ride(v, h.width * (i / 9 - .5) * 1.6, 'child', i));
+    expect(kids.filter(r => r.height >= h.bronze).length).toBeGreaterThanOrEqual(9);
+  }
+  const steep = new HillBike(stage, ground, 'secondwind');
+  expect(ride(steep, 0, 'one blast').why).toBe('back');
+}, 30000);

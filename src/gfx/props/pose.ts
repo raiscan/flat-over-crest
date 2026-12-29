@@ -1,3 +1,4 @@
+import type { Device, Tex } from '../gl.ts';
 import { gesture } from './fair.ts';
 import { jumpLength, type Spectator } from './crowd.ts';
 
@@ -5,7 +6,7 @@ const BONES = 12;
 const ROOT = 4;
 const FRAME = ROOT + BONES * 8;
 export const POSE_PREVIOUS = FRAME / 4;
-export const POSE_WIDTH = 64;
+export const POSE_WIDTH = POSE_PREVIOUS * 2;
 export const POSE_STRIDE = POSE_WIDTH * 4;
 
 /**
@@ -91,8 +92,8 @@ function place(data: Float32Array, base: number, joint: number, parent: number, 
 /** A joint turned by three angles; x swings forward, z out to the right; the last three move the pivot. */
 function bone(data: Float32Array, base: number, joint: number, parent: number, jx: number, jy: number, jz: number, x: number, y: number, z: number, ox = 0, oy = 0, oz = 0) {
   const cx = Math.cos(x * .5), sx = Math.sin(x * .5);
-  const cy = Math.cos(y * .5), sy = Math.sin(y * .5);
-  const cz = Math.cos(z * .5), sz = Math.sin(z * .5);
+  const cy = y ? Math.cos(y * .5) : 1, sy = y ? Math.sin(y * .5) : 0;
+  const cz = z ? Math.cos(z * .5) : 1, sz = z ? Math.sin(z * .5) : 0;
   Q[0] = sx * cy * cz + cx * sy * sz; Q[1] = cx * sy * cz - sx * cy * sz;
   Q[2] = cx * cy * sz + sx * sy * cz; Q[3] = cx * cy * cz - sx * sy * sz;
   place(data, base, joint, parent, jx, jy, jz, jx + ox, jy + oy, jz + oz);
@@ -114,11 +115,11 @@ function reach(side: number, w: number, x: number, y: number, z: number, ex: num
 function arm(data: Float32Array, base: number, style: number, side: number) {
   const o = (style * 2 + side) * ARM, w = side * 7, s = side ? 1 : -1, joint = 2 + side * 2;
   const sx = arms[o], sy = arms[o + 1], sz = arms[o + 2], a = arms[o + 9], b = arms[o + 10], full = a + b;
-  let hx = wish[w] * s * full, hy = wish[w + 1] * full, hz = wish[w + 2] * full, d = Math.hypot(hx, hy, hz);
+  let hx = wish[w] * s * full, hy = wish[w + 1] * full, hz = wish[w + 2] * full, d = Math.sqrt(hx * hx + hy * hy + hz * hz);
   if (d < 1e-4) { hy = -full; hx = hz = 0; d = full; }
   const len = Math.min(full * .992, Math.max(full * .34, d)); hx /= d; hy /= d; hz /= d;
   let px = wish[w + 3] * s, py = wish[w + 4], pz = wish[w + 5]; const along = px * hx + py * hy + pz * hz;
-  px -= along * hx; py -= along * hy; pz -= along * hz; const pl = Math.hypot(px, py, pz) || 1; px /= pl; py /= pl; pz /= pl;
+  px -= along * hx; py -= along * hy; pz -= along * hz; const pl = Math.sqrt(px * px + py * py + pz * pz) || 1; px /= pl; py /= pl; pz /= pl;
   const u = (len * len + a * a - b * b) / (2 * len), h = Math.sqrt(Math.max(0, a * a - u * u));
   const ex = hx * u + px * h, ey = hy * u + py * h, ez = hz * u + pz * h;
   let nx = py * hz - pz * hy, ny = pz * hx - px * hz, nz = px * hy - py * hx;
@@ -281,15 +282,65 @@ export function writePose(data: Float32Array, id: number, p: Spectator, time: nu
 
   // Legs: the feet stay where they are while the hips move over the leg that carries.
   const hipX = BODIES[B + 13], hipY = BODIES[B + 14], hipZ = BODIES[B + 15], kneeX = BODIES[B + 16], kneeY = BODIES[B + 17], kneeZ = BODIES[B + 18], footX = BODIES[B + 19], footY = BODIES[B + 20], footZ = BODIES[B + 21];
-  const strideLength = .42 * walk + .89 * run, legLength = hipY - footY;
+  const strideLength = .42 * walk + .89 * run, tilt = Math.atan2(hipShift, hipY - footY);
   for (let side = 0; side < 2; side++) {
     const s = side ? 1 : -1, j = 6 + side * 3, forward = side ? -step : step, rests = s === carry ? 0 : idle;
     const shin = -Math.max(0, side ? step : -step) * (.60 * walk + 1.14 * run) - (side ? .41 : .56) * jump - (side ? .88 : 1.16) * knee - rests * (.16 + .20 * own) - .05 * idle;
     const thigh = forward * strideLength + (side ? .13 : .43) * jump + (side ? 1.48 : -.38) * knee + rests * (.10 + .16 * own) + .025 * idle;
-    const inward = -s * (.075 - .05 * own3 * idle - rests * .07 * own2) - Math.atan2(hipShift, legLength);
+    const inward = -s * (.075 - .05 * own3 * idle - rests * .07 * own2) - tilt;
     bone(data, base, j, -1, s * hipX, hipY, hipZ, thigh, (side ? -1 : 1) * (.06 + rests * .22 * own2), inward, hipShift);
     bone(data, base, j + 1, j, s * kneeX, kneeY, kneeZ, shin, 0, 0);
     bone(data, base, j + 2, j + 1, s * footX, footY, footZ, -(thigh + shin) * (rests ? 1 : .62 + knee * .38) - (rests ? 0 : 0), 0, -inward * .8);
   }
   if (reset) data.copyWithin(base + FRAME, base, base + FRAME);
+}
+
+/** One row per spectator. The picture is collected before the shadows, so the first view sets the pace. */
+export class Poses {
+  readonly data: Float32Array;
+  private readonly rows: Float32Array[];
+  private readonly seen: Uint32Array;
+  private readonly posed: Float64Array;
+  private readonly moved: Uint8Array;
+  private readonly bounds: { y: number; height: number };
+  private readonly dirty: Uint8Array;
+  private frame = 1; private time = 0;
+  constructor(private people: Spectator[]) {
+    const n = people.length;
+    this.data = new Float32Array(POSE_STRIDE * Math.max(1, n));
+    this.seen = new Uint32Array(n); this.posed = new Float64Array(n); this.moved = new Uint8Array(n);
+    // Start the upload on a multiple of 64 rows to need only a few views, all made here.
+    this.rows = Array.from({ length: Math.ceil(n / 64) }, (_, i) => this.data.subarray(i * 64 * POSE_STRIDE));
+    this.dirty = new Uint8Array(this.rows.length); this.bounds = { y: 0, height: 0 };
+  }
+  begin(time: number) { this.frame++; this.time = time; }
+  show(i: number, hz: number, main: boolean, cut: boolean) {
+    if (this.seen[i] === this.frame) return;
+    // A shadow map can go several pictures between turns. That is not a camera cut.
+    const p = this.people[i], reset = cut || !this.seen[i] || main && this.seen[i] + 1 !== this.frame;
+    this.seen[i] = this.frame;
+    // Stagger the smaller figures by their own phase. Never hold a leap or a duck.
+    if (reset || p.escaping || p.hold || p.jump || p.duck || p.speed > .01
+      || Math.floor(this.time * hz + p.phase) !== Math.floor(this.posed[i] * hz + p.phase)) {
+      writePose(this.data, i, p, this.time, reset);
+      this.posed[i] = this.time; this.moved[i] = 1;
+    } else {
+      if (!main || !this.moved[i]) return;
+      // A held pose has no motion in the picture. The shadow only reads the current pose.
+      const base = i * POSE_STRIDE;
+      this.data.copyWithin(base + FRAME, base, base + FRAME);
+      this.moved[i] = 0;
+    }
+    this.dirty[i >> 6] = 1;
+  }
+  upload(g: Device, texture: Tex) {
+    // Two neighbours on the road can have a thousand rows of empty space between them.
+    for (let i = 0; i < this.dirty.length; i++) if (this.dirty[i]) {
+      const start = i;
+      while (this.dirty[i + 1] || this.dirty[i + 2]) i++;
+      this.bounds.y = start * 64; this.bounds.height = Math.min(this.people.length, (i + 1) * 64) - this.bounds.y;
+      g.upload(texture, this.rows[start], this.bounds);
+      this.dirty.fill(0, start, i + 1);
+    }
+  }
 }

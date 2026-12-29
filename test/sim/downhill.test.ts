@@ -4,6 +4,7 @@ import { RunTape } from '../../src/game/pose.ts';
 import { Ghost, packGhost } from '../../src/game/records.ts';
 import { FLAG, RUNNERS, slideWithBike, tremor } from '../../src/shared/cheese.ts';
 import { HILLS } from '../../src/shared/climb.ts';
+import { pedalState } from '../../src/shared/secondwind.ts';
 import { LEVELS } from '../../src/shared/help.ts';
 import { HillBike } from '../../src/sim/climb.ts';
 import { createGround, generateStage } from '../../src/stage/index.ts';
@@ -105,4 +106,31 @@ test('a ghost that slides home stays beside its own bike in the dip', () => {
   expect(slide.shed![3]).toBeLessThan(-20);
   expect(slide.shed![3]).toBe(slide.pos[2]);
   expect(film.sample(film.duration).pos[2]).toBeCloseTo(bike.state.pos[2], 1);
+});
+
+test('one pedal stroke runs out, and the horn stops as soon as the rider tumbles or crosses the line', () => {
+  const v = new HillBike(stage, ground, 'secondwind'), car = v.state, events: SimEvent[] = [];
+  v.setAids(LEVELS.off);
+  const left = gas(0, 0, 1);
+  for (let i = 0; i < 720 && !v.end; i++) v.step(dt, left, events);
+  expect(v.end).toBe('stuck'); expect(v.time).toBeLessThan(6);
+  for (const brake of [false, true]) {
+    v.place(0); v.descend();
+    const hands = gas();
+    for (let i = 0; i < 1440 && !v.end; i++) {
+      const t = Math.max(0, i - FLAG), [air, , , open] = car.shed!;
+      hands.brake = Number(t % 144 < 72); hands.throttle = 1 - hands.brake;
+      hands.aero = air >= .99 || open > 0 && air > .01;
+      hands.handbrake = Number(brake && t >= 300 && t < 445);
+      v.step(dt, hands, events);
+      if (v.down!.fallen && car.shed![3] !== car.pos[2]) throw new Error('The rider left the bike behind');
+    }
+    expect(v.end).toBe('home');
+    expect(!!v.down!.fallen).toBe(brake);
+    expect(pedalState(car.shed, hill.hill)).toBeUndefined();
+    if (!brake) expect(v.down!.place).toBeLessThanOrEqual(4);
+  }
+  v.place(0); v.setAids(LEVELS.full); v.descend();
+  for (let i = 0; i < 1440 && !v.end; i++) v.step(dt, go, events);
+  expect(v.end).toBe('home'); expect(v.down!.fallen).toBe(0); expect(v.down!.place).toBeLessThanOrEqual(4);
 });

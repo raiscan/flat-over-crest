@@ -1,6 +1,7 @@
 import { TWIN } from '../../src/shared/dressed';
 import { describe, expect, test } from 'bun:test';
-import { ALL_CARS, CAR_SPEC, GARAGE, FIRST, PLACES } from '../../src/contracts';
+import { impactSample } from '../../src/audio/mixer';
+import { Hit, ALL_CARS, CAR_SPEC, GARAGE, FIRST, PLACES } from '../../src/contracts';
 import { factsOf } from '../../src/shared/places';
 import { CO_DRIVER, coDrivers } from '../../src/shared/codrivers';
 import { engineVoices, makeEngineModel, makeModel } from '../../src/audio/engine-model';
@@ -20,6 +21,9 @@ const WAITING: readonly string[] = [];
 const effects = await Bun.file('assets/audio/effects.json').json() as Record<string, Slice>;
 
 describe('audio assets', () => {
+  test('every sort of impact has a sound in the bank', () => {
+    for (const [name, kind] of Object.entries(Hit)) expect(effects[impactSample[kind]], name).toBeDefined();
+  });
   test('every clip and every remark of the co-driver is in the bank that is always there', () => {
     const clips = [
       ...VOICE_CLIPS, 'five', 'four', 'three', 'two', 'one', 'go', 'goodluck', 'splitup', 'splitdown',
@@ -194,7 +198,7 @@ describe('engine pressure model', () => {
     for (const car of ALL_CARS) {
       makeModel(rate, engineVoices[car]).render(out, inner, 5100, 0.91, 0.75, 220, false, 1);
       expect(out.every(Number.isFinite)).toBe(true);
-      expect(rms(out)).toBeGreaterThan(0.06);
+      if (car === 'secondwind') expect(rms(out)).toBe(0); /* legs make no noise here */ else expect(rms(out)).toBeGreaterThan(0.06);
       fingerprints.add(Math.round(rms(out) * 1e6));
     }
     expect(fingerprints.size).toBe(ALL_CARS.filter(id => !(id in TWIN) || id === 'dafter').length); // a truck in fancy dress has the engine of its brother in the garage, but for the Dafter: that one bangs

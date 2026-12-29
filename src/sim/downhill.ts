@@ -32,6 +32,7 @@ export class Downhill {
     if (this.fallen) return;
     const { state: car } = this.bike;
     car.brake = car.throttle = car.handbrake = 0;
+    car.shed![1] = dt; slideWithBike(car);
     this.fallen = dt; this.rise += 2.32; this.bounce += .02;
     car.speed *= .72;
     events.push({ type: 'trick', what: 'fall', pos: [...car.pos], size: .63 });
@@ -78,7 +79,7 @@ export class Downhill {
     } else {
       const grip = .65, brakeHelp = aids.brakes * .25;
       car.handbrake = hands.handbrake;
-      const pull = this.drive.pull(car, hands, request, 0, events);
+      const pull = this.drive.pull(car, hands, request, 0, events, aids.spin);
       const brake = Math.min(this.drive.brake, 9.7 * (car.brake + 1.13 * car.handbrake)) * (1 - .3 * brakeHelp);
       const skid = brake > 8.75 * along && was > 9;
       this.locked = clamp(this.locked + dt * (skid ? 3.1 - 4 * brakeHelp : -4), 0, 1);
@@ -104,7 +105,7 @@ export class Downhill {
       const drag = Math.min(brake, 9 * along) * (1 - .59 * this.locked);
       // Straight down is short, but the wet, beaten grass drags hard on both tyres.
       const rut = (1 - smoothstep(.5, 3.9, Math.abs(this.x))) * smoothstep(0, 24, this.s);
-      const drive = clamp(pull, 0, (3.9 - 1.2 * rut) * along) * (1 - smoothstep(12, 20, was)) - drag;
+      const drive = (this.drive.wind ?? 0) + clamp(pull, 0, (3.9 - 1.2 * rut) * along) * (1 - smoothstep(12, 20, was)) - drag;
       car.speed = Math.max(0, was + dt * (drive - g * dsin(slope) - .38 - (.0008 + .56 * c.drag / c.mass + .0044 * rut) * was * was));
       if (this.locked > .67 || this.locked > .3 && Math.abs(steer) > .74) this.spill(events);
     }
@@ -182,6 +183,7 @@ export class Downhill {
         x += dt * this.speed * (1 - smoothstep(0, 1, t * this.speed / 17)) * dsin(turn);
       }
       race.finish(this.winner, clamp(x, 1 - bike.hill.width, bike.hill.width - 1));
+      if (!this.fallen) car.shed![1] = -dt;
       bike.end = 'home';
     } else if (this.held > 2.3 || bike.time > 58) {
       bike.end = 'stuck'; this.spill(events);

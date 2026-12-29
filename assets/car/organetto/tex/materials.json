@@ -304,6 +304,22 @@
   "roughness": 0.58,
   "clearcoat": 0
  },
+ "worsted": {
+  "base": [
+   0.019,
+   0.137,
+   0.089
+  ],
+  "roughness": 0.94
+ },
+ "calf": {
+  "base": [
+   0.144,
+   0.051,
+   0.021
+  ],
+  "roughness": 0.56
+ },
  "alloy": {
   "base": [
    0.6,

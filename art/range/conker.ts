@@ -5,7 +5,7 @@ import { block, c, flank, hull, line } from './bodywork.ts';
 import { arm, axes, bars, blue, body, bright, clocks, coil, crosser, cycle, dark, drive, fork, gaiter, guard, hide, legs, pipe, plate, board, ribs, rubber, shell, sides, paint, type Make } from './motorcycle.ts';
 
 const { sin, cos, PI } = Math, head: V = [0, .94, -.452], tail: V = [0, .628, 1.03];
-const make: Make = { ...crosser, rims: [21 * .0127, 18 * .0127], blocks: [.007, 54, .017, .026], legs: [.085, .5, .0225, .016, bright], drums: [.068, .07], stand: .28, clothes: 'wax', mate: 'rally', block: [.38, .66], rim: { base: [.72, .72, .71], metallic: .94, roughness: .22 },
+const make: Make = { ...crosser, helmets: ['jet', 'basin'], rims: [21 * .0127, 18 * .0127], blocks: [.007, 54, .017, .026], legs: [.085, .5, .0225, .016, bright], drums: [.068, .07], stand: .28, clothes: 'wax', mate: 'rally', block: [.38, .66], rim: { base: [.72, .72, .71], metallic: .94, roughness: .22 },
   own: { alloy: { base: [.52, .52, .51], roughness: .4, metallic: .85 }, soot: { base: [.028, .028, .03], roughness: .46, metallic: .3 } } };
 await cycle('conker', make, head, tail, p => {
   const fine = !p.lod, far = p.lod === 2, n = p.count(26, 14, 8);

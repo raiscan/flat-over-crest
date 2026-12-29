@@ -12,7 +12,7 @@ import { carPhoto } from './cups.ts';
 import { css } from './css.ts';
 import { clear, h, toggle } from './dom.ts';
 import { icon, medalDisc } from './glyphs.ts';
-import { Shots } from './stages.ts';
+import { ghostOn, Shots } from './stages.ts';
 import type { NavInput } from './types.ts';
 
 export const CLIMB_CSS = DOWN_CSS + css`
@@ -137,7 +137,7 @@ export class HillsScreen implements Screen {
 
   enter() {
     const { car, units } = this.ctx.settings();
-    this.bikes = MOTORBIKES.filter(solo).filter(id => this.ctx.host.purse.has(`car:${id}`));
+    this.bikes = [...MOTORBIKES, 'secondwind'].filter(solo).filter(id => this.ctx.host.purse.has(`car:${id}`));
     if (!this.bikes.some(b => !inShed(b))) this.bikes.unshift('conker');
     if (!this.chosen || !this.bikes.includes(this.bike)) this.bike = solo(car) && this.bikes.includes(car) ? car : this.bikes[0];
     this.el.querySelectorAll<HTMLElement>('.swap').forEach(b => b.style.visibility = this.bikes.length > 1 ? '' : 'hidden');
@@ -159,7 +159,9 @@ export class HillsScreen implements Screen {
     if (!book) return;
     book.help = helpStep(this.help, d);
     this.ctx.host.sound('move');
-    this.how.textContent = 'Hill help · ' + HELP_NAME[book.help]; this.note.textContent = hints[book.help];
+    this.how.textContent = 'Hill help · ' + HELP_NAME[book.help];
+    this.note.textContent = this.bike !== 'secondwind' ? hints[book.help]
+      : book.help === 'full' ? 'Hold Go to pedal. Give the horn a toot on the hill.' : 'Pedal left, right, left. Toot on the hill. Too long and over you go.';
     this.refresh();
   }
   refresh() {
@@ -173,9 +175,10 @@ export class HillsScreen implements Screen {
     if (this.descending) {
       const best = this.ctx.host.hillBook?.down.fastest;
       this.how.textContent = BACK + (best ? ' · Best ' + stageTime(best.time) : '');
-      this.note.textContent = 'First to the chalk wins. Go easy on the brakes. Even a tumble counts!';
+      this.note.textContent = this.bike === 'secondwind' ? 'Pedal left, right. Toot on the way down. First to the chalk wins!' : 'First to the chalk wins. Go easy on the brakes. Even a tumble counts!';
     } else {
-      this.how.textContent = 'How high can you get?'; this.note.textContent = this.selected.hint;
+      this.how.textContent = this.bike === 'secondwind' ? 'Pedal left, right. Toot on the hill!' : 'How high can you get?';
+      this.note.textContent = this.selected.hint;
     }
     toggle(this.back, 'is-focus', this.descending);
     if (was !== this.descending) { this.rideWord.textContent = this.descending ? 'Race!' : 'Ride!'; this.refresh(); }
@@ -184,7 +187,9 @@ export class HillsScreen implements Screen {
   private swap(d: number) {
     if (this.bikes.length < 2) return;
     this.chosen = true;
-    this.bike = this.bikes[(this.bikes.indexOf(this.bike) + d + this.bikes.length) % this.bikes.length];
+    const last = this.bike;
+    this.bike = this.bikes[(this.bikes.indexOf(last) + d + this.bikes.length) % this.bikes.length];
+    if (last === 'secondwind' || this.bike === 'secondwind') this.pick(this.index);
     this.ctx.host.sound('move'); this.showBike();
   }
   private showBike() {
@@ -197,8 +202,8 @@ export class HillsScreen implements Screen {
   }
   private go() {
     this.ctx.host.sound('select');
-    if (this.descending) this.ctx.host.startStage(FAIR, { ghost: true, bike: this.bike, down: true });
-    else this.ctx.host.startStage(this.selected, { ghost: true, bike: this.bike });
+    if (this.descending) this.ctx.host.startStage(FAIR, { ghost: ghostOn(), bike: this.bike, down: true });
+    else this.ctx.host.startStage(this.selected, { ghost: ghostOn(), bike: this.bike });
   }
   place() { return this.selected.place; }
   says() { return [this.descending ? 'Race' : this.selected.name, CAR_SPEC[this.bike].name, 'Driving help', HELP_NAME[this.help], this.note.textContent!]; }
@@ -249,7 +254,7 @@ export class HillScore implements Screen {
       row.appendChild(h('div', m === round.best ? 'mark high' : 'mark', m ? score(m, units) : '–'));
     }
     if (hill.hill === 'cheese' && round.best?.time != null) {
-      if (tries.length === 3) this.returnRace = () => this.ctx.host.startStage(hill, { bike: ride.bike, ghost: true, down: true });
+      if (tries.length === 3) this.returnRace = () => this.ctx.host.startStage(hill, { bike: ride.bike, ghost: ghostOn(), down: true });
       else if (ride.time !== null) this.round.appendChild(h('div', 'next new', 'Race them down in Hills'));
     }
   }

@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { AIDS, CARS, CAR_SPEC, Hit, Surface, type Aids, type SimEvent } from '../../src/contracts';
 import { Rng } from '../../src/shared/rng';
 import { createBot, referenceTime } from '../../src/sim';
+import { Contacts } from '../../src/sim/collisions';
 import { tuningFor } from '../../src/sim/tuning';
 import { dt, fixture, gas, run, winding } from './fixture';
 import { frameCost, jump, slide, slipAngle, sprint, tree, windingLap } from './measure';
@@ -149,6 +150,27 @@ test('100 km/h square and glancing tree impacts', () => {
   expect(square.kind).toBe(Hit.Tree); expect(square.closing*3.6).toBeWithin(98,102);
   expect(square.after).toBeLessThan(3); expect(square.s).toBeLessThan(73);
   expect(glance.after/glance.before).toBeGreaterThan(.8);
+});
+
+test('the lorry rubs along a rounded kerb without bouncing or tipping', () => {
+  const tuning = tuningFor('daft'), edge = 4.3;
+  const kerb = new Contacts({ circles: new Float32Array(), segments: Float32Array.of(edge,10,edge,-10,.22,.78,Hit.Kerb) },tuning);
+  const speed: [number,number,number] = [5,0,-22], events: SimEvent[] = [];
+  kerb.solve([edge-tuning.crash.radius,0,0],speed,0,1,0,events);
+  expect(events).toHaveLength(1); expect(speed[0]).toBeCloseTo(0);
+  expect(speed[2]).toBeLessThan(-18); expect(kerb.rollImpulse).toBe(0);
+});
+
+test('the handcart and the jars each take a little speed, even from a bike or a lorry', () => {
+  const f = fixture();
+  f.stage.colliders.segments = Float32Array.of(0,-14,0,-16,.85,1.4,Hit.Post, 0,-23,0,-23,.4,1.15,Hit.Fence);
+  for (const id of ['vesper', 'conker', 'daft'] as const) {
+    const v = f.vehicle(id), events: SimEvent[] = [];
+    v.place(0); v.state.vel[2] = -20;
+    run(v,120,gas(),events);
+    expect(events.filter(e=>e.type==='impact').map(e=>e.kind)).toEqual([Hit.Post,Hit.Fence]);
+    expect(v.state.s).toBeGreaterThan(32); expect(v.state.speed).toBeGreaterThan(15); expect(v.state.upsideDown).toBe(false);
+  }
 });
 
 test('giving obstacles register only once, reset restores them', () => {

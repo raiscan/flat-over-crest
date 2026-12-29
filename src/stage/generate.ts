@@ -24,7 +24,8 @@ export type Job =
   | { id: number; type: 'route'; spec: StageSpec; run: number }
   /** the road somebody has drawn, with everything that belongs to it */ | { id: number; type: 'lay'; spec: StageSpec }
   | { id: number; type: 'plan'; plan: Plan }
-  | { id: number; type: 'tiles'; list: TileId[] };
+  | { id: number; type: 'tiles'; list: TileId[] }
+  | { id: number; type: 'town'; raw: RawTile[] };
 
 interface Helper { send(job: Record<string, unknown>, transfer?: Transferable[]): Promise<any>; stop(): void }
 function helpers(count: number): Helper[] {
@@ -59,7 +60,7 @@ async function share<T, R>(crew: Helper[], jobs: T[], run: (h: Helper, job: T) =
 async function withCrew(spec: StageSpec, crew: Helper[], say: Progress, wanted?: Promise<void>): Promise<StageData> {
   say(0.02, LABELS.land);
   // every helper raises the same hills itself: quicker than one doing it and copying megabytes about. This thread has pictures to draw, a second without any on the title page if it did the same, so it takes the one copy
-  const foreseen = !!wanted && isDrawn(spec), exact = LATER[spec.place as keyof typeof LATER]?.sheer === 'exact', lands = Promise.all(crew.map((h, i) => h.send({ type: 'land', spec, copy: !i && !exact }))), own = exact && !foreseen ? buildLand(spec) : null, [copy] = await lands as [Land | null];
+  const town = spec.place === 'medina' && !wanted, foreseen = town || !!wanted && isDrawn(spec), exact = LATER[spec.place as keyof typeof LATER]?.sheer === 'exact', lands = Promise.all(crew.map((h, i) => h.send({ type: 'land', spec, copy: !i && !exact }))), own = exact && !foreseen ? buildLand(spec) : null, [copy] = await lands as [Land | null];
   const raised = () => own ?? (copy ? received(spec, copy) : buildLand(spec)); let land = foreseen ? null : raised(), slim: Plan;
   say(0.2, LABELS.route);
   if (!land) slim = await crew[0].send({ type: 'lay', spec });
@@ -72,6 +73,12 @@ async function withCrew(spec: StageSpec, crew: Helper[], say: Progress, wanted?:
   const ids = listTiles(slim).flat(), jobs: TileId[][] = []; for (let i = 0; i < ids.length; i += 12) jobs.push(ids.slice(i, i + 12));
   const raw = (await share<TileId[], RawTile[]>(crew, jobs, (h, list) => h.send({ type: 'tiles', list }), n => say(0.4 + (0.38 * n) / jobs.length, LABELS.tiles))).flat();
   if (wanted) { for (const h of crew) h.stop(); await wanted; } say(0.79, LABELS.join);
+  // A helper already knows the ground under every house. Leave the streets to it too.
+  if (town) {
+    say(0.86, LABELS.people);
+    const stage = await crew[0].send({ type: 'town', raw }, raw.flatMap(t => [t.height.buffer, t.d.buffer, t.s.buffer, t.mask.buffer] as Transferable[]));
+    say(1, 'Ready'); return stage;
+  }
   return finish(spec, { ...slim, land: land ?? raised() }, raw, say);
 }
 
@@ -84,7 +91,7 @@ async function alone(spec: StageSpec, say: Progress): Promise<StageData> {
   return finish(spec, plan, raw, say);
 }
 
-async function finish(spec: StageSpec, plan: Plan, raw: RawTile[], say: Progress): Promise<StageData> {
+export async function finish(spec: StageSpec, plan: Plan, raw: RawTile[], say: Progress): Promise<StageData> {
   say(0.8, LABELS.join); await breathe();
   const terrain = assemble(raw); terrain.lakes = plan.land.lakes.map(l => ({ x: l.x, z: l.z, radius: l.radius, y: l.y }));
   const stage: StageData = { spec, road: plan.track.road, terrain, scatter: [], props: [], colliders: { circles: new Float32Array(0), segments: new Float32Array(0) }, notes: [], splits: [], medals: { gold: 0, silver: 0, bronze: 0 }, cameras: [] };
