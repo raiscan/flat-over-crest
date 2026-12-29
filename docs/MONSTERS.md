@@ -113,6 +113,14 @@ Use `wool` for a matt red tuft or `fur` for a natural one. They share the same f
 
 For a small coloured bulb use a material such as `bulb_ffda83`. The six digits are its colour. A bright colour lights up with the instruments at night, even from the side. Use `lamp_drive` only on the nose.
 
+Draw one name on both sides, facing the reader. The signwriter keeps each design in [names.ts](../src/gfx/monsters/names.ts). Use the short body id. For a straight board, pass its width in metres and let the letters set the height. For an existing panel, give both dimensions.
+
+```ts
+k.both(s => k.name(s < 0 ? 'left' : 'right', [s * 1.386, 2.212, 1.49], [2.516, .486], 'hometime', '#213442'));
+```
+
+Add `'cut'` as the last argument to saw the board to the shape of the name and put it on brackets. For a curved panel pass a function instead, such as `(u, v) => .08 * (1 - (2 * u - 1) ** 2)`. It takes fractions from the left and top and returns the rise in metres. Use `pen.name(id, x, y, w, h)` inside an existing print, such as a folded blanket. Leave the rest of the paintwork free of slogans.
+
 Each sign has its own 100 by 100 drawing, origin at the upper left as you look at it. Faces are `front`, `back`, `left`, `right`, `top`. A matched pair costs one piece of the 1024 square sheet. Use only the three paint colours and six-digit hex on the sheet. The pen draws in order.
 
 ```ts
