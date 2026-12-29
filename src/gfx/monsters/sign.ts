@@ -172,20 +172,20 @@ export class Signs {
           const top = Math.max(y, Math.ceil(Math.min(b, v) - .5)), bottom = Math.min(y + h, Math.ceil(Math.max(b, v) - .5));
           wash(left, top, right - left, bottom - top);
         } else if (size === 0) {
-          const edges: number[] = [];
-          let low = y + h, high = y;
-          for (const [, b] of pts) { low = Math.min(low, b); high = Math.max(high, b); }
-          high = Math.min(y + h, Math.ceil(high - .5));
-          for (let j = Math.max(y, Math.ceil(low - .5)); j < high; j++) {
-            edges.length = 0;
-            for (let p = 0; p < pts.length; p++) {
-              const [a, b] = pts[p], [u, v] = pts[(p + 1) % pts.length];
-              if ((b > j + .5) !== (v > j + .5)) edges.push(Math.round(a + (j + .5 - b) * (u - a) / (v - b)));
-            }
+          // Visit only the rows an edge crosses. A disc has two crossings per row, however many sides.
+          const runs: number[][] = [];
+          for (let p = 0; p < pts.length; p++) {
+            const [a, b] = pts[p], [u, v] = pts[(p + 1) % pts.length];
+            const low = Math.max(y, Math.ceil(Math.min(b, v) - .5)), high = Math.min(y + h, Math.ceil(Math.max(b, v) - .5));
+            for (let j = low; j < high; j++) (runs[j - y] ??= []).push(Math.round(a + (j + .5 - b) * (u - a) / (v - b)));
+          }
+          for (let j = 0; j < runs.length; j++) {
+            const edges = runs[j];
+            if (!edges) continue;
             edges.sort((a, b) => a - b);
             for (let p = 0; p + 1 < edges.length; p += 2) {
               const start = Math.max(x, edges[p]), end = Math.min(x + w, edges[p + 1]);
-              if (end > start) wash(start, j, end - start, 1);
+              if (end > start) wash(start, y + j, end - start, 1);
             }
           }
         } else {

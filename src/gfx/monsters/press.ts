@@ -105,15 +105,20 @@ export class Press {
             row.sort((a, b) => a - b);
             for (let i = 0; i < row.length; i += 2) for (let z = y * w + row[i], end = y * w + row[i + 1]; z < end; z++) buf[z] = -buf[z];
           }
-          for (let z = y * w + l, end = y * w + m; z < end; z++) {
-            const d = buf[z], a = d < 0 ? Math.sqrt(-d) : radius - Math.sqrt(d);
-            if (a > field[z]) field[z] = a;
-          }
+          addRow(buf, field, y * w + l, y * w + m, radius);
         }
       }
       shade(sheet, layer, x0, x1, y0, y1);
     }
     return rgba;
+  }
+}
+
+// Combine a cut with the rest of this layer. All edges have contributed their nearest distances.
+function addRow(buf: Float32Array, field: Float32Array, first: number, end: number, radius: number) {
+  for (let z = first; z < end; z++) {
+    const d = buf[z], a = d < 0 ? Math.sqrt(-d) : radius - Math.sqrt(d);
+    if (a > field[z]) field[z] = a;
   }
 }
 
