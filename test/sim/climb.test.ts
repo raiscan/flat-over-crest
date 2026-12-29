@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { BIKES, Surface, type SimEvent } from '../../src/contracts.ts';
 import { HILLS, summit } from '../../src/shared/climb.ts';
 import { LEVELS } from '../../src/shared/help.ts';
+import { tuningFor } from '../../src/sim/tuning.ts';
 import { HillBike } from '../../src/sim/climb.ts';
 import { createGround, generateStage, EVERY } from '../../src/stage/index.ts';
 import { ride } from '../../tools/climb.ts';
@@ -59,7 +60,7 @@ test('steering help holds the line chosen at the gate, even when the thumb comes
 });
 
 test('the same inputs give the same ride at 30, 60 and 120 pictures a second', () => {
-  for (const id of BIKES) {
+  for (const id of [...BIKES, 'secondwind'] as const) {
     const bike = new HillBike(stage, ground, id);
     bike.setAids(LEVELS.full);
     const trial = (hz: number) => {
@@ -126,6 +127,18 @@ test('the push bike starts on the high foot, pumps and spends air without turnin
   bike.place(0); expect(c.shed).toEqual([0, 0, 0, 0]);
   bike.setAids(LEVELS.full); bike.step(3, full, events);
   expect(c.shed![2]).toBeGreaterThan(3);
+});
+
+test('the cushion still pushes when the back tyre has no grip at all', () => {
+  const normal = tuningFor('secondwind'), bald = { ...normal, tyres: { ...normal.tyres, traction: 0 } };
+  const roll = (tyres: typeof normal) => {
+    const bike = new HillBike(stage, ground, 'secondwind', tyres);
+    bike.place(0, 0, true, 5); bike.state.shed![0] = 1;
+    bike.step(.5, { ...gas(0), aero: true }, []);
+    return bike.state.speed;
+  };
+  expect(roll(bald)).toBeGreaterThan(7);
+  expect(roll(bald)).toBe(roll(normal));
 });
 
 test('save the wind for the face and leave some in the bag to fill on the way up', async () => {

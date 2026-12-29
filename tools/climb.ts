@@ -150,7 +150,7 @@ if (import.meta.main) {
         const bronze = kids.filter(r => r.height >= hill.bronze).length;
         console.log(pedalling.map(w => w + ' ' + show(high(w))).join(', '), '· hold go', bronze + '/10 bronze or better');
         if (check && (high('legs').height < hill.bronze || high('legs').height >= hill.silver ||
-          high('too soon').height >= hill.silver || high('one blast').height < hill.silver || !n || bronze < 9)) {
+          high('too soon').height >= hill.silver || high('one blast').height < hill.silver || high('short toots').why !== 'top' || bronze < 9)) {
           console.error(hill.name, 'check the pedals and the timing of the horn'); process.exitCode = 1;
         }
         rides.push(...kids);
