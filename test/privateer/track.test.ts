@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import { LEVELS } from '../../src/shared/career.ts';
+import { EXAM } from '../../src/shared/privateer/events.ts';
 import { FULL } from '../../src/shared/privateer/parts.ts';
 import { LOOPS, SPARE_MILE, pit } from '../../src/shared/privateer/track.ts';
 import { buy, errors, game, host, kept, key, others, root, text, play, playHere, press, results, screen, switchOn, until } from './play.ts';
@@ -83,3 +85,50 @@ test('a second window has sold the car while the driver sits in the pits', async
   expect(screen()).toBe('privateer'); expect(p.motor).toBeNull(); expect(p.money).toBe(715);
   expect(kept.get(keyName)).toBe(JSON.stringify(next)); expect(errors).toEqual([]);
 }, 20000);
+
+const house = () => root.querySelectorAll('.foc-priv').find(e => e.classList.contains('is-in'))!;
+const visit = (row: string) => {
+  const line = house().querySelectorAll('.pv-row').find(l => l.textContent.startsWith(row));
+  if (!line) throw Error(row + ' missing from ' + house().textContent); line.click();
+};
+const lit = () => house().querySelectorAll('.pv-row').find(l => l.classList.contains('is-focus'))!.textContent;
+const leave = () => { key('start'); choose('Leave the track'); expect(screen()).toBe('privateer'); };
+
+test('all twenty licence cards have a free way in, even when the fee is out of reach', async () => {
+  switchOn(); press('Career'); buy();
+  const p = host.privateer.book; p.money = 0; p['signed'] = { l: 2, c: 2, n: 2, i: 2 }; p.save();
+  const before = kept.get('foc.v1.privateer');
+  press('Licences');
+  for (const t of LEVELS.flatMap(l => l.tests)) {
+    visit(EXAM[t.id][0] + 'Licence test'); expect(house().textContent).toContain('Practise first');
+  }
+  visit('The Scandinavian flick'); key('ok', 'ok');
+  await until(() => screen() === 'drive', 12); expect(game.state.car!.s).toBeCloseTo(pit(LOOPS[2]), 1); leave();
+  expect(house().dataset.tab).toBe('events'); expect(lit()).toStartWith('The Scandinavian flick');
+  expect(kept.get('foc.v1.privateer')).toBe(before); expect(p.event).toBeNull(); expect(errors).toEqual([]);
+}, 20000);
+
+test('back to the same place in the programme, at the village pin and in the garage', async () => {
+  switchOn(); press('Career'); expect(house().textContent).not.toContain('Test track');
+  buy(); press('Map'); const p = host.privateer.book, before = kept.get('foc.v1.privateer');
+  expect(p.week).toBe(1);
+  visit('Test track'); await until(() => screen() === 'drive', 12); leave();
+  expect(house().dataset.tab).toBe('map'); expect(lit()).toStartWith('Test track');
+  press('Test track'); expect(house().querySelector('.pv-map')!.classList.contains('close')).toBe(true);
+  key('ok'); await until(() => screen() === 'drive', 12); leave();
+  expect(house().querySelector('.pv-map')!.classList.contains('close')).toBe(true);
+  key('back'); press('Set-up'); visit('Try it'); await until(() => screen() === 'drive', 12); leave();
+  expect(house().dataset.tab).toBe('setup'); expect(lit()).toStartWith('Try it');
+  expect(kept.get('foc.v1.privateer')).toBe(before); expect(errors).toEqual([]);
+}, 20000);
+
+test('the paid button still starts the test and all ways to the track close during an event', async () => {
+  switchOn(); press('Career'); press('Licences'); visit('Moving off'); expect(house().textContent).not.toContain('Practise first');
+  buy(); press('Licences'); const p = host.privateer.book, money = p.money;
+  visit('Moving off'); key('ok', 'ok'); await until(() => screen() === 'drive');
+  expect(p.event?.kind).toBe('test'); expect(p.money).toBe(money - 12); game.skipCountdown(); host.quit();
+  expect(p.enter('test', 'l1')).toBeTruthy();
+  press('Map'); expect(house().textContent).not.toContain('Test track');
+  press('Licences'); visit('Stopping'); expect(house().textContent).not.toContain('Practise first');
+  press('Set-up'); expect(house().textContent).not.toContain('Try it'); expect(errors).toEqual([]);
+});

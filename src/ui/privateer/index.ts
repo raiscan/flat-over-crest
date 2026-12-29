@@ -30,9 +30,13 @@ const names = Object.keys(TABS) as Door[];
 
 export class PrivateerScreen implements Screen {
   readonly el: HTMLElement; private tab: Tab = 'map'; private made: Partial<Record<Tab, Page>> = {}; private holder = h('div', 'pv-holder'); private bar = h('div', 'foc-tabs pv-tabs rise'); private ends = [h('span', 'end'), h('span', 'end')]; private tabs: HTMLElement[]; private prompts: Prompts; private money = h('div', 'pv-money'); private week = h('b', ''); /** somebody stands at the start line, and has only gone back to the garage for a moment */ private waits = false;
-  private sh: Shell;
+  private sh: Shell; private backFromClub?: { tab: Tab; row: string };
   constructor(private ctx: Ctx) {
     this.sh = { ctx, book: ctx.host.privateer.book, go: (tab, row) => this.show(tab, row), line: (kind, id) => { const page = (this.made.line ??= this.make('line')) as LinePage, on = page.on = { kind, id }; ctx.host.ahead?.(this.sh.book.roads(on)[0]!); this.show('line', 'go'); }, /* its files set off while one still looks at the car */ changed: () => this.changed(), show: (m: Motor | null) => ctx.host.privateer.show(m), renew: () => { this.sh.book.begin(); this.made = {}; this.show('map'); ctx.toast('Behind the flour: another biscuit tin'); } };
+    if (ctx.host.privateer.practise) this.sh.practise = test => {
+      this.backFromClub = { tab: this.tab, row: test ?? 'track' };
+      ctx.host.privateer.practise!(test);
+    };
     this.tabs = names.map(tab => { const b = h('button', 'foc-tab' + (FIRST.includes(tab) ? ' first' : ''), TABS[tab]); b.type = 'button'; b.addEventListener('click', () => { ctx.host.sound('move'); this.show(tab); }); return b; });
     this.bar.append(this.ends[0]!, ...this.tabs, this.ends[1]!);
     this.prompts = new Prompts(ctx); const head = pageHead('Privateer / ', this.money); head.querySelector('.where')!.lastChild!.replaceWith(this.week);
@@ -55,7 +59,11 @@ export class PrivateerScreen implements Screen {
     if (!this.alone) p.push({ nav: 'tabL', pair: 'tabR', label: 'Page' });
     this.prompts.set(p);
   }
-  enter(): void { const e = this.sh.book.event, dealer = this.made.dealer; this.show(e?.service ? 'service' : dealer instanceof DealerPage && dealer.out ? 'dealer' : 'map', 'next'); }
+  enter(): void {
+    const e = this.sh.book.event, dealer = this.made.dealer, back = this.backFromClub; this.backFromClub = undefined;
+    if (back && !e && this.sh.book.motor) this.show(back.tab, back.row);
+    else this.show(e?.service ? 'service' : dealer instanceof DealerPage && dealer.out ? 'dealer' : 'map', 'next');
+  }
   leave(): void { table.page = undefined; this.made[this.tab]?.leave?.(); }
   refresh(): void { this.shoulders(); this.changed(); }
   /** nothing here is for somebody who is still learning to read, and half a sentence would be odd */ says(): string[] { return []; }

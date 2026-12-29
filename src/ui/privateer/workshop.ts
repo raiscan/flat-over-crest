@@ -14,7 +14,7 @@ import { tuned } from '../../sim/workshop.ts';
 import { RAMP } from '../../game/privateer.ts';
 import { h, type Child } from '../dom.ts';
 import { roll } from './rollers.ts';
-import { Split, capital, facts, groundOf, many, pounds, say, title, type Fact, type Line, type Row, type Shell } from './kit.ts';
+import { Split, canPractise, capital, facts, groundOf, many, pounds, say, title, type Fact, type Line, type Row, type Shell } from './kit.ts';
 
 const metres = (x: number) => (Number.isFinite(x) ? `${x.toFixed(0)} m` : 'never'), secs = (x: number) => (Number.isFinite(x) ? `${x.toFixed(1)} s` : 'never');
 /** measured on the bench of src/sim/workshop.ts: this car, and the same car with something else on it */
@@ -135,6 +135,7 @@ export function settings(sh: Shell, m: Motor, changed: () => void): Row[] {
         buttons: there || !free ? [] : [{ label: lacks.length ? `Needs ${lacks.map(l => SYSTEM[l].short).join(' and ')}` : book.money < x.price ? `${pounds(x.price - book.money)} short` : `Have it fitted, ${pounds(x.price)}`, off: !!lacks.length || book.money < x.price, sure: `Really? ${pounds(x.price)}`, act: () => { if (book.wire(m, s)) ctx.toast('Fitted, and it blinks'); changed(); } }] }) };
   };
   return [{ head: 'Set-up', right: `${m.year} ${nameOf(m.id)}` }, ...fittings(sh, m, changed),
+    ...(canPractise(sh) ? [{ id: 'track', k: 'Try it', v: 'Free', note: 'Test track · The Spare Mile', ok: () => sh.practise!() }] : []),
     ...controls(sh,m,changed),
     { head: 'What helps you', right: purist(m) ? 'Unaided: 10% extra' : '' }, ...SYSTEMS.map(system),
     { id: 'why', k: 'Why are there no levels here?', cls: 'mild', card: () => ({ body: [title('No levels here'), say('In this career a car helps its driver with what it really has. The driving help under Options has no say.'), say('Old cars have nothing. Later ones came with more and more. Most of it can be fitted, and all of it can be switched off. If nothing helps for a whole event, the old hands pay a tenth more.')] }) }];

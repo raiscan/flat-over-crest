@@ -8,7 +8,7 @@ import type { StageSpec } from '../../contracts.ts';
 import { add, clear, h, toggle, type Child } from '../dom.ts';
 import { distance, placeWord, speedValue, stageTime } from '../format.ts';
 import { icon } from '../glyphs.ts';
-import { Split, accounts, finished, many, pounds, roadLine, say, signed, star, tick, title, type Line, type Press, type Row, type Shell } from './kit.ts';
+import { Split, canPractise, accounts, finished, many, pounds, roadLine, say, signed, star, tick, title, type Line, type Press, type Row, type Shell } from './kit.ts';
 import { itinerary, stageOf } from './journey.ts';
 import { programme } from './programme.ts';
 
@@ -88,7 +88,10 @@ export class EventsPage extends Offers {
       const level = levelFor(cls), n = level.tests.filter(t => book.has(t.id)).length, signed = book.signatures(cls);
       return [{ head: `${cls.name} class`, right: n < 4 ? `Licence: ${n} of 4` : i + 1 < CLASSES.length && signed < SIGNATURES ? `Finished: ${signed} of ${SIGNATURES}` : 'Licensed' },
         ...level.tests.map((t): Row => { const got = book.has(t.id), fine = book.shines(t.id); return { id: t.id, k: EXAM[t.id]![0], note: fine ? 'Passed with distinction' : got ? 'Passed' : 'Licence test', v: got ? h('span', fine ? 'pv-star' : 'pv-tick', fine ? star() : icon('check')) : pounds(cls.test), cls: got ? 'mild' : '',
-          card: () => ({ body: [title(EXAM[t.id]![0], `${cls.name} licence test`), h('p', 'quote', `\u201c${EXAM[t.id]![1]}\u201d`), h('p', 'want', wants(cls, t, units)), t.goal === 'jump' ? say('Take a long run at the brow. Short gears help on the way up.') : null, h('p', 'fine', star(), `${wants(cls, t, units, true)}: with distinction`), this.roads([t.road]), book.honoured(cls) ? null : say(`All four with distinction: a name on the board of honour, and ${pounds(cls.honours)}.`, 'dim')], buttons: this.press('test', t.id, `${got ? 'Once more' : 'Try it'}, ${pounds(cls.test)}`) }) }; })];
+          card: () => ({ body: [title(EXAM[t.id]![0], `${cls.name} licence test`), h('p', 'quote', `\u201c${EXAM[t.id]![1]}\u201d`), h('p', 'want', wants(cls, t, units)), t.goal === 'jump' ? say('Take a long run at the brow. Short gears help on the way up.') : null, h('p', 'fine', star(), `${wants(cls, t, units, true)}: with distinction`), this.roads([t.road]), book.honoured(cls) ? null : say(`All four with distinction: a name on the board of honour, and ${pounds(cls.honours)}.`, 'dim')], buttons: [
+            ...this.press('test', t.id, `${got ? 'Once more' : 'Try it'}, ${pounds(cls.test)}`),
+            ...(canPractise(this.sh) ? [{ label: 'Practise first', act: () => this.sh.practise!(t.id) }] : []),
+          ] }) }; })];
     };
     rows.push({ head: 'Any week' },
       { id: 'round', k: 'Ice-cream round', note: 'No car needed, no money needed', v: `to ${pounds(wage(CONES))}`, card: () => ({ body: [title('Ice-cream round', `Mr Frost\u2019s van, ${distance(book.round.length, units)}`), say(`${CONES} cones, ordered and paid for. Drive as if your grandmother held them. After ${calm(book.round)} seconds the first ones begin to drip.`), this.roads([book.round]), h('p', 'want', `${pounds(wage(0))}, and a bit for each cone that arrives`)], buttons: this.press('round', 'l', 'Take the van') }) });
