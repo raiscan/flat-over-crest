@@ -1,6 +1,6 @@
 /** A line of upright measuring poles. All the signs on a hill share one sheet and one draw. */
 import type { Ground, SceneFrame, StageData } from '../contracts.ts';
-import { hillById, room, shelf, type Hill } from '../shared/climb.ts';
+import { hillById, hillTarget, room, shelf, type Hill } from '../shared/climb.ts';
 import { FOES } from '../shared/foes.ts';
 import { ATTR, type Mesh, type Tex } from './gl.ts';
 import type { Extra } from './place/index.ts';
@@ -104,7 +104,7 @@ export class HillPosts implements Extra {
       c.textAlign = 'center'; c.font = '600 61px "FOC Cond", sans-serif';
       c.fillText(name, 128, y + 65, 226);
       c.font = '600 46px "FOC Cond", sans-serif';
-      c.fillText(Math.floor(height / (feet ? .3048 : 1)) + (feet ? ' ft' : ' m'), 128, y + 109, 196);
+      c.fillText(at === undefined || height === hill.rise ? hillTarget(height, feet) : Math.floor(height / (feet ? .3048 : 1)) + (feet ? ' ft' : ' m'), 128, y + 109, 196);
       post(x, height, row, true, at);
     };
     const across = Math.min(1, hill.width / 28);
