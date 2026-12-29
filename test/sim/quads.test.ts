@@ -73,3 +73,12 @@ test('a single step under the middle left tyre lifts that corner of the rocker, 
   expect(rise('ML') - rise('RL')).toBeCloseTo(.112, 3);
   expect(rise('MR') - rise('RR')).toBeCloseTo(0, 3);
 });
+
+test('both axles lock for the climb in deep snow', () => {
+  const climb = fixture(Surface.DeepSnow, s => .28 * s), v = climb.vehicle('bog');
+  run(v, 90, gas(1, .34));
+  const [l, r, a, b] = v.state.wheels;
+  expect(l.spinRate).toBe(r.spinRate); expect(a.spinRate).toBe(b.spinRate);
+  run(v, 210, gas());
+  expect(v.state.s).toBeGreaterThan(21);
+});

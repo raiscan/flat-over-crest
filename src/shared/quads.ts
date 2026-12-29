@@ -5,8 +5,9 @@ interface Seat {
 /** Distance from the rocker pivot to either driven hub. */
 export const TANDEM = .375;
 export const QUADS = {
+  bog: { grip: [.383, 1.218, -.292], hip: [1.044, .16], peg: [.29, .461, .029], mate: [1.117, .583], rest: [.307, .546, .2], dials: [9000, 160] },
   six: { grip: [.394, 1.181, -.31], hip: [1.024, .191], peg: [.308, .454, .082], mate: [1.115, .632], rest: [.33, .544, .437], dials: [16000, 280] },
-  candles: { grip: [.355, 1.068, -.315], hip: [.91, .154], peg: [.25, .343, .045], mate: [.996, .572], rest: [.27, .452, .37], dials: [12000, 160] },
+  candles: { grip: [.355, 1.068, -.315], hip: [.91, .154], peg: [.25, .343, .045], mate: [.996, .572], rest: [.269, .438, .205], dials: [12000, 160] },
 } satisfies Record<string, Seat>;
 export type Quad = keyof typeof QUADS;
 export const quad = (id: string): id is Quad => id in QUADS;

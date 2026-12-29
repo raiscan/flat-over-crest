@@ -108,7 +108,26 @@ const six: Changes = {
   driver: { ...racer.driver, sprint: 39, braking: .66, paceRange: .385 },
 };
 
+// Low bottom gear, soft tyres, both axles locked at a crawl. A kilo of mud is hardly noticed.
+const bog: Changes = {
+  chassis: {
+    ...racer.chassis, mass: 465, front: .502, cg: .676, belly: .317, yawInertia: 238, pitchInertia: 221, rollInertia: 121,
+    spring: 11600, compression: 973, rebound: 1440, droop: .147, bump: .185, antiRollFront: 1480, antiRollRear: 1240,
+    bumpRate: 84000, fastCompression: 3700, peakLoad: 18600, drag: .664,
+  },
+  drive: {
+    ...racer.drive, idle: 1160, launch: 3470, resume: 7920, shiftUp: 7380, shiftDown: 3750, shiftTime: .13,
+    speeds: [21, 36, 60, 84, 109, 135], torque: [30, 55, 74, 83, 89, 94, 94, 88, 72, 50],
+    revRise: 18500, revFall: 12600, engineBrake: 21, blip: 5600, rearShare: .54, centreLock: 32, axleLock: 15,
+    inertia: 1.62, brake: 6740, frontBias: .601, handbrake: 3200,
+  },
+  tyres: { ...racer.tyres, frontGrip: .987, rearGrip: 1.022, traction: 1.16, rough: 27, rolling: .46 },
+  steering: { ...racer.steering, lock: .555, speedScale: .0049, rate: 3.12 },
+  driver: { ...racer.driver, paceRange: .36 },
+};
+
 export const quads = {
+  bog: { changes: bog, antics: ride },
   candles: { changes: racer, antics: ride },
   six: { changes: six, antics: ride },
 } satisfies Record<string, Machine>;
