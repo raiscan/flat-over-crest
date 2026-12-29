@@ -1,15 +1,16 @@
 import { expect, spyOn, test } from 'bun:test';
 import { BodyKit } from '../../src/gfx/monsters/body.ts';
-import type { Name } from '../../src/gfx/monsters/names.ts';
+import { marks, type Name } from '../../src/gfx/monsters/names.ts';
 import { paper, Sign, Signs } from '../../src/gfx/monsters/sign.ts';
-import { readBody } from '../../tools/monster-check.ts';
+import { Press } from '../../src/gfx/monsters/press.ts';
+import { bodies } from '../../src/gfx/monsters/rack.ts';
 
 const names = {
   triple: 'Truck & Son & Son', wobbly: 'Wobbler', fullfat: 'Full Fat', unhitched: 'Jeepers Sleepers',
-  graham: 'Spooky Graham', hometime: 'Home Time', nobumping: 'Slight Bump',
-  overbite: 'Twice a Day', snooze: 'Big Snooze', lamb: 'Little Lamb', paws: 'Brushweiler',
+  graham: 'Spooky Graham', hometime: 'Home Time', nobumping: 'Slight Bump', matador: 'Matador', blower: 'Barbecue',
+  overbite: 'Twice a Day', snooze: 'Big Snooze', numbernine: 'Hissy Fit', lamb: 'Little Lamb', paws: 'Brushweiler',
   hedge: 'Rallysaurus', movinghouse: 'Forward Chain', slipper: 'Slipper', ducks: 'Quackers',
-} satisfies Partial<Record<Name, string>>;
+} satisfies Record<Name, string>;
 
 class Proof extends Signs {
   raceNumber = false;
@@ -22,9 +23,49 @@ class Proof extends Signs {
   }
 }
 
-for (const id of Object.keys(names) as (keyof typeof names)[]) test(names[id] + ' reads from the left on both sides, with no other words', async () => {
-  const body = await readBody(id);
+function coverage(nodes: ReturnType<BodyKit['finish']>, sheet: Proof, id: Name, cols: number, rows: number) {
+  const seen = new Uint8Array(cols * rows);
+  for (const { x, y, w, h, art } of sheet.names) {
+    const [name, left, top, width, height] = art.mark!;
+    expect(name).toBe(id);
+    const x0 = x + left * w / 100, y0 = y + top * h / 100, sx = w * width / (100 * cols), sy = h * height / (100 * rows);
+    // Count only the front of each printed triangle. The back of a fold has the opposite winding.
+    for (const node of nodes) for (const p of node.parts) if (p.material === 'paint') {
+      const uv = p.uv!, pos = p.position, indices = p.index;
+      for (let i = 0; i < indices.length; i += 3) {
+        const a = indices[i], b = indices[i + 1], c = indices[i + 2];
+        const u = uv[2 * a] * paper, v = uv[2 * a + 1] * paper;
+        if (u < x || u > x + w || v < y || v > y + h || Math.abs(p.normal[3 * a]) < .01) continue;
+        const l = uv[2 * b] * paper - u, m = uv[2 * b + 1] * paper - v;
+        const r = uv[2 * c] * paper - u, t = uv[2 * c + 1] * paper - v, area = l * t - r * m;
+        if (area >= 0) continue;
+        // Moving right along a row takes us towards the nose on the right and the tail on the left.
+        const side = Math.sign(pos[3 * a] + node.translation[0]);
+        const z = ((pos[3 * b + 2] - pos[3 * a + 2]) * t - (pos[3 * c + 2] - pos[3 * a + 2]) * m) / area;
+        const rise = ((pos[3 * c + 1] - pos[3 * a + 1]) * l - (pos[3 * b + 1] - pos[3 * a + 1]) * r) / area;
+        if (z * side >= 0 || rise >= 0 || side * p.normal[3 * a] <= 0) throw Error('Turned lettering on ' + node.name);
+        // A feather can overlap the next one. Count the ink it covers once, however many feathers carry it.
+        const x1 = Math.max(0, Math.floor((u + Math.min(0, l, r) - x0) / sx)), x2 = Math.min(cols, (u + Math.max(0, l, r) - x0) / sx);
+        const y1 = Math.max(0, Math.floor((v + Math.min(0, m, t) - y0) / sy)), y2 = Math.min(rows, (v + Math.max(0, m, t) - y0) / sy);
+        for (let j = y1; j < y2; j++) for (let col = x1; col < x2; col++) {
+          const dx = x0 + (col + .5) * sx - u, dy = y0 + (j + .5) * sy - v;
+          const f = dx * t - dy * r, g = l * dy - m * dx;
+          if (f <= 0 && g <= 0 && f + g >= area) seen[j * cols + col] |= side < 0 ? 1 : 2;
+        }
+      }
+    }
+  }
+  return seen;
+}
+
+for (const body of bodies) if (body.id !== 'pickup') test(body.name + ' reads from the left on both sides and carries no slogan', () => {
+  const id = body.id as Name;
+  expect(names).toHaveProperty(id);
   expect(body.name.toUpperCase()).toBe(names[id].toUpperCase());
+  const [ratio, draw] = marks[id], stencil = new Press(), cols = 120, rows = Math.round(cols / ratio);
+  draw(stencil);
+  const ink = stencil.run(cols, rows).filter((_, i) => i % 4 === 3);
+  expect(ink.some(a => a > 127)).toBeTrue();
   for (const frame of body.frames) {
     const sheet = new Proof();
     for (const lod of [1, 2, 0]) {
@@ -35,29 +76,8 @@ for (const id of Object.keys(names) as (keyof typeof names)[]) test(names[id] + 
         for (const [, word] of text.mock.calls) expect(word).toMatch(/^£?\d+$/);
       } finally { text.mockRestore(); }
       expect(sheet.raceNumber).toBeTrue();
-      const areas = [0, 0], nodes = k.finish();
-      for (const { x, y, w, h, art } of sheet.names) {
-        expect(art.mark![0]).toBe(id);
-        // Count only the front of each printed triangle. The back of a fold has the opposite winding.
-        for (const node of nodes) for (const p of node.parts) if (p.material === 'paint') {
-          const uv = p.uv!, pos = p.position, indices = p.index;
-          for (let i = 0; i < indices.length; i += 3) {
-            const a = indices[i], b = indices[i + 1], c = indices[i + 2];
-            const u = uv[2 * a] * paper, v = uv[2 * a + 1] * paper;
-            if (u < x || u > x + w || v < y || v > y + h || Math.abs(p.normal[3 * a]) < .01) continue;
-            const l = uv[2 * b] * paper - u, m = uv[2 * b + 1] * paper - v;
-            const r = uv[2 * c] * paper - u, t = uv[2 * c + 1] * paper - v, area = l * t - r * m;
-            if (area >= 0) continue;
-            // Moving right along a row takes us towards the nose on the right and the tail on the left.
-            const side = Math.sign(pos[3 * a] + node.translation[0]);
-            const z = ((pos[3 * b + 2] - pos[3 * a + 2]) * t - (pos[3 * c + 2] - pos[3 * a + 2]) * m) / area;
-            const height = ((pos[3 * c + 1] - pos[3 * a + 1]) * l - (pos[3 * b + 1] - pos[3 * a + 1]) * r) / area;
-            if (z * side >= 0 || height >= 0 || side * p.normal[3 * a] <= 0) throw Error('Turned lettering on ' + node.name);
-            areas[side > 0 ? 1 : 0] -= area / (2 * w * h);
-          }
-        }
-      }
-      for (const total of areas) expect(total).toBeCloseTo(1, 3);
+      const seen = coverage(k.finish(), sheet, id, cols, rows);
+      expect(ink.filter((a, i) => a > 127 && seen[i] !== 3)).toHaveLength(0);
     }
     const run = () => {
       const start = process.threadCpuUsage();
