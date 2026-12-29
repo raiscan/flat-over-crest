@@ -5,21 +5,23 @@ import { KNOT } from '../../src/gfx/shed/bikes.ts';
 export type Helmet = 'basin' | 'jet' | 'ace' | 'scramble' | 'dune' | 'cross' | 'trail' | 'raid' | 'club' | 'race' | 'sport' | 'tour' | 'flip';
 export const helmetMaterials = {
   brass: { base: [.81, .406, .082] as V, metallic: .74, roughness: .32 },
-  worsted: { base: [.46, .021, .016] as V, roughness: .94 },
+  worsted: { base: [.019, .137, .089] as V, roughness: .94 },
   calf: { base: [.144, .051, .021] as V, roughness: .56 },
   iridium: { base: [.029, .18, .25] as V, roughness: .14, metallic: .84, clearcoat: 1 },
 };
 
 const { sin, cos, PI, abs, max, min } = Math, sides = [-1, 1], front = mul(Z, -1);
+// Ends of the gold threads cross both turns of the scarf and run into the knot at the back.
+const cloth = [[-PI, -2.5, -1.86, -1.22], [-1.22, -1.13], [-1.13, -.8, -.49], [-.49, -.4], [-.4, 0, .34], [.34, .43], [.43, .79, 1.06], [1.06, 1.15], [1.15, 1.84, 2.5, PI]];
 const round = (a: number): V => [sin(a), 0, -cos(a)];
 type Section = [height: number, width: number, depth: number, back?: number];
 
 export const muffled = (shape: Helmet) => shape === 'basin' || shape === 'jet' || shape === 'ace' || shape === 'dune' || shape === 'raid';
 function yarn(shape: Helmet, passenger: boolean) {
-  if (shape === 'dune' || shape === 'raid') return passenger ? ['mustard', 'wool'] : ['wool', 'wax'];
-  if (shape === 'ace') return ['serge', 'wool'];
-  if (shape === 'jet' && !passenger) return ['wool', 'worsted'];
-  return passenger ? ['wool', 'worsted'] : ['worsted', 'wool'];
+  if (shape === 'dune' || shape === 'raid') return passenger ? ['mustard', 'serge', 'wool'] : ['wool', 'wax', 'mustard'];
+  if (shape === 'ace') return ['serge', 'wool', 'mustard'];
+  if (shape === 'jet' && !passenger) return ['mustard', 'serge', 'wool'];
+  return passenger ? ['wool', 'worsted', 'mustard'] : ['worsted', 'wool', 'mustard'];
 }
 
 export function helmet(p: Press, name: string, shape: Helmet, passenger: boolean, stripe?: [number, number]) {
@@ -27,7 +29,7 @@ export function helmet(p: Press, name: string, shape: Helmet, passenger: boolean
   const basin = shape === 'basin' || shape === 'ace', open = basin || shape === 'jet', clip = shape === 'scramble' || shape === 'dune';
   const sand = shape === 'raid' || shape === 'dune', dirt = clip || shape === 'cross' || shape === 'trail' || sand;
   const club = shape === 'club', touring = shape === 'tour' || shape === 'flip', race = shape === 'race';
-  const shell = 'helmet', ink = 'kid', leather = 'calf', brass = 'brass', [scarf, piping] = yarn(shape, passenger);
+  const shell = 'helmet', ink = 'kid', leather = 'calf', brass = 'brass', [scarf, piping, check] = yarn(shape, passenger);
   const sport = shape === 'sport';
   const w = club ? .146 : touring ? .143 : open || dirt ? .139 : .134, d = open || dirt ? .154 : sport ? .15 : .163;
   const h = club ? .17 : open ? .148 : dirt || touring ? .163 : sport ? .142 : .156;
@@ -132,30 +134,35 @@ export function helmet(p: Press, name: string, shape: Helmet, passenger: boolean
   }
 
   function wrap() {
-    // Two turns, pulled up under the bridge of the goggles. Each turn casts a narrow shadow on the next one.
-    const fold = (a: number, v: number): V => {
-      const nose = max(0, cos(a)), ridge = sin(PI * v);
-      const hem = -.108 + .007 * sin(a), lap = -.071 + .011 * nose + .031 * sin(a * 1.6) * nose;
-      const high = -.036 + .027 * nose ** 2 + .029 * nose ** 16;
+    // Cut on the bias. The checks turn with the cloth, even where it is tucked in under the goggles.
+    const arcs = steps(8, -1.75, 1.75);
+    const fold = (u: number, v: number): V => {
+      const a = u + .26 * (v - 1), nose = max(0, cos(a)), side = sin(a), ridge = sin(PI * v);
+      const bias = sin(1.48 * a);
+      const hem = -.099 + .012 * bias - .008 * nose, high = -.027 + .026 * nose ** 2 + .025 * nose ** 12 + .006 * side;
+      const lap = -.06 + .035 * bias + .003 * nose;
       const y = v <= 1 ? hem + v * (lap - hem) : lap + (v - 1) * (high - lap);
-      const r = .119 - .016 * (1 - nose) + .01 * ridge ** 2 - .008 * (v - 1) ** 2 - .023 * max(0, 1 - v) ** 2;
-      return [r * sin(a), y, -(r + nose * (.021 + v * .022)) * cos(a) - .003 * sin(2 * PI * v)];
+      const r = .1 + .015 * nose + .011 * ridge * ridge - .03 * max(0, 1 - v) ** 2;
+      return [r * sin(a), y, -(r + nose * (.027 + .017 * v)) * cos(a) - .003 * sin(2 * PI * v)];
     };
-    const row = (m: string, us: number[], vs: number[], shade: number) => p.skin(name, m, us, vs, (u, v) =>
-      fold(u + .18 * (v - 1), v), (u, v) => [sin(u), -.59 * sin(2 * PI * v) + .28 * (v - 1), -cos(u)], undefined, shade);
-    if (!near) row(scarf, around, [0, .5, 1, 1.5, 2], 1);
-    else {
-      // The threads run across the width of the scarf and disappear under the second turn.
-      const left = steps(6, -PI, .22), right = steps(5, .48, PI);
-      const sets: [string, number[]][] = [[scarf, left], [piping, [.22, .35]], [scarf, [.35, .42]], [piping, [.42, .48]], [scarf, right]];
-      for (const [m, us] of sets) row(m, us, [0, .4, .73, 1], .93);
-      row(scarf, [...left, .35, .42, ...right], [1, 1.25, 1.58, 2], 1);
+    const course = (m: string, us: number[], vs: number[]) => p.skin(name, m, us, vs, fold,
+      (u, v) => [sin(u + .26 * (v - 1)) + .14 * cos(u), -.46 * sin(2 * PI * v) + .19 * (v - 1), -cos(u + .26 * (v - 1))], undefined, .98);
+    if (near) {
+      const pieces = [[-1.73, -1.22], ...cloth.slice(1, -1), [1.15, 1.72]];
+      for (const [i, u] of pieces.entries()) {
+        const main = i % 2 ? check : scarf;
+        course(main, u, [0, .28, .55]); course(piping, u, [.55, .73]); course(main, u, [.73, 1, 1.25]);
+        course(piping, u, [1.25, 1.36]); course(main, u, [1.36, 1.67, 2]);
+      }
+    } else {
+      course(scarf, arcs, [0, .62]); course(piping, arcs, [.62, .94]); course(scarf, arcs, [.94, 1.5, 2]);
     }
   }
 
   if (open || dirt) {
     const face: Section = [.054, .13, .149];
-    rings(ink, near ? [[-.118, .072, .083], [-.063, .096, .102], [.011, .118, .132], face] : [[-.11, .084, .11], face]);
+    rings(muffled(shape) ? scarf : ink, near ? [[-.118, .072, .083], [-.052, .098, .112], [.012, .118, .132]] : [[-.11, .084, .11], [.012, .118, .132]]);
+    rings(ink, [[.012, .118, .132], face]);
     const cheek = (a: number, v: number): V => {
       const u = a * (1.88 + .42 * v ** 4), k = 1 - .18 * (1 - v) ** 3;
       return [.141 * k * sin(u), -.099 + .152 * v + .028 * (1 - v) * cos(u), .156 * k * cos(u)];
@@ -438,12 +445,23 @@ export function helmet(p: Press, name: string, shape: Helmet, passenger: boolean
 /** The knot belongs to the collar so turning to look round a bend can't drag the tails through a shoulder. */
 export function muffler(p: Press, root: string, shape: Helmet, passenger: boolean, loose: boolean) {
   if (p.lod === 2 || !muffled(shape)) return;
-  const name = root + 'chest', [m, trim] = yarn(shape, passenger), n = p.count(12, 10, 6);
+  const name = root + 'chest', [m, trim, check] = yarn(shape, passenger), n = p.count(12, 10, 6);
   const tie: V = loose ? KNOT : [0, .508, .112];
-  p.skin(name, m, steps(n, -PI, PI), p.lod ? [0, .47, 1] : [0, .28, .63, 1], (a, v) => {
-    const r = .095 + .035 * sin(v * PI);
-    return [r * sin(a), .47 + .096 * v - .009 * sin(2 * a), -.006 - r * cos(a)];
-  }, (a, v) => [sin(a), 2 * v - 1, -cos(a)], undefined, .88, true);
+  const roll = (u: number, v: number): V => {
+    const a = u - .33 * (v - .5), front = max(0, cos(a));
+    const r = .097 + (.035 + .013 * front * front) * sin(v * PI);
+    return [r * sin(a), .478 + .105 * v - .018 * sin(2 * a) + .022 * front * v, -.009 - (r + .017 * front) * cos(a)];
+  };
+  const course = (ink: string, us: number[], vs: number[]) => p.skin(name, ink, us, vs, roll,
+    (u, v) => [sin(u - .33 * (v - .5)), 2 * v - 1.1 - .22 * sin(v * PI * 4), -cos(u - .33 * (v - .5))], undefined, .94);
+  if (p.lod) course(m, steps(n, -PI, PI), [0, .5, 1]);
+  else {
+    for (const [i, us] of cloth.entries()) {
+      const run = i % 2 ? check : m;
+      course(run, us, [0, .23]); course(trim, us, [.23, .34]); course(run, us, [.34, .56]);
+      course(trim, us, [.56, .64]); course(run, us, [.64, .83, 1]);
+    }
+  }
   p.lathe(name, m, tie, [.31, .87, -.41], [[-.036, .011], [-.013, .037], [.014, .033], [.036, .012]], p.lod ? 5 : 6);
   if (!loose) return; // The Sidekick's long silk and woollen ends have their own pivots.
   const ends = root + 'scarf';

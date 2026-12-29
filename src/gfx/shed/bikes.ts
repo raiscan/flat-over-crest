@@ -391,7 +391,7 @@ export function act(id: CarId): Act {
         offset(tmp.at, coat.at, coat.q, KNOT[0], KNOT[1], KNOT[2]);
         // On the way off and on again the reader passes the rider's shoulder. The ends spill out sideways.
         const free = fall ? smoothstep(0, .046, fall) * (1 - smoothstep(.94, 1, fall)) : 0;
-        axis(tmp.q, 1, 0, 0, lerp(.55 - wind * (.68 + .14 * sin(t) + .08 * sin(1.41 * t)), -.8, free));
+        axis(tmp.q, 1, 0, 0, lerp(.92 - wind * (1.05 + .14 * sin(t) + .08 * sin(1.41 * t)), -.8, free));
         if (free) {
           const pass = 1 - smoothstep(.092, .15, fall) + smoothstep(.82, .91, fall);
           axis(loose.q, 0, 1, 0, .73 * free * pass); mul(tmp.q, loose.q, tmp.q);

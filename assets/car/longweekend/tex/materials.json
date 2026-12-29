@@ -274,14 +274,6 @@
   "roughness": 0.58,
   "clearcoat": 0
  },
- "worsted": {
-  "base": [
-   0.46,
-   0.021,
-   0.016
-  ],
-  "roughness": 0.94
- },
  "calf": {
   "base": [
    0.144,

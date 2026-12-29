@@ -263,9 +263,14 @@ function papers(p: Press) {
   p.tube('board','scarlet',[.115,-.092,.021],[.115,.112,.021],.006,6,true);
   if (!p.lod) p.lathe('board','wool',[.115,-.092,.021],Y,[[-.019,.001],[0,.006]],6);
   page('leaf',.047); page('leaf',.047,true);
-  for (const [name,m] of [['silk','scarlet'],['woolly','wool']] as const) {
-    p.skin(name,m,[-1,0,1],p.count(14,7,4),(v,t) => [.038*v+.069*sin(t*6)*t,-.035*t+.039*sin(t*9)+v*t*.018,.58*t-.032*v*v*t],Y);
-    p.skin(name,m,[-1,0,1],p.count(11,6,3),(v,t) => [.031*v+.098*t,-.049*t+.037*sin(t*9)-t*.043,.384*t],Y);
+  for (const [name,m,hem] of [['silk','worsted','wool'],['woolly','wool','worsted']] as const) {
+    const end = (n: number, bend: Surface) => {
+      const path = steps(n), run = (ink: string, v: number[]) => p.skin(name,ink,[-1,0,1],v,bend,Y);
+      if (p.lod) return run(m,path);
+      run(m,path.slice(0,-3)); run(hem,path.slice(-4,-2)); run(m,path.slice(-3));
+    };
+    end(p.count(14,7,4),(v,t) => [.038*v+.069*sin(t*6)*t,-.035*t+.039*sin(t*9)+v*t*.018,.58*t-.032*v*v*t]);
+    end(p.count(11,6,3),(v,t) => [.031*v+.098*t,-.049*t+.037*sin(t*9)-t*.043,.384*t]);
   }
   const stripe: [number, number] = [.991,.994];
   crew(p,'rider','wax',{ helmet:'basin',stripe }); crew(p,'reader','wax',{ passenger:true,helmet:'jet',stripe });
@@ -355,7 +360,7 @@ await Bun.write(base+'car.json',JSON.stringify({ eye:spec.eye,lamps:{ head:[beam
 
 const tex = base+'tex/', other = 'assets/car/knucklebone/tex/', kit = await Bun.file(other+'materials.json').json();
 const { brass, calf, worsted } = helmetMaterials;
-const materials: Record<string,unknown> = { ...crewMaterials, brass, calf, worsted };
+const materials: Record<string,unknown> = { ...crewMaterials, brass, calf, worsted: { ...worsted, base:[.025,.079,.214], roughness:.66 } };
 for (const m of ['paint','trim','metal_bright','metal_dark','glass','lamp_glass','lamp_reflector','mirror','lamp_head','lamp_tail','lamp_brake','tyre']) {
   materials[m] = kit[m];
   if (m !== paint) for (const file of Object.values(kit[m].textures ?? {})) copyFileSync(other+file,tex+file);
