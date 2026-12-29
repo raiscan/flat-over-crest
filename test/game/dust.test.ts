@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { ALL_CARS, CARS, CAR_SPEC, CIRCUITS, DUST, OPEN, RANDOM, TRUCKS, type CarId } from '../../src/contracts.ts';
+import { ALL_CARS, CARS, CAR_SPEC, CIRCUITS, DUST, OPEN, RANDOM, Surface, TRUCKS, type CarId, type SimEvent } from '../../src/contracts.ts';
 import { carTimes } from '../../src/game/carmedals.ts';
 import { knownMedals } from '../../src/game/medals.ts';
 import { Records, kept } from '../../src/game/records.ts';
@@ -7,9 +7,13 @@ import { awardMedal } from '../../src/game/rules.ts';
 import { DustRun } from '../../src/game/dust.ts';
 import { CLASSES, OTHERS, PRIZES, all, classOf, dustTimes, goes, journey, letUp, mishap, ordinary, placeOf, standings } from '../../src/shared/dust.ts';
 import { DUST_LINE, DUST_MEDALS, DUST_PACE } from '../../src/shared/dustpace.ts';
+import { suits } from '../../src/shared/fit.ts';
+import { LEVELS } from '../../src/shared/help.ts';
 import { season } from '../../src/shared/rwc.ts';
 import { MOTORBIKES } from '../../src/shared/shed.ts';
 import { EVERY, MEASURED, STAGES, TRACKS, randomStage } from '../../src/stage/stages.ts';
+import { TEAM, tuningFor } from '../../src/sim/tuning.ts';
+import { dt, fixture, gas } from '../sim/fixture.ts';
 
 /** Dust Run (docs/DUST-RUN.md): eight stages in a row, three classes, medals from journey to journey, and nothing is ever lost */
 const shop = () => { const has = new Set<string>(), given: CarId[] = []; let coins = 0; return { given, get coins() { return coins; }, has: (t: string) => has.has(t), give: (car: CarId) => { given.push(car); has.add(`car:${car}`); }, earn: (n: number) => { coins += n; } }; };
@@ -32,8 +36,67 @@ test('every machine that may go has times of its own on every stage, and the slo
   expect(gold(0, 'bull')).toBeGreaterThan(gold(0)); expect(goes('royal')).toBe(false); expect(goes('potato')).toBe(false); expect(classOf('vesper')).toBe('car'); for (const id of MOTORBIKES) expect(classOf(id)).toBe('bike');
 });
 
-/** Worked out with every way, but this yardstick does not fit there: on long flat-out stretches a slow machine gains nothing on the computer, which is flat out as well, and a quick one a lot, because the computer never plans for more than 114 mph. A comparison by top speed would be needed */
+// On these three the computer does not plan for more than 114 mph. Compare each machine with its own flat-out run as well.
 const FLAT_OUT = ['gorge-1', 'dunes-1', 'salt-1'];
+/**
+ * A sprint on the dirt all three start on. Measure the time lost getting up to speed, including every shift. The trucks are still pulling at a minute.
+ * Give the driver a hand holding straight, and leave the actual engine, tyres and gearbox to do the rest. Use the gearing for the salt. A weak engine needs the short set.
+ */
+test('gold in open country follows the speed the machine can make on dirt', () => {
+  const salt = roads.find(r => r.id === 'salt-1')!, { vehicle } = fixture(Surface.Dirt, undefined, undefined, 12500), full = gas(), events: SimEvent[] = [], timed = new Map<string, [number, number]>();
+  const sprint = (id: CarId, real: boolean) => {
+    const fit = tuningFor(id, CAR_SPEC[id].shed ? TEAM : { ...TEAM, ...suits(salt, id, real) }, real), key = id + JSON.stringify(fit);
+    if (!timed.has(key)) {
+      const v = vehicle(id, fit), seconds = classOf(id) === 'truck' ? 95 : 60;
+      v.setAids({ ...LEVELS.light, lane: 4 });
+      for (let n = 0; n < seconds * 60; n++) { events.length = 0; v.step(dt, full, events); }
+      const { speed, s } = v.state; timed.set(key, [speed, seconds - s / speed]);
+    }
+    return timed.get(key)!;
+  };
+  // How much of the time is set by the bends (the computer's pace) and how much by flat-out running (the sprint).
+  // Rounded from timed runs on each road. The two shares add to less than one because the quick line cuts the bends. A bike has to lean before the turn. The three with a fan arrive much faster than the computer expects.
+  const shares = {
+    ordinary: [[0.67, 0.24], [0.54, 0.38], [0.40, 0.53]],
+    bike: [[0.70, 0.21], [0.63, 0.28], [0.53, 0.39]],
+    fan: [[0.74, 0.22], [0.70, 0.22], [0.62, 0.25]],
+  } as const;
+  const odd: string[] = [], gaps: number[] = [];
+  for (const id of Object.keys(DUST_PACE.off) as CarId[]) for (const real of [false, true]) {
+    const [speed, lost] = sprint(id, real), fan = CAR_SPEC[id].fan, rates = fan ? shares.fan : classOf(id) === 'bike' ? shares.bike : shares.ordinary;
+    const boost = fan || id === 'margherita' || id === 'sidekick' ? 0.9 : id === 'puddle' ? 0.97 : 1; // same allowance as the computer on the track
+    for (const [i, stage] of FLAT_OUT.entries()) {
+      const { gold, pace } = dustTimes(stage, id, real)!, [turn, straight] = rates[i]!, length = roads.find(r => r.id === stage)!.length;
+      // Two more pulls out of slow bends in the gorge, one in the dunes. A bike can miss a change on the flat, so allow it at least the speed it made on the track.
+      const flat = Math.min((length / speed + (3 - i) * lost) * boost, (pace - 0.5) / 1.055), usual = (pace * turn + flat * straight) * (fan ? 0.95 / boost : 1);
+      const gap = gold / usual - 1; gaps.push(Math.abs(gap));
+      if (!(Math.abs(gap) <= 0.07)) odd.push(`${id}${real ? ' real' : ''} ${stage}: ${(gap * 100).toFixed(1)} % (${gold.toFixed(2)} s against ${usual.toFixed(2)} s)`);
+    }
+  }
+  gaps.sort((a, b) => a - b);
+  console.log(`${gaps.length} golds in open country, in the middle ${(gaps[gaps.length >> 1]! * 100).toFixed(1)} % away from the estimate`);
+  expect(odd).toEqual([]);
+}, 30000);
+
+// The three together catch a whole row moving, even when every machine still looks right beside its neighbours.
+// Seconds actually driven, before the 2 % allowance. Time the Vesper (both settings), Elbows and Grandad over the full stage
+// with tools/quickline.ts and the three-lamp driver in the storm. Try team and garage parts, taking the quicker of the line and the track.
+// First Dunes was timed round the thin posts as in ac00f27a. The Gorge and the salt take the whole band.
+// These drives are independent of the medal tables. Allow 1 % for the shortened search and differences between lines in open country.
+test('a car, a bike and a truck put the whole row of golds within one per cent of the clock', () => {
+  const timed: Record<string, [off: number, on: number]> = {
+    'chateau-1': [297.866, 299.319], 'pass-1': [587.927, 592.158], 'ferry-1': [491.628, 493.978], 'gorge-1': [572.559, 573.722],
+    'dunes-1': [469.689, 473.369], 'salt-1': [504.012, 499.702], 'storm-1': [461.911, 463.429], 'medina-1': [426.550, 427.388],
+  };
+  const odd: string[] = [];
+  for (const { id } of roads) for (const real of [false, true]) {
+    const sum = (['vesper', 'elbows', 'grandad'] as const).reduce((t, car) => t + dustTimes(id, car, real)!.gold, 0);
+    const gap = sum / (1.02 * timed[id]![Number(real)]!) - 1;
+    if (!(Math.abs(gap) <= 0.01)) odd.push(`${id} ${real ? 'on' : 'off'}: ${(gap * 100).toFixed(1)} %`);
+  }
+  expect(odd).toEqual([]);
+});
+
 // A number is the fastest clean run. Where visibility sets gold, record the slower of the two best three-lamp drives instead.
 type Drive = number | { visible: number };
 // A known exception has to match the drive we watched even when it comes back inside the usual spread. The same time stands for both settings unless the second is given.
