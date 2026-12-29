@@ -108,3 +108,16 @@ test('a rescue forgets a flight and its trick until touchdown, then the next jum
   c.airTime = .5; wait(1); c.airTime = 0; wait(1);
   expect(run.score).toBeGreaterThan(0); expect(run.shout).toBe('');
 });
+
+test('a points book can gain trucks and roses and still take a better points score from another window', () => {
+  const key = 'foc.v1.bullring', data = new Map([[key, '47000']]);
+  const book = () => new Best(() => ({ getItem: k => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: k => data.delete(k) }));
+  const here = book(), there = book();
+  expect(here.score).toBe(47000); expect(there.trucks).toBe(0);
+  expect(here.finish(0, 2, 3)).toBeTrue(); expect(there.finish(65000)).toBeTrue();
+  expect(here.finish(0, 1, 4)).toBeTrue();
+  expect(there.roses).toBe(4); expect(there.trucks).toBe(2); expect(book().score).toBe(65000);
+  expect([...data.keys()]).toEqual([key]);
+  there.reset(); expect(here.roses).toBe(0); expect(here.trucks).toBe(0); expect(here.score).toBe(0);
+  data.set(key, '{"score":7,"trucks":"3","roses":-9}'); expect(here.score).toBe(7); expect(here.trucks).toBe(0); expect(here.roses).toBe(0);
+});

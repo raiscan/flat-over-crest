@@ -96,29 +96,37 @@ export class Chain {
 
 /** No other book should have to give up a ghost or a key to fit this one in. */
 const KEY = 'foc.v1.bullring';
+const kept = (n: unknown) => typeof n === 'number' && Number.isSafeInteger(n) && n > 0 ? n : 0;
 export class Best {
-  private high = 0;
+  private high = 0; private beaten = 0; private flowers = 0;
   private seen: string | null = null;
   constructor(private readonly storage: () => Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> = () => localStorage) {}
-  get score() {
+  private read() {
     try {
       const value = this.storage().getItem(KEY);
       // Keep a score we couldn't write, unless another window has changed or wiped the book.
-      if (value !== this.seen) {
-        this.seen = value;
-        const n = Number(value); this.high = Number.isSafeInteger(n) && n > 0 ? n : 0;
-      }
+      if (value === this.seen) return;
+      this.seen = value;
+      this.high = this.beaten = this.flowers = 0;
+      const book = value && JSON.parse(value);
+      // The first book had only a number in it.
+      this.high = kept(typeof book === 'number' ? book : book?.score);
+      this.beaten = kept(book?.trucks); this.flowers = kept(book?.roses);
     } catch { /* Keep it for the visit. */ }
-    return this.high;
   }
-  finish(score: number) {
-    if (!Number.isSafeInteger(score) || score <= this.score) return false;
-    this.high = score;
-    try { const value = String(score); this.storage().setItem(KEY, value); this.seen = value; } catch { /* As above. */ }
+  get score() { this.read(); return this.high; }
+  get trucks() { this.read(); return this.beaten; }
+  get roses() { this.read(); return this.flowers; }
+  finish(score: number, trucks = 0, roses = 0) {
+    this.read();
+    if (kept(score) <= this.high && kept(trucks) <= this.beaten && kept(roses) <= this.flowers) return false;
+    this.high = Math.max(this.high, kept(score)); this.beaten = Math.max(this.beaten, kept(trucks)); this.flowers = Math.max(this.flowers, kept(roses));
+    const value = this.beaten || this.flowers ? JSON.stringify({ score: this.high, trucks: this.beaten, roses: this.flowers }) : String(this.high);
+    try { this.storage().setItem(KEY, value); this.seen = value; } catch { /* As above. */ }
     return true;
   }
   reset() {
-    this.high = 0;
+    this.high = this.beaten = this.flowers = 0;
     try { this.storage().removeItem(KEY); this.seen = null; } catch { /* Storage switched off. */ }
   }
 }
