@@ -266,6 +266,14 @@ class Fx implements Effects {
     const was = this.desk, v = m.vel, speed = Math.hypot(v[0], v[2]); this.desk = desk; this.wheels(m, dt, now);
     m.wheels.forEach((w, i) => {
       if (!w.contact) return; const what = material(w.surface, Math.max(w.wet, this.air.wet * 0.9)), stone = w.surface === Surface.Tarmac || w.surface === Surface.WetTarmac || w.surface === Surface.Rock;
+      if (this.car === CAR_SPEC.soletrader) {
+        // Bare heels smoke on a dry road. Save the sparks for metal.
+        if (stone && w.wet < .36 && this.air.wet < .36 && (w.slipLong < 0 || speed < 1)) {
+          for (let n = this.due(40 + i, Math.abs(w.slipLong) * 4, dt, 4); n > 0; n--)
+            this.puff(now, w.px, w.py + .075, w.pz, .5 * v[0] + this.sym(), .55 + this.rnd(), .5 * v[2] + this.sym(), w.py, STEAM, .095, .78, .64, 1.36, 0, 2, .5);
+        }
+        return;
+      }
       if (stone) for (let n = this.due(40 + i, speed * 2.4, dt, 8); n > 0; n--) this.specks.add(now - this.rnd() * dt, SPECK.Spark, w.px + this.sym() * 0.03, w.py + 0.02, w.pz + this.sym() * 0.03, v[0] * 0.7 + this.sym() * 1.4, 0.4 + 1.8 * this.rnd(), v[2] * 0.7 + this.sym() * 1.4, w.py, 0.005 * (0.5 + this.rnd()), 0.2 + 0.4 * this.rnd(), 1.5, 0.6, 1, 1, 1, 1, 1, this.rnd());
       const k = Math.min(1.6, m.knock / 4); if (k > 0.4) for (let n = 0; n < 5 * k; n++) { const a = this.rnd() * 6.2832, s = (1 + 2 * this.rnd()) * k; this.puff(now, w.px, w.py + 0.12, w.pz, v[0] * 0.4 + Math.cos(a) * s, 0.4 + this.rnd(), v[2] * 0.4 + Math.sin(a) * s, w.py, what.mist > what.dust + what.snow ? this.pal.mist : this.pal.dust, 0.25, 1.5 + this.rnd(), 2 + 2 * this.rnd(), Math.min(2.4, (what.dust + what.snow + what.mist * 0.4) * 1.5 * k), 2, 1.8, 0.1); }
     }); this.desk = was;
@@ -345,7 +353,7 @@ class Fx implements Effects {
   }
   /** two narrow furrows where something is dragged along */
   private furrow(m: Load | null, first: number) {
-    for (const k of [0, 1]) { const w = m?.wheels[k]; if (!w?.contact || w.surface === Surface.Tarmac || w.surface === Surface.WetTarmac) this.tracks.lift(first + k); else this.tracks.mark(first + k, w.px, w.pz, m!.way, 0.034, w.surface === Surface.Ice ? 0.15 : 0.75, 0.4, 0.6, 0.35); }
+    for (const k of [0, 1]) { const w = m?.wheels[k]; if (!w?.contact || this.car === CAR_SPEC.soletrader && w.slipLong >= 0 || w.surface === Surface.Tarmac || w.surface === Surface.WetTarmac) this.tracks.lift(first + k); else this.tracks.mark(first + k, w.px, w.pz, m!.way, 0.034, w.surface === Surface.Ice ? 0.15 : 0.75, 0.4, 0.6, 0.35); }
   }
   private press(car: VehicleState, first: number, spec: CarSpec) {
     const t = this.tracks, single = spec === CAR_SPEC.piggyback ? this.tread.under(car.wheels) : null;

@@ -12,6 +12,7 @@ import type { Changes, Tuning } from '../tuning';
 import * as bikes from './bikes';
 import * as fishtank from './fishtank';
 import type { Lean } from './lean';
+import * as soletrader from './soletrader';
 import * as piggyback from './piggyback';
 import * as potato from './potato';
 import * as royal from './royal';
@@ -50,6 +51,7 @@ export interface Machine { changes: Changes; antics?(tuning: Tuning, stage: Stag
 export const MACHINES: Record<ShedCar | GarageBike, Machine> = {
   runnerbean, royal, potato, fishtank, sidekick, piggyback, puddle: bikes.puddle, margherita: bikes.margherita, billycan: bikes.billycan, conker: bikes.conker, mousetrap: bikes.mousetrap, lighthouse: bikes.lighthouse, elbows: bikes.elbows, carryon: bikes.carryon, organetto: bikes.organetto, teaspoon: bikes.teaspoon, toaster: bikes.toaster, settee: bikes.settee, longweekend: bikes.longweekend, fullenglish: bikes.fullenglish, boilwash: bikes.boilwash, tembo: bikes.tembo, tabby: bikes.tabby, carousel: bikes.carousel, kettle: bikes.kettle,
   ...TRUCKS_DRESSED,
+  soletrader,
 };
 /** the figures of every machine, for src/sim/tuning.ts */
 export const SHED_CHANGES = Object.fromEntries(Object.entries(MACHINES).map(([id, m]) => [id, m.changes])) as Record<ShedCar | GarageBike, Changes>;

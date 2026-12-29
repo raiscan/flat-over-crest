@@ -179,6 +179,10 @@ export const SHED_VOICES: Record<ShedCar | GarageBike, EngineVoice> = {
   // The big one with the silencers thrown away: two whistles, a cannonade at every breath it takes (when src/gfx/fx draws the flames).
   dafter: { ...TRUCK_VOICES.daft, whistle: [360, 2450, 0.27, 300, 1200], pops: [[0.95, 0.02], [0.7, 0.1], [0.85, 0.21], [0.55, 0.34], [0.65, 0.47], [0.4, 0.63]], bang: 0.95, rasp: 0.95 },
   marketday: TRUCK_VOICES.leek, greatgrandad: { ...TRUCK_VOICES.grandad, cough: true, pops: [[.55, .05], [.3, .21]] }, centopiedi: TRUCK_VOICES.millepiedi, soupkitchen: TRUCK_VOICES.kitchensink,
+  soletrader: {
+    cylinders: 0, runners: [], transmission: [], pulseMs: 0, pressureScale: 0, riseMs: 0, decayMs: 0, reboundMs: 0, pipeMs: 0,
+    shellMs: 0, pipeReflect: 0, collectorDamping: 0, intake: 0, jitter: 0, roughness: 0, loadMs: 0, spoolMs: 0, turbos: 0, mesh: 0, bass: 0,
+  },
 };
 
 /** One squeeze. Even a long press leaves room for the trick. */
@@ -241,6 +245,7 @@ export const SHED_HORNS: Record<ShedCar | GarageBike, HornSpec> = {
   centopiedi: { tune: [[0, 311.1, .05], [.07, 349.2, .05], [.14, 392, .05], [.21, 440, .05], [.28, 466.2, .05], [.35, 523.3, .16]], chord: [311.1, 392, 523.3], flare: 2000, ring: 3, soft: 1.1, attack: .007, scoop: .98, least: .3, level: .098 },
   // The bell that calls to dinner.
   soupkitchen: { tune: [[0, 932.3, .07], [.15, 932.3, .07], [.3, 932.3, .07], [.45, 1174.7, .24]], chord: [932.3, 1174.7], flare: 3300, ring: 5, soft: 1, attack: .003, scoop: 1, least: .26, level: .1 },
+  soletrader: { tune: [], chord: [196], flare: 821, ring: 2, soft: .7, attack: .028, scoop: 1.3, least: .14, level: .14 },
 };
 
 export const SHED_SOUNDS: Record<ShedCar | GarageBike, CarSound> = {
@@ -274,4 +279,5 @@ export const SHED_SOUNDS: Record<ShedCar | GarageBike, CarSound> = {
   greatgrandad: { cabinHz: 1310, cabinTail: 0.81, tail: 1.14, body: 1.11, outsideHz: 5700, free: true, lever: 0.6 },
   centopiedi: { cabinHz: 1360, cabinTail: 0.8, tail: 1.18, body: 1.12, outsideHz: 6500, free: true, lever: 0.62 },
   soupkitchen: { cabinHz: 1180, cabinTail: 0.86, tail: 1.2, body: 1.16, outsideHz: 5200, free: true, lever: 0.56 },
+  soletrader: { cabinHz: 9100, cabinTail: .8, tail: .63, body: .78, outsideHz: 10500, free: true, ground: .91, lever: 0 },
 };

@@ -378,7 +378,7 @@ export class RallyAudio {
       if (i < field && this.deckReady) this.others(i).update(i < first ? frame.rival! : frame.others![i - first]!, frame, time, this.real);
       else this.rivals[i]?.hush(time);
     }
-    if (this.previousMode === 'menu' && speed < 2 && car.rpm < (this.shed ? 1800 : 1500) && !CAR_SPEC[this.carId].electric) this.cueFlags |= 1;
+    if (this.previousMode === 'menu' && speed < 2 && car.rpm < (this.shed ? 1800 : 1500) && this.carId !== 'soletrader' && !CAR_SPEC[this.carId].electric) this.cueFlags |= 1;
     if (car.handbrake > 0.48 && this.previousBrakeLever < 0.35) this.cueFlags |= 2;
     this.previousMode = mode;
     this.previousBrakeLever = car.handbrake;

@@ -1,0 +1,123 @@
+{
+ "clay": {
+  "base": [
+   0.27,
+   0.294,
+   0.315
+  ],
+  "roughness": 0.83,
+  "metallic": 0
+ },
+ "basalt": {
+  "base": [
+   0.119,
+   0.131,
+   0.143
+  ],
+  "roughness": 0.83,
+  "metallic": 0
+ },
+ "ink": {
+  "base": [
+   0.032,
+   0.041,
+   0.072
+  ],
+  "roughness": 0.83,
+  "metallic": 0
+ },
+ "oat": {
+  "base": [
+   0.986,
+   0.524,
+   0.247
+  ],
+  "roughness": 0.83,
+  "metallic": 0
+ },
+ "nut": {
+  "base": [
+   0.59,
+   0.227,
+   0.105
+  ],
+  "roughness": 0.83,
+  "metallic": 0
+ },
+ "nail": {
+  "base": [
+   0.984,
+   0.655,
+   0.466
+  ],
+  "roughness": 0.83,
+  "metallic": 0
+ },
+ "plum": {
+  "base": [
+   0.17,
+   0.039,
+   0.064
+  ],
+  "roughness": 0.83,
+  "metallic": 0
+ },
+ "sole": {
+  "base": [
+   0.93,
+   0.298,
+   0.161
+  ],
+  "roughness": 0.83,
+  "metallic": 0
+ },
+ "honey": {
+  "base": [
+   1,
+   0.54,
+   0.076
+  ],
+  "roughness": 0.83,
+  "metallic": 0
+ },
+ "ivory": {
+  "base": [
+   0.944,
+   0.873,
+   0.717
+  ],
+  "roughness": 0.83,
+  "metallic": 0
+ },
+ "lamp_head": {
+  "base": [
+   1,
+   0.76,
+   0.37
+  ],
+  "roughness": 0.83,
+  "metallic": 0
+ },
+ "lamp_brake": {
+  "base": [
+   0.72,
+   0.016,
+   0.01
+  ],
+  "roughness": 0.83,
+  "metallic": 0
+ },
+ "paint": {
+  "base": [
+   0.4,
+   0.1,
+   0.05
+  ],
+  "roughness": 0.83,
+  "metallic": 0,
+  "textures": {
+   "mask": "livery_mask.png",
+   "decals": "livery_decals.webp"
+  }
+ }
+}

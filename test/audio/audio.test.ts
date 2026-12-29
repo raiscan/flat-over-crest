@@ -194,7 +194,8 @@ describe('engine pressure model', () => {
     for (const car of ALL_CARS) {
       makeModel(rate, engineVoices[car]).render(out, inner, 5100, 0.91, 0.75, 220, false, 1);
       expect(out.every(Number.isFinite)).toBe(true);
-      expect(rms(out)).toBeGreaterThan(0.06);
+      if (car === 'soletrader') expect([rms(out), rms(inner)]).toEqual([0, 0]);
+      else expect(rms(out)).toBeGreaterThan(0.06);
       fingerprints.add(Math.round(rms(out) * 1e6));
     }
     expect(fingerprints.size).toBe(ALL_CARS.filter(id => !(id in TWIN) || id === 'dafter').length); // a truck in fancy dress has the engine of its brother in the garage, but for the Dafter: that one bangs

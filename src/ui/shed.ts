@@ -230,6 +230,14 @@ export function trickPic(id: ShedCar | 'door' | 'wink', who?: Settings['coDriver
       pic.append(pen('M9 34q3-21 24-21 19 0 22 19l-4 3Z', '#b9a16a', '#b9a16a', 2), pen('M12 33q14-7 34 0 9 1 14 8-23-6-48-8Z', '#8a744a', '#8a744a', 2), pen('M32 13v19M20 17l4 15M45 17l-3 15', 'none', dark, 2), dot(32, 12, 3), pen('M14 52q9 7 18 0 9 7 18 0', 'none', white, 5)); break;
     case 'centopiedi':
       pic.append(...[0, 1, 2, 3].map(i => dot(12 + i * 13, 38 - [0, 9, 9, 0][i]!, 8.5, i % 2 ? '#5fae4e' : '#b9d77a')), pen('M9 48v8m13-17v8m13-8v8m13 1v8', 'none', white, 3), pen('M52 30q1-12 8-15M48 30q-2-13 4-18', 'none', white, 2.5), dot(54, 36, 2, dark)); break;
+    case 'soletrader':
+      for (const k of [-1, 1]) {
+        const c = k < 0 ? yellow : white;
+        pic.append(s('g', { transform: `translate(${32 + k * 13} ${k < 0 ? 16 : 3}) scale(${k} 1) rotate(12)` },
+          pen('M-8 15Q-5 8 5 11Q13 13 8 25L7 36C5 47 -7 45 -6 37Q-1 28 -7 23Q-10 20 -8 15Z', c, c, 1),
+          dot(-7, 5, 4, c), dot(.5, 3, 2.7, c), dot(6.5, 4.5, 2.4, c), dot(11, 8.5, 2, c), dot(13.5, 13, 1.6, c)));
+      }
+      break;
     case 'soupkitchen':
       pic.append(pen('M10 30h36v14q0 11-11 11H21q-11 0-11-11Z', red, red, 2), pen('M7 29h42', 'none', white, 4), pen('M46 34h13', 'none', white, 5), pen('M20 22q-5-5 0-10m9 10q-5-5 0-10m9 10q-5-5 0-10', 'none', white, 3)); break;
     case 'sidekick':
@@ -280,7 +288,8 @@ export class TrickSign {
   remove(): void { this.el.remove(); toggle(this.horn, 'trick', false); }
 }
 
-export const PASSWORD: Record<ShedCar, string> = { runnerbean: 'mop', royal: 'tilt', potato: 'boing', fishtank: 'blub', puddle: 'zoom', margherita: 'yum', longweekend: 'doze', fullenglish: 'beans', boilwash: 'socks', kettle: 'choo', sidekick: 'boot', piggyback: 'oink', dafter: 'hiss', marketday: 'leek', greatgrandad: 'ahem', centopiedi: 'wave', soupkitchen: 'soup' };
+export const PASSWORD: Record<ShedCar, string> = { runnerbean: 'mop', royal: 'tilt', potato: 'boing', fishtank: 'blub', puddle: 'zoom', margherita: 'yum', longweekend: 'doze', fullenglish: 'beans', boilwash: 'socks', kettle: 'choo', sidekick: 'boot', piggyback: 'oink', dafter: 'hiss', marketday: 'leek', greatgrandad: 'ahem', centopiedi: 'wave', soupkitchen: 'soup',
+  soletrader: 'toes' };
 export function deed(id: ShedCar, shed: NonNullable<UIHost['shed']>): string {
   switch (id) {
     case 'runnerbean': return 'Yours already.';
@@ -300,6 +309,7 @@ export function deed(id: ShedCar, shed: NonNullable<UIHost['shed']>): string {
     case 'greatgrandad': return 'Finish a road without going over 50 km/h (31 mph). He never does.';
     case 'centopiedi': return 'Drive fifty metres backwards.';
     case 'soupkitchen': return 'Finish a road at night. Supper is on the stove.';
+    case 'soletrader': return 'Press Go and Brake together after the lights.';
   }
 }
 

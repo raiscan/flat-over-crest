@@ -34,7 +34,7 @@ export class Revving {
     else if (down) this.rest = 0;
     if (!this.running) {
       car.rpm = car.throttle = car.boost = 0; car.limiter = car.shifting = false; car.gear = 0; car.speed = 0;
-      if (!id || !down || this.wait) return false;
+      if (!id || id === 'soletrader' || !down || this.wait) return false;
       this.since = this.rest = 0; starts = !CAR_SPEC[id].electric;
     }
     this.since += dt; this.rest += dt;

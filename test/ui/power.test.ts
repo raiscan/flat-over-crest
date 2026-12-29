@@ -46,7 +46,8 @@ test('the power meter crosses zero when the car gives some back, even with the p
 test('every car has an age, a working gear display and room on the dial beyond its limiter', () => {
   const { hud, see } = panel();
   for (const id of ALL_CARS) {
-    expect(yearOf(id)).toBeWithin(1900, 2100);
+    if (id === 'soletrader') expect(yearOf(id)).toBeLessThan(0);
+    else expect(yearOf(id)).toBeWithin(1900, 2100);
     hud.setCar(id);
     for (const real of [false, true]) {
       const limit = limitOf(id, real), high = topOf(limit);
