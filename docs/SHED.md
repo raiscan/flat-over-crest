@@ -91,15 +91,11 @@ Start with a pickup. Choose **Body** in the garage to see what else fits. Each b
 
 | Truck | Bodies after Pickup, in garage order |
 |---|---|
-| Stilts | Truck & Son & Son · Wobbler · Full Fat · Jeepers Sleepers · Spooky Graham · Home Time · Slight Bump · Matador |
+| Stilts | Truck & Son & Son · Wobbler · Full Fat · Jeepers Sleepers · Spooky Graham · Home Time · Slight Bump |
 | Pogo | Twice a Day · Big Snooze · Hissy Fit · Little Lamb · Brushweiler |
 | Sixpence | Rallysaurus · Forward Chain · Slipper · Quackers · Count Crocula |
 
 Try **Count Crocula** at dusk. Turn the front wheels to see where he's looking, then play the organ and watch the red lining of his cape.
-
-Fit **Matador** to **Stilts** and the horn lights the afterburner. Tap it for a nudge or hold it for up to four seconds, even with your foot off the pedal. When the nozzle glows red, let it cool for four seconds and press again. Both **R1** and **R3** work, as do **B** on the keyboard and the horn on the screen.
-
-The **Lambkin Matador** in the garage is smaller and takes a co-driver on a rally. Its jet gives one hard shove, even if you let go straight away. The ring takes nine seconds to fill from the moment you press. Press again for another shove. You can use the jet and rear steering on a timed run and keep your medal.
 
 Use the **horn** for the trick. For a tighter turn, press the **left stick** down or press **L**. On a touch screen tap the wheels. Now the back wheels turn a little against the front ones. A picture shows which way they're pointing. Take over with the **right stick**, or hold **J** for left and **K** for right. Let go and they follow the front again. Press the left stick or **L** once more to look round with the right stick. Each run begins with the back wheels straight.
 
