@@ -2,6 +2,7 @@ import { Bend, listen, type BodySound, type Steps } from '../shared/monster-soun
 import { bodyNoise, hornGain } from './monster.ts';
 import { knockSpeed } from '../shared/monster-impact.ts';
 import { monster } from '../shared/monsters.ts';
+import { Hit } from '../contracts.ts';
 import type { AudioFrame, CoDriverId, GarageBike, HornKind, ShedCar, SimEvent, Trick, Vec3, VehicleState } from '../contracts';
 import { frameOf } from '../shared/bikes';
 import { sound, type Noise } from './foley';
@@ -69,6 +70,7 @@ export class ShedSound {
   private vertical = 0;
   private rattle = 0;
   private knock = 0;
+  private crash = 0;
   private bravo = 0;
   private wheel?: AudioBufferSourceNode;
   private warming?: number;
@@ -289,6 +291,14 @@ export class ShedSound {
 
   event(e: SimEvent, time: number) {
     if (!this.frame) return;
+    if (e.type === 'cheer' && e.shout === 'ooh') {
+      const crowd = this.play('crowd', time, .81);
+      if (crowd) crowd.playbackRate.value = .72;
+    }
+    if (e.type === 'smash' && this.crash <= time && (e.kind === Hit.China || e.kind === Hit.Garden || e.kind === Hit.House)) {
+      this.crash = time + .22;
+      this.play(e.kind === Hit.House ? 'tip' : 'cups', time, .67);
+    }
     if (e.type === 'land' && e.speed >= 3 && this.shell?.landing) {
       const note = this.shell.landing(e.speed); if (note) this.play(note, time);
     }

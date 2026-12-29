@@ -14,6 +14,8 @@ import { Powertrain } from './powertrain';
 import { matador } from './shed/monsters';
 import { MACHINES, type Body } from './shed';
 import { LATE } from './shed/lean';
+import { START } from '../shared/bullring';
+import { arenaTuning, Bank } from './arena';
 import { bodyOf, eases, feelOf, tuningFor, tuningOf, type Tuning } from './tuning';
 
 const hit = (): GroundHit => ({ y:0, nx:0, ny:1, nz:0, surface:Surface.Gravel, wet:0, s:0, d:0 });
@@ -23,7 +25,8 @@ const wheel = (): WheelState => ({
 });
 
 export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'vesper', fit?: Fit | Tuning, jet = false): Vehicle {
-  const tuning = tuningOf(id,fit);
+  const arena = stage.spec.arena, tuning = arena ? arenaTuning(id,tuningOf(id,fit)) : tuningOf(id,fit);
+  const bank = arena ? new Bank(Math.min(3.65, tuning.crash.radius + tuning.crash.end + .2), ground, id) : null;
   const { chassis: b, drive, steering, tyres, surfaces } = tuning;
   const dt = 1/b.hz, half = b.wheelbase/2, track = b.track/2, weight = b.gravity*b.mass/4, high = b.cg+b.lift;
   const tandem = id === 'six' ? hit() : null;
@@ -193,13 +196,14 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     }
   }
 
-  function place(s: number, d = 0, again = true, fast = 0) {
+  function place(s: number, d = 0, again = true, fast = 0, heading?: number) {
     const r = car.joker && longer || road, idx = clamp(s-r.s0,0,r.count-1.000001); // whoever is helped on the longer way goes on there
     const i = Math.floor(idx), t = idx-i;
     along = beside = Math.round(idx);
     yaw = lerp(r.psi[i],r.psi[i+1],t);
     const x = lerp(r.x[i],r.x[i+1],t) + d*dcos(yaw);
     const z = lerp(r.z[i],r.z[i+1],t) - d*dsin(yaw);
+    if (heading !== undefined) yaw = heading;
     pitch = datan(lerp(r.grade[i],r.grade[i+1],t));
     roll = datan(lerp(r.bank[i],r.bank[i+1],t));
     axes();
@@ -215,6 +219,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     for (const w of wheels) w.spin = w.spinRate = w.slipLong = w.slipLat = w.steer = 0;
     axes();
     if (fast) { vel[0] = fx*fast; vel[1] = fy*fast; vel[2] = fz*fast; for (const w of wheels) w.spinRate = fast/b.radius; if (!tuning.electric) car.gear = Math.min(3, drive.speeds.length-1); }
+    if (heading !== undefined) { car.gear = 1; cy += .23; vel[1] = 2.4; axes(); }
     suspension(true); publish();
   }
 
@@ -274,7 +279,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     /** in the open only a car that steers all by itself follows the track; the others are free, and may go so fast */
     const free = band && feel.lane < 1 && car.gear > 0 && speed > steering.helpSpeed && !input.handbrake && !held ? band.open(along) : 0;
     const most = free ? band!.limit(along,pos[0],pos[2],vel[0],vel[2],surfaces[wheels[0].surface][0]*b.gravity) : Infinity;
-    if ((feel.lane || feel.pedals || spare < 1) && car.gear > 0 && !input.handbrake && !held) {
+    if (!arena && (feel.lane || feel.pedals || spare < 1) && car.gear > 0 && !input.handbrake && !held) {
       const guide = (coachAside && (car.joker || turning) ? coachAside : coach).control(car,dt,1,true);
       if (spare < 1) { // two wheels lean before they turn, and the help sees the bend before the driver does: where somebody is late it leans in for them. In open country there is no bend
         const wants = Math.sign(guide.steer), least = Math.abs(guide.steer)-spare-free, side = Math.abs(stick) > .1 ? Math.sign(stick) : 0;
@@ -290,11 +295,12 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
       }
     }
     const ease = free ? watch : feel.ease;
-    if (ease && !(free && car.airTime) && car.gear > 0 && speed > steering.helpSpeed && !input.handbrake && !held) {
+    if (!arena && ease && !(free && car.airTime) && car.gear > 0 && speed > steering.helpSpeed && !input.handbrake && !held) {
       const plan = (aceAside && (car.joker || turning) ? aceAside : ace).pace(car), best = free ? Math.min(most/free,plan/Math.max(1e-6,1-free)) : plan;
       pedal = Math.min(pedal,saturate(1-(car.speed-best*ease.from)/ease.over));
       brake = Math.max(brake,ease.most*saturate((car.speed-best*ease.brakeFrom)/ease.brakeOver));
     }
+    if (bank && !held && !car.airTime && car.speed > 1.5 && car.gear > 0 && !input.handbrake) stick = bank.guide(pos,sy,dy,yawRate,stick);
     if (feel.lift && car.speed > steering.liftStart && !input.handbrake) {
       const corner = saturate(Math.abs(stick)/steering.liftStick)*(free ? lerp(1,saturate((Math.abs(yawRate*speed)-2)/4),free) : 1); // out there a touch of the wheel on the way straight on is no bend
       const lift = saturate((car.speed-steering.liftStart)/(steering.liftFull-steering.liftStart));
@@ -349,7 +355,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
         const traction = along*longSlip>0 ? tyres.traction : 1;
         push = u*Math.min(scale*traction, drive.inertia*lng*denom/(dt*b.radius*b.radius));
         grip = -v*scale*(i<2 ? 1 : 1-car.handbrake*(1-tyres.rearHandGrip));
-        if ((w.surface === Surface.Water || w.surface === Surface.DeepWater) && splash<=0 && magnitude>tyres.splashSpeed) {
+        if ((w.surface === Surface.Water || w.surface === Surface.DeepWater || arena && w.surface === Surface.Mud && w.wet > .82) && splash<=0 && magnitude>tyres.splashSpeed) {
           events.push({type:'splash', pos:[w.px,w.py,w.pz],size:saturate(magnitude/tyres.splashFull)});
           splash = tyres.splashDelay;
         }
@@ -396,6 +402,10 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
       gauges.stability = Math.abs(turn-beforeHelp) > .1*b.yawInertia;
     } else {
       if (uy > 0) {
+        if (bank?.steady) {
+          nose -= b.pitchInertia*(18*pitch+5.7*pitchRate);
+          lean -= b.rollInertia*(11*roll+3*rollRate);
+        }
         nose -= b.pitchInertia*(pitch*feel.air+pitchRate*b.airDamping);
         lean -= b.rollInertia*(roll*feel.air+rollRate*b.airDamping);
       } else {
@@ -419,6 +429,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     yaw += yawRate*dt; pitch = clamp(pitch+pitchRate*dt,-b.maxPitch,b.maxPitch); roll = wrapPi(roll+rollRate*dt);
     axes();
     contacts.solve(pos,vel,sy,dy,yawRate,events);
+    if (bank) yawRate = bank.turn(pos,vel,sy,dy,yawRate,car.gear < 0,dt);
     cx = pos[0]+b.cg*ux+ahead*fx; cz = pos[2]+b.cg*uz+ahead*fz;
     yawRate = clamp(yawRate+contacts.yawImpulse,-b.maxYawRate,b.maxYawRate);
     rollRate = clamp(rollRate+contacts.rollImpulse,-b.maxTiltRate,b.maxTiltRate);
@@ -440,7 +451,8 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
       lend(); antics.after(frame,events); take();
       if (frame.remount) {
         const left = accumulator;
-        place(car.s,0,false,frame.remount);
+        if (arena) place(pos[0]+START,pos[2],false,frame.remount,yaw);
+        else place(car.s,0,false,frame.remount);
         accumulator = left; frame.remount = 0;
         return;
       }
@@ -453,7 +465,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   place(0);
   return {
     state:car, place, gauges,
-    setAids(aids) { frame.aids = aids; feel = feelOf(tuning,aids); spare = aids && lean ? LATE[Math.max(aids.turning,Math.min(1,aids.slides))]*Math.min(1,.9/lean.whole) : 1; watch = aids && eases[Math.min(aids.bends,3)]; },
+    setAids(aids) { bank?.setAids(aids); if (arena && aids) aids = { ...aids, lane:0, bends:0 }; frame.aids = aids; feel = feelOf(tuning,aids); spare = aids && lean ? LATE[Math.max(aids.turning,Math.min(1,aids.slides))]*Math.min(1,.9/lean.whole) : 1; watch = aids && eases[Math.min(aids.bends,3)]; },
     turnOff(on) { turning = on; },
     setAutoGears(on) { engine.automatic = on || id === 'secondwind'; },
     mass: b.mass,

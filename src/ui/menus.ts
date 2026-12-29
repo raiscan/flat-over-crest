@@ -314,11 +314,11 @@ export class PauseScreen implements Screen {
   private where = h('div', 'foc-label where');
   private time = h('div', 't');
   private home: BigItem;
-  constructor(private ctx: Ctx, private actions: { hill?: boolean; resume: () => void; /** missing in a race of two, which cannot be stopped, and in the career for grown-ups, where a road is driven once */ retry?: () => void; photo?: () => void; quit: () => void; /** the career for grown-ups: what is lost when somebody leaves now; null: nothing yet */ lost?: () => keyof typeof LOST | null }) {
-    this.home = actions.hill ? { name: 'Leave the hill', blurb: 'Choose another hill or bike. This try will not count.', act: actions.quit } : { name: actions.lost ? 'Go home' : 'Leave the stage', blurb: actions.retry ? 'Back to the menu. This run will not count.' : 'Give up. The other player drives on.', act: actions.quit };
+  constructor(private ctx: Ctx, private actions: { hill?: boolean; arena?: boolean; resume: () => void; /** missing in a race of two, which cannot be stopped, and in the career for grown-ups, where a road is driven once */ retry?: () => void; photo?: () => void; quit: () => void; /** the career for grown-ups: what is lost when somebody leaves now; null: nothing yet */ lost?: () => keyof typeof LOST | null }) {
+    this.home = actions.arena ? { name: 'Back to the shed', blurb: 'Choose another game or car. This go will not count.', act: actions.quit } : actions.hill ? { name: 'Leave the hill', blurb: 'Choose another hill or bike. This try will not count.', act: actions.quit } : { name: actions.lost ? 'Go home' : 'Leave the stage', blurb: actions.retry ? 'Back to the menu. This run will not count.' : 'Give up. The other player drives on.', act: actions.quit };
     this.list = new BigList(ctx, [
       { name: 'Carry on', blurb: '', act: actions.resume },
-      ...(actions.retry ? [{ name: 'Start again', blurb: actions.hill ? 'Back to the gate. Pick a line and give it the beans.' : 'Back to the start line. The clock starts from nought.', act: actions.retry }] : []),
+      ...(actions.retry ? [{ name: actions.arena ? 'Again' : 'Start again', blurb: actions.arena ? 'Same wheels. Put everything back up.' : actions.hill ? 'Back to the gate. Pick a line and give it the beans.' : 'Back to the start line. The clock starts from nought.', act: actions.retry }] : []),
       ...(actions.photo ? [{ name: 'Photo mode', blurb: 'Stop time and take a picture.', act: actions.photo }] : []),
       { name: 'Options', blurb: '', act: () => ctx.open('options', true) },
       { name: 'How to drive', blurb: '', act: () => ctx.open('howto', true) },

@@ -22,6 +22,7 @@ import { CUPS_CSS, CupsScreen, PrizeScreen } from './cups.ts';
 import { h, toggle } from './dom.ts';
 import { stageTime } from './format.ts';
 import { HELP_CSS, HelpScreen } from './help.ts';
+import { ARENA_CSS } from './arena.ts';
 import { HUD_CSS, Hud } from './hud.ts';
 import { GarageScreen, HowToScreen, MENUS_CSS, MainMenu, OptionsScreen, RaceMenu, PauseScreen, RandomScreen, TitleScreen, WhoScreen } from './menus.ts';
 import { PAD_CSS, PadScreen } from './pad.ts';
@@ -74,7 +75,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   if (!style) {
     style = document.createElement('style');
     style.id = STYLE_ID;
-    style.textContent = BASE_CSS + ROUTE_CSS + MENUS_CSS + SETUP_CSS + SHOP_CSS + STICKERS_CSS + CUPS_CSS + PRESENT_CSS + STAGES_CSS + TRACKS_CSS + CLIMB_CSS + BACKDROP_CSS + RACE_CSS + CAREER_CSS + HUD_CSS + TOUCH_CSS + TWO_CSS + PAD_CSS + HELP_CSS + READY_CSS + PRIVATEER_CSS + RWC_CSS + DUST_CSS + SHED_CSS + ROSE_CSS + REAR_CSS;
+    style.textContent = BASE_CSS + ROUTE_CSS + MENUS_CSS + SETUP_CSS + SHOP_CSS + STICKERS_CSS + CUPS_CSS + PRESENT_CSS + STAGES_CSS + TRACKS_CSS + CLIMB_CSS + BACKDROP_CSS + RACE_CSS + CAREER_CSS + HUD_CSS + TOUCH_CSS + TWO_CSS + PAD_CSS + HELP_CSS + READY_CSS + PRIVATEER_CSS + RWC_CSS + DUST_CSS + SHED_CSS + ARENA_CSS + ROSE_CSS + REAR_CSS;
     document.head.appendChild(style);
   }
   root.classList.add('foc');
@@ -207,11 +208,11 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       case 'help': return new HelpScreen(ctx);
       case 'pad': return host.pad ? new PadScreen(ctx, host.pad) : null;
       case 'pause': return new PauseScreen(ctx, {
-        hill: !!race?.spec.hill,
+        hill: !!race?.spec.hill, arena: !!race?.spec.arena,
         resume: () => show('drive'),
         retry: race?.rival || host.privateer.driving ? undefined : () => host.retry(),
         photo: race?.rival ? undefined : () => ctx.open('photo', true),
-        quit: () => host.quit(),
+        quit: () => host.quit(race?.spec.arena ? 'shed' : undefined),
         ...(host.privateer.driving && { lost: () => host.privateer.lost }),
       });
       case 'photo': return new PhotoScreen(ctx);
@@ -334,7 +335,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   root.addEventListener('pointerover', onChoice, true);
 
   // The last letter belongs to the word, even when P would also take a machine out.
-  const cheats = () => host.shed && !parked && !host.career.away && (current instanceof GarageScreen || current instanceof ShedScreen) ? current : null;
+  const cheats = () => host.shed && !parked && !host.career.away && (current instanceof GarageScreen || current instanceof ShedScreen && !current.choosing) ? current : null;
   const type = (e: KeyboardEvent) => {
     const page = cheats(); if (!page || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
     letters = e.key?.length === 1 ? (letters + e.key.toLowerCase()).slice(-5) : '';
@@ -376,7 +377,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       }
       if (next === 'loading' && data) { const { spec, against, heat } = data as { spec: StageSpec; against?: string; heat?: boolean }; loading.begin(spec, against, heat); }
       if (next === 'hillScore' && data) hillScore.show(data as HillResult);
-      if (next === 'results' && data) { const d = data as ResultsData; results.show(d); if (host.shed?.pending) uncover = new Uncover(ctx, ['matador', ...d.found ?? []]); else if (d.found?.length) uncover = new Uncover(ctx, d.found); if (d.career) career.show(d, d.career); if (d.privateer) privateer.show(d, d.privateer); }
+      if (next === 'results' && data) { const d = data as ResultsData; results.show(d); if (!d.ring && host.shed?.pending) uncover = new Uncover(ctx, ['matador', ...d.found ?? []]); else if (d.found?.length) uncover = new Uncover(ctx, d.found); if (d.career) career.show(d, d.career); if (d.privateer) privateer.show(d, d.privateer); }
       if (next === 'two' && screen === 'drive' && host.shed?.pending && host.two?.view().me?.time != null) uncover = new Uncover(ctx, ['matador'], 'two');
       if (next === 'two' && data) (((made.two ??= make('two')!) as TwoScreen).brought = data as Reward);
       show(next);
@@ -392,12 +393,12 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     indoors(on) { backdrop.indoors(on); },
     portrait(source, box) { ctx.portrait.take(source, box, lookOf(host.getSettings())); },
     waiting(label) { backdrop.wait(screen === 'garage' ? label : null); },
-    stageReady(info: RaceInfo) { if (!!race?.rival !== !!info.rival || !!race?.spec.hill !== !!info.spec.hill || once !== host.privateer.driving) delete made.pause; once = host.privateer.driving; race = info; lastMark = 0; down = false; loading.setPreview(info.preview); hud.choose(host.getSettings()); hud.begin(info);
+    stageReady(info: RaceInfo) { if (!!race?.rival !== !!info.rival || !!race?.spec.hill !== !!info.spec.hill || !!race?.spec.arena !== !!info.spec.arena || once !== host.privateer.driving) delete made.pause; once = host.privateer.driving; race = info; lastMark = 0; down = false; loading.setPreview(info.preview); hud.choose(host.getSettings()); hud.begin(info);
       trick?.remove(); rear?.remove(); const car = info.dials?.car ?? host.getSettings().car;
       pad.pedals(car === 'secondwind');
       rear = monsterFrame(car) ? new RearSign(hud.trickSeat, pad, car === 'sixpence') : undefined;
       rear?.device(ctx.device === 'touch');
-      trick = !info.spec.hill && (inShed(car) || car === 'moonster') ? new TrickSign(ctx, car, hud.trickSeat, pad.horn) : undefined;
+      trick = !info.spec.hill && (inShed(car) || car === 'moonster') ? new TrickSign(ctx, car, hud.trickSeat, pad.horn, info.body) : undefined;
     },
 
     hud(frame: HudFrame) { down = !!frame.climb?.down; lastMark = down ? frame.time : frame.climb?.height ?? frame.time; if (screen === 'drive') { hud.frame(frame); trick?.frame(frame); rear?.frame(frame); if (race?.dials?.car === 'secondwind') pad.crank(pedalState(frame.pose?.shed, frame.climb?.hill.hill)?.[2] ?? 0); } },

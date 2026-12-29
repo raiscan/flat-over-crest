@@ -1,5 +1,6 @@
 /** Loading, results, the replay bar and photo mode. */
 
+import { ringResult } from './arena.ts';
 import { inShed } from '../shared/shed.ts';
 import { CAR_SPEC, type StageSpec } from '../contracts.ts';
 import { PHOTO_FILTERS, type NavInput, type PhotoFilter, type PhotoParams, type ReplayFrame, type ResultsData, type StagePreview } from './types.ts';
@@ -171,7 +172,12 @@ export class LoadingScreen implements Screen {
   refresh(): void { this.prompts.set(this.free ? [{ nav: 'back', label: 'Back' }] : []); }
   begin(spec: StageSpec, against?: string, heat = false): void {
     const hill = spec.hill && hillById(spec.id);
-    this.map.el.hidden = !!hill; this.tipWord.textContent = hill ? 'Pick a line' : 'Co-driver says';
+    this.map.el.hidden = !!hill || !!spec.arena; this.tipWord.textContent = hill ? 'Pick a line' : 'Co-driver says';
+    if (spec.arena) {
+      this.placeEl.textContent = 'The shed'; this.name.textContent = spec.name; this.facts.textContent = spec.arena === 'points' ? 'For points' : 'Just drive';
+      this.tip.textContent = spec.arena === 'points' ? 'Knock one over. Go for a jump while the rest fall.' : 'Try the horn.'; this.map.clear(); this.hasMap = true; this.serial++; this.shots.show(null);
+      this.progress(0, 'Raking the sand'); return;
+    }
     if (hill) {
       this.serial++; this.hasMap = true;
       this.placeEl.textContent = 'Hill climb'; this.name.textContent = hill.name;
@@ -235,6 +241,11 @@ export class ResultsScreen implements Screen {
     this.data = d;
     const units = this.ctx.settings().units;
     clear(this.safe); toggle(this.el, 'for-fun', !!d.shed); toggle(this.el, 'journey', !!d.dust);
+    if (d.ring) {
+      this.road = null; this.earned.clear();
+      this.bar.set([{ label: 'Again', act: this.on.retry }, { label: 'Change truck', act: () => this.ctx.host.quit('shed') }, { label: 'Menu', act: this.on.quit }]);
+      this.safe.append(pageHead(d.spec.name), ringResult(d), this.bar.el, this.prompts.el); this.refresh(); return;
+    }
     if (d.shed) {
       this.road = null;
       const { host } = this.ctx, heat = d.standing?.heat;
@@ -327,7 +338,9 @@ export class ResultsScreen implements Screen {
   }
   leave(): void { this.earned.clear(); }
   says(): string[] { const medal = this.road, rival = this.data?.rival; return [...(rival ? [rival.won ? `You beat ${rival.name}!` : `${rival.name} was quicker`] : []), ...(medal ? [medalWord(medal)] : rival ? [] : ['Well done!']), ...pointed(this.el)]; }
-  nav(input: NavInput): void { if (performance.now() - this.since >= 1100) { if (this.data?.shed && input === 'back') this.on.quit(); else this.bar.nav(input); } } // before that the fingers are still driving
+  nav(input: NavInput): void {
+    if (this.data?.ring) { if (input === 'back') this.ctx.host.quit('shed'); else this.bar.nav(input === 'start' ? 'ok' : input); return; }
+    if (performance.now() - this.since >= 1100) { if (this.data?.shed && input === 'back') this.on.quit(); else this.bar.nav(input); } } // before that the fingers are still driving
 }
 
 // ------------------------------------------------------------------------------------------------ replay bar

@@ -2,6 +2,7 @@ import type { Ground, Livery, PlaceId, Quality, RivalFrame, SceneFrame, Settings
 import { CAR_SPEC, GARAGE, liveryOf, type CarId } from '../contracts.ts';
 import { mateOf } from '../shared/onesies.ts';
 import { createAnimals, type Animals } from './animals/index.ts';
+import { RingView } from './arena/index.ts';
 import { Car } from './car.ts';
 import { Cheeses } from './cheese.ts';
 import { CarModel, paintPrograms } from './carmodel.ts';
@@ -134,7 +135,8 @@ export class World implements WorldView {
     await this.props.load(stage, ground, d => progress(0.74 + d * 0.14, 'Setting out the stage')); wanted(); this.loose.load(stage, ground, this.props.site); r.things.push(this.props, this.loose);
     await this.animals.load(stage, ground).then(() => r.things.push(this.animals), e => { wanted(); console.warn('No animals today', e); }); wanted();
     this.extras.length = 0;
-    if (stage.spec.hill === 'cheese') this.extras.push(new Cheeses(r, this.props.site, this.car));
+    if (stage.spec.arena) this.extras.push(new RingView(r, this.props.site!.atlas, this.loose.wares));
+    else if (stage.spec.hill === 'cheese') this.extras.push(new Cheeses(r, this.props.site, this.car));
     else { if (!this.made.has(place)) this.made.set(place, lateLook(place)?.extras?.(r) ?? []); this.extras.push(...this.made.get(place)!); }
     if (stage.spec.hill) this.extras.push(new HillPosts(r, () => this.settings?.units === 'mph'));
     for (const x of [...this.extras]) { if (x !== city) await x.load(stage, ground); wanted(); if (x.draw) r.things.push(x as Drawable); r.veils.push(...x.veils ?? []); } r.veils.sort((a, b) => a.order - b.order);

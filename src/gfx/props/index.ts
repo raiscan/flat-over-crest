@@ -20,6 +20,9 @@ import { Poses, POSE_WIDTH, inHand } from './pose.ts';
 /** A row of happy customers, just as the pizza comes down. */
 function cheer(people: Spectator[], events: readonly SimEvent[]) {
   for (const e of events) {
+    if (e.type === 'cheer' && e.shout === 'ole') {
+      for (const p of people) if (!p.sat && p.phase < .72) { p.look = 1; p.jump = .02 - .44 * p.phase; }
+    }
     if (e.type !== 'trick' || e.what !== 'delivered') continue;
     for (const p of people) if (!p.escaping && (e.pos[0] - p.x) ** 2 + (e.pos[2] - p.z) ** 2 < 22) {
       p.look = 1; p.jump = .022 - .22 * p.phase;
@@ -76,6 +79,7 @@ interface StageProps {
   /** the picture of the place's own things */ own: Tex | undefined;
   folk: Tex | undefined;
   site: Site;
+  stands: boolean;
 }
 
 /** the picture, four shadow maps and the lamps, six sides of the light probe, the rear mirrors */
@@ -206,18 +210,19 @@ function makeStage(g: Device, stage: StageData, ground: Ground, layout: ReturnTy
       const distant = new Map<number, Instance[]>();
       for (const p of spectators) {
         const style = people[p.person].style;
-        const representative = style === 16 || style === 17 ? 16 : 0;
+        const representative = style === 16 || style === 17 ? 16 : stage.spec.arena && SLIGHT.has(style) ? 1 : 0;
         const list = distant.get(representative);
         if (list) list.push(p);
         else distant.set(representative, [p]);
       }
       for (const [style, instances] of distant) {
         const model = catalog.get('person' + style + '/2')!;
-        if (style) batches.push(buildBatch(g, instances, [model], 'far'));
+        if (style || stage.spec.arena) batches.push(buildBatch(g, instances, [model], 'far'));
         else batches.push(buildBatch(g, instances, [{ ...model, parts: [...model.parts, ...catalog.get('person1/2')!.parts] }], 'far',
           model.parts.reduce((n, part) => n + part.position.length / 3, 0)));
       }
     }
+    if (stage.spec.arena) for (const b of batches) if (b.crowdBatch === 'far') b.range = 315;
     // Draw solid roadside furniture first and keep the crowd's triangle budget separate.
     batches.sort((a, b) => Number(a.mode === Motion.Person) - Number(b.mode === Motion.Person));
     atlas = g.texture({ width: bitmap.width, height: bitmap.height, format: 'srgb8a', levels: 6, filter: 'mip', aniso: 4, name: 'props atlas' });
@@ -241,7 +246,7 @@ function makeStage(g: Device, stage: StageData, ground: Ground, layout: ReturnTy
     const site: Site = { props, people, joints: poseTex, shut: layout.shut, catalog, snowy: PLACE[stage.spec.place].snow, atlas, gone, sway(id, feet) {
       placements.set(feet, id * PROP_RECORD_WIDTH * 4 + 12); row.y = Math.floor(id / PROP_RECORDS_PER_ROW); g.upload(placed, placements.subarray(row.y * PROP_WIDTH * 4, (row.y + 1) * PROP_WIDTH * 4), row);
     } };
-    return { ground, site, snowy: site.snowy, look: stage.spec.look, batches, people, poses, poseTex, placementTex, atlas, own, folk };
+    return { ground, site, stands: !!stage.spec.arena, snowy: site.snowy, look: stage.spec.look, batches, people, poses, poseTex, placementTex, atlas, own, folk };
   } catch (error) {
     for (const batch of batches) for (const mesh of batch.lods) g.freeMesh(mesh);
     g.freeTexture(placementTex); g.freeTexture(poseTex); g.freeTexture(atlas); g.freeTexture(own); g.freeTexture(folk);
@@ -314,6 +319,7 @@ export function createProps(r: Renderer): Props {
       if (!state) return;
       const slot = viewSlot(kind, index), main = kind === 'main', probe = kind === 'probe';
       const cx = view.pos[0], cy = view.pos[1], cz = view.pos[2], eye = r.view.pos, zoom = main ? Math.min(2, r.view.zoom) : 1;
+      const detail = state.stands ? 21 : PEOPLE_FAR;
       let triangles = 0;
       for (const b of state.batches) b.selected.fill(0);
       for (const b of state.batches) {
@@ -322,7 +328,7 @@ export function createProps(r: Renderer): Props {
         if (human && (b.crowdBatch === 'shadow' ? kind !== 'shadow' : !main)) continue;
         if (probe && !b.big || kind === 'shadow' && index > 1 && index < 4 && !b.big) continue;
         const range = probe ? Math.min(430, b.range) : kind === 'shadow' ? Math.min(b.range, index < 2 || index === 4 ? 115 : 520) : b.range * zoom;
-        const l0 = (human ? 17 : b.big ? 35 : 23) * zoom, l1 = (human ? PEOPLE_FAR : b.big ? 95 : 58) * zoom;
+        const l0 = (human ? state.stands ? 10 : 17 : b.big ? 35 : 23) * zoom, l1 = (human ? detail : b.big ? 95 : 58) * zoom;
         // Pick the two distant silhouettes on the first walk through the audience.
         // Their batches follow the others, in the same order as the people in them.
         if (b.crowdBatch !== 'far') for (const p of b.instances) {

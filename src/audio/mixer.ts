@@ -1,5 +1,5 @@
 import { CAR_SPEC, Hit, PLACES, Surface, limitOf } from '../contracts';
-import type { AudioFrame, CarId, CoDriverId, HitKind, HornKind, OwnEngine, PlaceId, SimEvent, Thud, UiSound, VehicleState, Volumes } from '../contracts';
+import type { AudioFrame, CarId, CoDriverId, HitKind, HornKind, RingHit, OwnEngine, PlaceId, SimEvent, Thud, UiSound, VehicleState, Volumes } from '../contracts';
 import { factsOf } from '../shared/places';
 import { createEngine, voiceOf, type Engine } from './engine';
 import type { EngineId } from './engine-model';
@@ -19,9 +19,10 @@ import type { VoicePiece } from './voice';
 
 const volumes: Volumes = { master: 0.85, engine: 0.84, effects: 0.8, voice: 1, music: 0.6 };
 const channels = ['master', 'engine', 'effects', 'voice', 'music'] as const;
-export const impactSample: Record<HitKind, string> = {
+export const impactSample: Record<HitKind | RingHit, string> = {
   [Hit.Tree]: 'tree', [Hit.Rock]: 'rock', [Hit.Wall]: 'rock', [Hit.Barrier]: 'barrier', [Hit.Post]: 'post', [Hit.Bush]: 'bush', [Hit.Bale]: 'straw',
   [Hit.Building]: 'tree', [Hit.SnowBank]: 'land', [Hit.Fence]: 'fence', [Hit.Pole]: 'pole', [Hit.Block]: 'board', [Hit.Kerb]: 'land',
+  [Hit.Domino]: 'dropwood', [Hit.Loo]: 'board', [Hit.China]: 'dropboard', [Hit.Tin]: 'barrier', [Hit.House]: 'board', [Hit.Garden]: 'dropwood',
 };
 export interface CarSound {
   cabinHz: number; cabinTail: number; tail: number; body: number; outsideHz: number;
@@ -488,7 +489,7 @@ export class RallyAudio {
   event(event: SimEvent): void {
     if (this.paused || this.hidden) return;
     this.shed?.event(event, this.now());
-    if (event.type === 'trick') return;
+    if (event.type === 'trick' || event.type === 'cheer') return;
     this.randomState = Math.imul(this.randomState, 1664525) + 1013904223 | 0;
     const pitch = 0.9 + (this.randomState >>> 0) / 4294967296 * 0.21;
     const camera = this.camera;
@@ -500,6 +501,14 @@ export class RallyAudio {
     }
     const near = camera?.mode === 'replay' || camera?.mode === 'far' ? 1 / (1 + (dist / 11) ** 1.35) : 1;
     switch (event.type) {
+      case 'smash': {
+        // The first tile is low, even if the truck started at the other end or in the middle.
+        const tile = event.kind === Hit.Domino || event.kind === Hit.Loo;
+        const rate = tile ? .83 + Math.min(.87, (event.rank ?? 0) * (event.kind === Hit.Loo ? .072 : .023)) : pitch;
+        const loud = tile ? .56 : event.kind === Hit.Tin ? .58 : .32;
+        this.effect(impactSample[event.kind], loud / (1 + (dist / 21) ** 1.8), rate, pan);
+        break;
+      }
       case 'impact': {
         const key = event.kind === -1 ? 'land' : impactSample[event.kind];
         const strength = clamp(event.speed / 13, 0.09, 1.12);
