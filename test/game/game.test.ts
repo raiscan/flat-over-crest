@@ -198,6 +198,11 @@ test('a full store gives up the ghosts of random stages before times, options an
   expect(new Records(() => storage).get('random-glen-3.8000.0.5.glen_mist')).toEqual(run);
   contents.set('filler', 'z'.repeat(10_000 - size() - 6)); contents.set('foc.v1.ghost.random-old', 'left over'); // one byte short of everything
   records.saveSettings({ ...records.settings(), units: 'kmh' }); // no room at all: must not throw
+  // Only ghosts of real stages are left. What was won in a career goes in all the same, and the shortest of them makes room. A new ghost takes nobody's place.
+  contents.clear(); records.reset(); records.save('glen-1', run, 'a'.repeat(4000)); records.save('col-1', run, 'b'.repeat(2000)); records.save('jarvi-1', run, 'c'.repeat(3000)); contents.set('filler', 'z'.repeat(10_000 - size() - 6));
+  records.store.setItem('foc.v1.privateer', 'the finish in the great square'); expect(contents.get('foc.v1.privateer')).toBe('the finish in the great square');
+  expect(['glen-1', 'col-1', 'jarvi-1'].map(id => records.ghost(id)?.length)).toEqual([4000, undefined, 3000]); expect(records.get('col-1')).toEqual(run);
+  records.save('fjell-1', run, 'd'.repeat(5000)); expect(['glen-1', 'jarvi-1', 'fjell-1'].map(id => records.ghost(id)?.length)).toEqual([4000, 3000, undefined]); expect(new Records(() => storage).get('fjell-1')).toEqual(run);
 });
 
 test('stored options of the wrong kind are ignored one by one', () => {

@@ -8,6 +8,7 @@ import type { TouchControls } from './types.ts';
 import type { Ctx } from './core.ts';
 import { css } from './css.ts';
 import { h, toggle } from './dom.ts';
+import { rightUp, shoe } from './hud/pedals.ts';
 import { icon } from './glyphs.ts';
 
 export const TOUCH_CSS = css`
@@ -46,14 +47,28 @@ export class TouchPad {
   readonly state: TouchControls = { active: false, steer: 0, throttle: 0, brake: 0, handbrake: 0, horn: false };
   readonly horn: HTMLElement;
   private knob: HTMLElement;
+  private go = h('div', 'pedal go', 'Go');
+  private stop = h('div', 'pedal stop', 'Brake');
+  private hb = h('div', 'round hb', 'Hand brake');
+  private cycling = false;
+  pedals(on: boolean) {
+    if (on === this.cycling) return;
+    this.cycling = on;
+    if (on) { this.go.replaceChildren(shoe(true)); this.stop.replaceChildren(shoe(false)); }
+    else { this.go.textContent = 'Go'; this.stop.textContent = 'Brake'; }
+    this.hb.textContent = on ? 'Brake' : 'Hand brake';
+    toggle(this.stop, 'foot', on); toggle(this.go, 'foot', on); this.crank(0);
+  }
+  crank(half: number) {
+    toggle(this.stop, 'next', this.cycling && !rightUp(half)); toggle(this.go, 'next', this.cycling && rightUp(half));
+  }
   private steerEl: HTMLElement;
   private steerId = -1;
   private steerX0 = 0;
   constructor(private ctx: Ctx, on: { pause: () => void }) {
     this.knob = h('div', 'knob', icon('left'), icon('right'));
     this.steerEl = h('div', 'steer', h('div', 'track', this.knob));
-    const go = h('div', 'pedal go', 'Go'), stop = h('div', 'pedal stop', 'Brake');
-    const hb = h('div', 'round hb', 'Hand brake'), horn = this.horn = h('div', 'round hn', icon('horn'));
+    const { go, stop, hb } = this, horn = this.horn = h('div', 'round hn', icon('horn'));
     const cam = h('div', 'round mini m0', icon('camera')), reset = h('div', 'round mini m1', icon('reset')), pause = h('div', 'round mini', icon('pause'));
     this.el = h('div', 'foc-touch', this.steerEl, go, stop, hb, horn, cam, reset, pause);
 

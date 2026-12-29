@@ -7,6 +7,7 @@ import { costume } from '../../src/audio/onesies';
 import { OtherCar } from '../../src/audio/other';
 import { Horn } from '../../src/audio/horn';
 import { ShedSound } from '../../src/audio/tricks';
+import { WordBook } from '../../src/audio/voice';
 import { vehicleState } from '../../src/game/pose';
 
 /** a sound card made of paper: it only remembers what every knob was turned to */
@@ -259,4 +260,53 @@ test('two engines need the worklet only once, and one that is switched off is si
   let Engine: any; new Function('AudioWorkletProcessor', 'registerProcessor', 'sampleRate', text)(class { port = { postMessage() {} }; }, (_: string, c: any) => { Engine = c; }, 48000);
   const engine = new Engine(), run = (rpm: number) => { const out = [[new Float32Array(128)], [new Float32Array(128)]]; let sum = 0; for (let i = 0; i < 40; i++) { for (const [o] of out) o.fill(0); expect(engine.process([], out, { rpm: [rpm], throttle: [1], boost: [0.5], gearHz: [200], limiter: [0], doppler: [1], shift: [0], note: [0], car: [1] })).toBe(true); for (const x of out[0][0]) sum += Math.abs(x); } return sum; };
   expect(run(5000)).toBeGreaterThan(1); expect(run(0)).toBe(0);
+});
+
+test('even a rider from another computer can spend at most one cushion at a time', async () => {
+  const { ctx, library, nodes, frame, rival } = await scene();
+  const shed = new ShedSound('secondwind', ctx, new Horn(ctx, {} as AudioNode), library);
+  const before = nodes.BufferSource.length;
+  const hear = (time: number, age: number) => {
+    rival.car.shed = [2, 0, 47, age];
+    shed.update(rival.car, frame, time, 1, 1, 0, false, 'own');
+  };
+  hear(1, .01); hear(1.1, .11); hear(1.2, .21);
+  const made = nodes.BufferSource.slice(before);
+  expect(made).toHaveLength(1); expect(made[0].buffer.duration).toBeLessThanOrEqual(2.8);
+  hear(1.3, 0); expect(made[0].to.gain.value).toBe(0);
+  hear(1.4, .01); expect(nodes.BufferSource.length).toBe(before + 2);
+  shed.retire(1.5);
+});
+
+test('one closing of the cushion in slow motion, and a fresh sound after a seek', async () => {
+  const { ctx, library, nodes, frame } = await scene();
+  const shed = new ShedSound('secondwind', ctx, new Horn(ctx, {} as AudioNode), library);
+  const before = nodes.BufferSource.length;
+  let time = 1;
+  const hear = (age: number, speed = .25, seek = false) => {
+    frame.car.shed = [.9, 0, 10, age]; frame.replaySpeed = speed; frame.sought = seek;
+    shed.update(frame.car, frame, time += 1 / 60, 1, 1, 0, false, 'own');
+  };
+  for (const age of [.2, .204, .208, .156, .104, .052, 0]) hear(age);
+  expect(nodes.BufferSource.length).toBe(before + 1);
+  const first = nodes.BufferSource[before];
+  expect(first.to.gain.value).toBe(0); expect(first.playbackRate.value).toBe(.25);
+  hear(.3); hear(.31, 1);
+  const second = nodes.BufferSource[before + 1];
+  expect(second.playbackRate.value).toBe(1);
+  hear(.27, .25, true); hear(.274);
+  expect(second.to.gain.value).toBe(0); expect(nodes.BufferSource.length).toBe(before + 3);
+  const third = nodes.BufferSource[before + 2];
+  expect(third.buffer.duration / third.playbackRate.value).toBeCloseTo(.9 * 2.8 * 4, 2);
+  shed.retire(time);
+});
+
+test('read the push bike out with a word already in the book until its name is recorded', async () => {
+  const words = (await Bun.file('assets/audio/voices/rory/codriver.json').json())['voice-words'];
+  const book = new WordBook();
+  Object.assign(book, { words, sound: { buffer: {}, shift: 0 } });
+  expect(book.find('Whoopee')).toBeDefined();
+  expect(book.find('Second Wind')).toEqual(book.find('Whoopee'));
+  words['second-wind'] = [1, 2];
+  expect(book.find('Second Wind')?.seconds).toBe(2);
 });

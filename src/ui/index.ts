@@ -379,10 +379,11 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     waiting(label) { backdrop.wait(screen === 'garage' ? label : null); },
     stageReady(info: RaceInfo) { if (!!race?.rival !== !!info.rival || once !== host.privateer.driving) delete made.pause; once = host.privateer.driving; race = info; lastTime = 0; loading.setPreview(info.preview); hud.choose(host.getSettings()); hud.begin(info);
       trick?.remove(); const car = info.dials?.car ?? host.getSettings().car;
+      pad.pedals(car === 'secondwind');
       trick = inShed(car) ? new TrickSign(ctx, car, hud.trickSeat, pad.horn) : undefined;
     },
 
-    hud(frame: HudFrame) { lastTime = frame.time; if (screen === 'drive') { hud.frame(frame); trick?.frame(frame); } },
+    hud(frame: HudFrame) { lastTime = frame.time; if (screen === 'drive') { hud.frame(frame); trick?.frame(frame); if (race?.dials?.car === 'secondwind') pad.crank(frame.pose?.shed?.[2] ?? 0); } },
     split(event: SplitEvent) { hud.showSplit(event); },
     penalty(seconds, reason) { hud.showPenalty(seconds, reason); },
     replay(frame: ReplayFrame) { if (screen === 'replay') replayScreen?.frame(frame); },
