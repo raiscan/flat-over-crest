@@ -49,6 +49,7 @@ test('every car has an age, a working gear display and room on the dial beyond i
     if (id === 'soletrader') expect(yearOf(id)).toBeLessThan(0);
     else expect(yearOf(id)).toBeWithin(1900, 2100);
     hud.setCar(id);
+    if (id === 'secondwind') { see({}); expect((hud.el as unknown as El).querySelector('.foc-pedals')).toBeTruthy(); continue; } // two pedals where others have a dial
     for (const real of [false, true]) {
       const limit = limitOf(id, real), high = topOf(limit);
       expect(high).toBeGreaterThan(limit);

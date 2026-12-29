@@ -78,6 +78,23 @@ for (const real of [false, true]) for (const car of FUN) test(`${car}, real cars
 });
 
 
+test('the push bike shows the next shoe, counts a toot and gives the ordinary pedals back', async () => {
+  game.settings({ car: 'secondwind', help: 'off' }); await game.start('glen-1'); game.skipCountdown();
+  menus.setDevice('keyboard'); game.drive(gas(0)); pictures(2);
+  const keys = () => root.querySelectorAll('.foc-pedals .foc-key').map(k => k.textContent);
+  expect(keys()).toEqual(['S', '↑']); expect(root.querySelectorAll('.pedal .shoe')).toHaveLength(2);
+  menus.setDevice('gamepad', 'shapes'); expect(keys()).toEqual(['L2', 'R2']);
+  const next = () => root.querySelectorAll('.pedal').map(p => p.classList.contains('next'));
+  menus.setDevice('touch'); expect(next()).toEqual([false, true]);
+  game.drive(gas(0, 0, 1)); pictures(7); expect(next()).toEqual([true, false]);
+  game.drive(gas()); pictures(7); expect(next()).toEqual([false, true]);
+  game.drive({ ...gas(0), aero: true }); pictures(3);
+  game.finish(); expect(result.shed?.counts.parp).toBe(1); host.quit();
+  game.settings({ car: 'vesper', help: 'strong' }); await game.start('glen-1');
+  expect(root.querySelector('.foc-pedals')).toBeNull(); expect(root.querySelector('.pedal')!.textContent).toBe('Go');
+  menus.setDevice('keyboard'); host.quit();
+});
+
 test('the horn and the ring change hands and the first hint stays gone, even on a retry', async () => {
   game.settings({ car: 'fishtank', instruments: 'farm' }); await game.start('glen-1'); game.skipCountdown(); game.drive(null); pictures(3);
   const sign = () => root.querySelector('.foc-trick')!, word = () => sign().querySelector('b')!.textContent;

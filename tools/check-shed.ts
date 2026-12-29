@@ -60,8 +60,23 @@ try {
     t.querySelector('.foc-ico')!.getBoundingClientRect().bottom <= t.querySelector('b')!.getBoundingClientRect().top)), 'A padlock covers the name of a car');
   await page.setViewportSize(stone ? { width: 1920, height: 1080 } : { width: 3440, height: 1440 }); await shot('wide');
   await page.setViewportSize({ width: 1280, height: 720 });
+  if (stone) {
+    await page.keyboard.type('parp'); await page.waitForTimeout(1800);
+    assert(await page.evaluate(() => window.game!.shed.has('secondwind')));
+  }
   await page.keyboard.type(stone ? 'toes' : 'oink'); assert(await page.evaluate(([id]) => window.game!.shed.has(id), [first] as const));
   await page.waitForTimeout(1800); await shot(stone ? 'sole-trader' : 'piggyback');
+  if (stone) {
+    for (const [width, height] of [[1600, 900], [844, 390]]) {
+      await page.setViewportSize({ width, height }); await shot('neighbours-' + width);
+      const [bike, feet] = await page.locator(active + '.tile').evaluateAll(tiles => ['secondwind', 'soletrader'].map(id => {
+        const tile = tiles.find(t => (t as HTMLElement).dataset.car === id)! as HTMLElement;
+        return { row: tile.offsetTop, left: tile.offsetLeft, width: tile.offsetWidth };
+      }));
+      assert(bike.row === feet.row && feet.left > bike.left && feet.left < bike.left + 1.5 * bike.width, 'Leave the two sets of feet side by side');
+    }
+    await page.setViewportSize({ width: 1280, height: 720 });
+  }
   if (!board && !stone) {
     await click('[data-car="fishtank"]');
     await click('.foc-take'); assert(await page.evaluate(() => window.game!.shed.has('fishtank')));

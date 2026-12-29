@@ -16,8 +16,8 @@ import { dt, fixture, gas } from '../sim/fixture';
 test('motorbikes count, everything else in the shed is for fun, and a ghost will always know its bike', () => {
   // The place in the list is written into every ghost. New ones go to the end.
   expect(MOTORBIKES.slice(0, 20)).toEqual(['puddle', 'margherita', 'sidekick', 'billycan', 'conker', 'mousetrap', 'lighthouse', 'elbows', 'carryon', 'organetto', 'teaspoon', 'longweekend', 'fullenglish', 'boilwash', 'kettle', 'toaster', 'settee', 'tembo', 'tabby', 'carousel']);
-  for (const id of ALL_CARS) expect([id, motorbike(id), forFun(id)]).toEqual([id, id in FRAME || id === 'sidekick', inShed(id) && !motorbike(id)]);
-  expect(SHED.filter(forFun)).toEqual(['runnerbean', 'royal', 'potato', 'fishtank', 'piggyback', ...Object.keys(TWIN) as Dressed[], 'soletrader']);
+  for (const id of ALL_CARS) expect([id, motorbike(id), forFun(id)]).toEqual([id, id in FRAME && id !== 'secondwind' || id === 'sidekick', inShed(id) && !motorbike(id)]);
+  expect(SHED.filter(forFun)).toEqual(['runnerbean', 'royal', 'potato', 'fishtank', 'piggyback', ...Object.keys(TWIN) as Dressed[], 'secondwind', 'soletrader']);
 });
 
 test('the motorbikes of the garage stand right behind the cars one can buy, slowest first, and no career or championship has them', () => {
@@ -51,9 +51,10 @@ test('what a machine shows travels with the replay and to the other player, and 
   b.shed = [0.75, 0.5, 3, 1]; interpolateCar(out, a, b, 0.5); expect(out.shed as number[] | undefined).toEqual([0.5, -0.5, 3, 0.5]);
 });
 
+/** left, right, nice and slow */ const pedal = (i: number) => i % 72 < 36 ? gas(0, 0, +(i % 36 < 22)) : gas(+(i % 36 < 22));
 for (const id of SHED) test(`${CAR_SPEC[id].name} gets going, and survives wild hands`, () => {
   const f = fixture(Surface.Gravel, (s, d) => 0.9 * Math.sin(s * 0.09) + 0.3 * Math.cos(0.21 * d)), v = f.vehicle(id), c = v.state, events: SimEvent[] = [];
-  v.place(0); for (let i = 0; i < 480; i++) v.step(dt, gas(), events); expect(c.speed).toBeGreaterThan(6);
+  v.place(0); for (let i = 0; i < 480; i++) v.step(dt, id === 'secondwind' ? pedal(i) : gas(), events); expect(c.speed).toBeGreaterThan(6);
   let bits = 11; const chance = () => (bits = Math.imul(bits, 1664525) + 1013904223 | 0) / 4294967296 + 0.5;
   for (let i = 0, u = gas(); i < 12000; i++) {
     if (i % 1200 === 0) v.place(chance() * 100); if (i % 24 === 0) u = { ...gas(chance(), chance() * 2 - 1, chance() > 0.8 ? 1 : 0, chance() > 0.9 ? 1 : 0), aero: chance() > 0.5 }; v.step(dt, u, events);

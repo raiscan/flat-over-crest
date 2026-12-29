@@ -12,7 +12,8 @@ export function steerLock(speed: number, steering: Tuning["steering"]) {
 
 /** Behind the finish the robot holds the wheel: past the people and to a stop on the road, whatever bend comes next.
  *  With nobody at the wheel two cars in three left the road there, some down the mountain. */
-export function homeward({ steer, brake }: Controls): Controls {
+export function homeward({ steer, brake, handbrake }: Controls, bicycle = false): Controls {
+  if (bicycle) return { steer, throttle: 0, brake: 0, handbrake: Math.max(.5, handbrake), shiftUp: false, shiftDown: false };
   return { steer, throttle: 0, brake: Math.max(.5, brake), handbrake: 0, shiftUp: false, shiftDown: false };
 }
 
@@ -97,9 +98,22 @@ export function createBot(stage: StageData, skill: number, id: CarId = 'vesper',
       return lean ? goal(car,clamp(car.s-road.s0,0,road.count-1),v,.6)*reserve : planned(clamp(Math.round(car.s-road.s0+v*cfg.brakePreview),0,road.count-1),car.fan);
     },
     /** `haste`: the share of that speed it drives today */
-    control(car: VehicleState, dt: number, haste = 1): Controls {
+    control(car: VehicleState, dt: number, haste = 1, guide = false): Controls {
       const q = car.quat, x = q[0], y = q[1], z = q[2], w = q[3];
-      if (lean) return ride(car,lean,dt,haste);
+      if (lean) {
+        const riding = id === 'secondwind' && !guide;
+        const hands = ride(car,lean,dt,riding ? haste * .95 : haste);
+        if (riding) { // the coach asks for speed and braking; a rider has to find the pedals
+          const [air, , crank, blowing] = car.shed!, power = hands.throttle, left = !(Math.floor(crank) % 2);
+          // Keep a toot going until the bend. Then freewheel, saving the next one until the speed has fallen.
+          hands.aero = blowing ? car.speed < 27 && power > .05 && Math.abs(hands.steer) < .84 :
+            car.speed < 22 && power > .8 && air >= .84 && Math.abs(hands.steer) < .32;
+          const push = air > .92 && !hands.aero && car.speed > 14 ? 0 : power;
+          hands.handbrake = hands.brake;
+          hands.throttle = left ? 0 : push; hands.brake = left ? push : 0;
+        }
+        return hands;
+      }
       const heading = datan2(2*(w*y+x*z), 1-2*(x*x+y*y));
       const v = Math.max(0,car.speed);
       const s = clamp(car.s-road.s0, 0, road.count-1.001);

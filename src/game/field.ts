@@ -68,7 +68,10 @@ export class Field {
   }
   go(): void { for (const f of this.drivers) f.go(); }
   /** for a player whose car steers along: where the longer way crosses the road it looks out for the others as the drivers of the computer do */
-  care(dt: number, me: VehicleState, controls: Controls): Controls { return this.over.ease(dt, Object.assign(this.held, controls), me, this.cars); }
+  care(dt: number, me: VehicleState, controls: Controls, bicycle = false): Controls {
+    if (bicycle) this.held.aero = controls.aero;
+    return this.over.ease(dt, Object.assign(this.held, controls), me, this.cars, bicycle);
+  }
   private readonly held: Controls = { steer: 0, throttle: 0, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false };
   /** nobody moves before all have seen where the others are */
   step(dt: number, me: VehicleState, their: CarId, mass?: number): void {

@@ -184,7 +184,7 @@ describe('engine pressure model', () => {
     expect(rms(exhaust)).toBeLessThan(fullLoad * 0.56);
   });
 
-  test('Dorata ignores boost and no two cars produce the same exhaust waveform', () => {
+  test('Dorata ignores boost and no two engines produce the same exhaust waveform', () => {
     const rate = 48000;
     const out = new Float32Array(rate / 2);
     const inner = new Float32Array(out.length);
@@ -194,11 +194,15 @@ describe('engine pressure model', () => {
     for (const car of ALL_CARS) {
       makeModel(rate, engineVoices[car]).render(out, inner, 5100, 0.91, 0.75, 220, false, 1);
       expect(out.every(Number.isFinite)).toBe(true);
-      if (car === 'soletrader') expect([rms(out), rms(inner)]).toEqual([0, 0]);
-      else expect(rms(out)).toBeGreaterThan(0.06);
+      if (car === 'secondwind' || car === 'soletrader') {
+        expect(rms(out)).toBe(0);
+        if (car === 'soletrader') expect(rms(inner)).toBe(0);
+        continue;
+      }
+      expect(rms(out)).toBeGreaterThan(0.06);
       fingerprints.add(Math.round(rms(out) * 1e6));
     }
-    expect(fingerprints.size).toBe(ALL_CARS.filter(id => !(id in TWIN) || id === 'dafter').length); // a truck in fancy dress has the engine of its brother in the garage, but for the Dafter: that one bangs
+    expect(fingerprints.size).toBe(ALL_CARS.filter(id => id !== 'secondwind' && id !== 'soletrader' && (!(id in TWIN) || id === 'dafter')).length); // a truck in fancy dress has the engine of its brother in the garage, but for the Dafter: that one bangs
     makeEngineModel(rate, engineVoices.dorata).render(out, inner, 5100, 0.91, 0.75, 220, false, 1);
     makeEngineModel(rate, engineVoices.dorata).render(same, sameInner, 5100, 0.91, 0, 220, false, 1);
     expect(same).toEqual(out);
