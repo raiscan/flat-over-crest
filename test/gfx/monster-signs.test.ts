@@ -5,6 +5,8 @@ import { BodyKit, face } from '../../src/gfx/monsters/body.ts';
 import { paper, Signs } from '../../src/gfx/monsters/sign.ts';
 import { marks } from '../../src/gfx/monsters/names.ts';
 import { Press } from '../../src/gfx/monsters/press.ts';
+import pickup from '../../src/gfx/monsters/bodies/pickup.ts';
+import { checkBody } from '../../tools/monster-check.ts';
 
 test('a cut keeps its hole and a curved stripe prints with smooth edges', () => {
   const p = new Press();
@@ -117,5 +119,53 @@ test('the lamps on the spring sit over their printed sockets on both sides of th
       if (decals[pixel] < 225 || decals[pixel + 1] < 156 || decals[pixel + 2] < 80) throw Error('Lamp off its socket.');
     }
     expect(centres).toEqual(lod === 2 ? [27, 27] : [106, 106]);
+  }
+});
+
+test('the saw follows the ink but leaves a solid bridge, two brackets and a plain back', () => {
+  const sheet = new Signs(), size: [number, number] = [3.1, .62];
+  const { x, y, w, h } = sheet.reserve('accent', size, p => p.name('triple'));
+  for (const lod of [0, 1, 2]) {
+    const k = new BodyKit('pogo', lod, sheet);
+    k.name('right', [1.32, 2.6, 0], size, 'triple', 'accent', 'cut');
+    const { parts } = k.finish()[0];
+    expect(parts.find(p => p.material === 'metal_dark')?.index.length).toBe(72);
+    const p = parts.find(p => p.material === 'paint')!, uv = p.uv!;
+    const heights = new Set<number>();
+    for (let i = 0; i < p.position.length; i += 3) {
+      const u = (paper * uv[2 * i / 3] - x) / w, v = (paper * uv[2 * i / 3 + 1] - y) / h;
+      if (p.position[i] < 1.31) {
+        expect(p.position[i]).toBeCloseTo(1.284, 5);
+        expect([u, v]).toEqual([0, 0]);
+      } else if (u || v) {
+        const height = p.position[i + 1] - 2.6;
+        expect(Math.abs(height)).toBeGreaterThan(.04);
+        expect(height).toBeCloseTo(size[1] * (.5 - v), 5);
+        expect(p.position[i + 2]).toBeCloseTo(size[0] * (.5 - u), 5);
+        heights.add(height);
+      }
+    }
+    expect(heights.size).toBeGreaterThan(4);
+  }
+  const before = sheet.print().decals;
+  expect(Buffer.compare(before, sheet.print().decals)).toBe(0);
+  const models = checkBody({ ...pickup, frames: ['stilts'], draw(k) {
+    pickup.draw(k);
+    k.name('right', [1.207, 2.343, .87], 3.263, 'triple', '#471532', 'cut');
+    k.name('left', [-1.207, 2.343, .87], 3.263, 'triple', '#471532', (u, v) => .18 * u * (1 - u) + .033 * Math.sin(u * 31 + v * 1.5));
+  } }, 0);
+  expect(models).toHaveLength(3);
+});
+
+test('a curved name wraps outwards and reads from the left on either flank', () => {
+  const k = new BodyKit('pogo', 0);
+  k.both(s => k.name(face(s), [s, 2.52, .3], 3, 'wobbly', 'primary', u => .52 * u * (1 - u)));
+  const p = k.finish()[0].parts.find(p => p.material === 'paint')!;
+  for (const s of [-1, 1]) {
+    const x = p.position.filter((_, i) => i % 3 === 0).map(a => a * s);
+    expect(Math.max(...x)).toBeCloseTo(1.13, 5);
+    const corners = p.uv!.filter((_, i) => i % 2 === 0);
+    const left = Array.from(x).findIndex((value, i) => value > .99 && corners[i] === Math.min(...corners));
+    expect(p.position[left * 3 + 2]).toBeCloseTo(.3 + s * 1.5, 5);
   }
 });

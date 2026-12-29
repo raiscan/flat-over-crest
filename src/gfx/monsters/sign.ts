@@ -50,7 +50,35 @@ export class Sign {
   }
 }
 
-type Print = { x: number; y: number; w: number; h: number; back: string; art: Sign };
+type Print = { x: number; y: number; w: number; h: number; back: string; art: Sign; proof?: ReturnType<typeof impression> };
+
+function impression({ x, y, w, h, art }: Print) {
+  const [name, a, b, width, height] = art.mark!, p = new Press();
+  marks[name][1](p);
+  const left = x + Math.round(w * a / 100), top = y + Math.round(h * b / 100);
+  const cols = Math.round(w * width / 100), rows = Math.round(h * height / 100);
+  return { left, top, cols, rows, src: p.run(cols, rows) };
+}
+
+/** Cut around the painted silhouette. Leave a narrow bridge through the gaps between letters.
+ * Each cut has to clear the ink in both adjoining strips, even on the coarsest model. */
+export function outline(job: Print, steps: number) {
+  const { left, top, cols, rows, src } = job.proof ??= impression(job);
+  const hi = Array(steps + 1).fill(.42), lo = Array(steps + 1).fill(.58);
+  for (let x = 0; x < cols; x++) {
+    let a = 0, b = rows;
+    while (a < b && !src[(a * cols + x) * 4 + 3]) a++;
+    if (a === b) continue;
+    while (!src[((b - 1) * cols + x) * 4 + 3]) b--;
+    const k = Math.floor((left - job.x + x + .5) * steps / job.w);
+    for (let i = k; i <= k + 1; i++) {
+      hi[i] = Math.min(hi[i], (top - job.y + a) / job.h - .035);
+      lo[i] = Math.max(lo[i], (top - job.y + b) / job.h + .035);
+    }
+  }
+  return [hi, lo] as number[][];
+}
+
 export const paper = 1024;
 const gap = 6;
 /** The three daubs at the foot are for plain painted parts. Everything else is cut to fit the lettering. */
@@ -117,7 +145,8 @@ export class Signs {
       const end = Math.ceil((m + 1) * paper / 3);
       colour(['primary', 'secondary', 'accent'][m]); wash(x, paper - 32, end - x, 32); x = end;
     }
-    for (const { x, y, w, h, back, art } of this.jobs.values()) {
+    for (const job of this.jobs.values()) {
+      const { x, y, w, h, back, art } = job;
       colour(back);
       wash(x - gap, y - gap, w + 2 * gap, h + 2 * gap);
       let drawing = art;
@@ -169,10 +198,8 @@ export class Signs {
         }
       }
       if (art.mark) {
-        const [name, a, b, width, height] = art.mark, p = new Press();
-        marks[name][1](p);
-        const left = x + Math.round(w * a / 100), top = y + Math.round(h * b / 100);
-        const cols = Math.round(w * width / 100), rows = Math.round(h * height / 100), src = p.run(cols, rows);
+        const { left, top, cols, rows, src } = job.proof ?? impression(job);
+        job.proof = undefined;
         for (let j = 0, i = 0; j < rows; j++) for (let k = 0, d = ((top + j) * paper + left) * 4; k < cols; k++, i += 4, d += 4) {
           const alpha = src[i + 3];
           if (!alpha) continue;

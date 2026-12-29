@@ -1,7 +1,7 @@
 /** A shell has no say in the driving. Its only moving parts are pins with a spring or a breakaway strap on them. */
 import type { BodySound, Step, Steps } from '../../shared/monster-sound.ts';
 import { add, Kit, normal, sub, tau, type V, type Pair, type Monster } from './kit.ts';
-import { paper, Signs, type Sign } from './sign.ts';
+import { outline, paper, Signs, type Sign } from './sign.ts';
 import { bumpLights, marks, type Name } from './names.ts';
 
 export type { V, Pair, Monster, Sign, Step, Steps };
@@ -105,10 +105,23 @@ export class BodyKit extends Kit {
   number(side: Face, at: V, width = .36, back = 'primary') {
     this.sign(side, at, [width, width * .693], back, pen => { pen.numbered = true; });
   }
-  /** Width for a new sign, width and height to fit one already on the truck. */
-  name(side: Face, at: V, width: number | Pair, id: Name, back = 'primary') {
+  /** Width for a new sign, width and height for an existing one. Shape gives the rise in metres
+   * from a grid in fractions of the panel, or 'cut' for a board on two brackets. */
+  name(side: Face, at: V, width: number | Pair, id: Name, back = 'primary', shape?: 'cut' | ((u: number, v: number) => number)) {
     const size: Pair = typeof width === 'number' ? [width, width / marks[id][0]] : width;
-    const sign = this.sign(side, at, size, back, p => p.name(id));
+    const draw = (p: Sign) => p.name(id);
+    if (shape) return this.rotate(at, turns[side], () => {
+      const job = this.signs.reserve(back, size, draw), [x, y, z] = at;
+      const steps = shape === 'cut' ? this.pick(96, 48, 24) : this.pick(32, 20, 10);
+      const cut = shape === 'cut' ? outline(job, steps) : undefined, down = cut ? 1 : this.pick(6, 4, 2);
+      const rows = Array.from({ length: down + 1 }, (_, j) => Array.from({ length: steps + 1 }, (_, i): V => {
+        const u = i / steps, v = cut ? cut[j][i] : j / down;
+        return [x + (u - .5) * size[0], y + (.5 - v) * size[1], z + (shape === 'cut' ? 0 : shape(u, v))];
+      }));
+      this.cloth(rows, cut ? .036 : .004, job.x / paper, job.y / paper, job.w / paper, job.h / paper, cut);
+      if (cut) this.both(s => this.box('metal_dark', [x + s * size[0] * .27, y, z - .094], [.064, size[1] * .13, .136]));
+    });
+    const sign = this.sign(side, at, size, back, draw);
     if (id === 'nobumping') {
       const [, a, b, w, h] = sign.art.mark!, [x, y, z] = at, r = Math.min(size[0] * .005, size[1] * .03);
       this.rotate(at, turns[side], () => this.rotate(at, [Math.PI / 2, 0, 0], () => {

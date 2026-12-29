@@ -96,26 +96,28 @@ export class Kit {
     b.quad(this.put(b, a, n), this.put(b, c, n), this.put(b, d, n), this.put(b, e, n));
   }
   /** A grid of points from the top left of a sheet of print. The back follows the folds, the four edges are sewn up. */
-  protected cloth(rows: V[][], depth: number, u: number, v: number, w: number, h: number) {
+  protected cloth(rows: V[][], depth: number, u: number, v: number, w: number, h: number, cut?: number[][]) {
     const end = rows[0]?.length - 1, last = rows.length - 1;
     if (!(end > 0 && last > 0 && depth > 0) || rows.some(row => row.length !== end + 1)) throw Error('Give the cloth a rectangular grid at least two points across and two deep.');
-    const m = this.batch('paint'), start = m.p.length / 3, stride = 2 * (end + 1);
+    const m = this.batch('paint'), start = m.p.length / 3, step = cut ? 3 : 2, stride = step * (end + 1);
     for (let j = 0; j <= last; j++) for (let i = 0; i <= end; i++) {
       const p = rows[j][i], across = sub(rows[j][Math.min(i + 1, end)], rows[j][Math.max(i - 1, 0)]);
       const down = sub(rows[Math.min(j + 1, last)][i], rows[Math.max(j - 1, 0)][i]), n = normal(cross(down, across));
-      const a = this.put(m, p, n, 1, u + i * w / end, v + j * h / last);
-      this.put(m, add(p, n, -depth), [-n[0], -n[1], -n[2]], .72, u + i * w / end, v + j * h / last);
+      const s = u + i * w / end, t = v + (cut ? cut[j][i] : j / last) * h;
+      const a = this.put(m, p, n, 1, s, t);
+      this.put(m, add(p, n, -depth), [-n[0], -n[1], -n[2]], .72, cut ? u : s, cut ? v : t);
+      if (cut) this.put(m, p, n, .72, u, v); // The sawn edge takes the ground colour all the way round.
       if (i && j) {
-        m.quad(a - stride - 2, a - 2, a, a - stride);
-        m.quad(a - stride - 1, a - stride + 1, a + 1, a - 1);
+        m.quad(a - stride - step, a - step, a, a - stride);
+        m.quad(a - stride - step + 1, a - stride + 1, a + 1, a - step + 1);
       }
     }
-    const seam = (a: number, b: number) => m.quad(a, b, b + 1, a + 1);
-    for (let i = start; i < start + 2 * end; i += 2) {
-      seam(i, i + 2); seam(i + last * stride + 2, i + last * stride);
+    const edge = cut ? 2 : 0, seam = (a: number, b: number) => m.quad(a + edge, b + edge, b + 1, a + 1);
+    for (let i = start; i < start + step * end; i += step) {
+      seam(i, i + step); seam(i + last * stride + step, i + last * stride);
     }
     for (let i = start; i < start + last * stride; i += stride) {
-      seam(i + stride, i); seam(i + 2 * end, i + 2 * end + stride);
+      seam(i + stride, i); seam(i + step * end, i + step * end + stride);
     }
   }
   /** A square-ended solid. Small bevels are cut on all twelve edges. */
