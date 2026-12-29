@@ -43,10 +43,16 @@ export function tread(terrain: TerrainData, walls: readonly number[], town: (x: 
   for (let q = 0; q < walls.length; q += 7) { const x0 = Math.min(walls[q]!, walls[q + 2]!) - REACH, x1 = Math.max(walls[q]!, walls[q + 2]!) + REACH, z0 = Math.min(walls[q + 1]!, walls[q + 3]!) - REACH, z1 = Math.max(walls[q + 1]!, walls[q + 3]!) + REACH; for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) { const k = key(i, j), list = near.get(k); if (list) list.push(q); else near.set(k, [q]); } }
   for (const l of terrain.levels.slice(0, 3)) for (let t = 0; t < l.count; t++) {
     const { cell } = l, x0 = l.ix[t]! * TILE_CELLS * cell, z0 = l.iz[t]! * TILE_CELLS * cell, size = TILE_CELLS * cell, base = t * N * N, middle = town(x0 + size / 2, -z0 - size / 2), inside = middle < -size /* the whole square is */; if (middle > size) continue;
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-      const x = x0 + (i - 1) * cell, z = z0 + (j - 1) * cell, k = (base + j * N + i) * 4, out = inside ? -1 : town(x, -z), m = l.mask; if (out > 12) continue; const keep = smoothstep(3, 12, out); let best = REACH * REACH;
-      for (const q of near.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) ?? []) { const dx = walls[q + 2]! - walls[q]!, dz = walls[q + 3]! - walls[q + 1]!, f = Math.max(0, Math.min(1, ((x - walls[q]!) * dx + (z - walls[q + 1]!) * dz) / (dx * dx + dz * dz || 1))), a = walls[q]! + dx * f - x, b = walls[q + 1]! + dz * f - z, d = Math.max(0, Math.sqrt(a * a + b * b) - walls[q + 4]!); if (d * d < best) best = d * d; }
-      m[k + 1] = 255 * (1 - Math.sqrt(best) / REACH); m[k + 3] = m[k + 3]! * keep; m[k + 2] = 38 * (1 - keep); const w = wet(x, -z); m[k] = Math.max(m[k]! * keep, 255 * w);
+    // Signed distance changes by at most a metre per metre. Only squares straddling
+    // the band from 3 to 12 need a walk round the whole town for every point.
+    for (let row = 0; row < N; row += 8) for (let col = 0; col < N; col += 8) {
+      const centre = inside ? middle : town(x0 + (col + 2.5) * cell, -z0 - (row + 2.5) * cell), radius = 5 * cell;
+      if (centre > 12 + radius) continue;
+      for (let j = row; j < Math.min(row + 8, N); j++) for (let i = col; i < Math.min(col + 8, N); i++) {
+        const x = x0 + (i - 1) * cell, z = z0 + (j - 1) * cell, k = (base + j * N + i) * 4, out = centre < 3 - radius ? -1 : town(x, -z), m = l.mask; if (out > 12) continue; const keep = smoothstep(3, 12, out); let best = REACH * REACH;
+        for (const q of near.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) ?? []) { const dx = walls[q + 2]! - walls[q]!, dz = walls[q + 3]! - walls[q + 1]!, f = Math.max(0, Math.min(1, ((x - walls[q]!) * dx + (z - walls[q + 1]!) * dz) / (dx * dx + dz * dz || 1))), a = walls[q]! + dx * f - x, b = walls[q + 1]! + dz * f - z, d = Math.max(0, Math.sqrt(a * a + b * b) - walls[q + 4]!); if (d * d < best) best = d * d; }
+        m[k + 1] = 255 * (1 - Math.sqrt(best) / REACH); m[k + 3] = m[k + 3]! * keep; m[k + 2] = 38 * (1 - keep); const w = wet(x, -z); m[k] = Math.max(m[k]! * keep, 255 * w);
+      }
     }
   }
 }

@@ -1,20 +1,20 @@
+import { cityKit, marketModels } from '../loosemarket.ts';
 import type { Ground, LookId, RivalFrame, SimEvent, StageData, VehicleState } from '../../contracts.ts';
 import { fetchImage } from '../../shared/files.ts';
 import { sphereVisible } from '../frame.ts';
 import type { Device, Mesh, Tex } from '../gl.ts';
 import { loadGLB, mergeParts, uploadPart, type Node, type Part } from '../glb.ts';
 import type { IdList } from '../ids.ts';
-import { LAMP_VIEW } from '../lamps.ts';
 import { nearer } from '../nearer.ts';
 import type { Drawable, Renderer } from '../renderer.ts';
 import { bindShadow, compileSurface } from '../surface.ts';
-import { updateSpectator, type Spectator } from './crowd.ts';
+import { LOOK_AHEAD, updateSpectator, type Spectator } from './crowd.ts';
 import { crowdWardrobe, layOut, Motion, type PropInstance } from './layout.ts';
 import { PLACE } from '../../stage/places.ts';
 import { lateLook } from '../place/index.ts';
 import { AIRS } from '../places.ts';
 import { propSurface } from './material.ts';
-import { POSE_STRIDE, POSE_WIDTH, writePose, inHand } from './pose.ts';
+import { Poses, POSE_WIDTH, inHand } from './pose.ts';
 
 /** A row of happy customers, just as the pizza comes down. */
 function cheer(people: Spectator[], events: readonly SimEvent[]) {
@@ -41,6 +41,8 @@ export interface Props extends Drawable {
 
 interface Instance extends PropInstance {
   id: number;
+  d2: number;
+  far?: Batch;
   boundsY: number;
   radius: number;
 }
@@ -65,14 +67,12 @@ interface StageProps {
   look: LookId;
   batches: Batch[];
   people: Spectator[];
-  visible: Uint8Array;
-  poses: Float32Array;
+  poses: Poses;
   poseTex: Tex;
   placementTex: Tex;
   atlas: Tex;
   /** the picture of the place's own things */ own: Tex | undefined;
   folk: Tex | undefined;
-  uploadBounds: { height: number };
   site: Site;
 }
 
@@ -140,15 +140,17 @@ function buildBatch(g: Device, instances: Instance[], models: Node[], crowdBatch
   }
   const sample = instances[0];
   const hx = x * sample.sx, hy = yh * sample.sy, hz = z * sample.sz;
-  const big = !human && mode !== Motion.Tape && mode !== Motion.Flag
+  const market = instances[0].model.startsWith('market:');
+  const big = !market && !human && mode !== Motion.Tape && mode !== Motion.Flag
     && Math.max(hx * hy, hx * hz, hy * hz) > .83;
   const name = instances[0].model;
-  const range = human ? PEOPLE_RANGE : big ? 870 : name === 'snowpole' ? 220 : 285;
+  const range = market ? 125 : human ? PEOPLE_RANGE : big ? 870 : name === 'snowpole' ? 220 : 285;
   const batch: Batch = {
     mode, lods: [], instances, range, big, crowdBatch, own: false,
     scratch: Array.from({ length: LEVELS }, () => new Uint32Array(instances.length)),
     selected: new Uint32Array(LEVELS), bases: new Uint32Array(VIEWS * LEVELS), counts: new Uint32Array(VIEWS * LEVELS),
   };
+  if (crowdBatch === 'far') for (const p of instances) p.far = batch;
   try {
     for (const model of models) {
       const part = model.parts.length === 1 ? model.parts[0] : mergeParts(model.parts);
@@ -168,9 +170,7 @@ function makeStage(g: Device, stage: StageData, ground: Ground, layout: ReturnTy
   const { people, props } = layout, groups = new Map<string, Instance[]>();
   const rows = Math.max(1, Math.ceil(props.length / PROP_RECORDS_PER_ROW));
   const placements = new Float32Array(PROP_WIDTH * rows * 4);
-  const poses = new Float32Array(POSE_STRIDE * Math.max(1, people.length));
-  const batches: Batch[] = [];
-  const visible = new Uint8Array(people.length);
+  const poses = new Poses(people), batches: Batch[] = [];
 
   for (let id = 0; id < props.length; id++) {
     const p = props[id], offset = id * PROP_RECORD_WIDTH * 4;
@@ -179,12 +179,11 @@ function makeStage(g: Device, stage: StageData, ground: Ground, layout: ReturnTy
       placements[offset + 10] = inHand(people[p.person]) + (AIRS[stage.spec.look].rain > 0 && HOODED.has(people[p.person].style) ? 8 : 0);
       placements[offset + 11] = SLIGHT.has(people[p.person].style) ? 2 : 1;
     }
-    const instance = { ...p, id, boundsY: 0, radius: 0 };
+    const instance = { ...p, id, d2: 0, boundsY: 0, radius: 0 };
     const group = groups.get(p.model);
     if (group) group.push(instance);
     else groups.set(p.model, [instance]);
   }
-  for (let i = 0; i < people.length; i++) writePose(poses, i, people[i], 0, true);
   const catalog = new Map([...models, ...things].map(node => [node.name, node])), theirs = new Set(picture ? things.map(node => node.name) : []);
   let atlas: Tex | undefined, own: Tex | undefined, folk: Tex | undefined, placementTex: Tex | undefined, poseTex: Tex | undefined;
   try {
@@ -235,12 +234,12 @@ function makeStage(g: Device, stage: StageData, ground: Ground, layout: ReturnTy
     placementTex = g.texture({ width: PROP_WIDTH, height: rows, format: 'rgba32f', filter: 'nearest', name: 'prop placements' });
     g.upload(placementTex, placements);
     poseTex = g.texture({ width: POSE_WIDTH, height: Math.max(1, people.length), format: 'rgba32f', filter: 'nearest', name: 'spectator poses' });
-    g.upload(poseTex, poses);
+    g.upload(poseTex, poses.data);
     const gone = new Uint8Array(props.length), placed = placementTex, row = { y: 0, height: 1 };
     const site: Site = { props, people, shut: layout.shut, catalog, snowy: PLACE[stage.spec.place].snow, atlas, gone, sway(id, feet) {
       placements.set(feet, id * PROP_RECORD_WIDTH * 4 + 12); row.y = Math.floor(id / PROP_RECORDS_PER_ROW); g.upload(placed, placements.subarray(row.y * PROP_WIDTH * 4, (row.y + 1) * PROP_WIDTH * 4), row);
     } };
-    return { ground, site, snowy: site.snowy, look: stage.spec.look, batches, people, visible, poses, poseTex, placementTex, atlas, own, folk, uploadBounds: { height: people.length } };
+    return { ground, site, snowy: site.snowy, look: stage.spec.look, batches, people, poses, poseTex, placementTex, atlas, own, folk };
   } catch (error) {
     for (const batch of batches) for (const mesh of batch.lods) g.freeMesh(mesh);
     g.freeTexture(placementTex); g.freeTexture(poseTex); g.freeTexture(atlas); g.freeTexture(own); g.freeTexture(folk);
@@ -260,6 +259,7 @@ export function createProps(r: Renderer): Props {
     async load(stage, ground, progress) {
       const id = ++loadId, layout = layOut(stage, ground);
       const stageFiles: Promise<Node[]>[] = [], look = lateLook(stage.spec.place), { things } = look ?? {};
+      if (stage.spec.id === 'medina-1') stageFiles.push(cityKit(stage).then(marketModels));
       if (layout.props.some(p => p.mode !== Motion.Person && p.model !== 'barn' && p.model !== 'cabin')) stageFiles.push(loadGLB('props/dressing.glb'));
       if (layout.props.some(p => p.model === 'barn' || p.model === 'cabin')) stageFiles.push(loadGLB('props/homes-' + (look?.homes ?? stage.spec.place) + '.glb'));
       if (layout.people.length) stageFiles.push(loadGLB('props/crowd-' + crowdWardrobe(stage.spec.place) + '.glb'));
@@ -289,51 +289,47 @@ export function createProps(r: Renderer): Props {
 
     update(dt, time, own, ownHorn, other, events) {
       if (!state || !state.people.length) return;
-      const s = state, eye = r.view.pos;
+      const s = state; s.poses.begin(time);
       if (events?.length) cheer(s.people, events);
       if (other?.events.length) cheer(s.people, other.events);
-      const poseRange = PEOPLE_RANGE * Math.min(2, r.view.zoom) + 19;
-      let upload = false;
+      // The car can come from behind the camera. Always test its whole sweep, even after a cut.
       for (let i = 0; i < s.people.length; i++) {
-        const p = s.people[i], x = p.x - eye[0], z = p.z - eye[2];
-        const nearView = x * x + z * z < poseRange * poseRange;
-        const car = own && other ? nearer(p.x, p.z, own, other.car) : own, horn = car === own ? ownHorn : other?.horn;
-        const nearCar = car && Math.abs(p.x - car.pos[0]) < Math.abs(car.vel[0]) * 1.2 + 63
-          && Math.abs(p.z - car.pos[2]) < Math.abs(car.vel[2]) * 1.2 + 63;
-        if (nearView || nearCar || p.x !== p.homeX || p.z !== p.homeZ || p.look > .001) {
-          updateSpectator(p, s.ground, dt, car, horn);
+        const p = s.people[i], car = own && other ? nearer(p.x, p.z, own, other.car) : own;
+        if (car && Math.abs(p.x - car.pos[0]) < Math.abs(car.vel[0]) * LOOK_AHEAD + 63
+          && Math.abs(p.z - car.pos[2]) < Math.abs(car.vel[2]) * LOOK_AHEAD + 63
+          || p.x !== p.homeX || p.z !== p.homeZ || p.jump || p.duck || p.hold || p.escaping || p.look > .001 || p.speed > .001 || Math.abs(p.head) > .001 || Math.abs(p.yaw - p.homeYaw) > .001) {
+          updateSpectator(p, s.ground, dt, car, car === own ? ownHorn : other?.horn);
         }
-        if (nearView) {
-          writePose(s.poses, i, p, time, !s.visible[i] || r.reset);
-          upload = true;
-        }
-        s.visible[i] = Number(nearView);
       }
-      if (upload) g.upload(s.poseTex, s.poses, s.uploadBounds);
     },
 
     collect(kind, index, view, ids) {
       if (!state) return;
       const slot = viewSlot(kind, index), main = kind === 'main', probe = kind === 'probe';
-      const lamps = kind === 'shadow' && index === LAMP_VIEW;
       const cx = view.pos[0], cy = view.pos[1], cz = view.pos[2], eye = r.view.pos, zoom = main ? Math.min(2, r.view.zoom) : 1;
       let triangles = 0;
+      for (const b of state.batches) b.selected.fill(0);
       for (const b of state.batches) {
         const human = b.mode === Motion.Person;
         b.counts.fill(0, slot, slot + LEVELS);
         if (human && (b.crowdBatch === 'shadow' ? kind !== 'shadow' : !main)) continue;
         if (probe && !b.big || kind === 'shadow' && index > 1 && index < 4 && !b.big) continue;
-        b.selected.fill(0);
-        for (const p of b.instances) {
+        const range = probe ? Math.min(430, b.range) : kind === 'shadow' ? Math.min(b.range, index < 2 || index === 4 ? 115 : 520) : b.range * zoom;
+        const l0 = (human ? 17 : b.big ? 35 : 23) * zoom, l1 = (human ? PEOPLE_FAR : b.big ? 95 : 58) * zoom;
+        // Pick the two distant silhouettes on the first walk through the audience.
+        // Their batches follow the others, in the same order as the people in them.
+        if (b.crowdBatch !== 'far') for (const p of b.instances) {
           if (state.site.gone[p.id]) continue;
           const person = human ? state.people[p.person] : null;
           const x = person ? person.x : p.x, y = person ? person.y : p.y, z = person ? person.z : p.z;
-          const ex = x - eye[0], ey = y - eye[1], ez = z - eye[2];
-          const d2 = ex * ex + ey * ey + ez * ez;
-          if (human && main && ((b.crowdBatch === 'far') !== (d2 >= PEOPLE_FAR * PEOPLE_FAR * zoom * zoom))) continue;
-          const range = probe ? Math.min(430, b.range) : kind === 'shadow' ? Math.min(b.range, index < 2 || index === 4 ? 115 : 520) : b.range * zoom;
-          if (d2 > range * range || !sphereVisible(view.planes, view.planeCount, x - cx, y + p.boundsY - cy, z - cz, p.radius)) continue;
-          const l0 = (human ? 17 : b.big ? 35 : 23) * zoom, l1 = (human ? PEOPLE_FAR : b.big ? 95 : 58) * zoom;
+          if (main || !human) {
+            const ex = x - eye[0], ey = y - eye[1], ez = z - eye[2];
+            p.d2 = ex * ex + ey * ey + ez * ez;
+          }
+          const d2 = p.d2, far = main && d2 >= l1 * l1 && p.far;
+          if (d2 > (far ? far.range ** 2 * zoom * zoom : range * range) || !sphereVisible(view.planes, view.planeCount, x - cx, y + p.boundsY - cy, z - cz, p.radius)) continue;
+          if (person) state.poses.show(p.person, !main ? 8 : d2 >= l1 * l1 ? 12 : d2 >= l0 * l0 ? 24 : 60, main, r.reset);
+          if (far) { far.scratch[0][far.selected[0]++] = p.id; continue; }
           let lod = Math.min(b.lods.length - 1, d2 < l0 * l0 ? 0 : d2 < l1 * l1 ? 1 : 2);
           if (!main) lod = Math.min(b.lods.length - 1, lod + 1);
           if (main && human && triangles + b.lods[lod].triangles > CAP_MAIN_TRIANGLES) lod = b.lods.length - 1;
@@ -354,6 +350,7 @@ export function createProps(r: Renderer): Props {
 
     draw(pass, index, ids: IdList) {
       if (!state) return;
+      state.poses.upload(g, state.poseTex);
       const slot = viewSlot(pass === 'g' ? 'main' : pass, index);
       const p = programs[pass].use().t('uProps', state.placementTex).t('uPoses', state.poseTex)
         .t('uPropAtlas', state.atlas).t('uPeople', state.folk ?? state.atlas).f('uSnowProps', state.snowy ? 1 : 0).f('uHomely', (HOMELY[state.look] ?? AIRS[state.look].windows ?? 0) * 0.18 / r.air.exposure);

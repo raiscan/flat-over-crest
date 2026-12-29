@@ -89,6 +89,30 @@ export function pieceParts(catalog: ReadonlyMap<string, Node>): Map<string, Part
   // the ring of loose straw round the foot of a bale lies flat on the ground and stays there
   const fallen = (p: Part, i: number, y: number) => y < 0.12 && p.color![i * 4 + 3] === PLAIN && p.normal[i * 3 + 1] > 0.98;
   const drum = whole('bale0'), stack = whole('bale1'), post = whole('fence_post'), pole = whole('snowpole'), stake = whole('stake'), flag = whole('flags'), tape = whole('tape');
+  // For things sold in lots, one of each, centred over its foot. Everything comes from the kit.
+  for (const name of ['cart', 'vat', 'plant', 'skeins']) { const part = whole('market:' + name); if (part) out.set(name, part); }
+  const stall = whole('market:stall_spice'), crate = whole('market:crate'), basket = whole('market:baskets'), sack = whole('market:sacks'), jar = whole('market:jar');
+  const move = (p: Part, x: number, y: number, z: number) => {
+    for (let i = 0; i < p.position.length; i += 3) { p.position[i] += x; p.position[i + 1] += y; p.position[i + 2] += z; } return p;
+  };
+  if (stall) {
+    const pole = (i: number, x: number, z: number) => Math.abs(x) > 1.3 && Math.abs(z) > .74 && stall.color![4 * i + 3] === WOOD;
+    out.set('upright', move(pick(stall, (i, x, _, z) => x > 0 && z < 0 && pole(i, x, z)), -1.35, 0, .85));
+    out.set('awning', pick(stall, (i, x, y, z) => y > 1.45 && !pole(i, x, z)));
+    out.set('counter', pick(stall, (i, x, y, z) => y <= 1.45 && !pole(i, x, z)));
+  }
+  if (crate) {
+    out.set('crate', pick(crate, (_, __, y) => y < .36));
+    // The leftmost melon in the top crate. The fruit overlaps, so take the skin of just this one.
+    const q = crate.position, melon = move(pick(crate, i => Math.abs(((q[3 * i] + .12) / .135) ** 2 + ((q[3 * i + 1] - .7) / .125) ** 2 + ((q[3 * i + 2] + .09) / .135) ** 2 - 1) < .001), .12, -.7, .09);
+    out.set('melon', melon);
+    const color = melon.color!.slice();
+    for (let i = 0; i < color.length; i += 4) { color[i] = 245; color[i + 1] = 69; color[i + 2] = 3; }
+    out.set('orange', { ...melon, color, position: melon.position.map(a => a * .41) });
+  }
+  if (basket) out.set('basket', move(pick(basket, (i, x, _, z) => x > -.1 && z > -.11 && basket.color![i * 4 + 3] === STRAW), -.24, 0, -.25));
+  if (sack) out.set('sack', move(pick(sack, (_, x, __, z) => (x - .08) ** 2 + (z + .06) ** 2 < .31 ** 2), -.08, 0, .06));
+  if (jar) out.set('clay', move(pick(jar, (_, x, y, z) => z > .23 && Math.abs(x) < .16 && y > .24 && y < .57), 0, -.4, -.35));
   if (drum) { out.set('drum', pick(drum, (i, _, y) => !fallen(drum, i, y))); out.set('skirt0', pick(drum, (i, _, y) => fallen(drum, i, y))); }
   if (stack) {
     const of = islands(stack); out.set('skirt1', pick(stack, (i, _, y) => fallen(stack, i, y)));

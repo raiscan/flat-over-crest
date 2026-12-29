@@ -170,7 +170,7 @@ export class WordBook {
     })().catch(error => { console.warn('Nobody reads the menus out', error); });
   }
   find(text: string): { buffer: AudioBuffer; from: number; seconds: number } | undefined {
-    const at = this.words[wordId(text)];
+    const id = wordId(text), at = this.words[id] ?? (id === 'second-wind' ? this.words.whoopee : undefined);
     return at && this.sound && { buffer: this.sound.buffer, from: Math.max(0, at[0] + this.sound.shift), seconds: at[1] };
   }
 }
