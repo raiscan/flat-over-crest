@@ -301,7 +301,10 @@ export class CameraRig {
     const speedMix = saturate(this.speed / 46), phase = this.time * (35 + speedMix * 20);
     const grains = car.wheels[0].contact || car.wheels[1].contact ? 0.006 + Math.min(0.026, Math.abs(car.wheels[0].travel - car.wheels[1].travel) * 0.5) : 0.002;
     const { brawn = 0 } = this.car, rush = brawn && saturate((this.speed - 12) / 64), shove = brawn * car.throttle * car.boost * (car.airTime > 0 ? 0.3 : 1);
-    const jitter = shake * (speedMix * grains + this.hit * 0.12 + shove * 0.004 + brawn * rush * 0.004), roar = shake * (shove + brawn * rush) * 0.012;
+    // The first kick opens the view. What lasts while the jet burns is a much smaller tremor.
+    const jet = this.car === CAR_SPEC.stilts ? car.shed?.[2] ?? 0 : 0;
+    const kick = jet ? saturate(1 - car.shed![1] * 3) : 0;
+    const jitter = shake * (speedMix * grains + this.hit * 0.12 + .04 * kick + .004 * jet + shove * 0.004 + brawn * rush * 0.004), roar = shake * (shove + brawn * rush) * 0.012;
     const bodyHeight = this.car.size[1], bodyLength = this.car.size[2], eye = this.car.eye, lid = this.car.lid, rope = this.car.hook ? 3.6 : 0 /* something bounces along behind it */, { behind } = this.car, long = Math.max(0, bodyLength - 5);
     const roof = this.car === CAR_SPEC.runnerbean, rack = this.car === CAR_SPEC.royal, board = this.car === CAR_SPEC.piggyback;
     head[0] = p[0]; head[1] = p[1] + (roof ? 1.36 : board ? 1.44 : bodyHeight * 0.63); head[2] = p[2];
@@ -387,6 +390,7 @@ export class CameraRig {
       fov = (far ? 47 : roof || board ? 54 : rack ? 53 : 50) + speedMix * 9 + rush * 7;
     }
 
+    if (isOnboard || mode === 'chase' || mode === 'far') fov += 7 * kick * shake;
     const dx = arm[0] - aim[0], dy = arm[1] - aim[1], dz = arm[2] - aim[2];
     const a = Math.atan2(dx, dz) + round, b = Math.atan2(dy, Math.hypot(dx, dz));
     const panDamp = cut ? 1 : damp(mode === 'menu' || mode === 'replay' ? 10 : 24, dt);

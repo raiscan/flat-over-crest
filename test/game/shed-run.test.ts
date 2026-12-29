@@ -7,6 +7,7 @@ import * as audio from '../../src/audio/index.ts';
 import * as gfx from '../../src/gfx/index.ts';
 import * as field from '../../src/game/field.ts';
 import * as foe from '../../src/game/foe.ts';
+import { GameInput } from '../../src/game/input.ts';
 import { startGame } from '../../src/game/index.ts';
 import { Stages } from '../../src/game/stages.ts';
 import { makePreview } from '../../src/game/rules.ts';
@@ -310,6 +311,7 @@ test('hold the horn to burn. The film keeps both readings, the record book stays
   const truck = bodyFor('stilts', 'matador')!, before = book();
   const hold = (on: boolean) => keyboard.dispatchEvent(Object.assign(new Event(on ? 'keydown' : 'keyup', { cancelable: true }), { key: 'b', code: 'KeyB' }));
   expect(truck.jet).toBeTrue();
+  const hand = spyOn(GameInput.prototype, 'rumble').mockImplementation(() => {});
   try {
     game.shed.open('stilts'); menus.setDevice('keyboard');
     const { cars } = game.settings({});
@@ -317,6 +319,7 @@ test('hold the horn to burn. The film keeps both readings, the record book stays
     await game.start('glen-1'); game.drive(null); game.skipCountdown(); pictures(2);
     hold(true); pictures(12); hold(false); pictures(4);
     expect(game.state.car!.speed).toBeGreaterThan(4);
+    expect(hand.mock.calls.filter(([push]) => push >= .65)).toHaveLength(1);
     expect(game.state.car!.shed![2]).toBe(0); expect(game.state.car!.shed![3]).toBeGreaterThan(.12);
     expect(game.state.scene.ghost).toBeFalsy();
     game.finish(); expect(result.shed?.jet).toBeTrue(); expect(result.shed?.counts.jack).toBe(1);
@@ -333,5 +336,5 @@ test('hold the horn to burn. The film keeps both readings, the record book stays
     expect(game.state.car!.shed!.slice(2)).toEqual([0, 0]);
     expect(game.state.car!.pos[1]).toBeGreaterThan(.45);
     game.finish(); expect(result.shed?.jet).toBeUndefined(); host.quit();
-  } finally { hold(false); }
+  } finally { hold(false); hand.mockRestore(); }
 });

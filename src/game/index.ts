@@ -1276,6 +1276,10 @@ class Rally {
       : state === 'menu' || this.screen === 'loading' ? 'menu' : state === 'intro' ? 'intro' : this.mode;
     for (let i = 0; i < this.events.length; i++) {
       const event = this.events[i];
+      if (event.type === 'trick' && event.what === 'jack' && car.shed?.[2] && state === 'running') {
+        this.rumbleHit = Math.max(this.rumbleHit, .65);
+        this.rumbleLight = Math.max(this.rumbleLight, .38);
+      }
       if (event.type === 'impact' || event.type === 'land') {
         const hard = event.speed * (event.type === 'impact' && event.kind === Hit.Pole ? 0.12 : event.type === 'impact' && (event.kind === Hit.Fence || event.kind === Hit.Block) ? 0.4 : 1); // a pole is a tap, no more
         rig.bump(hard / (event.type === 'impact' ? 15 : 11));

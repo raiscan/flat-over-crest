@@ -386,3 +386,24 @@ test('a graphics card that gives up twice in a short time is remembered, once is
   const blocked = new Records(() => { throw new Error('blocked'); });
   expect(blocked.graphicsLost(t)).toBe(false); expect(blocked.graphicsShaky(t)).toBe(false);
 });
+
+test('the jet opens the view for an instant, unless the driver turned camera shake off', () => {
+  const stage = flatStage();
+  for (const mode of ['chase', 'cockpit', 'bonnet', 'photo'] as const) for (const shake of [0, 1]) {
+    const car = vehicleState(), rig = new CameraRig(stage, { height: () => 0, sample: (_x, _z, out) => out }, newCamera());
+    rig.setCar('stilts');
+    rig.update(car, mode, false, shake, 1 / 60);
+    const plain = rig.view.fov;
+    for (let i = 1; i <= 10; i++) {
+      car.shed = [1 - i / 240, i / 60, 1, i / 240];
+      rig.update(car, mode, false, shake, 1 / 60);
+    }
+    if (mode === 'photo' || !shake) expect(rig.view.fov).toBe(plain);
+    else expect(rig.view.fov - plain).toBeGreaterThan(.025);
+    for (let i = 11; i <= 122; i++) {
+      car.shed = [1 - i / 240, i / 60, 1, i / 240];
+      rig.update(car, mode, false, shake, 1 / 60);
+    }
+    expect(rig.view.fov).toBeCloseTo(plain, 4);
+  }
+});
