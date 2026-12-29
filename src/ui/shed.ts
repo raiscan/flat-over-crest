@@ -1,5 +1,6 @@
 /** Behind the garage. No prices here, and the only times are the ones chalked up inside the door. */
 import { CAR_SPEC, SHED, type Settings, type ShedCar } from '../contracts.ts';
+import { monster } from '../shared/monsters.ts';
 import { bodyFor } from '../gfx/monsters/rack.ts';
 import { JUMP, KNOCKS, SPLASHES, TRICK, inShed, motorbike } from '../shared/shed.ts';
 import { mateOf } from '../shared/onesies.ts';
@@ -15,9 +16,10 @@ import { QUALIFYING, placeWord, stageTime, whereabouts } from './format.ts';
 import type { HudFrame, NavInput, ResultsData, UIHost } from './types.ts';
 
 const jet = { word: 'Hold for jet', event: 'jack', one: 'Blast', plural: 'Blasts' };
+const hasJet = (ctx: Ctx, car: ShedCar) => monster(car) && bodyFor(car, ctx.settings().cars[car].body)?.jet;
 export function trickWord(ctx: Ctx, car: ShedCar | 'moonster') {
   if (car === 'moonster') return 'Jet';
-  return bodyFor(car, ctx.settings().cars[car].body)?.jet ? jet.word : TRICK[car].word;
+  return hasJet(ctx, car) ? jet.word : TRICK[car].word;
 }
 
 /** Sheets side by side. The cheat takes what they leave of the last row. */
@@ -277,7 +279,7 @@ export class TrickSign {
   private reader?: Settings['coDriver'];
   constructor(private ctx: Ctx, id: ShedCar | 'moonster', private seat: HTMLElement, private horn: HTMLElement) {
     if (id === 'piggyback') { this.reader = mateOf(ctx.settings().coDriver); this.el.classList.add('reader'); }
-    const sign = id === 'moonster' || bodyFor(id, ctx.settings().cars[id].body)?.jet ? 'jet' : id;
+    const sign = id === 'moonster' || hasJet(ctx, id) ? 'jet' : id;
     this.face.appendChild(trickPic(sign, this.reader));
     if (id === 'moonster' || !ctx.host.shed?.tried(id)) this.word.textContent = trickWord(ctx, id);
     this.device();
