@@ -20,7 +20,7 @@ const wheel = (): WheelState => ({
 });
 
 export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'vesper', fit?: Fit | Tuning): Vehicle {
-  const tuning = tuningOf(id,fit);
+  const tuning = tuningOf(id,fit,stage.spec);
   const { chassis: b, drive, steering, tyres, surfaces } = tuning;
   const dt = 1/b.hz, half = b.wheelbase/2, track = b.track/2, weight = b.gravity*b.mass/4, high = b.cg+b.lift;
   const inLine = b.feet?.every(x => x === 0);
@@ -41,7 +41,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   /** what it does that no car does; a car: null, and nothing below is any different */ const antics = (CAR_SPEC[id].shed || CAR_SPEC[id].bike) && MACHINES[id as ShedCar].antics?.(tuning,stage) || null;
   const lean = MACHINES[id as ShedCar]?.lean?.(tuning);
   const contacts = new Contacts(stage.colliders,tuning,factsOf(stage.spec.place)?.lap?.scrape);
-  const motors = tuning.electric ? new Motors(tuning,tuning.electric) : null, engine = motors ?? new Powertrain(tuning);
+  const motors = tuning.electric ? new Motors(tuning,tuning.electric) : null, engine = motors ?? new Powertrain(tuning, stage.spec.place === 'nose' && id !== 'secondwind' ? stage.road.y[-stage.road.s0] : undefined);
   const gauges = { kw: 0, abs: false, tc: false, stability: false };
   const aero = tuning.aero ? new Aero(tuning,tuning.aero) : null, lift = tuning.aero?.at ?? 0, swift = !!CAR_SPEC[id].fan;
   const coach = createBot(stage,steering.easySkill,id,tuning);

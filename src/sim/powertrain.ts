@@ -17,7 +17,7 @@ export class Powertrain {
   private readonly pressure?: Pressure;
   private readonly ratios: number[];
   /** watts that something else takes from the motors, as fans do */ drain = 0;
-  constructor(private readonly tuning: Tuning) {
+  constructor(private readonly tuning: Tuning, private readonly lake?: number) {
     const { chassis: b, drive: d } = tuning;
     if ((d as Drive).charge) this.pressure = new Pressure();
     this.ratios = d.speeds.map(kmh => d.limit*b.radius*3.6/(rpmPerRad*kmh));
@@ -106,7 +106,9 @@ export class Powertrain {
       boostFactor = 1 - d.turboShare*(1-car.boost);
     }
     const at = car.rpm/(kit.step ?? 1000), index = Math.floor(at);
-    const torque = lerp(d.torque[index], d.torque[index+1], at-index);
+    let torque = lerp(d.torque[index], d.torque[index+1], at-index);
+    // Air gets thin above the lake. The turbo makes up about two thirds of the loss.
+    if (this.lake !== undefined) torque *= 1 - clamp((car.pos[1] - this.lake) / (d.turboShare ? 30000 : 10000), 0, .1);
     const drag = d.engineBrake*(1-car.throttle)*saturate((coupled-d.idle)/d.idle);
     // Revs held before the start are worth something: while the clutch bites, the flywheel gives back what it has.
     const there = kit.restrict ? Math.min(torque*boostFactor,kit.restrict*rpmPerRad/Math.max(1,car.rpm)) : torque*boostFactor;

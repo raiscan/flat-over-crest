@@ -15,7 +15,7 @@ import { mateOf } from '../shared/onesies.ts';
 import { factsOf } from '../shared/places.ts';
 import { expect, Overtaken, tidy } from '../shared/files.ts';
 import { LEVELS, ROADS, testOf } from '../shared/career.ts';
-import { fitted } from '../shared/fit.ts';
+import { fitted, oneSet } from '../shared/fit.ts';
 import { circuitFoes, FOES, foeOf, type Foe } from '../shared/foes.ts';
 import { aidsOf, atMost } from '../shared/help.ts';
 import { frameYield, nextPicture, shownOn } from '../shared/card.ts';
@@ -756,7 +756,7 @@ class Rally {
   private get ceiling() { const e = this.privateer.event; return e?.limited ? CEILINGS[CLASSES.indexOf(classOf(e.id))] : undefined; }
   private build({ stage, ground }: { stage: StageData; ground: Ground }): Vehicle {
     if (stage.spec.hill) return new HillBike(stage, ground, this.requested?.options.bike ?? 'conker');
-    if (isLegend(this.settings.car)) stage = withoutWreck(stage); return this.motor ? createOwned(stage, ground, { ...this.motor, ceiling: this.ceiling, fit: this.fit }) : createVehicle(stage, ground, this.settings.car, tuningFor(this.settings.car, this.fit, this.real));
+    if (isLegend(this.settings.car)) stage = withoutWreck(stage); return this.motor ? createOwned(stage, ground, { ...this.motor, ceiling: this.ceiling, fit: this.fit }) : createVehicle(stage, ground, this.settings.car, tuningFor(this.settings.car, oneSet(stage.spec, this.fit), this.real));
   }
 
   private installCar(car: Vehicle, s = 0): void {
@@ -770,7 +770,7 @@ class Rally {
     // Privateer marks the actual cut. The shift light gives the earlier warning.
     this.hud.rpmRedline = engine ? limit : redOf(limit);
     this.hud.rpmMax = (Math.floor(limit / 1000) + 1) * 1000;
-    const t = bike?.tuning ?? this.owned?.tuning ?? tuningFor(this.activeCar, this.fit, this.activeReal);
+    const t = bike?.tuning ?? this.owned?.tuning ?? tuningFor(this.activeCar, oneSet(this.current!.stage.spec, this.fit), this.activeReal);
     this.topGear = t.drive.speeds.length - 1; this.up = t.drive.shiftUp;
     this.dials = { car: this.motor?.id ?? this.activeCar, year: this.motor?.year, top: t.drive.speeds[this.topGear], high: this.hud.rpmMax, red: this.hud.rpmRedline,
       blown: !!t.drive.turboShare, night: AIRS[this.current!.stage.spec.look].lamps >= .9, out: t.electric ? kilowatts(t) : 0, back: t.electric ? t.electric.chargePower / 1000 : 0 };
@@ -784,7 +784,7 @@ class Rally {
   }
 
   /** who drives in the menus, and home from the finish */
-  private chauffeur() { return createBot(this.current!.stage, 0.78, this.activeCar, this.owned?.tuning ?? tuningFor(this.activeCar, this.fit, this.activeReal)); }
+  private chauffeur() { return createBot(this.current!.stage, 0.78, this.activeCar, this.owned?.tuning ?? tuningFor(this.activeCar, oneSet(this.current!.stage.spec, this.fit), this.activeReal)); }
 
   /** how quick the player is on a circuit: by the last race there, or their best time; on a new one by how they do on the roads of the rallies. null: nobody knows */
   private formOn(stage: StageData): number | null {

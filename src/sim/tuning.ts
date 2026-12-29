@@ -1,4 +1,5 @@
-import { CAR_SPEC, limitOf, type Aids, type CarId, type Fit, type TyreId } from '../contracts';
+import { CAR_SPEC, limitOf, type Aids, type CarId, type Fit, type StageSpec, type TyreId } from '../contracts';
+import { oneSet } from '../shared/fit.ts';
 import { lerp } from '../shared/mathx';
 import { SHED_CHANGES } from './shed';
 import { TRUCK_CHANGES } from './trucks';
@@ -1293,7 +1294,7 @@ const bodies: Partial<Record<CarId, { end: number; radius: number; mass: number;
 
 export type Tuning = ReturnType<typeof tuningFor>;
 /** either what is bolted on, or a whole car from the workshop (workshop.ts) */
-export const tuningOf = (id: CarId, fit?: Fit | Tuning): Tuning => fit && 'chassis' in fit ? fit : tuningFor(id, fit);
+export const tuningOf = (id: CarId, fit?: Fit | Tuning, spec?: StageSpec): Tuning => fit && 'chassis' in fit ? fit : tuningFor(id, oneSet(spec, fit ?? TEAM));
 
 // Where the strengths none, light, medium, strong and full lie between the marks. The last two hit theirs.
 const marks = [0, .6, 1.3, 2, 3];
