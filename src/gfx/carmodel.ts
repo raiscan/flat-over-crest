@@ -198,6 +198,9 @@ export class CarModel {
       const table = { ...far.table, ...middle.table, ...fine?.table };
       m.springs = middle.hinges;
       enlist(m.parts, m.index, middle.nodes);
+      // A little moving part, such as a bulb, may have nothing drawn on its pin at the middle distance.
+      if (fine) enlist(m.parts, m.index, fine.nodes);
+      enlist(m.parts, m.index, far.nodes);
       const { radius: r, tyre: w } = CAR_SPEC[id]; m.tread = [r, w, r, w];
       m.lods.push(await m.build(middle.nodes, 1, false));
       m.lods.push(await m.build(far.nodes, 2, false));

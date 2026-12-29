@@ -1,10 +1,10 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import { effect } from '../../src/audio/monster.ts';
 import { listen, knock } from '../../src/shared/monster-sound.ts';
 import { gull } from '../../src/gfx/monsters/gull.ts';
 import { CAR_SPEC } from '../../src/contracts.ts';
 import { MONSTERS } from '../../src/shared/monsters.ts';
-import { CarModel } from '../../src/gfx/carmodel.ts';
+import { CarModel, KIND } from '../../src/gfx/carmodel.ts';
 import { Device } from '../../src/gfx/gl.ts';
 import { line, plugIn, unplug } from './fakecard.ts';
 import { assemble } from '../../src/gfx/monsters/coach.ts';
@@ -282,4 +282,22 @@ test('a coloured bulb can face the crowd on either side without adding lamps to 
   expect(table.bulb_ffda83.base[1]).toBeCloseTo(.701, 2);
   expect(table.bulb_ffda83.base[2]).toBeCloseTo(.227, 2);
   expect(() => assemble('stilts', 0, lamp('bulb_badhex'))).toThrow('Unknown finish');
+});
+
+test('a bulb too small to see from the middle distance stays on its moving pin close up', async () => {
+  const g = new Device(plugIn()), original = pickup.draw;
+  const stub = spyOn(pickup, 'draw').mockImplementation(k => {
+    original(k);
+    k.spring('pearl', [.6, 2.82, -1], { flutter: .11 }, () => {
+      if (!k.lod) k.oval('bulb_ffda83', [.6, 2.9, -1], [.04, .04, .04]);
+    });
+  });
+  let model: CarModel | undefined;
+  try {
+    model = await CarModel.load(g, 'stilts');
+    expect(model.materials[model.names.indexOf('bulb_ffda83') * 8 + 6]).toBe(KIND.dial);
+    const part = model.index.get('spring_pearl');
+    expect(part).toBeDefined();
+    expect(model.parts[part!].at).toEqual([.6, 2.82, -1]);
+  } finally { model?.dispose(); stub.mockRestore(); unplug(); }
 });
