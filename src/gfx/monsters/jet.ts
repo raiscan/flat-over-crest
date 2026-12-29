@@ -5,6 +5,9 @@ import { add, normal, sub, tau } from './kit.ts';
 const steel = 'metal_dark', alloy = 'metal_bright', grey = 'rim', soot = 'trim', brass = '#d89c31';
 const hot = 'bulb_ff5420', fire = 'bulb_ffac38', rope = '#2482c4', web = '#f47319';
 const height = 3.16, pivot = 1.04, jolt = 12;
+// Truck-local mouth at full burn, measured inside the darker seals.
+// Rotate the offset from the turbine pin with its pose after a strap goes.
+export const outlet = { height, pivot, z: 3.412, radius: .56 };
 const axis = (z: number): V => [0, height, z];
 const rim = (z: number, r: number, a: number): V => [r * Math.cos(a), height + r * Math.sin(a), z];
 
@@ -330,51 +333,30 @@ export const ignition = [
   [.137, .27, 84, 41, .17, 'sine'],
 ] as const;
 
-/** Four diminishing shock diamonds in the core, with ragged tongues round them.
- * All the light is on the truck's own geometry, including the hot edges of the leaves. */
+/** The soft plume belongs to the exhaust effects. Keep the sight line through
+ * the nozzle open, with only four little shock diamonds on its axis. */
 export function afterburner(k: BodyKit) {
-  const far = k.lod === 2, bright = 'bulb_fffacc', blue = 'bulb_7276ff', gold = 'bulb_ffdc65';
-  const n = k.pick(20, 10, 5);
-  const core = (mat: string, profile: Pair[], phase = 0) => {
-    k.skin(mat, profile.map(([z, r]) => Array.from({ length: n }, (_, j) => {
-      const a = j * tau / n;
-      return rim(z, r * (1 + .061 * Math.sin(3 * a + 7 * z + phase)), a);
-    })));
-  };
-  k.spring('plume', axis(3.332), {
-    parent: 'turbine', axis: [0, 0, 1], motor: 2.46, exhaust: m => m.burn, hop: [0, 0, .185],
-  }, () => {
-    core(fire, [[3.011, .296], [3.254, .426], [3.829, .194], [4.67, .136], [5.703, .089], [6.834, .009]]);
-    for (let i = 0; i < 4; i++) {
-      const z = 3.766 + .931 * i - .045 * i * i, r = .382 - i * .067;
-      core(i > 2 ? gold : bright, [[z - .48, .026], [z, r], [z + .49, .013]], i);
-    }
-    if (far) return;
-    core(blue, [[3.01, .328], [3.228, .553], [3.597, .291]]);
-  });
-  k.spring('streaks', axis(3.332), {
-    parent: 'turbine', axis: [0, 0, 1], motor: -1.58, exhaust: m => m.burn, hop: [0, 0, .097],
-  }, () => {
-    const count = k.pick(18, 10, 4);
-    for (let i = 0; i < count; i++) {
-      const a = tau * i / count, t = Math.cos(i * 4.21);
-      const strip = (z: number, r: number, w: number, d: number, v: number) =>
-        [rim(z, r, a + d - w), rim(z, r, a + d + w), rim(z, r - v, a + d)];
-      const edge = i % 3 === 0;
-      const start = strip(3.246, .481, .12, 0, .113);
-      const belly = strip(3.56 + .09 * t, .479 + t * .065, .112, .027, .174);
-      const tail = strip(edge ? 5.837 + .618 * t : 4.74 + .735 * t, .167 + .085 * t, .018, .194, .009);
-      k.rail(edge ? hot : i % 2 ? fire : gold, far ? [start, tail] :
-        [start, belly, strip(3.97, .334 + .113 * t, .051, .087, .086), tail]);
-      if (!k.lod) {
-        const z = 4.492 + .714 * Math.sin(i * 1.48);
-        k.rail(i % 3 ? gold : fire, [strip(z, .169, .078, 0, .129),
-          strip(z + .42, .296 + t * .037, .085, .126, .132),
-          strip(z + .836, .221 + .056 * t, .049, .25, .112),
-          strip(z + 1.567 + .284 * t, .111 + .109 * t, .018, .36, .007)]);
-      }
-    }
-  });
+  const far = k.lod === 2, n = k.pick(14, 8, 5);
+  const colours = ['bulb_fffbe2', 'bulb_ffe677', fire, hot];
+  const profile = far ? [[-1, .035], [0, 1], [1, .026]] :
+    [[-1, .016], [-.132, .94], [0, 1], [.132, .94], [1, .013]];
+  for (let i = 0; i < colours.length; i++) {
+    const z = 3.649 + .944 * i - .032 * i * i, length = .306 - .04 * i, r = .091 - .014 * i;
+    const phase = i * 2.14, x = Math.cos(phase), y = Math.sin(phase);
+    // Two overlapping lobes swell apart as the burner opens. Even the first
+    // stays under 20 cm across. Successive compressions move a little further aft.
+    k.both(s => {
+      k.spring('shock' + i + (s > 0 ? 'a' : 'b'), axis(z), {
+        parent: 'turbine', axis: [x, y, 0], hz: 6, damping: .61, limit: .052,
+        move: m => .046 * m.burn * Math.sin(29 * m.time + phase),
+        exhaust: m => m.burn * (.762 + .154 * Math.sin(22 * m.time + phase) + .078 * Math.cos(37 * m.time)),
+        hop: [s * .007 * x, s * .007 * y, .068 * (i + 1) + s * .032],
+      }, () => {
+        k.skin(colours[i], profile.map(([t, w]) =>
+          Array.from({ length: n }, (_, j) => rim(z + t * length, r * w, tau * j / n))));
+      });
+    });
+  }
   // The smoke ring drifts clear as the heat falls. It is gone well before the restart.
   k.spring('smoke', axis(3.391), {
     parent: 'turbine', axis: [0, 0, 1], motor: .84, hop: [0, .21, 2.841],

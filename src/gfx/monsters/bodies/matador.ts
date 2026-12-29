@@ -1,27 +1,57 @@
 /** Wide wings, a low chin and two long, forward-swept horns. */
 import { type Body, type BodyKit, type Pair, type Sign, type V, face } from '../body.ts';
-import { type Section, cross, normal, sub, tau } from '../kit.ts';
+import { type Section, cross, normal, tau } from '../kit.ts';
 import { afterburner, ignition, jet } from '../jet.ts';
+import { gull } from '../gull.ts';
 import { cabin } from '../tin.ts';
 
 const milk = 'primary', ink = 'secondary', dark = 'trim', brass = '#d89c31';
 
-// Rounded sections along the horn, square across its line at each station.
+// A single swept curve with each section normal to its tangent.
 function horn(k: BodyKit, s: number) {
-  const path = [[.496, 2.66, -2.163, .145], [.65, 2.716, -2.226, .129], [.873, 2.726, -2.321, .114],
-    [1.066, 2.761, -2.446, .096], [1.213, 2.848, -2.584, .079], [1.282, 2.976, -2.73, .058],
-    [1.314, 3.12, -2.852, .037], [1.306, 3.265, -2.929, .006]];
-  const spine = path.map(([x, y, z]): V => [s * x, y, z]), n = k.pick(14, 9, 6);
-  const sections = spine.map(([x, y, z], i) => {
-    const dir = normal(sub(spine[Math.min(spine.length - 1, i + 1)], spine[Math.max(0, i - 1)]));
-    const u = normal(cross(dir, [0, 0, 1])), v = cross(dir, u), r = path[i][3];
+  const count = k.pick(16, 11, 7), n = k.pick(14, 9, 6);
+  const sections = Array.from({ length: count + 1 }, (_, i) => {
+    const t = i / count, r = .006 + .139 * (1 - t) ** .78;
+    const x = s * (.496 + t * (1.713 - .903 * t));
+    const y = 2.66 + .139 * t + .466 * t ** 4;
+    const z = -2.163 - t * (.397 + t * (.68 - .311 * t));
+    const dir = normal([s * (1.713 - 1.806 * t), .139 + 1.864 * t ** 3, -.397 - 1.36 * t + .933 * t * t]);
+    const u = normal(cross(dir, [0, 0, 1])), v = cross(dir, u);
     return Array.from({ length: n }, (_, j): V => {
       const a = r * Math.cos(tau * j / n), b = r * Math.sin(tau * j / n);
       return [x + a * u[0] + b * v[0], y + a * u[1] + b * v[1], z + a * u[2] + b * v[2]];
     });
   });
-  k.skin('#f1d9a4', sections.slice(0, 6));
-  k.skin('#523d34', sections.slice(5));
+  const tip = Math.round(count * .8);
+  k.skin('#f1d9a4', sections.slice(0, tip + 1));
+  k.skin('#523d34', sections.slice(tip));
+}
+
+// A silver reflector in a brass bezel. The dark bulb shield sits just inboard of centre.
+function lamp(k: BodyKit, s: number) {
+  const n = k.pick(24, 14, 8), x = .793 * s, y = 2.49;
+  const at = (z: number): V => [x, y, z];
+  k.tube('metal_dark', at(-2.436), at(-2.581), .239, .214, n);
+  k.rotate(at(0), [0, -tau / 4, 0], () => {
+    k.lathe(brass, at(0), [[-2.704, .196], [-2.674, .218], [-2.561, .222],
+      [-2.557, .157], [-2.698, .169]], n);
+    k.lathe('metal_bright', at(0), [[-2.721, .179], [-2.687, .191], [-2.588, .071],
+      [-2.637, .048], [-2.658, .114], [-2.702, .159]], n);
+  });
+  const bulb: V = [x - s * .028, y - .028, -2.709];
+  k.oval('lamp_head', [x, y, -2.653], [.113, .113, .018], k.pick(16, 10, 6), k.pick(7, 4, 3));
+  k.oval(dark, bulb, [.067, .066, .038], k.pick(14, 9, 6), k.pick(7, 5, 3));
+  if (!k.lod) k.oval('metal_bright', [bulb[0] + .029, bulb[1] + .023, -2.741], [.015, .009, .007], 8, 4);
+  // Roll the brow back over the bowl, lower towards the nose than at the temple.
+  const cuts = k.pick(14, 8, 5), around = k.pick(12, 8, 5);
+  k.skin(ink, Array.from({ length: cuts + 1 }, (_, i) => {
+    const a = Math.PI * (.5 - i / cuts) * .978, u = Math.sin(a), t = Math.cos(a);
+    return Array.from({ length: around }, (_, j): V => {
+      const b = j * tau / around, v = Math.cos(b);
+      return [x - .232 * u, y + .046 - s * .061 * u + .091 * t * (1 + Math.sign(v) * Math.abs(v) ** .685),
+        -2.647 + (.012 + .146 * t) * Math.sin(b)];
+    });
+  }));
 }
 
 function muzzle(k: BodyKit) {
@@ -33,17 +63,7 @@ function muzzle(k: BodyKit) {
   k.both(s => {
     const p: V = [s * .312, 2.446, -2.924];
     k.rotate(p, [0, 0, s * .417], () => k.oval('#371d27', p, [.112, .053, .021], k.pick(12, 8, 5), k.pick(6, 4, 3)));
-    const x = .793 * s, y = 2.49;
-    const at = (z: number): V => [x, y, z];
-    k.tube('metal_dark', at(-2.436), at(-2.603), .239, .214, n);
-    k.tube(brass, at(-2.585), at(-2.657), .222, .209, n);
-    k.tube(dark, at(-2.654), at(-2.68), .184, .186, n);
-    k.tube('lamp_head', at(-2.671), at(-2.696), .162, .134, n);
-    const edge: Pair[] = Array.from({ length: 10 }, (_, j) => {
-      const a = Math.PI * j / 9 + s * .248;
-      return [x + .238 * Math.cos(a), y + .014 + .193 * Math.sin(a)];
-    });
-    k.panel(ink, 'z', -2.666, .136, edge);
+    lamp(k, s);
     horn(k, s);
   });
   k.spring('ring', [0, 2.338, -2.932], {
@@ -61,36 +81,29 @@ function muzzle(k: BodyKit) {
 }
 
 function patch(p: Sign, x: number, y: number, w: number, h: number, phase = 0) {
-  p.fill(ink, ...Array.from({ length: 48 }, (_, i): Pair => {
-    const a = tau * i / 48;
+  p.fill(ink, ...Array.from({ length: 96 }, (_, i): Pair => {
+    const a = tau * i / 96;
     const r = 1 + .177 * Math.sin(3 * a + phase) + .114 * Math.sin(5 * a - phase);
     return [x + w * r * Math.cos(a), y + h * r * Math.sin(a)];
   }));
 }
 
 // Pull the pied coat round the crown of each wing.
-function wing(k: BodyKit, s: number, rear: boolean) {
+function wing(k: BodyKit, s: number) {
   // z, centre, half width, lower edge, crown
-  const stations = rear ? [
-    [.446, .851, .096, 2.035, 2.603], [.703, .916, .179, 2.014, 2.668],
-    [1.034, .995, .278, 2.012, 2.762], [1.426, 1.044, .346, 2.073, 2.864],
-    [1.815, 1.059, .38, 2.146, 2.902], [2.138, 1.05, .365, 2.128, 2.859],
-    [2.439, 1.015, .328, 2.058, 2.745], [2.634, .99, .258, 2.061, 2.599],
-    [2.715, .969, .134, 2.159, 2.476],
-  ] : [
+  const stations = [
     [-2.604, .791, .212, 2.254, 2.627], [-2.45, .826, .372, 2.186, 2.716],
     [-2.158, .882, .485, 2.213, 2.778], [-1.803, .916, .493, 2.329, 2.782],
     [-1.439, .925, .426, 2.282, 2.683], [-1.085, .92, .311, 2.062, 2.537],
     [-.831, .902, .201, 1.974, 2.33], [-.674, .894, .134, 1.974, 2.11],
   ];
   if (k.lod === 2) {
-    for (const i of rear ? [7, 5, 3, 1] : [6, 4, 1]) stations.splice(i, 1);
+    for (const i of [6, 4, 1]) stations.splice(i, 1);
   }
   const n = k.pick(20, 12, 6);
   const p = ([z, c, w, lo, hi]: number[], j: number, d = 0): V => {
     const a = tau * j / n;
-    const arc = (v: number) => rear ? Math.sign(v) * Math.abs(v) ** .76 : v;
-    return [s * (c + (w + d) * arc(Math.cos(a))), (lo + hi) * .5 + ((hi - lo) * .5 + d) * arc(Math.sin(a)), z];
+    return [s * (c + (w + d) * Math.cos(a)), (lo + hi) * .5 + ((hi - lo) * .5 + d) * Math.sin(a), z];
   };
   k.skin(milk, stations.map(q => Array.from({ length: n }, (_, j) => p(q, s * j))));
   const span = Math.round(3 * n / 4);
@@ -98,27 +111,52 @@ function wing(k: BodyKit, s: number, rear: boolean) {
     const row = stations.map(q => p(q, n / 2 - j, .005));
     return s > 0 ? row.reverse() : row;
   });
-  k.drape(rows, [.563, .392], milk, pen => {
-    if (!rear) {
-      if (s > 0) patch(pen, 72, 39, 32, 49, 1.22);
-      else patch(pen, 28, 63, 31, 42, -.54);
-      return;
-    }
-    patch(pen, s > 0 ? 47 : 53, s > 0 ? 46 : 51, 24, 37, 1.27 * s);
-    // Exhaust washes the inside lip and leaves fingers of soot round the tail.
+  k.drape(rows, [.798, .56], milk, pen => {
+    if (s > 0) patch(pen, 72, 39, 32, 49, 1.22);
+    else patch(pen, 28, 63, 31, 42, -.54);
+  });
+}
+
+// Use a constant pitch along Z for the letters. Each end of the print wraps over
+// the same .49 m of the haunch as the middle, even where the shoulder is deeper.
+function haunch(k: BodyKit, s: number) {
+  const cuts = k.pick(12, 8, 4), half = k.pick(10, 6, 3), band = k.pick(2, 1, 1);
+  const tail = k.lod === 2 ? 1 : 2;
+  const point = (i: number, j: number, d = 0): V => {
+    const t = Math.min(i / cuts, 1), roll = 4 * t * (1 - t), end = Math.max(0, (i - cuts) / tail);
+    const x = .989 + .258 * t + .33 * roll, inner = .797 - .091 * t;
+    const c = (inner + x) / 2, w = (x - inner) / 2 * (1 - .59 * end ** 2);
+    const y = 2.35 + .102 * roll, h = .285 + .131 * roll, r = h - .141 * end ** 2;
+    const q = Math.abs(j), lip = Math.asin((.245 / h) ** (1 / .76));
+    const a = q <= band ? Math.asin((.245 * q / (h * band)) ** (1 / .76))
+      : lip + (Math.PI - lip) * (q - band) / (half - band);
+    return [s * (c + (w + d) * Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** .76),
+      y + Math.sign(j) * (r + d) * Math.abs(Math.sin(a)) ** .76, .33 + 2.32 * t + .098 * end];
+  };
+  k.skin(milk, Array.from({ length: cuts + tail + 1 }, (_, i) =>
+    Array.from({ length: 2 * half }, (_, j) => point(i, (j - half) * s))));
+  const rows = (top: number, bottom: number, first: number, last: number) =>
+    Array.from({ length: top - bottom + 1 }, (_, j) => Array.from({ length: last - first + 1 },
+      (_, i) => point(s > 0 ? last - i : first + i, top - j, .005)));
+  k.drape(rows(band, -band, 0, cuts), [2.32, .49], milk, p => p.name('matador', 0, 0, 100, 100));
+  k.drape(rows(half, band, 0, cuts + tail), [.423, .375], milk, p => {
+    patch(p, s > 0 ? 36 : 64, 59, 33, 36, s * .64);
+  });
+  // The inner edge is charred where the exhaust washes the end of the bed.
+  k.drape(rows(band, -Math.round(half * .52), cuts, cuts + tail), [.168, .257], milk, pen => {
     const u = (x: number) => s > 0 ? x : 100 - x;
     for (let i = 0; i < 4; i++) {
-      const edge = Array.from({ length: 48 }, (_, j): Pair => {
-        const v = j * 2, stain = 4 + 35 * Math.exp(-v * .043) + 3 * Math.sin(.26 * v) + 2 * Math.cos(v * 2);
-        return [u((1 - .19 * i) * Math.max(0, stain)), v];
+      const edge = Array.from({ length: 52 }, (_, j): Pair => {
+        const v = j * 2, stain = 77 + 12 * Math.sin(.26 * v) + 9 * Math.cos(v * 2);
+        return [u((1 - .163 * i) * stain), v];
       });
-      pen.fill(['#8c7c6c', '#625144', '#393033', '#201d22'][i], [u(0), 0], ...edge, [u(0), 94]);
+      pen.fill(['#8c7c6c', '#625144', '#393033', '#201d22'][i], [u(0), 0], ...edge, [u(0), 100]);
     }
   });
 }
 
 function cab(k: BodyKit) {
-  k.deck(milk, 1.793, false);
+  k.deck(ink, 1.518, false);
   const hood: Section[] = [[-2.742, 2.237, 2.577, .471, .137], [-2.557, 2.187, 2.696, .664, .207],
     [-2.147, 2.178, 2.755, .723, .248], [-1.464, 2.107, 2.749, .819, .234], [-.751, 2.111, 2.646, .891, .12]];
   const cuts = k.pick(6, 3, 1);
@@ -132,11 +170,18 @@ function cab(k: BodyKit) {
       row.push([edge + (r + .005) * Math.sin(a), h - r + (r + .005) * Math.cos(a), z]);
     }
     return row;
-  }), [.437, .557], milk, p => patch(p, 67, 45, 53, 25, .91));
+  }), [.584, .609], milk, p => patch(p, 67, 45, 53, 25, .91));
   cabin(k, { half: .919, brow: .506, back: .467, roof: milk });
-  k.loft(milk, [[-.542, 3.356, 3.402, .686, .022], [-.406, 3.353, 3.494, .811, .069],
-    [-.143, 3.351, 3.595, .86, .12], [.203, 3.35, 3.622, .848, .134],
-    [.454, 3.331, 3.547, .812, .101], [.609, 3.315, 3.399, .762, .04]], k.pick(5, 3, 1));
+  // Rolled eaves carry the crown over the square opening in the cage.
+  const roof = [[-.59, .681, 3.445], [-.527, .803, 3.501], [-.396, .854, 3.582],
+    [-.195, .876, 3.638], [.083, .882, 3.657], [.352, .874, 3.631],
+    [.523, .858, 3.57], [.618, .818, 3.473], [.648, .726, 3.416]];
+  const around = k.pick(32, 18, 10);
+  k.skin(milk, roof.filter((_, i) => !k.lod || i % 2 || i === 0 || i === 8).map(([z, w, h]) =>
+    Array.from({ length: around }, (_, j): V => {
+      const a = tau * j / around, u = Math.cos(a), v = Math.sin(a);
+      return [w * Math.sign(u) * Math.abs(u) ** .81, 3.39 + (v < 0 ? .047 * v : (h - 3.39) * v ** .86), z];
+    })));
   k.both(s => {
     const x = s * .842;
     k.box(milk, [x, 2.316, -.097], [.167, .707, 1.49], .079);
@@ -151,8 +196,8 @@ function cab(k: BodyKit) {
     k.box(dark, [s * .791, 2.395, 2.683], [.341, .306, .108], .051);
     k.box('lamp_tail', [s * .791, 2.343, 2.752], [.248, .074, .058], .02);
     k.box('lamp_brake', [s * .791, 2.452, 2.752], [.248, .104, .058], .027);
-    wing(k, s, false);
-    wing(k, s, true);
+    wing(k, s);
+    haunch(k, s);
   });
 }
 
@@ -192,22 +237,48 @@ function cape(k: BodyKit) {
   });
 }
 
-// A single breath on ignition, drifting outwards so the driver can still see the road.
+// One breath at ignition. The roots stay on the nostrils while the two wakes
+// turn down past the jaw and disperse behind the face.
 function snort(k: BodyKit) {
   k.both(s => {
-    const nose: V = [.312 * s, 2.446, -2.944];
-    k.spring(s < 0 ? 'leftPuff' : 'rightPuff', nose, {
-      exhaust: m => m.burn && m.horn ? m.horn : 0, hop: [.363 * s, .118, -.156],
+    const pin: V = [.312 * s, 2.446, -2.936];
+    k.spring(s < 0 ? 'leftPuff' : 'rightPuff', pin, {
+      exhaust: m => m.burn && m.horn ? m.horn : 0, axis: [1, 0, 0],
+      move: m => .121 * Math.sin(24 * m.time + s), hz: 6, damping: .51, limit: .124,
     }, () => {
-      const n = k.pick(6, 4, 1);
+      const plume: V[] = [pin, [s * .369, 2.317, -2.962], [s * .438, 2.211, -2.952],
+        [s * .555, 2.145, -2.896], [s * .73, 2.104, -2.724]];
+      k.path('helmet', plume, .012, k.pick(7, 5, 3), .043);
+      if (k.lod === 2) return;
+      const n = k.lod ? 5 : 11;
       for (let i = 0; i < n; i++) {
-        const r = .044 + .068 * (i + 1) / n, t = (i + 1) / n;
-        k.dark(.97 - .17 * t, () => k.oval('helmet',
-          [s * (.313 + .285 * t), 2.438 + .041 * Math.sin(i * 2.6) + .048 * t, -2.946 - .222 * t],
-          [r, r * .76, r], k.pick(8, 6, 4), k.pick(4, 3, 2)));
+        const t = i / (n - 1), r = (.043 + .036 * Math.sin(3.1 * t)) * (1 + .29 * Math.sin(2.57 * i));
+        const x = .478 + .452 * t, y = 2.175 - .103 * t + .031 * Math.cos(2.48 * i);
+        k.dark(.95 - .21 * t, () => k.oval('helmet', [s * x, y, -2.922 + .36 * t ** 1.53],
+          [r, .87 * r, 1.15 * r], k.lod ? 5 : 7, 3));
       }
     });
   });
+}
+
+// The gull braces against the rush with both feet round a loop of the cape's cord.
+function hitch(k: BodyKit) {
+  const foot: V = [-1.019, 2.822, -2.39];
+  k.spring('grip', foot, {
+    axis: [1, 0, 0], move: m => m.burn * 1.02, low: 0, limit: 1.09, hz: 4.1, damping: .74,
+  }, () => k.path('accent', [[-1.01, 2.782, -2.39], foot, [-1.02, 2.886, -2.39]], .023, k.pick(7, 5, 3)));
+  // The usual take-off would send him through the intake. Keep the shared bird
+  // and wing beats, but lower his head and let his breast follow the loop.
+  const first = k.hinges.length;
+  k.rotate(foot, [0, -.30, 0], () => gull(k, foot, ([x, y, z]) => {
+    k.tube('accent', [x, y, z], [x + .015, y - .056, z + .026], .012, .017, 5);
+    if (k.lod !== 2) k.hoop(brass, 'z', [x + .017, y - .088, z + .024], .035, .008, k.pick(10, 6, 4));
+  }, { parent: 'grip', scale: 1.22 }));
+  const bird = k.hinges[first];
+  bird.axis = [1, 0, 0];
+  const { spec } = bird;
+  spec.hop = [0, .018, .012]; spec.horn = 0; spec.limit = 1.41;
+  spec.hz = 4.1; spec.damping = .74; spec.move = m => -1.317 * m.burn;
 }
 
 export default {
@@ -220,5 +291,6 @@ export default {
     afterburner(k);
     cape(k);
     snort(k);
+    hitch(k);
   },
 } satisfies Body;
