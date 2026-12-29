@@ -302,7 +302,7 @@ export class CameraRig {
     const grains = car.wheels[0].contact || car.wheels[1].contact ? 0.006 + Math.min(0.026, Math.abs(car.wheels[0].travel - car.wheels[1].travel) * 0.5) : 0.002;
     const { brawn = 0 } = this.car, rush = brawn && saturate((this.speed - 12) / 64), shove = brawn * car.throttle * car.boost * (car.airTime > 0 ? 0.3 : 1);
     // The first kick opens the view. What lasts while the jet burns is a much smaller tremor.
-    const jet = this.car === CAR_SPEC.stilts ? car.shed?.[2] ?? 0 : 0;
+    const jet = this.car === CAR_SPEC.stilts || this.car === CAR_SPEC.moonster ? car.shed?.[2] ?? 0 : 0;
     const kick = jet ? saturate(1 - car.shed![1] * 3) : 0;
     const jitter = shake * (speedMix * grains + this.hit * 0.12 + .04 * kick + .004 * jet + shove * 0.004 + brawn * rush * 0.004), roar = shake * (shove + brawn * rush) * 0.012;
     const bodyHeight = this.car.size[1], bodyLength = this.car.size[2], eye = this.car.eye, lid = this.car.lid, rope = this.car.hook ? 3.6 : 0 /* something bounces along behind it */, { behind } = this.car, long = Math.max(0, bodyLength - 5);

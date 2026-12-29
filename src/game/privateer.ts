@@ -148,7 +148,7 @@ export class Privateer {
   begun = false;
   /** what did it, on the last road. Not kept: a page that is opened again has forgotten the rock */ blame: Partial<Record<FaultId, Blame>> | null = null;
 
-  constructor(private readonly storage: () => Pick<Storage, 'getItem' | 'setItem'> = () => localStorage, private readonly chance: () => number = Math.random, private readonly tracks: readonly StageSpec[] = TRACKS) {
+  constructor(private readonly storage: () => Pick<Storage, 'getItem' | 'setItem'> = () => localStorage, private readonly chance: () => number = Math.random, private readonly tracks: readonly StageSpec[] = TRACKS, private readonly hasMatador = () => false) {
     this.look();
   }
   /** what lay in the store when we last wrote or read it */ private known: string | null = null;
@@ -196,6 +196,8 @@ export class Privateer {
   private reach = START;
   private print(reach: number): void {
     this.sold.clear(); this.reach = reach; this.ads = printPaper(this.seed, this.week, reach); this.shelf = printShelf(this.seed, this.week);
+    // It can only turn up in the extra column. Keep the draw intact, including every other car and its price.
+    if (!this.offered(this.ads.at(-1)!.motor.id)) this.ads = printPaper(this.seed, this.week, reach, 'current', 'cabbage');
   }
   private readPaper(k: Record<string, unknown>): void {
     const columns = list(k.ads).slice(0, 6).map(obj), last = columns.at(-1)?.id;
@@ -453,6 +455,8 @@ export class Privateer {
 
   // ---------------------------------------------------------------------------------------------- the dealers
 
+  /** What may come to market this week. A car or a paper already in the book stays there. */
+  offered(id: PrivateCar): boolean { return id !== 'moonster' || this.hasMatador(); }
   /** Sold tickets stay in the window until Saturday, even if the car has been sold on. */
   private sold = new Set<PrivateCar>();
   gone(o: Offer): boolean { return o.week !== this.week || o.seed !== this.seed || o.used && this.sold.has(o.motor.id); }
@@ -460,7 +464,7 @@ export class Privateer {
   private ticket(o: Offer): Offer | null {
     if (this.event || this.gone(o)) return null;
     const { id, paint } = o.motor;
-    const fresh = known(id) && quote(id, o.used, this.seed, this.week, paint.primary);
+    const fresh = known(id) && this.offered(id) && quote(id, o.used, this.seed, this.week, paint.primary);
     return fresh && fresh.price === o.price ? fresh : null;
   }
   /** A loan lasts until we leave the road. It is never in the garage or in the save. */

@@ -9,7 +9,7 @@ import { assemble } from '../src/gfx/monsters/coach.ts';
 import { add, cross, sub } from '../src/gfx/monsters/kit.ts';
 import { axleZ } from '../src/gfx/monsters/rig.ts';
 import type { Node } from '../src/gfx/glb.ts';
-import { bodyKey, monster, MONSTER_SPEC, TRAVEL } from '../src/shared/monsters.ts';
+import { bodyKey, prizeScale, prizeTravel, MATADOR, monster, MONSTER_SPEC, onPrize, TRAVEL } from '../src/shared/monsters.ts';
 
 export const home = 'src/gfx/monsters/bodies/';
 const pathOf = (file: string) => resolve(file.includes('/') ? file : home + file.replace(/\.ts$/, '') + '.ts');
@@ -53,8 +53,9 @@ function inside(points: V[], lo: V, hi: V) {
   for (let j = 0; j < 3 && points.length; j++) points = cut(cut(points, j, lo[j], 1), j, hi[j], -1);
   return points.length > 0;
 }
-function wheels(id: Monster) {
-  const { radius: r, track, tyre } = MONSTER_SPEC[id], { beam, bump, droop, lock, rear } = TRAVEL[id], all = [];
+function wheels(id: Monster | 'moonster') {
+  const { radius: r, track, tyre } = id === 'moonster' ? MATADOR : MONSTER_SPEC[id];
+  const { beam, bump, droop, lock, rear } = id === 'moonster' ? prizeTravel : TRAVEL[id], all = [];
   for (let i = 0; i < (beam ? 3 : 2); i++) for (const s of [-1, 1]) {
     const limit = i === 0 ? lock : rear, n = Math.ceil(limit / .015);
     // Inflate by the full arc between a checked angle and its halfway point. The cylinder encloses both shoulder and lugs.
@@ -64,7 +65,7 @@ function wheels(id: Monster) {
     const angles = Array.from({ length: n + 1 }, (_, j) => {
       const a = limit * (2 * j / n - 1); return { a, c: Math.cos(a), s: Math.sin(a) };
     });
-    all.push({ hub: i === 0 ? s : 0, x: track / 2 * s, z: axleZ(id, i), w, lo, hi, radius, angles });
+    all.push({ hub: i === 0 ? s : 0, x: track / 2 * s, z: id === 'moonster' ? MATADOR.wheelbase * (i ? .5 : -.5) : axleZ(id, i), w, lo, hi, radius, angles });
   }
   return all;
 }
@@ -105,17 +106,20 @@ function turn(t: Tri, { spec, axis, pin }: Hinge, f: number) {
     return add(add(add(pin, r, c), cross(axis, r), s), axis, dot(axis, r) * (1 - c));
   }) as Tri;
 }
-export function checkShell(id: Monster, lod: number, body: Body, sheet?: Signs) {
+export function checkShell(id: Monster | 'moonster', lod: number, body: Body, sheet?: Signs) {
   const start = performance.now(), built = assemble(id, lod, body, sheet), ms = performance.now() - start;
-  const { nodes, panels, hinges, table, signs } = built, k = new BodyKit(id, lod);
-  const pins = k.pins, tyres = wheels(id), eye = k.spec.eye;
-  const away: V = [-.224, k.floor + .239, eye[2] - .477], near: V = [.224, eye[1] + .181, eye[2] + .186];
+  const { nodes, panels, hinges, table, signs } = built;
+  const prize = id === 'moonster', k = new BodyKit(prize ? 'stilts' : id, lod), scale = prize ? prizeScale : 1;
+  const pins = prize ? k.pins.map(onPrize) : k.pins, tyres = wheels(id), spec = prize ? MATADOR : k.spec, eye = spec.eye;
+  const travel = prize ? prizeTravel : TRAVEL[id];
+  const away: V = [eye[0] - .224 * scale, (k.floor + .239) * scale, eye[2] - .477 * scale];
+  const near: V = [eye[0] + .224 * scale, eye[1] + .181 * scale, eye[2] + .186 * scale];
   const rays: V[] = [];
   for (const x of [-.165, 0, .165]) for (const y of [-.093, 0, .065]) rays.push([x, y, -1]);
   const names = new Set<string>(), lamps = new Set<string>(), marks = new Set<number>();
   let triangles = 0, corners = 0;
   const fail = (why: string): never => { throw Error(body.id + '/' + id + ' LOD ' + lod + ' — ' + why); };
-  if (body.jet && id !== 'stilts') fail('The jet needs Stilts.');
+  if (body.jet && !prize && id !== 'stilts') fail('The jet needs Stilts.');
   if (nodes.length > 128) fail(nodes.length + ' parts. Limit is 128 including the frame.');
   if (Object.keys(table).length > 40) fail('Use fewer than 41 finishes across the whole truck.');
   for (const node of nodes) {
@@ -145,9 +149,9 @@ export function checkShell(id: Monster, lod: number, body: Body, sheet?: Signs) 
     const at = () => name + '/' + material + ' near ' + a.map(x => x.toFixed(3)).join(', ');
     if (home) {
       if (Math.hypot(...cross(sub(b, a), sub(c, a))) < 1e-10) fail('Collapsed triangle in ' + at());
-      if (Math.max(...t.map(p => Math.abs(p[0]))) > k.spec.size[0] / 2 + .001 || Math.max(a[1], b[1], c[1]) > k.spec.top! + .001
-        || minZ < k.front - .75 || maxZ > k.tail + .75 + (flame ? 4.5 : 0)) fail('Outside the body limits in ' + at());
-      if (name === 'shell' && minY < k.floor + .035) for (let i = 0; i < pins.length; i++) {
+      if (Math.max(...t.map(p => Math.abs(p[0]))) > spec.size[0] / 2 + .001 || Math.max(a[1], b[1], c[1]) > spec.top! + .001
+        || minZ < (k.front - .75) * scale || maxZ > (k.tail + .75) * scale + (flame ? 4.5 : 0)) fail('Outside the body limits in ' + at());
+      if (name === 'shell' && minY < k.floor * scale + .035) for (let i = 0; i < pins.length; i++) {
         const d = pierce(t, add(pins[i], [0, -.035, 0]), [0, 1, 0]);
         if (Math.abs(d - .035) < .012) marks.add(i);
       }
@@ -155,12 +159,14 @@ export function checkShell(id: Monster, lod: number, body: Body, sheet?: Signs) 
     }
     if (hub && t.some(p => hub * p[0] < .45)) fail('Keep the part riding on the hub clear of the seat. ' + at());
     if (minZ < near[2] && maxZ > away[2] && minY < near[1] && inside(t, away, near)) fail('In the driving seat. ' + at());
+    if (prize && minZ < near[2] && maxZ > away[2] && minY < near[1]
+      && inside(t, [-near[0], away[1], away[2]], [-away[0], near[1], near[2]])) fail('In the second seat. ' + at());
     if (minZ < eye[2] && material !== 'glass' && minY < eye[1] + .34 && Math.max(a[1], b[1], c[1]) > eye[1] - .4) {
       for (const ray of rays) if (pierce(t, eye, ray) < Infinity) fail('Blocks the road on sight line ' + ray + '. ' + at());
     }
     for (const w of tyres) {
       // A brush on a hub sees the same tyre at every height. The other tyres can move independently.
-      const hi = w.hi + (hub && hub !== w.hub ? TRAVEL[id].bump + TRAVEL[id].droop : 0);
+      const hi = w.hi + (hub && hub !== w.hub ? travel.bump + travel.droop : 0);
       if (minY > hi + w.radius || minZ > w.z + 1.1 || maxZ < w.z - 1.1) continue;
       if (t.every(p => Math.abs(p[0] - w.x) > 1.05) && (a[0] - w.x) * (b[0] - w.x) >= 0 && (a[0] - w.x) * (c[0] - w.x) >= 0) continue;
       for (const { a: yaw, c: co, s } of w.angles) {
@@ -182,18 +188,35 @@ export function checkShell(id: Monster, lod: number, body: Body, sheet?: Signs) 
       if (!N || !p.index.length || p.index.length % 3 || p.index.some(i => i >= N) || !p.position.every(Number.isFinite)
         || !p.normal.every(Number.isFinite) || !p.uv?.every(Number.isFinite)) fail('Bad buffers in ' + node.name + ' ' + p.material);
       corners += N; triangles += p.index.length / 3;
-      const v: V[] = [], keys: string[] = [], edges = new Map<string, number>();
+      const v: V[] = [], keys: string[] = [], edges = new Map<string, { first: number; count: number }>();
+      // A closed solid can still face inwards. Keep the signed volume of each connected piece,
+      // so a big bonnet can't hide a little inside-out badge in the same colour.
+      const parent: number[] = [], volume: number[] = [];
+      const root = (i: number): number => {
+        while (parent[i] !== i) i = parent[i] = parent[parent[i]];
+        return i;
+      };
       for (let i = 0; i < p.position.length; i += 3) {
         if (Math.abs(1 - Math.hypot(p.normal[i], p.normal[i + 1], p.normal[i + 2])) > .005) fail('Bad normal on ' + p.material);
         const a: V = [p.position[i], p.position[i + 1], p.position[i + 2]];
         v.push(add(a, node.translation)); keys.push(a.map(x => Math.round(x * 1e6)).join(','));
       }
       for (let i = 0; i < p.index.length; i += 3) {
+        let piece = i / 3;
+        parent.push(piece); volume.push(0);
         for (let j = 0; j < 3; j++) {
           const a = keys[p.index[i + j]], b = keys[p.index[i + (j + 1) % 3]], key = a < b ? a + '/' + b : b + '/' + a;
-          edges.set(key, (edges.get(key) ?? 0) + (a < b ? 1 : -1));
+          const edge = edges.get(key), order = a < b ? 1 : -1;
+          if (!edge) { edges.set(key, { first: piece, count: order }); continue; }
+          edge.count += order;
+          const other = root(edge.first);
+          if (piece !== other) {
+            const older = Math.min(piece, other), newer = Math.max(piece, other);
+            parent[newer] = older; volume[older] += volume[newer]; piece = older;
+          }
         }
         const t: Tri = [v[p.index[i]], v[p.index[i + 1]], v[p.index[i + 2]]];
+        volume[piece] += dot(t[0], cross(t[1], t[2]));
         verify(t, p.material, node.name, true, hub, !!chain[0]?.spec.exhaust);
         const sweep = (points: Tri, depth: number) => {
           if (depth === chain.length) { if (depth) verify(points, p.material, node.name, false, hub); return; }
@@ -208,7 +231,10 @@ export function checkShell(id: Monster, lod: number, body: Body, sheet?: Signs) 
         };
         if (chain.length) sweep(t, 0);
       }
-      for (const [edge, count] of edges) if (count) fail('Open edge or reversed face in ' + node.name + '/' + p.material + ' at ' + edge);
+      for (const [edge, { count }] of edges) if (count) fail('Open edge or reversed face in ' + node.name + '/' + p.material + ' at ' + edge);
+      for (let i = 0; i < volume.length; i++) if (parent[i] === i && volume[i] < 0) {
+        fail('Inside out in ' + node.name + '/' + p.material + ' at ' + keys[p.index[i * 3]] + '. Reverse the points in every ring.');
+      }
     }
   }
   for (let i = 0; i < pins.length; i++) if (!marks.has(i)) fail('Missed pin at ' + pins[i].join(', ') + '. Try k.deck().');
@@ -237,6 +263,11 @@ export function checkBody(body: Body, bytes: number) {
 }
 if (import.meta.main) for (const arg of Bun.argv.slice(2)) {
   const body = await readBody(arg), bytes = packed(arg), rows = checkBody(body, bytes);
+  if (body.id === 'matador') {
+    const sheet = new Signs();
+    for (const lod of [1, 2, 0]) rows.push(checkShell('moonster', lod, body, sheet));
+    sheet.print();
+  }
   console.log(body.name, bytes, 'bytes packed');
   for (const r of rows) console.log(r.id, 'LOD', r.lod, r.corners, 'corners,', r.triangles, 'triangles in the body,', r.whole, 'in all,', r.ms.toFixed(1), 'ms');
 }

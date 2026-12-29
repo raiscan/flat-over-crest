@@ -15,7 +15,8 @@ import { QUALIFYING, placeWord, stageTime, whereabouts } from './format.ts';
 import type { HudFrame, NavInput, ResultsData, UIHost } from './types.ts';
 
 const jet = { word: 'Hold for jet', event: 'jack', one: 'Blast', plural: 'Blasts' };
-export function trickWord(ctx: Ctx, car: ShedCar) {
+export function trickWord(ctx: Ctx, car: ShedCar | 'moonster') {
+  if (car === 'moonster') return 'Jet';
   return bodyFor(car, ctx.settings().cars[car].body)?.jet ? jet.word : TRICK[car].word;
 }
 
@@ -271,11 +272,11 @@ export class TrickSign {
   private ready = -1;
   private pressed = 0;
   private reader?: Settings['coDriver'];
-  constructor(private ctx: Ctx, id: ShedCar, private seat: HTMLElement, private horn: HTMLElement) {
+  constructor(private ctx: Ctx, id: ShedCar | 'moonster', private seat: HTMLElement, private horn: HTMLElement) {
     if (id === 'piggyback') { this.reader = mateOf(ctx.settings().coDriver); this.el.classList.add('reader'); }
-    const sign = bodyFor(id, ctx.settings().cars[id].body)?.jet ? 'jet' : id;
+    const sign = id === 'moonster' || bodyFor(id, ctx.settings().cars[id].body)?.jet ? 'jet' : id;
     this.face.appendChild(trickPic(sign, this.reader));
-    if (!ctx.host.shed?.tried(id)) this.word.textContent = trickWord(ctx, id);
+    if (id === 'moonster' || !ctx.host.shed?.tried(id)) this.word.textContent = trickWord(ctx, id);
     this.device();
   }
   device(): void {

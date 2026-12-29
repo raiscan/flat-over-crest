@@ -9,6 +9,7 @@ import { Contacts, type Moving } from './collisions';
 import { createBot, steerLock } from './driver';
 import { Motors } from './motors';
 import { Powertrain } from './powertrain';
+import { matador } from './shed/monsters';
 import { MACHINES, type Body } from './shed';
 import { LATE } from './shed/lean';
 import { bodyOf, eases, feelOf, tuningFor, tuningOf, type Tuning } from './tuning';
@@ -38,7 +39,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   };
   if (tuning.electric) car.power = 0;
   const {pos, vel, angVel, wheels, quat} = car;
-  /** what it does that no car does; a car: null, and nothing below is any different */ const antics = (CAR_SPEC[id].shed || CAR_SPEC[id].bike) && MACHINES[id as ShedCar].antics?.(tuning,stage,jet) || null;
+  /** what it does that no car does; a car: null, and nothing below is any different */ const antics = id === 'moonster' ? matador() : (CAR_SPEC[id].shed || CAR_SPEC[id].bike) && MACHINES[id as ShedCar].antics?.(tuning,stage,jet) || null;
   const lean = MACHINES[id as ShedCar]?.lean?.(tuning);
   const contacts = new Contacts(stage.colliders,tuning,factsOf(stage.spec.place)?.lap?.scrape);
   const motors = tuning.electric ? new Motors(tuning,tuning.electric) : null, engine = motors ?? new Powertrain(tuning);

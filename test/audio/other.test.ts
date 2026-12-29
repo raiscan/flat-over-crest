@@ -306,3 +306,19 @@ test('a chorus stays as loud as one trumpet, without turning up the quiet parts'
   expect(hornGain(call)).toBeCloseTo(.14 / .64, 5);
   expect(hornGain(new Float32Array(2200).fill(.5))).toBeCloseTo(.28, 5);
 });
+
+test('the prize truck and the Stilts body share an ignition sound in the garage and at the other seat', async () => {
+  const { ctx, nodes, library, frame, other, rival, events } = await scene();
+  let time = 1;
+  const mixer = new RallyAudio(ctx, library, () => time);
+  const ignition = bodyNoise(ctx, bodyFor('stilts', 'matador')!.horn!), starts = () => nodes.BufferSource.filter(p => p.buffer === ignition).length;
+  const fire = { type: 'trick', what: 'jack', size: 1, pos: [0, 0, 0] } as SimEvent;
+  mixer.setCar('moonster'); mixer.honk('own'); expect(starts()).toBe(1);
+  time = 3; mixer.setCar('stilts', false, null, 'matador'); mixer.honk('own'); expect(starts()).toBe(2);
+  rival.id = 'moonster'; rival.car.shed = [.125, .25, 1, .875]; rival.horn = true;
+  events.push(fire); other.update(rival, frame, 4); events.length = 0;
+  expect(starts()).toBe(3);
+  other.update(rival, frame, 6); expect(starts()).toBe(3);
+  rival.id = 'stilts'; rival.livery.body = 'pickup'; events.push(fire);
+  other.update(rival, frame, 7); expect(starts()).toBe(3);
+});

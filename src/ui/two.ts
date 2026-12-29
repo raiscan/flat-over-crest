@@ -74,7 +74,7 @@ class SeatCard {
   show(s: TwoSide | null, time: number | null, score: boolean): void {
     toggle(this.el, 'empty', !s); toggle(this.el, 'is-ready', !!s?.ready);
     setText(this.car, !s ? this.who === 'You' ? '' : 'Nobody yet' : s.here ? CAR_SPEC[s.car].name : 'Line broken');
-    const body = s?.here ? bodyFor(s.car, s.body) : undefined;
+    const body = s?.here && s.car !== 'moonster' ? bodyFor(s.car, s.body) : undefined;
     toggle(this.el, 'truck', !!body); setText(this.shell, body?.name ?? '');
     toggle(this.car, 'gold', !!s && s.here && CAR_SPEC[s.car].paint !== 'colours');
     setText(this.time, s && !s.ready && time !== null ? stageTime(time) : ''); setText(this.wins, s && score ? String(s.wins) : '');

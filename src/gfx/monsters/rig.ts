@@ -1,10 +1,12 @@
 import type { CarId } from '../../contracts.ts';
-import { MONSTER_SPEC, monster, TRAVEL, type Monster } from '../../shared/monsters.ts';
+import { MATADOR, MONSTER_SPEC, prizeScale, onPrize, monster, TRAVEL, type Monster } from '../../shared/monsters.ts';
 import type { Act, Place } from '../shed/index.ts';
 import type { Hinge } from './body.ts';
 import type { V } from './kit.ts';
 import { springs } from './springs.ts';
 
+// Express the prize car's wheels in the same units as the original drawing until assembly.
+export const prizeDrawing = { ...MONSTER_SPEC.stilts, track: MATADOR.track / prizeScale, radius: MATADOR.radius / prizeScale, tyre: MATADOR.tyre / prizeScale };
 export const corners = ['FL', 'FR', 'RL', 'RR', 'ML', 'MR'];
 export function axleZ(id: Monster, index: number) {
   const half = MONSTER_SPEC[id].wheelbase * .5;
@@ -17,8 +19,8 @@ type Link = { kind: 'shock' | 'bar' | 'shaft' | 'leaf' | 'beam' | 'ram'; axle: n
 
 /** The same pins that locate the brackets in the drawing drive the rig. A pin is fixed to the frame, or to another axle
  * (a walking beam, a steering ram or the shaft between axles). The foot always rides with the wheels. */
-export function joints(id: Monster) {
-  const { radius: y, eye, track } = MONSTER_SPEC[id], { beam } = TRAVEL[id], links: Link[] = [];
+export function joints(id: Monster, drawing = MONSTER_SPEC[id]) {
+  const { radius: y, eye, track } = drawing, { beam } = TRAVEL[id], links: Link[] = [];
   const old = id === 'stilts';
   for (let i = 0; i < (beam ? 3 : 2); i++) {
     const z = axleZ(id, i), f = Math.sign(z), a = f * (beam ? .29 : .42);
@@ -29,7 +31,7 @@ export function joints(id: Monster) {
     tie('shaft', tandem ? [0, y, z - 2 * beam + .14] : [0, 1.123, a], [0, y, z - f * .145], tandem ? 2 : -1);
     for (const s of [-1, 1]) {
       tie('shock', [s * .431, eye[1] - .927, z - f * .241], [s * .516, y + .067, z]);
-      tie('ram', [0, y + .03, z + f * .166], [s * (track * .5 - .485), y + .03, z + f * .166], i);
+      tie('ram', [0, y + .03, z + f * .166], [s * (track * .5 - (drawing === prizeDrawing ? .31 : .485)), y + .03, z + f * .166], i);
       if (old) {
         for (const end of [-1, 1]) tie('leaf', [s * .371, 1.45, z + end * .664], [s * .371, y + .146, z]);
         tie('bar', [s * .394, 1.03, a], [s * .369, y - .118, z]);
@@ -59,9 +61,14 @@ function between(p: Place, end: V, rest: number, spin: number) {
   const sn = Math.sin(.5 * spin), cs = Math.cos(.5 * spin);
   p.q[0] = a * cs - b * sn; p.q[1] = w * sn; p.q[2] = b * cs + a * sn; p.q[3] = w * cs;
 }
-export function act(id: CarId, hinges?: Hinge[]): Act | null {
+export function act(frame: CarId, hinges?: Hinge[]): Act | null {
+  const prize = frame === 'moonster', id = prize ? 'stilts' : frame;
   if (!monster(id)) return null;
-  const { track, radius, limit } = MONSTER_SPEC[id], links = joints(id), beam = TRAVEL[id].beam, axles = beam ? 3 : 2;
+  const scale = prize ? prizeScale : 1, spec = prize ? MATADOR : MONSTER_SPEC[id];
+  const { track, radius, limit } = spec, links = joints(id, prize ? prizeDrawing : undefined), beam = TRAVEL[id].beam, axles = beam ? 3 : 2;
+  if (prize) for (const link of links) {
+    link.pin = onPrize(link.pin); link.foot = onPrize(link.foot); link.length *= scale;
+  }
   const poses = new Map<string, Place>();
   const move = (name: string) => { const p = place(); poses.set(name, p); return p; };
   const wheels = corners.slice(0, 2 * axles).map(c => move('wheel_' + c));
@@ -73,12 +80,12 @@ export function act(id: CarId, hinges?: Hinge[]): Act | null {
   const axle = Array.from({ length: axles }, (_, i) => move('axle_' + corners[i * 2][0]));
   const lift = new Float32Array(6), sine = new Float64Array(3), cosine = new Float64Array(3), end: V = [0, 0, 0];
   const crew = place(), head = place(), loose = hinges?.length ? springs(hinges, id) : null;
-  const arms = [place(), place()], [, eye, cab] = MONSTER_SPEC[id].eye;
+  const arms = [place(), place()], [driver, , cab] = spec.eye, eye = MONSTER_SPEC[id].eye[1] * scale;
   const flower = place();
   let seen = false, caught = false, turnAtCatch = 0;
   const wheel = place(), motor = place(), flap = place(), pulley = place(), rpm = place(), speed = place();
-  const centre = crank(id), fence: V = [0, centre[1] + .457, centre[2] - .223];
-  const pulleyAt: V = [0, centre[1] + .252, centre[2] - .334];
+  const centre = prize ? onPrize(crank(id)) : crank(id), fence: V = [0, centre[1] + .457 * scale, centre[2] - .223 * scale];
+  const pulleyAt: V = [0, centre[1] + .252 * scale, centre[2] - .334 * scale];
   let parked = false, seat = false, phase = 0, rock = 0;
   const point = (out: V, [x, y, z]: V, i: number) => {
     if (i < 0) { out[0] = x; out[1] = y; }
@@ -97,7 +104,7 @@ export function act(id: CarId, hinges?: Hinge[]): Act | null {
       parked = m.parked; seat = m.inside;
       const { car } = m;
       for (let i = 0; i < axles; i++) {
-        const z = axleZ(id, i), p = axle[i];
+        const z = axleZ(id, i) * scale, p = axle[i];
         for (let j = 0; j < 2; j++) {
           const k = 2 * i + j, w = car.wheels[Math.min(i, 1) * 2 + j], { at, q } = wheels[k];
           steerAndSpin(q, w.steer * (i === 2 ? .22 : .5), -.5 * w.spin);
@@ -133,9 +140,9 @@ export function act(id: CarId, hinges?: Hinge[]): Act | null {
         const w = car.wheels[i ? 2 : 0];
         if (kind === 'ram') {
           const s = Math.sign(foot[0]), a = w.steer * (i === 2 ? .44 : 1), y = Math.sin(a), c = Math.cos(a);
-          const z = Math.sign(foot[2]) * .166;
-          end[0] = s * (track * .5 - .485 * c) + z * y; end[1] = wheels[2 * i + (s > 0 ? 1 : 0)].at[1] + .03;
-          end[2] += s * .485 * y + z * (c - 1);
+          const z = Math.sign(foot[2]) * .166 * scale, arm = track * .5 - Math.abs(foot[0]);
+          end[0] = s * (track * .5 - arm * c) + z * y; end[1] = wheels[2 * i + (s > 0 ? 1 : 0)].at[1] + .03 * scale;
+          end[2] += s * arm * y + z * (c - 1);
         }
         between(p, end, length, kind === 'shaft' ? w.spin * 4.36 : 0);
       }
@@ -151,9 +158,9 @@ export function act(id: CarId, hinges?: Hinge[]): Act | null {
       const hand = .91 * Math.tanh(steer);
       for (let i = 0; i < 2; i++) {
         const s = i ? 1 : -1, p = arms[i];
-        p.at[0] = s * .238; p.at[1] = eye - .442; p.at[2] = cab - .109;
-        end[0] = s * .166 * Math.cos(hand); end[1] = eye - .365 + s * .166 * Math.sin(hand); end[2] = cab - .387;
-        between(p, end, .295, 0);
+        p.at[0] = driver + s * .238 * scale; p.at[1] = eye - .442 * scale; p.at[2] = cab - .109 * scale;
+        end[0] = driver + s * .166 * Math.cos(hand) * scale; end[1] = eye + (s * .166 * Math.sin(hand) - .365) * scale; end[2] = cab - .387 * scale;
+        between(p, end, .295 * scale, 0);
       }
       turn(rpm, 2.35 - 4.7 * car.rpm / limit); turn(speed, 2.35 - 4.7 * Math.min(1, car.speed / 46));
       turn(head, Math.max(-.17, Math.min(.17, m.push[0] * .006)));
@@ -171,9 +178,10 @@ export function act(id: CarId, hinges?: Hinge[]): Act | null {
       if (name === 'needle_rpm' || name === 'needle_speed') {
         const p = name === 'needle_rpm' ? rpm : speed; p.at = at; return p;
       }
+      if (name === 'crew_codriver') return undefined;
       if (name.startsWith('crew_')) {
         if (parked) return null;
-        if (name.endsWith('_head')) { if (seat) return null; head.at = at; return head; }
+        if (name === 'crew_driver' || name.endsWith('_head')) { if (seat) return null; head.at = at; return head; }
         if (name === 'crew_one_L' || name === 'crew_one_R') return arms[name === 'crew_one_R' ? 1 : 0];
         crew.at = at; crew.q = q; return crew;
       }

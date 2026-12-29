@@ -438,6 +438,42 @@ test('the four letters do nothing before the first flower and never change the c
   expect(game.shed.pending).toBeFalse(); menus.nav('back');
 });
 
+test('the garage Matador keeps its records and replay with the rear axle and the jet in use', async () => {
+  (host.purse as Purse).give('moonster'); host.purse.unwrapped('moonster');
+  const road = TRACKS[1]!, down = (on: boolean) => keyboard.dispatchEvent(Object.assign(new Event(on ? 'keydown' : 'keyup', { cancelable: true }), { key: 'j', code: 'KeyJ' }));
+  game.settings({ car: 'moonster', real: false }); menus.setDevice('keyboard');
+  await game.start(road.id); game.drive(null); game.skipCountdown(); pictures(2);
+  expect(game.settings({}).car).toBe('moonster');
+  expect(root.querySelector('.foc-rear')?.classList.contains('working')).toBeFalse();
+  type('l'); down(true); type('b'); pictures(3); down(false);
+  expect(root.querySelector('.foc-rear')?.classList.contains('working')).toBeTrue();
+  expect(game.state.car!.wheels[2].steer).toBeCloseTo(11 * Math.PI / 180, 4);
+  expect(game.state.car!.shed?.[2]).toBeGreaterThan(.25);
+  pictures(16); game.finish();
+  expect(result.shed).toBeUndefined(); expect(result.record).toBeTrue(); expect(result.medal).toBe('gold');
+  game.replay(); pictures(1);
+  const reel = game.state.scene.reel!, copy = structuredClone(game.state.scene.car!);
+  expect(reel.events?.filter(e => e.event.type === 'trick')).toHaveLength(1);
+  reel.sample(.43, copy); expect(copy.shed?.[2]).toBeGreaterThan(.25); expect(copy.wheels[2].steer).toBeGreaterThan(.16);
+  menus.nav('back'); host.quit();
+});
+
+test('the garage truck can win a cheer with its jet. It already owns the prize', async () => {
+  host.resetProgress();
+  (host.purse as Purse).give('moonster'); host.purse.unwrapped('moonster');
+  game.settings({ car: 'moonster' });
+  await game.start('glen-1'); game.skipCountdown(); game.drive(gas()); pictures(3);
+  const c = game.state.car!;
+  c.vel[1] = 5; c.vel[2] = -28; pictures(2); expect(c.airTime).toBeGreaterThan(0);
+  game.drive({ ...gas(), aero: true }); pictures(1); game.drive(gas()); pictures(32);
+  expect(root.querySelector('.foc-ole')?.textContent).toBe('OLÉ!');
+  expect(game.shed.rose).toBe('cheer'); expect(game.shed.roses).toBe(0);
+  expect(game.state.scene.rose).toBeGreaterThan(1.32);
+  game.finish(); expect(result.rose).toBe('cheer'); expect(result.shed).toBeUndefined();
+  expect(game.shed.pending).toBeFalse(); host.quit();
+});
+
+// Keep this last. A trial disables saving until the whole page is loaded again.
 test('a trial truck can do its trick but cannot bring a flower home', async () => {
   host.resetProgress(); game.lend('stilts');
   await game.start('glen-1'); game.skipCountdown(); game.drive(gas()); pictures(3);

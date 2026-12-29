@@ -2,7 +2,7 @@
 
 import { CARS, CAR_SPEC, SHED, type ShedCar, DIAL, INSTRUMENTS, NAVIGATION, METAL_PAINT, RANDOM, isTruck, liveryOf, type CameraMode, type CarId, type HelpLevel, type PaceNote, type PlaceId, type Quality, type RaceKind, type Settings, type StageSpec } from '../contracts.ts';
 import { bodyFor, rack, team } from '../gfx/monsters/rack.ts';
-import { monster } from '../shared/monsters.ts';
+import { monster, monsterFrame } from '../shared/monsters.ts';
 import { pointed } from './aloud.ts';
 import type { NavInput, PadSigns, RaceInfo } from './types.ts';
 import { BigList, type BigItem, Form, Prompts, cycle, padKey, pageHead, type Ctx, type FormRow, type Screen } from './core.ts';
@@ -696,7 +696,7 @@ export class GarageScreen implements Screen {
   }
   /** the name plate beside the car: maker, name and the one line from the contract. The golden cars get gold lettering and a star; under a car still to be won stands how */
   private showCar(): void {
-    const { car: id, cars } = this.ctx.settings(), mine = this.mine(), board = mine && id === 'piggyback', body = mine && bodyFor(id, cars[id]?.body);
+    const { car: id, cars } = this.ctx.settings(), mine = this.mine(), board = mine && id === 'piggyback', body = mine && monster(id) && bodyFor(id, cars[id]?.body);
     if (this.covered) {
       this.shown = '';
       this.side.replaceChildren(h('div', 'show fun rise', h('div', 'who', h('div', 'foc-label foc-shadow maker', 'Under cover')),
@@ -764,9 +764,9 @@ export class HowToScreen implements Screen {
   private pads: HTMLElement[] = [];
   private readonly controls: typeof CONTROLS;
   constructor(private ctx: Ctx) {
-    const { car } = ctx.settings(), { pops, fan } = CAR_SPEC[car], own: (typeof CONTROLS)[number] | null = inShed(car) ? [trickWord(ctx, car), k => [padKey(k, 'horn')], monster(car) ? 'B' : 'B · L', trickWord(ctx, car)] : DIAL.includes(car) ? FAN : pops && !fan ? SPOILER : null; this.controls = own ? CONTROLS.map(row => row[0] === 'Horn' ? own : row) : CONTROLS;
-    const cols = h('div', monster(car) ? 'cols rise truck' : 'cols rise');
-    if (monster(car)) this.controls.splice(1, 0, ['Rear steering', () => ['L3, then right stick'], 'L, then J or K', 'Tap the wheels']);
+    const { car } = ctx.settings(), { pops, fan } = CAR_SPEC[car], own: (typeof CONTROLS)[number] | null = inShed(car) || car === 'moonster' ? [trickWord(ctx, car), k => [padKey(k, 'horn')], monsterFrame(car) ? 'B' : 'B · L', trickWord(ctx, car)] : DIAL.includes(car) ? FAN : pops && !fan ? SPOILER : null; this.controls = own ? CONTROLS.map(row => row[0] === 'Horn' ? own : row) : CONTROLS;
+    const cols = h('div', monsterFrame(car) ? 'cols rise truck' : 'cols rise');
+    if (monsterFrame(car)) this.controls.splice(1, 0, ['Rear steering', () => ['L3, then right stick'], 'L, then J or K', 'Tap the wheels']);
     for (const head of ['', 'Controller', 'Keyboard', 'Touch']) cols.appendChild(h('div', 'hd foc-label sig', head));
     for (const [what, , keys, touch] of this.controls) { const pad = h('div', 'pad'); this.pads.push(pad); add(cols, [h('div', 'what', what), pad, h('div', '', keys), h('div', '', touch)]); }
     const signs = h('div', 'signs');

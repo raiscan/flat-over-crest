@@ -31,7 +31,7 @@ import { ROUTE_CSS } from './route.ts';
 import { DUST_CSS, DustScreen, arrive, dustPlan } from './dust.ts';
 import { RWC_CSS, RwcScreen, rwcPlan, unveil } from './rwc.ts';
 import { SETUP_CSS, SetupScreen } from './setup.ts';
-import { monster } from '../shared/monsters.ts';
+import { monsterFrame } from '../shared/monsters.ts';
 import { RearSign, REAR_CSS } from './rear.ts';
 import { inGarage, inShed } from '../shared/shed.ts';
 import { cheatRose, ole, ROSE_CSS } from './roses.ts';
@@ -386,9 +386,9 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     waiting(label) { backdrop.wait(screen === 'garage' ? label : null); },
     stageReady(info: RaceInfo) { if (!!race?.rival !== !!info.rival || once !== host.privateer.driving) delete made.pause; once = host.privateer.driving; race = info; lastTime = 0; loading.setPreview(info.preview); hud.choose(host.getSettings()); hud.begin(info);
       trick?.remove(); rear?.remove(); const car = info.dials?.car ?? host.getSettings().car;
-      rear = monster(car) ? new RearSign(hud.trickSeat, pad, car === 'sixpence') : undefined;
+      rear = monsterFrame(car) ? new RearSign(hud.trickSeat, pad, car === 'sixpence') : undefined;
       rear?.device(ctx.device === 'touch');
-      trick = inShed(car) ? new TrickSign(ctx, car, hud.trickSeat, pad.horn) : undefined;
+      trick = inShed(car) || car === 'moonster' ? new TrickSign(ctx, car, hud.trickSeat, pad.horn) : undefined;
     },
 
     hud(frame: HudFrame) { lastTime = frame.time; if (screen === 'drive') { hud.frame(frame); trick?.frame(frame); rear?.frame(frame); } },

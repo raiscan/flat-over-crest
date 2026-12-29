@@ -431,3 +431,33 @@ test('the ninth texture fails the bench even if only used at a distance', () => 
   });
   expect(() => checkBody(tooMany, 0)).toThrow('8 textures');
 });
+
+test('one inside-out piece cannot hide in a bigger piece of the same enamel', () => {
+  const wrong = draw(k => {
+    k.box('trim', [0, 3.38, -.22], [.7, .12, .16]);
+    k.rail('trim', [.11, .26].map(z => [[-.06, 3.31, z], [-.06, 3.36, z], [.06, 3.36, z], [.06, 3.31, z]]));
+  });
+  expect(() => checkShell('pogo', 2, wrong)).toThrow('Inside out');
+});
+
+test('the garage Matador stands on the old centres, with a removable tyre on each wheel', async () => {
+  const body = await readBody('matador');
+  for (const lod of [0, 1, 2]) {
+    const fit = checkShell('moonster', lod, body), { nodes } = assemble('moonster', lod);
+    expect(fit.parts).toBeLessThanOrEqual(128);
+    for (const [index, end] of ['FL', 'FR', 'RL', 'RR'].entries()) {
+      const { translation, parts } = nodes.find(n => n.name === 'wheel_' + end)!;
+      expect(translation[0]).toBeCloseTo(index % 2 ? 1.14 : -1.14, 6);
+      expect(translation[1]).toBeCloseTo(.725, 6); expect(translation[2]).toBeCloseTo(index < 2 ? -1.5 : 1.5, 6);
+      const rubber = parts.filter(p => p.material === 'tyre');
+      expect(rubber).toHaveLength(1); expect(parts.length).toBeGreaterThan(1);
+      let radius = 0, width = 0;
+      const p = rubber[0].position;
+      for (let i = 0; i < p.length; i += 3) {
+        width = Math.max(width, Math.abs(p[i])); radius = Math.max(radius, Math.hypot(p[i + 1], p[i + 2]));
+      }
+      expect(Math.abs(radius - .725)).toBeLessThan(.03); expect(Math.abs(width - .3)).toBeLessThan(.04);
+    }
+  }
+  expect(() => assemble('moonster', 0, pickup)).toThrow('Only Matador');
+});

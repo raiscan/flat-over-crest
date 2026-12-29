@@ -646,7 +646,8 @@ function cape(k: BodyKit) {
       const u = s < 0 ? 1 - t : t, z = .416 + u * 2.973;
       const point = 1 - abs(cos(3 * pi * u)) ** .6;
       const span = .042 + (.292 + .558 * point) * sin(pi * u) ** .411 * (.814 + .399 * u);
-      return [s * (1.352 - v * span), 3.026 - .166 * (z - 1.382) - .104 * (1 - v) + .041 * sin(5 * pi * u) * v, z];
+      const seam = 1.352 - .041 * (1 - u) ** 7 - .091 * u ** 4;
+      return [s * (seam - v * span), 3.026 - .166 * (z - 1.382) - .104 * (1 - v) + .041 * sin(5 * pi * u) * v, z];
     }));
     k.dark(.634, () => k.drape(rows, [.241, .223], lining, d => {
       d.box(gold, 0, 1, 100, 3.4);

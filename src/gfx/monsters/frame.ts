@@ -14,9 +14,9 @@ function runningGear(k: Kit, rim?: string) {
     k.part('wheel_' + corners[i], at, () => wheel(k, side, at, rim));
   }
   for (let j = 0; j < axles; j++) {
-    const z = axleZ(k.id, j), f = Math.sign(z), n = k.pick(12, 7, 5);
+    const z = axleZ(k.id, j), f = Math.sign(z), n = k.pick(12, 7, 5), reach = Math.max(1, track / 2 - .25);
     k.part('axle_' + corners[j * 2][0], [0, r, z], () => {
-      k.tube(iron, [-1, r, z], [1, r, z], old ? .124 : .101, old ? .124 : .101, n);
+      k.tube(iron, [-reach, r, z], [reach, r, z], old ? .124 : .101, old ? .124 : .101, n);
       if (far) { k.oval(iron, [0, r, z], [.31, .238, .258], 6, 3); return; }
       // Cast iron centre, inspection cover, filler and a bright ring of bolt heads.
       k.lathe(iron, [0, r, z], [[-.33, .11], [-.239, .142], [-.147, .226], [.13, .245], [.226, .141], [.325, .11]], n);
@@ -42,7 +42,7 @@ function runningGear(k: Kit, rim?: string) {
       });
     });
   }
-  joints(k.id).forEach(({ kind, pin, foot, length }, i) => {
+  joints(k.id, k.spec).forEach(({ kind, pin, foot, length }, i) => {
     // In the drawing all links stand on end along Y. The rig puts each foot on the moving pin.
     const at = (t: number, x = 0, z = 0): V => [pin[0] + x, pin[1] + t * length, pin[2] + z];
     const rod = (m: string, a: number, b: number, r: number, n = k.pick(7, 5, 4)) => k.tube(m, at(a), at(b), r, r, n);

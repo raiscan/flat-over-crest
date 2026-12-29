@@ -274,3 +274,18 @@ test('the crowd crosses the table, the flower stays with the driver', async () =
   game.finish(); await until(() => game.state.screen === 'two' && text().includes('One rose.'));
   other.out(); press('Back');
 }, 15_000);
+
+test('a Matador on the other side of the table needs no shed body in its entry', async () => {
+  await meet(); pages.at(-1)!.go('two');
+  other.look({ ...entry, car: 'moonster' });
+  await until(() => game.duel!.theirs?.car === 'moonster');
+  expect(text()).toContain('Matador');
+  await off_we_go(); other.loaded(400); await until(() => game.state.phase === 'running');
+  const truck = vehicleState(); truck.pos[2] = -26; truck.shed = [.125, .25, 1, .875];
+  truck.wheels[2].steer = truck.wheels[3].steer = -.125;
+  await until(() => { other.send(truck, performance.now(), 0); return world.scene?.rival?.car.shed?.[2] === 1; });
+  const seen = world.scene!.rival!;
+  expect(seen.id).toBe('moonster'); expect(seen.livery.body).toBeUndefined();
+  expect(seen.car.shed).toEqual(truck.shed); expect(seen.car.wheels[3].steer).toBe(-.125);
+  other.out(); key('start'); press('Leave the stage'); press('Back');
+}, 15_000);

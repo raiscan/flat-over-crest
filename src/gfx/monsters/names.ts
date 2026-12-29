@@ -213,7 +213,7 @@ function hometime(p: Press) {
 
 // Fold a long neck back twice. The beaks take the place of both terminals.
 function numbernine(p: Press) {
-  const teal = 0x092637;
+  const teal = 0x031b28;
   p.add('0 99Q15 84 25 17 14 16Q28 1 60 -3 45 39 79 36 83 15 73 12Q87 0 121 -6 94 80 104 80Q96 96 61 107 75 53 41 57 31 96 16 93');
   p.add('110 104Q124 66 136 19 124 20Q135 5 177 0 148 85 157 86Q143 103 110 104');
   p.add('201 37C188 18 219 7 237 11Q241 -8 219 -12C172 -17 150 33 184 54C239 86 174 90 163 66Q152 122 213 100C281 75 213 49 201 37');
@@ -222,7 +222,7 @@ function numbernine(p: Press) {
   p.add('450 99 478 18 462 20 483 0 578 -7 555 20 509 19 501 42 544 32 526 56 497 58 486 92 470 91 449 107');
   p.add('533 105 559 29 592 22 573 83 584 80Q568 102 533 105');
   p.add('594 4 720 -5 692 20 660 18 639 95 598 108 628 18 587 27');
-  p.print((x,y,d,l) => bevel(mix(0xffffef, 0x67cbbd, (y - 24) / 79), d, l, 3), 6.2, teal, 1.5, 0xfff7d7, -3, 5, 0x0d746c);
+  p.print((x,y,d,l) => bevel(mix(0xffffef, 0x42b9a8, (y - 19) / 84), d, l, 3), 10.5, teal, 1.5, 0xfff7d7, -3, 5, 0x0b665b);
   for (const [x,y,s] of [[235,3,1],[331,-3,.9]]) {
     p.add('0 -3Q15 -4 27 10 2 7 -7 5', 0,x,y,s); p.print(0xff8533,2,teal);
     p.add('0 -3 6 1 0 7 -10 3',0,x-4,y-2); p.dot(x-14,y-4,2.4); p.print(teal);

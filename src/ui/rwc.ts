@@ -100,7 +100,7 @@ export class RwcScreen implements Screen {
       const car = ctx.settings().car, slow = rally ? tooSlow(car, ctx.settings().real) : 0, { prize: won_ } = word.cup, { name: prize, soon } = won_ ? CAR_SPEC[won_] : { name: '', soon: true };
       add(this.main, [won ? null : shield(this.series), won ? h('div', 'foc-label sig', word.name) : null, won ? h('div', 'name foc-shadow long', `You won the ${word.short}!`) : null,
         p(won && last ? `All ${all} ${word.many} in ${stageTime(last.time)}, with the ${name(last.car)}. Can you do it with another car?` : `All ${all} ${word.many} ${word.goal}`),
-        p(slow ? `The ${name(car)} is too slow for gold on ${slow === all ? 'every road' : slow === 1 ? 'one road' : `${slow} roads`}. Take a quicker car!` : won ? soon ? 'Your prize is still being built. You will get it!' : '' : `The prize: a big trophy and ${soon ? 'a secret car' : `the ${prize}`}!`, slow ? 'slow' : ''), !won && !slow && ready() ? p(word.door) : null]);
+        p(slow ? `The ${name(car)} is too slow for gold on ${slow === all ? 'every road' : slow === 1 ? 'one road' : `${slow} roads`}. Take a quicker car!` : won ? soon ? 'Your prize is still being built. You will get it!' : '' : `The prize: a big trophy and ${soon || won_ === 'moonster' ? 'a secret car' : `the ${prize}`}!`, slow ? 'slow' : ''), !won && !slow && ready() ? p(word.door) : null]);
       this.bar.set([{ label: won ? 'A new season' : 'Start', act: () => { if (rwc.begin(ctx.settings().car)) this.enter(); } }]);
     }
     const several = !on && this.cars().length > 1, chev = (way: 'left' | 'right') => { const b = h('button', 'chev', icon(way)); b.type = 'button'; b.addEventListener('click', () => this.swap(way === 'left' ? -1 : 1)); return b; };
