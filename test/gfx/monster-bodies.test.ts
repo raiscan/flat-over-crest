@@ -233,3 +233,12 @@ test('an upright bottle rolls on its barrel even when the truck turns away', () 
     expect(axis[2]).toBeCloseTo(1); expect(milk.at[0]).toBeLessThan(-3); expect(milk.at[1]).toBeCloseTo(.157);
   }
 });
+
+test('a panel that drops only when the horn sounds must still miss the tyre', () => {
+  const lift = (dy: number) => draw(k => {
+    const pin: [number, number, number] = [1, 2.4, -1.8];
+    k.spring('pin', pin, { hop: [0, dy, 0] }, () => k.box('trim', pin, [.1, .1, .1]));
+  });
+  expect(() => checkShell('pogo', 2, lift(.5))).not.toThrow();
+  expect(() => checkShell('pogo', 2, lift(-.5))).toThrow('tyre');
+});

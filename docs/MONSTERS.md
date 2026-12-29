@@ -61,7 +61,7 @@ The two back wheels each side of Sixpence ride on a beam. Allow another .19 up a
 
 - Four pins, `k.pins`, are at X ±.52, Y `k.floor`, Z `k.cab ± .52`. Put the underside of a fixed part on them. The roof figures are for the cab. A decoration can go as high as 3.92. Keep the ends within .75 of the drawing.
 - The driver sits in the middle. Keep the space within .224 of centre clear from `floor + .239` to `eye Y + .181`, .477 ahead of the eye to .186 behind it. The test casts nine rays through the windscreen, including down to the road about thirty metres away. Give the driver more room to see in a bend.
-- Keep big things out of the way of the wheels. The checker clips triangles against the swept tread, including the whole suspension stroke, a growing tyre, full steering in both directions and the walking beams. It inflates the tyre between steering samples. For hinged pieces it repeats this at rest, both stops and halfway to each. Look at moving parts in between too.
+- Keep big things out of the way of the wheels. The checker clips triangles against the swept tread, including the whole suspension stroke, a growing tyre, full steering in both directions and the walking beams. It inflates the tyre between steering samples. It checks a hinge at rest, both stops and halfway to each. With several hinges in a chain it tries the combinations of rest and both stops. A pin with `hop` gets the same checks at half and full travel. Look at moving parts in between too.
 
 ## Shapes and fittings
 
