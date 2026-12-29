@@ -4,12 +4,21 @@ import { MONSTERS, MONSTER_SPEC, type Monster } from '../../shared/monsters.ts';
 import type { Body } from './body.ts';
 import pickup from './bodies/pickup.ts';
 import triple from './bodies/triple.ts';
+import unhitched from './bodies/unhitched.ts';
+import graham from './bodies/graham.ts';
 import overbite from './bodies/overbite.ts';
-import hedge from './bodies/hedge.ts';
+import snooze from './bodies/snooze.ts';
 import lamb from './bodies/lamb.ts';
+import hedge from './bodies/hedge.ts';
+import movinghouse from './bodies/movinghouse.ts';
 import ducks from './bodies/ducks.ts';
 
-export const bodies: readonly Body[] = [pickup, triple, overbite, hedge, lamb, ducks];
+export const bodies: readonly Body[] = [
+  pickup,
+  triple, unhitched, graham,
+  overbite, snooze, lamb,
+  hedge, movinghouse, ducks,
+];
 const racks = new Map<string, readonly Body[]>(MONSTERS.map(id => [id, bodies.filter(b => b.frames.includes(id))]));
 
 export const rack = (id: Monster) => racks.get(id)!;
