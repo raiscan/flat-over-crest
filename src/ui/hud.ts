@@ -19,9 +19,10 @@ import { MAP_CSS, Navigation } from './hud/navigation.ts';
 import { Signals, SIGNAL_CSS } from './hud/signals.ts';
 import { FACE_CSS, Instruments } from './hud/face.ts';
 import { chosen, type Choice, powerScale, redOf, revScale, topOf, navigation, type Satnav } from './hud/scales.ts';
+import { PEDAL_CSS, Pedals } from './hud/pedals.ts';
 import { Profile } from './route.ts';
 
-export const HUD_CSS = MAP_CSS + FACE_CSS + SIGNAL_CSS + css`
+export const HUD_CSS = PEDAL_CSS + MAP_CSS + FACE_CSS + SIGNAL_CSS + css`
 .foc-hud { position: absolute; inset: 0; pointer-events: none; contain: layout style; transition: opacity .3s ease; opacity: 0; }
 .foc-hud.is-in { opacity: 1; }
 .foc-hud.is-hidden { opacity: 0 !important; }
@@ -279,7 +280,7 @@ export class Hud {
   private noteIdx = -1;
   // dash
   private dash = h('div', 'foc-dash');
-  private face?: Instruments;
+  private face?: Instruments | Pedals;
   // the fans
   readonly trickSeat = h('div', 'foc-trick-seat');
   private fan = h('div', 'foc-fan foc-plate-d'); private fanText = document.createTextNode(''); private fanSteps = [0, 1, 2, 3].map(() => h('i')); private fanKey = h('span', 'foc-key'); private lFan = -2;
@@ -325,6 +326,7 @@ export class Hud {
 
   /** prompts inside the HUD name keys, so they are redrawn when the device changes */
   drawPrompts(): void {
+    if (this.face instanceof Pedals) this.face.device();
     clear(this.reset); clear(this.hint);
     const pad = this.ctx.device === 'gamepad', touch = this.ctx.device === 'touch';
     this.fanKey.textContent = pad ? 'L3' : 'L'; this.fanKey.style.display = touch || pad && this.ctx.signs === 'plain' ? 'none' : '';
@@ -364,8 +366,13 @@ export class Hud {
     toggle(this.el, 'guided', !!this.map);
   }
 
-  private fit(max = 0, red = 0): Instruments {
+  private fit(max = 0, red = 0) {
     const d = this.dials, id = d?.car ?? this.car, spec = CAR_SPEC[id] ?? CAR_SPEC.vesper;
+    if (id === 'secondwind') {
+      const pedals = new Pedals(this.ctx, this.units === 'mph');
+      this.dash.replaceChildren(pedals.el); this.signals.el.dataset.face = 'pedals';
+      return this.face = pedals;
+    }
     const scale = spec.electric ? powerScale(d?.out ?? 350, d?.back ?? 180) : revScale(d?.high || max || topOf(spec.limit), d?.red || red || redOf(spec.limit));
     const face = new Instruments({ face: chosen(id, this.choice), scale, mph: this.units === 'mph', top: d?.top ?? 220, night: !!d?.night, counter: d?.odometer !== undefined ? 'ODO' : id === 'bull' ? 'HOURS' : 'TRIP' });
     this.dash.replaceChildren(face.el); this.signals.el.dataset.face = face.spec.face;
@@ -483,9 +490,12 @@ export class Hud {
 
     // ---- speed, gear, revs
     const face = this.face ?? this.fit(f.rpmMax, f.rpmRedline);
-    const hours = ((this.dials?.running ?? 0) + t) / 3600;
-    const reading = face.spec.counter === 'HOURS' ? hours : ((this.dials?.odometer ?? 0) + (f.trip ?? Math.max(0, f.s))) / (this.units === 'mph' ? MILE : 1000);
-    face.show(f.speed, f.gear, f.kw ?? (f.power === undefined ? f.rpm : f.power * (f.power < 0 ? -face.spec.scale.low : face.spec.scale.high)), f.shiftLight, t, reading, hours);
+    if (face instanceof Pedals) face.show(f);
+    else {
+      const hours = ((this.dials?.running ?? 0) + t) / 3600;
+      const reading = face.spec.counter === 'HOURS' ? hours : ((this.dials?.odometer ?? 0) + (f.trip ?? Math.max(0, f.s))) / (this.units === 'mph' ? MILE : 1000);
+      face.show(f.speed, f.gear, f.kw ?? (f.power === undefined ? f.rpm : f.power * (f.power < 0 ? -face.spec.scale.low : face.spec.scale.high)), f.shiftLight, t, reading, hours);
+    }
     if (this.cabin !== !!f.cockpit) { this.cabin = !!f.cockpit; toggle(this.el, 'cabin', this.cabin); }
     this.signals.show(f);
     const fan = f.fan === undefined ? -1 : Math.round(f.fan * 10);
@@ -515,7 +525,7 @@ export class Hud {
     }
 
     const mph = this.units === 'mph';
-    if (face.spec.counter === 'ODO') {
+    if (face instanceof Instruments && face.spec.counter === 'ODO') {
       const trip = Math.floor((f.trip ?? Math.max(0, f.s)) / (mph ? MILE : 1000) * 100);
       if (trip !== this.lTrip) { this.lTrip = trip; this.tripText.data = 'Trip ' + (trip / 100).toFixed(2) + (mph ? ' mi' : ' km'); }
     }

@@ -84,5 +84,5 @@ export const medina: LaterLook = {
   airs: { medina_gold: air({ sky: 'terra_low', sunSide: -1.85, tint: [1.12, 1.0, 0.90], skyGain: 1.05, sunGain: 4.6, sun: [1.44, 0.96, 0.54], sunElevation: 0.40, sunSize: 0.7, fog: { density: 0.0007, falloff: 0.020, haze: 0.00010, tint: [1.08, 0.96, 0.84], extinction: [0.90, 1, 1.14], g: 0.74, sun: 0.9, banks: 0.1 }, wet: 0, rain: 0, snow: 0, wind: 0.2, exposure: 1.30, adapt: 0.48, grade: grade(1.46, 1.08, 0.02), lamps: 0, motes: 0.7, windows: 0.45 }) },
   palette: { clodMist: [0.72, 0.56, 0.38], dust: [0.76, 0.56, 0.36], mist: [0.80, 0.66, 0.48], clod: [0.48, 0.32, 0.18], water: [0.80, 0.72, 0.60], tuft: [0.46, 0.40, 0.20], leaf: [0.42, 0.38, 0.20], stone: [0.36, 0.28, 0.20] }, dirt: [0.42, 0.29, 0.17],
   herds: [], birds: {}, crowd: 'warm', homes: 'terra', veils: 0.3,
-  lay: (p, add, _, rng) => post(p, add, rng), extras: r => [new Desert(r, [0.76, 0.56, 0.36]), new City(r)],
+  lay: (p, add, _, rng) => { if (p.type.startsWith('market:')) add(p.type, p.x, p.y, p.z, p.yaw, rng.next(), p.n, p.n, p.n); else post(p, add, rng); }, extras: r => [new Desert(r, [0.76, 0.56, 0.36]), new City(r)],
 };

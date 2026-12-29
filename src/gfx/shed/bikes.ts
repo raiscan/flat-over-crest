@@ -2,6 +2,7 @@
 import { CAR_SPEC, Surface, type CarId, type GroundHit, type Quat, type Vec3 as V, type VehicleState } from '../../contracts.ts';
 import { FLIGHT, FRAME, LID, PAN, RECLINE, RINSE, SPIN, SPIT, STEAM, WHISTLE, CRANK, PIZZAS, type Bike, type Frame } from '../../shared/bikes.ts';
 import { clamp, lerp, saturate, smoothstep } from '../../shared/mathx.ts';
+import { Bicycle } from './secondwind.ts';
 import { ARCH, Figure, offset } from './crew.ts';
 import { Dismount } from './descent.ts';
 import type { Act, Moment, Place } from './index.ts';
@@ -163,6 +164,7 @@ const SEAT: Record<Bike, Seat> = {
   longweekend: { lamp: [1.205, -.3], hip: [.7, .68], foot: [.235, .372, -.095, .3], knee: .5, hinge: [.52, .62], tuck: -.42, pegs: false },
   fullenglish: { lamp: [.971, -.67], hip: [.835, .35], foot: [.285, .262, -.232, .3], knee: .5, pegs: false },
   boilwash: { lamp: [.768, -.93], hip: [.925, .355], foot: [.18, .462, .33, .25], knee: .5, tuck: .92, pegs: false },
+  secondwind: { lamp: [.93, -.958], hip: [1.035, .198], foot: [.155, .32, .09, 0], knee: .145, pegs: false },
   kettle: { lamp: [.97, -.665], hip: [.985, .345], foot: [.232, .196, -.135, .3], knee: .5, tuck: .06, pegs: false },
   margherita: { lamp: [1.079, -.641], hip: [.847, .186], foot: [.154, .232, -.17, .19], knee: .46, pegs: false },
 };
@@ -243,6 +245,7 @@ const PILLION: Record<Bike, Pillion> = {
   longweekend: { hip: [1.2, 1.53], foot: [.17, .42, 1.27], lean: .34, arms: [.2, 1.45, 1.36], page: [1.06, 1.16, .6] },
   fullenglish: { hip: [.9, .82], foot: [.245, .488, .555] },
   boilwash: { hip: [1.17, .70], foot: [.205, .6, .47], lean: .5 },
+  secondwind: { hip: [.927, -.556], foot: [.106, .866, -.718], page: [1.348, -1.02, .48] },
   kettle: { hip: [1.0, .92], foot: [.13, .42, .70] },
   toaster: { hip: [1.12, .69], foot: [.196, .6, .485], lean: .6 },
   settee: { hip: [.975, .85], foot: [.262, .373, .545], arms: [.262, 1.128, .69], lean: -.06 },
@@ -284,7 +287,8 @@ export function act(id: CarId): Act {
   const bike = id as Bike, spec = CAR_SPEC[id], { rake, grip, pivot, dials, wheelie, still }: Frame = FRAME[bike], { lamp, hip, foot: [fx, fy, fz, fa], knee, pegs, tuck = 0, hinge, skim } = SEAT[bike];
   const half = spec.wheelbase * .5, r = spec.radius, back = spec.rear?.[0] ?? r, shaft = Math.tan(rake);
   const [px, py, pz] = grip, [height, aft] = pivot, length = Math.hypot(half - aft, height - back), rest = atan2(height - back, half - aft);
-  const rider = new Figure('rider', !!skim), boot = skim ? new Skim(skim[0], skim[1]) : null, bar = pose(), slider = pose(), swing = pose(), front = pose(), rear = pose(), loose = pose(), tmp = pose(), stand = pose(), upright = pose();
+  const bicycle = bike === 'secondwind' ? new Bicycle() : null;
+  const rider = new Figure('rider', !!skim || !!bicycle), boot = skim ? new Skim(skim[0], skim[1]) : null, bar = pose(), slider = pose(), swing = pose(), front = pose(), rear = pose(), loose = pose(), tmp = pose(), stand = pose(), upright = pose();
   const lunch = bike === 'margherita' ? new Lunch() : null, { move: own, again } = LOOSE[bike] ?? { again: 1 };
   const mate = new Figure('mate'), shield: Place = { q: [0, 0, 0, 1], at: [0, .335, -.612] };
   let mated = false, hop = 0, sway = 0;
@@ -339,7 +343,8 @@ export function act(id: CarId): Act {
       if (hinge) laid = parked || m.hill ? 0 : RECLINE * (state?.[2] ?? 0);
       if (pegs) rider.pegs(0, hip[0], hip[1], standing * (1 - .86 * fly), hang * (1 - 1.4 * iron) /* the bike goes down, the body stays up */, up);
       else { tipped(spot, .054 * hang, hip[0], hip[1]); rider.seated(spot[0], spot[1], spot[2]); rider.lean = .105 + .16 * Math.abs(steer); rider.bank = -.2 * hang; }
-      rider.lean += (.34 * fast + .16 * up + .097 * car.brake) * (1 - wave) - .42 * wave;
+      bicycle?.ride(m, rider, tip);
+      rider.lean += ((bicycle ? .07 : .34) * fast + .16 * up + .097 * car.brake) * (1 - wave) - .42 * wave;
       if (laid) rider.lean -= laid;
       if (tuck) rider.lean += tuck * (1 - standing) * (1 - wave);
       rider.nod = -.067 + .24 * up - (tuck ? .62 * tuck * (1 - standing) : 0); rider.look = lean * .44;
@@ -354,26 +359,31 @@ export function act(id: CarId): Act {
         const foot = s * lean < 0 ? dab : 0;
         steered(hand, px * s, py, pz);
         rider.hand(s, lerp(hand[0], .75 * s, wave), lerp(hand[1], 1.99, wave), lerp(hand[2], .16, wave));
-        rider.foot(s, s * (fx + .175 * foot), fy - .058 * foot, fz - fa * foot);
-        rider.knee(s, s * knee, .35, -1);
+        if (!bicycle) rider.foot(s, s * (fx + .175 * foot), fy - .058 * foot, fz - fa * foot).knee(s, s * knee, .35, -1);
         if (iron) { boot!.reach(rider, +(s > 0)); if (s * lean > 0) rider.elbow(s, s * .9, lerp(-.62, .3, iron), lerp(.47, .2, iron)); }
       }
       if (fly) rider.hanging(fly);
       if (lunch && state && !fall) rider.kick(state[0] * 2.7);
       if (fall) rider.tumble(fall, Math.floor(state![1]) + Number(!pegs), lean < 0 ? -1 : 1, bike === 'toaster' ? state![2] : 0);
       rider.solve(m); if (iron) for (let i = 0; i < 2; i++) boot!.settle(rider, i);
+      if (bicycle && !fall) for (let i = 0; i < 2; i++) axis(rider.boots[i].q, 1, 0, 0, 0);
       if (away) (landing ??= new Dismount(!!skim)).update(m, sinceMark);
       mated = !!m.pillion && !m.parked && !m.inside;
       if (mated) {
-        const seat = PILLION[bike], front = bike === 'margherita', coat = rider.pose('crew_rider_chest')!;
+        const seat = PILLION[bike], front = bike === 'margherita' || bike === 'secondwind', coat = rider.pose('crew_rider_chest')!;
         // Bumps lift them off the saddle a moment after the rider, and they always come down a little late.
         const late = m.dt ? 1 - Math.exp(-m.dt * 9) : 0, jolt = Math.max(.75 * rough * smoothstep(3, 9, speed), smoothstep(.02, .2, car.airTime));
         hop += (jolt - hop) * (jolt > hop ? 1 : late); sway += (hang * (1 - iron) - sway) * (m.dt ? late : 1);
         mate.seated(.05 * sway, seat.hip[0] + (front ? .07 : .15) * hop + .1 * standing * +!front, seat.hip[1] + .075 * up + .02 * Math.abs(sway) + (hinge ? .5 * laid : 0));
         mate.lean = front ? .06 + .05 * rough : .13 + .1 * fast - .04 * up - .1 * hop; mate.bank = (front ? -.12 : -.19) * sway; mate.twist = -.05 * sway;
         // Down at the page, and up again when it jumps about.
-        mate.nod = front ? .16 : .34 - .5 * hop - .1 * up; mate.look = .3 * lean + .05 * sin(1.3 * m.time);
+        mate.nod = bicycle ? .39 : front ? .16 : .34 - .5 * hop - .1 * up; mate.look = .3 * lean + .05 * sin(1.3 * m.time);
         for (let s = -1; s <= 1; s += 2) {
+          if (bicycle) {
+            mate.hand(s, .104 * s, 1.328, -1.014).elbow(s, .6 * s, -.9, .18);
+            mate.foot(s, s * seat.foot[0], seat.foot[1], seat.foot[2]).knee(s, .23 * s, 1, -.26);
+            continue;
+          }
           if (front) { mate.hand(s, .13 * s, .80, -.40).elbow(s, .8 * s, -.3, .1); mate.foot(s, seat.foot[0] * s, seat.foot[1], seat.foot[2]).knee(s, .2 * s, 1, -.4); continue; }
           // Round the waist, and right round when the front comes up.
           offset(hand, coat.at, coat.q, s * lerp(.165, .07, Math.max(up, .6 * hop)), .115, lerp(-.045, -.165, Math.max(up, .6 * hop)));
@@ -407,7 +417,10 @@ export function act(id: CarId): Act {
         return loose;
       }
       let part: Place;
-      if (name === 'wheel_FL' || name === 'wheel_FR') part = front;
+      const piece = bicycle?.part(name);
+      if (piece === null) return null;
+      if (piece) part = piece;
+      else if (name === 'wheel_FL' || name === 'wheel_FR') part = front;
       else if (name === 'wheel_RL' || name === 'wheel_RR') part = rear;
       else if (name === 'bars') part = bar;
       else if (name === 'slider') { part = slider; part.q = bar.q; }

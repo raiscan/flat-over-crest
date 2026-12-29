@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { BIKES, Surface, type GroundHit, type SimEvent, type StageData } from '../src/contracts.ts';
 import { neutral, smoothSteering } from '../src/game/input.ts';
 import { FRAME, type Bike } from '../src/shared/bikes.ts';
-import { HILLS, room, rut, shelf, type Hill } from '../src/shared/climb.ts';
+import { HILLS, room, rut, shelf, solo, type Hill } from '../src/shared/climb.ts';
 import { inGarage } from '../src/shared/shed.ts';
 import { LEVELS } from '../src/shared/help.ts';
 import { clamp } from '../src/shared/mathx.ts';
@@ -110,7 +110,7 @@ function map(hill: Hill, stage: StageData, rides: Ride[]) {
 if (import.meta.main) {
   const args = process.argv.slice(2), get = (name: string) => args.includes(name) ? args[args.indexOf(name) + 1] : undefined;
   const hills = HILLS.filter(h => !get('--hill') || get('--hill') === h.hill), lines = Math.max(3, Number(get('--lines') ?? 25) | 0);
-  const bikes = (args.includes('--shed') ? Object.keys(FRAME) as Bike[] : BIKES).filter(b => !get('--bike') || get('--bike') === b);
+  const bikes = (args.includes('--shed') ? Object.keys(FRAME).filter(solo) : BIKES).filter(b => !get('--bike') || get('--bike') === b);
   if (!hills.length || !bikes.length) throw new Error('No such hill or motorbike');
   const check = args.includes('--check'), folder = get('--map'); if (folder) mkdirSync(folder, { recursive: true });
   const tops = new Set<Bike>();

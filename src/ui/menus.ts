@@ -140,6 +140,7 @@ export const MENUS_CSS = css`
 .foc.compact .foc-howto .sign span { font-size: 21u; }
 .foc.compact .foc-howto .lede { display: none; }
 .foc.compact .foc-howto .cols > div { height: 40u; font-size: 23u; }
+.foc.compact .foc-howto .cols.pedals > div { height: 33u; }
 .foc.compact .foc-howto .cols > .hd { height: 30u; } .foc.compact .foc-howto .cols .foc-key { height: 30u; min-width: 30u; font-size: 17u; } .foc.compact .foc-howto .cols .foc-key.pad:not(.wide) { width: 30u; }
 .foc.compact .foc-howto .cols > .what { font-size: 24u; }
 .foc.compact .foc-page .col { top: 62u; }
@@ -714,6 +715,13 @@ const CONTROLS: [string, (signs: PadSigns) => Child[], string, string][] = [
   ['Pause \u00b7 Photo', k => [padKey(k, 'menu'), k !== 'plain' && '\u00b7 D-pad up'], 'Esc \u00b7 P', 'Pause button'],
   ['Hide display \u00b7 Full screen', () => ['\u2013'], 'H \u00b7 F', '\u2013'],
 ];
+const PEDALS: Record<string, (typeof CONTROLS)[number]> = {
+  Go: ['Pedal in turn', k => [padKey(k, 'brake'), 'then', padKey(k, 'go')], 'S then Up arrow', 'Left shoe then right'],
+  Brake: ['Brake', () => ['Both triggers'], 'Both keys', 'Both shoes'],
+  Handbrake: ['Brake lever', k => [padKey(k, 'hand')], 'Space', 'Brake button'],
+  Gears: ['Gears', () => ['Automatic'], 'Automatic', 'Automatic'],
+  Horn: ['Cushion', k => ['Hold', padKey(k, 'horn')], 'Hold B or L', 'Hold the horn'],
+};
 /** instead of the horn alone, for whoever has chosen a car with a spoiler that moves: another row would not fit on a telephone */
 const SPOILER: (typeof CONTROLS)[number] = ['Horn \u00b7 Spoiler', k => [padKey(k, 'horn'), k !== 'plain' && '\u00b7 Press left stick'], 'B \u00b7 L', 'Horn button'];
 const FAN: (typeof CONTROLS)[number] = ['Horn \u00b7 Fan (hold: off)', SPOILER[1], SPOILER[2], SPOILER[3]];
@@ -728,13 +736,8 @@ export class HowToScreen implements Screen {
   private tab = 0;
   private tabEls: HTMLElement[] = [];
   private pages: HTMLElement[];
-  private pads: HTMLElement[] = [];
-  private readonly controls: typeof CONTROLS;
+  private cols = h('div', 'cols rise');
   constructor(private ctx: Ctx) {
-    const { car } = ctx.settings(), { pops, fan } = CAR_SPEC[car], own: (typeof CONTROLS)[number] | null = inShed(car) ? [TRICK[car].word, k => [padKey(k, 'horn')], 'B · L', TRICK[car].word] : DIAL.includes(car) ? FAN : pops && !fan ? SPOILER : null; this.controls = own ? CONTROLS.map(row => row[0] === 'Horn' ? own : row) : CONTROLS;
-    const cols = h('div', 'cols rise');
-    for (const head of ['', 'Controller', 'Keyboard', 'Touch']) cols.appendChild(h('div', 'hd foc-label sig', head));
-    for (const [what, , keys, touch] of this.controls) { const pad = h('div', 'pad'); this.pads.push(pad); add(cols, [h('div', 'what', what), pad, h('div', '', keys), h('div', '', touch)]); }
     const signs = h('div', 'signs');
     const one = (n: PaceNote, name: string, text: string) => signs.appendChild(h('div', 'sign', noteSign(n), h('b', '', name), h('span', '', text)));
     one(sample('corner', 'R', 6), '6', 'Flat out');
@@ -754,7 +757,7 @@ export class HowToScreen implements Screen {
     const legend = h('p', 'lede rise', 'The signs at the top of the screen show the road ahead. The more the arrow bends, the slower the corner. ');
     const tone = (c: string, t: string) => { const b = h('b', '', t); b.style.color = c; return b; };
     add(legend, [tone(TONE.go, 'Green'), ' keep going, ', tone(TONE.easy, 'yellow'), ' lift off, ', tone(TONE.slow, 'orange'), ' brake, ', tone(TONE.stop, 'red'), ' brake hard.']);
-    this.pages = [h('div', 'sheet', h('div', 'foc-tabs-slot'), legend, signs), h('div', 'sheet', h('div', 'foc-tabs-slot'), cols)];
+    this.pages = [h('div', 'sheet', h('div', 'foc-tabs-slot'), legend, signs), h('div', 'sheet', h('div', 'foc-tabs-slot'), this.cols)];
     const bar = h('div', 'foc-tabs rise');
     ['The signs', 'The controls'].forEach((t, i) => {
       const b = h('button', 'foc-tab', t); b.type = 'button';
@@ -781,7 +784,14 @@ export class HowToScreen implements Screen {
   }
   refresh(): void {
     this.prompts.set([{ nav: 'tabL', label: 'Page' }, { nav: 'tabR', label: 'Page' }, { nav: 'back', label: 'Back' }]);
-    this.pads.forEach((cell, i) => { clear(cell); add(cell, this.controls[i]![1](this.ctx.signs)); });
+    const { cols, ctx } = this, { car } = ctx.settings(), { pops, fan } = CAR_SPEC[car];
+    const horn: (typeof CONTROLS)[number] | null = inShed(car) ? [TRICK[car].word, k => [padKey(k, 'horn')], 'B · L', TRICK[car].word] : DIAL.includes(car) ? FAN : pops && !fan ? SPOILER : null;
+    clear(cols); toggle(cols, 'pedals', car === 'secondwind');
+    for (const head of ['', 'Controller', 'Keyboard', 'Touch']) cols.appendChild(h('div', 'hd foc-label sig', head));
+    for (const row of CONTROLS) {
+      const [what, pad, keys, touch] = car === 'secondwind' ? PEDALS[row[0]] ?? row : row[0] === 'Horn' && horn ? horn : row;
+      add(cols, [h('div', 'what', what), h('div', 'pad', ...pad(ctx.signs)), h('div', '', keys), h('div', '', touch)]);
+    }
   }
   nav(input: NavInput): void {
     if (input === 'tabL' || input === 'tabR' || input === 'left' || input === 'right' || input === 'ok') { this.ctx.host.sound('move'); this.show(this.tab + 1); }
