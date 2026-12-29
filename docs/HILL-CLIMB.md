@@ -1,6 +1,10 @@
 # Hill climb
 
-Pick **Race → Hill climb**. No bike? There's a Conker on loan. You have thirty metres of flat ground to gather speed and as long as you like to aim.
+Pick **Race → Hill climb**. The three short hills are for bikes. [The Nosebleed](#the-nosebleed) is a race up a mountain road for the whole garage.
+
+## The three hills
+
+No bike? There's a Conker on loan. You have thirty metres of flat ground to gather speed and as long as you like to aim.
 
 | | Bronze | Silver | Gold | From the gate |
 |---|---:|---:|---:|---|
@@ -16,11 +20,23 @@ The rider throws both hands up on the summit. Miss it and you may have time to g
 
 **Again** is the first button. Press **A** or **Enter** as soon as a ride ends. **View** or **R** takes you straight back to the gate even halfway up. Watch a replay or go back to **Hills** if you fancy a change.
 
-## What counts
+### What counts
 
 Ride past the flags. The boards show metres if you use km/h, feet if you use mph. The height is the highest point the back tyre reaches, measured straight up from the start. The clock starts when you set off. Only a rider over the lip gets a time and gold. Then try to beat the time for that bike. There's no prize for being quick halfway up.
 
 The best of three is picked out. The fourth go begins the next three. Your best on the hill gets a flag and a ghost. Once over the top, the quickest time wins. Each hill has its own entry in `foc.v1.climb`. No hill costs a coin or counts towards a cup. If there's no room to save the film, there's still room for a flag on the hill for this visit.
+
+## The Nosebleed
+
+Choose the road on the right. Bring a car, a motorbike or a truck. Wait for the light. The first bend is by the lake and the flag is by the telescope, 6,727 metres away and 706 metres up.
+
+On the cobbles, turn left at the church square. Take the hump of the bridge straight. The long right among the vines tightens. Once through the trees, listen for the bend in the tunnel. There's water on the left of the dam and a long way down on the right. Brake before you reach the rock at the far end.
+
+The gravel starts at High Pasture. Follow the poles through the cloud. When the sun comes out, count the five hairpins across the hollow. The third is cobbled. The fourth has a bank to lean on. After the fifth comes Knife Edge. Take the crests straight. Slow down on the snow before you see blue ice. One more hairpin and the last pitch is one in five.
+
+You get one set of tyres. The team fits gravel. Try stiff springs and short gears. On the last pitch an engine without a turbo is down seven per cent on power. A turbo loses a little over two per cent. An electric motor pulls just as hard at the top.
+
+Race the seven other drivers in your class and your own best ghost. Each machine that races for medals has its own times, as in Dust Run. Times live in `foc.v1.ascent`. Real cars keep a separate record. The shed still has a few just for fun. **Again** takes you straight back to the lights. Times here earn no coins and count towards no cup or career.
 
 ## How to try the hills
 
@@ -33,6 +49,18 @@ bun tools/climb.ts --shed --hill sand
 Each dot in the SVG is where the back tyre set its mark. The JSON alongside it has the bike, line, riding style, speed at the foot in m/s, result, time and position for each ride. T means over the top, B over backwards, S stuck, R a rock and X outside the course. The white rings are ten rides with full help, late steering and the throttle held open. The other riders have the help off. They try flat out, nine tenths, backing off as the front rises, changing up early and a slow start.
 
 `--check` asks that each garage bike tried can beat its time. In ten goes with full help the Conker should get at least bronze nine times and gold once or twice. Try the usual 25 lines before failing a time on the strength of a narrow search.
+
+### The mountain road
+
+```sh
+bun tools/clumsy.ts --one nose-1 --levels full --child --edge --cars vesper,conker,daft --tries 3
+bun tools/nose.ts --only vesper,conker,daft
+bun tools/nose.ts --check --jobs 2
+```
+
+The first sends a beginner up the mountain. Add `--held` to hold left, neither key, then right all the way. The second prints medal times for three machines. The third checks every [clock](../src/shared/nose-times.ts). Leave out `--check` to write the times after changing the road or the machines.
+
+[The road](../src/stage/place/nose.ts) shares [ten names](../src/shared/ascent.ts) with the display. The co-driver joins pieces of the existing recordings. The moving cloud begins 301 metres up. On the way out you can look down through a gap and see the dam.
 
 ## Under the wheels
 
