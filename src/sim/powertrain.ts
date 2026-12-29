@@ -85,10 +85,12 @@ export class Powertrain {
     const coupled = ratio*rpmPerRad*lerp(front, rear, d.rearShare*(1-car.handbrake));
     if (car.rpm >= d.limit) car.limiter = true;
     else if (car.rpm < d.resume) car.limiter = false;
-    const cut = this.shift > 0 || car.limiter;
+    // A gearbox that changes up under load lets this much of the pull through: the foot stays down, and the turbochargers with it.
+    const through = this.shift > 0 && !this.blip && next > 0 && kit.through || 0;
+    const cut = this.shift > 0 && !through || car.limiter;
     car.throttle = cut ? (this.shift && this.blip ? d.blipThrottle : 0) : pedal;
     const free = held || !next;
-    const target = this.shift ? Math.max(d.idle, this.blip) :
+    const target = this.shift && !through ? Math.max(d.idle, this.blip) :
       free ? lerp(d.idle, held && kit.launchCut ? d.launch : d.limit, car.throttle) : Math.max(coupled, lerp(d.idle,d.launch,d.bite ? saturate(car.throttle/d.bite) : car.throttle))*(1+this.slipping);
     const spun = clamp(Math.min(target, d.limit)-car.rpm,-d.revFall*dt,d.revRise*dt);
     car.rpm += spun;
@@ -110,7 +112,8 @@ export class Powertrain {
     const there = kit.restrict ? Math.min(torque*boostFactor,kit.restrict*rpmPerRad/Math.max(1,car.rpm)) : torque*boostFactor;
     const push = there*car.throttle + (free || this.shift || coupled > d.launch ? 0 : Math.max(0,-spun)*car.throttle*d.flywheel/(rpmPerRad*dt));
     this.slipping = push > d.clutch ? Math.min(.5,(push/d.clutch-1)*1.5) : 0;
-    this.driveTorque = free || this.shift ? 0 : ratio*d.efficiency*(Math.min(push,d.clutch)-drag);
+    this.driveTorque = free || this.shift && !through ? 0 : ratio*d.efficiency*(Math.min(push,d.clutch)-drag);
+    if (through) this.driveTorque *= through;
     this.driveTorque *= lerp(d.pull[0], d.pull[1], saturate((speed-d.pull[2])/d.pull[3]));
   }
 

@@ -1,8 +1,9 @@
 import { Hit, Surface, type RoadData, type StageSpec } from '../../contracts.ts';
 import { lerp, saturate, smoothstep } from '../../shared/mathx.ts';
+import { RIGHT, ROUGH } from '../../shared/lamps.ts';
 import { Noise2 } from '../../shared/noise.ts';
 import { paced, through } from '../circuit.ts';
-import { dcos } from '../dmath.ts';
+import { dcos, dsin } from '../dmath.ts';
 import { sp } from '../kinds.ts';
 import type { Later } from '../places.ts';
 import type { Kit } from '../props.ts';
@@ -13,8 +14,8 @@ import { across, aslant, bent, country, drift, one, setter, trail } from './open
 
 /**
  * Dust Run, 7: The Storm. Five kilometres in which one can hardly see, from the wall of sand at which The Big Nothing ends to the towers of a city.
- * Tense, but fair: every 45 metres stands a post with a lamp, on the outside of the bends, and from each one sees the next. Nothing but the thin posts stands nearer to the track than twelve metres, the valley
- * leads everybody back, and now and then the air thins and lets one breathe. Orange lamps lead along the rough side of the fork.
+ * Tense, but fair: the lamps say on which side of the way they stand, and from everywhere one sees three of them (lamps() below). Nothing but the thin posts stands nearer to the track than twelve metres, the valley
+ * leads everybody back, and now and then the air thins and lets one breathe. A little red one at the foot of each leads along the rough side of the fork.
  */
 const LONG = 5129, BAND = 100;
 /** the track: x, n, radius. Never a hairpin, but the next bend is always near */
@@ -44,7 +45,7 @@ function land(_: StageSpec, N: Noise2, M: Noise2): (u: number, v: number) => num
     const n = -z, d = beside(x, n), e = beyond(x, n), side = Math.abs(d); let h = 30 + 0.9 * N.at((n + 0.3 * x) / 74, x / 240) + 2.5 * N.fbm(x / 650, n / 650, 2);
     for (const [at, high] of DUNES) { const t = n - at + aslant(way(), at) * d - 5 * N.at(x / 62, at); if (t > -90 && t < 56) h += smoothstep(260, 90, side) * across(t, 90, 56) * lerp(1.1, high, smoothstep(12, 44, side)) * (1 + 0.18 * M.at(x / 55, at)); }
     { const u = (n - ISLE[0]) / ISLE[1], v = (d + ISLE[2]) / ISLE[3], r = Math.sqrt(u * u * u * u + v * v) + 0.12 * M.at(x / 19, n / 19); if (r < 1.4) h += ISLE[4] * smoothstep(1.25, 0.05, r); }
-    if (e > -22 && n > 230) { const from = smoothstep(230, 520, n), long = Math.sqrt(N.at(x / 170 + 0.6 * M.at(x / 420, n / 420) + 20, n / 480) ** 2 + 0.008); h += from * ((11 + 4 * M.at(n / 120, x > 0 ? 3.3 : 8.8)) * smoothstep(-22, 44, e) + smoothstep(18, 150, e) * 13 * (1 - saturate(long * 1.5)) ** 2); }
+    if (e > -22 && n > 230) { const from = smoothstep(230, 520, n), long = Math.sqrt(N.at(x / 170 + 0.6 * M.at(x / 420, n / 420) + 20, n / 480) ** 2 + 0.008); h += from * ((11 + 4 * M.at(n / 120, d > 0 ? 3.3 : 8.8)) * smoothstep(-22, 44, e) + smoothstep(18, 150, e) * 13 * (1 - saturate(long * 1.5)) ** 2); }
     return h + smoothstep(230, -60, n) * smoothstep(60, 260, side) * 4 * (1 + N.at(x / 90, n / 70)); // before the wall it is open and nearly level: from here one sees how large it is
   };
 }
@@ -54,12 +55,32 @@ function short(road: RoadData) {
   for (let q = 0; q < lane.count; q++) up[q] = 0.3 * smoothstep(70, 110, q) * smoothstep(60, 100, lane.count - q) * (0.5 - 0.5 * dcos(q * 6.2832 / 26)) * (0.75 + 0.5 * edge.at(q / 37, 2.2)); return { ...lane, up };
 }
 
+/** metres from lamp to lamp along the way, and how far beside its edge they stand */
+export const EVERY = 28, OUT = 4.2;
+/**
+ * The lamps. On the straights one after the other, left and right by turns; before a bend and in it there is one on each side, so that its two edges are drawn into the dust. One lamp says where the way is, the second where it goes, the third whether it
+ * bends: test/stage/storm.test.ts asks for three from every metre. They bend like reeds, nobody comes to harm on one.
+ */
+function lamps(k: Kit): void {
+  const { rng, out, ground, zones, props } = k, stand = (x: number, z: number, yaw: number, s: number, d: number, n: number) => { props.push({ type: 'lamppost', x, y: ground.height(x, z), z, yaw, s, d, n, seed: rng.int(0, 65535) }); out.circle(x, z, 0.05, ground.height(x, z) + 4, Hit.Pole); zones.push({ x, z, r: 1 }); };
+  const row = (count: number, on: (q: number) => readonly [number, number], bend: (q: number) => number, put: (q: number, side: number) => boolean) => {
+    /** does whoever sits on a bike at metre a see the lamp at metre b, or is there a crest between them? */ const sees = (a: number, b: number) => { const [x, z] = on(a), [X, Z] = on(b), eye = ground.height(x, z) + 1.2, top = ground.height(X, Z) + 5; for (let t = 0.05; t < 0.98; t += 0.03) if (ground.height(x + (X - x) * t, z + (Z - z) * t) > eye + (top - eye) * t - 0.3) return false; return true; };
+    let side = -1; for (let q = 0; q < count;) {
+      let bends = 0; for (let u = q - 16; u <= q + 62; u += 3) bends = Math.max(bends, Math.abs(bend(u))); if (bends > 0.0021) { put(q, -1); put(q, 1); } else if (put(q, side) || put(q, -side)) side = -side;
+      const next = q + EVERY; q = next < count && !sees(Math.max(0, next - 2.6 * EVERY), next) ? q + EVERY / 2 : next; // on the way up to a crest they stand twice as close: what is behind it nobody sees
+    }
+  };
+  const { road } = k.track, first = 140; // before that the wreck is what one looks at
+  row(k.L - 24 - first, q => { const p = k.at(q + first, 0); return [p.x, p.z]; }, q => road.k[k.ix(q + first)]!, (q, side) => { const s = q + first, d = side * (k.half(s, side) + OUT), p = k.at(s, d); if (k.onBranch(p.x, p.z, 2.5)) return false; stand(p.x, p.z, p.psi, s, d, side > 0 ? RIGHT : 0); return true; });
+  for (const b of k.carver.plan.branches) if (b.to !== undefined) row(b.count - 20, q => { const a = Math.max(0, Math.min(b.count - 1, Math.round(q))); return [b.x[a]!, b.z[a]!]; }, q => { const a = Math.max(1, Math.min(b.count - 2, q)); return (b.psi[a + 1]! - b.psi[a - 1]!) / 2; }, (q, side) => { const d = side * (b.half + OUT), x = b.x[q]! + dcos(b.psi[q]!) * d, z = b.z[q]! - dsin(b.psi[q]!) * d; if (k.clearOf(x, z) < 2.5) return false; stand(x, z, b.psi[q]!, b.s + q, d, ROUGH + (side > 0 ? RIGHT : 0)); return true; });
+}
+
 const ROCKS = [one('boulder_granite_01', 1.0, 1.25, 0.25), one('boulder_granite_02', 0.7, 0.78, 0.16)], BUSH = [sp('thorn_scrub_01', 1, 0.6, 1.2, 0, 0.69, 0.04)];
 function dress(k: Kit, when: 'first' | 'last'): void {
-  if (when === 'last') return; const { heap, lies, put, posts } = setter(k), at = (off: number, n: number) => way().at(n) + off;
+  if (when === 'last') return; const { heap, lies, put } = setter(k), at = (off: number, n: number) => way().at(n) + off;
   for (const [off, n, many] of STONES) heap(ROCKS, at(off, n), n, many, 8);
   lies('tipped', at(TIPPED[0], TIPPED[1]), TIPPED[1], TIPPED[2], 2.2, 2.0, 3.2, { s: way().s(TIPPED[1]), d: TIPPED[0] }); k.out.circle(at(TIPPED[0], TIPPED[1]), -TIPPED[1], 2.6, k.ground.height(at(TIPPED[0], TIPPED[1]), -TIPPED[1]) + 3.2, Hit.Building);
-  posts(45, 'lamppost'); for (let i = k.props.length - 1; i >= 0; i--) if (k.props[i]!.type === 'lamppost' && k.props[i]!.s < 130) k.props.splice(i, 1); /* there the wreck is what one looks at */ const rough = k.carver.plan.branches.find(b => b.to !== undefined); if (rough) for (const p of k.props) if (p.type === 'lamppost' && Math.abs(p.d) < 9 && p.s >= rough.s && Math.abs(beside(p.x, -p.z)) > 12) p.n = 1; // orange
+  lamps(k);
   put('wall', 0, 520, Math.PI, { path: [3600, -1500], n: 520 }); { const m = new Mason(k), spot = { x: 0, n: 5210, yaw: 0, up: k.ground.height(0, -5210) - 0.5 }; gate(m, spot, 170); skyline(m, spot); m.done(); } put('murk', 0, 0, 0, { path: AIR.flatMap(([n, thick]) => [way().s(n), thick]) });
 }
 

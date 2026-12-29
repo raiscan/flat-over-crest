@@ -43,7 +43,7 @@ Lengths, ground and light are *proposed*. Together about 41 km: some 35 minutes 
 | 5 | First Dunes | 5.6 | sand, a faint track, afternoon | at the pump | the shore of the salt lake | two forks, open between them | bends in bowls of sand, a dry river, a ridge to follow, the eye of the needle at the foot of the Thumb |
 | 6 | The Big Nothing | 7.3 | salt, hard and flat, white noon | out onto the white | a wall of sand on the horizon | open, and one fork: round the broken salt or through it | flat out in long sweeping bends, and what comes past |
 | 7 | The Storm | 5 | sand, one can hardly see | before that wall, beside a wreck (the Daft) | the air clears: towers | one fork | a bend every ten seconds, and the lights of the posts |
-| 8 | The Mud City | 4 | hard earth, alleys, gold evening | at the gate | the great square | one | walls an arm's length away, then all that room |
+| 8 | The Mud City | 3.2 | hard earth, gold evening | at the gate | the great square | one | the market under its cloths, the town wall into the sun, a garden, four short alleys, then all that room |
 
 What links two stages is built once and stands in both: the ship, the pump, the wall of sand, the towers. Behind the finish the robot holds the wheel anyway (`homeward` in `src/sim/driver.ts`), so the clock stops on the quay and the machine rolls up the ramp by itself.
 
@@ -101,7 +101,7 @@ What has to change for it, outside the new places: `wide` in `RoadData`; `rescue
 
 ## For young drivers *(proposed)*
 
-The track is always clear, and full help steers along it, at a fork to the easier side. Tall posts with flags show the way, one every hundred metres, and in the storm they have lamps. Something to aim for is always in sight. A fork has two big pictures: a smooth hill and a rough one. Whoever leaves the band is set back on the track, already rolling. In the storm it is never quite blind: the stronger the help, the thinner the sand.
+The track is always clear, and full help steers along it, at a fork to the easier side. Tall posts with flags show the way, one every hundred metres, and in the storm they have lamps: one amber flame on the left of the way, two white ones above each other on the right, a red one at the foot along the rough way, and from every metre one sees three of them, because one says where the way is, two where it goes, and three whether it bends. Something to aim for is always in sight. A fork has two big pictures: a smooth hill and a rough one. Whoever leaves the band is set back on the track, already rolling. In the storm it is never quite blind: the stronger the help, the thinner the sand.
 
 ## What it may weigh
 

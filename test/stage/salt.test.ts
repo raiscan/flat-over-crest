@@ -1,9 +1,10 @@
 import { expect, test } from 'bun:test';
 import { Surface } from '../../src/contracts.ts';
-import { VAN } from '../../src/game/passer.ts';
+import { FLAT_OUT, VAN } from '../../src/game/passer.ts';
 import { smoothSteering } from '../../src/game/input.ts';
 import { LEVELS } from '../../src/shared/help.ts';
-import { createVehicle } from '../../src/sim/index.ts';
+import { createBot, createVehicle } from '../../src/sim/index.ts';
+import { dt, fixture, gas } from '../sim/fixture.ts';
 import { desert } from './desert.ts';
 
 /** The Big Nothing (docs/DUST-RUN.md, step 2) */
@@ -27,4 +28,12 @@ test('where the huge van comes past there is room for it beside somebody who kee
   const p = stage.props.find(p => p.type === 'passer')!, side = Math.sign(p.d); expect(p).toBeDefined(); const { circles } = stage.colliders; let steepest = 0;
   for (let s = p.s - 280; s < p.s + 1500; s += 2) { const [x, z] = at(s, side * 5.8), [u, w] = at(s + 4, side * 5.8); steepest = Math.max(steepest, Math.abs(ground.height(x, z) - ground.height(u, w)) / 4); for (let i = 0; i < circles.length; i += 5) expect(Math.hypot(circles[i]! - x, circles[i + 1]! - z) - circles[i + 2]!).toBeGreaterThan(VAN.wide + 1); }
   expect(steepest).toBeLessThan(0.12); for (let s = p.s; s < p.s + 1200; s += 10) expect(Math.abs(road.k[Math.round(s - road.s0)]!)).toBeLessThan(1 / 1000);
+});
+
+// The longest straight of the road is 1.4 km, too short for all of it: there the computer gets to 70 m/s. With room on the same ground it is the van's equal.
+test('what comes past there is no trick: on this ground the Daft gets as quick as the van, by its own engine, and home', () => {
+  const flat = fixture(road.surface[0] as 0, undefined, undefined, 9000), w = createVehicle(flat.stage, flat.ground, 'daft'); w.place(0); while (w.state.s < 8000) w.step(dt, gas(), []); expect(w.state.speed).toBeGreaterThanOrEqual(FLAT_OUT);
+  const v = createVehicle(stage, ground, 'daft'), bot = createBot(stage, 1, 'daft'), car = v.state; let top = 0; v.place(0);
+  for (let t = 0; t < 300 && car.s < road.length; t += dt) { v.step(dt, bot.control(car, dt), []); top = Math.max(top, car.speed); }
+  expect(car.s).toBeGreaterThan(road.length - 1); expect(top).toBeGreaterThan(67);
 });
