@@ -78,7 +78,7 @@ for (const id of MONSTERS) test(id + ' needs a jump of its own, even with a well
       events.length = 0; v.step(STEP, k, events);
       const speed = Math.hypot(c.vel[0], c.vel[2]);
       for (const e of events) if (e.type === 'trick') { flight.trick(before); knocks++; }
-      if (flight.step(c, before, metres, speed)) cheers++;
+      if (flight.step(c, before, metres, speed, id === 'pogo')) cheers++;
       metres = c.airTime ? metres + speed * STEP : 0;
     }
     return [knocks, cheers];
@@ -87,4 +87,31 @@ for (const id of MONSTERS) test(id + ' needs a jump of its own, even with a well
   expect(trial(() => 0, 30, 'road')).toEqual([1, 0]);
   expect(trial(s => s > 16 && s < 24 ? .22 : 0, 35, 'front')[1]).toBe(0);
   for (const tap of ['front', 'air'] as const) expect(trial(ramp, 23, tap)).toEqual([1, 1]);
+});
+
+test('a long crest keeps even a single tap until the rear axle clears', () => {
+  const { car, flight, wheels } = attempt();
+  wheels(false, true); expect(flight.button(car, true)).toBe(false);
+  for (let i = 0; i < 53; i++) expect(flight.button(car, false)).toBe(false);
+  wheels(false, false); car.airTime = STEP;
+  expect(flight.button(car, false)).toBe(true);
+  expect(flight.button(car, false)).toBe(false);
+});
+
+test('only Pogo can use the run up to a wheelie, and only if the back wheels really follow', () => {
+  const drive = (pogo: boolean, air: number, backDown = false) => {
+    const { car, flight, wheels, wait } = attempt();
+    wheels(false, true);
+    for (let i = 0; i < 14; i++) flight.step(car, 0, 0, 31, pogo);
+    if (backDown) { wheels(true, true); flight.step(car, 0, 0, 31, pogo); }
+    wheels(false, false); car.airTime = STEP;
+    flight.step(car, 0, 0, 31, pogo); flight.trick(car.airTime);
+    wheels(false, true); car.airTime = 0;
+    flight.step(car, air, air * 31, 31, pogo);
+    wheels(true, true); return wait(120);
+  };
+  expect(drive(true, .13)).toBe(1);
+  expect(drive(true, .13, true)).toBe(0);
+  expect(drive(true, .03)).toBe(0);
+  expect(drive(false, .13)).toBe(0);
 });

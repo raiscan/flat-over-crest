@@ -1071,7 +1071,7 @@ class Rally {
       const finish = arrived(stage.road, car) && this.lesson?.goal !== 'stop';
       if (this.parts.length && !finish && car.s >= this.parts[0]![0]) { let name = ''; while (this.parts.length && car.s >= this.parts[0]![0]) name = this.parts.shift()![1]; this.ui.toast(name); }
       if (!finish) this.recovery(controls, beforeS);
-      if (flight?.step(car, beforeAir, flown, speed)) {
+      if (flight?.step(car, beforeAir, flown, speed, this.activeCar === 'pogo')) {
         if (!this.shed.rose) {
           this.purse.roses();
           const frame = this.activeCar, body = bodyFor(frame, this.activeTruck?.body);
