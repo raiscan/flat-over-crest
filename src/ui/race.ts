@@ -173,7 +173,7 @@ export class LoadingScreen implements Screen {
       this.placeEl.textContent = 'Test track'; this.name.textContent = spec.name;
       this.facts.textContent = 'Tarmac  ·  Gravel  ·  Snow';
       this.tipWord.textContent = 'Free practice'; this.tip.textContent = 'Take as long as you like. Nothing to pay.';
-      this.shots.show('moose-1'); this.progress(0, 'Putting up the flags'); return;
+      this.shots.show(spec.id); this.progress(0, 'Putting up the flags'); return;
     }
     this.tipWord.textContent = hill ? 'Pick a line' : 'Co-driver says';
     if (hill) {
