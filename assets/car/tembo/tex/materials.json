@@ -292,6 +292,16 @@
   "roughness": 0.82,
   "clearcoat": 0
  },
+ "iridium": {
+  "base": [
+   0.029,
+   0.18,
+   0.25
+  ],
+  "roughness": 0.14,
+  "metallic": 0.84,
+  "clearcoat": 1
+ },
  "alloy": {
   "base": [
    0.55,

@@ -2,6 +2,7 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { CAR_SPEC } from '../../src/contracts.ts';
 import { FRAME, type Bike, type Frame } from '../../src/shared/bikes.ts';
+import { type Helmet, helmetMaterials } from './helmets.ts';
 import { crew, crewMaterials, notes, type Clothes } from './crew.ts';
 import { Press, type UV, type V, X, Y, Z, mul, plus, sub, steps } from './press.ts';
 import { rail } from './open.ts';
@@ -24,7 +25,10 @@ export interface Make {
   /** fork: legs from the middle, how high the lower ones reach, their radius, that of the sleeves and what those are made of */
   legs: [apart: number, high: number, radius: number, sleeve: number, sleeves: string];
   /** where the foot of the stand is hinged */ stand: number;
-  /** what the rider wears, and the co-driver on the back */ clothes: Clothes; mate: Clothes; /** the rider's boots have iron soles of this material, and move by themselves */ iron?: string; flatBoots?: boolean;
+  /** what the rider wears, and the co-driver on the back */ clothes: Clothes; mate: Clothes; helmets: [Helmet, Helmet];
+  /** use another part of a pale livery for the band */ band?: 'secondary' | 'accent';
+  /** the rider's boots have iron soles of this material, and move by themselves */ iron?: string;
+  /** level with the pedals all the way round */ flatBoots?: boolean;
   /** the far-away block that casts the shadow: body, bars (height of middle, height) */ block: [body: number, bars: number];
   rim: { base: V; roughness?: number; metallic?: number };
   /** cast instead of wires: arms, how wide one is, how far it leans round, two and two (a fork) */ cast?: [arms: number, wide: number, sweep?: number, forked?: boolean];
@@ -36,8 +40,8 @@ export interface Make {
   /** false: grips and levers are drawn with the bike as well */ grips?: false;
   /** materials that only this bike has */ own?: Record<string, { base: V; roughness?: number; metallic?: number; clearcoat?: number }>;
 }
-export const crosser: Make = { rims: [21 * .0127, 18 * .0127], wires: true, blocks: [.012, 40, .016, .033], legs: [.093, .82, .024, .034, 'brass'], stand: .392, clothes: 'cross', mate: 'rally', block: [.59, .84], rim: { base: [.091, .108, .134] } };
-export const scooter: Make = { rims: [.127, .127], wires: false, blocks: [0, 28, .006, .036], legs: [.079, .48, .017, .023, dark], stand: .238, clothes: 'chef', mate: 'rally', block: [.31, .48], rim: { base: [.767, .716, .602] } };
+export const crosser: Omit<Make, 'helmets'> = { rims: [21 * .0127, 18 * .0127], wires: true, blocks: [.012, 40, .016, .033], legs: [.093, .82, .024, .034, 'brass'], stand: .392, clothes: 'cross', mate: 'rally', block: [.59, .84], rim: { base: [.091, .108, .134] } };
+export const scooter: Omit<Make, 'helmets'> = { rims: [.127, .127], wires: false, blocks: [0, 28, .006, .036], legs: [.079, .48, .017, .023, dark], stand: .238, clothes: 'chef', mate: 'rally', block: [.31, .48], rim: { base: [.767, .716, .602] } };
 export const plate = (p: Press, name: string, at: V, across: V, up: V, uv: UV, material = paint) =>
   p.skin(name, material, 1, 1, (u, v) => plus(plus(at, across, u - .5), up, .5 - v),
     [across[1] * up[2] - across[2] * up[1], across[2] * up[0] - across[0] * up[2], across[0] * up[1] - across[1] * up[0]], uv);
@@ -188,7 +192,9 @@ export function cycle(id: Bike, make: Make, head: V, brake: V, build: (p: Press)
     p.tube('stand', dark, [-.111, make.stand, .116], foot, .014, lod ? 4 : 8, !lod);
     p.box('stand', dark, foot, [.072, .014, .085]);
     build(p);
-    crew(p, 'rider', make.clothes, { stripe: [.84, .94], iron: make.iron, flatBoots: make.flatBoots }); crew(p, 'mate', make.mate, { passenger: true }); notes(p, 'notes');
+    const stripe: [number, number] = [make.band === 'secondary' ? .5 : make.band === 'accent' ? .84 : .15, .94];
+    crew(p, 'rider', make.clothes, { tails: true, helmet: make.helmets[0], stripe, iron: make.iron, flatBoots: make.flatBoots });
+    crew(p, 'mate', make.mate, { passenger: true, tails: true, helmet: make.helmets[1], stripe }); notes(p, 'notes');
     for (const node of p.nodes.values()) for (const part of node.parts) used.add(part.material);
     p.write(dir + 'car' + (lod ? '_lod' + lod : '') + '.glb');
     console.log(id, lod, p.nodes.size, 'parts', [...p.nodes.values()].reduce((n, node) => n + node.parts.reduce((m, a) => m + a.index.length / 3, 0), 0), 'triangles');
@@ -197,15 +203,15 @@ export function cycle(id: Bike, make: Make, head: V, brake: V, build: (p: Press)
   for (const s of sides) proxy.tube(body, rubber, [-.058, spec.radius, s * spec.wheelbase / 2], [.058, spec.radius, s * spec.wheelbase / 2], spec.radius, 12, true);
   proxy.box(body, paint, [0, .662, .012], [.305, make.block[0], 1.24], .085, blue);
   proxy.box(body, paint, [0, .87, -.488], [.26, make.block[1], .25], 0, blue);
-  if (make === scooter) proxy.box(body, paint, [0, .942, .675], [.57, .36, .48], 0, white);
+  if (id === 'margherita') proxy.box(body, paint, [0, .942, .675], [.57, .36, .48], 0, white);
   proxy.write(dir + 'car_proxy.glb');
   const table = JSON.parse(readFileSync('assets/car/knucklebone/tex/materials.json', 'utf8'));
   table.dash = { base: [1, 1, 1], textures: { color: 'dash_col.webp' }, roughness: .58 };
   const { base, ...finish } = make.rim; table.rim = { base, roughness: .28, metallic: .41, clearcoat: .48, ...finish };
-  table.brass = { base: [.81, .406, .082], metallic: .74, roughness: .32 };
+  table.brass = helmetMaterials.brass;
   table.crust = { base: [.83, .331, .064], roughness: .77 };
   table.card = { base: [.82, .62, .33], roughness: .86 }; table.pie = { ...table.dash };
-  Object.assign(table, crewMaterials, make.own);
+  Object.assign(table, crewMaterials, helmetMaterials, make.own);
   for (const key of Object.keys(table)) if (!used.has(key)) delete table[key];
   for (const key of used) if (!table[key]) throw Error(key);
   table.needles = { rpm: { zero: 2.27, full_scale: -2.27, maximum: dials[0] }, speed: { zero: 2.27, full_scale: -2.27, maximum: dials[1] } };

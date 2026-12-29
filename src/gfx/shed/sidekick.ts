@@ -66,7 +66,8 @@ export function act(): Act {
       // In the seat the passenger passes behind the camera. Keep their hands out beyond the left grip.
       const left = Math.max(0,balance), right = Math.max(0,-balance)*(inside ? .24 : 1), reach = left+right;
       let x = chair-.286*left+.483*right, y = .484+.341*left+.435*right+jump, z = .14+.12*left+.406*right;
-      let bx = x-.405*left+.052*right, by = y+.406+.074*left+.087*right+.058*jump, bz = z-.356+.102*left+.134*right;
+      // At full stretch keep the notes out beyond the goggles and let the left elbow pass under the chin.
+      let bx = x-.405*left+.052*right, by = y+.406+.074*left+.087*right+.058*jump, bz = z-.356+.02*left+.08*right;
       const wave = .021*sin(.32*car.s)*wind;
       let bow = -.52+.22*reach+wave, twist = .38*left-.76*right, bank = -.46*left+.44*right+wave;
       if (changing) {
@@ -130,6 +131,7 @@ export function act(): Act {
           passenger.foot(s,chair+s*.115+.237*right,.297+.18*reach+.118*jump,-.611+.458*left+.703*right);
           offset(hand,board,s*.126,0,0);
           passenger.hand(s,hand[0],hand[1],hand[2]);
+          if (s < 0) passenger.elbow(s,-.32+.63*left,-1,.42);
         }
         passenger.solve(m,false);
       }
