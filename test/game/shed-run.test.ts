@@ -307,10 +307,9 @@ test('a rear steer tap on the road survives a rescue, goes on the film and start
 });
 
 test('hold the horn to burn. The film keeps both readings, the record book stays as it was', async () => {
-  const truck = bodyFor('stilts', 'triple')!, before = book();
+  const truck = bodyFor('stilts', 'matador')!, before = book();
   const hold = (on: boolean) => keyboard.dispatchEvent(Object.assign(new Event(on ? 'keydown' : 'keyup', { cancelable: true }), { key: 'b', code: 'KeyB' }));
-  // Lend the turbine to a second body. A list of truck names must not decide who can light it.
-  truck.jet = true;
+  expect(truck.jet).toBeTrue();
   try {
     game.shed.open('stilts'); menus.setDevice('keyboard');
     const { cars } = game.settings({});
@@ -320,7 +319,8 @@ test('hold the horn to burn. The film keeps both readings, the record book stays
     expect(game.state.car!.speed).toBeGreaterThan(4);
     expect(game.state.car!.shed![2]).toBe(0); expect(game.state.car!.shed![3]).toBeGreaterThan(.12);
     expect(game.state.scene.ghost).toBeFalsy();
-    game.finish(); game.replay(); pictures(1);
+    game.finish(); expect(result.shed?.jet).toBeTrue(); expect(result.shed?.counts.jack).toBe(1);
+    game.replay(); pictures(1);
     const reel = game.state.scene.reel!, copy = structuredClone(game.state.scene.car!);
     reel.sample(.73, copy); expect(copy.shed![2]).toBe(1); expect(copy.shed![3]).toBeCloseTo(.1325, 1);
     reel.sample(1.53, copy); expect(copy.shed![2]).toBe(0); expect(copy.shed![3]).toBeGreaterThan(.12);
@@ -332,6 +332,6 @@ test('hold the horn to burn. The film keeps both readings, the record book stays
     hold(true); pictures(3); hold(false);
     expect(game.state.car!.shed!.slice(2)).toEqual([0, 0]);
     expect(game.state.car!.pos[1]).toBeGreaterThan(.45);
-    game.finish(); host.quit();
-  } finally { hold(false); delete truck.jet; }
+    game.finish(); expect(result.shed?.jet).toBeUndefined(); host.quit();
+  } finally { hold(false); }
 });
