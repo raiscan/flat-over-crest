@@ -88,6 +88,7 @@ uniform vec4 uTyre; uniform vec2 uTyreBack; // 0 gravel, 1 road, 2 snow; how far
 #define KIND_DISC ${KIND.disc}
 #define KIND_CLOTH ${KIND.cloth}
 #define KIND_DIAL ${KIND.dial}
+#define KIND_FIRE ${KIND.fire}
 #define KIND_MIRROR ${KIND.mirror}
 vec4 part(int p, int k) { return texelFetch(uParts, ivec2(k, p), 0); }
 /** mud close to, 0 to 1: crumbs of eight millimetres and of three */ float crumbs(vec3 p) { return 0.5 + (vnoise3(p * 120.0) * 0.72 + vnoise3(p.zxy * 290.0 + 3.0) * 0.28 - 0.5) * 1.28; }
@@ -191,6 +192,8 @@ vec3 bumpBy(vec3 n, vec3 rel, vec2 uv, vec2 t, float strength) { vec3 dx = dFdx(
       float want = uDirtCol.w * mix(0.9, 5.0, edge) / 64.0, whole = clamp(ceil(want * 512.0), 1.0, 400.0) / 512.0; s.model = MODEL_GLOW; s.param = whole; s.albedo = mix(vec3(0.42, 0.72, 1.0), vec3(0.80, 0.95, 1.0), edge) * want / whole; s.normal = s.geo; s.rough = 0.9; return; }
     vec2 gx = dFdx(vUV), gy = dFdy(vUV); int m = int(vWhat.y) * 2; vec4 a = uMat[m], b = uMat[m + 1]; int kind = int(b.z + 0.5), layer = int(b.w); vec3 n = s.geo; float metal = b.x, coat = b.y, clean = 1.0, dial = 0.0; bool print = kind == KIND_DIAL; if (print) { kind = KIND_INSIDE; dial = uGlow[1].w; }
     s.albedo = a.rgb; s.rough = a.a; s.ao = print ? max(vCol.r, 0.55) : vCol.r; // under the hub of a needle it is pitch dark, and from there dark wedges would run across the figures
+    // A hot gas, even in daylight. A solid knot in the plume must not take a shadow or a coat of mud.
+    if (kind == KIND_FIRE) { s.model = MODEL_GLOW; s.param = 0.96; s.normal = n; return; }
     if (kind == KIND_PAINT && !s.front) { kind = KIND_INSIDE; layer = -1; metal = 0.0; coat = 0.0; s.albedo = vec3(0.040, 0.042, 0.045) * (0.8 + 0.4 * vnoise3(vRest * 60.0)); s.rough = 0.8; } /* the sheet metal seen from the seats */
     if (layer >= 0) { vec4 c = texture(uCols, vec3(vUV, float(layer))), t = texture(uBumps, vec3(vUV, float(layer))); if (kind == KIND_MESH && c.a < 0.35 + 0.3 * ign(gl_FragCoord.xy + 7.0)) discard; if (print && uTripInk[2].w != 0.0 && layer == int(uTripInk[3].w)) c.rgb = uTripInk[2].w > 0.0 ? tripped(vUV, c.rgb, max(length(gx), length(gy))) : rolled(vUV, c.rgb, float(layer), gx, gy); if (print && uRed[0].x > 0.0 && layer == int(uRed[0].w)) c.rgb = reddened(vUV, c.rgb, gx, gy); s.albedo *= c.rgb; s.rough = clamp(s.rough * t.b, 0.12, 1.0); n = bumpBy(n, s.rel, vUV, t.rg * 2.0 - 1.0, kind == KIND_INSIDE ? 0.45 : 1.0); if (kind == KIND_INSIDE) s.rough = max(s.rough, 0.5); }
     if (kind == KIND_TYRE && uTyre.x + uTyre.w > 0.0) ${TREAD}

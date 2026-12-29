@@ -41,7 +41,7 @@ What the rest of the renderer can use (all optional; everything already shows wi
     as its tyres. fx.towed / fx.guestTowed = Car.towed: what is dragged along on a rope (src/gfx/tow.ts) raises dust, throws sparks
     from tarmac and leaves two furrows. So does an iron boot in a bend (Act.marks in src/gfx/shed).
   - The afterburner on Stilts uses the same specks as an exhaust flame. The world lends it the moving turbine hinge for each
-    driver. The four little diamonds are part of the truck. Burner draws the fire around them. A ghost has a weaker flame and
+    driver. The blue ring and three white diamonds glow even by day. Burner draws the fire around them. A ghost has a weaker flame and
     still leaves no tracks. Rewinding the film clears the old fire. A second of taps can spend at most 162 specks per engine.
   - Thanks for making Renderer.hdr public; fx uses it for the small dust picture.
 

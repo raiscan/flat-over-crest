@@ -43,18 +43,18 @@ export class Burner {
     const along = (dx * axis[0] + dy * axis[1] + dz * axis[2]) / Math.max(1, Math.hypot(dx, dy, dz));
     // Two interleaved streams, close enough to read as one even looking straight down the nozzle.
     // The short one tints the hottest part of the existing exhaust flame white-blue.
-    const strength = (ghost ? .22 : 1) * Math.min(1, Math.max(.32, 4.7 - along * 4.48));
+    const strength = (ghost ? .16 : 1) * Math.min(1, Math.max(.32, 4.7 - along * 4.48));
     const closing = !burn && !ghost;
     for (let i = 0; i < n - Number(closing); i++) {
       const core = this.core = !this.core, a = this.angle += 2.4, r = outlet.radius * (.026 + .071 * rnd()), ray = this.ray;
       ray[0] = Math.cos(a); ray[1] = Math.sin(a); ray[2] = 0; rotate(q, ray, ray);
       const age = (i + .25 + .5 * rnd()) / n * Math.min(.035, dt), speed = 50 + 5 * rnd(), drift = (core ? .3 : 1.5) * (rnd() - .28);
-      const size = outlet.radius * (core ? .43 : .98) * (.91 + .18 * rnd());
+      const size = outlet.radius * (core ? .532 : .956) * (.91 + .18 * rnd());
       const life = (core ? .034 : .072) * (.96 + .08 * rnd()) * (burst === 8 ? 1.19 : .59 + .41 * power);
-      const light = strength * power * (core ? 1.69 : night ? .18 : .28);
+      const light = strength * power * (core ? 2.24 : night ? .087 : .189);
       specks.add(now - age, SPECK.Flame, x + r * ray[0] - age * vel[0], y + r * ray[1] - age * vel[1], z + r * ray[2] - age * vel[2],
         vel[0] + speed * axis[0] + drift * ray[0], vel[1] + speed * axis[1] + drift * ray[1], vel[2] + speed * axis[2] + drift * ray[2],
-        y - 4, size, life, .23, -.3, core ? 1.48 : 1.19, light, core ? .105 : 1, core ? .32 : .85, 1, rnd());
+        y - 4, size, life, .23, -.3, core ? 1.48 : 1.19, light, core ? .072 : 1, core ? night ? .185 : .291 : .85, 1, rnd());
     }
     // One last puff takes the place of a tongue when the fuel cuts out.
     if (closing) return { x, y, z, vx: vel[0] + axis[0] * 12, vy: vel[1] + axis[1] * 12, vz: vel[2] + axis[2] * 12 };

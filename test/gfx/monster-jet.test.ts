@@ -3,6 +3,7 @@ import { CAR_SPEC, Hit, type CarPose, type SceneFrame } from '../../src/contract
 import { newCamera } from '../../src/game/camera.ts';
 import { vehicleState } from '../../src/game/pose.ts';
 import { Car } from '../../src/gfx/car.ts';
+import { KIND } from '../../src/gfx/carmodel.ts';
 import { Burner } from '../../src/gfx/fx/burner.ts';
 import { createEffects } from '../../src/gfx/fx/index.ts';
 import { SPECK, type Specks } from '../../src/gfx/fx/specks.ts';
@@ -66,6 +67,9 @@ test('the moving engine, the replay, a second seat and a pale ghost each have th
     const spray = spyOn((fx as unknown as { specks: Specks }).specks, 'add');
     const coat = { ...CAR_SPEC.stilts.works, number: 32, wrap: 'none' as const, body: 'matador' };
     player.look(() => coat, 0); await player.choose('stilts'); await player.ready(true);
+    const model = player.model!, fire = model.names.filter(name => name.startsWith('fire_'));
+    expect(fire).toHaveLength(2);
+    for (const name of fire) expect(model.materials[8 * model.names.indexOf(name) + 6]).toBe(KIND.fire);
     const car = vehicleState(), other = vehicleState(), ghost: CarPose = { pos: [-7, 0, 0], quat: [...car.quat], wheels: car.wheels };
     car.shed = [1, .3, 1, .075]; ghost.shed = [...car.shed]; other.shed = [...car.shed]; other.pos[0] = 7;
     const scene: SceneFrame = { dt: 1 / 60, camera: newCamera(), car, ghost, lights: { head: false, brake: false, reverse: false },
@@ -83,6 +87,7 @@ test('the moving engine, the replay, a second seat and a pale ghost each have th
     expect(first.some(c => Math.abs(c[2]) < 1 && c[14] > .5)).toBeTrue();
     expect(first.some(c => c[2] > 6 && c[14] > .5)).toBeTrue();
     expect(first.some(c => c[2] < -6 && c[14] < .4)).toBeTrue();
+    expect(first.every(c => c[2] >= -6 || c[14] < .4)).toBeTrue();
     expect(player.tailGlow).toBeGreaterThan(1);
     ghost.pos[2] -= .5;
     expect(tick().some(c => c[2] < -6 && c[7] > 15 && c[7] < 28)).toBeTrue();

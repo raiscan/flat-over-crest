@@ -24,7 +24,7 @@ import { measure, onPlate, sheetTex, wrap, wrapProgram, type Body } from './wrap
 
 /** what the shader does with a material */
 const NO_DOTS = new Float32Array(MOST_DOTS * 4);
-export const KIND = { plain: 0, paint: 1, head: 2, drive: 3, tail: 4, brake: 5, reverse: 6, indicator: 7, tyre: 8, inside: 9, rim: 10, mesh: 11, disc: 12, cloth: 13, dial: 14, mirror: 15 } as const;
+export const KIND = { plain: 0, paint: 1, head: 2, drive: 3, tail: 4, brake: 5, reverse: 6, indicator: 7, tyre: 8, inside: 9, rim: 10, mesh: 11, disc: 12, cloth: 13, dial: 14, mirror: 15, fire: 16 } as const;
 const GLASS = new Set(['glass', 'lamp_glass']);
 /** the same material on an instrument needle: it lights up with the instruments */ const NEEDLE = 'needle:';
 const INSIDE = new Set(['interior', 'dash', 'fabric', 'suede', 'harness', 'cage', 'suit', 'helmet', 'visor']);
@@ -363,7 +363,7 @@ void main() { a = uHas.x > 0.5 ? texture(uCol, vUV) : vec4(1.0); b = vec4(0.5, 0
   private table(table: Table) {
     this.names.forEach((full, i) => {
       if (i >= MAX_MATERIALS) return; const name = full.replace(NEEDLE, ''), e = table[name], f = FALLBACK[name] ?? FALLBACK.trim, layer = this.layerOf.get(name) ?? -1, own: number[] = e?.base_color ?? e?.base ?? f, c = name === 'lamp_reverse' ? own.map(x => x * 0.6) : own, /* off, it is clear plastic over a dark hollow, not white paint */ textured = this.colored.has(name), taxi = this.names.includes('lamp_roof'), lamp = taxi && name === 'lamp_indicator' ? undefined : name === 'lamp_roof' ? 'indicator' as const : /^lamp_(head|drive|tail|brake|reverse|indicator)$/.exec(name)?.[1] as 'head' | undefined;
-      const kind = lamp ? KIND[lamp] : name === 'paint' ? KIND.paint : name === 'tyre' || name === 'slick' ? KIND.tyre : name === 'rim' ? KIND.rim : name === 'disc' ? KIND.disc : name === 'mesh' ? KIND.mesh : name === 'suit' ? KIND.cloth : name === 'mirror' ? KIND.mirror : name === 'dash' || name === 'torch' || name === 'ping' /* what the blade on the tail says: lit at night like a dial */ || name.startsWith('bulb_') && (this.id === 'piggyback' || monster(this.id)) || full !== name ? KIND.dial : INSIDE.has(name) ? KIND.inside : KIND.plain;
+      const kind = lamp ? KIND[lamp] : name.startsWith('fire_') ? KIND.fire : name === 'paint' ? KIND.paint : name === 'tyre' || name === 'slick' ? KIND.tyre : name === 'rim' ? KIND.rim : name === 'disc' ? KIND.disc : name === 'mesh' ? KIND.mesh : name === 'suit' ? KIND.cloth : name === 'mirror' ? KIND.mirror : name === 'dash' || name === 'torch' || name === 'ping' /* what the blade on the tail says: lit at night like a dial */ || name.startsWith('bulb_') && (this.id === 'piggyback' || monster(this.id)) || full !== name ? KIND.dial : INSIDE.has(name) ? KIND.inside : KIND.plain;
       const shiny = /mirror|reflector/.test(name), metal = shiny || /^metal_|disc/.test(name) || (name === 'rim' && CAR_SPEC[this.id].paint !== 'colours') ? 1 : name === 'steel_worn' ? f[4] : (this.suit || this.springs) && e?.metallic !== undefined ? e.metallic : 0, coat = name === 'paint' ? (CAR_SPEC[this.id].paint === 'colours' ? 1 : 0.45) : e?.clearcoat !== undefined && e.clearcoat > 0.25 && !shiny ? Math.min(1, e.clearcoat * 1.4) : name === 'visor' ? 1 : f[5] > 0.4 ? f[5] : 0;
       this.works.set([textured ? 1 : c[0], textured ? 1 : c[1], textured ? 1 : c[2], name === 'mirror' ? 0.03 : shiny ? 0.05 : Math.max(0.12, layer >= 0 && e?.textures?.roughness ? 1 : e?.roughness ?? f[3]), metal, coat, kind, layer], i * 8);
     });
