@@ -50,7 +50,7 @@ export const FAULT: Record<FaultId, Fault> = {
   wiring: { name: 'Damp electrics', thing: 'Electrics', feel: 'Water makes it stutter.', why: 'The wiring was repaired at home, by candlelight.', price: 90, minutes: 10,
     bodge: { how: 'Half a can of water spray', minutes: 2, price: 4, leaves: 0.5 },
     hints: ['A fine-weather car.', 'Does not care for rain. Who does?', 'Wipers and radio work, though not together.'] },
-  tyres: { name: 'Bald tyres', thing: 'Tyres', feel: 'It slides where others only drive.', why: 'The tread has stayed behind on many roads.', price: 330, minutes: 8,
+  tyres: { name: 'Bald tyres', thing: 'Tyres', feel: 'It slides where others only drive.', why: 'The tread has stayed behind on many roads.', price: 330, minutes: 4,
     hints: ['Tyres are round, black and nearly free of tread.', 'Very quiet tyres. Nothing left to make a noise.', 'Tyres good for another summer, if dry.'] },
   exhaust: { name: 'Blowing exhaust', thing: 'Exhaust', feel: 'Loud. Very loud.', why: 'The silencer has rusted through.', price: 120, minutes: 12,
     bodge: { how: 'A baked-bean tin and two clips', minutes: 4, price: 1, leaves: 0.4 },
@@ -67,7 +67,7 @@ export const FAULT: Record<FaultId, Fault> = {
 /** said in the car at the moment it happens. 'boiling' and 'fading' go away again when the driver lets them */
 export const BREAKS: Record<FaultId | 'boiling' | 'fading', string> = {
   engine: 'The engine sounds tired', clutch: 'The clutch is slipping', synchros: 'The gearbox protests', dampers: 'The dampers have given up', steering: 'The steering is bent', discs: 'The brake pedal shakes', handbrake: 'The handbrake cable is slack',
-  radiator: 'Something is dripping in front', sump: 'It leaves a trail of oil', wiring: 'Something crackles behind the dashboard', tyres: 'The tyres are finished', exhaust: 'That was the exhaust', lamp: 'One lamp is dark', sills: 'Something creaks', body: 'It has looked better',
+  radiator: 'Something is dripping in front', sump: 'Oil leak! Mind the engine', wiring: 'Something crackles behind the dashboard', tyres: 'The tyres are finished', exhaust: 'That was the exhaust', lamp: 'One lamp is dark', sills: 'Something creaks', body: 'It has looked better',
   boiling: 'It boils! Lift off for a while', fading: 'Hot brakes. Give them a rest',
 };
 
@@ -79,7 +79,7 @@ const tidy = (x: number) => (x < 20 ? Math.round(x) : x < 500 ? Math.round(x / 5
 const rate = (id: PrivateCar) => lineOf(id).dear ** 0.8;
 /** what it costs to put it right for good, and how long that takes in a service park */
 export const repairPrice = (id: PrivateCar, f: FaultId, sev: number): number => (sev > 0 ? Math.max(3, tidy(FAULT[f].price * rate(id) * (f === 'body' ? sev : 0.35 + 0.65 * sev))) : 0);
-export const repairMinutes = (f: FaultId, sev: number): number => Math.max(2, Math.round(FAULT[f].minutes * (0.5 + 0.5 * sev)));
+export const repairMinutes = (f: FaultId, sev: number): number => f === 'tyres' ? FAULT.tyres.minutes : Math.max(2, Math.round(FAULT[f].minutes * (0.5 + 0.5 * sev)));
 /** everything that somebody would call a fault */
 export const allRepairs = (id: PrivateCar, ills: Ills): number => FAULTS.reduce((sum, f) => sum + ((ills[f] ?? 0) >= TROUBLE ? repairPrice(id, f, ills[f]!) : 0), 0);
 
@@ -108,7 +108,12 @@ export function knock(kind: HitKind, speed: number, front: number, right: number
 export function thump(speed: number, belly: boolean, tough: Tough, hurt: Hurt): void {
   const x = over(speed - (belly ? 2.5 : 4.8)) / 5; if (!x) return; const bare = tough.guard ? 0.12 : 1;
   hurt('sump', x * (belly ? 0.4 : 0.12) * bare); hurt('exhaust', x * (belly ? 0.22 : 0.06) * (tough.guard ? 0.5 : 1));
-  hurt('dampers', x * (belly ? 0.08 : 0.2) * (1 - 0.6 * tough.suspension)); hurt('steering', over(x - 0.6) * 0.12);
+  hurt('dampers', x * (belly ? 0.04 : 0.09) * (1 - 0.6 * tough.suspension)); hurt('steering', over(x - 0.6) * 0.12);
 }
 /** what a kilometre takes out of it, by itself */
-export const PER_KM = { tyres: 0.009, dampers: 0.004, discs: 0.002, clutch: 0.003, engine: 0.0012, synchros: 0.0015 } as const;
+export const PER_KM = { tyres: 0.0028, dampers: 0.003, discs: 0.002, clutch: 0.003, engine: 0.00012, synchros: 0.0015 } as const;
+
+/** A seep that nobody could have seen costs no engine. */
+export const oilWear = (leak: number): number => leak < TROUBLE ? 1 : 1 + 2*leak;
+/** The first half minute of boiling on each road costs power alone. */
+export const HOT_GRACE = 30, HOT_WEAR = .000045;

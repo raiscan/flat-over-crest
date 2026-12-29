@@ -3,6 +3,7 @@
 import { inShed } from '../shared/shed.ts';
 import { CAR_SPEC, type StageSpec } from '../contracts.ts';
 import { PHOTO_FILTERS, type NavInput, type PhotoFilter, type PhotoParams, type ReplayFrame, type ResultsData, type StagePreview } from './types.ts';
+import { SetupKey } from './setup.ts';
 import { lessonOf } from './career.ts';
 import { pointed } from './aloud.ts';
 import { ActionBar, Form, Prompts, cycle, pageHead, type Ctx, type FormRow, type Screen } from './core.ts';
@@ -215,6 +216,7 @@ export class LoadingScreen implements Screen {
 // ------------------------------------------------------------------------------------------------ results
 
 export class ResultsScreen implements Screen {
+  private setup: SetupKey;
   readonly el: HTMLElement;
   private safe = h('div', 'foc-safe');
   private prompts: Prompts;
@@ -227,7 +229,7 @@ export class ResultsScreen implements Screen {
   /** the medal of the road, as it is shown */ private road: Shown | null = null;
   private bits: HTMLElement | null = null;
   constructor(private ctx: Ctx, private on: { next: (spec: StageSpec) => void; /** from the heat to the final */ final: () => void; /** the next road of a championship, or its trophy */ season: (q: Series) => void; /** the next stage of Dust Run, or its page */ journey: (to: 'next' | 'page') => void; replay: () => void; retry: () => void; quit: () => void }) {
-    this.prompts = new Prompts(ctx); this.bar = new ActionBar(ctx); this.purse = new PurseTag(ctx); this.earned = new Payout(ctx, this.purse);
+    this.setup = new SetupKey(ctx); this.prompts = new Prompts(ctx); this.bar = new ActionBar(ctx); this.purse = new PurseTag(ctx); this.earned = new Payout(ctx, this.purse);
     this.bar.el.style.setProperty('--i', '10');
     this.el = h('div', 'foc-screen foc-results', h('div', 'foc-shade full'), this.safe);
   }
@@ -314,10 +316,10 @@ export class ResultsScreen implements Screen {
     }
 
     this.bits?.remove(); this.bits = platinum?.first ? this.el.appendChild(confetti(70)) : null;
-    this.safe.append(pageHead(opened ? 'The other way is open!' : d.standing?.heat ? 'Qualifying complete' : d.dust ? d.dust.over === null ? 'Stage complete' : 'You are there!' : d.rival?.won || d.standing?.place === 1 ? 'You won the race!' : d.standing ? 'Final complete' : 'Stage complete', this.purse.el), top, this.earned.el, h('div', 'tables', splits, h('div', ''), targets), this.bar.el, this.prompts.el);
+    this.safe.append(pageHead(opened ? 'The other way is open!' : d.standing?.heat ? 'Qualifying complete' : d.dust ? d.dust.over === null ? 'Stage complete' : 'You are there!' : d.rival?.won || d.standing?.place === 1 ? 'You won the race!' : d.standing ? 'Final complete' : 'Stage complete', h('div','foc-fit-tools', this.setup.el, this.purse.el)), top, this.earned.el, h('div', 'tables', splits, h('div', ''), targets), this.bar.el, this.prompts.el);
     this.refresh(); this.earned.clear(); this.earned.el.classList.toggle('two', !!car); this.paid = false;
   }
-  refresh(): void { this.prompts.set([{ nav: 'ok', label: 'Choose' }, { nav: 'left', label: 'Move' }]); }
+  refresh(): void { this.setup.refresh(); this.prompts.set([{ nav: 'ok', label: 'Choose' }, { nav: 'left', label: 'Move' }]); }
   enter(): void {
     const d = this.data;
     this.since = performance.now();
@@ -327,7 +329,7 @@ export class ResultsScreen implements Screen {
   }
   leave(): void { this.earned.clear(); }
   says(): string[] { const medal = this.road, rival = this.data?.rival; return [...(rival ? [rival.won ? `You beat ${rival.name}!` : `${rival.name} was quicker`] : []), ...(medal ? [medalWord(medal)] : rival ? [] : ['Well done!']), ...pointed(this.el)]; }
-  nav(input: NavInput): void { if (performance.now() - this.since >= 1100) { if (this.data?.shed && input === 'back') this.on.quit(); else this.bar.nav(input); } } // before that the fingers are still driving
+  nav(input: NavInput): void { if (performance.now() - this.since >= 1100) { if (input === 'tabL' && this.data && !this.data.shed) this.setup.open(this.data.spec); else if (this.data?.shed && input === 'back') this.on.quit(); else this.bar.nav(input); } } // before that the fingers are still driving
 }
 
 // ------------------------------------------------------------------------------------------------ replay bar

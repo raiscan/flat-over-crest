@@ -11,7 +11,7 @@ import { css } from './css.ts';
 import { add, clear, h, s, svg, toggle } from './dom.ts';
 import { delta, medalWord, placeWord, speedValue, stageTime } from './format.ts';
 import { INK, SIGNAL, icon, medalDisc, trophy } from './glyphs.ts';
-import { n1, path, stroke } from './setup.ts';
+import { SetupKey, n1, path, stroke } from './setup.ts';
 
 /** the colour of a licence: red like the learner's plate, then one for each step up */
 const TONE: Record<Level['id'], string> = { l: '#d5202a', c: '#1f8a3f', n: '#1f5fc4', i: '#7b35a8', w: '#c98a12' };
@@ -151,7 +151,7 @@ export class CareerScreen implements Screen {
   private rows: { level: Level; el: HTMLElement; badge: HTMLElement; tiles: { id: string; el: HTMLElement }[] }[];
   private note = h('p', 'foc-note rise');
   private who = h('div', 'who rise');
-  private r = 0; private c = 0;
+  private r = 0; private c = 0; private inGarage = false;
   constructor(private ctx: Ctx) {
     this.prompts = new Prompts(ctx); this.purse = new PurseTag(ctx); this.note.style.setProperty('--i', '8'); this.who.style.setProperty('--i', '6');
     this.rows = LEVELS.map((level, r) => {
@@ -177,7 +177,7 @@ export class CareerScreen implements Screen {
         if (rally) { t.prepend(trophy(grade)); if (on?.id === id) t.appendChild(h('div', 'roads', ...level.rally.roads.map((_, i) => h('i', i < on.runs.length ? 'on' : '')))); } else if (grade) t.appendChild(medalDisc(MEDAL[grade]));
       }
     }
-    this.car(); this.refresh(); const r = LEVELS.indexOf(levelOf(next)); this.focus(r, this.rows[r]!.tiles.findIndex(t => t.id === next), false);
+    this.car(); this.refresh(); if (this.inGarage) { this.inGarage = false; this.focus(this.r,this.c,false); return; } const r = LEVELS.indexOf(levelOf(next)); this.focus(r, this.rows[r]!.tiles.findIndex(t => t.id === next), false);
   }
   private car(): void {
     const spec = CAR_SPEC[this.ctx.settings().car], several = this.ctx.host.career.cars().length > 1, chev = (way: 'left' | 'right') => { const b = h('button', 'chev', icon(way)); b.type = 'button'; b.addEventListener('click', () => this.swap(way === 'left' ? -1 : 1)); return b; };
@@ -209,7 +209,11 @@ export class CareerScreen implements Screen {
     if (input === 'up') this.focus(this.r - 1, this.c); else if (input === 'down') this.focus(this.r + 1, this.c);
     else if (input === 'left') this.focus(this.r, this.c - 1); else if (input === 'right') this.focus(this.r, this.c + 1);
     else if (input === 'ok') this.go(); else if (input === 'tabR') this.swap(1);
-    else if (input === 'tabL') { this.ctx.host.sound('select'); this.ctx.open('garage', true); }
+    else if (input === 'tabL') {
+      const { id } = this.rows[this.r]!.tiles[this.c]!, spec = testOf(id)?.road ?? before(this.ctx,id)?.spec;
+      if (spec) this.ctx.consider(spec);
+      this.inGarage = true; this.ctx.host.sound('select'); this.ctx.open('garage', true);
+    }
     else if (input === 'back') { this.ctx.host.sound('back'); this.ctx.open('race'); }
   }
 }
@@ -217,13 +221,14 @@ export class CareerScreen implements Screen {
 // ------------------------------------------------------------------------------------------------ after a test, or a road of a rally
 
 export class CareerResultsScreen implements Screen {
+  private setup: SetupKey;
   readonly el: HTMLElement;
   private safe = h('div', 'foc-safe');
   private prompts: Prompts; private bar: ActionBar; private purse: PurseTag; private earned: Payout;
   private bits: HTMLElement | null = null;
   private data: CareerResults | null = null; private paid = false; private since = 0;
   constructor(private ctx: Ctx, private on: { next: (road: Plan) => void; replay: () => void; retry: () => void; quit: () => void }) {
-    this.prompts = new Prompts(ctx); this.bar = new ActionBar(ctx); this.purse = new PurseTag(ctx); this.earned = new Payout(ctx, this.purse); this.bar.el.style.setProperty('--i', '9');
+    this.setup = new SetupKey(ctx); this.prompts = new Prompts(ctx); this.bar = new ActionBar(ctx); this.purse = new PurseTag(ctx); this.earned = new Payout(ctx, this.purse); this.bar.el.style.setProperty('--i', '9');
     this.el = h('div', 'foc-screen foc-cres', h('div', 'foc-shade full'), this.safe);
   }
   show(d: ResultsData, c: CareerResults): void {
@@ -241,7 +246,7 @@ export class CareerResultsScreen implements Screen {
     }
     const go = (id: string) => () => { const road = before(this.ctx, id); if (road) this.on.next(road); else career.start(id); }, next = c.next, then = testOf(next), on = career.on, label = then ? then.word : on?.id === next ? `Road ${on.runs.length + 1}: ${levelOf(next).rally.roads[on.runs.length]!.name}` : levelOf(next).rally.name;
     this.bar.set([this.ctx.host.purse.fresh.length ? { label: 'Your prize!', act: this.on.quit } : { label, act: go(next) }, ...(test ? [{ label: 'Again', act: this.on.retry }] : []), { label: 'Watch the replay', act: this.on.replay }, { label: 'Career', act: this.on.quit }]);
-    this.safe.append(pageHead(`Career / ${level.name}`, this.purse.el), main, side, this.bar.el, this.prompts.el);
+    this.safe.append(pageHead(`Career / ${level.name}`, h('div','foc-fit-tools', this.setup.el, this.purse.el)), main, side, this.bar.el, this.prompts.el);
     if (c.opened) side.appendChild(rise(h('div', 'foc-h2 open', plate(c.opened), `Next: ${c.opened.name}!`), 7));
     if (c.licence || c.reward.cups.length) this.el.appendChild(this.bits = confetti(70));
     this.refresh();
@@ -250,7 +255,7 @@ export class CareerResultsScreen implements Screen {
   private card(level: Level): HTMLElement {
     const { car, number } = this.ctx.settings(), el = h('div', 'foc-card', h('div', 'hd2', 'Rally licence'), h('dl', '', 'Car', h('dd', '', CAR_SPEC[car].name), 'Number', h('dd', '', String(number)), 'Level', h('dd', '', level.name)), plate(level), h('div', 'foc-stamp', 'Passed')); el.style.setProperty('--tone', TONE[level.id]); return el;
   }
-  refresh(): void { this.prompts.set([{ nav: 'ok', label: 'Choose' }, { nav: 'left', label: 'Move' }]); }
+  refresh(): void { this.setup.refresh(); this.prompts.set([{ nav: 'ok', label: 'Choose' }, { nav: 'left', label: 'Move' }]); }
   enter(): void {
     this.since = performance.now(); const c = this.data; if (!c || this.paid) return; this.paid = true;
     this.ctx.host.sound(c.licence || c.reward.cups.length ? 'record' : c.test || c.rally!.place < 4 ? 'medal' : 'finish'); this.earned.pay(c.reward);
@@ -262,6 +267,10 @@ export class CareerResultsScreen implements Screen {
   leave(): void { this.earned.clear(); }
   nav(input: NavInput): void {
     if (performance.now() - this.since < 1100 || this.bar.nav(input)) return; // at first the fingers are still driving
+    if (input === 'tabL' && this.data) {
+      const id = this.data.test && this.bar.selected === this.on.retry ? this.data.id : this.data.next;
+      this.setup.open(testOf(id)?.road ?? before(this.ctx,id)!.spec); return;
+    }
     if (input === 'back' || input === 'start') { this.ctx.host.sound('back'); this.on.quit(); }
   }
 }

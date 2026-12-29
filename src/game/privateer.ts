@@ -11,7 +11,7 @@ import { entries, regulars } from '../shared/privateer/field.ts';
 import { RAID, minutesFor, raidOf, type Raid } from '../shared/privateer/raid.ts';
 import { course, crossTable, due, meetingOf, richer, untilRally, weekendOf, type Meeting, type Weekend } from '../shared/privateer/calendar.ts';
 import { SILVER, readCabinet, region, score, type Cabinet, type Region, CLASSES, CONES, EXAM, PURIST, RIVALS, SIGNATURES, checks, classOf, delivered, levelFor, passMark, passed, roundOf, sprintOf, table, valueOf, wage, type Class, type Leaving, type Row, type Sprint } from '../shared/privateer/events.ts';
-import { FAULTS, TROUBLE, canHave, repairPrice, type Blame, type FaultId, type Ills } from '../shared/privateer/faults.ts';
+import { FAULT, FAULTS, TROUBLE, canHave, repairPrice, type Blame, type FaultId, type Ills } from '../shared/privateer/faults.ts';
 import { MILE, recordDrive, called, cost, felt, ill, learn, mend, nameOf, newFit, secret, withPart, withoutPart, worth, type Motor } from '../shared/privateer/motor.ts';
 import { DECALS, asSold, colourOf, suggest } from '../shared/privateer/paint.ts';
 import { COVER, EXCESS, covered, quote, rebuilt, type Offer, REPLY, caller, dealer, haggle, look, lookFee, markedDown, printPaper, printShelf, type Ad, type Answer, type Caller, type Paper } from '../shared/privateer/paper.ts';
@@ -19,7 +19,7 @@ import { GROUPS, cures, groupOf, partPrice, partWorth, steps, type GroupId } fro
 import { EXTRA, readKit, readKnobs, type Extra, type Dial } from '../shared/privateer/specials.ts';
 import { bargain, beforeStripping } from '../sim/workshop.ts';
 import { adjustable } from '../sim/adjust.ts';
-import { MOST_LATE, penalty, tasks, work, type Job, type Task } from '../shared/privateer/service.ts';
+import { MOST_LATE, asIs, penalty, sameJob, setupMinutes, tasks, work, type Arrival, type Job, type Task } from '../shared/privateer/service.ts';
 import { SYSTEM, SYSTEMS, has, missing, purist, range, type SystemId } from '../shared/privateer/tech.ts';
 import type { Goal } from '../shared/career.ts';
 import { HEAT } from '../stage/circuit.ts';
@@ -45,7 +45,7 @@ export interface Event {
   /** seconds, road by road, with everything the officials have added */ times: number[];
   /** nothing has helped so far */ pure: boolean;
   /** in the heat of a rallycross meeting: who has come home at which place, 1 to 5 */ heat?: number;
-  /** between two roads: minutes gone, and what for */ service: { spent: number; done: string[] } | null;
+  /** between two roads: minutes gone, and what for */ service: { spent: number; done: string[]; arrival?: Arrival } | null;
 }
 /** where the money came from and where it went, from the first week on: the bank statement forgets, this does not */
 export const PURPOSE = ['prizes', 'wages', 'cars', 'parts', 'mending', 'fees'] as const;
@@ -59,7 +59,7 @@ export interface PrivateerResults {
   test: { goal: Goal; value: number; mark: number; passed: boolean; /** all four are done, just now */ licence: boolean; /** and it was a very good one: the mark for that, and whether it was reached */ best: number; fine: boolean; /** pounds from the club, for the fourth of these */ honours: number } | null;
   rally: { cars: PrivateCar[]; road: number; roads: number; rows: Row[]; place: number; over: boolean; prize: number; purist: number; /** rallies of this class finished, when this was the end of one */ signatures: number; /** pounds from the patron of the class, for the first time among the first three */ patron: number } | null;
   round: { arrived: number; dropped: number; melted: number; wage: number } | null;
-  bill: Damage[];
+  bill: Damage[]; hot?: number;
   /** seconds added for being late out of the service park */ late: number;
   /** a class has just opened */ opened: Class | null;
   /** the farmer has just given his tractor away, to the garage of the normal game */ tractor?: boolean;
@@ -69,7 +69,7 @@ export interface PrivateerResults {
 /** how a race on a circuit has ended: everybody, the first one first */
 export interface Finish extends Leaving { table?: readonly { name: string; time: number; you: boolean }[] }
 /** what the drive has done, as src/sim/workshop.ts tells it */
-export interface Toll { ills: Ills; side: -1 | 1; metres: number; seconds?: number; spilt: number; blame: Partial<Record<FaultId, Blame>> }
+export interface Toll { ills: Ills; side: -1 | 1; metres: number; seconds?: number; hot?: number; spilt: number; blame: Partial<Record<FaultId, Blame>> }
 
 /** what the paper says about winning, about trees, and about coming last; never the same two weeks running */
 const CHEERS = ['The marquee was too small for all of the relatives.', 'The cup is in the window of the bakery, behind the buns.', 'The brass band has learned a second song.', 'Hats were thrown. Two are still in the oak.'];
@@ -203,6 +203,12 @@ export class Privateer {
     const e = obj(k.event), kind = e.kind as Kind, id = text(e.id, 4); if (!['test', 'rally', 'sprint', 'round', 'cross', 'raid'].includes(kind) || !CLASSES.some(c => id.startsWith(c.id))) return;
     const motor = kind === 'round' ? van() : kept[Math.floor(num(e.motor, 0, ROOM, 99))], times = list(e.times).filter((t): t is number => typeof t === 'number' && t > 0), s = obj(e.service);
     if (motor) this.event = { kind, id, ...(e.limited === true && { limited: true }), seed: Math.floor(num(e.seed, -(2 ** 31), 2 ** 31, 1)), week: this.week, motor, times, pure: e.pure === true, ...(kind === 'cross' && times.length ? { heat: Math.floor(num(e.heat, 1, 5, 5)) } : {}), service: e.service ? { spent: num(s.spent, 0, 99, 0), done: list(s.done).map(t => text(t, 60)).slice(0, 30) } : null };
+    const park = this.event?.service, start = obj(s.arrival);
+    if (park && motor && start.fit) {
+      const arrival: Arrival = { fit: readFit(obj(start.fit)), knobs: readKnobs(obj(start.knobs)) };
+      if (start.fresh === true && !ill(motor,'tyres') && park.spent >= FAULT.tyres.minutes) arrival.fresh = true;
+      if (setupMinutes(arrival,asIs(motor)) <= park.spent) park.arrival = arrival;
+    }
     if (this.event && times.length >= this.roads(this.event).length) this.event = null;
   }
   save(): void {
@@ -371,7 +377,7 @@ export class Privateer {
   /** Pays and goes. When the scrutineer finds something its owner did not know, nobody pays and the faults are named */
   enter(kind: Kind, id: string): StageSpec | { found: FaultId[] } | null {
     // The other window may have paid, finished or spent the last minutes before its storage event reaches us.
-    if (kind === 'raid' && this.look()) return null;
+    if ((kind === 'raid' || kind === 'test') && this.look()) return null;
     if (this.bar(kind, id)) return null; const cls = kind === 'round' ? CLASSES[0]! : this.classFor(kind, id), m = kind === 'round' ? van() : this.motor!;
     if (kind !== 'test' && kind !== 'round') { const found = checks(cls, m).filter(c => !c.ok).map(c => (c.id === 'sills' ? 'sills' : 'exhaust') as FaultId); if (found.length) { learn(m, ...found); this.save(); return { found }; } }
     const e: Event = { kind, ...((kind === 'rally' || kind === 'cross' || kind === 'sprint' || kind === 'raid') && { limited: true }), id: kind === 'rally' || kind === 'test' ? id : cls.id, seed: hash32(this.seed, this.week), week: this.week, motor: m, times: [], pure: true, service: null }, fee = this.fee(kind, id);
@@ -380,7 +386,7 @@ export class Privateer {
   /** the road that comes now */
   get road(): StageSpec | null { const e = this.event; return e ? this.roads(e)[e.times.length] ?? null : null; }
   /** out of the service park: what it has cost in seconds is on the clock of the next road */
-  drive(): StageSpec | null { const e = this.event; if (!e || e.kind === 'raid' && this.look()) return null; if (e.kind === 'trial') return this.road; e.pure &&= purist(e.motor); this.save(); return this.road; }
+  drive(): StageSpec | null { const e = this.event; if (!e || (e.service || e.kind === 'raid') && this.look()) return null; if (e.kind === 'trial') return this.road; e.pure &&= purist(e.motor); this.save(); return this.road; }
   get late(): number { const e = this.event; return e?.service ? penalty(e.service.spent, minutesFor(e)) : 0; }
 
   /** Where one stands on the grid of the final: the place in the heat, or behind everybody when the car was not ready. Null: this is the heat, or no race at all */
@@ -407,8 +413,10 @@ export class Privateer {
     return e;
   }
   finish(d: Finish, toll: Toll): PrivateerResults | null {
-    const drove = this.event?.motor, e = this.home(); if (!e) return null; const cls = classOf(e.id), level = levelFor(cls), roads = this.roads(e), spec = roads[e.times.length]!, m = e.motor, heat = e.kind === 'cross' && !e.times.length, late = e.kind === 'cross' ? 0 : this.late, name = this.nameOf(e), opened = this.open;
-    const out: PrivateerResults = { kind: e.kind, id: e.id, name, cls, motor: m, test: null, rally: null, round: null, bill: e.kind === 'round' || e.kind === 'trial' ? [] : this.toll(m, toll, drove), late, opened: null, paid: this.fee(e.kind, e.id), earned: 0, before: this.marks[spec.id]?.time ?? null };
+    // Another window can still undo a job in the park. We left with the minutes on our own clock.
+    const drove = this.event?.motor, late = this.event?.kind === 'cross' ? 0 : this.late;
+    const e = this.home(); if (!e) return null; const cls = classOf(e.id), level = levelFor(cls), roads = this.roads(e), spec = roads[e.times.length]!, m = e.motor, heat = e.kind === 'cross' && !e.times.length, name = this.nameOf(e), opened = this.open;
+    const out: PrivateerResults = { kind: e.kind, id: e.id, name, cls, motor: m, hot: toll.hot, test: null, rally: null, round: null, bill: e.kind === 'round' || e.kind === 'trial' ? [] : this.toll(m, toll, drove), late, opened: null, paid: this.fee(e.kind, e.id), earned: 0, before: this.marks[spec.id]?.time ?? null };
     if (e.kind === 'trial') { const before = this.money; out.before = null; out.bill = this.handBack(m, toll); out.paid = before - this.money; return out; }
     if (e.kind !== 'round' && !heat && d.time < (out.before ?? Infinity)) this.marks[spec.id] = { time: Math.round(d.time * 100) / 100, id: m.id };
     if (e.kind === 'round') {
@@ -442,7 +450,8 @@ export class Privateer {
     // A job in the other window may have put some of the old wear right.
     this.changed(m); // the caller must not keep yesterday's price through a crash and retirement in service
     const bill: Damage[] = [];
-    for (const f of FAULTS) { const was = ill(m, f), is = Math.min(1, (t.ills[f] ?? 0) + (was - ill(drove, f))); if (is <= was) continue; m.ills[f] = Math.round(is * 1000) / 1000; const blame = t.blame[f];
+    for (const f of FAULTS) { const was = ill(m, f), is = Math.min(1, (t.ills[f] ?? 0) + (was - ill(drove, f))); if (is <= was) continue; m.ills[f] = Math.round(is * 1e6) / 1e6; // a short road takes less than a thousandth of an engine
+      const blame = t.blame[f];
       if (!blame && covered(m, this.week, f, was, is)) {
         this.note(`${nameOf(m.id)}: ${called(m, f).toLowerCase()} put right under guarantee.`); mend(m, f); bill.push({ fault: f, was, is, price: 0, covered: true });
       } else if (blame || (is >= TROUBLE && was < TROUBLE)) bill.push({ fault: f, was, is, ...(blame ? { blame } : {}), price: repairPrice(m.id, f, is) }); }
@@ -459,13 +468,18 @@ export class Privateer {
 
   // ---------------------------------------------------------------------------------------------- the service park
 
-  get tasks(): Task[] { const e = this.event; return e?.service ? tasks(e.motor) : []; }
+  get tasks(): Task[] { const e = this.event; return e?.service ? tasks(e.motor, e.service.arrival) : []; }
   /** can this still be done? Late is allowed, very late is not */
   can(t: Task): boolean { const e = this.event; return !!e?.service && t.price <= this.money && e.service.spent + t.minutes <= minutesFor(e) + MOST_LATE; }
   service(job: Job): boolean {
-    if (this.event?.kind === 'raid' && this.look()) return false;
-    const e = this.event, t = this.tasks.find(q => JSON.stringify(q.job) === JSON.stringify(job)); if (!e?.service || !t || !this.can(t)) return false;
-    work(e.motor, job); e.service.spent += t.minutes; e.service.done.push(t.name); if (t.price) this.book(`${job.kind === 'mend' ? `${t.name}, put right in a field` : t.name}.`, -t.price, 'mending', e.motor); this.save(); return true;
+    if (this.look()) return false;
+    const e = this.event, t = this.tasks.find(q => sameJob(q.job,job)); if (!e?.service || !t || !this.can(t)) return false;
+    if (job.kind === 'tyres' || job.kind === 'page' || job.kind === 'adjust') e.service.arrival ??= asIs(e.motor);
+    else {
+      if (job.kind === 'mend' && job.fault === 'tyres') e.service.arrival = { ...(e.service.arrival ?? asIs(e.motor)), fresh: true }; // four wheels come off only once
+      e.service.done.push(job.kind === 'mend' && job.fault === 'tyres' ? 'New tyres' : t.name);
+    }
+    work(e.motor, job); e.service.spent += t.minutes; if (t.price) this.book(`${job.kind === 'mend' ? `${t.name}, put right in a field` : t.name}.`, -t.price, 'mending', e.motor); this.save(); return true;
   }
 
   // ---------------------------------------------------------------------------------------------- the paper
@@ -510,6 +524,10 @@ export class Privateer {
   borrow(o: Offer): boolean {
     if (this.noPicture || this.look() || this.money < EXCESS) return false;
     const t = this.ticket(o); if (!t) return false;
+    for (const key of SYSTEMS) {
+      const n = o.motor.set[key]; if (n !== undefined && range(t.motor,key).includes(n)) t.motor.set[key] = n;
+    }
+    for (const key of Object.keys(readKnobs(o.motor.knobs ?? {})) as Dial[]) if (adjustable(t.motor,key)) (t.motor.knobs ??= {})[key] = o.motor.knobs![key]!;
     this.event = { kind: 'trial', id: 'l', seed: this.seed, week: this.week, motor: t.motor, pure: false, times: [], service: null };
     return true;
   }
@@ -564,7 +582,7 @@ export class Privateer {
   /** has a system fitted */
   wire(m: Motor, s: SystemId): boolean { if (!this.free(m) || has(m, s) || missing(m, s).length || !this.pays(`${SYSTEM[s].name} for the ${nameOf(m.id)}.`, SYSTEM[s].price, 'parts', m)) return false; m.fitted.push(s); this.save(); return true; }
   /** turns the knob; that may be done anywhere, also in the service park */
-  tune(m: Motor, s: SystemId, step: AidStep): void { if (range(m, s).includes(step)) { m.set[s] = step; this.save(); } }
+  tune(m: Motor, s: SystemId, step: AidStep): void { if (!this.look() && range(m, s).includes(step)) { m.set[s] = step; this.save(); } }
   setup(m: Motor, change: Partial<Fit>): void { if (!this.free(m)) return; Object.assign(m.fit, change); this.save(); }
 
   /** Buy, exchange or sell the part being looked at, in one entry on the statement. */

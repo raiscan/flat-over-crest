@@ -6,7 +6,8 @@
  *   bun tools/privateer.ts --cars            what every car does, from the dealer's to the works machine
  *   bun tools/privateer.ts --parts [vesper] [--on cr1,nr3,ir1]   what every single part brings on the clock, put on the dealer's car, and taken off the works machine
  *   bun tools/privateer.ts --gains [pip,dado] [--jobs 3]    the same for every car, on gravel, tarmac and snow, and writes src/shared/privateer/gains.ts for the parts page
- *   bun tools/privateer.ts --wear            what a drive takes out of a car, by how it is driven, and how the ice-cream arrives
+ *   bun tools/privateer.ts --wear [8]        rallies to a fault with three drivers [--class lnw] [--mend to fix the radiator in service]
+ *   bun tools/privateer.ts --cones           individual roads and the ice-cream round
  *   bun tools/privateer.ts --builds [pip,vesper,cricket]    drive free and restricted, seconds saved per mile and per £1,000. Use all for the fleet, --prepared to start with engine 1, body 1 and tyres 2
  *   bun tools/privateer.ts --careers [20]    four drivers, hours and races to each milestone [--goal cash|cup] [--trace 60 --of 1]
  */
@@ -56,7 +57,7 @@ async function drive(spec: StageSpec, m: Build, skill: number, flat = false) {
 // As in clumsy.ts the last one also steers a quarter of a second late while flat out.
 const styles = { careful: .3, normal: .85, wild: 1 };
 type Style = keyof typeof styles;
-function leg({ stage, ground }: Awaited<ReturnType<typeof make>>, m: Motor, style: Style, ceiling?: number) {
+function leg({ stage, ground }: Awaited<ReturnType<typeof make>>, m: Motor, style: Style, ceiling?: number, attempt = 0) {
   const { road } = stage, v = createOwned(stage, ground, { ...m, ceiling }), c = v.state, bot = createBot(stage, styles[style], m.id, v.tuning);
   const van = stage.props.find(p => p.type === 'passer'), passer = van && new Passer(road, ground, van.s, Math.sign(van.d) || 1);
   const events: SimEvent[] = [], rescue = new Rescue(), delay = new Float64Array(Math.round(.25 / STEP));
@@ -65,11 +66,11 @@ function leg({ stage, ground }: Awaited<ReturnType<typeof make>>, m: Motor, styl
   for (let f = 1; ; f++) {
     const before = c.s, seconds = f * STEP, hands = bot.control(c, STEP), j = f % delay.length, steer = delay[j];
     delay[j] = hands.steer;
-    if (style === 'wild' && seconds % 17 < 5) { hands.steer = steer; hands.throttle = 1; hands.brake = hands.handbrake = 0; }
+    if (style === 'wild' && (seconds + attempt * 3) % 17 < 5) { hands.steer = steer; hands.throttle = 1; hands.brake = hands.handbrake = 0; }
     if (passer) { passer.step(STEP, c, seconds); v.meet(passer.here ? passer.car : null, undefined, 0, 0, VAN.mass, VAN_SHAPE); }
     events.length = 0; v.step(STEP, hands, events);
     if (arrived(road, c)) {
-      const { ills, side, metres, spilt, blame, knocks } = v.strain, toll: Toll = { ills, side, metres, seconds, spilt, blame };
+      const { ills, side, metres, spilt, blame, knocks } = v.strain, toll: Toll = { ills, side, metres, seconds, spilt, blame, hot: v.strain.hot };
       return { time: lineTime(before, c.s, road.length, seconds - STEP, STEP), bumps: knocks, toll, resets, off };
     }
     if (c.s > best + 5) { best = c.s; since = seconds; }
@@ -170,6 +171,33 @@ ${Object.keys(LINES).filter(id => rows.has(id)).map(id => `  ${id}: ${JSON.strin
 };
 `);
 } else if (has('wear')) {
+  const n = Number(opt('wear','8')), selected = opt('class','lnw');
+  if (!Number.isInteger(n) || n < 1 || !/^[lnw]+$/.test(selected)) throw Error('Expected --wear N [--class lnw]');
+  const parts = ['engine','tyres','dampers','discs','clutch','synchros','steering','body','lamp','radiator','sump','exhaust'] as const;
+  console.log('Rallies per fault. A ~ projects wear beyond the sample. Dash means no wear.');
+  console.log('class  driver   km  hits   hot s', ...parts.map(f => pad(f,8)));
+  for (const [i, cls] of CLASSES.entries()) if (selected.includes(cls.id)) {
+    const course = await Promise.all(LEVELS[i].rally.roads.map(make));
+    for (const style of Object.keys(styles) as Style[]) {
+      const m = readMotor({ ...cls.ref, year: i ? 1994 : 1983, ills: {} })!, repairs: Ills = {};
+      let km = 0, hits = 0, hot = 0;
+      for (let j = 0; j < n; j++) {
+        for (const stage of course) {
+          const { toll, bumps } = leg(stage,m,style,CEILINGS[i],j);
+          km += toll.metres/1000; hits += bumps; hot += toll.hot ?? 0; m.ills = toll.ills; m.side = toll.side;
+          if (has('mend') && (m.ills.radiator ?? 0) >= TROUBLE) { repairs.radiator = (repairs.radiator ?? 0)+1; delete m.ills.radiator; }
+        }
+        // Have every fault put right when we get home. Leave plain wear alone.
+        for (const f of FAULTS) if ((m.ills[f] ?? 0) >= TROUBLE) { repairs[f] = (repairs[f] ?? 0)+1; delete m.ills[f]; }
+      }
+      const life = parts.map(f => {
+        const done = repairs[f] ?? 0, part = (m.ills[f] ?? 0)/TROUBLE;
+        return pad(done || part ? (done ? '' : '~') + (n/(done+part)).toFixed(done ? 1 : 0) : '-',8);
+      });
+      console.log(cls.id, pad(style,10), pad(km.toFixed(0),5), pad(hits,5),pad(Math.round(hot),7), ...life);
+    }
+  }
+} else if (has('cones')) {
   console.log('road   car      skill   time  bumps  worst   heat  discs  km    bill  what'); const cost = (id: Build['id'], a: Ills, b: Ills) => FAULTS.reduce((n, f) => n + Math.max(0, (b[f] ?? 0) >= TROUBLE ? repairPrice(id, f, b[f]!) - repairPrice(id, f, a[f] ?? 0) : 0), 0);
   for (const id of ['lr3', 'cr1', 'cr3', 'nr2', 'nr3', 'ir4', 'wr2', 'wr4']) for (const c of [CLASSES.find(q => q.id === id[0])!]) for (const skill of [0.35, 0.7, 1]) { const m = build(c.ref), r = await drive(find(id), m, skill), s = r.strain; console.log(id.padEnd(6), m.id.padEnd(8), pad(skill, 5), pad(r.time.toFixed(1), 7), pad(r.bumps, 5), pad(s.worst.toFixed(1), 6), pad(s.heat.toFixed(2), 6), pad(s.discs.toFixed(2), 6), pad((s.metres / 1000).toFixed(1), 5), pad('£' + cost(m.id, m.ills, s.ills), 7), ' ', FAULTS.filter(f => (s.ills[f] ?? 0) - (m.ills[f] ?? 0) > 0.03).map(f => `${f} ${(s.ills[f]!).toFixed(2)}`).join(', ')); }
   console.log('\nice-cream   skill  time   spilt  arrived  wage'); for (const id of ['lr1', 'l3', 'lr3', 'c2', 'lr2', 'cr1', 'cr2']) for (const skill of [0, 0.3, 0.6, 1]) { const spec = find(id), r = await drive(spec, van(), skill), d = delivered(r.strain.spilt, r.bumps, r.time, spec); console.log(id.padEnd(10), pad(skill, 6), pad(r.time.toFixed(0), 6), pad(r.strain.spilt.toFixed(1), 7), pad(d.arrived, 7), pad('£' + wage(d.arrived), 7)); }
@@ -201,5 +229,5 @@ ${Object.keys(LINES).filter(id => rows.has(id)).map(id => `  ${id}: ${JSON.strin
     }));
     console.log(out.join('').trimEnd());
   }
-} else console.log('bun tools/privateer.ts --times | --raid | --cars | --wear | --builds | --careers');
+} else console.log('bun tools/privateer.ts --times | --raid | --cars | --wear | --cones | --builds | --careers');
 
