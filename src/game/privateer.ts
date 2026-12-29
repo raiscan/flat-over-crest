@@ -377,7 +377,7 @@ export class Privateer {
   /** Pays and goes. When the scrutineer finds something its owner did not know, nobody pays and the faults are named */
   enter(kind: Kind, id: string): StageSpec | { found: FaultId[] } | null {
     // The other window may have paid, finished or spent the last minutes before its storage event reaches us.
-    if (kind === 'raid' && this.look()) return null;
+    if ((kind === 'raid' || kind === 'test') && this.look()) return null;
     if (this.bar(kind, id)) return null; const cls = kind === 'round' ? CLASSES[0]! : this.classFor(kind, id), m = kind === 'round' ? van() : this.motor!;
     if (kind !== 'test' && kind !== 'round') { const found = checks(cls, m).filter(c => !c.ok).map(c => (c.id === 'sills' ? 'sills' : 'exhaust') as FaultId); if (found.length) { learn(m, ...found); this.save(); return { found }; } }
     const e: Event = { kind, ...((kind === 'rally' || kind === 'cross' || kind === 'sprint' || kind === 'raid') && { limited: true }), id: kind === 'rally' || kind === 'test' ? id : cls.id, seed: hash32(this.seed, this.week), week: this.week, motor: m, times: [], pure: true, service: null }, fee = this.fee(kind, id);
@@ -413,7 +413,9 @@ export class Privateer {
     return e;
   }
   finish(d: Finish, toll: Toll): PrivateerResults | null {
-    const drove = this.event?.motor, e = this.home(); if (!e) return null; const cls = classOf(e.id), level = levelFor(cls), roads = this.roads(e), spec = roads[e.times.length]!, m = e.motor, heat = e.kind === 'cross' && !e.times.length, late = e.kind === 'cross' ? 0 : this.late, name = this.nameOf(e), opened = this.open;
+    // Another window can still undo a job in the park. We left with the minutes on our own clock.
+    const drove = this.event?.motor, late = this.event?.kind === 'cross' ? 0 : this.late;
+    const e = this.home(); if (!e) return null; const cls = classOf(e.id), level = levelFor(cls), roads = this.roads(e), spec = roads[e.times.length]!, m = e.motor, heat = e.kind === 'cross' && !e.times.length, name = this.nameOf(e), opened = this.open;
     const out: PrivateerResults = { kind: e.kind, id: e.id, name, cls, motor: m, hot: toll.hot, test: null, rally: null, round: null, bill: e.kind === 'round' || e.kind === 'trial' ? [] : this.toll(m, toll, drove), late, opened: null, paid: this.fee(e.kind, e.id), earned: 0, before: this.marks[spec.id]?.time ?? null };
     if (e.kind === 'trial') { const before = this.money; out.before = null; out.bill = this.handBack(m, toll); out.paid = before - this.money; return out; }
     if (e.kind !== 'round' && !heat && d.time < (out.before ?? Infinity)) this.marks[spec.id] = { time: Math.round(d.time * 100) / 100, id: m.id };

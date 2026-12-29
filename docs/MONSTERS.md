@@ -54,6 +54,12 @@ All measurements are in metres. X goes to the driver's right, Y goes up, Z goes 
 
 The last one is the prize Matador. Draw its body just once on Stilts. The kit scales it to the shorter wheelbase, draws the axles to the car’s own track and moves the driver to the right to make room for a reader. Try `bun art/range/look.ts moonster --views three,seat,side`. Running `bun tools/monster-check.ts matador` checks the two sizes, including the second seat and the four narrower tyres.
 
+Fit **Matador** to **Stilts** and the horn lights the afterburner. Tap it for a nudge or hold it for up to four seconds, even with your foot off the pedal. When the nozzle glows red, let it cool for four seconds and press again. Both **R1** and **R3** work, as do **B** on the keyboard and the horn on the screen.
+
+The **Lambkin Matador** in the garage is smaller and takes a co-driver on a rally. Its jet gives one hard shove, even if you let go straight away. The ring takes nine seconds to fill from the moment you press. Press again for another shove. You can use the jet and rear steering on a timed run and keep your medal.
+
+The shed's guide and the front page keep quiet about this one. It's a present, so leave it for the driver to find.
+
 L3 or L switches rear steering on. It starts off on every run. The rear wheels then turn against the front at one ninth of their angle. On Pogo only, above 60 km/h this tapers to one forty-fifth at 90. The right stick takes over by up to 11° either way. J and K do the same on a keyboard. The horn does the trick. Allow the full 11° on all three frames.
 
 The two back wheels each side of Sixpence ride on a beam. Allow another .19 up at one end and down at the other. The middle pair steers less. `k.arch(z, low)` gives the height you need above the swept tread at that Z, down to `low`. Leave a couple of centimetres for the straight line between adjacent sections. See `skirts` in the tinwork.

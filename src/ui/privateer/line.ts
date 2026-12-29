@@ -48,7 +48,7 @@ export class LinePage extends Offers {
   }
   /** what one ought to hear before it is too late */
   private word(m: NonNullable<LinePage['sh']['book']['motor']>): string {
-    const { kind, id } = this.on, road = this.sh.book.roads({ kind, id })[0]!, want = suits(road).tyres, bad = troubles(m).filter(f => m.known.includes(f) && ill(m, f) >= 0.55), tyres = m.parts.tyres ?? 0;
+    const { kind, id } = this.on, road = this.sh.book.roads({ kind, id })[0]!, want = suits(road, m.id, true).tyres, bad = troubles(m).filter(f => m.known.includes(f) && ill(m, f) >= 0.55), tyres = m.parts.tyres ?? 0;
     if (tyres > 1 && m.fit.tyres !== 'team' && m.fit.tyres !== want) return 'Those tyres are for another road.'; if (bad.length) return `The ${FAULT[bad[0]!].name.toLowerCase()} will not get better on the way.`;
     if (ill(m, 'tyres') >= TROUBLE) return 'There is not much left on those tyres.'; if (kind === 'raid') return 'The windows shut properly, do they?'; if (!tyres && want === 'snow') return 'Road tyres, on that? You are braver than you look.'; return ['Straps tight. Windows up.', SKY[LOOK_ICON[road.look]], 'The one before you has not come back yet. He will.', SKY[LOOK_ICON[road.look]]][this.sh.book.week % 4]!;
   }

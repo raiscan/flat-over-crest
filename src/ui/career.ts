@@ -268,8 +268,8 @@ export class CareerResultsScreen implements Screen {
   nav(input: NavInput): void {
     if (performance.now() - this.since < 1100 || this.bar.nav(input)) return; // at first the fingers are still driving
     if (input === 'tabL' && this.data) {
-      const { next } = this.data;
-      this.setup.open(testOf(next)?.road ?? before(this.ctx,next)!.spec); return;
+      const id = this.data.test && this.bar.selected === this.on.retry ? this.data.id : this.data.next;
+      this.setup.open(testOf(id)?.road ?? before(this.ctx,id)!.spec); return;
     }
     if (input === 'back' || input === 'start') { this.ctx.host.sound('back'); this.on.quit(); }
   }
