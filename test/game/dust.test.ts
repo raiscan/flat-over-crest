@@ -88,20 +88,23 @@ test('a break after every stage: it is all there again after the page was closed
   for (const junk of ['null', '{}', 'x', '[]', '{"on":{"car":"royal","runs":[]}}', '{"on":{"car":"vesper","runs":[{"time":"a"}]},"marks":{"car":[9,-1,"x"]},"best":5}', '{"on":{"car":"vesper","runs":7},"count":-4}']) { const s = memory(); s.setItem('foc.v1.dust', junk); const { run } = make(shop(), s); run.begin('vesper'); expect(run.on!.runs).toEqual([]); expect(run.next).toBe(roads[0]!); for (const c of CLASSES) expect(run.marks[c].length).toBe(8); }
 });
 
-test('a new time to beat in the storm leaves an old gold alone, on the journey and on a single drive', () => {
-  const store = memory(), storm = roads[6]!, car = 'settee', then = { gold: 124.22 * 1.362, pace: 154.98 * 1.171, time: 169 };
-  const { run } = make(shop(), store); run.begin(car); for (const road of roads.slice(0, 6)) run.finish(run.count, road, car, 180, false);
-  const saved = JSON.parse(store.getItem('foc.v1.dust')!); saved.on.runs.push(then); saved.marks.bike[6] = 3; store.setItem('foc.v1.dust', JSON.stringify(saved));
-  const back = make(shop(), store).run, rows = back.rows(); expect(back.next).toBe(roads[7]!); expect(back.on!.runs[6]).toEqual(then);
-  expect(back.finish(back.count, storm, car, gold(6, car) * 1.01, false)).toMatchObject({ medal: 2, best: 3, better: false }); expect(back.rows()).toEqual(rows);
-  expect(make(shop(), store).run.on!.runs[6]).toEqual(then);
+for (const [index, car, then] of [
+  [6, 'settee', { gold: 124.22 * 1.362, pace: 154.98 * 1.171, time: 169 }],
+  [5, 'settee', { gold: 131.23 * 1.328, pace: 168.35 * 1.101, time: 174 }],
+] as const) test(`a new time to beat on ${roads[index]!.name} leaves an old gold alone, on the journey and on a single drive`, () => {
+  const store = memory(), stage = roads[index]!;
+  const { run } = make(shop(), store); run.begin(car); for (const road of roads.slice(0, index)) run.finish(run.count, road, car, 180, false);
+  const saved = JSON.parse(store.getItem('foc.v1.dust')!); saved.on.runs.push(then); saved.marks.bike[index] = 3; store.setItem('foc.v1.dust', JSON.stringify(saved));
+  const back = make(shop(), store).run, rows = back.rows(); expect(back.next).toBe(roads[index + 1]!); expect(back.on!.runs[index]).toEqual(then);
+  expect(back.finish(back.count, stage, car, then.time + 1, false)).toMatchObject({ medal: 2, best: 3, better: false }); expect(back.rows()).toEqual(rows);
+  expect(make(shop(), store).run.on!.runs[index]).toEqual(then);
   // Single drives on the eight have a stage record, outside the collection for each car.
-  expect(knownMedals(storm)!.gold).toBe(gold(6)); expect(carTimes(storm, car, false)).toBeNull();
-  const read = () => new Records(() => store as unknown as Storage), key = kept(storm.id, false);
+  expect(knownMedals(stage)!.gold).toBe(gold(index)); expect(carTimes(stage, car, false)).toBeNull();
+  const read = () => new Records(() => store as unknown as Storage), key = kept(stage.id, false);
   read().save(key, { best: then.time, splits: [], medal: 'gold' }, null);
-  const best = then.time - 1, medal = awardMedal(best, dustTimes(storm.id, car, false)!); expect(medal).toBe('silver');
+  const best = then.time - 1, medal = awardMedal(best, dustTimes(stage.id, car, false)!); expect(medal).toBe('silver');
   read().save(key, { best, splits: [], medal }, null); expect(read().get(key)!.best).toBe(best);
-  for (const real of [false, true]) expect(read().shown(storm.id, real)!.medal).toBe('gold');
+  for (const real of [false, true]) expect(read().shown(stage.id, real)!.medal).toBe('gold');
 });
 
 test('all the way with gold: the trophy, its coins once, the sticker once, and the roads for single drives', () => {
