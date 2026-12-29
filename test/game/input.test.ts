@@ -186,6 +186,15 @@ test('the other thumb looks round until one click, then steers without moving th
   hold(right(1, 0, [10])); expect(step().rear).toBeUndefined(); expect(input.lookAside).toBe(1);
 });
 
+for (const end of [-1, 1]) test(`a pedal resting at ${end} leaves the rear wheels on automatic until the stick has rested in the middle`, () => {
+  const { input, hold } = hands('drive'), step = () => input.step(0, 1 / 60, true);
+  input.newRun(true);
+  hold(right(end), 60); hold(right(end, 0, [10])); expect(step().rear).toBe(0);
+  hold(right(0), 12); hold(right(end), 60); expect(step().rear).toBe(0);
+  hold(right(0), 16); hold(right(end)); expect(step().rear).toBe(end);
+  hold(null); input.newRun(true); hold(right(end)); hold(right(end, 0, [10])); expect(step().rear).toBe(0);
+});
+
 test('the camera gives up after four seconds but a truck holds rear lock for five', () => {
   const { input, hold } = hands('drive'), step = () => input.step(0, 1 / 60, true);
   input.newRun(true);
