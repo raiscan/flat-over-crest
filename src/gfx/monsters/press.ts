@@ -66,9 +66,10 @@ export class Press {
     const rgba = new Uint8ClampedArray(w * h * 4), field = new Float32Array(w * h), buf = new Float32Array(w * h);
     for (const { cuts, ink, key, dark, rim, edge, dx, dy, wall } of this.layers) {
       field.fill(-1e4);
+      let x0 = w, x1 = 0, y0 = h, y1 = 0;
       const spread = (key + rim) * scale + 2;
       for (const { r, loops } of cuts) {
-        const radius = r * scale, pad = radius + Math.max(spread, typeof ink === 'number' ? 1 : 14 * scale);
+        const radius = r * scale, pad = radius + (r || typeof ink === 'number' ? spread : Math.max(spread, 11 * scale + 1));
         const rows: number[][] = [];
         let l = w, t = h, m = 0, n = 0;
         for (const path of loops) for (const [u, v] of path) {
@@ -77,6 +78,7 @@ export class Press {
         }
         l = Math.max(0, Math.floor(l - pad)); t = Math.max(0, Math.floor(t - pad));
         m = Math.min(w, Math.ceil(m + pad)); n = Math.min(h, Math.ceil(n + pad));
+        x0 = Math.min(x0, l); x1 = Math.max(x1, m); y0 = Math.min(y0, t); y1 = Math.max(y1, n);
         for (let y = t; y < n; y++) buf.fill(1e8, y * w + l, y * w + m);
         for (const path of loops) for (let k = r ? 1 : 0; k < path.length; k++) {
           const [i, j] = path[k ? k - 1 : path.length - 1], [a, b] = path[k];
@@ -105,9 +107,12 @@ export class Press {
           }
         }
       }
-      const shift = Math.round(dx * sx) + w * Math.round(dy * sy), border = key * scale, outer = border + rim * scale;
-      for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
-        const d = field[i], back = shift ? field[i - shift] ?? -1e4 : d, a = Math.max(d, back) + outer + .5;
+      // A few stitches can be a layer of their own. Touch only their part of the sign.
+      const u = Math.round(dx * sx), v = Math.round(dy * sy), shift = u + w * v, border = key * scale, outer = border + rim * scale;
+      x0 = Math.max(0, x0 + Math.min(0, u)); x1 = Math.min(w, x1 + Math.max(0, u));
+      y0 = Math.max(0, y0 + Math.min(0, v)); y1 = Math.min(h, y1 + Math.max(0, v));
+      for (let y = y0; y < y1; y++) for (let x = x0, i = y * w + x; x < x1; x++, i++) {
+        const d = field[i], back = shift && x >= u && x < w + u ? field[i - shift] ?? -1e4 : d, a = Math.max(d, back) + outer + .5;
         if (a <= 0) continue;
         let c = back > d ? wall : dark;
         if (rim) c = mix(edge, c, a - rim * scale);
@@ -117,7 +122,12 @@ export class Press {
           const colour = typeof ink === 'number' ? ink : ink((x + .5) / sx + left, (y + .5) / sy + top, d / scale, light);
           c = key ? mix(c, colour, d + .5) : colour;
         }
-        const z = i * 4, f = clamp(a), g = (1 - f) * rgba[z + 3] / 255, o = f + g;
+        const z = i * 4;
+        if (a >= 1) {
+          rgba[z] = c >> 16; rgba[z + 1] = c >> 8 & 255; rgba[z + 2] = c & 255; rgba[z + 3] = 255;
+          continue;
+        }
+        const f = a, g = (1 - f) * rgba[z + 3] / 255, o = f + g;
         rgba[z] = ((c >> 16) * f + rgba[z] * g) / o;
         rgba[z + 1] = ((c >> 8 & 255) * f + rgba[z + 1] * g) / o;
         rgba[z + 2] = ((c & 255) * f + rgba[z + 2] * g) / o;

@@ -2,6 +2,7 @@
 import type { BodySound, Step, Steps } from '../../shared/monster-sound.ts';
 import { add, Kit, normal, sub, tau, type V, type Pair, type Monster } from './kit.ts';
 import { paper, Signs, type Sign } from './sign.ts';
+import { marks, type Name } from './names.ts';
 
 export type { V, Pair, Monster, Sign, Step, Steps };
 export interface Body extends BodySound {
@@ -99,7 +100,11 @@ export class BodyKit extends Kit {
   number(side: Face, at: V, width = .36, back = 'primary') {
     this.sign(side, at, [width, width * .693], back, pen => { pen.numbered = true; });
   }
-  /** A flap seen from behind, a name on a door, or a rectangle of writing on the bonnet. */
+  /** Width for a new sign, width and height to fit one already on the truck. */
+  name(side: Face, at: V, width: number | Pair, id: Name, back = 'primary') {
+    this.sign(side, at, typeof width === 'number' ? [width, width / marks[id][0]] : width, back, p => p.name(id));
+  }
+  /** A flap seen from behind or a rectangle of writing on the bonnet. */
   words(side: Face, at: V, size: Pair, words: string, back = 'primary', ink = 'secondary') {
     this.sign(side, at, size, back, pen => pen.text(ink, words, 4.5, 16, 91, 68, .064, 1.61));
   }

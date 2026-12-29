@@ -1,6 +1,8 @@
 /** A little signwriter. The same strokes go into the masks on the card and into the pictures from the command line.
  * A point is in hundredths of the sign, from its top left. Letters are single strokes, in tenths of a cap height. */
 import type { Pair } from './kit.ts';
+import { marks, type Name } from './names.ts';
+import { Press } from './press.ts';
 
 // A pair of digits is one point. A space lifts the brush.
 const letters: Record<string, string> = {
@@ -17,6 +19,12 @@ const letters: Record<string, string> = {
 type Stroke = [ink: string, width: number, points: Pair[]];
 export class Sign {
   numbered = false;
+  mark?: [Name, number, number, number, number];
+  /** In hundredths of the panel. The name goes on last, over the paint or pattern. */
+  name(id: Name, x = 2, y = 4, w = 96, h = 92) {
+    if (this.mark || x < 0 || y < 0 || w <= 0 || h <= 0 || x + w > 100 || y + h > 100) throw Error('Leave room for one whole name.');
+    this.mark = [id, x, y, w, h];
+  }
   readonly strokes: Stroke[] = [];
   line(ink: string, width: number, ...points: Pair[]) { this.strokes.push([ink, width, points]); }
   fill(ink: string, ...points: Pair[]) { this.line(ink, 0, ...points); }
@@ -48,17 +56,26 @@ const gap = 6;
 export class Signs {
   private jobs = new Map<string, Print>();
   get numbered() { return Array.from(this.jobs.values()).some(j => j.art.numbered); }
-  private x = 0; private y = 0; private row = 0;
+  private x = 0; private y = 0; private row = 0; private foot = paper - 32;
   reserve(back: string, [width, height]: Pair, draw: (pen: Sign) => void) {
     const art = new Sign(); draw(art);
-    const key = JSON.stringify([back, width, height, art.numbered, art.strokes]);
+    const key = JSON.stringify([back, width, height, art.numbered, art.strokes, art.mark]);
     let job = this.jobs.get(key);
     if (!job) {
-      const scale = Math.min(440, 480 / Math.max(width, height)), w = Math.max(48, Math.round(width * scale)), h = Math.max(32, Math.round(height * scale));
-      if (this.x + w + 2 * gap > paper) { this.y += this.row; this.x = this.row = 0; }
-      if (this.y + h + 2 * gap > paper - 32) throw Error('The sheet is full. Reuse a sign or make it smaller.');
-      job = { x: this.x + gap, y: this.y + gap, w, h, back, art };
-      this.jobs.set(key, job); this.x += w + 2 * gap; this.row = Math.max(this.row, h + 2 * gap);
+      // Names take the width of the sheet from the foot up. A later level of detail
+      // can still add small signs at the top without moving any existing UVs.
+      if (art.mark) {
+        const [id, , , a, b] = art.mark, w = Math.min(896, Math.ceil(width * 360)), h = Math.round(w * a / (b * marks[id][0]));
+        this.foot -= h + 2 * gap;
+        job = { x: gap, y: this.foot + gap, w, h, back, art };
+      } else {
+        const scale = Math.min(440, 480 / Math.max(width, height)), w = Math.max(48, Math.round(width * scale)), h = Math.max(32, Math.round(height * scale));
+        if (this.x + w + 2 * gap > paper) { this.y += this.row; this.x = this.row = 0; }
+        job = { x: this.x + gap, y: this.y + gap, w, h, back, art };
+        this.x += w + 2 * gap; this.row = Math.max(this.row, h + 2 * gap);
+      }
+      if (this.y + this.row > this.foot) throw Error('The sheet is full. Reuse a sign or make it smaller.');
+      this.jobs.set(key, job);
     }
     return job;
   }
@@ -80,13 +97,21 @@ export class Signs {
       mask[i] = dye === 1 ? 255 : 0; mask[i + 1] = dye === 2 ? 255 : 0; mask[i + 2] = dye === 3 ? 255 : 0; mask[i + 3] = 255;
       decals[i] = r; decals[i + 1] = g; decals[i + 2] = b; decals[i + 3] = dye ? 0 : 255;
     }
+    const inks = new Uint32Array(decals.buffer), sheets = new Uint32Array(mask.buffer);
+    function wash(x: number, y: number, w: number, h: number) {
+      put(x, y);
+      const i = y * paper + x;
+      for (let j = i; j < i + h * paper; j += paper) {
+        inks.fill(inks[i], j, j + w); sheets.fill(sheets[i], j, j + w);
+      }
+    }
     for (let x = 0; x < paper; x++) {
       colour(['primary', 'secondary', 'accent'][Math.floor(3 * x / paper)]);
       for (let y = paper - 32; y < paper; y++) put(x, y);
     }
     for (const { x, y, w, h, back, art } of this.jobs.values()) {
       colour(back);
-      for (let j = y - gap; j < y + h + gap; j++) for (let i = x - gap; i < x + w + gap; i++) put(i, j);
+      wash(x - gap, y - gap, w + 2 * gap, h + 2 * gap);
       let drawing = art;
       if (art.numbered) {
         if (plain) continue;
@@ -120,6 +145,22 @@ export class Signs {
               const f = i + .5 - a, g = j + .5 - b, t = Math.max(0, Math.min(1, (f * dx + g * dy) / d));
               if ((f - t * dx) ** 2 + (g - t * dy) ** 2 <= radius * radius) put(i, j);
             }
+          }
+        }
+      }
+      if (art.mark) {
+        const [name, a, b, width, height] = art.mark, p = new Press();
+        marks[name][1](p);
+        const left = x + Math.round(w * a / 100), top = y + Math.round(h * b / 100);
+        const cols = Math.round(w * width / 100), rows = Math.round(h * height / 100), src = p.run(cols, rows);
+        for (let j = 0, i = 0; j < rows; j++) for (let k = 0, d = ((top + j) * paper + left) * 4; k < cols; k++, i += 4, d += 4) {
+          const alpha = src[i + 3];
+          if (!alpha) continue;
+          // Keep coverage over the player's paint. Over a solid backing, blend here.
+          if (alpha < 255 && decals[d + 3]) {
+            for (let c = 0; c < 3; c++) decals[d + c] = Math.round(decals[d + c] + (src[i + c] - decals[d + c]) * alpha / 255);
+          } else {
+            decals[d] = src[i]; decals[d + 1] = src[i + 1]; decals[d + 2] = src[i + 2]; decals[d + 3] = alpha;
           }
         }
       }

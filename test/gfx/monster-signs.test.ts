@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
 import { brotliCompressSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
+import { BodyKit, face } from '../../src/gfx/monsters/body.ts';
+import { paper, Signs } from '../../src/gfx/monsters/sign.ts';
 import { marks } from '../../src/gfx/monsters/names.ts';
 import { Press } from '../../src/gfx/monsters/press.ts';
 
@@ -33,4 +35,33 @@ test('each drawing leaves a different readable silhouette and fits on the sheet'
   const bytes = (file: string) => brotliCompressSync(readFileSync('src/gfx/monsters/' + file + '.ts')).length;
   expect(bytes('names')).toBeLessThan(1500 * prints.size);
   expect(bytes('press')).toBeLessThan(3000);
+});
+
+test('a matched pair shares one print across all three models and keeps its soft edge when repainted', () => {
+  const sheet = new Signs();
+  const first = sheet.reserve('accent', [3, 3 / marks.hedge[0]], p => p.name('hedge'));
+  for (const lod of [1, 2, 0]) {
+    const k = new BodyKit('sixpence', lod, sheet);
+    k.both(s => k.name(face(s), [s, 2.3, 0], 3, 'hedge', 'accent'));
+    const signs = k.finish().flatMap(n => n.parts).filter(p => p.material === 'paint');
+    expect(signs).toHaveLength(2);
+    for (const sign of signs) expect(sign.uv![40] * paper).toBe(first.x);
+    expect(sheet.reserve('accent', [3, 3 / marks.hedge[0]], p => p.name('hedge'))).toBe(first);
+  }
+  const second = sheet.reserve('#804020', [3, .47], p => p.name('hedge'));
+  expect(second.y + second.h).toBeLessThan(first.y);
+  const { mask, decals } = sheet.print(14, true);
+  let clear = 0, edges = 0, opaque = 0;
+  for (let i = 0; i < first.w; i++) for (let j = 0; j < first.h; j++) {
+    const pixel = (paper * (first.y + j) + first.x + i) * 4;
+    const alpha = decals[pixel + 3];
+    if (alpha === 255) opaque++;
+    else if (alpha) edges++;
+    else clear++;
+    if (mask[pixel + 2] !== 255 || decals[pixel + 3 + (second.y - first.y) * paper * 4] !== 255) throw Error('Lost the paint under a name.');
+  }
+  expect(clear).toBeGreaterThan(1000);
+  expect(edges).toBeGreaterThan(1000);
+  expect(opaque).toBeGreaterThan(1000);
+  expect(() => sheet.reserve('primary', [3, .47], p => p.name('triple', 10, 0, 95, 80))).toThrow('whole name');
 });
