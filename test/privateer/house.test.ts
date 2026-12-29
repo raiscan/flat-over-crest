@@ -422,6 +422,14 @@ test('Dust Run in the career leaves the ordinary journey and its prizes alone', 
   } finally { reads.mockRestore(); writes.mockRestore(); }
 });
 
+test('the examiner says when to pull the handbrake before the money changes hands', () => {
+  switchOn(); press('Career'); buy(); const { book } = host.privateer;
+  Object.assign(book['signed'], { l:2, c:2, n:2 }); book.money = 200;
+  visit('Licences'); key('down','down'); expect(text()).toContain('then hold the handbrake');
+  key('ok'); expect(text()).toContain('Elk Fence'); expect(text()).toContain('30–37 mph');
+  expect(text()).toContain('then hold the handbrake'); expect(book.money).toBe(200);
+});
+
 test('the jump comes by the start line, and the next attempt is two presses away', async () => {
   switchOn(); press('Career'); buy();
   const { book } = host.privateer, m = book.motor!, tab = () => root.querySelectorAll('.foc-priv').at(-1)!.dataset.tab;

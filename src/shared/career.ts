@@ -44,7 +44,7 @@ export const LEVELS: readonly Level[] = [
   { id: 'i', name: 'International', ease: 1.11, tests: [
     test('i1', 'Fast!', 'How fast can you go?', 'speed', 'jarvi_day', 39, 1300, 0.1),
     test('i2', 'Fly!', 'The biggest jump of all.', 'jump', 'jarvi_evening', 58, 1000, 0.4, { leap: 2 }),
-    test('i3', 'Flick!', 'Off the power! Swing away from the bend, then throw it in.', 'flicks', 'fjell_dusk', 18, 1200, 0.55),
+    test('i3', 'Flick!', 'Lift off! Flick out, steer hard in, then hold the handbrake!', 'flicks', 'fjell_dusk', 18, 1200, 0.55),
     test('i4', 'Storm!', 'Up the mountain in a storm.', 'time', 'col_storm', 2, 1300, 0.55),
   ], rally: { id: 'ir', name: 'Long Rally', roads: [road('ir1', 'Eagle Bends', 'col_clear', 22, 2200, 0.5), road('ir2', 'Polar Light', 'fjell_night', 14, 2200, 0.45), road('ir3', 'Dragon Rock', 'terra_noon', 21, 2400, 0.5), road('ir4', 'Long Jumps', 'jarvi_evening', 26, 2600, 0.55)] } },
   { id: 'w', name: 'World', ease: 1.07, tests: [

@@ -51,7 +51,7 @@ export const EXAM: Record<string, readonly [string, string]> = {
   n1: ['Snow', 'Gently. It has only just fallen, and so will you.'], n2: ['Night', 'It is dark. That is the whole test.'],
   n3: ['Rain', 'We have towels. We shall not say where.'], n4: ['Fog', 'The road is still there. Probably.'],
   i1: ['Top speed', 'As fast as it goes. We have measured the straight; it is long enough.'], i2: ['The long jump', 'Bring your own sandwiches.'],
-  i3: ['The Scandinavian flick', 'Away from the bend, and then into it. Two of them, on snow.'], i4: ['Storm', 'Uphill. The examiner will be watching from indoors.'],
+  i3: ['The Scandinavian flick', 'Lift off. A quick jab away from the bend, full lock into it, then hold the handbrake for a second. Twice, on snow.'], i4: ['Storm', 'Uphill. The examiner will be watching from indoors.'],
   w1: ['Rough ground', 'It eats tyres. Do not feed it.'], w2: ['Ice', 'Walls of snow on both sides. Two bumps, no more.'],
   w3: ['Flat out at night', 'You will see about as far as you can stop. Not quite, in fact.'], w4: ['The pass', 'The highest road, in the worst weather. Afterwards there is soup.'],
 };
