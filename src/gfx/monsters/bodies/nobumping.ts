@@ -171,7 +171,7 @@ function bumper(k: BodyKit) {
   k.both(s => {
     // The run between the two bends is straight even at the lowest detail.
     k.box(black, [s * 1.576, 2.208, .172], [.099, .57, 3.18], k.lod ? 0 : .014);
-    k.words(face(s), [s * 1.628, 2.208, .172], [3.139, .537], 'SLIGHT BUMP', '#111322', '#fff09a');
+    k.name(face(s), [s * 1.628, 2.208, .172], [3.139, .537], 'nobumping', '#111322');
   });
   if (k.lod === 2) return;
   for (const [inset, y, r] of [[.102, 2.501, .022], [.021, 1.987, .014], [.02, 2.448, .015]]) {

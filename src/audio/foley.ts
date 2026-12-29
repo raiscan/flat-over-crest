@@ -10,7 +10,7 @@ const seconds = {
   sizzle: SPIT + .1,
   spin: SPIN + .5,
   whistle: WHISTLE + .2, match: .7,
-  jack: .79, rearup: .59, crab: .49, wallop: .57,
+  burner: 1, jack: .79, rearup: .59, crab: .49, wallop: .57,
   toss: 1.3, cap: .62, wave: .95, dinner: 1.62, steam: 1.75,
 };
 export type Noise = keyof typeof seconds;
@@ -78,10 +78,19 @@ export function parts(duration: number, take: number) {
 
 /** One of four takes. A row of impacts rings across the join, so allow a little extra and fold the tail back in. */
 export function strike(what: Noise, take: number): Float32Array {
-  const loop = what === 'flap' || what === 'tread' || what === 'scrape' || what === 'track' || what === 'crawl' || what === 'chain' || what === 'door';
+  const loop = what === 'flap' || what === 'tread' || what === 'scrape' || what === 'track' || what === 'crawl' || what === 'chain' || what === 'door' || what === 'burner';
   const { out, rand, k, ring, air, tin, bump, spring, drops } = parts(seconds[what] + (loop ? .4 : 0), take);
   const tau = 2 * Math.PI;
   switch (what) {
+    case 'burner':
+      // A bed of short overlapping puffs. Most of the energy is below the engine's bark.
+      for (let i = 0; i < 39; i++) {
+        const at = (i + rand()) / 39;
+        air(at, 36, 486, .062, .95 + .43 * rand(), .013);
+        air(at, 510, 3270, .029, .21 * rand(), .009);
+        ring(at, 53 + 36 * rand(), .049, .16, 133, .03);
+      }
+      break;
     case 'jack':
       air(0, 220, 3700, .11, .72); tin(.03, 815 * k, .28); tin(.076, 470 * k, .18);
       ring(.075, 166 * k, .14, .43, 49, .075); bump(.094, .45);

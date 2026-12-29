@@ -177,3 +177,17 @@ test('the other thumb looks round until one click, then steers without moving th
   hold(right(.01)); step();
   hold(right(1, 0, [10])); expect(step().rear).toBeUndefined(); expect(input.lookAside).toBe(1);
 });
+
+test('either horn button stays down while the right stick steers the back of a jet truck', () => {
+  const { input, hold } = driver(), step = () => input.step(0, 1 / 120, true);
+  input.newRun(true);
+  hold(right(0, 0, [10])); expect(step().rear).toBe(0);
+  for (const button of [5, 11]) {
+    const pressed = right(-1, 0, [button]);
+    hold(pressed); expect(step()).toMatchObject({ aero: true, rear: -1 });
+    hold(pressed, 22); expect(step()).toMatchObject({ aero: true, rear: -1 });
+    hold(right(0)); expect(step()).toMatchObject({ aero: false, rear: 0 });
+    hold(pressed); hold(right(0));
+    expect(step().aero).toBeTrue(); expect(step().aero).toBeFalse();
+  }
+});

@@ -333,8 +333,87 @@ test('a smooth section shares the closing edge and keeps the cut ends flat', () 
   }
 });
 
-test('the three intricate shapes must still pack small', () => {
-  for (const [id, bytes] of [['paws', 14000], ['numbernine', 20000], ['blower', 16000], ['other', 30000]] as const) {
+test('the intricate shapes must still pack small', () => {
+  for (const [id, bytes] of [['paws', 14000], ['numbernine', 20000], ['blower', 16000], ['matador', 16000], ['other', 30000]] as const) {
     expect(() => checkBody({ ...pickup, id }, bytes + 1)).toThrow('Limit is ' + bytes);
   }
+});
+
+test('a coat can pick out the rims at every distance and leave the axles and the next pickup alone', () => {
+  for (const lod of [0, 1, 2]) {
+    const painted = assemble('stilts', lod, { ...pickup, rim: 'accent' }).nodes;
+    const plain = assemble('stilts', lod, pickup).nodes;
+    for (const p of painted.filter(p => p.name.startsWith('wheel_'))) {
+      const before = plain.find(q => q.name === p.name)!;
+      expect(p.parts.some(t => t.material === 'paint')).toBeTrue();
+      expect(before.parts.some(t => t.material === 'paint')).toBeFalse();
+    }
+    expect(painted.find(p => p.name.startsWith('axle_'))).toEqual(plain.find(p => p.name.startsWith('axle_')));
+  }
+});
+
+test('the nozzle sees the two readings from the tape. The walking beams never light a flame', () => {
+  const k = new BodyKit('stilts', 1), car = vehicleState();
+  k.spring('flame', [0, 2, 2], { exhaust: m => m.burn, hop: [0, 0, 3] }, () => {});
+  k.spring('hot', [0, 2, 2], { exhaust: m => !m.burn && m.heat > .8 ? m.heat : 0 }, () => {});
+  const s = springs(k.hinges, 'stilts'), beam = springs(k.hinges, 'sixpence');
+  const m: Moment = { car, time: 0, dt: 1 / 60, events: [], push: [0, 0, 0], parked: false, inside: false };
+  car.shed = [1, 0, 0, 0]; s.update(m); expect(s.pose('spring_flame')).toBeNull();
+  car.shed = [.5, 2, .75, .5]; m.time += m.dt; s.update(m); beam.update(m);
+  expect(s.pose('spring_flame')?.at[2]).toBe(4.25); expect(s.pose('spring_hot')).toBeNull();
+  expect(beam.pose('spring_flame')).toBeNull();
+  car.shed = [.01, 4, 0, .99]; m.time += m.dt; s.update(m);
+  expect(s.pose('spring_flame')).toBeNull(); expect(s.pose('spring_hot')).toBeTruthy();
+  const smoke = draw(k => k.spring('smoke', [0, 2.99, 2], { exhaust: m => m.burn }, () => k.box('trim', [0, 2.99, k.tail + 3], [.17, .22, .46])));
+  expect(() => checkShell('stilts', 0, smoke)).toThrow('needs a jet');
+  expect(() => checkShell('stilts', 0, { ...smoke, jet: true })).not.toThrow();
+  expect(() => checkShell('pogo', 0, { ...smoke, jet: true })).toThrow('needs Stilts');
+});
+
+test('a tooth breaks away from the moving jaw, then starts at its pin after a rewind', () => {
+  const k = new BodyKit('pogo', 0), car = vehicleState();
+  k.spring('jaw', [0, 3, 1], { throttle: .3, hz: 4 }, () => {});
+  k.spring('tooth', [0, 3, -1], { parent: 'jaw', lose: 5, toss: [0, 2, -1] }, () => {});
+  const s = springs(k.hinges), hit = { type: 'impact' as const, speed: 9, kind: -1 as const, pos: car.pos, normal: car.vel };
+  const m: Moment = { car, time: 0, dt: 1 / 60, events: [], push: [0, 0, 0], parked: false, inside: false };
+  car.throttle = 1;
+  for (let i = 0; i < 60; i++) { m.time += m.dt; s.update(m); }
+  const tooth = () => s.pose('spring_tooth')!, before = structuredClone(tooth());
+  expect(before.at[1]).toBeGreaterThan(3.5);
+  m.time += m.dt; m.events = [hit]; s.update(m);
+  expect(tooth().at).toEqual(before.at);
+  for (let i = 0; i < 4; i++) expect(tooth().q[i]).toBeCloseTo(before.q[i], 6);
+  m.time += .4; m.events = []; s.update(m); expect(tooth().at[1]).not.toBe(before.at[1]);
+  m.reel = { time: 0, duration: 2, sample() {}, events: [{ time: 0, event: hit }] };
+  s.update(m);
+  expect(tooth().at).toEqual([0, 3, -1]); expect(tooth().q[3]).toBe(1);
+});
+
+test('bristles in two colours share one layer and leave the plain pickup alone', async () => {
+  const g = new Device(plugIn()), original = pickup.draw;
+  let model: CarModel | undefined;
+  try {
+    model = await CarModel.load(g, 'pogo');
+    expect(model.names.some(n => n.startsWith('bristle_'))).toBe(false);
+    model.dispose(); model = undefined;
+    const stub = spyOn(pickup, 'draw').mockImplementation(k => {
+      original(k);
+      k.bundle('#d89452', [0, k.roof, 0], [.06, k.roof + .24, 0], [0, 1, 0], .05, .08, 7, 4, true);
+      k.nap('#762812', [1, 0, 0], m => k.box(m, [.26, k.roof, 0], [.3, .12, .26]));
+    });
+    try { model = await CarModel.load(g, 'pogo'); } finally { stub.mockRestore(); }
+    const layer = (name: string) => model!.materials[model!.names.indexOf(name) * 8 + 7];
+    const strand = layer('bristle_d89452');
+    expect(strand).toBeGreaterThanOrEqual(0); expect(strand).toBeLessThan(8);
+    expect(strand).toBe(layer('bristle_762812'));
+    expect(strand).not.toBe(layer('rubber'));
+  } finally { model?.dispose(); unplug(); }
+});
+
+test('the ninth texture fails the bench even if only used at a distance', () => {
+  const tooMany = draw(k => {
+    const names = k.lod ? ['wood', 'scales', 'fur', 'privet', 'torch'] : ['fabric', 'matt', 'rubber', 'bristle_631b13'];
+    names.forEach((m, i) => k.box(m, [.16 * i, k.roof, k.cab], [.11, .12, .24]));
+  });
+  expect(() => checkBody(tooMany, 0)).toThrow('8 textures');
 });

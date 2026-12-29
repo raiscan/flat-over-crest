@@ -8,6 +8,7 @@ import { createWorld } from '../gfx/index.ts';
 import { AIRS } from '../gfx/places.ts';
 import { Popup } from '../gfx/popup.ts';
 import { monster } from '../shared/monsters.ts';
+import { bodyFor } from '../gfx/monsters/rack.ts';
 import { CO_DRIVER } from '../shared/codrivers.ts';
 import { mateOf } from '../shared/onesies.ts';
 import { factsOf } from '../shared/places.ts';
@@ -736,14 +737,18 @@ class Rally {
   }
 
   /** car and set-up as they are chosen now: what the vehicle on the road was built from */
-  private choice(): string { const { car, cars } = this.settings, m = this.motor; return JSON.stringify([car, cars[car].fit, this.real, m && [m.id, m.parts, m.ills, m.side, m.kit, m.knobs, this.ceiling]]); }
+  private shell() {
+    const { car, cars } = this.settings;
+    return monster(car) ? bodyFor(car, (this.duel?.livery ?? cars[car]).body) : undefined;
+  }
+  private choice(): string { const { car, cars } = this.settings, m = this.motor; return JSON.stringify([car, cars[car].fit, this.real, this.shell()?.jet, m && [m.id, m.parts, m.ills, m.side, m.kit, m.knobs, this.ceiling]]); }
   private stale(): boolean { return this.choice() !== this.built || this.current !== this.builtOn; }
   private built = ''; private builtOn: LoadedStage | null = null;
   private get fit(): Fit { return this.settings.cars[this.settings.car].fit; }
   /** real cars: as the option says, and in a race of two as the table does. The licences were measured with the others, and stay with them; the career for grown-ups has real ones out of its own workshop */
   private get real(): boolean { return this.duel?.racing ? this.duel.real : this.settings.real && !this.house && this.career.away === null; }
   private get ceiling() { const e = this.privateer.event; return e?.limited ? CEILINGS[CLASSES.indexOf(classOf(e.id))] : undefined; }
-  private build({ stage, ground }: { stage: StageData; ground: Ground }): Vehicle { if (isLegend(this.settings.car)) stage = withoutWreck(stage); return this.motor ? createOwned(stage, ground, { ...this.motor, ceiling: this.ceiling, fit: this.fit }) : createVehicle(stage, ground, this.settings.car, tuningFor(this.settings.car, this.fit, this.real)); }
+  private build({ stage, ground }: { stage: StageData; ground: Ground }): Vehicle { if (isLegend(this.settings.car)) stage = withoutWreck(stage); return this.motor ? createOwned(stage, ground, { ...this.motor, ceiling: this.ceiling, fit: this.fit }) : createVehicle(stage, ground, this.settings.car, tuningFor(this.settings.car, this.fit, this.real), this.shell()?.jet); }
 
   private installCar(car: Vehicle, s = 0): void {
     this.vehicle = car; this.owned = 'strain' in car ? car as Owned : null; this.built = this.choice(); this.builtOn = this.current;
@@ -1126,6 +1131,7 @@ class Rally {
       if (this.duel?.racing) { this.duel.done(time); this.changeCar(true); this.ui.go('two'); this.audio.ui('finish'); return; }
       if (own && inShed(own.car)) {
         this.results.shed = { ...own, car: own.car };
+        if (bodyFor(car, this.activeTruck?.body)?.jet) this.results.shed.jet = true;
         if (this.foe) { const lead = this.foe.lead(time); this.results.rival = { name: this.foe.who.name, won: lead > 0, by: Math.abs(lead) }; }
       }
       this.ui.go('results', this.results); return;

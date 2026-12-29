@@ -1,3 +1,4 @@
+import { bodyFor } from '../../src/gfx/monsters/rack.ts';
 /** Two players, seen from one of the two computers: the whole game with its real pages and a real line to the table. Only the picture, the sound and the making of a road are stand-ins. */
 import { afterAll, afterEach, beforeAll, expect, spyOn, test } from 'bun:test';
 import { close, El, open, page, put } from '../ui/page.ts';
@@ -234,4 +235,23 @@ test('two Pogos arrive with different bodies. A late change waits for the next r
   other.out(); key('start'); press('Leave the stage');
   await until(() => other.table!.seats[0]!.entry.livery.body === 'pickup' && other.table!.phase === 'lobby');
   expect(world.applied!.cars.pogo.body).toBe('pickup'); game.settings({ car: 'vesper' });
+}, 15_000);
+
+test('only the truck that brought the turbine has it, including the picture from the other seat', async () => {
+  const jet = bodyFor('stilts', 'matador')!;
+  expect(jet.jet).toBeTrue();
+  await meet(); pages.at(-1)!.go('two');
+  const { cars } = game.settings({});
+  game.settings({ car: 'stilts', cars: { ...cars, stilts: { ...cars.stilts, body: 'pickup' } } });
+  other.look({ ...entry, car: 'stilts', livery: { ...entry.livery, body: jet.id } });
+  await until(() => game.duel!.theirs?.livery.body === jet.id && other.theirs?.livery.body === 'pickup');
+  await off_we_go(); other.loaded(400); await until(() => game.state.phase === 'running');
+  const truck = vehicleState(); truck.pos[2] = -26; truck.shed = [.25, 3, 1, .75];
+  await until(() => { other.send(truck, performance.now(), 0); return world.scene?.rival?.car.shed?.[2] === 1; });
+  expect(world.scene!.rival!.livery.body).toBe(jet.id);
+  expect(world.scene!.rival!.car.shed).toEqual(truck.shed);
+  expect(world.applied!.cars.stilts.body).toBe('pickup');
+  expect(game.state.car!.shed!.slice(2)).toEqual([0, 0]);
+  other.out(); key('start'); press('Leave the stage'); press('Back');
+  game.settings({ car: 'vesper' });
 }, 15_000);

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { brotliCompressSync } from 'node:zlib';
 import { BodyKit, type Body, type Monster, type V, type Steps, type Hinge } from '../src/gfx/monsters/body.ts';
+import { tile } from '../src/gfx/monsters/surface.ts';
 import { Signs } from '../src/gfx/monsters/sign.ts';
 import { assemble } from '../src/gfx/monsters/coach.ts';
 import { add, cross, sub } from '../src/gfx/monsters/kit.ts';
@@ -20,9 +21,14 @@ export async function readBody(file: string) {
   }
   return body;
 }
-export const packed = (file: string) => brotliCompressSync(readFileSync(pathOf(file))).byteLength;
+export function packed(file: string) {
+  const source = readFileSync(pathOf(file), 'utf8');
+  // Charge each jet truck the whole engine, even when two share one drawing.
+  const engine = /from ['"]\.\.\/jet\.ts['"]/.test(source) ? brotliCompressSync(readFileSync(home + '../jet.ts')).byteLength : 0;
+  return brotliCompressSync(source).byteLength + engine;
+}
 // Curved wings, brush tufts and the turbine trade a tighter size limit for more triangles.
-const sculpture = new Map([['paws', 14000], ['numbernine', 20000], ['blower', 16000]]);
+const sculpture = new Map([['paws', 14000], ['numbernine', 20000], ['blower', 16000], ['matador', 16000]]);
 type Tri = [V, V, V];
 const dot = (a: V, b: V) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 function pierce([a, b, c]: Tri, eye: V, ray: V) {
@@ -109,6 +115,7 @@ export function checkShell(id: Monster, lod: number, body: Body, sheet?: Signs) 
   const names = new Set<string>(), lamps = new Set<string>(), marks = new Set<number>();
   let triangles = 0, corners = 0;
   const fail = (why: string): never => { throw Error(body.id + '/' + id + ' LOD ' + lod + ' — ' + why); };
+  if (body.jet && id !== 'stilts') fail('The jet needs Stilts.');
   if (nodes.length > 128) fail(nodes.length + ' parts. Limit is 128 including the frame.');
   if (Object.keys(table).length > 40) fail('Use fewer than 41 finishes across the whole truck.');
   for (const node of nodes) {
@@ -120,6 +127,7 @@ export function checkShell(id: Monster, lod: number, body: Body, sheet?: Signs) 
   for (const v of [3, 6, 10, 16, 26, 40]) { sound(body.bend?.(v)); sound(body.landing?.(v)); }
   if (body.paint && (body.paint.length !== 3 || body.paint.some(c => !/^#[0-9a-f]{6}$/i.test(c)))) fail('The three works colours need six hex digits each.');
   for (const h of hinges) {
+    if (h.spec.exhaust && !body.jet) fail('A flame needs a jet.');
     sound(h.spec.stop); sound(h.spec.off);
     if (h.spec.frontHub !== undefined && (h.spec.parent || Math.abs(h.spec.frontHub) !== 1)) fail('Put frontHub on the outermost hinge. Use -1 or 1.');
     for (const key of [h.spec.parent, h.spec.show]) {
@@ -131,14 +139,14 @@ export function checkShell(id: Monster, lod: number, body: Body, sheet?: Signs) 
     if ((h.spec.hz ?? 2) > 9 || (h.spec.hz ?? 2) <= 0 || (h.spec.damping ?? .3) <= 0 || (h.spec.damping ?? .3) > 1) fail('Keep ' + h.name + ' within 0–9 Hz and 0–1 damping.');
   }
   if (!signs.numbered || !panels.some(n => n.parts.some(p => p.material === 'paint'))) fail('Add a start number with k.number.');
-  function verify(t: Tri, material: string, name: string, home: boolean, hub?: number) {
+  function verify(t: Tri, material: string, name: string, home: boolean, hub?: number, flame = false) {
     const [a, b, c] = t;
     const minY = Math.min(a[1], b[1], c[1]), minZ = Math.min(a[2], b[2], c[2]), maxZ = Math.max(a[2], b[2], c[2]);
     const at = () => name + '/' + material + ' near ' + a.map(x => x.toFixed(3)).join(', ');
     if (home) {
       if (Math.hypot(...cross(sub(b, a), sub(c, a))) < 1e-10) fail('Collapsed triangle in ' + at());
       if (Math.max(...t.map(p => Math.abs(p[0]))) > k.spec.size[0] / 2 + .001 || Math.max(a[1], b[1], c[1]) > k.spec.top! + .001
-        || minZ < k.front - .75 || maxZ > k.tail + .75) fail('Outside the body limits in ' + at());
+        || minZ < k.front - .75 || maxZ > k.tail + .75 + (flame ? 4.5 : 0)) fail('Outside the body limits in ' + at());
       if (name === 'shell' && minY < k.floor + .035) for (let i = 0; i < pins.length; i++) {
         const d = pierce(t, add(pins[i], [0, -.035, 0]), [0, 1, 0]);
         if (Math.abs(d - .035) < .012) marks.add(i);
@@ -186,7 +194,7 @@ export function checkShell(id: Monster, lod: number, body: Body, sheet?: Signs) 
           edges.set(key, (edges.get(key) ?? 0) + (a < b ? 1 : -1));
         }
         const t: Tri = [v[p.index[i]], v[p.index[i + 1]], v[p.index[i + 2]]];
-        verify(t, p.material, node.name, true, hub);
+        verify(t, p.material, node.name, true, hub, !!chain[0]?.spec.exhaust);
         const sweep = (points: Tri, depth: number) => {
           if (depth === chain.length) { if (depth) verify(points, p.material, node.name, false, hub); return; }
           const h = chain[depth], spec = h.spec, { hop } = spec;
@@ -216,7 +224,9 @@ export function checkBody(body: Body, bytes: number) {
   return body.frames.flatMap(id => {
     // The three distances share their print and the same forty material slots. Check the actual packing order.
     const sheet = new Signs(), row = [1, 2, 0].map(lod => checkShell(id, lod, body, sheet)).sort((a, b) => a.lod - b.lod);
-    if (new Set(row.flatMap(r => r.finishes)).size > 40) throw Error(body.id + ' uses more than 40 materials between the three distances.');
+    const finishes = new Set(row.flatMap(r => r.finishes));
+    if (new Set([...finishes].map(tile).filter(Boolean)).size > 8) throw Error(body.id + ' uses more than 8 textures between the three distances.');
+    if (finishes.size > 40) throw Error(body.id + ' uses more than 40 materials between the three distances.');
     sheet.print();
     for (const i of [1, 2]) {
       if (row[i].triangles >= row[i - 1].triangles) throw Error(body.id + ' needs a simpler shape at distance ' + i);

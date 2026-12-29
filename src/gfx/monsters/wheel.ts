@@ -3,7 +3,7 @@
 import { Kit, tau, type Pair, type V } from './kit.ts';
 
 export const cleats = { stilts: 19, pogo: 15, sixpence: 17 };
-export function wheel(k: Kit, side: number, at: V) {
+export function wheel(k: Kit, side: number, at: V, rim?: string) {
   const [x, r, z] = at, w = k.spec.tyre, near = !k.lod, far = k.lod === 2, n = cleats[k.id];
   const old = k.id === 'stilts', light = k.id === 'pogo', black = 'tyre', steel = 'metal_bright', recess = 'metal_dark';
   const base = r - (old ? .052 : light ? .067 : .058), spokes = old ? 10 : light ? 6 : 8;
@@ -39,7 +39,7 @@ export function wheel(k: Kit, side: number, at: V) {
   const lip = w * .879, dish = lip - .11;
   const face = (d: number, y = 0, l = 0): V => [x + d * side, r + y, z + l];
   const spin = (mat: string, pairs: Pair[], count: number) => k.lathe(mat, at, side > 0 ? pairs : pairs.reverse().map(([d, r]): Pair => [-d, r]), count);
-  const centre = old ? 'rim' : light ? 'metal_dark' : 'secondary', ring = old ? steel : 'accent';
+  const centre = rim ?? (old ? 'rim' : light ? 'metal_dark' : 'secondary'), ring = rim ?? (old ? steel : 'accent');
   k.tube(recess, face(-lip), face(dish), .307, .305, k.pick(24, 13, 9));
   if (far) {
     k.tube(centre, face(dish - .01), face(lip), .315, .282, 9);

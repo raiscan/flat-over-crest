@@ -1,4 +1,4 @@
-/** A shell has no say in the driving. Its only moving parts are pins with a spring or a breakaway strap on them. */
+/** The shell clips onto the frame. On Stilts it can also carry a working turbine. */
 import type { BodySound, Step, Steps } from '../../shared/monster-sound.ts';
 import { add, Kit, normal, sub, tau, type V, type Pair, type Monster } from './kit.ts';
 import { outline, paper, Signs, type Sign } from './sign.ts';
@@ -11,12 +11,15 @@ export interface Body extends BodySound {
   frames: readonly Monster[];
   line?: string;
   say?: string;
+  rim?: 'primary' | 'secondary' | 'accent';
   /** The body's three colours before the owner paints it. */
   paint?: readonly [primary: string, secondary: string, accent: string];
   draw(k: BodyKit): void;
 }
 export type Face = 'left' | 'right' | 'front' | 'back' | 'top';
 export interface Motion {
+  /** Thrust and temperature at the nozzle, both 0 to 1. */
+  burn: number; heat: number;
   /** Seconds. Rear is +1 for full lock left, −1 right. Horn is 0 at rest and 0 to 1 through a trick. Spin is wheel angle in radians. */
   /** Metres above rest at the two front hubs. */
   frontLeft: number; frontRight: number;
@@ -39,6 +42,8 @@ export type Spring = {
   rear?: number; horn?: number; delay?: number; duration?: number;
   /** Any extra pull on the spring. For a freely turning wheel give a ratio as well. */
   move?: (m: Readonly<Motion>) => number; spin?: number; motor?: number; hop?: V;
+  /** Steam or flame. Return 0 to hide it or a fraction of hop to show it. */
+  exhaust?: (m: Readonly<Motion>) => number;
   /** A leaf or feather that keeps blowing away. Displacement in a second, right, up, back. */ drift?: V;
   /** Optional lower stop, e.g. 0 for a lid. The upper one is limit. Rattle when hitting a stop, chime on the way out. */
   low?: number; stop?: Steps; off?: Steps;
@@ -109,7 +114,7 @@ export class BodyKit extends Kit {
    * from a grid in fractions of the panel, or 'cut' for a board on two brackets. */
   name(side: Face, at: V, width: number | Pair, id: Name, back = 'primary', shape?: 'cut' | ((u: number, v: number) => number)) {
     const size: Pair = typeof width === 'number' ? [width, width / marks[id][0]] : width;
-    const draw = (p: Sign) => p.name(id);
+    const draw = (p: Sign) => id === 'movinghouse' ? p.name(id, 0, 0, 100, 100) : p.name(id);
     if (shape) return this.rotate(at, turns[side], () => {
       const job = this.signs.reserve(back, size, draw), [x, y, z] = at;
       const steps = shape === 'cut' ? this.pick(96, 48, 24) : this.pick(32, 20, 10);

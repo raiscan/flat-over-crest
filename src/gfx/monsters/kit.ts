@@ -1,5 +1,6 @@
 /** A drawing is in metres, in the frame of the car. Only the finished buffers are in the frame of each moving part.
  * Each primitive closes its own edges. Share vertices where the light must run smoothly round a corner, split them at a crease. */
+import { clamp } from '../../shared/mathx.ts';
 import type { Vec3 as V } from '../../contracts.ts';
 import { MONSTER_SPEC, type Monster, TRAVEL } from '../../shared/monsters.ts';
 import type { Node, Part } from '../glb.ts';
@@ -95,24 +96,32 @@ export class Kit {
     const n = normal(cross(sub(c, a), sub(d, a)));
     b.quad(this.put(b, a, n), this.put(b, c, n), this.put(b, d, n), this.put(b, e, n));
   }
+  private projection?: (point: V) => Pair;
+  /** Carry one print across several overlapping pieces. Map a point in metres to fractions from the top left. */
+  project(to: (point: V) => Pair, draw: () => void) {
+    const old = this.projection; this.projection = to;
+    try { draw(); } finally { this.projection = old; }
+  }
   /** A grid of points from the top left of a sheet of print. The back follows the folds, the four edges are sewn up. */
   protected cloth(rows: V[][], depth: number, u: number, v: number, w: number, h: number, cut?: number[][]) {
     const end = rows[0]?.length - 1, last = rows.length - 1;
     if (!(end > 0 && last > 0 && depth > 0) || rows.some(row => row.length !== end + 1)) throw Error('Give the cloth a rectangular grid at least two points across and two deep.');
-    const m = this.batch('paint'), start = m.p.length / 3, step = cut ? 3 : 2, stride = step * (end + 1);
+    const plain = cut || this.projection, step = plain ? 3 : 2, stride = step * (end + 1);
+    const m = this.batch('paint'), start = m.p.length / 3;
     for (let j = 0; j <= last; j++) for (let i = 0; i <= end; i++) {
       const p = rows[j][i], across = sub(rows[j][Math.min(i + 1, end)], rows[j][Math.max(i - 1, 0)]);
       const down = sub(rows[Math.min(j + 1, last)][i], rows[Math.max(j - 1, 0)][i]), n = normal(cross(down, across));
-      const s = u + i * w / end, t = v + (cut ? cut[j][i] : j / last) * h;
+      const uv = this.projection?.(p), s = u + (uv ? clamp(uv[0], 0, 1) * w : i * w / end);
+      const t = v + (uv ? clamp(uv[1], 0, 1) : cut ? cut[j][i] : j / last) * h;
       const a = this.put(m, p, n, 1, s, t);
-      this.put(m, add(p, n, -depth), [-n[0], -n[1], -n[2]], .72, cut ? u : s, cut ? v : t);
-      if (cut) this.put(m, p, n, .72, u, v); // The sawn edge takes the ground colour all the way round.
+      this.put(m, add(p, n, -depth), [-n[0], -n[1], -n[2]], .72, plain ? u : s, plain ? v : t);
+      if (plain) this.put(m, p, n, .72, u, v); // Carry the ground colour round the edge.
       if (i && j) {
         m.quad(a - stride - step, a - step, a, a - stride);
         m.quad(a - stride - step + 1, a - stride + 1, a + 1, a - step + 1);
       }
     }
-    const edge = cut ? 2 : 0, seam = (a: number, b: number) => m.quad(a + edge, b + edge, b + 1, a + 1);
+    const edge = plain ? 2 : 0, seam = (a: number, b: number) => m.quad(a + edge, b + edge, b + 1, a + 1);
     for (let i = start; i < start + step * end; i += step) {
       seam(i, i + step); seam(i + last * stride + step, i + last * stride);
     }
@@ -168,6 +177,72 @@ export class Kit {
         const p = this.put(m, ring[j][i], n), q = i + 1 === count ? c + 1 : p + 1;
         if (j) m.tri(c, p, q); else m.tri(c, q, p);
       }
+    }
+  }
+  /** Sheared bristles packed tightly against a shaped backing, following its local grain. */
+  nap(colour: string, across: V, draw: (mat: string) => void) {
+    const mat = 'bristle_' + colour.slice(1), group = this.batch(mat), first = group.p.length / 3;
+    draw(mat);
+    let bottom = Infinity, top = -Infinity;
+    for (let i = first; i < group.p.length / 3; i++) {
+      bottom = Math.min(bottom, group.p[3 * i + 1]); top = Math.max(top, group.p[3 * i + 1]);
+    }
+    for (let i = first; i < group.p.length / 3; i++) {
+      group.u[2 * i] = across[0] * group.p[3 * i] + across[1] * group.p[3 * i + 1] + across[2] * group.p[3 * i + 2];
+      group.u[2 * i + 1] = .138 + .152 * (group.p[3 * i + 1] - bottom) / (top - bottom || 1);
+    }
+  }
+  /** Both ends lie parallel to the drilled face, even when the stalk leans.
+   * The first 48 rows of the tile run up the fibres. The rest cover the cut. */
+  bundle(colour: string, root: V, cut: V, axis: V, neck: number, rim: number, n: number, stray = 0, hole = false) {
+    const m = this.batch('bristle_' + colour.slice(1)), d = sub(cut, root), z = normal(axis);
+    const x = normal(cross(Math.abs(z[1]) < .9 ? [0, 1, 0] : [0, 0, 1], z)), y = cross(z, x);
+    const phase = tau * Math.sin(root[0] * 413 + root[1] * 817 + root[2] * 1061);
+    const direction = (a: number) => add(add(zero, x, Math.cos(a)), y, Math.sin(a));
+    // Two points on the side, one on the cut, optionally one on the lip.
+    // Only the side needs a second copy of the first edge to wrap the grain.
+    const start = m.p.length / 3, step = hole ? 4 : 3, repeat = n <= 5 ? 1 : 2;
+    for (let i = 0; i <= n; i++) {
+      const u = repeat * i / n + phase, a = tau * (i % n) / n + phase, dir = direction(a);
+      const r = rim * (1 + .047 * Math.sin(a * 5 + phase));
+      const v = add(root, dir, neck), w = add(cut, dir, r);
+      const side = normal(cross(cross(z, dir), sub(w, v)));
+      const p = this.put(m, v, side, .44, u, .016);
+      this.put(m, w, side, 1, u, .332);
+      if (i < n) this.put(m, w, z, 1, .5 + .272 * Math.cos(a), .69 + .272 * Math.sin(a));
+      if (hole && i < n) this.put(m, add(add(root, z, -.005), dir, neck * 1.28), z, .103, u, .016);
+      if (i) {
+        m.quad(p - step, p, p + 1, p + 1 - step);
+        if (hole) m.quad(p - step + 3, i === n ? start + 3 : p + 3, p, p - step);
+        if (i > 1 && i < n) {
+          const k = hole ? 3 : 0;
+          m.tri(start + k, p + k, p + k - step);
+          m.tri(start + 2, p + 2 - step, p + 2);
+        }
+      }
+    }
+    // One bend in each loose strand. On a worn tuft a few stand proud of the cut too.
+    for (let i = 0; i < stray; i++) {
+      const a = phase + i * 2.39996, v = direction(a), w = cross(z, v);
+      const seed = Math.sin(717 * i + phase * 521) * 535.9, split = Math.cos(seed * 32.19);
+      const width = rim * (stray > 25 ? .032 : .056) * (1 + .211 * Math.sin(seed * 8 + 1));
+      const bend = Math.sin(seed * 7.4), broken = Math.cos(seed * 48.1), lean = Math.sin(seed * 3.7);
+      const core = stray > 25 && i % 3 === 2, extent = core ? .501 + .431 * bend : 1.031 + .105 * bend;
+      const f = add(root, v, neck * extent * .876);
+      const g = add(add(cut, v, rim * extent), d, .016 * lean);
+      const join = add(add(g, sub(f, g), (core ? .082 : .247) + .061 * broken), w, rim * .071 * lean);
+      const length = core ? .036 + .022 * split : .053 + .064 * split + .041 * Math.sin(seed * 48);
+      const tip = add(add(add(g, d, length), w, rim * .115 * lean), v, rim * (core ? .037 * bend : .056 + .176 * broken));
+      const u = (1.51 + (i * 19 % 32) * 4) / 128, p = this.put(m, f, v, .54, u, .022);
+      for (let j = 0; j < 3; j++) {
+        const dir = direction(a + j * tau / 3);
+        const l = this.put(m, add(join, dir, width), dir, .89, u, .271);
+        this.put(m, add(tip, dir, width * .779), normal(add(dir, z, .36)), 1, u, .332);
+        const r = j === 2 ? p + 1 : l + 2;
+        m.tri(p, r, l);
+        m.quad(l, r, r + 1, l + 1);
+      }
+      m.tri(p + 2, p + 4, p + 6);
     }
   }
   /** A capped round or tapered bar, from one end to the other. */

@@ -4,7 +4,7 @@
  */
 import { PAN, SPIT, STEAM as FULL, WHISTLE } from '../../shared/bikes.ts';
 import { AGAIN } from '../../shared/dressed.ts';
-import { CAR_SPEC, Hit, Surface, type CarSpec, type Ground, type GroundHit, type RivalFrame, type SceneFrame, type SimEvent, type StageData, type Vec3, type VehicleState } from '../../contracts.ts';
+import { CAR_SPEC, Hit, Surface, type CarPose, type CarSpec, type Ground, type GroundHit, type RivalFrame, type SceneFrame, type SimEvent, type StageData, type Vec3, type VehicleState } from '../../contracts.ts';
 import { height as muzzleHeight } from '../../shared/fishtank.ts';
 import { MONSTERS, TRAVEL } from '../../shared/monsters.ts';
 import { cleats } from '../monsters/wheel.ts';
@@ -17,6 +17,8 @@ import type { Rear } from '../rear.ts';
 import type { Renderer } from '../renderer.ts';
 import { Puffs, type PuffSpec } from './puffs.ts';
 import { SPECK, Specks } from './specks.ts';
+import { Burner } from './burner.ts';
+import type { Place } from '../shed/index.ts';
 import { Stones } from './stones.ts';
 import { AuroraLayer } from './aurora.ts';
 import { Lens } from './lens.ts';
@@ -47,6 +49,8 @@ export interface Effects {
   /** northern lights drawn over the sky; set aurora.strength = 0 if the sky shader calls aurora() itself */
   readonly aurora: AuroraLayer;
   /** the player's car: flames and steam come out of its pipes, its tyres leave tracks as wide as they are */ car: CarSpec; noPipes?: boolean;
+  /** The actual moving turbine. Zero is our own, −1 our ghost, then the rest of the field from 1. */
+  turbine?: (seat: number) => Place | null | undefined;
   /** what it drags along on a rope, and what the other player's car does */ towed: Load | null; guestTowed: Load | null;
 }
 
@@ -102,6 +106,8 @@ export interface Tools {
 export interface OwnAir { update(o: Tools, scene: SceneFrame, dt: number, now: number, wind: number): void; /** true: this splash was his, the usual one stays away */ splash?(o: Tools, x: number, z: number, vx: number, vz: number, size: number, now: number): boolean }
 
 class Fx implements Effects {
+  turbine?: Effects['turbine'];
+  private burners = new Map<Place, Burner>();
   own: OwnAir | null = null; private lent: Tools;
   private puffs: Puffs; private specks: Specks; private weather: Weather; private stones: Stones; readonly tracks: Tracks; readonly lens: Lens; readonly aurora: AuroraLayer; get dust() { return this.puffs; } private hitWater = 0; private hitMud = 0;
   private place: OldPlace = 'glen'; private air: AirLook = AIRS.glen_mist; private pal: Palette = PALETTES.glen; private veils = 1; private ground: Ground | null = null;
@@ -129,7 +135,7 @@ class Fx implements Effects {
     if (!this.r.things.includes(this.stones)) this.r.things.push(this.stones); // the renderer empties its list on every load
     this.reset();
   }
-  reset() { this.ringAt = -1; this.puffs.pool.clear(); this.specks.pool.clear(); this.stones.pool.clear(); this.tracks.clear(); this.lens.reset(); this.owe.fill(0); }
+  reset() { this.burners.clear(); this.ringAt = -1; this.puffs.pool.clear(); this.specks.pool.clear(); this.stones.pool.clear(); this.tracks.clear(); this.lens.reset(); this.owe.fill(0); }
 
   /** 0..1, the same on every machine for the same sequence of calls */
   private rnd() { let s = this.seed; s ^= s << 13; s ^= s >>> 17; s ^= s << 5; this.seed = s; return (s >>> 0) / 4294967296; }
@@ -140,14 +146,20 @@ class Fx implements Effects {
   update(scene: SceneFrame) {
     const dt = scene.dt, now = this.r.time + dt, car = scene.car, other = scene.rival?.ghost ? null : scene.rival ?? null; // a ghost raises no dust and leaves no marks
     // jumped about in the replay: what hung in the air there does not hang in the air here
-    const reel = scene.reel ? scene.reel.time : -1; if (reel >= 0 && (reel < this.reel - 0.02 || reel > this.reel + 1)) for (const p of [this.puffs.pool, this.specks.pool, this.stones.pool]) if (p.aliveUntil > now) p.clear(); this.reel = reel;
+    const reel = scene.reel ? scene.reel.time : -1; if (reel >= 0 && (reel < this.reel - 0.02 || reel > this.reel + 1)) {
+      this.burners.clear();
+      for (const p of [this.puffs.pool, this.specks.pool, this.stones.pool]) if (p.aliveUntil > now) p.clear();
+    }
+    this.reel = reel;
     if (dt > 0) {
       if (car && this.show.wheels) { this.wheels(car, dt, now); if (this.towed) this.drag(this.towed, 128, dt, now); this.marks(car, now, other); }
       const smoke = OILY.get(this.car), pot = BOIL.get(this.car); if (car && smoke) this.oil(car, dt, now, smoke); if (car?.shed && pot) this.boil(car, dt, now, pot);
       if (car && this.car.up && !bars.has(this.car)) this.stacks(car, dt, now); if (car && this.car.soot) this.soot(car, dt, now);
       if (car && scene.fumes && !this.car.electric) this.fumes(car, scene.fumes, dt, now);
       for (const e of scene.events) this.event(e, car, now);
-      if (other) this.guest(other, scene.camera.pos, dt, now); if (scene.others) for (let i = 0; i < scene.others.length; i++) this.guest(scene.others[i]!, scene.camera.pos, dt, now, 296 + i * 64);
+      if (car && this.car === CAR_SPEC.stilts) this.jet(0, car, scene.camera.pos, dt, now);
+      if (scene.ghost?.shed) this.jet(-1, scene.ghost, scene.camera.pos, dt, now, true);
+      if (scene.rival) this.guest(scene.rival, scene.camera.pos, dt, now); if (scene.others) for (let i = 0; i < scene.others.length; i++) this.guest(scene.others[i]!, scene.camera.pos, dt, now, 296 + i * 64, i + 2);
       if (this.show.weather) this.fall(scene, dt, now);
       this.own?.update(this.lent, scene, dt, now, this.air.wind * 5);
     }
@@ -171,8 +183,11 @@ class Fx implements Effects {
   }
 
   /** the other player's car raises dust like ours, as long as anybody can see it; what it splashes does not reach our lens */
-  private guest(o: RivalFrame, eye: Vec3, dt: number, now: number, desk = 64) {
-    if (o.ghost || Math.hypot(o.car.pos[0] - eye[0], o.car.pos[2] - eye[2]) > 260) return; const { car, hitWater, hitMud } = this;
+  private guest(o: RivalFrame, eye: Vec3, dt: number, now: number, desk = 64, seat = 1) {
+    if (Math.hypot(o.car.pos[0] - eye[0], o.car.pos[2] - eye[2]) > 260) return;
+    if (o.id === 'stilts') this.jet(seat, o.car, eye, dt, now, o.ghost);
+    if (o.ghost) return;
+    const { car, hitWater, hitMud } = this;
     this.desk = desk; this.car = CAR_SPEC[o.id]; if (this.show.wheels) { this.wheels(o.car, dt, now); if (this.guestTowed && desk === 64) this.drag(this.guestTowed, 192, dt, now); }
     if (this.car.brawn && !bars.has(this.car)) { this.stacks(o.car, dt, now); this.soot(o.car, dt, now); }
     const smoke = OILY.get(this.car), pot = BOIL.get(this.car); if (smoke) this.oil(o.car, dt, now, smoke); if (o.car.shed && pot) this.boil(o.car, dt, now, pot);
@@ -319,6 +334,17 @@ class Fx implements Effects {
     const [x, y, z, w] = car.quat, fx = -2 * (x * z + w * y), fz = -(1 - 2 * (x * x + y * y)), [vx, vy, vz] = car.vel, half = this.car.size[2] / 2, at = car.pos;
     for (let n = this.due(56, smoke * (5 + car.rpm / 500), dt, 4); n > 0; n--) { const a = this.rnd() * dt; this.puff(now - a, at[0] - fx * half - vx * a + this.sym() * 0.05, at[1] + 0.3, at[2] - fz * half - vz * a + this.sym() * 0.05, vx * 0.55 - fx * 1.4 + this.sym() * 0.3, vy * 0.2 + 0.25 + 0.3 * this.rnd(), vz * 0.55 - fz * 1.4 + this.sym() * 0.3, at[1], [0.36, 0.41, 0.5], 0.12, 1.5 + this.rnd(), 1.6 + 1.4 * this.rnd(), 0.35 + 1.1 * smoke, 0, 1.6, 0.35); }
     for (let n = this.due(57, steam * 26, dt, 4); n > 0; n--) { const a = this.rnd() * dt; this.puff(now - a, at[0] + fx * (half - 0.25) - vx * a + this.sym() * 0.45, at[1] + 0.85, at[2] + fz * (half - 0.25) - vz * a + this.sym() * 0.45, vx * 0.85 + this.sym() * 0.4, vy * 0.3 + 1.2 + this.rnd(), vz * 0.85 + this.sym() * 0.4, at[1], [0.86, 0.88, 0.9], 0.2, 1.6 + this.rnd(), 1.1 + this.rnd(), 0.25 + 0.75 * steam, 0, 1.4, 0.8); }
+  }
+
+  private jet(seat: number, car: CarPose, eye: Vec3, dt: number, now: number, faint = false) {
+    const mount = this.turbine?.(seat);
+    if (!mount) return;
+    let fire = this.burners.get(mount);
+    if (!fire) {
+      if (!car.shed?.[2]) return;
+      this.burners.set(mount, fire = new Burner());
+    }
+    fire.draw(this.specks, car, mount, eye, now, dt, faint, () => this.rnd());
   }
 
   /** two pipes that point at the sky: small flames as long as it bellows, and one with every bang when the foot comes off */

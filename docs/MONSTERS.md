@@ -99,6 +99,36 @@ The [kit](../src/gfx/monsters/kit.ts) closes the solids, shades the corners and 
 
 `k.both(s => …)` draws once for −1 and again for +1. `face(s)` from `body.ts` gives the corresponding side of a sign. `k.rotate(pin,[x,y,z],draw)` rotates everything drawn in the callback about the pin, X then Y then Z. `k.dark(.68,draw)` shades a recess. `k.pick(16,9,5)` picks a count for the near, middle and far model. `k.lod` is 0, 1 or 2.
 
+![The same rings with crisp and smooth edges, then a printed fold, a trailing lead and a gull](monster-fittings.webp)
+
+In the first two pictures the eight points of each ring are identical. The difference is how each corner takes the light. Try this on a roof. Use `rail` in place of `skin` for the hard folds.
+
+```ts
+const rings = [[-.46, .18], [-.34, .28], [-.04, .342], [.27, .27], [.48, .093]];
+k.skin('primary', rings.map(([z, r]) => Array.from({ length: 8 }, (_, i) => {
+  const a = (i + .5) * Math.PI / 4;
+  return [r * Math.cos(a), k.roof + .10 + r * Math.sin(a) + .155 * z, k.cab + z];
+})));
+```
+
+### Brushwork
+
+![A slanted tuft, a drilled red one, a whole brush and three broad bands of nap](monster-brush.webp)
+
+`k.bundle(colour,root,cut,axis,neck,rim,sides,strays?,hole?)` grows a round bunch from a hole in the backing. Give a hex colour, the centres of both ends, the normal to the backing and both radii. Move the cut sideways to lean the hairs. Both ends stay parallel. Give the last two arguments to let a few hairs escape and draw the dark lip of the hole.
+
+```ts
+const y = k.roof + .1, z = k.cab;
+k.box('primary', [0, y, z], [1.29, .2, .69], .06);
+for (let i = -3; i <= 3; i++) for (let j = -1; j <= 1; j++) {
+  const colour = Math.abs(i) > 2 ? '#cc3545' : Math.abs(i) > 1 ? '#ffb54f' : '#fff0bf';
+  k.bundle(colour, [.173 * i, y + .104, z + .17 * j], [.195 * i, y + .26, z + .23 * j],
+    [0, 1, 0], .062, .103, 7, 2, true);
+}
+```
+
+At a distance, `k.nap('#ffb54f',[.92,0,.52],m => k.box(m,centre,size))` gives one solid the grain of a whole row. The vector sets the repeat across the surface. All colours and both tools share one texture.
+
 ### Common panels
 
 `pickup(k,options?)` makes the whole pickup. `cabin(k,options?)` makes just the cab, glazing, roof, mirrors and window nets. Both take `paint`, `roof`, `back`, `brow`, `half` and `mirrors`. Back and brow measure from the eye to the back wall and the top of the windscreen. Half is half width at the door. The pickup also takes `stripe`, `flanks`, `lights`, `numbers` and `bumpers`. Turn a group off with `false` before fitting your own.
@@ -113,12 +143,24 @@ Use `wool` for a matt red tuft or `fur` for a natural one. They share the same f
 
 For a small coloured bulb use a material such as `bulb_ffda83`. The six digits are its colour. A bright colour lights up with the instruments at night, even from the side. Use `lamp_drive` only on the nose.
 
-Each sign has its own 100 by 100 drawing, origin at the upper left as you look at it. Faces are `front`, `back`, `left`, `right`, `top`. A matched pair costs one piece of the 1024 square sheet. Use only the three paint colours and six-digit hex on the sheet. The pen draws in order.
+Draw one name on both sides, facing the reader. The signwriter keeps each design in [names.ts](../src/gfx/monsters/names.ts). Use the short body id. For a straight board, pass its width in metres and let the letters set the height. For an existing panel, give both dimensions.
+
+```ts
+k.both(s => k.name(s < 0 ? 'left' : 'right', [s * 1.386, 2.212, 1.49], [2.516, .486], 'hometime', '#213442'));
+```
+
+Add `'cut'` as the last argument to saw the board to the shape of the name and put it on brackets. For a curved panel pass a function instead, such as `(u, v) => .08 * (1 - (2 * u - 1) ** 2)`. It takes fractions from the left and top and returns the rise in metres. Use `pen.name(id, x, y, w, h)` inside an existing print, such as a folded blanket. For overlapping feathers put the calls to `k.drape` inside `k.project(to, draw)`. Give each piece the same print. For each point in metres, `to` returns its place on the print as fractions from the left and top. The reverse stays plain. Leave the rest of the paintwork free of slogans.
+
+To draw another name, follow `hometime(p: Press)` in [names.ts](../src/gfx/monsters/names.ts). Enter the width in heights and the drawing function in `marks`, as in `hometime: [6.25, hometime]`. Give the [test](../test/gfx/monster-names.test.ts) the garage name. Use your own units, right and down from the top left. Pass the corners as pairs in [`p.add('0 0 40 0 20 25')`](../src/gfx/monsters/press.ts). Use `Q` or `C` for a curve with one or two handles before its end, `/` for a hole and `|` for a new shape. The second argument is a radius for a round stroke. Set `p.bend` before drawing to lean the letters. A call like `p.print(0xffe568, 4, 0x182531)` fills them with yellow, adds a dark edge four units wide and starts a fresh layer.
+
+![The corners of TIME, the tilted letters, the shading and the finished sign on Home Time](monster-names.webp)
+
+Each sign has its own 100 by 100 drawing, origin at the upper left as you look at it. Faces are `front`, `back`, `left`, `right`, `top`. A matched pair costs one piece of the 1024 square sheet. Use only the three paint colours and six-digit hex on the sheet. The pen lays the name over the finished pattern.
 
 ```ts
 k.both(s => k.sign(s < 0 ? 'left' : 'right', [1.04 * s, k.floor + .28, .13], [2.22, .46], 'primary', pen => {
   pen.fill('accent', [0, 8], [100, 8], [91, 95], [4, 90]);
-  pen.text('#ffffee', 'TOP HAT', 9, 23, 82, 56, .16, 1.7);
+  pen.name('hometime', 9, 18, 82, 64);
 }));
 ```
 
@@ -140,7 +182,7 @@ A hinge pin is in the same coordinates as the drawing. Give each pin its own key
 
 ### A second panel, a trailer and the gull
 
-`k.words(face, at, [width,height], words, back?, ink?)` fits a line of text on a panel. Use the same name on each side. `k.plate(face, at, words, width?, back?, ink?)` has a border and takes up to seven letters or digits, spaces extra. Keep joke plates off the truck. Use `k.number` for the start number.
+`k.words(face, at, [width,height], words, back?, ink?)` fits a line of text on a panel. Use it to try out a name, then fit the drawing with `k.name`. `k.plate(face, at, words, width?, back?, ink?)` has a border and takes up to seven letters or digits, spaces extra. Keep joke plates off the truck. Use `k.number` for the start number.
 
 ```ts
 import { gull } from '../gull.ts';
@@ -185,6 +227,9 @@ k.reveal('lid', () => k.box('accent', [0, k.floor + .23, k.tail - .8], [.32, .16
 
 - `line` is one short sentence for the garage. `say` is a line kept for later. Nobody speaks it.
 - `paint: ['#692145', '#ffed93', '#d99925']` sets this body's three colours before the player changes them. Omit it to use the frame's.
+- On Stilts `jet: true` replaces the hop. Hold the horn for thrust, up to four seconds. After it cuts out, let it cool and press afresh. Give the initial bark as `horn`. The vehicle sends `m.burn` (how far open) and `m.heat` (how hot), both 0 to 1, to the picture. A spring with `exhaust: m => m.burn` is hidden when cold. Return 0 to hide or up to 1 to show and move by that fraction of `hop`. Only these parts may trail another 4.5 metres behind the jet.
+- Call `jet(k)` from [jet.ts](../src/gfx/monsters/jet.ts) for the engine and `afterburner(k)` for the glow and diamonds. Leave room for the pallet to turn on the front mounting. In the game the fire follows the `turbine` hinge out through the nozzle, including after a strap snaps. The range camera shows the solid parts. Check the soft flame from the chase camera in the game.
+- `rim: 'accent'` paints the centres and rims of all the wheels together. Use any of the three paint colours, or leave the wheels as they came with the frame.
 - `engine: 'hum'` substitutes a quiet motor and four batteries for the V8 and its pipes. Otherwise leave the field out.
 - `bend(speed)` and `landing(speed)` can pick a sound on a clean turn or a hard landing. Return a list of steps made in advance, or undefined. Speed is m/s along the road for a bend and down on to it for a landing. The picture can pass on four different sounds at once.
 - `horn`, `stop` and `off` take a list of steps. Each step is `[start, length, fromHz, toHz, amount, voice]`. Start and length are seconds, relative to the button or the knock. Start several at once for several pipes. Use 0 to 1 for amount, 12 to 9000 Hz, at most 48 steps in four seconds. Voices are `horn`, `sine`, `whine`, `noise`, `clack`, `ring` and `thump`. For a sound of your own see [the synthesiser](../src/audio/monster.ts). These two steps give a sleepy hoot with a rattle at the end.
@@ -203,6 +248,8 @@ bun art/range/look.ts pogo --body tophat --lod 2 --primary '#eed214' --number 28
 
 `--pose` takes `rest`, `lock`, `crab`, `bump`, `droop`, `drive`, `horn`, `hang` (11 m/s knock), `lost` (24 m/s), `lemon` or `cherry`. Use `--bare` for the frame, `--body-only` for the shell. For a very particular view use `--views 37:14:9:31` (angle, elevation, distance, field of view). Angles on this switch are degrees. The range is a quick shape check. Inspect the actual paint, lamps, mud and shadows in the game.
 
+For a jet, `--pose horn` lights the flame. To compare cold, firing and cooling, leave out the pose and try `--time .45 --shed '1,0,0,0;.25,3,1,.75;.06,4.24,0,.94' --views 90:6:18:40`. The last two numbers in each row give the flame and heat.
+
 Keep the source below 30,000 bytes compressed with Brotli. These limits are for the body alone, including fittings and every piece that can break off.
 
 | Distance | Corners | Triangles |
@@ -211,7 +258,9 @@ Keep the source below 30,000 bytes compressed with Brotli. These limits are for 
 | Middle | 18,300 | 12,200 |
 | Far | 6,500 | 3,900 |
 
-Three drawings have room for 45,000 / 16,000 / 4,500 triangles, with the same corner limits. Brushweiler (`paws`) has 14,000 bytes, Hissy Fit (`numbernine`) has 20,000 and Leaf Blower (`blower`) has 16,000.
+The following drawings have room for 45,000 / 16,000 / 4,500 triangles, with the same corner limits. Brushweiler (`paws`) has 14,000 bytes, Hissy Fit (`numbernine`) has 20,000 and each jet truck (`blower` and `matador`) has 16,000.
+
+The three drawings together may use 40 materials and eight repeating textures, including the frame. All bristle colours take one slot. Wool and fur share another.
 
 Spend the triangles where the silhouette changes. Reduce counts through `k.pick`, lose screws and bars in the distance, keep distinctive parts at every distance. The checker reports the load time and the full truck count too. Look again at all three sizes on the road.
 

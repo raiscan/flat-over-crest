@@ -1,5 +1,6 @@
 /** Behind the garage. No prices here, and the only times are the ones chalked up inside the door. */
 import { CAR_SPEC, SHED, type Settings, type ShedCar } from '../contracts.ts';
+import { bodyFor } from '../gfx/monsters/rack.ts';
 import { JUMP, KNOCKS, SPLASHES, TRICK, inShed, motorbike } from '../shared/shed.ts';
 import { mateOf } from '../shared/onesies.ts';
 import { readerFace } from './onesies.ts';
@@ -11,6 +12,11 @@ import { add, clear, h, s, svg, toggle } from './dom.ts';
 import { icon } from './glyphs.ts';
 import { QUALIFYING, placeWord, stageTime, whereabouts } from './format.ts';
 import type { HudFrame, NavInput, ResultsData, UIHost } from './types.ts';
+
+const jet = { word: 'Hold for jet', event: 'jack', one: 'Blast', plural: 'Blasts' };
+export function trickWord(ctx: Ctx, car: ShedCar) {
+  return bodyFor(car, ctx.settings().cars[car].body)?.jet ? jet.word : TRICK[car].word;
+}
 
 /** Sheets side by side. The cheat takes what they leave of the last row. */
 const ACROSS = 3;
@@ -151,7 +157,7 @@ export const SHED_CSS = css`
 
 /** The clock for qualifying is a different one from the clock for the final. Neither earns anything. */
 export function shedResult(d: ResultsData, who?: Settings['coDriver']): HTMLElement {
-  const { car, before, counts } = d.shed!, trick = TRICK[car], name = CAR_SPEC[car].name, { standing, rival } = d;
+  const { car, before, counts } = d.shed!, trick = d.shed!.jet ? jet : TRICK[car], name = CAR_SPEC[car].name, { standing, rival } = d;
   const where = standing ? standing.heat ? QUALIFYING : 'Final' : whereabouts(d.spec);
   const order = standing ? placeWord(standing.place) + (standing.heat ? ' on the grid' : ' of ' + standing.table.length) :
     rival ? (rival.won ? `You beat ${rival.name}` : `${rival.name} won`) : '';
@@ -258,7 +264,7 @@ export class TrickSign {
   constructor(private ctx: Ctx, id: ShedCar, private seat: HTMLElement, private horn: HTMLElement) {
     if (id === 'piggyback') { this.reader = mateOf(ctx.settings().coDriver); this.el.classList.add('reader'); }
     this.face.appendChild(trickPic(id, this.reader));
-    if (!ctx.host.shed?.tried(id)) this.word.textContent = TRICK[id].word;
+    if (!ctx.host.shed?.tried(id)) this.word.textContent = trickWord(ctx, id);
     this.device();
   }
   device(): void {

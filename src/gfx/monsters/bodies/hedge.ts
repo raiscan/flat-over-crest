@@ -172,7 +172,7 @@ function gate(k: BodyKit) {
       for (const z of [.159, 1.531, 2.922]) k.tube(iron, [s * .99, 2.213, z], [s * 1.18, 2.568, z], .023, .023, 5);
       for (const off of [-1, 1]) k.bolt([s * 1.183, 2.306, centre + (length / 2 + .032) * off], [s, 0, 0], .021);
     }
-    k.words(face(s), [1.185 * s, 2.306, centre], [length, .486], 'RALLYSAURUS', hedge, shell);
+    k.name(face(s), [1.185 * s, 2.306, centre], [length, .486], 'hedge', hedge);
     const count = k.pick(8, 5, 3);
     for (let j = 0; j < count; j++) {
       const z = .18 + j * 2.991 / count, x = 1.159 * s;

@@ -242,7 +242,7 @@ function bed(k: BodyKit) {
   k.both(s => {
     const x = s * 1.321;
     k.box(orange, [s * 1.316, 2.211, 1.49], [.132, .575, 2.635], !k.lod ? .043 : 0);
-    k.words(face(s), [s * 1.386, 2.212, 1.49], [2.516, .486], 'HOME TIME', '#213442', pale);
+    k.name(face(s), [s * 1.386, 2.212, 1.49], [2.516, .486], 'hometime', '#213442');
     k.box(wear, [x, 2.501, 1.493], [.127, .029, 2.539]);
     if (far) return;
     k.box(steel, [x, 1.941, 1.49], [.135, .043, 2.54]);

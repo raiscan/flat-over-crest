@@ -202,7 +202,7 @@ function tray(k: BodyKit) {
       const p = (y: number, dx = 0, z = centre): V => [s * (1.466 + dx), y, z];
       k.box(blue, p(2.258), [.115, .628, 2.652], .033);
       k.box(tin, p(2.575), [.162, .062, 2.663], .02);
-      k.words(face(s), p(2.255, .063), [2.41, .552], 'WOBBLER', '#154369', '#fff7d5');
+      k.name(face(s), p(2.255, .063), [2.41, .552], 'wobbly', '#154369');
       if (!far) for (const t of [-1, 1]) {
         k.box(tin, p(2.251, .065, centre + t * 1.26), [.042, .608, .084], .012);
         if (near) for (const y of [2.041, 2.461]) k.bolt(p(y, .086, centre + t * 1.249), [s, 0, 0], .025);

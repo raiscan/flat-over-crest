@@ -1,10 +1,11 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import { brotliCompressSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
-import { BodyKit, face } from '../../src/gfx/monsters/body.ts';
+import { BodyKit, face, type Sign, type V } from '../../src/gfx/monsters/body.ts';
 import { paper, Signs } from '../../src/gfx/monsters/sign.ts';
 import { marks } from '../../src/gfx/monsters/names.ts';
 import { Press } from '../../src/gfx/monsters/press.ts';
+import fullfat from '../../src/gfx/monsters/bodies/fullfat.ts';
 import pickup from '../../src/gfx/monsters/bodies/pickup.ts';
 import { checkBody } from '../../tools/monster-check.ts';
 
@@ -31,7 +32,9 @@ test('each drawing leaves a different readable silhouette and fits on the sheet'
     for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 127) filled++;
     expect(filled * 4 / pixels.length).toBeGreaterThan(.25);
     expect(filled * 4 / pixels.length).toBeLessThan(.95);
-    prints.add(Bun.hash.crc32(pixels));
+    const small = p.run(60, Math.round(60 / ratio)), alpha = small.filter((_, i) => i % 4 === 3);
+    prints.add(Bun.hash.crc32(alpha));
+    expect(brotliCompressSync(draw.toString()).length).toBeLessThan(1500);
   }
   expect(prints.size).toBe(Object.keys(marks).length);
   const bytes = (file: string) => brotliCompressSync(readFileSync('src/gfx/monsters/' + file + '.ts')).length;
@@ -66,6 +69,15 @@ test('a matched pair shares one print across all three models and keeps its soft
   expect(edges).toBeGreaterThan(1000);
   expect(opaque).toBeGreaterThan(1000);
   expect(() => sheet.reserve('primary', [3, .47], p => p.name('triple', 10, 0, 95, 80))).toThrow('whole name');
+});
+
+test('the milk float shares the ink across the light box and the longer side panel', () => {
+  const sheet = new Signs(), run = spyOn(Press.prototype, 'run');
+  try {
+    for (const lod of [1, 2, 0]) fullfat.draw(new BodyKit('stilts', lod, sheet));
+    sheet.print();
+    expect(run).toHaveBeenCalledTimes(1);
+  } finally { run.mockRestore(); }
 });
 
 test('the small umbrella panels use the gaps left by the large ones without moving a print', () => {
@@ -157,6 +169,29 @@ test('the saw follows the ink but leaves a solid bridge, two brackets and a plai
   expect(models).toHaveLength(3);
 });
 
+test('overlapping feathers meet at the same place in one name and leave the reverse plain', () => {
+  const k = new BodyKit('pogo', 0), size: [number, number] = [2, 1];
+  const draw = (pen: Sign) => pen.name('numbernine', 3, 33, 94, 34);
+  const { x, y, w, h } = k.signs.reserve('primary', size, draw);
+  k.project(([, a, z]) => [(1 - z) / 2, .2 + .6 * (3 - a)], () => {
+    for (const start of [-.25, .25]) {
+      const rows = [3, 2].map(a => [start, start + .5, start + 1].map((u): V => [1, a, 1 - 2 * u]));
+      k.drape(rows, size, 'primary', draw, .02);
+    }
+  });
+  const p = k.finish()[0].parts[0], uv = p.uv!;
+  let ink = 0;
+  for (let i = 0; i < p.position.length; i += 3) {
+    const u = (paper * uv[2 * i / 3] - x) / w, v = (paper * uv[2 * i / 3 + 1] - y) / h;
+    if (!u && !v) continue;
+    expect(p.position[i]).toBe(1);
+    expect(u).toBeCloseTo(Math.max(0, Math.min(1, (1 - p.position[i + 2]) / 2)), 5);
+    expect(v).toBeCloseTo(.2 + .6 * (3 - p.position[i + 1]), 5);
+    ink++;
+  }
+  expect(ink).toBe(12);
+});
+
 test('a curved name wraps outwards and reads from the left on either flank', () => {
   const k = new BodyKit('pogo', 0);
   k.both(s => k.name(face(s), [s, 2.52, .3], 3, 'wobbly', 'primary', u => .52 * u * (1 - u)));
@@ -187,5 +222,24 @@ test('round strokes keep their caps and the full width of a stripe at every angl
       return Math.hypot(u - f * l, v - f * t) <= width * h / 200;
     });
     if (hit !== !!decals[((y + j) * paper + x + i) * 4 + 3]) throw Error('Missed a stroke at ' + i + ', ' + j);
+  }
+});
+
+test('the estate board has one print with a vermilion strip above the name', () => {
+  const k = new BodyKit('sixpence', 1);
+  k.both(s => k.name(face(s), [1.42 * s, 2.36, .71], [2.68, .78], 'movinghouse', '#17294b'));
+  const { x, y, w, h } = k.signs.reserve('#17294b', [2.68, .78], p => p.name('movinghouse', 0, 0, 100, 100));
+  const { decals } = k.signs.print();
+  for (const p of k.finish()[0].parts) {
+    expect(p.uv![41] * paper).toBe(y + h);
+    expect(p.uv![44] * paper).toBe(x + w);
+  }
+  const rgb = (u: number, v: number) => {
+    const i = (paper * (y + Math.round(h * v)) + x + Math.round(w * u)) * 4;
+    return Array.from(decals.subarray(i, i + 3));
+  };
+  for (const u of [.01, .99]) {
+    expect(rgb(u, .18)).toEqual([203, 55, 40]);
+    expect(rgb(u, .24)).toEqual([23, 41, 75]);
   }
 });
