@@ -1,7 +1,8 @@
 import { monster } from '../shared/monsters.ts';
 import { proxyTruck } from './monsters/build.ts';
 import { assemble } from './monsters/coach.ts';
-import type { Hinge } from './monsters/body.ts';
+import { bodyFor } from './monsters/rack.ts';
+import type { Body as Shell, Hinge } from './monsters/body.ts';
 import { paper, Signs } from './monsters/sign.ts';
 import { tile, tileSize } from './monsters/surface.ts';
 import { frameOf } from '../shared/bikes.ts';
@@ -152,7 +153,7 @@ export class CarModel {
   private metals: { gold: RGB; silver: RGB; bronze: RGB } = { gold: [0.88, 0.55, 0.17], silver: [0.80, 0.81, 0.83], bronze: [0.62, 0.30, 0.13] };
   /** the car this one borrows shape and pictures from: only the paint is its own */ of: CarModel | null = null;
   /** `guest`: the other player's car. Rays do not look for it, and where memory is short it comes in a lighter build */
-  springs?: Hinge[];
+  shell?: Shell; springs?: Hinge[];
   private signs?: Signs; private printedNumber?: number;
   private constructor(private g: Device, readonly id: CarId, private readonly guest = false, readonly mate?: CoDriverId) {
     const side = monster(id) ? tileSize : guest && room.small ? 512 : 1024, array = (format: 'srgb8a' | 'rgba8', name: string) => g.texture({ kind: 'array', width: side, height: side, depth: 8, format, levels: 0, filter: 'mip', wrap: 'repeat', aniso: 4, name });
@@ -191,9 +192,9 @@ export class CarModel {
   private async bring(choice?: Choice): Promise<CarModel> {
     const m = this, { id, guest } = this, dir = homeOf(id);
     if (monster(id)) {
-      const signs = m.signs = new Signs();
-      const middle = assemble(id, 1, undefined, signs), far = assemble(id, 2, undefined, signs);
-      const fine = guest && room.small ? null : assemble(id, 0, undefined, signs);
+      const signs = m.signs = new Signs(), shell = m.shell = bodyFor(id, choice?.look.body);
+      const middle = assemble(id, 1, shell, signs), far = assemble(id, 2, shell, signs);
+      const fine = guest && room.small ? null : assemble(id, 0, shell, signs);
       const table = { ...far.table, ...middle.table, ...fine?.table };
       m.springs = middle.hinges;
       enlist(m.parts, m.index, middle.nodes);

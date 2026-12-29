@@ -2,7 +2,8 @@ import { expect, spyOn, test } from 'bun:test';
 import { CAR_SPEC, Surface, type SceneFrame, type Vec3 } from '../../src/contracts.ts';
 import { vehicleState } from '../../src/game/pose.ts';
 import { MONSTERS, TRAVEL } from '../../src/shared/monsters.ts';
-import { qturn } from '../../src/gfx/car.ts';
+import { Guest } from '../../src/gfx/guest.ts';
+import { Car, qturn } from '../../src/gfx/car.ts';
 import type { Moment, Place } from '../../src/gfx/shed/index.ts';
 import { act, axleZ, corners, joints } from '../../src/gfx/monsters/rig.ts';
 import { frame } from '../../src/gfx/monsters/frame.ts';
@@ -96,5 +97,25 @@ test('each rear tyre on a walking beam throws mud from the bars, only a bang lig
     expect(fire).toHaveLength(28); expect(fire[0][2]).toBeCloseTo(-.73); expect(fire[14][2]).toBeCloseTo(.73);
     expect(spray.mock.calls.some(c => c[1] === SPECK.Clod)).toBeFalse();
     spray.mockRestore();
+  } finally { unplug(); }
+});
+
+test('a change of mind while a truck is coming. Two can share a frame and still wear different bodies', async () => {
+  const canvas = plugIn();
+  try {
+    const r = new Renderer(canvas), car = new Car(r), guest = new Guest(r, car);
+    const coat = (body: string) => ({ ...CAR_SPEC.pogo.works, number: 41, wrap: 'none' as const, body });
+    let key = 'pickup';
+    car.look(() => coat(key), 0); const first = car.choose('pogo');
+    key = 'overbite'; const last = car.choose('pogo'); await Promise.all([first, last]); await car.ready(true);
+    expect(car.model!.shell?.id).toBe('overbite');
+    await guest.load({ id: 'pogo', livery: coat('pickup'), metal: 0 });
+    expect(guest.here).toBeTrue(); expect(guest.car.model!.shell?.id).toBe('pickup'); expect(guest.car.model!.of).toBeFalsy();
+    await guest.load({ id: 'pogo', livery: coat('overbite'), metal: 0 });
+    expect(guest.car.model!.of).toBe(car.model!); expect(guest.car.model!.shell).toBe(car.model!.shell);
+    await guest.load(null);
+    key = 'hedge'; await car.choose('pogo'); expect(car.model!.shell?.id).toBe('pickup');
+    key = 'fromtomorrow'; await car.choose('pogo'); expect(car.model!.shell?.id).toBe('pickup');
+    car.adopt(null);
   } finally { unplug(); }
 });
