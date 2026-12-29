@@ -9,7 +9,7 @@ import { SPECIES, herdsOf, type RigFile } from '../../src/gfx/animals/species.ts
 import { parseGLB } from '../../src/gfx/glb.ts';
 import { unpackTree } from '../../src/shared/pack.ts';
 import { Rng } from '../../src/shared/rng.ts';
-import { STAGES, createGround } from '../../src/stage/index.ts';
+import { STAGES, createGround, generateStage, stageById } from '../../src/stage/index.ts';
 
 const flat: Ground = { height: (x, z) => 0.05 * x + 0.02 * z, sample: (_x, _z, hit) => hit }, rigs = JSON.parse(readFileSync('assets/animals/animals.json', 'utf8')) as Record<string, RigFile>, made = Object.keys(rigs);
 const car = (x: number, z: number, vx: number, vz: number, d = 0) => ({ pos: [x, 0, z], vel: [vx, 0, vz], d }) as unknown as VehicleState;
@@ -50,6 +50,9 @@ describe('what they notice', () => {
 });
 
 describe('where they stand', () => {
+  test('the circuits have theirs as well, and the moose stands on the Moose Loop both ways', async () => {
+    for (const id of ['moose-1', 'moose-1-back', 'globe-1', 'croc-1']) { const stage = await generateStage(stageById(id)!), { animals } = settle(stage, createGround(stage)); if (stage.spec.place === 'moose') expect(animals.map(a => a.kind.name)).toContain('moose'); }
+  }, 60000);
   for (const spec of STAGES) test(`${spec.id}`, () => {
     if (!existsSync(`cache/stages/${spec.id}.bin`)) return; const { stage, ground } = load(spec.id), one = settle(stage, ground), two = settle(stage, ground), R = stage.road;
     expect(JSON.stringify(two.groups)).toBe(JSON.stringify(one.groups)); expect(two.animals.map(a => [a.x, a.z, a.yaw])).toEqual(one.animals.map(a => [a.x, a.z, a.yaw]));

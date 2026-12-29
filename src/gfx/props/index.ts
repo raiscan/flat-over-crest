@@ -259,7 +259,7 @@ export function createProps(r: Renderer): Props {
     async load(stage, ground, progress) {
       const id = ++loadId, layout = layOut(stage, ground);
       const stageFiles: Promise<Node[]>[] = [], look = lateLook(stage.spec.place), { things } = look ?? {};
-      if (stage.spec.id === 'medina-1') stageFiles.push(cityKit(stage).then(marketModels));
+      if (stage.spec.place === 'medina') stageFiles.push(cityKit(stage).then(marketModels));
       if (layout.props.some(p => p.mode !== Motion.Person && p.model !== 'barn' && p.model !== 'cabin')) stageFiles.push(loadGLB('props/dressing.glb'));
       if (layout.props.some(p => p.model === 'barn' || p.model === 'cabin')) stageFiles.push(loadGLB('props/homes-' + (look?.homes ?? stage.spec.place) + '.glb'));
       if (layout.people.length) stageFiles.push(loadGLB('props/crowd-' + crowdWardrobe(stage.spec.place) + '.glb'));

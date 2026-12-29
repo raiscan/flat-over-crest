@@ -8,7 +8,7 @@ import { Rival } from '../../src/net/rival.ts';
 import { LEAD, PATIENCE, realAt, TableHost, winner, type Entry, type Side, type Table, type ToGuest } from '../../src/net/table.ts';
 import { proper } from '../../src/net/proper.ts';
 import { readPose, Signal, writePose } from '../../src/net/wire.ts';
-import { STAGES } from '../../src/stage/stages.ts';
+import { STAGES, otherWay } from '../../src/stage/stages.ts';
 import { near, serve } from '../../tools/lan.ts';
 import { keep } from '../../tools/window.ts';
 
@@ -19,6 +19,15 @@ function table() {
 }
 
 describe('the table', () => {
+  test('both computers must know the other way before they set off', () => {
+    const { host } = table(), fresh = { ...entry, ways: true as const }, road = otherWay(STAGES[0]!);
+    host.enter('a', fresh); host.enter('b', entry);
+    host.hear(0, { t: 'stage', spec: road });
+    const both = () => { host.hear(0, { t: 'ready', on: true }); host.hear(1, { t: 'ready', on: true }); };
+    both(); expect(host.table.phase).toBe('lobby'); expect(host.table.race).toBe(0);
+    host.hear(1, { t: 'entry', entry: fresh }); both();
+    expect(host.table.phase).toBe('loading'); expect(host.table.stage).toEqual(road);
+  });
   test('two sit down, a third does not, and both see each other', () => {
     const { host, heard } = table();
     expect(host.enter('a', entry)).toBe(0); expect(host.enter('b', { ...entry, car: 'dorata' })).toBe(1); expect(host.enter('c', entry)).toBe(-1);

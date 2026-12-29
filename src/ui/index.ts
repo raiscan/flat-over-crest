@@ -6,7 +6,7 @@
 import { pedalState } from '../shared/secondwind.ts';
 import { ROW, TRUCK_ROW, sold } from '../shared/prizes.ts';
 import { instead, kindOf, mayGo, mayRace } from '../shared/rwc.ts';
-import { CAR_SPEC, SHED, isTruck, metalOf, type CarId, type ShedCar, type PlaceId, type Settings, type StageSpec, type TyreId } from '../contracts.ts';
+import { CAR_SPEC, CIRCUITS, SHED, isTruck, metalOf, type CarId, type ShedCar, type PlaceId, type Settings, type StageSpec, type TyreId } from '../contracts.ts';
 import { fetchBytes } from '../shared/files.ts';
 import { suits } from '../shared/fit.ts';
 import type { Reward } from '../shared/prizes.ts';
@@ -166,7 +166,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   const loading = new LoadingScreen(ctx);
   const hillScore = new HillScore(ctx);
   const results = new ResultsScreen(ctx, {
-    next: spec => { prepare(drive(spec)); host.quit('ready'); },
+    next: spec => { prepare(CIRCUITS.includes(spec.place) ? heatPlan(ctx, spec) : drive(spec)); host.quit('ready'); },
     season: q => { const next = rwcPlan(ctx, q); if (next) { prepare(next); host.quit('ready'); } else { unveil(q); host.quit(); } },
     journey: to => { const next = to === 'next' ? dustPlan(ctx) : null; if (next) { prepare(next); host.quit('ready'); } else { if (host.dust.over) arrive(); host.quit(); } },
     final: () => host.final(),

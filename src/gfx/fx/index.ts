@@ -131,7 +131,7 @@ class Fx implements Effects {
 
   async load(stage: StageData, ground: Ground) {
     this.tracks.stage(stage.spec.hill ? stage.spec.length : 0);
-    this.finish = stage.spec.id === 'medina-1' ? stage.props.find(p => p.type === 'finish') : undefined;
+    this.finish = stage.spec.place === 'medina' ? stage.props.find(p => p.type === 'finish') : undefined;
     this.place = PLACE[stage.spec.place].like; this.air = AIRS[stage.spec.look]; this.pal = lateLook(stage.spec.place)?.palette ?? PALETTES[this.place]; this.veils = lateLook(stage.spec.place)?.veils ?? 1; this.ground = ground;
     this.weather.rain = this.air.rain; this.weather.snow = this.air.snow; this.weather.motes = ({ jarvi_evening: 0.7, jarvi_day: 0.3, terra_low: 0.45, terra_noon: 0.2, glen_break: 0.35 } as Record<string, number>)[stage.spec.look] ?? this.air.motes ?? 0;
     // houses as in art/props/dressing.py: the chimney stands to one side of the ridge

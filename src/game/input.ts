@@ -102,6 +102,7 @@ export class GameInput {
     const key = e.code, driving = this.ui.screen === 'drive';
     if (key === 'KeyF') { e.preventDefault(); if (!e.repeat) this.actions.fullscreen(); return; }
     let nav = driving ? key === 'Escape' ? 'start' : undefined : menuKeys[key];
+    if (key === 'KeyY' && !e.repeat && (this.ui.screen === 'stages' || this.ui.screen === 'tracks' || this.ui.screen === 'two')) nav = 'way';
     if (key === 'Tab' && e.shiftKey && nav) nav = 'up';
     const title = this.ui.screen === 'title';
     if (title && nav) nav = 'ok'; // "press any button" means any
@@ -294,6 +295,7 @@ export class GameInput {
     else if (pressed & MENU) nav = 'start';
     else if (pressed & PAGE_L) nav = 'tabL';
     else if (pressed & PAGE_R) nav = 'tabR';
+    else if (pressed & CAMERA && (screen === 'stages' || screen === 'tracks' || screen === 'two')) nav = 'way';
     else if (way && (way !== this.repeatWay || this.repeatScreen === screen && (this.repeatIn -= Math.min(dt, 0.05)) <= 0)) {
       for (let i = 0; i < 4; i++) if (way & WAYS[i]!) { nav = directions[i]; break; }
       this.repeatIn = way === this.repeatWay ? 0.11 : 0.36;

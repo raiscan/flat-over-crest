@@ -26,7 +26,10 @@ export const STAGES: StageSpec[] = EVERY.filter(s => OPEN.includes(s.place));
 export const TRACKS: StageSpec[] = CIRCUITS.filter(p => !UNFINISHED.includes(p)).flatMap(p => EVERY.filter(s => s.place === p));
 /** those whose times the computer works out, for the road and for every car (tools/medals.ts): all but a lap, whose times somebody has thought of */
 export const MEASURED: StageSpec[] = STAGES.filter(s => !factsOf(s.place)?.lap);
-export const stageById = (id: string | undefined): StageSpec | undefined => EVERY.find(s => s.id === id);
+/** Keep the lists used by cups, careers and championships one way only. */
+export const otherWay = (s: StageSpec): StageSpec => ({ ...s, id: s.id + '-back', back: true });
+const BACK = EVERY.map(otherWay);
+export const stageById = (id: string | undefined): StageSpec | undefined => EVERY.find(s => s.id === id) ?? BACK.find(s => s.id === id);
 
 const LOOKS_OF: Record<OldPlace, LookId[]> = { glen: ['glen_mist', 'glen_rain', 'glen_break'], jarvi: ['jarvi_evening', 'jarvi_day'], fjell: ['fjell_dusk', 'fjell_night'], col: ['col_storm', 'col_clear'], terra: ['terra_low', 'terra_noon'] };
 const NAMES: Record<OldPlace, [string[], string[]]> = {
