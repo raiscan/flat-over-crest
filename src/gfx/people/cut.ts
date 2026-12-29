@@ -6,6 +6,8 @@ export const bones = ['chest', 'arm_L', 'sleeve_L', 'thigh_L', 'shin_L', 'boot_L
 export const bind: V[] = [[0, 0, 0]];
 for (const s of [-1, 1]) bind.push([s * .19, .45, 0], [s * .19, .45 - UPPER, 0], [s * .092, 0, 0], [s * .092, -THIGH, 0], [s * .092, -THIGH - SHIN, 0]);
 bind.push([0, 0, 0]);
+// The last ring of the driving sleeve lies .586 m down from the shoulder.
+export const CUFF = .586 - UPPER;
 export const grip = .45 - UPPER - LOWER, sole = -THIGH - SHIN;
 bind.push([-.19, grip, 0], [.19, grip, 0]);
 export const tau = 2 * Math.PI;

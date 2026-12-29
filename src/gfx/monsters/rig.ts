@@ -7,6 +7,8 @@ import { springs } from './springs.ts';
 
 // Express the prize car's wheels in the same units as the original drawing until assembly.
 export const prizeDrawing = { ...MONSTER_SPEC.stilts, track: MATADOR.track / prizeScale, radius: MATADOR.radius / prizeScale, tyre: MATADOR.tyre / prizeScale };
+/** A replay may have only the direction of the front wheels. */
+export const steering = (handwheel: number | undefined, steer: number) => handwheel || steer * 3.2;
 export const corners = ['FL', 'FR', 'RL', 'RR', 'ML', 'MR'];
 export function axleZ(id: Monster, index: number) {
   const half = MONSTER_SPEC[id].wheelbase * .5;
@@ -79,8 +81,7 @@ export function act(frame: CarId, hinges?: Hinge[]): Act | null {
   });
   const axle = Array.from({ length: axles }, (_, i) => move('axle_' + corners[i * 2][0]));
   const lift = new Float32Array(6), sine = new Float64Array(3), cosine = new Float64Array(3), end: V = [0, 0, 0];
-  const crew = place(), head = place(), loose = hinges?.length ? springs(hinges, id) : null;
-  const arms = [place(), place()], [driver, , cab] = spec.eye, eye = MONSTER_SPEC[id].eye[1] * scale;
+  const head = place(), loose = hinges?.length ? springs(hinges, id) : null;
   const flower = place();
   let seen = false, caught = false, turnAtCatch = 0;
   const wheel = place(), motor = place(), flap = place(), pulley = place(), rpm = place(), speed = place();
@@ -152,16 +153,7 @@ export function act(frame: CarId, hinges?: Hinge[]): Act | null {
       const open = car.throttle * .694, sn = Math.sin(open), cs = Math.cos(open);
       flap.q[0] = sn * motor.q[3]; flap.q[1] = sn * motor.q[2]; flap.q[2] = cs * motor.q[2]; flap.q[3] = cs * motor.q[3];
       turn(pulley, rock - phase * 2);
-      const steer = car.handwheel || car.wheels[0].steer * 3.2;
-      turn(wheel, steer);
-      // Keep the elbows beside the seat. The hands shuffle round the rim at the end of the driver's reach.
-      const hand = .91 * Math.tanh(steer);
-      for (let i = 0; i < 2; i++) {
-        const s = i ? 1 : -1, p = arms[i];
-        p.at[0] = driver + s * .238 * scale; p.at[1] = eye - .442 * scale; p.at[2] = cab - .109 * scale;
-        end[0] = driver + s * .166 * Math.cos(hand) * scale; end[1] = eye + (s * .166 * Math.sin(hand) - .365) * scale; end[2] = cab - .387 * scale;
-        between(p, end, .295 * scale, 0);
-      }
+      turn(wheel, steering(car.handwheel, car.wheels[0].steer));
       turn(rpm, 2.35 - 4.7 * car.rpm / limit); turn(speed, 2.35 - 4.7 * Math.min(1, car.speed / 46));
       turn(head, Math.max(-.17, Math.min(.17, m.push[0] * .006)));
       for (let i = 0; i < 2; i++) {
@@ -169,7 +161,7 @@ export function act(frame: CarId, hinges?: Hinge[]): Act | null {
         p.at[0] = -Math.sin(rock) * y; p.at[1] = centre[1] + Math.cos(rock) * y; p.at[2] = a[2];
       }
     },
-    pose(name, q, at) {
+    pose(name, _q, at) {
       if (seat && name === 'outside') return null;
       if (name === 'rose') return seen ? flower : null;
       if (name === 'motor') return motor;
@@ -179,12 +171,9 @@ export function act(frame: CarId, hinges?: Hinge[]): Act | null {
       if (name === 'needle_rpm' || name === 'needle_speed') {
         const p = name === 'needle_rpm' ? rpm : speed; p.at = at; return p;
       }
-      if (name === 'crew_codriver') return undefined;
-      if (name.startsWith('crew_')) {
-        if (parked) return null;
-        if (name === 'crew_driver' || name.endsWith('_head')) { if (seat) return null; head.at = at; return head; }
-        if (name === 'crew_one_L' || name === 'crew_one_R') return arms[name === 'crew_one_R' ? 1 : 0];
-        crew.at = at; crew.q = q; return crew;
+      if (name === 'crew_driver' || name === 'crew_one_head') {
+        if (parked || seat) return null;
+        head.at = at; return head;
       }
       return name.startsWith('spring_') ? loose?.pose(name, seat) : poses.get(name);
     },

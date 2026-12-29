@@ -1,6 +1,7 @@
 import { CAR_SPEC, TYRES, type Ground, type Livery, type CarId, type CoDriverId, type CarPose, type PlaceId, type Quat, type SceneFrame, type Settings, type SimEvent, type VehicleState } from '../contracts.ts';
 import { knockSpeed } from '../shared/monster-impact.ts';
 import { monsterFrame } from '../shared/monsters.ts';
+import { steering } from './monsters/rig.ts';
 import type { Body } from './monsters/body.ts';
 import { bodyFor } from './monsters/rack.ts';
 import { vehicleState } from '../shared/pose.ts';
@@ -71,12 +72,12 @@ class Rig {
     if (parts.length > this.table.height) {
       const g = this.r.g;
       g.freeTexture(this.table);
-      this.table = g.texture({ width: 5, height: 128, format: 'rgba32f', filter: 'nearest', name: 'car parts' });
+      this.table = g.texture({ width: 5, height: Math.max(128, parts.length), format: 'rgba32f', filter: 'nearest', name: 'car parts' });
       this.data = new Float32Array(5 * this.table.height * 4); this.fresh = true;
     }
     const d = this.data; this.was = this.fresh ? [...pos] : this.pos; this.pos = [...pos]; this.quat = quat;
     parts.forEach((p, i) => {
-      if (i >= this.table.height) return; const o = i * 20, l = local(p, i); for (let k = 0; k < 8; k++) d[o + 8 + k] = d[o + k];
+      const o = i * 20, l = local(p, i); for (let k = 0; k < 8; k++) d[o + 8 + k] = d[o + k];
       if (!l) d[o + 7] = 0; else { const q = qmul(quat, l.q, this.rotation), a = qturn(quat, l.at, this.offset); d[o] = q[0]; d[o + 1] = q[1]; d[o + 2] = q[2]; d[o + 3] = q[3]; d[o + 4] = a[0]; d[o + 5] = a[1]; d[o + 6] = a[2]; d[o + 7] = l.hidden ? 0 : 1; }
       const first = this.fresh || !d[o + 15] && (!l?.hidden || !d[o + 19]);
       if (first) for (let k = 0; k < 8; k++) d[o + 8 + k] = d[o + k];
@@ -523,6 +524,10 @@ export class Car implements Drawable {
     rig.wind = car && !this.parked ? Math.min(1, Math.abs(car.speed) / 25) : 0;
     const cabin = m.cabin;
     if (arms) cabin?.arrange(m.arms!, arms, lean);
+    else if (cabin && !this.parked) {
+      cabin.pilot.steer(act ? steering(car?.handwheel, wheels[0].steer) : wheel);
+      cabin.reader?.lean(lean, false);
+    }
     rig.set(cabin?.parts ?? m.parts, pos, quat, (p,i) => {
       if (cabin && i >= cabin.first) return cabin.pose(i, this.parked, this.alone, this.inside && !ghost);
       const n = p.name; let q: Quat = p.turn, at: V = p.at; if (act) { const own = act.pose(n, q, at); if (own !== undefined) return own; }

@@ -199,12 +199,8 @@ export function seat(k: Kit) {
     k.part('seat_codriver', p(0, .42, 0), cushion);
     k.part('crew_codriver', p(0, .744, 0), () => {
       helmet();
-      k.oval('suit', p(0, .37, .023), [.212, .307, .171]);
       if (far) return;
       k.both(s => {
-        k.tube('suit', p(s * .16, .51, .025), p(s * .184, .293, -.249), .078, .055, n);
-        k.tube('suit', p(s * .11, .185, .05), p(s * .13, .19, -.395), .095, .072, n);
-        k.tube('harness', p(s * .139, .58, -.064), p(s * .033, .33, -.156), .024, .024, n);
         const page = p(.073 * s, .311, -.286);
         k.rotate(page, [.41, 0, .134 * s], () => {
           k.box('dash', page, [.146, .018, .214], .005);
@@ -215,28 +211,4 @@ export function seat(k: Kit) {
     offset = .278;
   }
   k.part(pair ? 'crew_driver' : 'crew_one_head', p(0, .744, 0), helmet);
-  k.part('crew_one_body', p(0, .42, 0), () => {
-    k.oval('suit', p(0, .37, .023), [.212, .307, .171]);
-    if (far) return;
-    k.both(s => {
-      k.tube('suit', p(s * .18, .53, .025), p(s * .238, .328, -.109), .086, .061, n);
-      k.tube('suit', p(s * .11, .185, .05), p(s * .13, .216, -.427), .1, .087, n);
-      k.tube('suit', p(s * .13, .216, -.427), p(s * .13, .054, -.61), .086, .06, n);
-      k.path('harness', [p(s * .135, .631, .21), p(s * .139, .628, -.016), p(s * .107, .497, -.127), p(s * .03, .317, -.155)], .027, 5);
-      if (near) {
-        k.box(bright, p(s * .089, .455, -.135), [.076, .032, .047]);
-        k.box(black, p(s * .128, .056, -.646), [.127, .135, .17], .03);
-      }
-    });
-    k.box(bright, p(0, .319, -.161), [.09, .068, .044]);
-  });
-  k.both(s => {
-    const elbow = p(s * .238, .328, -.109);
-    k.part(s < 0 ? 'crew_one_L' : 'crew_one_R', elbow, () => {
-      if (far) return;
-      const hand: V = [elbow[0], elbow[1] + .295, elbow[2]];
-      k.tube('suit', elbow, hand, .062, .042, n);
-      k.oval('helmet', hand, [.052, .053, .05], 8, 4);
-    });
-  });
 }

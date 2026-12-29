@@ -150,7 +150,7 @@ export class CarModel {
   /** The close drawing can move the steering wheel. Keep the paint when it changes the fit. */
   private seat(nodes: Node[], arms: Arms | null) {
     this.arms = arms;
-    if (!arms) return;
+    if (!arms && !monsterFrame(this.id)) return;
     const next = this.cabin = new Cabin(this.id, nodes, this.parts);
     for (let i = 0; i < this.crew.length; i++) next.crew[i].dyes = this.crew[i].dyes;
     this.crew = next.crew;
@@ -234,6 +234,7 @@ export class CarModel {
       // A little moving part, such as a bulb, may have nothing drawn on its pin at the middle distance.
       if (fine) enlist(m.parts, m.index, fine.nodes);
       enlist(m.parts, m.index, far.nodes);
+      m.seat(middle.nodes, null);
       const { radius: r, tyre: w } = CAR_SPEC[id]; m.tread = [r, w, r, w];
       m.lods.push(await m.build(middle.nodes, 1, false));
       m.lods.push(await m.build(far.nodes, 2, false));
