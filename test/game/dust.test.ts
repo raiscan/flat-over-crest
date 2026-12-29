@@ -34,26 +34,41 @@ test('every machine that may go has times of its own on every stage, and the slo
 
 /** Worked out with every way, but this yardstick does not fit there: on long flat-out stretches a slow machine gains nothing on the computer, which is flat out as well, and a quick one a lot, because the computer never plans for more than 114 mph. A comparison by top speed would be needed */
 const FLAT_OUT = ['gorge-1', 'dunes-1', 'salt-1'];
-// Where the usual comparison misses, keep the reason. For the storm only the drive we watched, with the usual 2 % and rounding, may pass this way.
-const UNUSUAL: Record<string, [why: string, seconds?: number]> = {
+// A known exception has to match the drive we watched even when it comes back inside the usual spread. The same time stands for both settings unless the second is given.
+const UNUSUAL: Record<string, [why: string, off?: number, on?: number]> = {
   'moonster pass-1': ['its own best on the tar of the pass is hardly quicker than the computer (98 % of its pace), on the gravel of the château 88 %'],
   'daft ferry-1': ['measured before and after the new city with the same result; what is usual for it moved, for it gains more between wide walls than between containers (6.7 %)'],
   'longweekend storm-1': ['the rough fork saves a second and the last two kilometres cost it nearly as much again, with the brake on for 9 % of the drive against 3 % on the track', 190.41],
-  'boilwash storm-1': ['it has the brake on for 27 % of the drive and never reaches the 183 km/h it makes on the track, even with the long gears', 143.05],
-  'toaster storm-1': ['the smooth way wins but it brakes a quarter of the time and peaks at 171 km/h against 183 on the track', 136.78],
+  'boilwash storm-1': ['on team parts even the rough fork saves less than a second, and it brakes for 26 % of the drive against 22 % on the track', 145.72],
+  'kettle storm-1': ['a whistle every six seconds takes it from 79 to 98 km/h and saves nearly eight seconds in the fork alone', 204.59],
+  'sidekick storm-1': ['with every push it reaches 141 km/h against 128 on the track, but the passenger cannot make up the full tenth allowed elsewhere', 150.24],
   'billycan storm-1': ['with the long gears it reaches 131 km/h against 121 on the track, and hardly touches the brake even on the rough way', 152.24],
+  'toaster storm-1': ['the rough dirt line with the team gears wins at 138 km/h against 183 on the track. It holds back for the lamps on the straights', 136.05],
+  'tabby storm-1': ['the dirt line limits it to 140 km/h against 171 on the track. The rough fork saves just over two seconds', 147.05],
+  'carousel storm-1': ['on smooth dirt it reaches 138 km/h against 163 on the track. It gains half a second in the fork and four in the last two kilometres', 140.89],
+  'teatime storm-1': ['with Real cars it takes the rough way at full throttle for 81 % of the drive against 56 % on the track. Without them it takes the smooth way', 137.20, 133.36],
+  // These three now fall just inside 6 %. Keep checking their measured drives too.
+  'elbows storm-1': ['the throttle is wide open 89 % of both drives, but with the long gears it gains 12 km/h and five seconds in the fork', 146.79],
   'lighthouse storm-1': ['with the long gears it reaches 166 km/h against 154 and gains nearly six seconds in the fork alone', 142.05],
-  'elbows storm-1': ['on both drives the throttle is wide open 89 % of the time, but with the long gears it gains 12 km/h and five seconds in the fork', 146.79],
-  'teatime storm-1': ['with Real cars it takes the rough way at full throttle for 81 % of the drive against 56 % on the track', 133.36],
-  'carousel storm-1': ['the quick way is smooth but it reaches 7.68 m from the middle, brakes for 6 % of the drive and gains only a second in the fork', 142.88],
-  'flatpack storm-1': ['with Real cars the long gears give it 175 km/h against 160 and it spends half as long braking', 135.20],
+  'flatpack storm-1': ['with Real cars the long gears give it 175 km/h against 160 and it spends half as long braking', 140.36, 135.20],
 };
 test('gold is as hard for every machine as for the others: against its own pace, and against what is usual on that stage for its class', () => {
   const stages = roads.map(r => r.id).filter(id => !FLAT_OUT.includes(id)), middle = (v: number[]) => { const q = [...v].sort((x, y) => x - y), n = q.length >> 1; return q.length % 2 ? q[n]! : (q[n - 1]! + q[n]!) / 2; }, odd: string[] = [], all: number[] = [];
   for (const real of [false, true]) for (const kind of [...CLASSES, 'fan'] as const) { // the three with a fan are given other times on purpose (FAN in tools/dust.ts): they are compared with each other
     const who = (Object.keys(DUST_PACE.off) as CarId[]).filter(id => (CAR_SPEC[id].fan ? 'fan' : classOf(id)) === kind), share = stages.map(s => who.map(id => { const t = dustTimes(s, id, real)!; return Math.log(t.gold / t.pace); })); let stage = stages.map(() => 0), own = who.map(() => 0);
     for (let n = 0; n < 20; n++) { stage = share.map(row => middle(row.map((v, i) => v - own[i]!))); own = who.map((_, i) => middle(share.map((row, s) => row[i]! - stage[s]!))); }
-    who.forEach((id, i) => { if (Math.abs(own[i]!) > 0.08) odd.push(`${id}${real ? ' real' : ''} everywhere: ${(own[i]! * 100).toFixed(1)} %`); stages.forEach((s, n) => { const off = share[n]![i]! - own[i]! - stage[n]!, known = UNUSUAL[`${id} ${s}`]; all.push(Math.abs(off)); if (Math.abs(off) > 0.06 && (!known || known[1] !== undefined && Math.abs(known[1] * 1.02 - dustTimes(s, id, real)!.gold) > 0.08)) odd.push(`${id}${real ? ' real' : ''} ${s}: ${(off * 100).toFixed(1)} %`); }); });
+    who.forEach((id, i) => {
+      const name = id + (real ? ' real' : '');
+      if (Math.abs(own[i]!) > 0.08) odd.push(`${name} everywhere: ${(own[i]! * 100).toFixed(1)} %`);
+      stages.forEach((s, n) => {
+        const off = share[n]![i]! - own[i]! - stage[n]!, known = UNUSUAL[`${id} ${s}`], drive = real ? known?.[2] ?? known?.[1] : known?.[1]; all.push(Math.abs(off));
+        if (!known && Math.abs(off) > 0.06) odd.push(`${name} ${s}: ${(off * 100).toFixed(1)} %`);
+        if (drive !== undefined) {
+          const gap = dustTimes(s, id, real)!.gold - drive * 1.02;
+          if (Math.abs(gap) > 0.08) odd.push(`${name} ${s}: ${gap.toFixed(2)} s from the measured drive with 2 %`);
+        }
+      });
+    });
   }
   console.log(`${all.length} golds on ${stages.length} stages, in the middle ${(middle(all) * 100).toFixed(1)} % away from what is usual, at most ${(Math.max(...all) * 100).toFixed(1)} %`); expect(odd).toEqual([]);
 });
