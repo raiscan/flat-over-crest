@@ -128,7 +128,42 @@ const LINEN = {
   name: 'dust sheet', passes: ['g','shadow'] as ('g' | 'shadow')[], twoSided: true,
   common: 'uniform vec4 uPull, uSize;', varyings: ['vec3 vRest','vec2 vFold'],
   vertexHead: `layout(location=0) in vec3 aPosition; layout(location=1) in vec3 aNormal; layout(location=3) in vec2 aUv;
+    /* The weight of the cape runs into the ring under the jet. */
+    vec3 cape(vec3 p, float t, float now) {
+      vec3 hook = vec3(.204,2.51,3.336);
+      vec2 d = p.xz-hook.xz;
+      float run = length(d), ray = d.x/(run+.03);
+      float down = saturate((3.52-p.z)/7.1), skirt = smoothstep(0.,.22,p.y);
+      float ridge = sin(ray*49.+.8*run-.64*p.y), pleat = ridge*ridge;
+      float snort = sin(3.14159*smoothstep(.08,.6,t))*smoothstep(1.8,3.1,-p.z);
+      vec3 rest = p+aNormal*skirt*(.009+.059*pleat+.003*sin(now*1.4+run)+snort*.19);
+      rest.y += .12*snort*skirt;
+      if (t<=.64) return rest;
+
+      /* The back catches the blast first. Lift the far hem over both horns
+         before bringing it aft, then pull the folds tight round the hook. */
+      float lag = .16*down+.04*(1.-pleat);
+      float lift = smoothstep(.64+lag,1.08+lag,t);
+      float sweep = smoothstep(.94+lag,1.75+lag,t);
+      float furl = smoothstep(1.39+.17*down,2.29+.15*down,t);
+      float loose = smoothstep(.04,.88,length(p-hook));
+      float u = clamp(d.x/2.24,-1.,1.), v = saturate((run+.17*abs(p.y-hook.y))/7.25);
+      float wind = sin(4.2*run-9.*t+2.*u);
+      vec3 high = rest;
+      high.y = mix(rest.y,4.08+.48*p.y/uSize.z+.26*pleat+.23*wind+.44*sweep,lift);
+      high.x += lift*(.33*u+.13*wind);
+      high.z = mix(rest.z,3.53+3.58*v+.24*wind,sweep);
+      high = mix(rest,high,loose);
+
+      /* These last folds meet the smaller cape already on the truck. */
+      float wave = sin(12.8*u+1.68*v);
+      vec3 tail = hook+vec3(-.136*v+(.042+1.109*pow(v,.623))*u,
+        -.058*v-.086*v*(u+.307)*(u+.307)+(.022+.096*v)*wave,
+        v*(1.442-.203*u-.162*u*u-.037*wave)-.016*u);
+      return mix(high,tail,furl);
+    }
     vec3 pull(vec3 p, float t, float now) {
+      if (uPull.z>.5) return cape(p,t,now);
       float x = p.x, z = p.z-uSize.w, h = uSize.z;
       float along = saturate((x-uSize.x+.3)/(uSize.y-uSize.x+.6));
       vec3 draft = aNormal*.011*aUv.y*sin(now*1.73+z*3.+x*4.)*smoothstep(0.,.19,p.y);
@@ -170,6 +205,17 @@ const LINEN = {
     s.albedo = cotton*(.89+.12*day+.106*fibre-thread);
     s.model = MODEL_CLOTH; s.param = .64; s.rough = .91;
     s.ao = mix(.63,1.,smoothstep(.01,.22,vRel.y+uCam.y));
+    if (uPull.z>.5) {
+      float hem = vFold.x, braid = min(abs(hem-.047)-.014,abs(hem-.106)-.006);
+      float border = 1.-smoothstep(-.004,.008,braid);
+      float rib = .5+.5*sin(82.*vRest.x+64.*vRest.z);
+      float fold = .76+.14*day+.1*fibre;
+      vec3 scarlet = s.front ? vec3(.69,.009,.025) : vec3(.156,.003,.021);
+      vec3 gold = mix(vec3(.62,.242,.026),vec3(1.,.621,.116),rib);
+      s.albedo = mix(scarlet,gold,border)*fold*mix(.44,1.,shade);
+      s.normal = normalize(mix(s.normal,face,.34+.66*smoothstep(.62,1.,uPull.x)));
+      s.param = .83; s.rough = .74-.21*border;
+    }
   `,
 };
 
@@ -200,7 +246,8 @@ export class Sheets implements Drawable {
     const next = shed.pull === undefined ? undefined : this.shelf.get(id) ?? undefined;
     const t = Math.max(0,shed.pull ?? 0);
     this.pull[1] = cut || next !== this.now ? t : this.pull[0]; this.pull[0] = t;
-    this.now = next; return shed.pull === undefined || this.has(id) && this.shelf.get(id) !== null;
+    this.pull[2] = shed.red ? 1 : 0;
+    this.now = shed.red && t >= 2.44 ? undefined : next; return shed.pull === undefined || this.has(id) && this.shelf.get(id) !== null;
   }
   draw(pass: 'g' | 'shadow' | 'probe', index: number) {
     if (!this.now || pass === 'probe' || index>1) return;
