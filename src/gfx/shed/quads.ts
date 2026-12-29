@@ -62,7 +62,8 @@ export function act(id: CarId): Act {
       if (along) {
         const chest = rider.pose('crew_rider_chest')!;
         reader.seated(.06 * side, mate[0] + .14 * stand, mate[1] - .04 * reach);
-        reader.bank = -.18 * side; reader.lean = .16 + .08 * reach; reader.nod = .33 - .38 * stand;
+        // Look down with the neck. Leave room for the peak even behind Gran, who sits bolt upright.
+        reader.bank = -.18 * side; reader.lean = (id === 'buspass' ? .085 : .13) + .08 * reach; reader.nod = .33 - .38 * stand;
         for (let s = -1; s <= 1; s += 2) {
           offset(hand, chest.at, chest.q, s * .16, s < 0 ? .11 : .3, s < 0 ? -.065 : .16);
           reader.hand(s, hand[0], hand[1], hand[2]).foot(s, s * rest[0], rest[1], rest[2]).knee(s, s * .55, .35, -1);
