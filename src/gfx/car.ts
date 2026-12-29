@@ -256,7 +256,7 @@ vec3 bumpBy(vec3 n, vec3 rel, vec2 uv, vec2 t, float strength) { vec3 dx = dFdx(
   surface: `
     if (uBlur.w > 0.5 && uBlur.y > 1.5 && int(floor(ign(gl_FragCoord.xy + 3.0) * uBlur.y)) != int(vCopy)) discard;
 ${GHOST}
-    vec2 gx = dFdx(vUV), gy = dFdy(vUV); int m = int(vWhat.y) * 2; vec4 a = uMat[m], b = uMat[m + 1]; int kind = int(b.z + 0.5), layer = int(b.w); vec3 n = s.geo; float metal = b.x, coat = b.y, clean = 1.0, dial = 0.0; bool print = kind == KIND_DIAL; if (print) { kind = KIND_INSIDE; dial = uGlow[1].w; }
+    vec2 gx = dFdx(vUV), gy = dFdy(vUV); int m = int(vWhat.y & 127u) * 2; vec4 a = uMat[m], b = uMat[m + 1]; int kind = int(b.z + 0.5), layer = int(b.w); vec3 n = s.geo; float metal = b.x, coat = b.y, clean = 1.0, dial = 0.0; bool print = kind == KIND_DIAL; if (print) { kind = KIND_INSIDE; dial = uGlow[1].w; }
     s.albedo = a.rgb; s.rough = a.a; s.ao = print ? max(vCol.r, 0.55) : vCol.r; // under the hub of a needle it is pitch dark, and from there dark wedges would run across the figures
     // A hot gas, even in daylight. A solid knot in the plume must not take a shadow or a coat of mud.
     if (kind == KIND_FIRE) { s.model = MODEL_GLOW; s.param = 0.96; s.normal = n; return; }
@@ -283,7 +283,7 @@ ${GHOST}
       // stone chips on edges and in crumpled places
       float w = vCol.b * 0.55 + vHurt * 0.8; if (w > 0.25) { float g = vnoise3(vRest * 95.0) * 0.6 + vnoise3(vRest * 230.0) * 0.4; chip = smoothstep(1.02 - w * 0.62, 1.06 - w * 0.62, g); if (metal < 0.5) { s.albedo = mix(s.albedo, vec3(0.20, 0.19, 0.18), chip * 0.85); coat *= 1.0 - chip; } } }
     // ---- dirt: thrown up low down and behind the wheels first, then everywhere
-    vec3 P = vRest; float g = vCol.g, inside = kind == KIND_INSIDE || kind == KIND_CLOTH || kind == KIND_MIRROR /* somebody wipes them */ ? 1.0 : 0.0, mud = 0.0, dust = 0.0;
+    vec3 P = vRest; float g = vCol.g, inside = vWhat.y >= 128u || kind == KIND_INSIDE || kind == KIND_CLOTH || kind == KIND_MIRROR /* somebody wipes them */ ? 1.0 : 0.0, mud = 0.0, dust = 0.0;
     vec2 dirt = uDirt.xy * (kind == KIND_PAINT ? mix(1.0, 0.42, metal) : 1.0); /* little sticks to polished metal: a golden car stays golden */
     if (inside < 0.5 && (dirt.x > 0.001 || dirt.y > 0.001)) {
       /* The noise is a grid of little boxes. A door cuts it slantwise, and what it was cut into looks like crumbs instead of squares. */
@@ -303,7 +303,7 @@ ${GHOST}
     }
     if (uLook.z > 0.0 && inside < 0.5) { float up = smoothstep(0.55, 0.95, (qinv(uBodyQuat, n)).y + (vnoise3(P * 9.0) - 0.5) * 0.7 + vCol.g * 0.3); float lie = saturate(uLook.z * (kind == KIND_PAINT ? mix(1.0, 0.45, metal) : 1.0) * (up * 0.7 + vCol.g * 0.9 + vnoise3(P * 23.0) * 0.5) - 0.35) * (kind == KIND_TYRE ? 0.5 : 1.0); s.albedo = mix(s.albedo, vec3(0.84, 0.87, 0.92), lie); s.rough = mix(s.rough, 0.8, lie); coat *= 1.0 - lie; metal *= 1.0 - lie; }
     // ---- drops standing on the paint
-    if (uDirt.w > 0.01 && kind == KIND_PAINT && coat > 0.4) { float px = length(fwidth(P)); if (px < 0.004) { vec3 h = qinv(uBodyQuat, n); vec2 st = abs(h.y) > 0.6 ? P.xz : abs(h.x) > 0.6 ? P.zy : P.xy; vec2 push = vec2(0.0); for (int k = 0; k < 2; k++) { float cell = k == 0 ? 0.0085 : 0.0046; vec2 c = st / cell, id = floor(c); vec2 r = hash22(id + float(k) * 71.0); float on = step(1.0 - uDirt.w * 0.75, r.x); vec2 v = (fract(c) - 0.5 - (r - 0.5) * 0.5) / (0.20 + 0.18 * r.y); float d = dot(v, v); if (on > 0.5 && d < 1.0) push += v * sqrt(1.0 - d) * 0.9; } float keep = 1.0 - smoothstep(0.0015, 0.004, px); if (abs(h.y) > 0.6) n = normalize(n + qrot(uBodyQuat, vec3(push.x, 0.0, push.y)) * keep * 0.8); else if (abs(h.x) > 0.6) n = normalize(n + qrot(uBodyQuat, vec3(0.0, push.y, push.x)) * keep * 0.8); else n = normalize(n + qrot(uBodyQuat, vec3(push, 0.0)) * keep * 0.8); } }
+    if (uDirt.w > 0.01 && inside < 0.5 && kind == KIND_PAINT && coat > 0.4) { float px = length(fwidth(P)); if (px < 0.004) { vec3 h = qinv(uBodyQuat, n); vec2 st = abs(h.y) > 0.6 ? P.xz : abs(h.x) > 0.6 ? P.zy : P.xy; vec2 push = vec2(0.0); for (int k = 0; k < 2; k++) { float cell = k == 0 ? 0.0085 : 0.0046; vec2 c = st / cell, id = floor(c); vec2 r = hash22(id + float(k) * 71.0); float on = step(1.0 - uDirt.w * 0.75, r.x); vec2 v = (fract(c) - 0.5 - (r - 0.5) * 0.5) / (0.20 + 0.18 * r.y); float d = dot(v, v); if (on > 0.5 && d < 1.0) push += v * sqrt(1.0 - d) * 0.9; } float keep = 1.0 - smoothstep(0.0015, 0.004, px); if (abs(h.y) > 0.6) n = normalize(n + qrot(uBodyQuat, vec3(push.x, 0.0, push.y)) * keep * 0.8); else if (abs(h.x) > 0.6) n = normalize(n + qrot(uBodyQuat, vec3(0.0, push.y, push.x)) * keep * 0.8); else n = normalize(n + qrot(uBodyQuat, vec3(push, 0.0)) * keep * 0.8); } }
     s.normal = n;
     float light = kind >= 2 && kind <= 5 ? part(uGlow[0], kind - 2) * (kind <= 3 ? smoothstep(-0.05, 0.45, qinv(uBodyQuat, normalize(s.rel)).z) : 1.0) /* a head lamp seen from behind is dark plastic */ : kind == 6 || kind == 7 ? part(uGlow[1], kind - 6) : 0.0;
     if (kind == KIND_DISC && uGlow[1].z > 0.02) { s.model = MODEL_GLOW; s.albedo = vec3(1.0, 0.16, 0.02); s.param = uGlow[1].z * 0.05; return; }
