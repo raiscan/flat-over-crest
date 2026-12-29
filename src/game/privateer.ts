@@ -117,6 +117,8 @@ export function readMotor(x: unknown): Motor | null {
   for (const s of SYSTEMS) { const n = set[s]; if (n === 0 || n === 1 || n === 2 || n === 3) m.set[s] = n; }
   return m;
 }
+/** what tells one car from another, also from one of the same model */
+const papers = (m: Motor): string => [m.id, m.year, m.since, m.paid, m.miles, m.partMile].join(' ');
 // An advert is a snapshot. In particular, fitting parts to a car after buying it must not change the paper.
 function readAd(x: unknown): Ad | null {
   const c = obj(x), motor = readMotor(c.motor), ask = Math.round(num(c.ask, 1, 1e6, 0)), floor = Math.round(num(c.floor, 1, ask, 0));
@@ -175,11 +177,11 @@ export class Privateer {
     // A game from before Dust Run leaves out what it doesn't know when it writes, and signs with the old name. The copy brings that back
     // for the same career. The journey under way as well, as long as nothing else was entered and its car is still there, wherever it stands now.
     if (k.writer !== 'dust') try {
-      const copy = obj(JSON.parse(this.storage().getItem(POSTCARD) ?? 'null')), car = obj(copy.car), motor = kept.findIndex(m => m && m.id === car.id && m.since === car.since && m.paid === car.paid);
+      const copy = obj(JSON.parse(this.storage().getItem(POSTCARD) ?? 'null')), at = obj(copy.event).motor, same = kept.flatMap((m, i) => (m && papers(m) === copy.car ? [i] : [])), motor = same.find(i => i === at) ?? same[0];
       if (copy.seed === this.seed && typeof copy.entries === 'number' && copy.entries <= this.entries) {
         k.raids = copy.raids;
         k.marks = { ...obj(k.marks), ...Object.fromEntries(RAID_ROADS.map(({ id }) => [id, obj(copy.marks)[id]])) };
-        if (!k.event && copy.entries === this.entries && copy.week === this.week && motor >= 0) k.event = { ...obj(copy.event), motor };
+        if (!k.event && copy.entries === this.entries && copy.week === this.week && motor !== undefined) k.event = { ...obj(copy.event), motor };
       }
     } catch { /* No copy. */ }
     { const r = obj(k.raids); this.raids = { runs: Math.floor(num(r.runs, 0, 9999, 0)), best: Math.floor(num(r.best, 0, 8, 0)) }; }
@@ -206,7 +208,7 @@ export class Privateer {
       try { if (this.older && this.known && store.getItem(BEFORE) === null) store.setItem(BEFORE, this.known); } catch { /* No room for a copy. The career itself comes first. */ }
       store.setItem(KEY, text); this.known = text; this.older = false;
       const away = this.event?.kind === 'raid' ? this.event.motor : null;
-      if (away || this.away) store.setItem(POSTCARD, JSON.stringify({ seed, week, entries: this.entries, raids: this.raids, marks: Object.fromEntries(RAID_ROADS.map(({ id }) => [id, this.marks[id]])), ...(away && { event, car: { id: away.id, since: away.since, paid: away.paid } }) })); this.away = !!away;
+      if (away || this.away) store.setItem(POSTCARD, JSON.stringify({ seed, week, entries: this.entries, raids: this.raids, marks: Object.fromEntries(RAID_ROADS.map(({ id }) => [id, this.marks[id]])), ...(away && { event, car: papers(away) }) })); this.away = !!away;
     } catch { /* Then it lasts until the page is closed. */ }
   }
 

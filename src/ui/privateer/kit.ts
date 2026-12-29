@@ -86,12 +86,12 @@ export class Rows {
 export interface Press { label: string; /** OK in the list only lights it up: it costs money or time */ step?: boolean; act: () => void; /** asked before it is done */ sure?: string; /** grey, with the reason in the label */ off?: boolean; /** minutes it takes */ plan?: number; cls?: string }
 export class Buttons {
   readonly el = h('div', 'pv-buttons'); private items: Press[] = []; private els: HTMLButtonElement[] = []; private index = 0; private armed = -1; live = false;
-  /** the button that would be pressed now */ on: ((b: Press | undefined) => void) | null = null;
+  /** the button that would be pressed now */ on: ((b: Press | undefined) => void) | null = null; /** a click has made one ask */ asked: (() => void) | null = null;
   constructor(private ctx: Ctx) {}
   get count(): number { return this.items.length; }
   /** nothing would happen if it were pressed now */ get dead(): boolean { return !!this.items[this.index]?.off; }
   /** it asks once more */ get asks(): boolean { const b = this.items[this.index]; return !!(b?.sure || b?.step); }
-  set(items: Press[] = []): void { clear(this.el); this.items = items; this.armed = -1; this.index = Math.max(0, items.findIndex(b => !b.off)); this.els = items.map((b, i) => { const el = h('button', 'pv-press' + (b.off ? ' off' : '') + (b.cls ? ' ' + b.cls : ''), b.label); el.type = 'button'; el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') this.on?.(b); }); el.addEventListener('click', e => { e.stopPropagation(); if (this.index !== i) { this.calm(); this.index = i; } this.draw(); /* the clock shows what this one takes */ this.press(); }); this.el.appendChild(el); return el; }); this.draw(); }
+  set(items: Press[] = []): void { clear(this.el); this.items = items; this.armed = -1; this.index = Math.max(0, items.findIndex(b => !b.off)); this.els = items.map((b, i) => { const el = h('button', 'pv-press' + (b.off ? ' off' : '') + (b.cls ? ' ' + b.cls : ''), b.label); el.type = 'button'; el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') this.on?.(b); }); el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') this.draw(); }); el.addEventListener('click', e => { e.stopPropagation(); if (this.index !== i) { this.calm(); this.index = i; } this.draw(); /* the clock shows what this one takes */ this.press(); if (this.armed === i) this.asked?.(); }); this.el.appendChild(el); return el; }); this.draw(); }
   focus(on: boolean): void { this.live = on; if (!on) this.calm(); this.draw(); }
   private calm(): void { if (this.armed >= 0) { this.els[this.armed]!.textContent = this.items[this.armed]!.label; toggle(this.els[this.armed]!, 'armed', false); this.armed = -1; } }
   private draw(): void { this.els.forEach((e, i) => toggle(e, 'is-focus', this.live && i === this.index)); this.on?.(this.items[this.index]); }
@@ -116,7 +116,7 @@ export class Card {
   readonly el = h('div', 'pv-card'); readonly body = h('div', 'pv-body'); readonly buttons: Buttons;
   /** Something has just been done here. Until the marker is moved, the next OK in the list goes to the button and does not press it: a second press would buy something */ private done = false;
   /** `step`: OK in the list always goes to the buttons first, even to a single one */
-  constructor(private sh: Pick<Shell, 'ctx' | 'changed'>, private step = false) { this.buttons = new Buttons(sh.ctx); this.el.append(this.body, this.buttons.el); }
+  constructor(private sh: Pick<Shell, 'ctx' | 'changed'>, private step = false) { this.buttons = new Buttons(sh.ctx); this.el.append(this.body, this.buttons.el); /* then Back takes the question away, and not the page */ this.buttons.asked = () => { if (!this.live) { this.buttons.focus(true); this.hint(); sh.changed(); } }; }
   get live(): boolean { return this.buttons.live; }
   get long(): boolean { return long(this.body); }
   /** a hand that has moved knows where it is */ calm(): void { this.done = false; this.hint(); }

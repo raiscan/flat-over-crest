@@ -72,7 +72,9 @@ test('the same weekend opens to a Club car, waits for payment and shows the next
   Object.assign(book.event!.motor, { ills: { steering: .85 }, known: ['steering'] }); book.event!.service = { spent: 12, done: [] }; camp.enter(); const page = camp.el as unknown as El, seconds = (q: string) => page.querySelector(q)!.textContent.match(/\d+/)![0];
   page.querySelectorAll('.pv-row').find(r => /steering/i.test(r.textContent))!.click(); const [whole, quick] = page.querySelectorAll('.pv-press'); expect(quick!.textContent).toContain('Quick');
   quick!.click(); const little = seconds('.cost'); expect(seconds('.armed')).toBe(little); expect(book.event!.service.spent).toBe(12);
+  expect(camp.nav('back')).toBe(true); expect(page.querySelector('.armed')).toBeNull(); // the question goes, the page stays
   camp.nav('ok'); camp.nav('right'); whole!.click(); expect(seconds('.armed')).toBe(seconds('.cost')); expect(Number(seconds('.cost'))).toBeGreaterThan(Number(little)); expect(book.event!.service.spent).toBe(12);
+  quick!.fire('pointerenter', { pointerType: 'mouse' }); expect(seconds('.cost')).toBe(little); quick!.fire('pointerleave', { pointerType: 'mouse' }); expect(seconds('.cost')).toBe(seconds('.armed'));
 });
 
 test('the bill names the car if the other party was in one', () => {

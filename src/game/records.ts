@@ -101,11 +101,15 @@ export class Records {
   }
 
   /** somebody only tries a car that is not theirs (`lend` in index.ts): nothing that happens now is kept */ trying = false;
-  /** times and options matter more than the ghosts of random stages: when the store is full, those make room */
+  /** times, options, coins and careers matter more than ghosts: when the store is full, those of random stages make room, and after them the shortest of the others */
   private write(key: string, text: string): void {
     if (this.trying) return;
     const storage = this.storage();
-    try { storage.setItem(key, text); } catch { this.forget([]); storage.setItem(key, text); }
+    try { storage.setItem(key, text); return; } catch { /* Full. */ }
+    try { this.forget([]); storage.setItem(key, text); return; } catch (full) { if (key.startsWith(ghostKey(''))) throw full; }
+    const ghosts = Array.from({ length: storage.length }, (_, i) => storage.key(i)!).filter(k => k.startsWith(ghostKey(''))), size = (k: string) => storage.getItem(k)!.length;
+    if (ghosts.length) storage.removeItem(ghosts.reduce((a, b) => (size(b) < size(a) ? b : a)));
+    storage.setItem(key, text);
   }
 
   /** drops the ghosts of all random stages but these */
