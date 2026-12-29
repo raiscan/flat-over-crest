@@ -114,7 +114,7 @@ export class Renderer {
 
   async load(stage: StageData, layerSize: number, step: (done: number) => void) {
     this.air = AIRS[stage.spec.look];
-    if (stage.spec.hill === 'grass') this.air = { ...this.air, rain: .46, wet: .82, fog: { ...this.air.fog, banks: .036, density: .00061, haze: .0003 } };
+    if (stage.spec.hill === 'grass') this.air = { ...this.air, rain: .46, wet: .82, lampPower: 2.4, fog: { ...this.air.fog, banks: .036, density: .00061, haze: .0003 } };
     else if (stage.spec.hill) this.air = { ...this.air, sunSide: stage.spec.hill === 'sand' ? -1.88 : 1.94 };
     const look = this.soil = stage.spec.hill ? BANKS[stage.spec.hill] : GROUNDS[stage.spec.place]; this.wind[0] = 0.8; this.wind[1] = 0.6;
     // the soil of a place weighs 90 MB: two stages of one place share it, and it goes when another place comes

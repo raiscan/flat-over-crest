@@ -1,7 +1,7 @@
 /** A hill and a bike. Neither choice changes the car parked in the hall. */
 import { CAR_SPEC, type HelpLevel } from '../contracts.ts';
 import type { Bike } from '../shared/bikes.ts';
-import { HILLS, solo } from '../shared/climb.ts';
+import { HILLS, hillTarget, solo } from '../shared/climb.ts';
 import { inGarage, inShed, MOTORBIKES } from '../shared/shed.ts';
 import { rosette } from '../game/downhill.ts';
 import { BACK, DOWN_CSS, downhillScore, FAIR } from './downhill.ts';
@@ -143,7 +143,7 @@ export class HillsScreen implements Screen {
     this.el.querySelectorAll<HTMLElement>('.swap').forEach(b => b.style.visibility = this.bikes.length > 1 ? '' : 'hidden');
     this.banks.forEach(({ tall, best }, i) => {
       const hill = HILLS[i], mark = this.ctx.host.hillBook?.best(hill);
-      tall.textContent = altitude(hill.rise, units); clear(best);
+      tall.textContent = hillTarget(hill.rise, units === 'mph'); clear(best);
       if (mark) best.append(medalDisc(ribbon(hill, mark), undefined, 'bike'), h('span', '', score(mark, units)));
     });
     const down = this.ctx.host.hillBook?.down;
@@ -236,7 +236,7 @@ export class HillScore implements Screen {
     const medal = inShed(ride.bike) ? null : ribbon(hill, ride);
     const target = inGarage(ride.bike) ? hill.beat[ride.bike] : 0;
     const next = !target ? 'Just for fun' : medal === 'gold' ? ride.time! < target ? 'Time beaten!' : 'Beat ' + stageTime(target)
-      : medal === 'silver' ? 'Gold at the top' : medal === 'bronze' ? 'Silver at ' + altitude(hill.silver, units) : 'Bronze at ' + altitude(hill.bronze, units);
+      : medal === 'silver' ? 'Gold at the top' : medal === 'bronze' ? 'Silver at ' + hillTarget(hill.silver, units === 'mph') : 'Bronze at ' + hillTarget(hill.bronze, units === 'mph');
     this.spoken = medal ? [medal] : [];
     clear(this.board); clear(this.round);
     this.board.append(h('div', 'foc-label', result[ride.end]),

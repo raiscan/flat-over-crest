@@ -395,6 +395,23 @@ export class CameraRig {
       aim[0] = p[0]; aim[1] = p[1] + 0.78 + long * 0.55; aim[2] = p[2];
       fov = mode === 'photo' ? 2 * Math.atan(12 / focal) / RAD : 56;
       bank = mode === 'photo' ? this.roll : 0;
+    } else if (hill && (mode === 'replay' || mode === 'helicopter') && car.shed && car.shed[1] > 0) {
+      // At the fall take one shot from the side of the bank. Hold both of them, then pan down after the bike.
+      const [, t, x, z] = car.shed, rx = landing(hill, x, z, t), rz = slide(z, t), ry = this.ground.height(rx, rz) + .94;
+      const pair = 1 - smoothstep(1.28, 2.72, t), gap = Math.hypot(rx - p[0], ry - p[1], rz - p[2]), spread = pair * Math.max(0, gap - 2);
+      aim[0] = lerp(p[0], rx, .57 * pair); aim[1] = lerp(p[1] + .42, ry, .57 * pair); aim[2] = lerp(p[2], rz, .57 * pair);
+      if (mode === 'helicopter') {
+        const ease = cut ? 1 : damp(4, dt);
+        arm[0] = lerp(arm[0], aim[0] + 7 + spread * .44, ease); arm[2] = lerp(arm[2], aim[2] + 12 + spread * .37, ease);
+        arm[1] = Math.max(lerp(arm[1], aim[1] + 10 + spread, ease), this.ground.height(arm[0], arm[2]) + 3);
+        fov = 45 + Math.min(22, 3 * spread);
+      } else {
+        if (this.shot !== -2) { this.shot = -2; cut = true; }
+        arm[0] = x + (hill === 'sand' ? -12 : 12); arm[2] = z + 9.6;
+        arm[1] = Math.max(this.ground.height(x, z) + 9, this.ground.height(arm[0], arm[2]) + 2.8);
+        const d = Math.hypot(arm[0] - aim[0], arm[1] - aim[1], arm[2] - aim[2]);
+        fov = clamp(2 * Math.atan((2.8 + .87 * gap * pair) / Math.max(3, d)) / RAD, 12, 74);
+      }
     } else if (mode === 'menu' || mode === 'replay' || mode === 'helicopter') {
       const fixed = mode !== 'helicopter' && this.trackside(car, dt);
       cut ||= this.mustCut;
@@ -438,6 +455,7 @@ export class CameraRig {
       aim[0] = x + past * dz; aim[2] = z - past * dx + down * (.68 + .96 * wide);
       const edge = hill === 'rock' ? (1 - high) * (1 - down) : 0;
       aim[1] = y + lerp(far ? 3.75 - 1.2 * high : 1.81 - .87 * high, .43 + .41 * smoothstep(1.3, 2.1, t) - .7 * wide, down) + (.43 - .71 * smoothstep(.42, .84, fall)) * near + edge * .31;
+      if (hold) aim[1] += near * clamp((p[1] - py - 1.1) * .36, 0, .68); // room for the bike above the rider's head
       fov = lerp((far ? 54 : 56) + high + speedMix * 4, 58, down) + edge * 3;
       if (hill === 'cheese') {
         // A fast bike can meet a wheel in under a second after it reappears over the top of a side view.

@@ -5,6 +5,7 @@
  */
 
 import { RUNNERS } from '../shared/cheese.ts';
+import { hillTarget } from '../shared/climb.ts';
 import { inShed } from '../shared/shed.ts';
 import { CAR_SPEC, type CarId, type PaceNote, type Settings } from '../contracts.ts';
 import type { HudFrame, RaceInfo, SplitEvent } from './types.ts';
@@ -465,7 +466,7 @@ export class Hud {
         if (timed) this.goal.append(icon('clock'), h('span', '', stageTime(f.time).slice(0, -1)));
         else {
           const next = which === 1 ? hill.bronze : which === 2 ? hill.silver : hill.rise;
-          this.goal.append(fun ? icon('flag') : medalDisc(which === 1 ? 'bronze' : which === 2 ? 'silver' : 'gold', undefined, 'bike'), h('span', '', Math.floor(next / unit) + suffix));
+          this.goal.append(fun ? icon('flag') : medalDisc(which === 1 ? 'bronze' : which === 2 ? 'silver' : 'gold', undefined, 'bike'), h('span', '', hillTarget(next, feet)));
         }
       }
       if (timed && Math.floor(f.time * 10) !== 10 * this.lSec + this.lTenth) this.goal.lastChild!.textContent = stageTime(f.time).slice(0, -1);

@@ -7,8 +7,7 @@ import { lessonOf } from './career.ts';
 import { pointed } from './aloud.ts';
 import { ActionBar, Form, Prompts, cycle, pageHead, type Ctx, type FormRow, type Screen } from './core.ts';
 import { css } from './css.ts';
-import { hillById } from '../shared/climb.ts';
-import { altitude } from './climb.ts';
+import { hillById, hillTarget } from '../shared/climb.ts';
 import { Payout, PurseTag, confetti } from './cups.ts';
 import { clear, h, toggle } from './dom.ts';
 import { LOOK_NAME, QUALIFYING, delta, distance, medalWord, placeWord, speedValue, stageTime, stageTimeWhole, whereabouts } from './format.ts';
@@ -171,7 +170,7 @@ export class LoadingScreen implements Screen {
     if (hill) {
       this.serial++; this.hasMap = true;
       this.placeEl.textContent = 'Hill climb'; this.name.textContent = hill.name;
-      this.facts.textContent = hill.going + '  ·  ' + altitude(hill.rise, this.ctx.settings().units);
+      this.facts.textContent = hill.going + '  ·  ' + hillTarget(hill.rise, this.ctx.settings().units === 'mph');
       this.tip.textContent = hill.hint; this.shots.show(spec.id); this.progress(0, 'Putting up the flags'); return;
     }
     const raid = standing(this.ctx.host.privateer);

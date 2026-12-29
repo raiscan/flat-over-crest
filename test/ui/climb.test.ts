@@ -77,7 +77,9 @@ test('the target becomes a clock after gold and stays visible as a flag goes by'
     s: 0, penalty: 0, wrongWay: false, resetPrompt: false, photoHint: false, ghostGap: NaN, ghostS: NaN };
   hud.frame(frame);
   expect(up.textContent).toContain('0 m'); expect(goal.textContent).toContain('16 m');
-  climb.started = true; climb.height = 20;
+  hud.setUnits('mph'); climb.height = 15.87; hud.frame(frame);
+  expect(up.textContent).toContain('52 ft'); expect(goal.textContent).toContain('52.5 ft');
+  hud.setUnits('kmh'); climb.started = true; climb.height = 20;
   hud.frame(frame); expect(goal.textContent).toContain('46 m');
   book.keep(hill, { bike: 'conker', height: hill.rise, x: 0, s: hill.length, time: 25 }, () => null);
   frame.climbTry = 2; climb.height = 0; climb.started = false;
@@ -87,6 +89,16 @@ test('the target becomes a clock after gold and stays visible as a flag goes by'
   expect(up.textContent).toContain('16 m'); expect(goal.textContent).toContain('0:08.2');
   hud.setUnits('mph'); hud.frame(frame);
   expect(up.textContent).toContain('52 ft'); expect(goal.textContent).toContain('0:08.2');
+});
+
+test('a tyre that stops inches short shows the fraction still to go in feet', () => {
+  const page = new HillScore({ settings: () => ({ ...DEFAULTS, units: 'mph' }) } as unknown as Ctx);
+  const round = new Round(), ride: Try = { bike: 'conker', height: 15.87, x: 0, s: 49, time: null, end: 'stuck' };
+  round.tries.push(ride); round.best = ride;
+  page.show({ hill: HILLS[0], ride, round, record: false });
+  expect(page.el.textContent).toContain('52 ft'); expect(page.el.textContent).toContain('Bronze at 52.5 ft');
+  page.show({ hill: HILLS[0], ride: { ...ride, height: 45.94 }, round, record: false });
+  expect(page.el.textContent).toContain('150 ft'); expect(page.el.textContent).toContain('Silver at 150.9 ft');
 });
 
 test('again comes first on the third try too, with the highest mark picked out', () => {

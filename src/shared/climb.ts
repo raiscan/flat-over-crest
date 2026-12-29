@@ -34,6 +34,9 @@ export const HILLS: readonly Hill[] = [
 export const solo = (id: string): id is Bike => Object.hasOwn(FRAME, id);
 export const hillById = (id: string) => HILLS.find(h => h.id === id);
 
+/** Keep the fraction on a fixed mark. At 52 whole feet the back tyre may still be inches short of bronze. */
+export const hillTarget = (metres: number, feet: boolean) => feet ? (metres / .3048).toFixed(1) + ' ft' : metres + ' m';
+
 /** The leftmost line gains the same height in an extra thirty-eight metres. */
 export function summit(hill: Hill, x: number) {
   return hill.hill === 'sand' ? hill.length - 38 * (1 - smoothstep(3, 43, -x)) + 18 * smoothstep(4, 26, x) - 9 * smoothstep(30, 48, x) : hill.length;
