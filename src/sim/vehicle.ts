@@ -287,6 +287,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
       pedal = Math.min(pedal,saturate(1-(car.speed-best*ease.from)/ease.over));
       brake = Math.max(brake,ease.most*saturate((car.speed-best*ease.brakeFrom)/ease.brakeOver));
     }
+    if (bank && !held && !car.airTime && car.speed > 1.5 && car.gear > 0 && !input.handbrake) stick = bank.guide(pos,sy,dy,yawRate,stick);
     if (feel.lift && car.speed > steering.liftStart && !input.handbrake) {
       const corner = saturate(Math.abs(stick)/steering.liftStick)*(free ? lerp(1,saturate((Math.abs(yawRate*speed)-2)/4),free) : 1); // out there a touch of the wheel on the way straight on is no bend
       const lift = saturate((car.speed-steering.liftStart)/(steering.liftFull-steering.liftStart));
@@ -388,6 +389,10 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
       gauges.stability = Math.abs(turn-beforeHelp) > .1*b.yawInertia;
     } else {
       if (uy > 0) {
+        if (bank?.steady) {
+          nose -= b.pitchInertia*(18*pitch+5.7*pitchRate);
+          lean -= b.rollInertia*(11*roll+3*rollRate);
+        }
         nose -= b.pitchInertia*(pitch*feel.air+pitchRate*b.airDamping);
         lean -= b.rollInertia*(roll*feel.air+rollRate*b.airDamping);
       } else {
@@ -446,7 +451,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   place(0);
   return {
     state:car, place, gauges,
-    setAids(aids) { if (arena && aids) aids = { ...aids, lane:0, bends:0 }; frame.aids = aids; feel = feelOf(tuning,aids); spare = aids && lean ? LATE[Math.max(aids.turning,Math.min(1,aids.slides))]*Math.min(1,.9/lean.whole) : 1; watch = aids && eases[Math.min(aids.bends,3)]; },
+    setAids(aids) { bank?.setAids(aids); if (arena && aids) aids = { ...aids, lane:0, bends:0 }; frame.aids = aids; feel = feelOf(tuning,aids); spare = aids && lean ? LATE[Math.max(aids.turning,Math.min(1,aids.slides))]*Math.min(1,.9/lean.whole) : 1; watch = aids && eases[Math.min(aids.bends,3)]; },
     turnOff(on) { turning = on; },
     setAutoGears(on) { engine.automatic = on || id === 'secondwind'; },
     mass: b.mass,

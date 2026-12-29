@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { Surface, type GroundHit, type SimEvent } from '../../src/contracts.ts';
+import { Surface, type Vec3, type GroundHit, type SimEvent } from '../../src/contracts.ts';
 import { ArenaRun } from '../../src/game/arena.ts';
 import { CameraRig, newCamera } from '../../src/game/camera.ts';
 import { layOut } from '../../src/gfx/props/layout.ts';
@@ -8,7 +8,7 @@ import { STEP } from '../../src/game/rules.ts';
 import { BANK, BULLRING, EAST, FIRST, LOW, outside, RAMPS, RISE, START, TREAD } from '../../src/shared/bullring.ts';
 import { LEVELS } from '../../src/shared/help.ts';
 import { MONSTERS } from '../../src/shared/monsters.ts';
-import { arenaTuning } from '../../src/sim/arena.ts';
+import { arenaTuning, Bank } from '../../src/sim/arena.ts';
 import { tuningFor } from '../../src/sim/tuning.ts';
 import { createVehicle } from '../../src/sim/vehicle.ts';
 import { bullring } from '../../src/stage/bullring.ts';
@@ -90,4 +90,34 @@ test('just the throttle takes every frame over the jump, back off the bank and a
     expect(edge).toBeLessThan(BANK - 2); expect(back).toBeTrue(); expect(stuck).toBeLessThan(2);
     expect(clear).toBeGreaterThan(2); expect(roll).toBe(0);
   }
+});
+
+test('strong help lines the truck up with the ramp and lands it level from either side', () => {
+  const v = createVehicle(stage, ground, 'pogo'), c = v.state, events: SimEvent[] = [];
+  const run = (level: 'medium' | 'strong', d: number) => {
+    v.setAids(LEVELS[level]); v.setHeld(false); v.place(START - 37, d, true, 10, -Math.PI / 2);
+    const gas = { ...neutral, throttle: 1 };
+    let atLip = Infinity, tilt = Infinity, flying = false;
+    for (let i = 0; i < 450; i++) {
+      v.step(STEP, gas, events);
+      if (c.pos[0] > -13.15 && !Number.isFinite(atLip)) atLip = Math.abs(c.pos[2]);
+      if (Number.isFinite(atLip) && c.airTime > .14) flying = true;
+      if (flying && !c.airTime) { tilt = Math.hypot(c.quat[0], c.quat[2]); break; }
+    }
+    return { atLip, tilt };
+  };
+  for (const d of [-3, 3]) {
+    const plain = run('medium', d), helped = run('strong', d);
+    expect(plain.atLip).toBeGreaterThan(2.8);
+    expect(helped.atLip).toBeLessThan(1.5); expect(helped.tilt).toBeLessThan(.02);
+  }
+});
+
+test('only full help chooses something to hit and it lets the driver turn away', () => {
+  const bank = new Bank(3, ground, 'pogo'), p: Vec3 = [-47,0,7];
+  bank.setAids(LEVELS.extra); expect(bank.guide(p,-1,0,0,0)).toBe(0);
+  bank.setAids(LEVELS.full); expect(bank.guide(p,-1,0,0,0)).toBeLessThan(-.15);
+  expect(bank.guide(p,-1,0,0,.21)).toBe(.21);
+  p[0] = -32; p[2] = 2;
+  expect(bank.guide(p,-1,0,0,.78)).toBe(.78);
 });
