@@ -151,7 +151,7 @@ function graham(p: Press) {
       const x = a[j], y = a[j + 1], u = a[(j + 2) % a.length] - x, v = a[(j + 3) % a.length] - y, n = Math.round(Math.hypot(u, v) / 9);
       for (let k = .5; k < n; k++) {
         const b = x + u * k / n, t = y + v * k / n;
-        p.add([b + v * .24 / n, t - u * .24 / n, b - v * .37 / n, t + u * .37 / n].join(' '), .88);
+        p.stroke([b + v * .24 / n, t - u * .24 / n], [b - v * .37 / n, t + u * .37 / n], .88);
       }
     }
     p.print(ivory, .42, aubergine);

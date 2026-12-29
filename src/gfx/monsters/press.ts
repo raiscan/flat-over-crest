@@ -47,7 +47,8 @@ export class Press {
       this.cuts.push({ r, loops });
     }
   }
-  dot(x: number, y: number, r: number) { this.cuts.push({ loops: [[[x, y], [x, y]]], r }); }
+  stroke(a: Pair, b: Pair, r: number) { this.cuts.push({ loops: [[a, b]], r }); }
+  dot(x: number, y: number, r: number) { this.stroke([x, y], [x, y], r); }
   print(ink: Ink, key = 0, dark = 0, rim = 0, edge = 0xfff9dd, dx = 0, dy = 0, wall = dark) {
     this.layers.push({ cuts: this.cuts, ink, key, dark, rim, edge, dx, dy, wall });
     this.cuts = []; this.bend = undefined;
@@ -69,7 +70,9 @@ export class Press {
     const { left, top, width, height } = this.bounds();
     const sx = w / width, sy = h / height, scale = Math.min(sx, sy);
     const rgba = new Uint8ClampedArray(w * h * 4), field = new Float32Array(w * h), buf = new Float32Array(w * h);
-    for (const { cuts, ink, key, dark, rim, edge, dx, dy, wall } of this.layers) {
+    const sheet = { left, top, w, h, sx, sy, scale, rgba, field };
+    for (const layer of this.layers) {
+      const { cuts, ink, key, rim } = layer;
       field.fill(-1e4);
       let x0 = w, x1 = 0, y0 = h, y1 = 0;
       const spread = (key + rim) * scale + 2;
@@ -87,18 +90,12 @@ export class Press {
         for (let y = t; y < n; y++) buf.fill(1e8, y * w + l, y * w + m);
         for (const path of loops) for (let k = r ? 1 : 0; k < path.length; k++) {
           const [i, j] = path[k ? k - 1 : path.length - 1], [a, b] = path[k];
-          const x = (i - left) * sx - .5, y = (j - top) * sy - .5, u = (a - i) * sx, v = (b - j) * sy, inv = 1 / (u * u + v * v || 1);
+          const x = (i - left) * sx - .5, y = (j - top) * sy - .5, u = (a - i) * sx, v = (b - j) * sy;
           const low = Math.min(y, y + v), high = Math.max(y, y + v);
           if (!r) for (let p = Math.ceil(low); p < high; p++) (rows[p] ??= []).push(Math.ceil(x + (p - y) * u / v));
           const a0 = Math.max(l, Math.ceil(Math.min(x, x + u) - pad)), a1 = Math.min(m, Math.ceil(Math.max(x, x + u) + pad));
           const b1 = Math.min(n, Math.ceil(high + pad));
-          for (let q = Math.max(t, Math.ceil(low - pad)); q < b1; q++) {
-            const g = q - y;
-            for (let p = a0, z = q * w + p; p < a1; p++, z++) {
-              const f = p - x, h = clamp((f * u + g * v) * inv), d = (f - h * u) ** 2 + (g - h * v) ** 2;
-              if (d < buf[z]) buf[z] = d;
-            }
-          }
+          distance(buf, w, a0, a1, Math.max(t, Math.ceil(low - pad)), b1, x, y, u, v);
         }
         for (let y = t; y < n; y++) {
           const row = rows[y];
@@ -112,33 +109,53 @@ export class Press {
           }
         }
       }
-      // A few stitches can be a layer of their own. Touch only their part of the sign.
-      const u = Math.round(dx * sx), v = Math.round(dy * sy), shift = u + w * v, border = key * scale, outer = border + rim * scale;
-      x0 = Math.max(0, x0 + Math.min(0, u)); x1 = Math.min(w, x1 + Math.max(0, u));
-      y0 = Math.max(0, y0 + Math.min(0, v)); y1 = Math.min(h, y1 + Math.max(0, v));
-      for (let y = y0; y < y1; y++) for (let x = x0, i = y * w + x; x < x1; x++, i++) {
-        const d = field[i], back = shift && x >= u && x < w + u ? field[i - shift] ?? -1e4 : d, a = Math.max(d, back) + outer + .5;
-        if (a <= 0) continue;
-        let c = back > d ? wall : dark;
-        if (rim) c = mix(edge, c, a - rim * scale);
-        if (shift) c = mix(c, dark, d + border + .5);
-        if (d > -.5) {
-          const light = (field[i + 1] - field[i - 1] + field[i + w] - field[i - w]) * .35;
-          const colour = typeof ink === 'number' ? ink : ink((x + .5) / sx + left, (y + .5) / sy + top, d / scale, light);
-          c = key ? mix(c, colour, d + .5) : colour;
-        }
-        const z = i * 4;
-        if (a >= 1) {
-          rgba[z] = c >> 16; rgba[z + 1] = c >> 8 & 255; rgba[z + 2] = c & 255; rgba[z + 3] = 255;
-          continue;
-        }
-        const f = a, g = (1 - f) * rgba[z + 3] / 255, o = f + g;
-        rgba[z] = ((c >> 16) * f + rgba[z] * g) / o;
-        rgba[z + 1] = ((c >> 8 & 255) * f + rgba[z + 1] * g) / o;
-        rgba[z + 2] = ((c & 255) * f + rgba[z + 2] * g) / o;
-        rgba[z + 3] = o * 255;
-      }
+      shade(sheet, layer, x0, x1, y0, y1);
     }
     return rgba;
+  }
+}
+
+// Squared distance to one edge. Do the square root only once the nearest edge is known.
+function distance(buf: Float32Array, w: number, a0: number, a1: number, b0: number, b1: number, x: number, y: number, u: number, v: number) {
+  const inv = 1 / (u * u + v * v || 1);
+  for (let q = b0; q < b1; q++) {
+    const g = q - y;
+    for (let p = a0, z = q * w + p; p < a1; p++, z++) {
+      const f = p - x, h = clamp((f * u + g * v) * inv), d = (f - h * u) ** 2 + (g - h * v) ** 2;
+      if (d < buf[z]) buf[z] = d;
+    }
+  }
+}
+
+type Sheet = { left: number; top: number; w: number; h: number; sx: number; sy: number; scale: number; rgba: Uint8ClampedArray; field: Float32Array };
+
+function shade(sheet: Sheet, layer: Layer, x0: number, x1: number, y0: number, y1: number) {
+  const { left, top, w, h, sx, sy, scale, rgba, field } = sheet;
+  const { ink, key, dark, rim, edge, dx, dy, wall } = layer;
+  // A few stitches can be a layer of their own. Touch only their part of the sign.
+  const u = Math.round(dx * sx), v = Math.round(dy * sy), shift = u + w * v, border = key * scale, outer = border + rim * scale;
+  x0 = Math.max(0, x0 + Math.min(0, u)); x1 = Math.min(w, x1 + Math.max(0, u));
+  y0 = Math.max(0, y0 + Math.min(0, v)); y1 = Math.min(h, y1 + Math.max(0, v));
+  for (let y = y0; y < y1; y++) for (let x = x0, i = y * w + x; x < x1; x++, i++) {
+    const d = field[i], back = shift && x >= u && x < w + u ? field[i - shift] ?? -1e4 : d, a = Math.max(d, back) + outer + .5;
+    if (a <= 0) continue;
+    let c = back > d ? wall : dark;
+    if (rim) c = mix(edge, c, a - rim * scale);
+    if (shift) c = mix(c, dark, d + border + .5);
+    if (d > -.5) {
+      const light = (field[i + 1] - field[i - 1] + field[i + w] - field[i - w]) * .35;
+      const colour = typeof ink === 'number' ? ink : ink((x + .5) / sx + left, (y + .5) / sy + top, d / scale, light);
+      c = key ? mix(c, colour, d + .5) : colour;
+    }
+    const z = i * 4;
+    if (a >= 1) {
+      rgba[z] = c >> 16; rgba[z + 1] = c >> 8 & 255; rgba[z + 2] = c & 255; rgba[z + 3] = 255;
+      continue;
+    }
+    const f = a, g = (1 - f) * rgba[z + 3] / 255, o = f + g;
+    rgba[z] = ((c >> 16) * f + rgba[z] * g) / o;
+    rgba[z + 1] = ((c >> 8 & 255) * f + rgba[z + 1] * g) / o;
+    rgba[z + 2] = ((c & 255) * f + rgba[z + 2] * g) / o;
+    rgba[z + 3] = o * 255;
   }
 }

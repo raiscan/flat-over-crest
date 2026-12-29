@@ -50,14 +50,19 @@ export class Sign {
   }
 }
 
-type Print = { x: number; y: number; w: number; h: number; back: string; art: Sign; proof?: ReturnType<typeof impression> };
+type Print = { x: number; y: number; w: number; h: number; back: string; art: Sign; proof?: Image };
 
-function impression({ x, y, w, h, art }: Print) {
-  const [name, a, b, width, height] = art.mark!, p = new Press();
-  marks[name][1](p);
+type Image = { name: Name; left: number; top: number; cols: number; rows: number; src: Uint8ClampedArray };
+
+function impression({ x, y, w, h, art }: Print, last?: Image): Image {
+  const [name, a, b, width, height] = art.mark!;
   const left = x + Math.round(w * a / 100), top = y + Math.round(h * b / 100);
   const cols = Math.round(w * width / 100), rows = Math.round(h * height / 100);
-  return { left, top, cols, rows, src: p.run(cols, rows) };
+  // The two faces of the milk float's light box have the same letters on different grounds.
+  if (last?.name === name && last.cols === cols && last.rows === rows) return { ...last, left, top };
+  const p = new Press();
+  marks[name][1](p);
+  return { name, left, top, cols, rows, src: p.run(cols, rows) };
 }
 
 /** Cut around the painted silhouette. Leave a narrow bridge through the gaps between letters.
@@ -145,6 +150,7 @@ export class Signs {
       const end = Math.ceil((m + 1) * paper / 3);
       colour(['primary', 'secondary', 'accent'][m]); wash(x, paper - 32, end - x, 32); x = end;
     }
+    let last: Image | undefined;
     for (const job of this.jobs.values()) {
       const { x, y, w, h, back, art } = job;
       colour(back);
@@ -211,7 +217,8 @@ export class Signs {
         }
       }
       if (art.mark) {
-        const { left, top, cols, rows, src } = job.proof ?? impression(job);
+        last = job.proof ?? impression(job, last);
+        const { left, top, cols, rows, src } = last;
         job.proof = undefined;
         for (let j = 0, i = 0; j < rows; j++) for (let k = 0, d = ((top + j) * paper + left) * 4; k < cols; k++, i += 4, d += 4) {
           const alpha = src[i + 3];
