@@ -1,11 +1,11 @@
 /**
  * Works out the medal times of the eight stages of Dust Run, and how much longer or shorter every machine that may go there needs, as it is and as a real one: into src/shared/dustpace.ts.
- *   --back measures single stages the other way, e.g. storm-1-back, into src/shared/backdust.ts. Use whole rows when measuring platinum.
+ *   --back measures single stages the other way, e.g. storm-1-back, into src/shared/backdust.ts. A full --check with --rows requires all the measurements.
  *   bun tools/dust.ts [--back] [--check] [--jobs 3] [--only conker,leek] [--rows folder] [stage ids]     after any change to these stages, to driving, or when a new machine is there
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { ALL_CARS, CARS, CAR_SPEC, RALLY_CARS, isTruck, type CarId } from '../src/contracts.ts';
-import { medalTimes, platinumTime } from '../src/game/rules.ts';
+import { ALL_CARS, CARS, CAR_SPEC, isTruck, type CarId } from '../src/contracts.ts';
+import { medalTimes } from '../src/game/rules.ts';
 import { goes, journey } from '../src/shared/dust.ts';
 import { roadFit } from '../src/shared/fit.ts';
 import * as there from '../src/shared/dustpace.ts';
@@ -86,18 +86,29 @@ if (one >= 0) {
     return lamps ? Math.max(mark, Math.ceil((floor.get(id + real)! / gold - 1) * 1000)) : mark;
   });
   const row = [[gold, m.silver, m.bronze, m.gold].map(t => Math.round(t * 100) / 100), pace(false), pace(true), best(false), best(true)];
-  if (stage.spec.back && only < 0) {
-    const fastest = Math.min(...RALLY_CARS.filter(goes).map(id => lamps ? own(id, true) : Math.min(own(id, true), alone(id, true))));
-    row.push([Math.round(platinumTime(gold, fastest) * 100) / 100]);
-  }
   console.log(JSON.stringify(row)); process.exit();
 }
 /** --rows folder: what `--one gorge-1` has printed lies there as gorge-1.json, for whoever lets the stages run beside each other */
 const folder = args.indexOf('--rows'), ready = (id: string) => { const f = `${args[folder + 1]}/${id}.json`; return folder >= 0 && existsSync(f) ? readFileSync(f, 'utf8') : null; };
 const roads = journey(EVERY).map(s => back ? s.id + '-back' : s.id), some = args.filter(a => roads.includes(a)), todo = [...(some.length ? some : roads)], out = new Map<string, number[][]>();
-await Promise.all(Array.from({ length: jobs >= 0 ? Number(args[jobs + 1]) : 3 }, async () => { for (let id = todo.shift(); id; id = todo.shift()) { const made = ready(id); if (made) { out.set(id, JSON.parse(made)); console.log(id, JSON.parse(made)[0].join(' ')); continue; } const p = Bun.spawn(['bun', import.meta.path, '--one', id, ...(only < 0 ? [] : ['--only', process.argv[only + 1]!])], { stdout: 'pipe', stderr: 'inherit' }), text = await new Response(p.stdout).text(); if (await p.exited) throw new Error(id); out.set(id, JSON.parse(text)); console.log(id, JSON.parse(text)[0].join(' ')); } }));
+const full = back && only < 0 && args.includes('--check');
+await Promise.all(Array.from({ length: jobs >= 0 ? Number(args[jobs + 1]) : 3 }, async () => {
+  for (let id = todo.shift(); id; id = todo.shift()) {
+    let text = ready(id);
+    if (!text) {
+      if (full && folder >= 0) throw new Error(`Missing row for ${id}`);
+      const p = Bun.spawn(['bun', import.meta.path, '--one', id, ...(only < 0 ? [] : ['--only', process.argv[only + 1]!])], { stdout: 'pipe', stderr: 'inherit' });
+      text = await new Response(p.stdout).text(); if (await p.exited) throw new Error(id);
+    }
+    const row = JSON.parse(text);
+    if (full) {
+      if (row?.[0]?.length !== 4 || !row[0].every(Number.isFinite)) throw new Error(`Missing medal times for ${id}`);
+      for (const [i, car] of WHO.entries()) for (const n of [1, 2, 3, 4]) if (!Number.isFinite(row[n]?.[i])) throw new Error(`Missing time for ${car} on ${id}, column ${n}`);
+    }
+    out.set(id, row); console.log(id, row[0].join(' '));
+  }
+}));
 const medals = roads.map(id => `  '${id}': [${((back && only >= 0 ? DUST_MEDALS[id] : out.get(id)?.[0]) ?? DUST_MEDALS[id] ?? [0, 0, 0, 0]).join(', ')}],\n`).join(''), rows = (at: number, was: Partial<Record<CarId, readonly number[]>>) => EVERYBODY.map(id => `    ${id}: [${roads.map((r, i) => out.get(r)?.[at]?.[WHO.indexOf(id)] ?? was[id]?.[i] ?? 0).join(', ')}],\n`).join('');
 const text = readFileSync(url, 'utf8'), head = text.slice(0, text.indexOf('export const DUST_MEDALS')), table = (name: string, say: string, at: number, was: typeof DUST_PACE) => `/** ${say} */\nexport const ${name}: Record<'off' | 'on', Partial<Record<CarId, readonly number[]>>> = {\n  off: {\n${rows(at, was.off)}  },\n  on: {\n${rows(at + 1, was.on)}  },\n};\n`;
-const platinum = back ? `export const DUST_PLATINUM: Record<string, number> = {\n${roads.map(id => `  '${id}': ${out.get(id)?.[5]?.[0] ?? home.DUST_PLATINUM[id]},\n`).join('')}};\n` : '';
-const fresh = `${head}export const DUST_MEDALS: Record<string, readonly [gold: number, silver: number, bronze: number, pace: number]> = {\n${medals}};\n${platinum}${table('DUST_PACE', 'silver, bronze and the pace of the others: so many thousandths longer than the Vesper, by the computer on the track', 1, DUST_PACE)}${table('DUST_LINE', 'gold: so many thousandths longer than the Vesper, on the best line for that machine (between the lamps in the storm)', 3, DUST_LINE)}`;
+const fresh = `${head}export const DUST_MEDALS: Record<string, readonly [gold: number, silver: number, bronze: number, pace: number]> = {\n${medals}};\n${table('DUST_PACE', 'silver, bronze and the pace of the others: so many thousandths longer than the Vesper, by the computer on the track', 1, DUST_PACE)}${table('DUST_LINE', 'gold: so many thousandths longer than the Vesper, on the best line for that machine (between the lamps in the storm)', 3, DUST_LINE)}`;
 if (args.includes('--check')) { console.log((fresh === text ? 'the same as in ' : 'DIFFERENT from ') + (back ? 'src/shared/backdust.ts' : 'src/shared/dustpace.ts')); process.exit(fresh === text ? 0 : 1); } writeFileSync(url, fresh);

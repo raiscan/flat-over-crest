@@ -11,16 +11,6 @@ export const DUST_MEDALS: Record<string, readonly [gold: number, silver: number,
   'storm-1-back': [139.09, 192.5, 777.71, 155.32],
   'medina-1-back': [122.41, 170.21, 497.71, 137.34],
 };
-export const DUST_PLATINUM: Record<string, number> = {
-  'chateau-1-back': 78.26,
-  'pass-1-back': 151.75,
-  'ferry-1-back': 135.26,
-  'gorge-1-back': 151.06,
-  'dunes-1-back': 122.38,
-  'salt-1-back': 125.4,
-  'storm-1-back': 130.54,
-  'medina-1-back': 117.37,
-};
 /** silver, bronze and the pace of the others: so many thousandths longer than the Vesper, by the computer on the track */
 export const DUST_PACE: Record<'off' | 'on', Partial<Record<CarId, readonly number[]>>> = {
   off: {
