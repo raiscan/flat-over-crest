@@ -3,23 +3,23 @@ import type { TRUCKS } from '../contracts';
 import type { Changes } from './tuning';
 
 export const TRUCK_CHANGES: Record<(typeof TRUCKS)[number], Changes> = {
-  // Twelve tons, two diesels of a thousand horsepower each, and a box as tall as a house. All that is heavy lies between the axles, down in the frame.
+  // Ten and a half tons, two diesels of 11.6 litres with three turbochargers and a thousand horsepower each, one for the front axle and one for the rear, and a box as tall as a house. All that is heavy lies between the axles, down in the frame.
   daft: {
     chassis: {
-      mass: 12200, front: .48, cg: 1, belly: .62, yawInertia: 63300, pitchInertia: 66300, rollInertia: 13400,
-      spring: 226000, compression: 17000, rebound: 25000, antiRollFront: -28000, antiRollRear: -28000, droop: .144, bump: .216,
-      bumpRate: 2600000, highSpeed: 2, fastCompression: 130000, peakLoad: 640000, drag: 5.3, downforce: 0,
+      mass: 10500, front: .48, cg: .94, belly: .62, yawInertia: 54500, pitchInertia: 57100, rollInertia: 11500,
+      spring: 194500, compression: 14600, rebound: 21500, antiRollFront: -24100, antiRollRear: -24100, droop: .144, bump: .216,
+      bumpRate: 2240000, highSpeed: 2, fastCompression: 112000, peakLoad: 551000, drag: 2, downforce: 0,
     },
     drive: {
-      idle: 700, launch: 1300, resume: 2330, shiftUp: 1980, shiftDown: 1280, shiftTime: .22,
-      speeds: [20, 40, 56, 76, 102, 136, 180, 236], // seven of them
-      torque: [700, 1200, 1700, 2100, 2600, 4330, 6000, 7600, 7900, 7500, 7120, 6460, 4900, 2400], step: 200,
-      turboShare: .5, boostStart: 850, boostFull: 1450, spool: 2.2, dump: 5, diesel: true, revRise: 3600, revFall: 2300, engineBrake: 900, blip: 1900,
-      rearShare: .5, centreLock: 260, axleLock: 220, inertia: 130, brake: 91500, frontBias: .56, handbrake: 60000,
+      idle: 700, launch: 1600, resume: 2330, shiftUp: 2230, shiftDown: 1320, shiftTime: .18, through: .75, // six long gears that change under load: the pressure stays up
+      speeds: [20, 60, 88, 126, 174, 234, 312],
+      torque: [700, 1200, 1800, 2400, 3500, 5700, 7700, 8900, 8750, 7900, 7120, 6460, 4900, 2400], step: 200, // two stages of turbochargers: all two thousand horses from 1600 to 2250
+      turboShare: .5, boostStart: 750, boostFull: 1300, spool: 4, dump: 3, diesel: true, revRise: 3600, revFall: 2300, engineBrake: 900, blip: 1900,
+      efficiency: .96, rearShare: .58, centreLock: 5000, axleLock: 220, inertia: 70, brake: 78800, frontBias: .56, handbrake: 51600,
     },
-    tyres: { frontGrip: .77, rearGrip: .81 },
-    steering: { rate: 2.6, lock: .58 },
-    driver: { minPace: .3, paceRange: .31, sprint: 32 },
+    tyres: { frontGrip: .8, rearGrip: .84, rolling: .5 },
+    steering: { rate: 2.6, lock: .58, liftStart: 45, liftFull: 75, liftStick: 1.4 }, // in a long bend its foot stays down: a moment without it, and the pressure is gone
+    driver: { minPace: .3, paceRange: .27, sprint: 56, braking: .8 }, // 84 m/s, more than it will ever do; and with that much power a calmer hand
   },
   // The small one: short, light on its feet for six tons, and out of breath as soon as the road is straight.
   leek: {
@@ -93,4 +93,15 @@ export const TRUCK_CHANGES: Record<(typeof TRUCKS)[number], Changes> = {
     steering: { rate: 2.5, lock: .57 },
     driver: { minPace: .32, paceRange: .35, sprint: 28 },
   },
+};
+
+/** The Daft for the shed (shed/trucks.ts): everything thrown out that weighs something but the sofa, everything opened that can be opened. Nobody has counted the horses. Soft springs, so that its nose comes up. */
+const { chassis, drive, tyres, steering, driver } = TRUCK_CHANGES.daft;
+export const DAFTER: Changes = {
+  chassis: {
+    ...chassis, mass: 9000, cg: .88, yawInertia: 46700, pitchInertia: 48900, rollInertia: 9900, spring: 125000, compression: 11000, rebound: 16500, antiRollFront: -10000, antiRollRear: -10000,
+    bumpRate: 1920000, fastCompression: 96000, peakLoad: 472000,
+  },
+  drive: { ...drive, speeds: [20, 66, 97, 138, 190, 255, 340], torque: drive!.torque!.map(nm => Math.round(nm * 1.12)), rearShare: .64, spool: 6, brake: 74000, handbrake: 44200 },
+  tyres: { ...tyres, frontGrip: .84, rearGrip: .92, traction: 1.2 }, steering, driver,
 };

@@ -25,7 +25,7 @@ export interface Charge {
 }
 export type Drive = Tuning['drive'] & {
   charge?: Charge; lock?: Kit['diff']; response?: number; launchCut?: boolean;
-  note?: number; restrict?: number; step?: number; bite?: number;
+  note?: number; restrict?: number; step?: number; bite?: number; through?: number;
 };
 
 /** The second rotor has its own inertia. Parallel wheels see the same flow and have the same speed.

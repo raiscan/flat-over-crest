@@ -98,11 +98,12 @@ test('settings from before the trucks get a row for them and keep the rest', () 
   const now = new Records(() => s as unknown as Storage).settings(); expect(now.car).toBe('fubuki'); expect(now.cars.fubuki.wrap).toBe('stars'); for (const id of TRUCKS) expect(now.cars[id].paint).toEqual(CAR_SPEC[id].works);
 });
 
-test('the Daft: twelve tons, two thousand horsepower, 218 km/h', () => {
-  const t = tuningFor('daft'), { drive: d } = t; expect(t.chassis.mass).toBe(12200); expect(kilowatts(t) / .7355).toBeWithin(1990, 2080);
+test('the Daft: ten and a half tons, two thousand horsepower, 60 mph in about four and a half seconds, 100 in about ten, and the pressure stays up through the gears', () => {
+  const t = tuningFor('daft'), { drive: d } = t; expect(t.chassis.mass).toBe(10500); expect(kilowatts(t) / .7355).toBeWithin(1990, 2080);
   expect((d.torque.length - 1) * (d as Drive).step!).toBeGreaterThan(d.limit); expect(d.diesel).toBe(true);
-  const f = fixture(Surface.Tarmac, undefined, undefined, 7000), v = createVehicle(f.stage, f.ground, 'daft'), c = v.state; let top = 0; v.place(0);
-  while (c.s < 6500) { v.step(dt, gas(), []); top = Math.max(top, c.speed * 3.6); } expect(top).toBeWithin(213, 222); expect(c.gear).toBe(7);
+  const f = fixture(Surface.Tarmac, undefined, undefined, 7000), v = createVehicle(f.stage, f.ground, 'daft'), c = v.state; let top = 0, time = 0, sixty = 0, hundred = 0, least = 1; v.place(0);
+  while (c.s < 6500) { v.step(dt, gas(), []); time += dt; const mph = c.speed * 2.23694; if (mph < 60) sixty = time; if (mph < 100) hundred = time; if (time > 4) least = Math.min(least, c.boost); top = Math.max(top, mph); }
+  expect(sixty).toBeWithin(4.2, 4.9); expect(hundred).toBeWithin(9.5, 11); expect(least).toBeGreaterThan(0.9); expect(top).toBeWithin(178, 190); expect(c.gear).toBe(6);
 });
 
 // The four ordinary ones: tons, horsepower, km/h, gears. None of them has more than a third of what the Daft has for every kilogram.
@@ -123,7 +124,7 @@ for (const id of TRUCKS) test(`${CAR_SPEC[id].name} leans until one looks away, 
 });
 
 for (const id of TRUCKS) test(`whoever has full help cannot throw ${CAR_SPEC[id].name} over${id === 'daft' ? '' : ', and nobody else can either'}`, () => {
-  for (const level of id === 'daft' ? ['full'] as const : ['off', 'medium', 'strong', 'extra', 'full'] as const) for (const kmh of [60, 90, 120]) for (const steer of [(i: number) => i < 10 ? 0 : i < 90 ? 1 : i < 200 ? -1 : 0, (i: number) => i < 10 || i > 300 ? 0 : Math.floor(i / 70) % 2 ? 1 : -1]) {
+  for (const level of id === 'daft' ? ['full'] as const : ['off', 'medium', 'strong', 'extra', 'full'] as const) for (const kmh of id === 'daft' ? [60, 90, 120, 200, 275] : [60, 90, 120]) for (const steer of [(i: number) => i < 10 ? 0 : i < 90 ? 1 : i < 200 ? -1 : 0, (i: number) => i < 10 || i > 300 ? 0 : Math.floor(i / 70) % 2 ? 1 : -1]) {
     const f = fixture(Surface.Tarmac), v = createVehicle(f.stage, f.ground, id); v.setAids(LEVELS[level]); v.place(0, 0, true, kmh / 3.6); let most = 0;
     for (let i = 0; i < 360; i++) { v.step(dt, gas(.5, steer(i)), []); most = Math.max(most, Math.abs(tilt(v.state.quat))); } expect(most, `${level} ${kmh}`).toBeLessThan(25);
   }

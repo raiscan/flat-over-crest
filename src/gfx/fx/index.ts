@@ -107,7 +107,7 @@ class Fx implements Effects {
   /** tops of the chimneys where somebody has the stove on */ private chimneys: Vec3[] = [];
   /** switches for looking at one thing at a time */
   readonly show = { wheels: true, weather: true };
-  car: CarSpec = CAR_SPEC.vesper; towed: Load | null = null; guestTowed: Load | null = null; /** when the foot came off, and how many of the bangs are over */ private lift = { was: 0, at: -9, done: 9 };
+  car: CarSpec = CAR_SPEC.vesper; towed: Load | null = null; guestTowed: Load | null = null; /** when the foot came off, and how many of the bangs are over */ private readonly lifts: Record<number, { was: number; at: number; done: number }> = {};
   /** the wheel being worked on, for throwN */
   private k = { dt: 0, now: 0, px: 0, py: 0, pz: 0, vx: 0, vz: 0, tx: 0, tz: 0, slip: 0, speed: 0 }; private spot: [number, number] = [0, 0]; private view: SceneFrame['camera'] | null = null;
 
@@ -171,6 +171,7 @@ class Fx implements Effects {
   private guest(o: RivalFrame, eye: Vec3, dt: number, now: number, desk = 64) {
     if (o.ghost || Math.hypot(o.car.pos[0] - eye[0], o.car.pos[2] - eye[2]) > 260) return; const { car, hitWater, hitMud } = this;
     this.desk = desk; this.car = CAR_SPEC[o.id]; if (this.show.wheels) { this.wheels(o.car, dt, now); if (this.guestTowed && desk === 64) this.drag(this.guestTowed, 192, dt, now); }
+    if (this.car.brawn) { this.stacks(o.car, dt, now); this.soot(o.car, dt, now); }
     const smoke = OILY.get(this.car), pot = BOIL.get(this.car); if (smoke) this.oil(o.car, dt, now, smoke); if (o.car.shed && pot) this.boil(o.car, dt, now, pot);
     for (const e of o.events) this.event(e, o.car, now);
     this.desk = 0; this.car = car; this.hitWater = hitWater; this.hitMud = hitMud;
@@ -189,7 +190,7 @@ class Fx implements Effects {
     const fx = -2 * (qx * qz + qw * qy), fy = -2 * (qy * qz - qw * qx), fz = -(1 - 2 * (qx * qx + qy * qy));
     const rx = 1 - 2 * (qy * qy + qz * qz), ry = 2 * (qx * qy + qw * qz), rz = 2 * (qx * qz - qw * qy);
     const vx = car.vel[0], vy = car.vel[1], vz = car.vel[2], speed = Math.hypot(vx, vy, vz), k = this.k; k.dt = dt; k.now = now; k.vx = vx; k.vz = vz; k.speed = speed;
-    const single = this.car === CAR_SPEC.piggyback ? this.tread.under(car.wheels) : null;
+    const { brawn = 0 } = this.car, big = 1 + 0.7 * brawn, single = this.car === CAR_SPEC.piggyback ? this.tread.under(car.wheels) : null;
     for (let i = 0; i < (single ? 1 : car.wheels.length); i++) {
       const w = single ?? car.wheels[i], shared = !single && (this.car.shed || this.car.bike) && paired(car.wheels, i); if (!w.contact || shared && (i & 1)) continue;
       const rear = !!single || i >= 2, slip = Math.hypot(w.slipLong, w.slipLat), load = Math.max(0, Math.min(2.5, (shared ? w.load + car.wheels[i + 1].load : w.load) / 3300));
@@ -204,15 +205,20 @@ class Fx implements Effects {
         for (let n = this.due(o, k * (speed * 0.9 + slip * 4.5) * Math.min(1, load + 0.3), dt, 6); n > 0; n--) {
           const up = 0.7 + 1.6 * this.rnd() + slip * 0.12, life = 6 + 4 * this.rnd(), a = this.rnd() * dt;
           this.puff(now - a, bx - vx * a + this.sym() * 0.2, py + 0.15, bz - vz * a + this.sym() * 0.2, vx * 0.42 + tx * 0.35 + this.sym() * 1.1, up, vz * 0.42 + tz * 0.35 + this.sym() * 1.1, py, pal.dust,
-            0.34 + 0.24 * this.rnd(), 3.0 + 2.6 * this.rnd(), life, Math.min(3.2, (0.9 + work * 1.3) * k), 0, 1.5, 0.32);
+            (0.34 + 0.24 * this.rnd()) * big, (3.0 + 2.6 * this.rnd()) * big, life, Math.min(3.2, (0.9 + work * 1.3) * k), 0, 1.5, 0.32);
         }
         for (let n = this.due(o + 1, k * (slip * 9 + speed * 0.5), dt, 5); n > 0; n--) {
           const a = this.rnd() * dt;
           this.puff(now - a, bx - vx * a, py + 0.08, bz - vz * a, vx * 0.25 + tx * 0.8 + this.sym() * 0.8, 0.5 + this.rnd() * 1.5 + slip * 0.1, vz * 0.25 + tz * 0.8 + this.sym() * 0.8, py, pal.dust,
-            0.22 + 0.14 * this.rnd(), 1.5 + 1.0 * this.rnd(), 1.1 + 1.0 * this.rnd(), Math.min(2.6, 0.8 + work * 0.7), 0, 2.2, 0.3);
+            (0.22 + 0.14 * this.rnd()) * big, (1.5 + 1.0 * this.rnd()) * big, 1.1 + 1.0 * this.rnd(), Math.min(2.6, 0.8 + work * 0.7), 0, 2.2, 0.3);
         }
       }
       const hard = w.surface === Surface.Tarmac || w.surface === Surface.WetTarmac;
+      // ---- two thousand horses on dry tar: the tyres smoke
+      if (brawn && hard && wet < 0.4) for (let n = this.due(60 + i, 26 * brawn * Math.max(0, slip - 0.7), dt, 4); n > 0; n--) {
+        const a = this.rnd() * dt;
+        this.puff(now - a, px - vx * a + this.sym() * 0.2, py + 0.15, pz - vz * a + this.sym() * 0.2, vx * 0.4 + tx * 0.5 + this.sym() * 0.9, 0.7 + this.rnd(), vz * 0.4 + tz * 0.5 + this.sym() * 0.9, py, WHITE, 0.5 + 0.3 * this.rnd(), 3.4 + 2 * this.rnd(), 1.6 + 1.6 * this.rnd(), 0.75, 0, 1.6, 0.5);
+      }
       // ---- fine wet haze behind the car
       if (m.mist > 0.02) {
         for (let n = this.due(o + 2, m.mist * (speed * 0.7 + slip * 1.5) * (rear ? 1 : 0.6), dt, 4); n > 0; n--) {
@@ -231,7 +237,7 @@ class Fx implements Effects {
       // ---- grit, clods and drops: thrown, falling, smeared by the shutter
       if (m.grit > 0.02) {
         this.throwN(o + 3, m.grit * (slip * 10 + speed * 0.7) * load, SPECK.Clod, pal.clod, 0.005, 1.2, 1, 1, 0.5);
-        const n0 = this.due(32 + i, m.grit * (slip * 60 + speed * 2.5) * load, dt, 24);
+        const n0 = this.due(32 + i, m.grit * (slip * 60 + speed * 2.5) * load * big, dt, 24);
         if (n0 > 0 && this.ground) {
           const h = this.ground.sample(px, pz, this.hit), sx = -h.nx / Math.max(h.ny, 0.3), sz = -h.nz / Math.max(h.ny, 0.3), c = pal.stone;
           for (let n = n0; n > 0; n--) {
@@ -296,15 +302,15 @@ class Fx implements Effects {
 
   /** two pipes that point at the sky: small flames as long as it bellows, and one with every bang when the foot comes off */
   private stacks(car: VehicleState, dt: number, now: number) {
-    const l = this.lift, open = car.throttle, revs = car.rpm / this.car.limit; if (l.was > 0.61 && open < 0.29 && revs > 0.4) { l.at = now; l.done = 0; } if (open > 0.61 || open < 0.29) l.was = open; if (now < l.at) l.done = 9;
+    const l = this.lifts[this.desk] ??= { was: 0, at: -9, done: 9 }, open = car.throttle, revs = car.rpm / this.car.limit; if (l.was > 0.61 && open < 0.29 && revs > 0.4) { l.at = now; l.done = 0; } if (open > 0.61 || open < 0.29) l.was = open; if (now < l.at) l.done = 9;
     while (l.done < BANGS.length && now >= l.at + BANGS[l.done]!) { this.flare(car, now, 1.15 - l.done * 0.12, 9, l.done % this.car.pipes.length); l.done++; }
     if (open > 0.7 && revs > 0.7) for (let n = this.due(47, 30 * (revs - 0.55), dt, 2); n > 0; n--) this.flare(car, now, 0.42 + 0.3 * this.rnd(), 4, Math.floor(this.rnd() * this.car.pipes.length));
   }
 
   /** what an old diesel says to a heavy foot before its turbochargers have an answer */
   private soot(car: VehicleState, dt: number, now: number) {
-    const { pipes } = this.car, { quat: q, pos: p, vel: v } = car, hard = car.throttle * (1.15 - car.boost);
-    for (let n = this.due(58, 4 + 60 * hard, dt, 6); n > 0; n--) {
+    const { pipes, brawn = 0 } = this.car, { quat: q, pos: p, vel: v } = car, hard = car.throttle * (1.15 - car.boost + 0.5 * Math.max(0, brawn - 1)); // the Dafter never quite clears
+    for (let n = this.due(58, 4 + 60 * hard * (1 + 0.5 * brawn), dt, 6); n > 0; n--) {
       const ex = pipes[Math.floor(this.rnd() * pipes.length)]!, at = turn(q, ex[0], ex[1], ex[2]), a = this.rnd() * dt, k = 0.3 + 0.7 * Math.min(1, hard);
       this.puff(now - a, p[0] + at[0] - v[0] * a, p[1] + at[1] - v[1] * a, p[2] + at[2] - v[2] * a, v[0] * 0.75 + this.sym() * 0.5, v[1] * 0.5 + 2.4 * k + this.rnd(), v[2] * 0.75 + this.sym() * 0.5, p[1], SOOT, 0.16, 1.7 + this.rnd(), 0.9 + 0.8 * this.rnd(), 1.1 * k, 1, 1.5, 0.7);
     }

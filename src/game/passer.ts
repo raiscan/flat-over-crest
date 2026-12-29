@@ -4,18 +4,18 @@ import { isLegend } from '../shared/dust.ts';
 import { vehicleState } from './pose.ts';
 
 /** The huge van of The Big Nothing: half as long and half as wide as it is, metres; the radius of its wheels; kilograms. It is the Daft. In previews and in the race of two, where no other car has room, a stand-in made of simple shapes (src/gfx/outback/wrecks.ts) takes its place */
-export const VAN = { long: 3.75, wide: 1.6, wheel: 0.75, mass: 12000 };
+export const VAN = { long: 3.75, wide: 1.6, wheel: 0.75, mass: 10500 };
 /** the same for whoever drives into it */ export const VAN_SHAPE = { end: VAN.long - VAN.wide, radius: VAN.wide };
 /** it begins so far behind; comes past so much quicker, and is never slower than this; so much air is left between the two of them (m, m/s) */
-const BEHIND = 270, QUICKER = 17, LEAST = 46, FLAT_OUT = 76, AIR = 3.1, HALF_CAR = 0.9;
+export const FLAT_OUT = 76; const BEHIND = 270, QUICKER = 17, LEAST = 46, AIR = 3.1, HALF_CAR = 0.9;
 /** metres behind the player's car at which the horn is pressed and let go: long, short, short; and once more when it is past */
 const HORN = [[-150, -118], [-72, -62], [-52, -42], [46, 54]] as const;
-const horn = (past: number): boolean => { for (const [a, b] of HORN) if (past > a && past < b) return true; return false; };
+export const horn = (past: number): boolean => { for (const [a, b] of HORN) if (past > a && past < b) return true; return false; };
 const HZ = 60, FILM = HZ * 90;
 
 /**
  * Somebody comes past: horn first, then the shadow, then the dust. It keeps to the player, wherever in the band that is, and to the side on which the sun stands, so that its shadow falls over the
- * car. It does not wait and it never changes lanes in front of anybody: whoever drives straight on is not touched. Whoever steers towards it finds that it gives way, as far as twelve tonnes can.
+ * car. It does not wait and it never changes lanes in front of anybody: whoever drives straight on is not touched. Whoever steers towards it finds that it gives way, as far as ten tons can.
  */
 export class Passer {
   readonly car: VehicleState = vehicleState(); private state: 'waits' | 'comes' | 'gone' = 'waits';
