@@ -12,7 +12,8 @@ export function steerLock(speed: number, steering: Tuning["steering"]) {
 
 /** Behind the finish the robot holds the wheel: past the people and to a stop on the road, whatever bend comes next.
  *  With nobody at the wheel two cars in three left the road there, some down the mountain. */
-export function homeward({ steer, brake }: Controls): Controls {
+export function homeward({ steer, brake, handbrake }: Controls, bicycle = false): Controls {
+  if (bicycle) return { steer, throttle: 0, brake: 0, handbrake: Math.max(.5, handbrake), shiftUp: false, shiftDown: false };
   return { steer, throttle: 0, brake: Math.max(.5, brake), handbrake: 0, shiftUp: false, shiftDown: false };
 }
 

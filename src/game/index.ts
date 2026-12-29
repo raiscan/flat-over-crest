@@ -975,15 +975,12 @@ class Rally {
     if (state === 'running' || state === 'countdown' || state === 'intro') {
       controls = this.gameControls === 'bot' ? this.bot!.control(car, STEP) : this.gameControls ?? (live && this.screen !== 'drive' ? car.speed > 0.8 ? rolling : neutral : this.input.step(car.speed, STEP, CAR_SPEC[this.activeCar].shed));
     }
-    if (state === 'finished') controls = car.speed > 0.8 ? homeward(this.bot!.control(car, STEP)) : neutral;
-    if (this.activeCar === 'secondwind' && controls !== neutral) {
-      if (controls === rolling) controls = freewheel;
-      else if (state === 'finished') { controls.handbrake = .5; controls.brake = 0; }
-    }
+    if (state === 'finished') controls = car.speed > 0.8 ? homeward(this.bot!.control(car, STEP), this.activeCar === 'secondwind') : neutral;
+    if (controls === rolling && this.activeCar === 'secondwind') controls = freewheel;
     if (this.field) { const { drivers } = this.field; for (let i = 0; i < drivers.length; i++) vehicle.meet(drivers[i]!.ghost ? null : drivers[i]!.car, drivers[i]!.who.car, NEWS, i, drivers[i]!.mass); this.field.step(STEP, car, this.activeCar, vehicle.mass); }
     if (this.passer && (state === 'running' || state === 'finished')) { this.passer.step(STEP, car, this.clock); vehicle.meet(this.passer.here ? this.passer.car : null, undefined, 0, 0, VAN.mass, VAN_SHAPE); }
     if (this.foe) { vehicle.meet(this.foe.car, this.foe.who.car, NEWS, 0, this.foe.mass); this.foe.step(STEP, car, this.activeCar, undefined, vehicle.mass); }
-    if (this.field && car.joker && state === 'running' && this.aids.lane > 0) controls = this.field.care(STEP, car, controls);
+    if (this.field && car.joker && state === 'running' && this.aids.lane > 0) controls = this.field.care(STEP, car, controls, this.activeCar === 'secondwind');
     if (this.laps) vehicle.turnOff(state === 'running' && this.aids.lane > 0 && this.laps.due(car));
     vehicle.step(STEP, controls, this.events);
 
