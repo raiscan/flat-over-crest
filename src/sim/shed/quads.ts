@@ -1,0 +1,93 @@
+/** The tyres lean out under the rider. The rider goes the other way. */
+import { Surface, type SimEvent, type Trick, type VehicleState } from '../../contracts';
+import { TUMBLE } from '../../shared/bikes';
+import { clamp, saturate } from '../../shared/mathx';
+import { dsin } from '../../stage/dmath';
+import type { Changes } from '../tuning';
+import type { Antics, Machine } from './index';
+
+const racer: Changes = {
+  chassis: {
+    mass: 248, front: .446, cg: .63, belly: .235, yawInertia: 106, pitchInertia: 103, rollInertia: 53,
+    spring: 8300, compression: 576, rebound: 846, droop: .109, bump: .153, antiRollFront: 1180, antiRollRear: 1740,
+    bumpRate: 58000, fastCompression: 2120, peakLoad: 9900, drag: .49, downforce: 0, probeRoof: .33,
+  },
+  drive: {
+    idle: 1700, launch: 5750, resume: 10100, shiftUp: 9700, shiftDown: 5850, shiftTime: .086, speeds: [16, 51, 74, 95, 117, 141],
+    torque: [12, 19, 26, 33, 38, 42, 46, 49, 51, 47, 39, 31], turboShare: 0, revRise: 24300, revFall: 18800, engineBrake: 10, blip: 7900,
+    rearShare: 1, centreLock: 0, axleLock: 0, inertia: .69, brake: 3640, frontBias: .68, handbrake: 1750,
+  },
+  steering: { rate: 3.8, lock: .54, speedScale: .0053, ratio: 1, liftStart: 19, liftFull: 34, hold: 4.6 },
+  tyres: { bite: 1.52, slideRate: .36, rearGrip: 1.035, frontGrip: .99, loadSensitivity: .065, rolling: .74, rough: 16, digging: .023, traction: 1.11 },
+  driver: { preview: .38, braking: .56, maintenance: .19, response: .69, paceRange: .34 },
+};
+
+function signal(car: VehicleState, events: SimEvent[], what: Trick) {
+  events.push({ type: 'trick', what, pos: [...car.pos], size: 1 });
+}
+
+/** A spool shares angular momentum exactly, even with one wheel clear of the ground. */
+function lock(car: VehicleState, i: number) {
+  const a = car.wheels[i], b = car.wheels[i + 1];
+  a.spinRate = b.spinRate = (a.spinRate + b.spinRate) * .5;
+  a.spin = b.spin = (a.spin + b.spin) * .5;
+}
+
+function ride(): Antics {
+  let from = 0, down = 0, falls = 0, safe = 0, air = 0;
+  return {
+    reset(car) { car.shed = [1, 0, 0, 0]; down = falls = safe = air = 0; },
+    hands(_b, hands, events) {
+      from = events.length;
+      if (down) hands.throttle = hands.steer = hands.handbrake = hands.brake = 0;
+    },
+    push(b) {
+      const { car, dt, tuning: { chassis: c, drive }, grounded } = b, w = car.wheels, state = car.shed!;
+      const single = drive.rearShare === 1, help = b.aids ? b.aids.slides / 4 : .82;
+      if (single || b.ahead < 9) { lock(car, 2); if (!single) lock(car, 0); }
+      if (down) return;
+      // Ride the pegs. Anticipate the corner from the bars with help, otherwise wait to feel the side force.
+      // [2] to the right and [3] forward, both fractions of the rider's reach. A passenger changes neither.
+      const corner = b.shove / (9 * c.mass), want = clamp(corner - help * w[0].steer * Math.min(9, Math.abs(b.ahead) * .6), -1, 1);
+      state[2] += (want - state[2]) * dt * (4 + help * 10);
+      state[3] += (clamp(b.push / (9 * c.mass) + b.pitch * 1.5, -1, 1) - state[3]) * dt * 8;
+      if (!grounded) {
+        b.nose += c.pitchInertia * (car.throttle - car.brake) * (1 - .21 * (b.aids?.jumps ?? 2));
+        return;
+      }
+      // The thumb comes off as the front lifts. Left alone it can skim along on the back axle.
+      const rise = Math.max(0, w[2].travel + w[3].travel - w[0].travel - w[1].travel);
+      b.nose -= c.mass * (Math.max(0, b.push / c.mass - 4.8) * help * .49 + Math.max(0, rise - .24) * (4 + 7 * help));
+      if (!w[0].contact && !w[1].contact) b.nose -= c.pitchInertia * (Math.max(0, b.pitchRate) * 9 + 14 * Math.max(0, b.pitch - .22));
+      const weight = 81 * c.gravity;
+      b.lean -= weight * .236 * state[2]; b.nose -= weight * .147 * state[3];
+      // A locked axle winds up across the road on dry tar and skips as it releases.
+      if (single && w[2].surface === Surface.Tarmac) {
+        const scrub = saturate(Math.abs(b.yawRate * b.ahead) / 9) * (1 - saturate(Math.abs(w[2].slipLong) / 3));
+        const hop = weight * .32 * scrub * dsin(w[2].spin * 1.7);
+        b.lift += hop; b.nose -= hop * c.wheelbase * c.front;
+      }
+      // With help, brace against an outside peg as the inside springs run out of travel.
+      const bank = b.roll + .09 * b.rollRate;
+      b.lean -= help * c.mass * (b.shove / c.mass * c.cg * .42 + 28 * (bank - clamp(bank, -.084, .084)));
+    },
+    after(b, events) {
+      const { car, dt } = b, state = car.shed!, help = b.aids ? b.aids.slides / 4 : .82;
+      if (down) {
+        down += dt; car.airTime = 0;
+        if (down >= TUMBLE) { down = 0; state[1] = ++falls; safe = 1.4; b.remount = 6; signal(car, events, 'mount'); }
+        else state[1] = falls + down / TUMBLE;
+        return;
+      }
+      let hit = 0;
+      for (let i = from; i < events.length; i++) { const e = events[i]; if (e.type === 'impact') hit = Math.max(hit, e.speed); }
+      const crooked = air > .12 && !car.airTime && Math.abs(b.aside) > 6 + 10 * help;
+      air = car.airTime; safe = Math.max(0, safe - dt);
+      if (!safe && (Math.abs(b.roll) > 1.04 || hit > 8 + help * 17 || crooked)) {
+        down = dt; state[1] = falls + dt / TUMBLE; signal(car, events, 'fall');
+      }
+    },
+  };
+}
+
+export const quads = { candles: { changes: racer, antics: ride } } satisfies Record<string, Machine>;

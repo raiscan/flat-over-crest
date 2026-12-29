@@ -1,3 +1,4 @@
+import { quad } from '../shared/quads.ts';
 import { CAR_SPEC, SHED, type CarId, type Fit, type SceneFrame, type TyreId, type WorldView } from '../contracts.ts';
 import { roomFor } from '../shared/shed.ts';
 import { frameOf } from '../shared/bikes.ts';
@@ -15,7 +16,7 @@ export function whole(id: CarId): { x: [number, number]; top: number; z: [number
   // Just the helmet on the raised pad. The two people are taller than the shelf.
   if (id === 'piggyback') return { x: [-.21, .21], top: .705, z: [-.51, .37] };
   const { size, top = size[1], hook } = CAR_SPEC[id], x = size[0] / 2, z = size[2] / 2;
-  const bike = !!frameOf(id) || id === 'sidekick'; // the riders get off before parking
+  const bike = !!frameOf(id) || quad(id) || id === 'sidekick'; // the riders get off before parking
   return { x: [hook ? GARAGE_REACH[0] : -x, x], top: bike ? size[1] : top, z: [-z, hook ? GARAGE_REACH[1] : z] };
 }
 
