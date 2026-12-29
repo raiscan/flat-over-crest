@@ -1,4 +1,5 @@
 import type { CarId, Controls, Ground, SceneFrame, SimEvent, Vehicle } from '../contracts.ts';
+import { Chain } from './chain.ts';
 import { START } from '../shared/bullring.ts';
 import { Smash } from '../sim/smash.ts';
 import { ArenaGround } from '../stage/arena-ground.ts';
@@ -6,14 +7,17 @@ import { datan2 } from '../stage/dmath.ts';
 
 export class ArenaRun {
   readonly smash: Smash;
-  constructor(ground: Ground, id: CarId) {
+  readonly chain?: Chain;
+  constructor(ground: Ground, id: CarId, points = false) {
+    if (points) this.chain = new Chain();
     if (!(ground instanceof ArenaGround)) throw new Error('The ring needs its floor');
     this.smash = new Smash(ground, id);
   }
   private down = 0;
   private stalled = 0;
-  step(vehicle: Vehicle, dt: number, hands: Controls, events: SimEvent[], view?: SceneFrame['camera']) {
+  step(vehicle: Vehicle, dt: number, hands: Controls, events: SimEvent[], view?: SceneFrame['camera'], from = 0) {
     this.smash.step(vehicle.state, dt, events, view);
+    this.chain?.step(vehicle.state, events, from, this.smash.falling);
     const { quat: q, vel } = vehicle.state;
     const tilt = q[0] * q[0] + q[2] * q[2], stuck = vel[0] * vel[0] + vel[2] * vel[2] < 9;
     // Two wheels count as a trick. Lying on a door when the wheels don't pull any more doesn't.
@@ -25,6 +29,7 @@ export class ArenaRun {
   }
 
   right(vehicle: Vehicle, nudge = false) {
+    this.chain?.mistake();
     const { pos, quat: q } = vehicle.state, yaw = datan2(2 * (q[0] * q[2] + q[1] * q[3]), 1 - 2 * (q[0] * q[0] + q[1] * q[1]));
     vehicle.place(pos[0] + START, pos[2], false, nudge ? 3.8 : 0, yaw);
     this.down = this.stalled = 0;

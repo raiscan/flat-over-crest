@@ -4,6 +4,7 @@ import type { StageSpec } from '../../src/contracts.ts';
 import { DEFAULTS } from '../../src/game/records.ts';
 import { Shed } from '../../src/game/shed.ts';
 import type { Ctx } from '../../src/ui/core.ts';
+import { RingHUD, ringResult } from '../../src/ui/arena.ts';
 import { ShedScreen } from '../../src/ui/shed.ts';
 import type { NavInput, StartOptions } from '../../src/ui/types.ts';
 
@@ -13,15 +14,39 @@ test('one door in the shed lends a truck and stays shut in a race', () => {
   const settings = structuredClone(DEFAULTS), shed = new Shed(() => { throw new Error('closed'); });
   const starts: [StageSpec, StartOptions][] = [];
   let race = false, bound = false;
-  const ctx = { host: { shed, purse: { has: () => false }, sound() {}, startStage(spec: StageSpec, options: StartOptions) { starts.push([spec, options]); } },
-    device: 'keyboard', signs: 'letters', settings: () => settings, racing: () => race, bound: () => bound ? 'any' : null, press: (nav: NavInput) => screen.nav(nav) } as unknown as Ctx;
+  const ctx = { host: { shed, purse: { has: () => false, owns: () => false }, sound() {}, startStage(spec: StageSpec, options: StartOptions) { starts.push([spec, options]); } },
+    device: 'keyboard', signs: 'letters', settings: () => settings, cars: () => ['pogo', 'stilts', 'sixpence', 'vesper', 'potato'], racing: () => race, bound: () => bound ? 'any' : null, press: (nav: NavInput) => screen.nav(nav) } as unknown as Ctx;
   const screen = new ShedScreen(ctx);
   screen.enter(); screen.refresh();
   const door = screen.el.querySelector<HTMLButtonElement>('.foc-ring-door')!;
   expect(door.hidden).toBeFalse(); expect(door.textContent).toContain('Q'); door.click();
-  expect(starts[0][0].arena).toBe('drive'); expect(starts[0][1]).toEqual({ ghost: false, arena: 'pogo' });
+  expect(screen.choosing).toBeTrue(); screen.nav('tabR'); screen.nav('ok');
+  expect(starts[0][0].arena).toBe('points'); expect(starts[0][1].arena).toBe('pogo');
+  expect(starts[0][1].arenaLook?.body).not.toBe('pickup');
+  screen.nav('down'); screen.nav('right'); screen.nav('right'); screen.nav('ok');
+  expect(starts[1][0].arena).toBe('drive'); expect(starts[1][1].arena).toBe('vesper');
+  screen.nav('right'); screen.nav('ok'); expect(starts[2][1].arena).toBe('potato');
+  screen.nav('up'); screen.nav('ok'); expect(starts[3][1].arena).toBe('pogo');
+  screen.nav('back'); expect(screen.choosing).toBeFalse();
   expect(settings.car).toBe(DEFAULTS.car); expect(shed.has('pogo')).toBeFalse();
   screen.leave(); race = true; screen.enter(); expect(door.hidden).toBeTrue(); screen.nav('tabL');
   screen.leave(); race = false; bound = true; screen.enter(); expect(door.hidden).toBeTrue(); screen.nav('tabL');
-  expect(starts).toHaveLength(1);
+  expect(starts).toHaveLength(4);
+  expect(settings).toEqual(DEFAULTS);
+});
+
+test('the count, the cups and the held bar follow the score, also after the bell and on a second go', () => {
+  const hud = new RingHUD(), read = (selector: string) => hud.el.querySelector<HTMLElement>(selector)!;
+  const zero = { score: 0, chain: 0, seconds: 90, gain: 0, held: false, bar: 0, roses: 0, cups: 0, highest: 0 };
+  hud.frame(zero); expect(read('.ring-time').textContent).toBe('90'); expect(read('.ring-chain').hidden).toBeTrue();
+  const board = { score: 31800, chain: 6, seconds: 4.12, gain: 390, held: true, bar: .25, roses: 11, cups: 2, highest: 8 };
+  hud.frame(board);
+  expect(read('.ring-time').textContent).toBe('5'); expect(read('.ring-chain').classList.contains('held')).toBeTrue();
+  expect(read('.ring-roses b').textContent).toBe('11'); expect(read('.ring-roses small').textContent).toBe('31,800');
+  expect(hud.el.querySelectorAll('.won')).toHaveLength(2); expect(read('.ring-chain b').textContent).toBe('×6');
+  hud.frame({ ...board, seconds: 0, held: false }); expect(read('.ring-time').textContent).toBe('+');
+  expect(read('.ring-chain').classList.contains('held')).toBeFalse();
+  const result = ringResult({ ring: { ...board, best: 33600 }, record: false });
+  expect(result.textContent).toContain('33,600'); expect(result.textContent).toContain('×8');
+  hud.frame(zero); expect(read('.ring-roses b').textContent).toBe('0'); expect(hud.el.querySelectorAll('.won')).toHaveLength(0);
 });

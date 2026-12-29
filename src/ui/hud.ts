@@ -4,6 +4,7 @@
  * changed. Every block has a fixed size and `contain`, so a changed number never makes the browser lay out anything else.
  */
 
+import { RingHUD } from './arena.ts';
 import { CAR_SPEC, type CarId, type PaceNote, type Settings } from '../contracts.ts';
 import type { HudFrame, RaceInfo, SplitEvent } from './types.ts';
 import { keyGlyph, padKey, type Ctx } from './core.ts';
@@ -253,6 +254,7 @@ export class Hud {
   private cells: (NoteCell | null)[] = [];
   private noteIdx = -1;
   // dash
+  private ring = new RingHUD();
   private dash = h('div', 'foc-dash');
   private face?: Instruments | Pedals;
   // the fans
@@ -292,7 +294,7 @@ export class Hud {
     this.lights.appendChild(lamps); this.lights.appendChild(word);
     const big = (label: Text, now: Text, all: Text) => { const b = h('b', ''), small = h('small', ''), above = h('span', 'foc-label'); above.appendChild(label); b.appendChild(now); small.appendChild(all); b.appendChild(small); return h('div', '', above, b); }, face = h('span', ''); face.appendChild(this.cardText); this.card.appendChild(face); this.field.append(big(document.createTextNode('Place'), this.placeText, this.ofText), big(this.lapLabel, this.lapText, this.lapsText), this.card);
     this.el = h('div', 'foc-hud',
-      h('div', 'safe', this.field, clock, this.split, this.pen, this.mount, prog, this.notesEl, this.dash, this.signals.el, this.fan, this.trickSeat, this.hint, this.wrong, this.reset, this.lights));
+      h('div', 'safe', this.ring.el, this.field, clock, this.split, this.pen, this.mount, prog, this.notesEl, this.dash, this.signals.el, this.fan, this.trickSeat, this.hint, this.wrong, this.reset, this.lights));
     this.reset.addEventListener('click', () => this.ctx.host.resetCar());
     this.signals.begin(false); this.drawPrompts();
   }
@@ -354,6 +356,7 @@ export class Hud {
     const raid = standing(this.ctx.host.privateer); toggle(this.el, 'raid', !!raid); this.clockLabel.textContent = raid || 'Stage time';
     this.dials = info.dials; this.fit(); this.signals.begin(!!info.dials?.blown);
     toggle(this.el, 'arena', !!info.spec.arena);
+    this.ring.el.hidden = info.spec.arena !== 'points'; toggle(this.el, 'for-points', !this.ring.el.hidden);
     this.roads = info.spec.arena ? undefined : info.roads; this.silver = info.preview.medals.silver; this.navigate();
     this.tripText.data = '';
     this.splits = info.preview.splits; this.lTrip = this.lNext = this.lAt = -1;
@@ -415,6 +418,7 @@ export class Hud {
   }
 
   frame(f: HudFrame): void {
+    if (f.ring) { this.ring.frame(f.ring); return; }
     // ---- clock: whole seconds and tenths are separate text nodes; hundredths only matter at a split
     const t = f.time > 0 ? f.time : 0;
     const sec = Math.floor(t), tenth = Math.floor((t - sec) * 10);

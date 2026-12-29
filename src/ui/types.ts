@@ -33,8 +33,9 @@
  */
 
 import type {
-  CameraMode, CarId, CoDriverId, GarageBike, HornKind, PaceNote, PlaceId, Settings, ShedCar, StageData, StageSpec, SurfaceId, UiSound, Vehicle, VehicleState,
+  CameraMode, CarId, CoDriverId, GarageBike, HornKind, Livery, PaceNote, PlaceId, Settings, ShedCar, StageData, StageSpec, SurfaceId, UiSound, Vehicle, VehicleState,
 } from '../contracts.ts';
+import type { Tally, Board } from '../game/chain.ts';
 import type { Rose, Shed } from '../game/shed.ts';
 import type { Kind, Privateer, PrivateerResults } from '../game/privateer.ts';
 import type { CareerResults, Level, Run } from '../shared/career.ts';
@@ -124,6 +125,7 @@ export interface StageRecord {
 
 /** Everything the HUD needs for one run. Given once, when the stage has been generated. */
 export interface RaceInfo {
+  body?: string;
   /** The car at the start. A different car selected during a pause waits until the next run. */
   /** Samples of the two ways round the lap or the one way down the hill. */
   roads?: Pick<StageData, 'road' | 'once' | 'joker'>;
@@ -169,7 +171,7 @@ export interface TwoHost {
 
 export interface StartOptions {
   ghost: boolean;
-  /** On loan for one visit to the ring. */ arena?: CarId;
+  /** On loan for one visit to the ring. */ arena?: CarId; arenaLook?: Livery;
   /** the test or rally of the career this is driven for */ career?: string;
   /** the event of the career for grown-ups that is under way */ privateer?: boolean;
   /** against a car that the computer drives: the name of whoever sits in it (src/shared/foes.ts) */ against?: string;
@@ -186,6 +188,7 @@ export interface StartOptions {
  * and allocates nothing.
  */
 export interface HudFrame {
+  ring?: Board;
   /** m/s along the car's nose (the interface converts to the chosen units) */
   speed: number;
   /** -1 reverse, 0 neutral, 1..6 */
@@ -277,6 +280,7 @@ export interface CarMedal {
 }
 
 export interface ResultsData {
+  ring?: Tally & { best: number };
   /** The shed keeps its own figures. Anybody out for a drive can find a new machine. */
   shed?: { car: ShedCar; jet?: true; before: number | null; counts: Record<string, number> };
   /** a motorbike: its own best time so far and what its horn did, beside the medal */ bike?: { car: ShedCar | GarageBike; before: number | null; counts: Record<string, number> };
@@ -442,7 +446,8 @@ export interface UIHost {
   readonly purse: PurseView;
   readonly shed?: Pick<Shed, 'has' | 'open' | 'last' | 'remember' | 'knocks' | 'splashes' | 'best' | 'tried' | 'rose' | 'roses' | 'pending' | 'cheatRose' | 'uncover'>;
   /** Try one in the shed without changing the car for the next race. */
-  machine?(id: ShedCar | null, red?: boolean): void;
+  machine?(id: CarId | null, red?: boolean, borrowed?: Livery): void;
+  ringBest?(): number;
   reveal?(id: ShedCar): void;
   revealing?(): boolean;
   revealTime?(): number;
@@ -457,7 +462,7 @@ export interface UIHost {
   /** from the pause menu or results: same stage again */
   retry(): void;
   /** leave the stage; the host answers with ui.go('menu') */
-  /** `ready`: not to the menu, but to the page before the next event */ quit(to?: 'ready' | 'stages' | 'random' | 'tracks' | 'menu'): void;
+  /** `ready`: not to the menu, but to the page before the next event */ quit(to?: 'shed' | 'ready' | 'stages' | 'random' | 'tracks' | 'menu'): void;
   /** from results: the host shows the replay and calls ui.go('replay') */
   watchReplay(): void;
   replay(command: ReplayCommand): void;
