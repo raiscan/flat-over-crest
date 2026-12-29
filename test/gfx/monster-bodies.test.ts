@@ -5,6 +5,7 @@ import { gull } from '../../src/gfx/monsters/gull.ts';
 import { CAR_SPEC } from '../../src/contracts.ts';
 import { MONSTERS } from '../../src/shared/monsters.ts';
 import { CarModel, KIND } from '../../src/gfx/carmodel.ts';
+import { tile } from '../../src/gfx/monsters/surface.ts';
 import { Device } from '../../src/gfx/gl.ts';
 import { line, plugIn, unplug } from './fakecard.ts';
 import { assemble } from '../../src/gfx/monsters/coach.ts';
@@ -300,4 +301,40 @@ test('a bulb too small to see from the middle distance stays on its moving pin c
     expect(part).toBeDefined();
     expect(model.parts[part!].at).toEqual([.6, 2.82, -1]);
   } finally { model?.dispose(); stub.mockRestore(); unplug(); }
+});
+
+test('red wool has a matt finish and shares the short fur on the card', async () => {
+  const g = new Device(plugIn()), original = pickup.draw;
+  const stub = spyOn(pickup, 'draw').mockImplementation(k => {
+    original(k);
+    k.both(s => k.oval(s < 0 ? 'wool' : 'fur', [s * .4, 3.2, 0], [.11, .11, .11]));
+  });
+  let model: CarModel | undefined;
+  try {
+    model = await CarModel.load(g, 'pogo');
+    const at = (name: string) => model!.names.indexOf(name) * 8;
+    expect(model.materials[at('wool')]).toBeCloseTo(.53, 3);
+    expect(model.materials[at('wool') + 3]).toBeGreaterThan(.9);
+    expect(model.materials[at('wool') + 7]).toBeGreaterThanOrEqual(0);
+    expect(model.materials[at('wool') + 7]).toBe(model.materials[at('fur') + 7]);
+    expect(tile('wool')).toBe(tile('fur'));
+  } finally { model?.dispose(); stub.mockRestore(); unplug(); }
+});
+
+test('a smooth section shares the closing edge and keeps the cut ends flat', () => {
+  const k = new BodyKit('stilts', 0);
+  k.skin('trim', [0, 1, 2].map(z => [[1, 0, z], [0, 1, z], [-1, 0, z], [0, -1, z]]));
+  const { position, normal, index } = k.finish()[0].parts[0];
+  expect(position.length).toBe((3 + 2) * 4 * 3);
+  expect(index.length).toBe((2 * 4 * 2 + 2 * 2) * 3);
+  expect(Array.from(index.slice(18, 24))).toEqual([3, 0, 4, 3, 4, 7]);
+  for (const [at, direction] of [[0, [1, 0, 0]], [7, [0, -1, 0]], [12, [0, 0, -1]], [16, [0, 0, 1]]] as const) {
+    expect(Array.from(normal.slice(at * 3, at * 3 + 3), x => x || 0)).toEqual([...direction]);
+  }
+});
+
+test('the three intricate shapes must still pack small', () => {
+  for (const [id, bytes] of [['paws', 14000], ['numbernine', 20000], ['blower', 16000], ['other', 30000]] as const) {
+    expect(() => checkBody({ ...pickup, id }, bytes + 1)).toThrow('Limit is ' + bytes);
+  }
 });

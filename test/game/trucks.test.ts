@@ -25,7 +25,9 @@ const tilt = (q: ArrayLike<number>) => Math.asin(2 * (q[0]! * q[1]! + q[3]! * q[
 const store = () => { const kept = new Map<string, string>(); return { kept, getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); } }; };
 
 test('a truck is in no other list: no medal, no ghost number and no career goes by it', () => {
-  expect(ALL_CARS as readonly CarId[]).toEqual([...CARS, ...DEALER_ONLY, ...SHED, ...BIKES, ...TRUCKS]); expect(HOUSE_CARS).toEqual([...CARS, ...BIKES, ...SHED, ...TRUCKS]);
+  const split = SHED.indexOf('soupkitchen') + 1, first = SHED.slice(0, split), later = SHED.slice(split);
+  expect(ALL_CARS as readonly CarId[]).toEqual([...CARS, ...DEALER_ONLY, ...first, ...BIKES, ...TRUCKS, ...later]);
+  expect(HOUSE_CARS).toEqual([...CARS, ...BIKES, ...first, ...TRUCKS, ...later]);
   for (const id of TRUCKS) {
     expect(isTruck(id)).toBe(true); for (const list of [CARS, DEALER_ONLY, SHED, PRIVATE_CARS, ROW] as readonly (readonly CarId[])[]) expect(list).not.toContain(id);
     expect(WON.has(`car:${id}`)).toBe(true); expect(sold(id)).toBe(false); expect(CLASS[id]).toBe(9); expect(mayEnter(id)).toBe(false);

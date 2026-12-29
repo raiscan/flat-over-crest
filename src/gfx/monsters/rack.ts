@@ -4,8 +4,12 @@ import { MONSTERS, MONSTER_SPEC, type Monster } from '../../shared/monsters.ts';
 import type { Body } from './body.ts';
 import pickup from './bodies/pickup.ts';
 import triple from './bodies/triple.ts';
+import wobbly from './bodies/wobbly.ts';
+import fullfat from './bodies/fullfat.ts';
 import unhitched from './bodies/unhitched.ts';
 import graham from './bodies/graham.ts';
+import hometime from './bodies/hometime.ts';
+import nobumping from './bodies/nobumping.ts';
 import overbite from './bodies/overbite.ts';
 import snooze from './bodies/snooze.ts';
 import lamb from './bodies/lamb.ts';
@@ -15,7 +19,7 @@ import ducks from './bodies/ducks.ts';
 
 export const bodies: readonly Body[] = [
   pickup,
-  triple, unhitched, graham,
+  triple, wobbly, fullfat, unhitched, graham, hometime, nobumping,
   overbite, snooze, lamb,
   hedge, movinghouse, ducks,
 ];

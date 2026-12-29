@@ -128,7 +128,7 @@ function bed(k: BodyKit) {
     k.box(gold, [1.436 * s, 2.309, -.917], [.158, .538, 3.437], near ? .038 : 0);
     k.sign(side, [1.521 * s, 2.309, -.917], [3.362, .51], navy, p => {
       for (const y of [5, 95]) stitch(p, gold, y, 38, .53);
-      p.text(cream, name, 4, 13, 92, 74, .074, 1.97);
+      p.name('snooze', 2, 8, 96, 84);
     });
   });
 }

@@ -107,7 +107,7 @@ function fittings(k: BodyKit) {
     k.number(s < 0 ? 'left' : 'right', [s * 1.312, 2.711, 1.683], .267, brass);
     k.tube(silver, [s * .765, 2.173, 1.816], [s * .078, 2.866, 2.32], .076, .067);
     k.box(shell, [1.278 * s, 2.171, .073], [.143, .515, 2.375], near ? .038 : 0);
-    k.words(s < 0 ? 'left' : 'right', [1.354 * s, 2.171, .073], [2.29, .466], 'TWICE A DAY', shell, ivory);
+    k.name(s < 0 ? 'left' : 'right', [1.354 * s, 2.171, .073], [2.29, .466], 'overbite', shell);
     k.tube('lamp_head', [s * .728, 2.214, -2.353], [s * .728, 2.214, -2.456], .098, .092, k.pick(17, 9, 6));
     k.box('lamp_tail', [s * .663, 2.185, 2.519], [.273, .081, .122], .025);
     k.box('lamp_brake', [s * .663, 2.273, 2.519], [.273, .082, .122], .025);

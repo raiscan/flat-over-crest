@@ -78,12 +78,7 @@ function valance(k: BodyKit, s: number) {
   k.drape(side, [3.98, .936], lilac, p => {
     for (let j = 0; j <= 10; j++) p.fill('#803ea3', [j * 10 - .62, 100], [j * 10, 42 - 34 * Math.cos(j)], [j * 10 + .62, 100]);
     for (let j = 0; j < 6; j++) for (const y of [7, 93]) rose(p, 6.9 + j * 17.12, y, 1.63, 4.21);
-    const w = 93 / name.length;
-    for (let i = 0; i < name.length; i++) {
-      const x = 4.65 + w * i, y = 17 + (i === 9 ? 6 : 1.1 * Math.sin(i * 2.13));
-      p.text('#562565', name[i], x, y + 1.8, w * .724, 62, .015, 2.91);
-      p.text(i % 2 ? '#ffce74' : icing, name[i], x, y, w * .724, 62, .015, 1.96);
-    }
+    p.name('graham', 4, 11, 92, 78);
   }, .022);
   if (k.lod < 2) {
     k.path(shadow, side[0].filter((_, i) => !(i % 2)), .027, 4);

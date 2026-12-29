@@ -80,6 +80,7 @@ The [kit](../src/gfx/monsters/kit.ts) closes the solids, shades the corners and 
 | `k.path(m,points,r,sides?,endRadius?)` | A bent tube. Avoid a reversal in one bend. |
 | `k.panel(m,axis,at,thickness,outline,...holes)` | A sheet with straight cuts. For axis `'x'`, use pairs [Z,Y]. For `'y'` use [X,Z], and for `'z'` use [X,Y]. Pass a separate closed outline for each hole. No need to repeat the first point. |
 | `k.rail(m, rings)` | Join any matching convex sections with crisp edges. Each section is an array of points, anticlockwise looking back from the far end. |
+| `k.skin(m, rings)` | Join the same sections with a continuous curve around each ring. Use distinct corners, with no repeat at the seam. Both caps are flat. |
 | `k.curve(m,[a,p,q,b],r,endRadius?,cuts?)` | A bar along a cubic curve with controls p and q. |
 | `k.hoop(m,axis,p,radius,thickness,sides?)` | A round ring. The axis goes through the hole. Thickness is the radius of the section. |
 | `k.lathe(m,p,profile,sides)` | Revolve a closed profile of [X,radius] round X. Walk left to right on the outside, return on the inside. |
@@ -107,6 +108,8 @@ The [kit](../src/gfx/monsters/kit.ts) closes the solids, shades the corners and 
 ### Paint, signs and numbers
 
 Use `primary`, `secondary`, `accent` for the player's colours. Use six-digit hex strings for fixed colours. For real materials use `metal_dark`, `metal_bright`, `bronze`, `verdigris`, `trim`, `glass`, `mirror`, `wood`, `rubber`, `fabric`, `matt`, `fur`, `scales`, `privet`. For lilac cloth lit from behind in the dark use `torch`. Check a light and a dark paint job. The player's stripe can be exactly the same colour as the door.
+
+Use `wool` for a matt red tuft or `fur` for a natural one. They share the same fibres.
 
 For a small coloured bulb use a material such as `bulb_ffda83`. The six digits are its colour. A bright colour lights up with the instruments at night, even from the side. Use `lamp_drive` only on the nose.
 
@@ -207,6 +210,8 @@ Keep the source below 30,000 bytes compressed with Brotli. These limits are for 
 | Near | 39,000 | 29,000 |
 | Middle | 18,300 | 12,200 |
 | Far | 6,500 | 3,900 |
+
+Three drawings have room for 45,000 / 16,000 / 4,500 triangles, with the same corner limits. Brushweiler (`paws`) has 14,000 bytes, Hissy Fit (`numbernine`) has 20,000 and Leaf Blower (`blower`) has 16,000.
 
 Spend the triangles where the silhouette changes. Reduce counts through `k.pick`, lose screws and bars in the distance, keep distinctive parts at every distance. The checker reports the load time and the full truck count too. Look again at all three sizes on the road.
 

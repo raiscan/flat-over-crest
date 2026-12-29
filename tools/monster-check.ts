@@ -21,6 +21,8 @@ export async function readBody(file: string) {
   return body;
 }
 export const packed = (file: string) => brotliCompressSync(readFileSync(pathOf(file))).byteLength;
+// Curved wings, brush tufts and the turbine trade a tighter size limit for more triangles.
+const sculpture = new Map([['paws', 14000], ['numbernine', 20000], ['blower', 16000]]);
 type Tri = [V, V, V];
 const dot = (a: V, b: V) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 function pierce([a, b, c]: Tri, eye: V, ray: V) {
@@ -203,12 +205,14 @@ export function checkShell(id: Monster, lod: number, body: Body, sheet?: Signs) 
   }
   for (let i = 0; i < pins.length; i++) if (!marks.has(i)) fail('Missed pin at ' + pins[i].join(', ') + '. Try k.deck().');
   for (const m of ['lamp_head', 'lamp_tail', 'lamp_brake']) for (const side of ['-', '+']) if (!lamps.has(m + side)) fail('Missing ' + m + ' on ' + (side === '-' ? 'left' : 'right') + '.');
-  if (triangles > [29000, 12200, 3900][lod] || corners > [39000, 18300, 6500][lod]) fail(corners + ' corners, ' + triangles + ' triangles in the body. Simplify with k.pick().');
+  const budget = sculpture.has(body.id) ? [45000, 16000, 4500] : [29000, 12200, 3900];
+  if (triangles > budget[lod] || corners > [39000, 18300, 6500][lod]) fail(corners + ' corners, ' + triangles + ' triangles in the body. Simplify with k.pick().');
   const count = (nodes: Node[]) => nodes.reduce((n, q) => n + q.parts.reduce((m, p) => m + p.index.length / 3, 0), 0);
   return { id, lod, ms, triangles, corners, whole: count(nodes), parts: nodes.length, materials: Object.keys(table).length, finishes: Object.keys(table), hinges: hinges.map(h => h.name), keys: JSON.stringify(hinges) };
 }
 export function checkBody(body: Body, bytes: number) {
-  if (bytes > 30000) throw Error(body.id + ' weighs ' + bytes + ' bytes packed. Limit is 30000.');
+  const budget = sculpture.get(body.id) ?? 30000;
+  if (bytes > budget) throw Error(body.id + ' weighs ' + bytes + ' bytes packed. Limit is ' + budget + '.');
   return body.frames.flatMap(id => {
     // The three distances share their print and the same forty material slots. Check the actual packing order.
     const sheet = new Signs(), row = [1, 2, 0].map(lod => checkShell(id, lod, body, sheet)).sort((a, b) => a.lod - b.lod);

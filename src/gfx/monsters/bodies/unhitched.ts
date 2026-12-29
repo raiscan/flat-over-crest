@@ -82,8 +82,8 @@ function stripe(k: BodyKit, s: number) {
     for (const [u, v, r] of [[5.7, 58, 36], [11, 20, 16], [94.6, 38, 36], [89, 73, 19], [97, 86, 11]]) {
       daisy(p, u, v, r, h / l, r > 20 ? linen : orange);
     }
+    p.name('unhitched', 12, 1, 76, 98);
   });
-  k.words(face(s), [s * 1.162, 2.386, .456], [3.232, .546], name, damson, linen);
 }
 
 function side(k: BodyKit, s: number) {

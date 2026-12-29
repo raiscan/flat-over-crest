@@ -6,7 +6,9 @@ const area = 128, count = area * area;
 export const textures = ['wood', 'fur', 'scales', 'rubber', 'fabric', 'matt', 'privet', 'torch'];
 const cache = new Map<string, { w: number; h: number; px: Uint8Array; bump: Uint8Array }>();
 export const tileSize = area;
+const weave = (name: string) => name === 'wool' ? 'fur' : name;
 export function tile(name: string) {
+  name = weave(name);
   const found = cache.get(name);
   if (found || !textures.includes(name)) return found;
   const px = new Uint8Array(count * 4), bump = new Uint8Array(count * 4), relief = new Float32Array(count);
@@ -44,7 +46,7 @@ export function tile(name: string) {
 }
 export function grain(nodes: Node[]) {
   for (const n of nodes) for (const p of n.parts) {
-    if (!textures.includes(p.material) || !p.uv) continue;
+    if (!textures.includes(weave(p.material)) || !p.uv) continue;
     const f = p.material === 'wood' ? 1.4 : 3.15;
     for (let j = 0; j < p.position.length; j += 3) {
       const x = p.position[j], y = p.position[j + 1], z = p.position[j + 2], u = j / 3 * 2;
