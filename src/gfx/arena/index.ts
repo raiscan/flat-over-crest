@@ -9,7 +9,7 @@ import { looseSurface, WIDTH } from '../loosedraw.ts';
 import type { Extra } from '../place/index.ts';
 import type { Renderer } from '../renderer.ts';
 import { bindShadow, compileSurface } from '../surface.ts';
-import { domino } from './domino.ts';
+import { domino, loo } from './domino.ts';
 import { kerbs } from './shapes.ts';
 import type { Wares } from './wares.ts';
 import { masonry } from './stands.ts';
@@ -62,10 +62,10 @@ export class RingView implements Extra {
     }
     const tiles = new Map<number, Batch>();
     for (const row of ground.rows) for (const t of row.tiles) {
-      const n = t.hit % 6;
-      if (!tiles.has(n)) tiles.set(n, this.batch(domino(n), 2.75));
+      const n = row.loo ? 6 : t.hit % 6;
+      if (!tiles.has(n)) tiles.set(n, this.batch(row.loo ? loo() : domino(n), 2.75));
       const y = ground.targets[t.hit].pos[1], id = this.add(tiles.get(n)!, t.x, y, t.z, t.yaw);
-      this.hinges.push({ id, tile: t, y, half: .17, tilt: 0, moved: false });
+      this.hinges.push({ id, tile: t, y, half: row.loo ? .575 : .17, tilt: 0, moved: false });
     }
     for (const p of ground.cars) {
       const { mesh, update } = await parked(g, p);

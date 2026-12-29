@@ -3,7 +3,7 @@ import { CAR_SPEC, type SimEvent } from '../../src/contracts.ts';
 import { ArenaRun } from '../../src/game/arena.ts';
 import { neutral } from '../../src/game/input.ts';
 import { STEP } from '../../src/game/rules.ts';
-import { domino } from '../../src/gfx/arena/domino.ts';
+import { domino, loo } from '../../src/gfx/arena/domino.ts';
 import { kerbs } from '../../src/gfx/arena/shapes.ts';
 import { parkedShape } from '../../src/gfx/arena/tin.ts';
 import { Wares } from '../../src/gfx/arena/wares.ts';
@@ -32,7 +32,7 @@ test('all the pieces already have a shape when the shelves are set out', () => {
   for (const p of [...wares.whole.values(), ...wares.parts.values()]) sound(p);
   for (const p of wares.parts.values()) expect(p.position.every(u => Math.abs(u) <= .501)).toBeTrue();
   for (let n = 0; n < 6; n++) sound(domino(n));
-  sound(kerbs(floor.islands));
+  sound(loo()); sound(kerbs(floor.islands));
 });
 
 test('empty cars end up with creased roofs at the height the tyres feel', async () => {
@@ -71,4 +71,22 @@ test('each truck sends crockery high above the shop, the pieces land and settle,
     expect(most).toBeGreaterThan(20); expect(top).toBeGreaterThan(5); expect(top).toBeLessThan(12);
     expect(low).toBeGreaterThan(-.15); expect(loose.awake).toBe(0); loose.reset(); expect(loose.bodies).toBeEmpty();
   }
+});
+test('the piano sheds its keys, the greenhouse its panes and each rose comes from the seats', () => {
+  const loose = new Loose([], floor, stage.colliders, [], false, { shed() {}, sway() {}, hide() {}, thud() {} });
+  const c = createVehicle(stage, floor, 'pogo').state;
+  const log: SimEvent[] = [];
+  for (const p of floor.stock) if (p.what === 'piano' || p.what === 'greenhouse' || p.what === 'gnome' || p.what === 'boxes') {
+    const { pos, nth, kind } = floor.targets[p.hit];
+    log.push({ type: 'smash', target: p.hit, pos, nth, kind, speed: 11, direct: true });
+  }
+  log.push({ type: 'cheer', flowers: 2, roses: 6, shout: 'ole' });
+  wares.scatter(loose, { events: log, car: c });
+  const count = (name: string) => loose.bodies.filter(b => b.model.startsWith(name)).length;
+  expect(count('keys')).toBe(1); expect(count('pane')).toBe(12);
+  expect(count('gnome')).toBe(8); expect(count('box')).toBe(10); expect(count('rose')).toBe(2);
+  expect(loose.bodies.every(b => wares.parts.has(b.model))).toBeTrue();
+  for (const b of loose.bodies) if (b.model === 'rose') expect(Math.hypot(b.x, b.z)).toBeGreaterThan(52);
+  for (let i = 0; i < 240; i++) loose.live(STEP, null, 'pogo');
+  for (const b of loose.bodies) if (b.model === 'rose') expect(Math.hypot(b.x, b.z)).toBeLessThan(60);
 });

@@ -1,5 +1,6 @@
 import type { Vec3 } from '../../contracts.ts';
 import { Clay } from '../loosemesh.ts';
+import { box } from './shapes.ts';
 
 const ivory = [253, 247, 227], edge = [229, 216, 190], ink = [31, 28, 33];
 const colours = [ink, [210, 38, 27], ink, [24, 89, 150], [203, 29, 23], ink];
@@ -36,6 +37,24 @@ export function domino(n: number) {
       if (count > 3) { spot(.32, h - .313); spot(-.32, h + .313); }
       if (count > 5) { spot(-.32, h); spot(.32, h); }
     }
+  }
+  return m.part();
+}
+
+/** A ribbed plastic box. Put the door on the long side of the row where a driver can see it. */
+export function loo() {
+  const m = new Clay(), blue = [29, 117, 181], dark = [20, 71, 120], light = [55, 144, 202];
+  box(m, 0, 1.14, 0, 1.15, 2.16, 1.15, blue);
+  box(m, 0, .08, 0, 1.19, .16, 1.19, ink);
+  box(m, 0, 2.268, 0, 1.25, .15, 1.25, ivory);
+  box(m, 0, 2.36, 0, 1, .058, 1, ivory);
+  for (const sign of [-1,1]) {
+    box(m, sign * .58, 1.15, 0, .046, 1.9, .96, dark);
+    box(m, sign * .61, 1.19, 0, .03, 1.74, .805, blue);
+    box(m, sign * .63, 1.13, sign * .35, .073, .26, .084, ink);
+    box(m, sign * .631, 1.31, sign * .35, .036, .095, .095, [78, 207, 98]);
+    for (let i = 0; i < 3; i++) box(m, sign * .63, 1.812 + i * .072, 0, .024, .036, .57, ink);
+    for (let i = -2; i <= 2; i++) box(m, i * .214, 1.095, sign * .58, .066, 1.7, .03, light);
   }
   return m.part();
 }

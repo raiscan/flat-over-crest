@@ -1063,10 +1063,11 @@ class Rally {
         const run = this.arena.chain, roses = run?.roses;
         this.arena.step(vehicle, STEP, controls, this.events, this.scene.camera, fromEvents);
         if (run) {
-          if (run.roses !== roses && (!this.roseAt || this.clock - this.roseAt > CHEER)) this.roseAt = this.clock;
-          if (run.shout === 'ole' && this.clock >= this.oleUntil) {
-            this.oleUntil = this.clock + CHEER; this.ui.ole?.(); say('OLÉ!');
-          }
+          const flowers = run.roses - roses!, shout = this.clock >= this.oleUntil ? run.shout : '';
+          if (flowers && (!this.roseAt || this.clock - this.roseAt > CHEER)) this.roseAt = this.clock;
+          if (shout === 'ole') { this.oleUntil = this.clock + CHEER; this.ui.ole?.(); say('OLÉ!'); }
+          if (shout === 'ooh') say('Ooh!');
+          if (flowers || shout) this.events.push({ type: 'cheer', flowers, roses: run.roses, shout });
           run.shout = '';
           if (run.done) this.endShow(run);
         }

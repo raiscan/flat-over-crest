@@ -19,6 +19,9 @@ import { Poses, POSE_WIDTH, inHand } from './pose.ts';
 /** A row of happy customers, just as the pizza comes down. */
 function cheer(people: Spectator[], events: readonly SimEvent[]) {
   for (const e of events) {
+    if (e.type === 'cheer' && e.shout === 'ole') {
+      for (const p of people) if (!p.sat && p.phase < .72) { p.look = 1; p.jump = .02 - .44 * p.phase; }
+    }
     if (e.type !== 'trick' || e.what !== 'delivered') continue;
     for (const p of people) if (!p.escaping && (e.pos[0] - p.x) ** 2 + (e.pos[2] - p.z) ** 2 < 22) {
       p.look = 1; p.jump = .022 - .22 * p.phase;

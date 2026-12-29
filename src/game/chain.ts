@@ -2,7 +2,7 @@
 import { Hit, type RingHit, type SimEvent, type VehicleState } from '../contracts.ts';
 import { STEP } from './rules.ts';
 
-export const ROUND = 90, CUPS = [2, 7, 13] as const;
+export const ROUND = 90, CUPS = [2, 20, 31] as const;
 const HZ = 1 / STEP, BELL = ROUND * HZ, WINDOW = 3.4 * HZ;
 const REPEAT = [1, .7, .49, .34, .25];
 const JUMP = 1, TRICK = 2, WHEELS = 3, SLIDE = 4;
@@ -52,7 +52,7 @@ export class Chain {
     for (let j = 0; j < w.length; j++) if (w[j].contact) { wheels++; side += w[j].slipLat; }
     for (let i = start; i < events.length; i++) {
       const e = events[i];
-      if (e.type === 'smash') this.add(e.kind, e.kind === Hit.Tin ? 230 : e.kind === Hit.China ? 170 : e.kind === Hit.Loo ? 145 : e.direct ? 110 : 55, e.direct);
+      if (e.type === 'smash') this.add(e.kind, e.kind === Hit.Tin ? 230 : e.kind === Hit.Loo ? 145 : e.kind === Hit.Domino ? e.direct ? 110 : 55 : 170, e.direct);
       if (e.type === 'trick') {
         if (this.air || c.airTime) this.trick = true;
         if (speed > 1.5) this.add(TRICK, this.trick ? 420 : 190);

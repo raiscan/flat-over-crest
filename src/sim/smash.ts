@@ -20,9 +20,9 @@ export class Smash {
     floor.reset();
   }
 
-  private hit(events: SimEvent[], target: number, speed: number, direct = true) {
+  private hit(events: SimEvent[], target: number, speed: number, direct = true, rank = 0) {
     const { kind, pos, nth } = this.floor.targets[target];
-    events.push({ type: 'smash', kind, pos, target, nth, speed, direct });
+    events.push({ type: 'smash', kind, pos, target, nth, rank, speed, direct });
   }
 
   /** Touching the rectangle on the floor, rather than a circle round the whole machine. */
@@ -91,7 +91,7 @@ export class Smash {
     for (let i = 0; i < n; i++) {
       const t = tiles[i]; row.till = Math.max(row.till, t.start + duration(t));
       if (t.start > this.time) continue;
-      if (!t.tipped) { t.tipped = true; this.hit(events, t.hit, t.speed, t.direct); row.last = this.time; }
+      if (!t.tipped) { t.tipped = true; this.hit(events, t.hit, t.speed, t.direct, row.fallen++); row.last = this.time; }
     }
     for (let i = 0; i < n; i++) if (tiles[i].tipped && tiles[i].direction < 0) this.tip(tiles[i], tiles[i - 1], row.loo);
     for (let i = n - 1; i >= 0; i--) if (tiles[i].tipped && tiles[i].direction > 0) this.tip(tiles[i], tiles[i + 1], row.loo);

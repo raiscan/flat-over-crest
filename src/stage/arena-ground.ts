@@ -5,7 +5,7 @@ import { saturate, smoothstep } from '../shared/mathx.ts';
 import { hash01 } from '../shared/rng.ts';
 
 export type Tile = Pitch & { start: number; direction: number; direct: boolean; tipped: boolean; tilt: number; hit: number; speed: number };
-export type Line = { tiles: Tile[]; loo: boolean; last: number; till: number };
+export type Line = { tiles: Tile[]; loo: boolean; last: number; till: number; fallen: number };
 export type Parked = Car & { half: number; length: number; high: number; fold: number; hit: number; flat: number; pressure: number; touched: number };
 export type Stock = Goods & { hit: number; broken: number };
 type Target = { kind: RingHit; pos: Vec3; nth: number };
@@ -29,7 +29,7 @@ export class ArenaGround implements Ground {
       } else if (p.kind === 'row') {
         const tiles = along(p).map((q, i) => ({ ...q, hit: target(p.loo ? Hit.Loo : Hit.Domino, q, sand.height(q.x, q.z), i),
           start: Infinity, direction: 1, direct: false, tipped: false, tilt: 0, speed: 0 }));
-        this.rows.push({ tiles, loo: !!p.loo, last: -1, till: -1 });
+        this.rows.push({ tiles, loo: !!p.loo, last: -1, till: -1, fallen: 0 });
       } else {
         this.islands.push(p);
         for (const g of shop(p)) this.stock.push({ ...g, hit: target(g.kind, g, HIGH, this.stock.length), broken: -1 });
@@ -43,7 +43,7 @@ export class ArenaGround implements Ground {
     for (const row of this.rows) this.stand(row);
   }
   stand(row: Line) {
-    row.till = row.last = -1;
+    row.till = row.last = -1; row.fallen = 0;
     for (const t of row.tiles) { t.start = Infinity; t.direct = t.tipped = false; t.tilt = t.speed = 0; }
   }
 

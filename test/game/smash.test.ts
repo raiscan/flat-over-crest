@@ -105,3 +105,32 @@ test('trucks get up the kerb on all sides, a rally car turns away', () => {
     else { expect(near).toBeLessThan(-2); expect(air).toBeGreaterThan(.25); expect(got.length).toBeGreaterThanOrEqual(2); }
   }
 });
+test('the loos rock over in sequence from either end, the first clack low, then up', () => {
+  for (const backwards of [true,false]) {
+    const { smash, log, c } = start(0, 10), row = floor.rows.find(r => r.loo)!;
+    const n = row.tiles.length;
+    smash.strike(row, backwards ? n - 1 : 0, 6, !backwards);
+    for (let i = 0; i < 120 * 3; i++) smash.step(c, STEP, log);
+    const heard = log.filter(e => e.type === 'smash' && e.kind === Hit.Loo);
+    expect(heard).toHaveLength(n); expect(smash.falling).toBeFalse();
+    for (let i = 0; i < n; i++) {
+      const tile = row.tiles[backwards ? n - i - 1 : i];
+      expect(tile.tilt * (backwards ? -1 : 1)).toBeGreaterThan(.6);
+      expect(heard[i]).toMatchObject({ rank: i, direct: i === 0, nth: backwards ? n - i - 1 : i });
+    }
+  }
+});
+
+test('the shelves, garden and house stand on the flat. A truck can break each one into pieces', () => {
+  const { smash, log, c } = start(0, 10);
+  expect(floor.islands.map(p => p.shop)).toEqual(['china','house','garden']);
+  for (const p of floor.stock) {
+    expect(floor.height(p.x,p.z), p.what).toBeCloseTo(HIGH, 2);
+    c.pos[0] = p.x; c.pos[1] = HIGH + .52; c.pos[2] = p.z;
+    c.vel[2] = 6;
+    smash.step(c, STEP, log);
+    expect(p.broken).toBeGreaterThan(0);
+    expect(log.filter(e => e.type === 'smash' && e.target === p.hit)).toHaveLength(1);
+  }
+  for (const row of floor.rows) for (const t of row.tiles) expect(floor.height(t.x, t.z)).toBeCloseTo(0);
+});

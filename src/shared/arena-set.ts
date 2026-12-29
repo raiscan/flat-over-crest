@@ -12,7 +12,7 @@ const at = (x: number, z: number, yaw: number): Pitch => ({ x, z, yaw, cos: dcos
 type Path = (t: number) => [number, number];
 export type Row = { kind: 'row'; count: number; path: Path; loo?: boolean };
 export type Car = Pitch & { kind: 'car'; model: CarId; paint: number[] };
-export type Island = Pitch & { kind: 'island'; a: number; b: number; shop: 'china' };
+export type Island = Pitch & { kind: 'island'; a: number; b: number; shop: 'china' | 'house' | 'garden' };
 export type ObjectPlan = Row | Car | Island;
 
 const arc: Path = t => {
@@ -33,7 +33,10 @@ export const SETS: Record<ArenaMode, readonly ObjectPlan[]> = {
   drive: [cars[1], cars[3], cars[4], cars[5], cars[7]],
   points: [
     ...cars, { kind: 'row', count: 38, path: arc }, { kind: 'row', count: 33, path: line },
+    { kind: 'row', count: 9, loo: true, path: t => [-29.5 + 14.5 * t, 28.5 + 4.2 * dsin(2.4 * t)] },
     { kind: 'island', shop: 'china', ...at(-40, -13, .25), a: 7.2, b: 5.6 },
+    { kind: 'island', shop: 'house', ...at(38, 15, -.45), a: 6.6, b: 5.4 },
+    { kind: 'island', shop: 'garden', ...at(31, -20, .5), a: 6.2, b: 5 },
   ],
 };
 
@@ -61,12 +64,26 @@ export function along(row: Row) {
   });
 }
 
-export type ShopThing = 'dresser' | 'plates' | 'jar' | 'cups';
-export interface Goods extends Pitch { what: ShopThing; r: number; high: number; kind: typeof Hit.China }
+export type ShopThing = 'dresser' | 'plates' | 'jar' | 'cups' | 'sofa' | 'piano' | 'wardrobe' | 'lamp' | 'bed' | 'boxes' | 'greenhouse' | 'gnome' | 'pot' | 'parasol';
+export interface Goods extends Pitch { what: ShopThing; r: number; high: number; kind: typeof Hit.China | typeof Hit.House | typeof Hit.Garden }
 export function shop(p: Island) {
+  const kind = p.shop === 'china' ? Hit.China : p.shop === 'house' ? Hit.House : Hit.Garden;
   const list: Goods[] = [], put = (what: ShopThing, x: number, z: number, yaw: number, r: number, high: number) => {
-    list.push({ ...at(p.x + x * p.cos + z * p.sin, p.z + z * p.cos - x * p.sin, p.yaw + yaw), what, r, high, kind: Hit.China });
+    list.push({ ...at(p.x + x * p.cos + z * p.sin, p.z + z * p.cos - x * p.sin, p.yaw + yaw), what, r, high, kind });
   };
+  if (p.shop === 'house') {
+    put('sofa', -2.6, 2.4, .2, 1.72, 1.48); put('piano', 2.4, -2.3, -.3, 1.15, 1.68);
+    put('wardrobe', -2, -2.7, .1, 1.1, 2.4); put('lamp', -4.7, -.1, 0, .44, 2.35);
+    put('bed', 4.1, 2.14, -.48, 1.21, 1.3); put('boxes', .54, .2, -.075, 1.96, 3.32);
+    return list;
+  }
+  if (p.shop === 'garden') {
+    put('greenhouse', -2, -1.45, 0, 1.95, 2.78); put('parasol', 3.24, -.54, .48, 1.08, 2.65);
+    for (const [x, z] of [[-3.75,1.5],[-2.7,2.44],[-1.3,2.17],[0,3.21],[1.14,2.65],[2.65,2.24],[3.69,1.64],[4.41,.32]])
+      put('gnome', x, z, x * -.22, .41, 1.76);
+    for (let i = 0; i < 5; i++) put('pot', .74 + i * .84, -2.88 + i % 2 * .58, 3.4 * i, .42, 1.51);
+    return list;
+  }
   const dresser = (x: number, z: number, yaw = 0) => put('dresser', x, z, yaw, 1.66, 2.8);
   dresser(-3.4, -3.1); dresser(.4, -3.3); dresser(-5.1, .6, 1.47); dresser(4.4, -2.7, -.25); dresser(.2, .2, 1.15);
   put('plates', -2.4, 1.1, 0, .58, 1.22); put('plates', -.7, 2.9, .4, .58, 1.22); put('cups', -2.8, 3.4, -.08, 1.1, .93);

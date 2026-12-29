@@ -23,7 +23,7 @@ test('the first tap pays best, new things add a link and one frame can contain s
   run.step(c, events, 2, false); expect(run.score).toBe(390);
   tap(Hit.China); expect(run.score).toBe(730); expect(run.roses).toBe(1);
   run.step(c, [trick], 0, false); expect(run.chain).toBe(3);
-  for (let i = 0; i < 60; i++) tap(i % 2 ? Hit.Loo : Hit.Domino);
+  for (let i = 0; i < 120; i++) tap(i % 2 ? Hit.Loo : Hit.Domino);
   expect(run.highest).toBe(8); expect(run.roses).toBeGreaterThanOrEqual(CUPS[2]); expect(run.cups).toBe(3);
 });
 

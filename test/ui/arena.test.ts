@@ -39,14 +39,14 @@ test('the count, the cups and the held bar follow the score, also after the bell
   const hud = new RingHUD(), read = (selector: string) => hud.el.querySelector<HTMLElement>(selector)!;
   const zero = { score: 0, chain: 0, seconds: 90, gain: 0, held: false, bar: 0, roses: 0, cups: 0, highest: 0 };
   hud.frame(zero); expect(read('.ring-time').textContent).toBe('90'); expect(read('.ring-chain').hidden).toBeTrue();
-  const board = { score: 31800, chain: 6, seconds: 4.12, gain: 390, held: true, bar: .25, roses: 11, cups: 2, highest: 8 };
+  const board = { score: 62800, chain: 6, seconds: 4.12, gain: 390, held: true, bar: .25, roses: 21, cups: 2, highest: 8 };
   hud.frame(board);
   expect(read('.ring-time').textContent).toBe('5'); expect(read('.ring-chain').classList.contains('held')).toBeTrue();
-  expect(read('.ring-roses b').textContent).toBe('11'); expect(read('.ring-roses small').textContent).toBe('31,800');
+  expect(read('.ring-roses b').textContent).toBe('21'); expect(read('.ring-roses small').textContent).toBe('62,800');
   expect(hud.el.querySelectorAll('.won')).toHaveLength(2); expect(read('.ring-chain b').textContent).toBe('×6');
   hud.frame({ ...board, seconds: 0, held: false }); expect(read('.ring-time').textContent).toBe('+');
   expect(read('.ring-chain').classList.contains('held')).toBeFalse();
-  const result = ringResult({ ring: { ...board, best: 33600 }, record: false });
-  expect(result.textContent).toContain('33,600'); expect(result.textContent).toContain('×8');
+  const result = ringResult({ ring: { ...board, best: 63600 }, record: false });
+  expect(result.textContent).toContain('63,600'); expect(result.textContent).toContain('×8');
   hud.frame(zero); expect(read('.ring-roses b').textContent).toBe('0'); expect(hud.el.querySelectorAll('.won')).toHaveLength(0);
 });
