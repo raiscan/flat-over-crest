@@ -8,7 +8,7 @@ const names = {
   triple: 'Truck & Son & Son', wobbly: 'Wobbler', fullfat: 'Full Fat', unhitched: 'Jeepers Sleepers',
   graham: 'Spooky Graham', hometime: 'Home Time', nobumping: 'Slight Bump',
   overbite: 'Twice a Day', snooze: 'Big Snooze', lamb: 'Little Lamb',
-  hedge: 'Rallysaurus', slipper: 'Slipper', ducks: 'Quackers',
+  hedge: 'Rallysaurus', movinghouse: 'Forward Chain', slipper: 'Slipper', ducks: 'Quackers',
 } satisfies Partial<Record<Name, string>>;
 
 class Proof extends Signs {
