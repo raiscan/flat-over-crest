@@ -19,8 +19,8 @@ import { createGround, generateStage } from '../src/stage/index.ts';
 
 const dt = 1 / 120, ways = ['flat out', 'nine tenths', 'feather', 'short shift', 'slow away'] as const;
 type Way = typeof ways[number] | 'child';
-const code: Record<End, string> = { top: 'T', stuck: 'S', back: 'B', out: 'X', rock: 'R', cheese: 'C' };
-const ink: Record<End, string> = { top: '#ffd04d', back: '#ff8355', stuck: '#73ccff', out: '#9d9e92', rock: '#d798ff', cheese: '#ffc538' };
+const code: Record<End, string> = { top: 'T', stuck: 'S', back: 'B', out: 'X', rock: 'R', cheese: 'C', home: 'H' };
+const ink: Record<End, string> = { top: '#ffd04d', back: '#ff8355', stuck: '#73ccff', out: '#9d9e92', rock: '#d798ff', cheese: '#ffc538', home: '#92c47e' };
 export interface Ride { id: Bike; x: number; s: number; time: number; height: number; why: End; way: Way; line: number; speed: number }
 
 /** Same late yes-or-no steering as the child in clumsy.ts. A grown-up can aim at the gate and follow a strip of firm ground. */

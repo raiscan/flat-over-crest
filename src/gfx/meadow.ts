@@ -7,7 +7,7 @@ float tread, hollow, spent;
 void groundWeights(inout float w[LAYERS], inout float puddle, float d, float e, float wet, float canopy, float rocky, float growth, vec3 N, vec2 xz, float n1, float n2, float n3) {
   float grit = vnoise(xz * 4.7) - .5;
   tread = smoothstep(.02,.42,canopy + .19 * grit + .1 * (n2 - .55));
-  hollow = smoothstep(.01,.41, rocky);
+  hollow = smoothstep(.005,.205, rocky);
   spent = smoothstep(.3,.7,growth + .23 * (n1 - .5) + .26 * (n2 - .5));
   w[4] = .28 * tread + .52 * spent;
   w[3] = 1. - w[4];
@@ -30,6 +30,8 @@ void groundPaint(inout vec3 c, inout float r, float d, float e, vec3 world, vec3
   }
   c *= mix(vec3(.78,1.28,.86), vec3(1.16,1.56,1.07), tread) * wind * (1. - .20 * hollow);
   c *= .77 + .39 * smoothstep(-.13,.51,dot(N.xz,uSun.xz));
+  float chalk = (1. - smoothstep(.135, .235, abs(world.z) + .08 * n3)) * (1. - smoothstep(15.,16.,abs(world.x)));
+  c = mix(c, vec3(.88,.81,.61), chalk * (.6 + .4 * n2));
   r = mix(.7,.46,clamp(hollow * .78 + tread * .35 + .13 * n1,0.,1.));
 }
 `, { SINK: '0.04', GROOVE: '0.06' });

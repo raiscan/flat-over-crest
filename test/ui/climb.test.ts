@@ -119,3 +119,37 @@ test('again comes first on the third try too, with the highest mark picked out',
   score.show({ round, ride: { ...ride, bike: 'puddle' }, hill, record: false }); score.enter();
   expect(el.textContent).toContain('Just for fun'); expect(score.says()).toEqual(['Again']);
 });
+
+test('the fourth card opens a race back down, with the same controls and a separate best', () => {
+  const { hillBook, page, starts, where, el } = rider('vesper', []);
+  const back = el.querySelector('.way-back')!;
+  expect(back.textContent).toContain('Get to the top');
+  page.nav('left'); page.nav('ok');
+  expect(where.at(-1)).toBe('climb-cheese'); expect(starts.at(-1)?.down).toBeUndefined();
+  hillBook.down.unlock(); hillBook.down.keep('conker', 6.19, 2, () => null); page.enter();
+  page.nav('right'); expect(page.says()[0]).toBe('Race'); expect(back.textContent).toContain('Race them down');
+  expect(el.textContent).toContain('0:06.19');
+  page.nav('ok'); expect(starts.at(-1)).toEqual({ ghost: true, bike: 'conker', down: true });
+  page.nav('left'); page.nav('ok'); expect(starts.at(-1)?.down).toBeUndefined();
+  back.click(); expect(starts.at(-1)?.down).toBeTrue();
+  hillBook.reset(); page.enter(); page.nav('ok'); expect(starts.at(-1)?.down).toBeUndefined();
+});
+
+test('a third try with a summit offers the race and a sliding finish still earns a medal', () => {
+  const starts: StartOptions[] = [];
+  const score = new HillScore({ host: { sound() {}, startStage(_: StageSpec, options: StartOptions) { starts.push(options); } }, settings: () => DEFAULTS } as unknown as Ctx);
+  const hill = HILLS.find(h => h.hill === 'cheese')!, round = new Round();
+  const gold: Try = { bike: 'conker', height: hill.rise, x: 1, s: hill.length, time: 19, end: 'top' };
+  const low: Try = { ...gold, height: 10, s: 34, time: null, end: 'cheese' };
+  round.tries.push(gold, low, low); round.best = gold;
+  score.show({ round, ride: low, hill, record: false }); score.enter();
+  expect(score.says()).toEqual(['Again']);
+  score.nav('right'); score.nav('ok');
+  expect(starts).toEqual([{ bike: 'conker', ghost: true, down: true }]);
+  score.show({ down: true, hill, bike: 'conker', place: 4, time: 6.5, fallen: true, record: true }); score.enter();
+  expect(score.says()).toEqual(['Fourth', 'silver', 'Again']);
+  expect(score.el.textContent).toContain('4th'); expect(score.el.textContent).toContain('0:06.50');
+  score.nav('right'); expect(score.says()).toEqual(['Fourth', 'silver', 'Watch the replay']);
+  score.show({ down: true, hill, bike: 'puddle', place: 1, time: 5.8, fallen: false, record: false }); score.enter();
+  expect(score.el.textContent).toContain('Just for fun'); expect(score.says()).toEqual(['First', 'Again']);
+});

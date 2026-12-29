@@ -1,8 +1,8 @@
 /** The whole row, with crumbs and flies, in one draw. */
 import type { Ground, Quat, SceneFrame, StageData, Vec3 } from '../contracts.ts';
-import { CHEESES, RACK } from '../shared/cheese.ts';
+import { CHEESES, presentation, RACK } from '../shared/cheese.ts';
 import type { Car } from './car.ts';
-import { offset } from './shed/crew.ts';
+import { LOWER, offset } from './shed/crew.ts';
 import { lerp, smoothstep } from '../shared/mathx.ts';
 import { ATTR, type Device, type Mesh, type Tex } from './gl.ts';
 import type { Extra } from './place/index.ts';
@@ -145,7 +145,11 @@ export class Cheeses implements Extra {
     for (let i = 0; i < RACK; i++) {
       const w = race.wheels[i]; if (w.number < 0) continue;
       const k = CHEESES[w.kind], squish = w.split < 0 ? 0 : smoothstep(0, 48, tick - w.split);
-      this.put(scene, i, w.number, k.mark, w.x, w.y, w.z, k.radius + .41 * squish, w.spin, w.lean, Math.atan2(w.vx, Math.max(.3, w.vz)), k.width * (1 - .84 * squish));
+      // Turn the winning face to the crowd while it is being carried forward.
+      const show = w.number === race.winner && w.caught >= 0 ? smoothstep(94, 261, Math.min(tick - race.finish, w.caught + 33)) : 0;
+      const spin = show ? w.spin - show * Math.atan2(Math.sin(w.spin), Math.cos(w.spin)) : w.spin;
+      const yaw = Math.atan2(w.vx, Math.max(.3, w.vz)) - 1.08 * race.side * show;
+      this.put(scene, i, w.number, k.mark, w.x, w.y, w.z, k.radius + .41 * squish, spin, w.lean, yaw, k.width * (1 - .84 * squish));
     }
     const since = Math.max(race.when, race.smell), t = (tick - since) / 120;
     if (since >= 0 && t < .93) {
@@ -158,7 +162,7 @@ export class Cheeses implements Extra {
     }
     if (!car) return;
     // The middle has come out. The rider wears the bit with the rind on it home.
-    if (race.when > 0 && car.shed && car.shed[1] > 0 && this.rider?.joint('crew_rider_chest', this.at, this.q)) {
+    if (race.when > 0 && !race.down && car.shed && car.shed[1] > 0 && this.rider?.joint('crew_rider_chest', this.at, this.q)) {
       // Cut the hole along the rider's spine. Follow the bow and the laugh right through the film.
       const on = smoothstep(0, .52, car.shed[1]), a = this.at, q = this.q;
       offset(a, a, q, 0, .531, -.024);
@@ -166,12 +170,21 @@ export class Cheeses implements Extra {
       this.put(scene, RACK + 16, race.hit, 5, lerp(race.x, a[0], on), lerp(race.y, a[1], on), lerp(race.z, a[2], on),
         .432, 1.7 * car.shed[1], on * Math.atan2(dy, Math.hypot(dx, dz)), Math.atan2(-dz, dx), .106);
     }
+    const prize = race.down && race.winner < 0 ? presentation(race) : -1;
+    if (prize > 30 &&
+        this.rider?.joint(race.side > 0 ? 'crew_rider_sleeve_R' : 'crew_rider_sleeve_L', this.at, this.q)) {
+      const move = smoothstep(0, 125, prize), high = smoothstep(84, 147, prize);
+      const a = this.at, from = lerp(race.keeper * 2.35, car.pos[0] - race.side * .88, move);
+      offset(a, a, this.q, 0, -LOWER, 0);
+      this.put(scene, RACK + 16, -2, 0, lerp(from, a[0], high), lerp(1.17, a[1] + .17, high),
+        lerp(lerp(12.18, car.pos[2] + .22, move), a[2], high), .265, 1.72 * (1 - high), .13, 1.64, .16);
+    }
     if (race.smell >= 0) {
       const t = (tick - race.smell) / 120, fade = 1 - smoothstep(5, 7, t);
       if (fade > 0) for (let i = 0; i < 11; i++) {
         const a = i * 15.1 + t * (6 + i * .33);
         const x = car.pos[0] + Math.sin(a) * .57, y = car.pos[1] + 1.26 + Math.sin(1.77 * a) * .33;
-        const z = car.pos[2] + Math.cos(a) * .63 + .32;
+        const z = car.pos[2] + Math.cos(a) * .63 + (race.down ? -.2 : .32);
         this.put(scene, RACK + 17 + i, race.smell, 7, x, y, z, .023 * fade, .37 * t, .36 * Math.sin(a * 20), a, .033 * fade);
       }
     }

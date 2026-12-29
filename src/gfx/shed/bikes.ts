@@ -349,12 +349,13 @@ export function act(id: CarId): Act {
         rider.look += won * .69 * sin(3.9 * sinceMark);
       }
       const dirt = f.surface !== Surface.Tarmac && f.surface !== Surface.WetTarmac;
+      const out = m.hill === 'cheese' && q[0] * q[0] + q[1] * q[1] > .5 && !away && !won ? smoothstep(7, 18, speed) : 0;
       const dab = dirt && !boot ? smoothstep(.25, .58, Math.abs(lean)) * (1 - smoothstep(11, 19, speed)) * (1 - standing) : 0;
       for (let s = -1; s <= 1; s += 2) {
         const foot = s * lean < 0 ? dab : 0;
         steered(hand, px * s, py, pz);
         rider.hand(s, lerp(hand[0], .75 * s, wave), lerp(hand[1], 1.99, wave), lerp(hand[2], .16, wave));
-        rider.foot(s, s * (fx + .175 * foot), fy - .058 * foot, fz - fa * foot);
+        rider.foot(s, s * (fx + .175 * foot + .29 * out), fy - .058 * foot + .08 * out, fz - fa * foot - .36 * out);
         rider.knee(s, s * knee, .35, -1);
         if (iron) { boot!.reach(rider, +(s > 0)); if (s * lean > 0) rider.elbow(s, s * .9, lerp(-.62, .3, iron), lerp(.47, .2, iron)); }
       }

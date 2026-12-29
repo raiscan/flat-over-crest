@@ -4,6 +4,14 @@ import { direct } from '../../src/gfx/props/fair.ts';
 import { layOut } from '../../src/gfx/props/layout.ts';
 import { inHand, POSE_STRIDE, writePose } from '../../src/gfx/props/pose.ts';
 import { HILLS } from '../../src/shared/climb.ts';
+import { CameraRig, newCamera } from '../../src/game/camera.ts';
+import { offset } from '../../src/gfx/shed/crew.ts';
+import { FRAME } from '../../src/shared/bikes.ts';
+import type { SimEvent, Vec3 } from '../../src/contracts.ts';
+import { CHEESES } from '../../src/shared/cheese.ts';
+import { LEVELS } from '../../src/shared/help.ts';
+import { HillBike } from '../../src/sim/climb.ts';
+import { gas } from '../sim/fixture.ts';
 import { CheeseRun } from '../../src/sim/cheese.ts';
 import { createGround, generateStage } from '../../src/stage/index.ts';
 
@@ -40,4 +48,108 @@ test('a flag, four people for the giant and one pair for each ordinary cheese', 
   expect(Math.abs(starter.x)).toBeGreaterThan(hill.width);
   expect(team.every(p => p.duty!.wheel !== wheel)).toBeTrue();
   expect(poses.every(Number.isFinite)).toBeTrue();
+});
+
+test('one shirt comes to the bike and another brings the winner round beside the rider', () => {
+  const { people } = layOut(stage, ground), bike = new HillBike(stage, ground, 'conker');
+  bike.descend();
+  const race = bike.cheese!.live, car = bike.state, hands = gas(), events: SimEvent[] = [];
+  bike.setAids(LEVELS.full);
+  const catchers = people.filter(p => p.duty?.role === 'catcher');
+  const starter = people.find(p => p.duty?.role === 'starter' && p.duty.station === 1)!;
+  direct(starter, race, car, ground);
+  expect(starter.duty!.signal).toEqual(1);
+  for (let i = 0; i < 1200; i++) bike.step(1 / 120, hands, events);
+  expect(bike.end).toBe('home');
+  expect(race.winner).toBeGreaterThanOrEqual(0);
+  for (const p of catchers) direct(p, race, car, ground);
+  const keeper = catchers.find(p => p.duty?.station === race.keeper)!;
+  const winner = race.wheels[race.winner];
+  const escort = catchers.find(p => p.duty?.wheel === winner)!;
+  expect(keeper.duty!.wheel).toBeUndefined();
+  expect(Math.abs(keeper.x - car.pos[0])).toBeCloseTo(1.32);
+  expect(Math.abs(escort.x - winner.x)).toBeGreaterThan(1);
+  expect(escort.yaw * race.side).toBeGreaterThan(.9);
+  expect(Math.abs(winner.z - car.pos[2])).toBeLessThan(1);
+});
+
+test('a bike can finish on the bars without putting them through the hillside', () => {
+  const bike = new HillBike(stage, ground, 'conker'), events: SimEvent[] = [];
+  const { grip } = FRAME[bike.id], point: Vec3 = [0, 0, 0], car = bike.state;
+  const left = gas(1, -1), go = gas();
+  bike.setAids(LEVELS.full); bike.descend();
+  let depth = 0;
+  for (let i = 0; i < 1300 && !bike.end; i++) {
+    bike.step(1 / 120, i < 365 ? left : go, events);
+    if (bike.down!.fallen < .18) continue;
+    for (const side of [-1, 1]) {
+      offset(point, car.pos, car.quat, side * grip[0], grip[1], grip[2]);
+      depth = Math.max(depth, ground.height(point[0], point[2]) - point[1]);
+    }
+  }
+  expect(bike.end).toBe('home'); expect(bike.down!.fallen).toBeGreaterThan(1);
+  expect(depth).toBeLessThan(.01);
+});
+
+test('after a slide the whole winning wheel fits beside the rider', () => {
+  const bike = new HillBike(stage, ground, 'billycan'), events: SimEvent[] = [];
+  const camera = newCamera(), rig = new CameraRig(stage, ground, camera), car = bike.state;
+  bike.setAids(LEVELS.off); bike.descend();
+  rig.setCar(bike.id); rig.downhill = bike.cheese!.live;
+  const stop = gas(0, 0, 1), go = gas();
+  let worst = 0, seen = 0;
+  for (let i = 0; i < 1300 && bike.after < 5.8; i++) {
+    bike.step(1 / 60, car.s < 77 && car.s > 44 ? stop : go, events);
+    rig.update(car, 'far', false, 0, 1 / 60);
+    if (bike.after < 2.52) continue;
+    const w = rig.downhill.wheels[rig.downhill.winner], p = camera.pos;
+    const dot = (a: Vec3) => (w.x - p[0]) * a[0] + (w.y - p[1]) * a[1] + (w.z - p[2]) * a[2];
+    const y = -dot(camera.back) * Math.tan(camera.fov / 2);
+    expect(y).toBeGreaterThan(0);
+    const r = CHEESES[w.kind].radius;
+    worst = Math.max(worst, (Math.abs(dot(camera.right)) + r) * 9 / (16 * y), (Math.abs(dot(camera.up)) + r) / y);
+    seen++;
+  }
+  expect(seen).toBeGreaterThan(185);
+  expect(worst).toBeLessThan(.87);
+});
+
+test('the pair holding the giant can stay by the gate and the helpers keep a slide clear of the bales', () => {
+  const { people } = layOut(stage, ground), bike = new HillBike(stage, ground, 'margherita');
+  bike.setAids(LEVELS.off); bike.descend();
+  const race = bike.cheese!.live, car = bike.state, events: SimEvent[] = [], dt = 1 / 60;
+  const helpers = people.filter(p => p.duty?.role === 'heaver');
+  for (let i = 0; i < 20; i++) for (const p of helpers) {
+    updateSpectator(p, ground, dt, car); direct(p, race, car, ground, dt);
+    expect(Math.abs(p.x - 3)).toBeCloseTo(.48);
+    expect(p.duty?.wheel?.kind).toBe('giant');
+  }
+  const go = gas(), right = gas(1, 1);
+  for (let i = 0; i < 840; i++) bike.step(dt, car.s < 52 ? right : go, events);
+  expect(bike.end).toBe('home'); expect(bike.down!.fallen).toBeGreaterThan(0);
+  expect(car.pos[2]).toBeGreaterThan(7);
+  expect(car.pos[2]).toBeLessThan(9);
+});
+
+test('the spare shirts step out of the picture after the giant tips a rider off', () => {
+  const { people } = layOut(stage, ground), bike = new HillBike(stage, ground, 'conker');
+  bike.setAids(LEVELS.full); bike.descend();
+  const car = bike.state, race = bike.cheese!.live, events: SimEvent[] = [];
+  const camera = newCamera(), rig = new CameraRig(stage, ground, camera);
+  rig.setCar(bike.id); rig.downhill = race;
+  const left = gas(1, -1), go = gas();
+  for (let i = 0; i < 900 && bike.after < 3.5; i++) {
+    bike.step(1 / 60, i < 184 ? left : go, events);
+    rig.update(car, 'chase', false, 0, 1 / 60);
+  }
+  expect(bike.end).toBe('home'); expect(bike.down!.fallen).toBeGreaterThan(0);
+  expect(race.wheels[race.winner].kind).toBe('round');
+  let clear = Infinity;
+  for (const p of people) {
+    if (p.duty?.role !== 'catcher') continue;
+    direct(p, race, car, ground);
+    if (!p.duty.wheel && p.duty.station !== race.keeper) expect(p.z).toBeGreaterThan(15);
+    clear = Math.min(clear, Math.hypot(p.x - camera.pos[0], p.z - camera.pos[2]));
+  }
+  expect(clear).toBeGreaterThan(1);
 });

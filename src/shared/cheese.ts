@@ -1,3 +1,5 @@
+import type { CarPose } from '../contracts.ts';
+
 /** Widths are half widths. A wheel rolls along +Z, with its two cut faces pointing across the hill. */
 export const CHEESES = {
   round: { radius: .57, width: .316, kg: 76, bounce: .39, push: 5.6, drag: .026, mark: 0 },
@@ -8,6 +10,8 @@ export const CHEESES = {
 };
 export type Cheese = keyof typeof CHEESES;
 export const RACK = 12;
+export const FLAG = 96;
+export const RUNNERS: readonly (readonly [number, Cheese])[] = [[-11, 'skip'], [-8.5, 'blue'], [-6, 'round'], [-3, 'soft'], [3, 'giant'], [6, 'round'], [11, 'skip']];
 
 export class Wheel {
   kind: Cheese = 'round';
@@ -40,4 +44,38 @@ export interface CheeseFrame {
   smell: number;
   /** Where to throw the crumbs. */
   x: number; y: number; z: number;
+  down: boolean;
+  finish: number;
+  winner: number;
+  /** The shirt waiting for the rider. */ keeper: number;
+  side: number;
+}
+
+/** The little numbers in a saved ghost cannot hold world coordinates. A fallen racer
+ * slides with the bike, so a ghost can recover the same spot directly from its pose. */
+export function slideWithBike(car: CarPose) {
+  if (!car.shed || car.shed[1] <= 0) return;
+  car.shed[2] = car.pos[0]; car.shed[3] = car.pos[2];
+}
+
+/** Keep the path to the goal clear until the last wheel is safely in someone's hands. */
+export function presentation(race: CheeseFrame) {
+  let age = race.tick - race.finish;
+  for (let i = 0; i < RUNNERS.length; i++) {
+    const w = race.wheels[i];
+    if (w.kind !== 'soft' && w.number >= 0) age = Math.min(age, w.caught);
+  }
+  return age;
+}
+
+/** A heavy pulse in the bars on each turn of the giant, even when it is behind you. */
+export function tremor(race: CheeseFrame, car: CarPose) {
+  let pull = 0;
+  for (const w of race.wheels) {
+    if (w.number < 0 || w.kind !== 'giant' || w.age < 0 || w.caught >= 0) continue;
+    const x = w.x - car.pos[0], y = w.y - car.pos[1], z = w.z - car.pos[2];
+    const thump = .24 + .42 * Math.abs(w.spin / (Math.PI * 2) % 1 - .5);
+    pull = Math.max(pull, thump / (1 + .003 * (x * x + y * y + z * z)));
+  }
+  return pull;
 }

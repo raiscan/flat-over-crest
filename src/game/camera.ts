@@ -2,6 +2,7 @@ import { CAR_SPEC, Hit, type CarId, type CameraMode, type Ground, type SceneFram
 import { landing, slide } from '../shared/climb.ts';
 import { frameOf, type Frame } from '../shared/bikes.ts';
 import { clamp, damp, lerp, saturate, smoothstep, wrapPi } from '../shared/mathx.ts';
+import { follow } from './catching.ts';
 import { factsOf } from '../shared/places.ts';
 
 export const DRIVE_CAMERAS: readonly CameraMode[] = ['chase', 'far', 'bonnet', 'bumper', 'cockpit'];
@@ -44,6 +45,7 @@ export class CameraRig {
   private shotTime = 0;
   private recheck = 0;
   private time = 0;
+  downhill?: SceneFrame['cheese'];
   private heading = 0;
   private aimHeading = 0;
   private aimPitch = 0;
@@ -381,7 +383,7 @@ export class CameraRig {
         const along = this.heading + (lookBack ? Math.PI : 0), sx = Math.sin(along), sz = Math.cos(along);
         const slope = (this.ground.height(p[0] - 8 * sx, p[2] - 8 * sz) - p[1]) / 8;
         aim[0] = arm[0] - sx * 8; aim[2] = arm[2] - sz * 8;
-        aim[1] = arm[1] + 8 * (slope + (lookBack ? -.15 : .16 - .26 * smoothstep(12, 45, car.s)));
+        aim[1] = arm[1] + 8 * (slope + (this.downhill ? .06 : lookBack ? -.15 : .16 - .26 * smoothstep(12, 45, car.s)));
         fov = 70;
       }
       near = 0.07;
@@ -405,6 +407,9 @@ export class CameraRig {
       aim[0] = head[0] + v[0] * 0.09; aim[1] = head[1]; aim[2] = head[2] + v[2] * 0.09;
       const d = Math.hypot(arm[0] - aim[0], arm[1] - aim[1], arm[2] - aim[2]);
       fov = fixed ? clamp(2 * Math.atan((4.4 + long * 1.3) / Math.max(3, d)) / RAD, 15, 58) : 45;
+    } else if (this.downhill) {
+      if (isOnboard) view.mode = 'chase';
+      fov = follow(this.downhill, car, this.ground, arm, aim, mode === 'far', lookBack);
     } else if (hill) {
       if (isOnboard) view.mode = 'chase';
       // Stand off one footrest as the ground comes up. Keep the horizon level so both wheels and the drop are in view.

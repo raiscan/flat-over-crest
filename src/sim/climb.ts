@@ -7,6 +7,7 @@ import { clamp, lerp, saturate, smoothstep } from '../shared/mathx.ts';
 import { vehicleState } from '../shared/pose.ts';
 import { datan, dcos, dsin } from '../stage/dmath.ts';
 import { CheeseRun } from './cheese.ts';
+import { Downhill } from './downhill.ts';
 import { Powertrain } from './powertrain.ts';
 import { MACHINES } from './shed/index.ts';
 import type { Lean } from './shed/lean.ts';
@@ -15,7 +16,7 @@ import { tuningFor, type Tuning } from './tuning.ts';
 const HZ = 120, dt = 1 / HZ;
 /** Seconds of sliding or waving at the crowd after the mark. */
 export const RUN_OUT = 6;
-export type End = 'top' | 'back' | 'stuck' | 'out' | 'rock' | 'cheese';
+export type End = 'top' | 'back' | 'stuck' | 'out' | 'rock' | 'cheese' | 'home';
 
 /** The team puts a big sprocket on the back. The road bikes already have enough torque to spin a knobbly tyre. */
 function forHill(id: Bike, t: Tuning) {
@@ -56,6 +57,7 @@ export class HillBike implements Vehicle {
   readonly state = vehicleState();
   readonly hill: Hill;
   readonly cheese?: CheeseRun;
+  down?: Downhill;
   readonly mass: number;
   readonly tuning: Tuning;
   private readonly drive: HillDrive;
@@ -113,11 +115,31 @@ export class HillBike implements Vehicle {
     this.end = null; this.started = fast > 0 || s > 0; car.speed = fast;
     this.request = this.accumulator = this.time = this.after = this.lost = this.bounce = this.rise = this.lift = this.tip = this.yaw = this.aimed = this.roll = this.spin = 0;
     this.markS = this.markX = this.height = 0;
-    this.cheese?.reset(0);
+    this.down = undefined; this.cheese?.reset(0);
     this.drive.reset(car);
     this.x = x; this.s = s - b.wheelbase / 2;
     this.pitch = 0; this.pitch = this.slope();
     this.publish();
+  }
+
+  descend() {
+    if (!this.cheese) return;
+    this.down = new Downhill(this, this.ground, this.drive, this.lean);
+    this.pointDown(this.down);
+  }
+
+  private pointDown(d: Downhill) {
+    this.x = d.x; this.s = d.s; this.yaw = d.yaw; this.roll = d.roll; this.pitch = d.pitch; this.bounce = d.bounce;
+    this.springs(this.bounce ? 0 : this.tuning.chassis.gravity * dcos(this.pitch), -this.drive.brake);
+    this.publish();
+    if (d.locked || d.fallen) {
+      const skid = d.fallen ? 1 : d.locked;
+      for (const w of this.state.wheels) {
+        w.spin -= w.spinRate * skid * dt;
+        w.spinRate *= 1 - skid;
+        w.slipLong = this.state.speed * skid;
+      }
+    }
   }
 
   step(seconds: number, controls: Controls, events: SimEvent[]) {
@@ -163,6 +185,10 @@ export class HillBike implements Vehicle {
 
   private tick(hands: Controls, events: SimEvent[]) {
     if (this.held) return;
+    if (this.down) {
+      this.down.tick(hands, events, this.aids, this.request); this.request = 0;
+      this.pointDown(this.down); this.down.score(events); return;
+    }
     const car = this.state, { chassis: c, tyres, surfaces } = this.tuning;
     if (this.end) { this.cheese?.step(this.s, true); this.coast(events); return; }
     if (!this.started) {
@@ -199,7 +225,8 @@ export class HillBike implements Vehicle {
     this.request = 0;
     // A spade tyre cuts into the face. Harder pull transfers weight to the rear until the front has none.
     const load = clamp(1 - c.front + (drive * c.cg) / (normal * c.wheelbase), .35, 1);
-    const rubber = this.cheese ? this.cheese.grip(this.x, this.s) : rock ? 1.13 - .59 * smoothstep(.4, .88, Math.abs(offset) / room(this.s)) : grass ? 1 + .42 * groove : 1;
+    const turf = this.cheese?.turfAt(this.x, this.s);
+    const rubber = turf ? turf.grip : rock ? 1.13 - .59 * smoothstep(.4, .88, Math.abs(offset) / room(this.s)) : grass ? 1 + .42 * groove : 1;
     const grip = rubber * surface[0] * tyres.rearGrip * tyres.traction * 1.79 * normal * load * (1 - .22 * Math.abs(this.roll));
     const spin = Math.max(0, drive - grip) * (1 - this.aids.spin * .21);
     this.spin += (spin - this.spin) * 9 * dt;
@@ -207,7 +234,8 @@ export class HillBike implements Vehicle {
     // A fast knobbly tyre has to throw a lot of sand out of the way. The hollows take the most speed out of it.
     const digging = h.surface === Surface.FirmSand ? .0075 : h.surface === Surface.SoftSand ? .015 :
       h.surface === Surface.Mud ? .006 * (1 - .83 * groove) : rock ? .002 + .004 * smoothstep(0, 2, Math.abs(offset)) : 0;
-    const loss = normal * (surface[4] + surface[5] * v) * tyres.rolling + (c.drag / c.mass + digging) * v * v;
+    const rolling = turf ? tyres.rolling * turf.rolling : tyres.rolling;
+    const loss = normal * (surface[4] + surface[5] * v) * rolling + (c.drag / c.mass + digging) * v * v;
     const speed = car.speed = Math.max(0, v + (thrust - g * dsin(a) - loss - this.drive.brake) * dt);
     // Moment about the rear axle. Once the bars come up, the centre of mass moves back and it takes less to keep them there.
     const arm = c.front * c.wheelbase + help * .18 + (this.cheese ? .215 : rock ? .256 + .085 * (1 - hands.throttle) : .163 * groove), tilt = this.lift;
@@ -225,7 +253,9 @@ export class HillBike implements Vehicle {
     car.vel[0] = vx; car.vel[1] = jump ? jump.up : speed * dsin(a); car.vel[2] = -forward;
     this.publish();
     if (height > this.height) { this.height = Math.min(height, this.hill.rise - .01); this.markX = this.x; this.markS = this.s; }
-    this.lost = speed < .45 && (this.s > 30 || this.time > 2) ? this.lost + dt : 0;
+    // A foot down and a brake held buys time for the next wheel to pass. The row keeps coming.
+    const waiting = this.cheese && hands.throttle < .12 && (hands.brake > .5 || hands.handbrake > .5);
+    this.lost = !waiting && speed < .45 && (this.s > 30 || this.time > 2) ? this.lost + dt : 0;
     if (this.lift > .58) this.finish('back', events);
     else if (this.cheese?.meet(car)) this.finish('cheese', events);
     else if (grass && this.hitsStone()) this.finish('rock', events);
@@ -328,12 +358,13 @@ export class HillBike implements Vehicle {
     car.pos[0] -= dsin(yaw) * dsin(pitch) * drop;
     car.pos[1] -= dcos(pitch) * drop;
     car.pos[2] -= dcos(yaw) * dsin(pitch) * drop;
-    if (this.after && this.end !== 'top') {
+    const sliding = this.down ? this.down.fallen : this.end === 'top' ? 0 : this.after;
+    if (sliding) {
       const grip = FRAME[this.id].grip, half = c.wheelbase * .5;
       const bars = Math.max(this.under(-grip[0], grip[1], grip[2]), this.under(grip[0], grip[1], grip[2]));
       const rims = Math.max(this.under(0, c.radius + fork, -half, c.radius), this.under(0, c.radius + back, half, c.radius));
       const saddle = Math.max(this.under(-.19, .69, .24), this.under(.19, .69, .24));
-      car.pos[1] += smoothstep(0, .18, this.after) * clamp(Math.max(bars, rims, saddle), 0, 2.7);
+      car.pos[1] += smoothstep(0, .18, sliding) * clamp(Math.max(bars, rims, saddle), 0, 2.7);
     }
     for (let i = 0; i < 4; i++) {
       const front = i < 2, w = car.wheels[i], h = ground.sample(x + (front ? dx : 0), -s + (front ? dz : 0), this.tyre);

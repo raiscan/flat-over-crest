@@ -46,11 +46,12 @@ export function green(mask: Uint8Array, i: number, x: number, s: number) {
   const d = Math.min(Math.abs(path), Math.abs(Math.abs(path) - 6), Math.abs(Math.abs(path) - 11));
   const race = smoothstep(-6, 36, s) * (1 - smoothstep(98, 119, s));
   const scuff = race * (1 - smoothstep(.12, 2.1, d + .25 * fleck));
-  const damp = race * lump(x + 6, 3) + .7 * race * lump(x - 11, 4);
+  const damp = race * (lump(x + 6, 3) + .7 * lump(x - 11, 4) + .69 * lump(x, 3.9));
   const tuft = .41 + .53 * smoothstep(14, 30, Math.abs(x)) - .26 * scuff + .067 * fleck;
   mask[i] = Math.round(92 + 74 * damp + 10 * fleck);
   mask[i + 1] = Math.round(106 * scuff);
-  mask[i + 2] = Math.round(99 * damp);
+  // On this island .198 and above in the blue channel means a gravel yard.
+  mask[i + 2] = Math.round(49 * damp);
   mask[i + 3] = Math.round(Math.max(0, tuft) * 250);
 }
 
@@ -138,6 +139,11 @@ export function fair(hill: Hill, out: Collector) {
   for (const x of [-13.1, -11, -8.5, -6, -3, 0, 3, 6, 8.5, 11]) for (const side of [-1, 1]) put('roller', x + side * .8, hill.length + .32, side * 2.04, x);
   for (const side of [-1, 1]) put('heaver', side * .48, hill.length + 1.27, side * 2.87);
   put('starter', -3.85, 1.1, -1.12);
-  for (let i = -7; i <= 7; i++) put('catcher', i * 2.35, -12.9, 0, i);
+  put('starter', -1.72, hill.length - .65, -2.32, 1);
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 7; i++) put('bale', side * (3.6 + 2.08 * i), -18.35, .12);
+    for (let i = 0; i < 5; i++) put('bale', side * 18, -15.7 + 2.16 * i, side * 1.57);
+  }
+  for (let i = -7; i <= 7; i++) put('catcher', i * 2.35, -13.6, 0, i);
   return props;
 }

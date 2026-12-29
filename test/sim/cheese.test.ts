@@ -171,3 +171,18 @@ test('both tyres come back to earth after clearing the brow in the air', () => {
   expect(v.state.airTime).toBe(0);
   expect(v.state.wheels.every(w => w.contact)).toBeTrue();
 });
+
+test('hold a brake and wait for a gap without stopping the cheese', () => {
+  const bike = new HillBike(stage, ground, 'conker'), events: SimEvent[] = [], brake = gas(0, 0, 1);
+  bike.setAids(LEVELS.full);
+  for (let i = 0; i < 900 && bike.state.s < 42; i++) bike.step(dt, go, events);
+  expect(bike.state.s).toBeGreaterThanOrEqual(42);
+  for (let i = 0; i < 300 && bike.state.speed >= .35; i++) bike.step(dt, brake, events);
+  const race = bike.cheese!.live, then = race.tick, at = bike.state.s;
+  for (let i = 0; i < 139; i++) bike.step(dt, brake, events);
+  expect(race.tick - then).toBe(139);
+  expect(bike.state.s - at).toBeLessThan(.05);
+  expect(bike.end).toBeNull();
+  for (let i = 0; i < 3200 && !bike.end; i++) bike.step(dt, go, events);
+  expect(bike.end).toBe('top');
+});

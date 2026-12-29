@@ -1,4 +1,5 @@
 /** Best height on each hill. A full store may cost us a ghost, never one of the roads. */
+import { DownBook, type DownResult } from './downhill.ts';
 import type { AudioFrame, HelpLevel, VehicleState } from '../contracts.ts';
 import { clamp, smoothstep } from '../shared/mathx.ts';
 import type { Bike } from '../shared/bikes.ts';
@@ -16,7 +17,7 @@ export interface Mark {
   time: number | null;
 }
 export interface Try extends Mark { end: End }
-export interface HillResult { hill: Hill; ride: Try; round: Round; record: boolean }
+export type HillResult = DownResult | { hill: Hill; ride: Try; round: Round; record: boolean };
 export interface Best extends Mark { ghost?: string }
 const KEY = 'foc.v1.climb';
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -35,7 +36,8 @@ export class HillBook {
   /** For this visit only. Change the help on a hill without touching the settings for the roads. */
   help?: HelpLevel;
   private marks: Record<string, Best> = {};
-  constructor(private store: () => Store = () => localStorage) { this.read(); }
+  readonly down: DownBook;
+  constructor(private store: () => Store = () => localStorage) { this.down = new DownBook(store); this.read(); }
   private read() {
     try {
       const saved = JSON.parse(this.store().getItem(KEY) ?? '{}');
@@ -43,6 +45,7 @@ export class HillBook {
         const m = saved?.[h.id] as Best | undefined;
         if (!valid(h, m) || !higher(m, this.best(h))) continue;
         const { bike, x, s, height, time, ghost } = m;
+        if (h.hill === 'cheese' && time !== null) this.down.unlock();
         this.marks[h.id] = { bike, x, s, height, time, ghost: typeof ghost === 'string' && ghost.length < 110000 ? ghost : undefined };
       }
     } catch { /* A blocked or damaged book still works until this tab closes. */ }
@@ -60,7 +63,7 @@ export class HillBook {
     }
     return true;
   }
-  reset() { this.help = undefined; this.marks = {}; try { this.store().removeItem(KEY); } catch { /* memory only */ } }
+  reset() { this.down.reset(); this.help = undefined; this.marks = {}; try { this.store().removeItem(KEY); } catch { /* memory only */ } }
 }
 
 export class Round {

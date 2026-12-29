@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { Surface, type GroundHit } from '../../src/contracts.ts';
 import { settle } from '../../src/gfx/animals/place.ts';
 import { layOut } from '../../src/gfx/props/layout.ts';
 import { HILLS } from '../../src/shared/climb.ts';
@@ -16,6 +17,16 @@ test('five ways up from a flat green to one brow, with a gully and a rib', () =>
   const rib = ground.height(6, -58), hollow = ground.height(-6, -58);
   expect(rib - hollow).toBeGreaterThan(2);
   expect(ground.height(-11, -65) - .5 * (ground.height(-11, -63) + ground.height(-11, -67))).toBeGreaterThan(.34);
+});
+
+test('the five lines are grass all the way up, even in the wet hollows', () => {
+  const sample: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, s: 0, d: 0, surface: Surface.Grass, wet: 0 };
+  const patches = new Set<number>();
+  for (let x = -15; x <= 15; x += .5) for (let s = 0; s <= hill.length; s++) {
+    patches.add(ground.sample(x, -s, sample).surface);
+  }
+  expect([...patches]).toEqual([Surface.Grass]);
+  expect(ground.sample(-6, -60, sample).wet).toBeGreaterThan(ground.sample(6, -60, sample).wet);
 });
 
 test('leave the whole width clear down to the catchers', () => {

@@ -1,6 +1,6 @@
 /** One step for every step of the bike, including the six seconds after a fall. */
 import { Surface, type SimEvent, type Ground, type GroundHit, type VehicleState } from '../contracts.ts';
-import { CHEESES, RACK, Wheel, type Cheese, type CheeseFrame } from '../shared/cheese.ts';
+import { CHEESES, FLAG, RUNNERS, RACK, Wheel, type Cheese, type CheeseFrame } from '../shared/cheese.ts';
 import type { Hill } from '../shared/climb.ts';
 import { clamp, smoothstep } from '../shared/mathx.ts';
 import { datan, dcos, dsin } from '../stage/dmath.ts';
@@ -22,6 +22,12 @@ class Race {
   // Six to begin with, then one every 118 steps for at most 65 seconds.
   readonly hits = new Int32Array(80);
   help = 0;
+  down = false;
+  finish = Infinity;
+  winner = -1;
+  keeper = -9;
+  spot = 0;
+  side = 1;
 }
 
 /** The film has its own wheels so winding it backwards can never change the last frame of the real ride. */
@@ -29,6 +35,11 @@ class Field implements CheeseFrame {
   readonly wheels = Array.from({ length: RACK }, () => new Wheel());
   private readonly soil: GroundHit = { nx: 0, ny: 1, nz: 0, y: 0, s: 0, d: 0, surface: Surface.Grass, wet: 0 };
   private next = 0;
+  get down() { return this.race.down; }
+  get finish() { return this.race.finish; }
+  get winner() { return this.tick < this.race.finish ? -1 : this.race.winner; }
+  get side() { return this.race.side; }
+  get keeper() { return this.tick < this.finish ? -9 : this.race.keeper; }
   tick = 0;
   hit = -1; when = -1; smell = -1;
   x = 0; y = 0; z = 0;
@@ -41,6 +52,14 @@ class Field implements CheeseFrame {
   }
 
   private lineUp() {
+    if (this.down) {
+      if (!this.tick) for (let i = 0; i < RUNNERS.length; i++) {
+        const w = this.wheels[i], entry = RUNNERS[i];
+        w.number = i; w.kind = entry[1]; w.x = entry[0]; w.age = -FLAG;
+        w.z = -this.hill.length; w.y = this.hill.rise + 1.65;
+      }
+      return;
+    }
     const row = rows[this.race.row];
     while (this.next < 6 || 16 + (this.next - 6) * 118 <= this.tick) {
       const n = this.next++, w = this.wheels[n % RACK];
@@ -74,7 +93,7 @@ class Field implements CheeseFrame {
       }
       w.age++;
       if (w.age <= 0) {
-        const r = CHEESES[w.kind].radius, lift = w.number < 6 ? 1 : smoothstep(-156, -68, w.age);
+        const r = CHEESES[w.kind].radius, lift = this.down || w.number < 6 ? 1 : smoothstep(-156, -68, w.age);
         w.z = -this.hill.length - 3.2 * (1 - lift);
         w.y = this.hill.rise + r + lift * (1 - smoothstep(-66, 0, w.age)) * (1.65 - r);
         if (!w.age) w.vz = CHEESES[w.kind].push;
@@ -82,11 +101,21 @@ class Field implements CheeseFrame {
         if (this.tick - w.split > 120) w.number = -1;
         else { w.lean += (1.57 - w.lean) * .19; w.y += .13 * (this.ground.height(w.x, w.z) - w.y); }
       } else if (w.caught >= 0) {
-        if (++w.caught > 100) { w.number = -1; continue; }
+        if (++w.caught > 100 && !this.down) { w.number = -1; continue; }
         const lift = smoothstep(0, 52, w.caught);
         w.y = this.ground.height(w.x, w.z) + CHEESES[w.kind].radius + lift * 1.55;
         w.lean *= .93;
         w.x = w.catchX + lift * (w.catcher * 2.35 - w.catchX);
+        if (this.down) {
+          const winner = this.winner === w.number, walk = smoothstep(33, 267, Math.min(this.tick - this.finish, w.caught + 33));
+          // Carry it across behind the rider before stepping forward for the picture.
+          const out = smoothstep(130, 267, Math.min(this.tick - this.finish, w.caught + 33));
+          w.z = 12 + (winner ? -3.25 * out : 3.6 * walk);
+          if (winner) {
+            w.x += smoothstep(0, .76, walk) * (this.race.spot - w.x);
+            w.y -= 1.52 * walk; w.lean = .14 * walk;
+          }
+        }
       } else this.roll(w);
     }
     for (let i = 0; i < RACK; i++) {
@@ -152,20 +181,22 @@ class Field implements CheeseFrame {
     w.spin += dt * speed * (1 - .78 * flat) / r;
     w.lean += dt * 11 * ((w.side ? 1.52 * w.side : .16 * dsin(.69 * w.spin + w.number) + .08 * w.vx) - w.lean);
     if (w.kind === 'soft' && w.z > -31 && depth > 0) w.split = this.tick;
-    if (w.z > -17 && w.catcher === -9) this.call(w);
+    if (this.down && !w.home && w.z >= 0 && w.vz > 0) w.home = this.tick - clamp(w.z / (w.vz * dt), 0, 1);
+    if (w.z > -17 && w.catcher === -9) w.catcher = this.freeShirt(w.x);
     if (w.z >= 12) { w.z = 12; w.catchX = w.x; w.caught = 0; w.vx = w.vy = w.vz = 0; }
   }
 
-  private call(w: Wheel) {
-    let busy = 0, best = Infinity;
+  freeShirt(x: number) {
+    let busy = this.tick > this.finish ? 1 << (this.keeper + 7) : 0, best = Infinity, shirt = -9;
     for (let i = 0; i < RACK; i++) {
       const other = this.wheels[i];
       if (other.number >= 0 && other.catcher !== -9) busy |= 1 << (other.catcher + 7);
     }
     for (let i = -7; i <= 7; i++) {
-      const gap = Math.abs(w.x - i * 2.35);
-      if (gap < best && !(busy & (1 << (i + 7)))) { w.catcher = i; best = gap; }
+      const gap = Math.abs(x - i * 2.35);
+      if (gap < best && !(busy & (1 << (i + 7)))) { shirt = i; best = gap; }
     }
+    return shirt;
   }
 }
 
@@ -232,14 +263,21 @@ export class CheeseRun {
   constructor(private hill: Hill, private ground: Ground) {
     this.live = new Field(hill, ground, this.race); this.film = new Field(hill, ground, this.race);
   }
-  reset(row: number) {
+  reset(row: number, down = false) {
+    this.race.down = down; this.race.finish = Infinity; this.race.winner = -1; this.race.keeper = -9; this.race.side = 1;
     this.jump.across = 0;
     this.race.row = row % rows.length; this.race.stop = Infinity; this.race.hits.fill(-1); this.race.help = 0;
     this.live.reset(); this.film.reset();
   }
+  finish(winner: number, x: number) {
+    this.race.finish = this.live.tick; this.race.winner = winner;
+    this.race.side = x > 8 ? -1 : 1;
+    this.race.spot = x + 2.4 * this.race.side;
+    this.race.keeper = this.live.freeShirt(x - this.race.side * 1.32);
+  }
   step(s: number, ended: boolean, help = 0) {
     if (!this.live.tick && help !== this.race.help) { this.race.help = help; this.live.reset(); this.film.reset(); }
-    if ((ended || s > this.hill.length - 38) && this.race.stop === Infinity) this.race.stop = this.live.tick + 1;
+    if (!this.race.down && (ended || s > this.hill.length - 38) && this.race.stop === Infinity) this.race.stop = this.live.tick + 1;
     this.live.step();
   }
   show(seconds?: number): CheeseFrame {
@@ -249,11 +287,16 @@ export class CheeseRun {
     while (this.film.tick < frame) this.film.step();
     return this.film;
   }
-  grip(x: number, s: number) {
+  private readonly turf = { grip: 1, rolling: 1 };
+  /** On the steep face the tyres roll more easily where the grass has been trodden flat. */
+  turfAt(x: number, s: number) {
     const lane = Math.min(Math.abs(x), Math.abs(Math.abs(x) - 6), Math.abs(Math.abs(x) - 11));
     const tuft = smoothstep(.66, 2.1, lane);
     const rib = Math.max(0, 1 - Math.abs(x - 6) * .65);
-    return 1.46 - smoothstep(39, 73, s) * (.416 * tuft + .35 * rib);
+    const high = smoothstep(39, 73, s);
+    this.turf.grip = 1.46 - high * (.416 * tuft + .35 * rib);
+    this.turf.rolling = 1 - .4 * (1 - tuft) * high;
+    return this.turf;
   }
   /** A little early steering with full help. The rider can always overrule it. */
   steer(car: VehicleState, request: number, help: number) {
@@ -275,7 +318,7 @@ export class CheeseRun {
   meet(car: VehicleState) {
     const front = car.wheels[0], back = car.wheels[2];
     for (const w of this.live.wheels) {
-      if (w.number < 0 || w.age <= 0 || w.caught >= 0 || w.split >= 0 || Math.abs(w.z - car.pos[2]) > 3) continue;
+      if (w.number < 0 || this.race.hits[w.number] >= 0 || w.age <= 0 || w.caught >= 0 || w.split >= 0 || Math.abs(w.z - car.pos[2]) > 3) continue;
       const k = CHEESES[w.kind], length = front.pz - back.pz, f = length === 0 ? .5 : clamp((w.z - back.pz) / length, 0, 1);
       const dx = w.x - back.px - f * (front.px - back.px), dy = w.y - back.py - f * (front.py - back.py), dz = w.z - back.pz - f * (front.pz - back.pz);
       if (Math.abs(dx) > .31 + k.width + .55 * k.radius * Math.abs(dsin(w.lean)) || Math.abs(dz) > k.radius + .22 || dy < -k.radius || dy > k.radius + 1.46) continue;

@@ -15,7 +15,7 @@ import { clamp } from '../src/shared/mathx.ts';
 import { HillBike } from '../src/sim/climb.ts';
 import { createGround, generateStage } from '../src/stage/index.ts';
 
-const dt = 1 / 120, lines = [-11, -6, 0, 6, 11], offsets = [0, -2, 2, -3.3, 3.3];
+const dt = 1 / 120, lines = [-11, -6, 0, 6, 11], offsets = [0, -2.3, 2.3, -3.6, 3.6];
 function visible(c: ReturnType<typeof newCamera>, w: Wheel, ground: Ground) {
   const x = w.x - c.pos[0], y = w.y - c.pos[1], z = w.z - c.pos[2], dot = (a: number[]) => x * a[0] + y * a[1] + z * a[2];
   const size = -dot(c.back) * Math.tan(.5 * c.fov);
@@ -66,6 +66,36 @@ export function climb(stage: StageData, ground: Ground, id: Bike, line: number, 
   return { id, line, row, dodge, turns, warning, time: bike.time, height: bike.height, end: bike.end };
 }
 
+/** The same field, with a hands-off ride on full help and eleven choices of line unaided.
+ * ! means both rider and bike went through, in some order. */
+export function race(stage: StageData, ground: Ground, id: Bike) {
+  const bike = new HillBike(stage, ground, id), car = bike.state, events: SimEvent[] = [];
+  const hands = { ...neutral, throttle: 1 };
+  let best = Infinity, full = 0;
+  const placings: string[] = [];
+  // Left from the top is on the right coming up.
+  for (const line of [null, 11, 8.5, 6, 4, 2, 0, -2, -4, -6, -8.5, -11]) {
+    bike.setAids(line === null ? LEVELS.full : LEVELS.off);
+    bike.place(0); bike.descend();
+    hands.steer = 0;
+    for (let t = 0; t < 120 * 61 && !bike.end; t++) {
+      if (line !== null) {
+        const x = line * Math.min(1, (stage.road.length - car.s + 8) / 46);
+        hands.steer = clamp(Math.atan2(car.d - x, 12) * 3.6 + car.angVel[1] * .56, -1, 1);
+      }
+      events.length = 0; bike.step(dt, hands, events);
+    }
+    const { place, fallen } = bike.down!;
+    const home = bike.end === 'home';
+    if (line === null) full = home && !fallen ? place : 0;
+    else {
+      if (home && !fallen && place === 1) best = Math.min(best, bike.time);
+      placings.push(home ? place + (fallen ? '!' : ' ') : '× ');
+    }
+  }
+  return { full, best, placings: placings.join(' ') };
+}
+
 if (import.meta.main) {
   const hill = HILLS.find(h => h.hill === 'cheese')!, stage = await generateStage(hill), ground = createGround(stage);
   const args = process.argv.slice(2), bikes = (args.includes('--shed') ? Object.keys(FRAME) as Bike[] : BIKES).filter(id => !args.includes('--bike') || id === args[args.indexOf('--bike') + 1]);
@@ -75,25 +105,35 @@ if (import.meta.main) {
   let failed = false, least = Infinity;
   console.log('              looks up         stays put         best');
   for (const id of bikes) {
-    let quickest = Infinity, up = 0;
+    let quickest = Infinity;
+    const beaten = new Set<number>();
     const run = (dodge: boolean) => [0, 1, 2].map(row => lines.map(line => {
       const r = climb(stage, ground, id, line, row, dodge);
       if (!r.end || !Number.isFinite(r.time + r.height)) throw new Error(id + ' still going');
       const k = (dodge ? 'looks ' : 'stays ') + r.end; totals[k] = (totals[k] ?? 0) + 1;
       least = Math.min(least, r.warning);
       if (r.end === 'top') {
-        if (dodge) { up++; eyes++; quickest = Math.min(quickest, r.time); } else straight++;
+        if (dodge) { beaten.add(row); eyes++; quickest = Math.min(quickest, r.time); } else straight++;
         return '+';
       }
       return r.end[0];
     }).join('')).join(' ');
     const a = run(true), b = run(false);
     console.log(id.padEnd(13), a, b, quickest.toFixed(2));
-    if (up) over++;
-    if (!up || inGarage(id) && quickest >= hill.beat[id]) failed = true;
+    if (beaten.size === 3) over++; else failed = true;
+    if (inGarage(id) && quickest >= hill.beat[id]) failed = true;
   }
   const n = bikes.length * 15;
-  console.log('Over', over + '/' + bikes.length, 'bikes', eyes + '/' + n, 'looking up,', straight + '/' + n, 'staying put'); console.log(totals);
+  console.log('Over', over + '/' + bikes.length, 'bikes on all three rows,', eyes + '/' + n, 'looking up,', straight + '/' + n, 'staying put'); console.log(totals);
+  let safe = 0, firsts = 0;
+  console.log('              Full   Left           Middle          Right  Won in');
+  for (const id of bikes) {
+    const r = race(stage, ground, id);
+    if (r.full && r.full <= 4) safe++; else failed = true;
+    if (Number.isFinite(r.best)) firsts++; else failed = true;
+    console.log(id.padEnd(14), r.full || '×', '   ', r.placings, r.best.toFixed(3));
+  }
+  console.log(safe + '/' + bikes.length, 'down upright and in the first four with full help,', firsts + '/' + bikes.length, 'can win upright unaided');
   const loan = new HillBike(stage, ground, 'conker');
   const kids = Array.from({ length: 10 }, (_, i) => ride(loan, hill.width * (i / 9 - .5) * 1.6, 'child', i));
   const bronze = kids.filter(r => r.height >= hill.bronze).length, wins = kids.filter(r => r.why === 'top').length;
