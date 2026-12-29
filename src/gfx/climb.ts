@@ -1,6 +1,6 @@
 /** A line of upright measuring poles. All the signs on a hill share one sheet and one draw. */
 import type { Ground, SceneFrame, StageData } from '../contracts.ts';
-import { hillById, type Hill } from '../shared/climb.ts';
+import { hillById, room, shelf, type Hill } from '../shared/climb.ts';
 import { FOES } from '../shared/foes.ts';
 import { ATTR, type Mesh, type Tex } from './gl.ts';
 import type { Extra } from './place/index.ts';
@@ -52,9 +52,10 @@ export class HillPosts implements Extra {
     const v: number[] = [], index: number[] = [];
     // Work up each line until the ground meets this mark. The flat line across a map would get every rib wrong.
     const post = (x: number, y: number, row: number, flag = false, at?: number) => {
+      const nearEdge = (s: number) => hill.hill === 'rock' && at === undefined ? shelf(s) + Math.sign(x) * (room(s) - (flag ? .37 : .25)) : x;
       let lo = at ?? 25, hi = at ?? hill.length + 1;
-      for (let i = 0; i < 16; i++) { const m = (lo + hi) / 2; if (ground.height(x, -m) < y) lo = m; else hi = m; }
-      const z = -(lo + hi) / 2;
+      for (let i = 0; i < 16; i++) { const m = (lo + hi) / 2; if (ground.height(nearEdge(m), -m) < y) lo = m; else hi = m; }
+      const z = -(lo + hi) / 2, hand = Math.sign(x); x = nearEdge(-z);
       if (at !== undefined) y = ground.height(x, z);
       if (Math.abs(ground.height(x, z) - y) > .08) return;
       const quad = () => { const i = v.length / 9; index.push(i, i + 1, i + 2, i, i + 2, i + 3); };
@@ -66,12 +67,12 @@ export class HillPosts implements Extra {
           v.push(x + sx * .045, y + h, z + sz * .045, h, sx, 0, sz, -1, 0);
         }
       }
-      const yaw = -.31 * Math.sign(x), sx = Math.sin(yaw), sz = Math.cos(yaw);
+      const yaw = -.31 * (hill.hill === 'rock' ? hand : Math.sign(x)), sx = Math.sin(yaw), sz = Math.cos(yaw);
       if (flag) {
         for (let part = 0; part < 12; part++) {
           quad();
           for (const [k, b] of [[0, -1], [1, -1], [1, 1], [0, 1]]) {
-            const u = (part + k) / 12, reach = .04 + 2.3 * u;
+            const u = (part + k) / 12, reach = .04 + (hill.hill === 'rock' ? 1.6 : 2.3) * u;
             v.push(x + reach * sz, y + 2.03 + b * .47 - u * .09, z - reach * sx, -1 - u, sx, 0, sz, .01 + u * .98, (row + .5 - b * .48) / 16);
           }
         }
@@ -90,6 +91,7 @@ export class HillPosts implements Extra {
       c.fillStyle = '#fff8df'; c.font = '600 120px "FOC Cond", sans-serif'; c.textAlign = 'right'; c.fillText(String(i * (feet ? 30 : 10)), 174, y + 106, 137);
       c.font = '600 64px "FOC Cond", sans-serif'; c.textAlign = 'left'; c.fillText(feet ? 'ft' : 'm', 183, y + 105);
       post(side * 5.2, i * spacing, row);
+      if (hill.hill === 'grass') post(-side * 15, i * spacing, row);
       if (hill.width > 27) for (const edge of [-1, 1]) post(edge * 29 + side * 4, i * spacing, row);
     }
     const flag = (name: string, colour: string, row: number, x: number, height: number, at?: number) => {
@@ -108,6 +110,7 @@ export class HillPosts implements Extra {
     flag(FOES[3].name, '#345c81', 13, -10 * across, hill.silver);
     flag(FOES[6].name, '#005e50', 14, 3, Math.floor(hill.rise * .84));
     if (this.best) flag('Your best', '#bf4214', 15, this.best.x, this.best.height, this.best.s);
+    if (hill.hill === 'grass') this.tea(c, v, index);
     const image = page.transferToImageBitmap();
     this.words = g.texture({ width: image.width, height: image.height, format: 'srgb8a', filter: 'mip', levels: 0 });
     g.upload(this.words, image); image.close(); g.mips(this.words);
@@ -116,6 +119,33 @@ export class HillPosts implements Extra {
       { name: 'normal', loc: ATTR.normal, size: 3, type: 'f32', offset: 16 },
       { name: 'uv', loc: ATTR.uv, size: 2, type: 'f32', offset: 28 },
     ] }], index: new Uint16Array(index) });
+  }
+  /** The side of the service van opens into a little tea bar. Three strips spare on the sheet of flags. */
+  private tea(c: OffscreenCanvasRenderingContext2D, v: number[], ix: number[]) {
+    const stripe = (row: number, col: string) => { c.fillStyle = col; c.fillRect(0, row * 128, 256, 128); };
+    stripe(8, '#064942'); c.fillStyle = '#ffdfa5'; c.fillRect(0, 1028, 256, 8); c.fillRect(0, 1140, 256, 8);
+    c.font = '600 112px "FOC Cond", sans-serif'; c.textAlign = 'center'; c.fillText('TEA', 128, 1125);
+    stripe(9, '#383535'); c.fillStyle = '#f4c28c'; c.fillRect(8, 1160, 240, 9);
+    c.fillStyle = '#856045'; c.fillRect(30, 1214, 196, 6);
+    for (let i = 0; i < 10; i++) {
+      c.fillStyle = ['#ebca86', '#eae2ce', '#ab4034', '#dcf3f1'][i % 4];
+      c.fillRect(35 + i * 19, 1191 + 4 * (i % 3), 14, 23 - 4 * (i % 3));
+    }
+    stripe(10, '#f2deb1'); c.fillStyle = '#ad2b26'; for (let j = 0; j < 15; j += 2) c.fillRect(17 * j, 1280, 17, 128);
+    const cs = Math.cos(-.81), sn = Math.sin(-.81);
+    const panel = (row: number, w: number, x0: number, x1: number, y0: number, y1: number) => {
+      const base = v.length / 9;
+      ix.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      for (const [u, h] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
+        const z = .7 + w * (.5 - u), x = h ? x1 : x0;
+        v.push(-12.9 + cs * x + sn * z, h ? y1 : y0, -16 - sn * x + cs * z, 1, cs, 0, -sn, .01 + .98 * u, (row + .99 - h * .98) / 16);
+      }
+    };
+    panel(8, 2.38, .61, .61, 1.96, 2.67);
+    panel(9, 2.3, .964, .964, 1.02, 1.9);
+    panel(10, 2.55, 1.78, .8, 1.85, 1.96);
+    panel(10, 2.55, 1.78, 1.78, 1.71, 1.85);
+    panel(10, 2.4, 1.35, .89, 1.02, 1.025);
   }
   draw(pass: 'g' | 'shadow' | 'probe') {
     const g = this.r.g, p = this.programs[pass].use();

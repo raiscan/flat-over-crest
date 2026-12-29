@@ -30,7 +30,9 @@ test('see the crest from the start and look up the bank from every seat', async 
     expect(up + camera.fov / 2).toBeGreaterThan(Math.atan2(hill.rise, hill.length));
     for (const view of DRIVE_CAMERAS) expect(look(.65 * hill.length, view), view).toBeGreaterThan(view === 'far' || view === 'chase' ? .1 : .35);
     look(.65 * hill.length, 'chase');
-    expect(camera.up[1]).toBeGreaterThan(.96); expect(camera.pos[0]).toBeLessThan(-2.7);
+    // On the ledge the left side is a cliff face. Stand out over the drop instead.
+    expect(camera.up[1]).toBeGreaterThan(.96);
+    expect(camera.pos[0] * (hill.hill === 'rock' ? 1 : -1)).toBeGreaterThan(2.7);
     bike.state.shed![1] = .55; rig.cut(); rig.update(bike.state, 'chase', false, 0, 1 / 60);
     expect(camera.back[1]).toBeGreaterThan(.6); expect(camera.back[2]).toBeLessThan(-.35);
   }

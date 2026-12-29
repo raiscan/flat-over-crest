@@ -1,8 +1,9 @@
-/** Steep enough to be a cliff, still sand all the way to the lip. Use the tyre map for the drifts. */
+/** The same masks guide the tyres and the eye on each face. */
+import { GROUNDS } from './places.ts';
 import { SAND_LAYERS } from './place/sand.ts';
 import { COMMON_HEAD, ground } from './roads.ts';
 
-export const DUNE = ground([.4, .28, .16], 1, SAND_LAYERS, COMMON_HEAD + `
+const DUNE = ground([.4, .28, .16], 1, SAND_LAYERS, COMMON_HEAD + `
 float drift = 0.0;
 void groundWeights(inout float w[LAYERS], inout float puddle, float d, float e, float wet, float canopy, float rocky, float growth, vec3 N, vec2 xz, float n1, float n2, float n3) {
   drift = smoothstep(.08, .92, canopy + .17 * (n1 - .5) + .13 * (n2 - .5));
@@ -28,3 +29,53 @@ void groundPaint(inout vec3 c, inout float r, float d, float e, vec3 world, vec3
   r = .96;
 }
 `, { SINK: '0.048', GROOVE: '0.055' });
+
+const PASTURE = ground([.085, .115, .047], .8, GROUNDS.glen.layers, COMMON_HEAD + `
+float groove, peat, turf;
+void groundWeights(inout float w[LAYERS], inout float puddle, float d, float e, float wet, float canopy, float rocky, float growth, vec3 N, vec2 xz, float n1, float n2, float n3) {
+  float flecks = .18 * (n1 - .5) + .19 * (n2 - .5) + .06 * (vnoise(xz * 6.5) - .5);
+  groove = smoothstep(.035, .38, canopy + flecks * .46);
+  float crag = smoothstep(.2, .8, rocky + flecks * 1.6) * (1. - .55 * groove);
+  peat = smoothstep(.48, .785, wet + flecks + .39 * groove) * (1. - crag);
+  turf = saturate(1. - peat - crag);
+  float moor = smoothstep(.4, .75, n3 + .18 * n1) * growth * .42;
+  w[2] = peat; w[3] = turf * (1. - moor); w[7] = turf * moor;
+  w[6] = crag; w[0] = .33 * groove + .25 * smoothstep(.48, .72, n1) * peat;
+  // A shine on the churned ground and standing water only where the bank levels out.
+  puddle = -1.1 + .78 * peat + .3 * groove + .26 * (n1 - .5) - .1 * (1. - N.y);
+  if (N.y < .98) puddle = min(-.1, puddle);
+}
+#define PAINT
+void groundPaint(inout vec3 c, inout float r, float d, float e, vec3 world, vec3 N, float n1, float n2, float n3, float dist) {
+  float lime = vnoise(world.xz * .082 + 9.) * .62 + n2 * .38;
+  c *= mix(vec3(1.), vec3(1.16, 2.22, 1.03) * (.78 + .52 * lime), turf);
+  c *= mix(vec3(1.), vec3(1.34, .72, .37) * (.77 + .36 * n2), peat);
+  c *= 1. - .3 * groove;
+  r = mix(r, .69, peat * .76 + groove * .2);
+}
+`, { SINK: '0.05', GROOVE: '0.08' });
+
+const SLABS = ground([.21, .20, .19], .9, GROUNDS.col.layers, COMMON_HEAD + `
+float loose;
+void groundWeights(inout float w[LAYERS], inout float puddle, float d, float e, float wet, float canopy, float rocky, float growth, vec3 N, vec2 xz, float n1, float n2, float n3) {
+  loose = smoothstep(.15, .88, canopy + .39 * (n1 - .5) + .32 * (n2 - .5));
+  w[5] = loose * smoothstep(.1, .61, N.y); w[6] = 1.0 - w[5];
+  puddle = -4.;
+}
+#define PAINT
+void groundPaint(inout vec3 c, inout float r, float d, float e, vec3 world, vec3 N, float n1, float n2, float n3, float dist) {
+  vec2 p = vec2(world.x + world.z * .15, world.z - .47 * world.y + world.x * .28);
+  float flake = .64 * n2 + .36 * n1;
+  float crack = crazed(p * vec2(.54, .34) + .16 * flake);
+  float seam = 1.0 - smoothstep(.002, .014 + .015 * flake, crack);
+  float lip = smoothstep(.0, .027, crack) * (1. - smoothstep(.027, .054, crack));
+  float worn = 1. - loose;
+  c *= mix(vec3(.70, .71, .75), vec3(1.25, 1.10, .95), worn) * (.72 + .36 * n1 + .22 * n3);
+  float bed = .5 + .5 * sin(world.y * 1.42 + n1 + world.x * .62 + 1.75 * n2);
+  c *= mix(vec3(1.0), mix(vec3(.56,.56,.61), vec3(1.26,1.19,1.06), smoothstep(.28, .72, bed)), loose * .74);
+  c *= 1.0 + worn * (.17 * lip - .75 * seam) * (1.0 - smoothstep(13., 46., dist));
+  r = mix(.69, .97, loose);
+}
+`, { SINK: '0.0', GROOVE: '0.0' });
+
+export const BANKS = { sand: DUNE, grass: PASTURE, rock: SLABS };

@@ -1,6 +1,6 @@
 import type { PlaceId, StageData, StageSpec } from '../contracts.ts';
 import { AIR_BLUR_FRAGMENT, AIR_FRAGMENT, AIR_REACH, noise3D } from './air.ts';
-import { DUNE } from './banks.ts';
+import { BANKS } from './banks.ts';
 import { FrameBlock, View } from './frame.ts';
 import { prepare } from './folded.ts';
 import { Device, type Program, type Target, type Tex } from './gl.ts';
@@ -108,14 +108,15 @@ export class Renderer {
 
   /** The compiler gets what draws the land of a place while its road is still being made. The ground alone can take it a second. Returns those that `load` uses at once */
   foresee(place: PlaceId, hill?: StageSpec['hill']): Program[] {
-    const { g } = this, look = hill === 'sand' ? DUNE : GROUNDS[place]; g.freeTarget(g.target([g.texture({ width: 1, height: 1, format: 'rg8' })], null)); // `target` asks about a kind of picture once, and in the middle of loading the answer takes a fifth of a second (maps.ts)
+    const { g } = this, look = hill ? BANKS[hill] : GROUNDS[place]; g.freeTarget(g.target([g.texture({ width: 1, height: 1, format: 'rg8' })], null)); // `target` asks about a kind of picture once, and in the middle of loading the answer takes a fifth of a second (maps.ts)
     compileSurface(g, terrainSurface(look)); floraPrograms(g, look.defines); return [flatProgram(g), ...mapPrograms(g), ...bakePrograms(g)];
   }
 
   async load(stage: StageData, layerSize: number, step: (done: number) => void) {
     this.air = AIRS[stage.spec.look];
-    if (stage.spec.hill) this.air = { ...this.air, sunSide: -1.88 };
-    const look = this.soil = stage.spec.hill === 'sand' ? DUNE : GROUNDS[stage.spec.place]; this.wind[0] = 0.8; this.wind[1] = 0.6;
+    if (stage.spec.hill === 'grass') this.air = { ...this.air, rain: .46, wet: .82, fog: { ...this.air.fog, banks: .19, density: .00198, haze: .00075 } };
+    else if (stage.spec.hill) this.air = { ...this.air, sunSide: stage.spec.hill === 'sand' ? -1.88 : 1.94 };
+    const look = this.soil = stage.spec.hill ? BANKS[stage.spec.hill] : GROUNDS[stage.spec.place]; this.wind[0] = 0.8; this.wind[1] = 0.6;
     // the soil of a place weighs 90 MB: two stages of one place share it, and it goes when another place comes
     const old = this.layers, drop = (l: { color: Tex; normal: Tex }) => { this.g.freeTexture(l.color); this.g.freeTexture(l.normal); }, fresh = old && this.layersOf === look ? null : loadLayers(this.g, look, layerSize, d => step(d * 0.6));
     const [layers] = await Promise.all([fresh ?? old!, this.sky.load(this.air, roadAhead(stage)), this.g.linked(this.foresee(stage.spec.place, stage.spec.hill))]).catch(problem => { fresh?.then(drop, () => {}); throw problem; }); this.layers = layers; this.layersOf = look;

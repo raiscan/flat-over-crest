@@ -379,20 +379,22 @@ export class CameraRig {
       fov = fixed ? clamp(2 * Math.atan((4.4 + long * 1.3) / Math.max(3, d)) / RAD, 15, 58) : 45;
     } else if (hill) {
       if (isOnboard) view.mode = 'chase';
-      // Stand off the left footrest as the ground comes up. Keep the horizon level so both wheels and the drop are in view.
+      // Stand off one footrest as the ground comes up. Keep the horizon level so both wheels and the drop are in view.
       const far = mode === 'far', high = smoothstep(16, 58, car.s);
       const fall = car.shed?.[1] ?? 0, down = lookBack ? 1 : smoothstep(0, .7, fall);
       // Let the rider and bike part company at arm's length before opening up the view down to the gate.
       const close = lookBack ? 0 : smoothstep(.01, .21, fall) * (1 - smoothstep(.34, .63, fall));
-      const angle = lerp(this.heading * (1 - .38 * high) - (.055 + (far ? .33 : .63) * high), -2.54, down);
-      const dx = Math.sin(angle), dz = Math.cos(angle), side = high * (1 - down) * .37;
+      const bank = hill === 'rock' ? 1 : -1;
+      const angle = lerp(this.heading * (1 - .38 * high) + bank * (.055 + (far ? .33 : .63) * high), bank * 2.54, down);
+      const dx = Math.sin(angle), dz = Math.cos(angle), side = -bank * high * (1 - down) * .37;
       const distance = lerp((far ? 8.3 : 4.95 + .27 * high) + .45 * speedMix, 6.33, down) - 2.04 * close;
       arm[0] = p[0] + dx * distance; arm[2] = p[2] + dz * distance;
       const lift = lerp((far ? 2 : .9) - .66 * high, 8.35, down) - close * 2.1;
       arm[1] = Math.max(this.ground.height(arm[0], arm[2]) + .42, p[1] + lift + jitter * Math.sin(phase));
       aim[0] = p[0] + side * dz; aim[2] = p[2] - side * dx + .7 * down;
-      aim[1] = p[1] + lerp(far ? 3.75 - 1.2 * high : 1.81 - .87 * high, .58, down) - .31 * close;
-      fov = lerp((far ? 54 : 56) + high + speedMix * 4, 62, down);
+      const edge = hill === 'rock' ? (1 - high) * (1 - down) : 0;
+      aim[1] = p[1] + lerp(far ? 3.75 - 1.2 * high : 1.81 - .87 * high, .58, down) - .31 * close + edge * .31;
+      fov = lerp((far ? 54 : 56) + high + speedMix * 4, 62, down) + edge * 3;
     } else {
       const far = mode === 'far', side = lookBack ? -1 : 1, lag = clamp((speed - this.speed) * (0.10 + 0.4 * brawn), -0.7, 0.9 + brawn); // it runs away from the camera
       // Leave sky above the reader even when he stands up on the driver's shoulders.

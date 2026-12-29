@@ -29,6 +29,8 @@ const canvas = { width: 1280, height: 720, getContext: () => gl, addEventListene
 (globalThis as any).ImageBitmap ??= class {}; const quiet = console.warn, sorry = globalThis.fetch; console.warn = () => {}; (globalThis as any).fetch = async () => new Response('', { status: 404 }); process.on('unhandledRejection', () => {}); // no files are needed
 const world = new World(canvas), g = world.r.g; paintPrograms(g); new Atlas(world.r); new Opening(world.r); new Room(world.r); new HillPosts(world.r, () => false);
 place = 'climb-sand'; world.r.foresee('dunes', 'sand');
+place = 'climb-grass'; world.r.foresee('glen', 'grass');
+place = 'climb-rock'; world.r.foresee('col', 'rock');
 for (const p of PLACES) { place = p; world.r.foresee(p); }
 for (const [name, look] of Object.entries(LATE)) { place = name; look.extras?.(world.r); }
 console.warn = quiet; globalThis.fetch = sorry;
