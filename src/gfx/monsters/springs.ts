@@ -76,12 +76,10 @@ function passing({ car, race, host }: Moment) {
  * Only a fresh knock counts towards the next broken clip. The tape has the original times, including on rewind. */
 export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
   const duration = id === 'stilts' ? .61 : id === 'pogo' ? 1.02 : 1.74;
-  const moving = new Map<string, Place | null>();
   // Clipped parts (each tooth, each milk bottle) have no spring of their own.
   const clips = new Set(['parent', 'show', 'hit', 'lose', 'off', 'toss', 'roll', 'float', 'lay']);
   const pins = hinges.map(({ name, axis, pin, spec }, index) => {
     const out: Place = { at: [...pin], q: [0, 0, 0, 1] };
-    moving.set(name, spec.show ? null : out);
     const find = (key?: string) => {
       if (!key) return -1;
       const i = hinges.findIndex(h => h.name === 'spring_' + key);
@@ -89,13 +87,14 @@ export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
       return i;
     };
     const fixed = Object.keys(spec).every(key => clips.has(key));
-    return { name, pin, axis, spec, out, fixed, parent: find(spec.parent), cover: find(spec.show),
+    return { name, pin, axis, spec, out, visible: !spec.show, fixed, parent: find(spec.parent), cover: find(spec.show),
       toss: spec.toss ? flight(hinges[index]) : undefined, gone: Infinity, count: 0, lastHit: -1, hit: -1, broken: false,
       omega: (spec.hz ?? 2.6) * tau, phase: index * 2.4, angle: 0, rate: 0 };
   });
   const bend = new Bend();
-  const motion: Motion = { burn: 0, heat: 0, bend: Infinity, bendSpeed: 0, knock: Infinity, knockSpeed: 0, frontLeft: 0, frontRight: 0, side: 0, pitch: 0, landings: 0, pass: 0, toots: 0, time: 0, rear: 0, horn: 0, spin: 0, speed: 0, rpm: 0, throttle: 0, air: 0, brake: 0 };
+  const motion: Motion = { burn: 0, heat: 0, bend: Infinity, bendSpeed: 0, knock: Infinity, knockSpeed: 0, frontLeft: 0, frontRight: 0, side: 0, pitch: 0, landings: 0, pass: 0, toots: 0, time: 0, front: 0, rear: 0, horn: 0, spin: 0, speed: 0, rpm: 0, throttle: 0, air: 0, brake: 0 };
   let when = -1, hitAt = -Infinity, cursor = 0, sample: VehicleState | undefined;
+  const byName = new Map(pins.map(p => [p.name, p]));
   function reset() {
     cursor = motion.landings = motion.toots = 0; when = -1; bend.reset(); hitAt = -Infinity; motion.knockSpeed = 0;
     for (const p of pins) {
@@ -104,7 +103,7 @@ export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
         for (let i = 0; i < 3; i++) { p.out.at[i] = p.pin[i]; p.out.q[i] = 0; }
         p.out.q[3] = 1;
       }
-      moving.set(p.name, p.spec.show ? null : p.out);
+      p.visible = !p.spec.show;
     }
   }
   function impact(m: Moment, at: number, speed: number) {
@@ -149,20 +148,21 @@ export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
     const [a, b, c, w] = q;
     motion.side = (1 - 2 * (b * b + c * c)) * car.vel[0] + 2 * ((a * b + w * c) * car.vel[1] + (a * c - w * b) * car.vel[2]);
     motion.frontLeft = car.wheels[0].travel; motion.frontRight = car.wheels[1].travel;
+    motion.front = Math.max(-1, Math.min(1, car.wheels[0].steer / TRAVEL[id].lock));
     motion.rear = Math.max(-1, Math.min(1, car.wheels[2].steer / TRAVEL[id].rear)); motion.spin = car.wheels[2].spin;
     motion.burn = id === 'stilts' ? car.shed?.[2] ?? 0 : 0;
     motion.heat = id === 'stilts' ? car.shed?.[3] ?? 0 : 0;
     motion.speed = car.speed; motion.rpm = car.rpm; motion.throttle = car.throttle; motion.brake = car.brake; motion.air = car.airTime;
     for (const p of pins) {
-      const { name, pin, spec, omega, axis, out } = p;
+      const { pin, spec, omega, axis, out } = p;
       if (p.gone <= time) {
-        if (p.toss && time - p.gone < 4) { p.toss.draw(time - p.gone, m, out); moving.set(name, out); }
-        else moving.set(name, null);
+        if (p.toss && time - p.gone < 4) { p.toss.draw(time - p.gone, m, out); p.visible = true; }
+        else p.visible = false;
         continue;
       }
       const parent = pins[p.parent];
-      if (p.cover >= 0 && pins[p.cover].gone > time || parent && moving.get(parent.name) === null) { moving.set(name, null); continue; }
-      moving.set(name, out);
+      if (p.cover >= 0 && pins[p.cover].gone > time || parent && !parent.visible) { p.visible = false; continue; }
+      p.visible = true;
       if (p.fixed) {
         if (parent) {
           for (let i = 0; i < 3; i++) out.at[i] = pin[i] - parent.pin[i];
@@ -177,10 +177,10 @@ export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
       const t = ((car.shed?.[1] ?? 0) - (spec.delay ?? 0)) / (spec.duration ?? duration);
       motion.horn = t > 0 && t < 1 ? t : 0;
       const up = spec.exhaust ? spec.exhaust(motion) : Math.sin(motion.horn * Math.PI);
-      if (spec.exhaust && (m.parked || !up)) { moving.set(name, null); continue; }
+      if (spec.exhaust && (m.parked || !up)) { p.visible = false; continue; }
       const target = (spec.throttle ?? 0) * car.throttle + (spec.wind ?? 0) * speed + swing + (spec.rear ?? 0) * motion.rear
         + (spec.horn ?? 0) * up + (spec.move?.(motion) ?? 0)
-        + (spec.flutter ?? 0) * speed * (Math.sin(time * omega + p.phase) + .38 * Math.cos(time * omega * 1.63));
+        + (spec.flutter ? spec.flutter * speed * (Math.sin(time * omega + p.phase) + .38 * Math.cos(time * omega * 1.63)) : 0);
       const goal = m.parked ? 0 : Math.max(low, Math.min(limit, p.broken ? limit * .91 + .52 * swing : target));
       for (let i = 0; i < n; i++) {
         p.rate += (omega * omega * (goal - p.angle) - 2 * (spec.damping ?? .32) * omega * p.rate) * h;
@@ -203,7 +203,7 @@ export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
       }
       if (spec.drift) {
         const t = (time + p.phase) % 1.42;
-        if (m.parked || t > 1 || Math.abs(speed) < .12) { moving.set(name, null); continue; }
+        if (m.parked || t > 1 || Math.abs(speed) < .12) { p.visible = false; continue; }
         at[0] += spec.drift[0] * t + .126 * Math.sin(12 * t);
         at[1] += spec.drift[1] * t - 1.65 * t * t;
         at[2] += spec.drift[2] * t + .49 * car.speed * t * t;
@@ -214,5 +214,9 @@ export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
       }
     }
   }
-  return { reset, update, pose: (name: string) => moving.get(name) };
+  function pose(name: string) {
+    const p = byName.get(name);
+    return !p ? undefined : p.visible ? p.out : null;
+  }
+  return { reset, update, pose };
 }

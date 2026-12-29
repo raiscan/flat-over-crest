@@ -30,7 +30,8 @@ export interface Motion {
   /** Lateral velocity in m/s, positive to the right of the truck. */ side: number;
   /** Radians nose up. Hard landings this run. Overtaken on the left (−1), right (+1) or nobody (0). */
   pitch: number; landings: number; pass: number; toots: number;
-  time: number; rear: number; horn: number; spin: number; rpm: number; throttle: number; speed: number; air: number; brake: number;
+  /** Steering, from −1 at right lock to +1 at left lock. */ front: number; rear: number;
+  time: number; horn: number; spin: number; rpm: number; throttle: number; speed: number; air: number; brake: number;
 }
 export type Spring = {
   /** Axis of the hinge. Default is X, like the jaw of a puppet. */ axis?: V;

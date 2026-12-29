@@ -48,10 +48,11 @@ const place = (): Place => ({ at: [0, 0, 0], q: [0, 0, 0, 1] });
 /** Between two points, along local +Y. Spin the splines about that line. */
 function between(p: Place, end: V, rest: number, spin: number) {
   const x = end[0] - p.at[0], y = end[1] - p.at[1], z = end[2] - p.at[2];
-  const l = Math.hypot(x, y, z), norm = Math.hypot(z, -x, l + y);
+  const l = Math.sqrt(x * x + y * y + z * z), norm = Math.sqrt(z * z + x * x + (l + y) * (l + y));
   const a = norm < .000001 ? 1 : z / norm, b = norm < .000001 ? 0 : -x / norm, w = norm < .000001 ? 0 : (l + y) / norm;
-  const sn = Math.sin(.5 * spin), cs = Math.cos(.5 * spin);
   p.stretch = l / rest;
+  if (!spin) { p.q[0] = a; p.q[1] = 0; p.q[2] = b; p.q[3] = w; return; }
+  const sn = Math.sin(.5 * spin), cs = Math.cos(.5 * spin);
   p.q[0] = a * cs - b * sn; p.q[1] = w * sn; p.q[2] = b * cs + a * sn; p.q[3] = w * cs;
 }
 export function act(id: CarId, hinges?: Hinge[]): Act | null {
@@ -66,7 +67,7 @@ export function act(id: CarId, hinges?: Hinge[]): Act | null {
     return p;
   });
   const axle = Array.from({ length: axles }, (_, i) => move('axle_' + corners[i * 2][0]));
-  const lift = new Float32Array(6), tilt = new Float32Array(3), end: V = [0, 0, 0];
+  const lift = new Float32Array(6), sine = new Float64Array(3), cosine = new Float64Array(3), end: V = [0, 0, 0];
   const crew = place(), head = place(), loose = hinges?.length ? springs(hinges, id) : null;
   const arms = [place(), place()], [, eye, cab] = MONSTER_SPEC[id].eye;
   const wheel = place(), motor = place(), flap = place(), pulley = place(), rpm = place(), speed = place();
@@ -76,7 +77,7 @@ export function act(id: CarId, hinges?: Hinge[]): Act | null {
   const point = (out: V, [x, y, z]: V, i: number) => {
     if (i < 0) { out[0] = x; out[1] = y; }
     else {
-      const a = Math.cos(tilt[i]), b = Math.sin(tilt[i]);
+      const a = cosine[i], b = sine[i];
       out[0] = x * a - (y - radius) * b;
       out[1] = axle[i].at[1] + x * b + (y - radius) * a;
     }
@@ -105,7 +106,8 @@ export function act(id: CarId, hinges?: Hinge[]): Act | null {
           at[0] = (j - .5) * track; at[1] = radius + lift[k]; at[2] = z;
         }
         const left = lift[i * 2], right = lift[i * 2 + 1];
-        const roll = tilt[i] = Math.atan((right - left) / track);
+        const roll = Math.atan((right - left) / track);
+        sine[i] = Math.sin(roll); cosine[i] = Math.cos(roll);
         p.at[1] = radius + .5 * (left + right); p.at[2] = z;
         p.q[2] = Math.sin(roll * .5); p.q[3] = Math.cos(roll * .5);
       }

@@ -140,7 +140,10 @@ function shade(sheet: Sheet, layer: Layer, x0: number, x1: number, y0: number, y
   y0 = Math.max(0, y0 + Math.min(0, v)); y1 = Math.min(h, y1 + Math.max(0, v));
   for (let y = y0; y < y1; y++) for (let x = x0, i = y * w + x; x < x1; x++, i++) {
     const d = field[i], back = shift && x >= u && x < w + u ? field[i - shift] ?? -1e4 : d, a = Math.max(d, back) + outer + .5;
-    if (a <= 0) continue;
+    // Half-size liveries sample four colours before blending with the paint. Continue the rim
+    // through the transparent texel next to it, even across the diagonal.
+    const z = i * 4;
+    if (a < -Math.SQRT2 || a <= 0 && rgba[z + 3]) continue;
     let c = back > d ? wall : dark;
     if (rim && a < 1 + rim * scale) c = mix(edge, c, a - rim * scale);
     if (shift && c !== dark) c = mix(c, dark, d + border + .5);
@@ -149,9 +152,8 @@ function shade(sheet: Sheet, layer: Layer, x0: number, x1: number, y0: number, y
       const colour = typeof ink === 'number' ? ink : ink((x + .5) / sx + left, (y + .5) / sy + top, d / scale, light);
       c = key && d < .5 ? mix(c, colour, d + .5) : colour;
     }
-    const z = i * 4;
-    if (a >= 1) {
-      rgba[z] = c >> 16; rgba[z + 1] = c >> 8 & 255; rgba[z + 2] = c & 255; rgba[z + 3] = 255;
+    if (a >= 1 || a <= 0) {
+      rgba[z] = c >> 16; rgba[z + 1] = c >> 8 & 255; rgba[z + 2] = c & 255; rgba[z + 3] = a > 0 ? 255 : 0;
       continue;
     }
     const f = a, g = (1 - f) * rgba[z + 3] / 255, o = f + g;

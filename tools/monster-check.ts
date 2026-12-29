@@ -28,7 +28,7 @@ export function packed(file: string) {
   return brotliCompressSync(source).byteLength + engine;
 }
 // Curved wings, brush tufts and the turbine trade a tighter size limit for more triangles.
-const sculpture = new Map([['paws', 14000], ['numbernine', 20000], ['blower', 16000], ['matador', 16000]]);
+const sculpture = new Map([['paws', 14000], ['numbernine', 20000], ['crocula', 20000], ['blower', 16000], ['matador', 16000]]);
 type Tri = [V, V, V];
 const dot = (a: V, b: V) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 function pierce([a, b, c]: Tri, eye: V, ray: V) {
