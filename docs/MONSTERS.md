@@ -162,6 +162,7 @@ k.reveal('lid', () => k.box('accent', [0, k.floor + .23, k.tail - .8], [.32, .16
 ```
 
 - `rear` pulls by this many radians with full left on the rear wheels, the opposite on full right. Positive Y rotation turns the nose left. `horn` pulls by this many radians at the middle of the trick. `hop` moves the pin by [x,y,z] at the same instant. `delay` and `duration` override when the pull starts and how long it takes, in seconds. Default lengths are .61, 1.02 and 1.74 for Stilts, Pogo and Sixpence.
+- `m.knock` is seconds since the last impact and `Infinity` before the first. `m.knockSpeed` is the jolt that reached the body in m/s. A post that gives way passes on less of the blow than a wall. When several things hit at once the hardest one counts. Both values follow the replay, even on rewind.
 - `m.bend` is seconds since the last clean corner began, `Infinity` before the first or just after seeking on the film. `m.bendSpeed` is the speed at entry in m/s. The sound uses the same trigger.
 - `m.toots` counts the tricks that went off, starting at 1 during the first trick. For a sleeping gull give `{ sleep: true }` as the fourth argument to `gull`.
 - `motor` turns a pin continuously in radians per second, including in the garage. It adds to the angle after the stops, like `spin`. `m.side` is lateral velocity, positive to the right of the truck in m/s.

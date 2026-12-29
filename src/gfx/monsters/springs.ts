@@ -90,16 +90,17 @@ export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
       omega: (spec.hz ?? 2.6) * tau, phase: index * 2.4, angle: 0, rate: 0 };
   });
   const bend = new Bend();
-  const motion: Motion = { bend: Infinity, bendSpeed: 0, frontLeft: 0, frontRight: 0, side: 0, pitch: 0, landings: 0, pass: 0, toots: 0, time: 0, rear: 0, horn: 0, spin: 0, speed: 0, throttle: 0, air: 0, brake: 0 };
-  let when = -1, cursor = 0, sample: VehicleState | undefined;
+  const motion: Motion = { bend: Infinity, bendSpeed: 0, knock: Infinity, knockSpeed: 0, frontLeft: 0, frontRight: 0, side: 0, pitch: 0, landings: 0, pass: 0, toots: 0, time: 0, rear: 0, horn: 0, spin: 0, speed: 0, throttle: 0, air: 0, brake: 0 };
+  let when = -1, hitAt = -Infinity, cursor = 0, sample: VehicleState | undefined;
   function reset() {
-    cursor = motion.landings = motion.toots = 0; when = -1; bend.reset();
+    cursor = motion.landings = motion.toots = 0; when = -1; bend.reset(); hitAt = -Infinity; motion.knockSpeed = 0;
     for (const p of pins) {
       p.angle = p.rate = p.count = 0; p.gone = Infinity; p.broken = false; p.lastHit = p.hit = -1;
       moving.set(p.name, p.spec.show ? null : p.out);
     }
   }
   function impact(m: Moment, at: number, speed: number) {
+    if (speed > 0 && (at > hitAt || speed > motion.knockSpeed)) { hitAt = at; motion.knockSpeed = speed; }
     for (const p of pins) {
       if (speed >= (p.spec.hang ?? Infinity)) p.broken = true;
       if (p.gone < Infinity || speed < (p.spec.lose ?? Infinity) || at - p.lastHit < .16) continue;
@@ -131,6 +132,7 @@ export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
         event(m, e.event, e.time);
       }
     } else if (!m.parked) for (const e of m.events) event(m, e, time);
+    motion.knock = time - hitAt;
     const dt = Math.min(.1, Math.max(0, m.dt)), n = Math.max(1, Math.ceil(dt * 120)), h = dt / n;
     const speed = Math.min(1.35, Math.max(-.54, car.speed / 25)), [x, y, z] = m.push;
     const q = car.quat;
