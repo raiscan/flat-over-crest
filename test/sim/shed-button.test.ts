@@ -3,7 +3,8 @@ import { SHED, type ShedCar, type SimEvent, type Trick } from '../../src/contrac
 import { fixture, gas, run } from './fixture';
 
 /** what says that a press has been taken */
-const taken: Record<ShedCar, Trick> = { runnerbean: 'mop', royal: 'lean', potato: 'bounce', fishtank: 'fire', puddle: 'wheelie', margherita: 'pizza', longweekend: 'notch', fullenglish: 'sizzle', boilwash: 'spin', kettle: 'whistle', sidekick: 'push', piggyback: 'fly', dafter: 'steam', marketday: 'toss', greatgrandad: 'cap', centopiedi: 'wave', soupkitchen: 'dinner', secondwind: 'parp' };
+const taken: Record<ShedCar, Trick> = { runnerbean: 'mop', royal: 'lean', potato: 'bounce', fishtank: 'fire', puddle: 'wheelie', margherita: 'pizza', longweekend: 'notch', fullenglish: 'sizzle', boilwash: 'spin', kettle: 'whistle', sidekick: 'push', piggyback: 'fly', dafter: 'steam', marketday: 'toss', greatgrandad: 'cap', centopiedi: 'wave', soupkitchen: 'dinner', secondwind: 'parp',
+  soletrader: 'dash' };
 
 for (const id of SHED) test(`${id}: a button that is still down after being put back is no new press`, () => {
   const v = fixture().vehicle(id), down = { ...gas(.2), aero: true }, events: SimEvent[] = [];

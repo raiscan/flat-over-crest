@@ -3,6 +3,7 @@ import { frameOf } from '../shared/bikes';
 import { sound, type Noise } from './foley';
 import { pedalState } from '../shared/secondwind';
 import { Valve } from './secondwind';
+import { beds, Footsteps } from './footsteps';
 import { Passenger } from './onesies';
 import type { Horn } from './horn';
 import type { AudioLibrary } from './library';
@@ -12,7 +13,8 @@ import { clamp, gain, panAt, steer } from './nodes';
 const cheerAt = [4.09, 5.08, 4.63, 5.48];
 const squeeze = [0, -49, 28, -21];
 /** what the horn does as well; on a bike from the garage it is only a horn */
-const button: Partial<Record<ShedCar | GarageBike, Trick>> = { runnerbean: 'mop', royal: 'lean', potato: 'bounce', fishtank: 'fire', puddle: 'wheelie', margherita: 'pizza', longweekend: 'notch', fullenglish: 'sizzle', boilwash: 'spin', kettle: 'whistle', sidekick: 'push', piggyback: 'fly', dafter: 'steam', marketday: 'toss', greatgrandad: 'cap', centopiedi: 'wave', soupkitchen: 'dinner' };
+const button: Partial<Record<ShedCar | GarageBike, Trick>> = { runnerbean: 'mop', royal: 'lean', potato: 'bounce', fishtank: 'fire', puddle: 'wheelie', margherita: 'pizza', longweekend: 'notch', fullenglish: 'sizzle', boilwash: 'spin', kettle: 'whistle', sidekick: 'push', piggyback: 'fly', dafter: 'steam', marketday: 'toss', greatgrandad: 'cap', centopiedi: 'wave', soupkitchen: 'dinner',
+  soletrader: 'dash' };
 // Use idle time in the garage and on the start line. A tap before then can still make its own sound immediately.
 const dressed = ['call', 'fly', 'grunt', 'squeak', 'mount'] as const;
 const loose: Record<ShedCar | GarageBike, Noise[]> = {
@@ -27,6 +29,7 @@ const loose: Record<ShedCar | GarageBike, Noise[]> = {
   billycan: ['fall', 'mount', 'chatter'], conker: ['fall', 'mount', 'chatter'], mousetrap: ['fall', 'mount', 'chatter'], lighthouse: ['fall', 'mount', 'chatter'], elbows: ['fall', 'mount', 'chatter'], carryon: ['fall', 'mount', 'chatter'], organetto: ['fall', 'mount', 'chatter'], teaspoon: ['fall', 'mount', 'chatter'], toaster: ['fall', 'mount', 'chatter'], settee: ['fall', 'mount', 'chatter'], tembo: ['fall', 'mount', 'chatter'], tabby: ['fall', 'mount', 'chatter'], carousel: ['fall', 'mount', 'chatter'], piggyback: ['fly', 'grunt', 'squeak', 'mount'],
   sidekick: ['push', 'sprint', 'fall', 'mount', 'page', 'lean', 'right', 'chatter'],
   dafter: ['steam', 'chatter'], marketday: ['toss', 'chatter'], greatgrandad: ['cap', 'chatter'], centopiedi: ['wave', 'chatter'], soupkitchen: ['dinner', 'chatter', 'cups'],
+  soletrader: ['pat', 'pebbles', 'bog', 'paddle', 'powder', 'pant', 'cool', 'dash', 'chatter'],
 };
 
 interface Bed { player: AudioBufferSourceNode; volume: GainNode }
@@ -39,6 +42,7 @@ export class ShedSound {
   private readonly beds: Bed[] = [];
   private readonly spots: Spot[] = [];
   private readonly passenger?: Passenger;
+  private readonly feet?: Footsteps;
   private readonly takes = new Map<Noise | 'call' | 'crowd', number>();
   private nextCall = 0;
   private readonly live = new Set<AudioBufferSourceNode>();
@@ -72,6 +76,13 @@ export class ShedSound {
       this.loop('track', -.32); this.loop('crawl', -.32);
       this.loop('track', .32); this.loop('crawl', .32);
       this.loop('squeal'); this.loop('turret');
+    } else if (id === 'soletrader') {
+      for (const name of beds) this.loop(name);
+      const ears = [.26, -.26].map(side => { const pan = ctx.createStereoPanner(); pan.pan.value = side; pan.connect(this.out); return pan; });
+      this.feet = new Footsteps((name, at, loud, pitch, side) => {
+        const step = this.play(name, at, loud, undefined, undefined, ears[side]);
+        if (step) step.playbackRate.value = this.pitch * pitch;
+      }, this.roll.bind(this));
     } else if (id === 'piggyback') {
       if (mate !== 'rory') this.passenger = new Passenger(ctx, mate);
       this.loop('tread'); this.loop('scrape'); this.loop('flap');
@@ -146,7 +157,8 @@ export class ShedSound {
       this.roll(0, speed / 12, .24 * clamp(speed / 3) * (speed > 14 ? 1 : 1 - .94 * car.throttle), time);
       this.roll(1, .73 + .38 * air, age ? 0 : .18 * clamp((air - .9) * 16), time);
       this.valve.run(this.out, time, air, age, frame.replaySpeed, frame.sought);
-    } else if (this.id === 'royal') this.roll(0, .72 + car.rpm / 6100, state?.[3] ? .035 : .087 + .06 * clamp(speed / 21), time);
+    } else if (this.feet) this.feet.update(car, time, steady);
+    else if (this.id === 'royal') this.roll(0, .72 + car.rpm / 6100, state?.[3] ? .035 : .087 + .06 * clamp(speed / 21), time);
     else if (this.beds.length) this.roll(0, speed / 13, .178 * clamp(speed / 4) * (1 - .38 * car.throttle), time);
 
     if (this.id === 'potato') {
@@ -171,6 +183,7 @@ export class ShedSound {
   }
 
   private honk(time: number, kind: HornKind, to?: AudioNode) {
+    if (this.feet && kind === 'own') return; // They need all the air they have for the shout.
     if (this.passenger && kind === 'own') {
       if (!to && time < this.nextCall) return;
       const voice = this.play('call', time, 1, to);
@@ -217,7 +230,7 @@ export class ShedSound {
     steer(spot.pan.pan, panAt(at, camera, d), time, .024);
   }
 
-  private play(name: Noise | 'call' | 'crowd', time: number, amount = 1, to?: AudioNode, at?: Vec3) {
+  private play(name: Noise | 'call' | 'crowd', time: number, amount = 1, to?: AudioNode, at?: Vec3, ear?: AudioNode) {
     const ctx = this.ctx, crowd = name === 'crowd';
     const take = this.takes.get(name) ?? 0;
     const buffer = crowd ? this.library.get('crowd') : this.noise(name, take);
@@ -231,7 +244,7 @@ export class ShedSound {
       volume.gain.value = 0; volume.connect(spot.pan); this.hills.carry(spot.pan);
       this.spots.push(spot); this.place(spot, this.last);
     } else {
-      volume.gain.value = amount; volume.connect(to ?? this.out); player.playbackRate.value = to ? 1 : this.pitch;
+      volume.gain.value = amount; volume.connect(to ?? ear ?? this.out); player.playbackRate.value = to ? 1 : this.pitch;
     }
     if (crowd) {
       const cheer = gain(ctx, volume);
@@ -312,6 +325,10 @@ export class ShedSound {
         break;
       case 'parp': break; // the valve follows the tape, including when the button comes up
       case 'fall': this.play(this.id === 'piggyback' ? 'squeak' : 'fall', time, loud, to); break;
+      case 'dash':
+        this.play('dash', time, .93, to);
+        if (to) { this.play('patter', time + .12, .53, to); this.play('pant', time + 1.07, .67, to); }
+        break;
       case 'push': this.play(size < .75 ? 'sprint' : 'push', time, 1, to); break;
       case 'delivered': this.play('crowd', time, 1.1, to, pos); break;
       default: this.play(what, time, loud, to); break;

@@ -1,5 +1,5 @@
 /**
- * The shed behind the garage: things with an engine that nobody asked for. A sofa, a tank, whatever has fewer wheels than a car should have.
+ * The shed behind the garage: machines nobody asked for. A sofa, a tank, whatever has fewer wheels than a car should have.
  *
  * They are there to be laughed at, so three things hold for all of them. Everybody can have them soon, for some silly deed or by cheating. They go everywhere that one
  * goes for fun: every road, every circuit, against each other from two computers. And no career has heard of them. That is why they are not in CARS (src/contracts.ts).
@@ -26,7 +26,8 @@ export const motorbike = (id: CarId): boolean => (MOTORBIKES as readonly CarId[]
 /** Nobody keeps the score. */
 export const forFun = (id: CarId): boolean => inShed(id) && !motorbike(id);
 
-export const DEEDS = { tipped: 'royal', nap: 'potato', knocks: 'fishtank', splashes: 'puddle', finish: 'margherita', late: 'longweekend', breakfast: 'fullenglish', whirl: 'boilwash', rain: 'kettle', jump: 'sidekick', toots: 'piggyback', flat: 'dafter', field: 'marketday', slow: 'greatgrandad', backwards: 'centopiedi', supper: 'soupkitchen', coast: 'secondwind' } as const;
+export const DEEDS = { tipped: 'royal', nap: 'potato', knocks: 'fishtank', splashes: 'puddle', finish: 'margherita', late: 'longweekend', breakfast: 'fullenglish', whirl: 'boilwash', rain: 'kettle', jump: 'sidekick', toots: 'piggyback', flat: 'dafter', field: 'marketday', slow: 'greatgrandad', backwards: 'centopiedi', supper: 'soupkitchen', coast: 'secondwind',
+  both: 'soletrader' } as const;
 export type Deed = keyof typeof DEEDS;
 export const JUMP = 10, KNOCKS = 30, SPLASHES = 5, TOOTS = 10;
 /** the trucks: so fast, never faster than that (m/s), so many seconds on the grass and metres backwards */ export const FLAT = 50, SLOW = 13.9, FIELD = 10, BACKWARDS = 50;
@@ -52,4 +53,5 @@ export const TRICK: Record<ShedCar, { word: string; event: string; one: string; 
   centopiedi: { word: 'Wave', event: 'wave', one: 'Wave', plural: 'Waves' },
   secondwind: { word: 'Parp', event: 'parp', one: 'Parp', plural: 'Parps' },
   soupkitchen: { word: 'Dinner', event: 'dinner', one: 'Call to dinner', plural: 'Calls to dinner' },
+  soletrader: { word: 'Dash', event: 'dash', one: 'Dash', plural: 'Dashes' },
 };

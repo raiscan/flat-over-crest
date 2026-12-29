@@ -150,14 +150,24 @@ test('button or directions for all of them, also when sitting on a paint row', (
   }
 });
 
+test('one step to the right takes you from the push bike to the Sole Trader', () => {
+  const { ui, root, press } = game(); ui.go('shed');
+  const bike = SHED.indexOf('secondwind');
+  expect(bike % 4).toBeLessThan(3);
+  root.querySelectorAll('.shelf .tile')[bike]!.click(); press('right');
+  expect(root.querySelector('.shelf .is-focus')!.dataset.car).toBe('soletrader');
+  press('left'); expect(root.querySelector('.shelf .is-focus')!.dataset.car).toBe('secondwind');
+  ui.dispose();
+});
+
 test('the last tile takes them all, then up and down stay in their column', () => {
   const { ui, root, shed, press } = game(); ui.go('shed');
-  const focus = () => root.querySelector('.shelf .is-focus')!, across = 3, lowest = (column: number) => SHED.findLast((_, i) => i % across === column)!;
+  const focus = () => root.querySelector('.shelf .is-focus')!, across = 4, lowest = (column: number) => SHED.findLast((_, i) => i % across === column)!;
   press('left'); expect(focus().textContent).toContain('Cheat: all of them'); press('left'); expect(focus().dataset.car).toBe(SHED.at(-1)!);
-  press('right', 'right'); expect(focus().dataset.car).toBe('runnerbean'); press('right', 'right', 'up'); expect(focus().textContent).toContain('Cheat: all of them');
-  press('up'); expect(focus().dataset.car).toBe(lowest(2)); press('down', 'down'); expect(focus().dataset.car).toBe('potato');
+  press('right', 'right'); expect(focus().dataset.car).toBe('runnerbean'); press('right', 'right', 'right', 'up'); expect(focus().textContent).toContain('Cheat: all of them');
+  press('up'); expect(focus().dataset.car).toBe(lowest(3)); press('down', 'down'); expect(focus().dataset.car).toBe('fishtank');
   press('up', 'ok'); expect(SHED.every(id => shed.has(id))).toBe(true); expect(focus().dataset.car).toBe('royal');
-  for (const column of [1, 2, 0]) {
+  for (const column of [1, 2, 3, 0]) {
     while (SHED.indexOf(focus().dataset.car as never) !== column) press('right');
     press('up'); expect(focus().dataset.car).toBe(lowest(column)); press('down'); expect(focus().dataset.car).toBe(SHED[column]!);
     for (let i = column; i < SHED.length; i += across) { expect(focus().dataset.car).toBe(SHED[i]!); press('down'); }
@@ -173,4 +183,16 @@ test('the solo bikes and board have numbers and paint, and no stickers', () => {
     expect(rows.includes('Stickers')).toBe(!frameOf(SHED[i]!) && SHED[i] !== 'piggyback'); expect(rows).toContain('Start number'); expect(rows).toContain('Paint');
   }
   ui.dispose();
+});
+
+test('the Sole Trader can change who writes on the slate and keep both runners when the voice is off', () => {
+  const { root, ui, shed, press, settings } = game();
+  shed.open('soletrader'); ui.go('garage');
+  root.querySelectorAll('.foc-mark').slice(-SHED.length)[SHED.indexOf('soletrader')]!.click(); press('down');
+  const prompt = () => root.querySelector('.foc-garage .foc-prompts')!.textContent;
+  expect(prompt()).toContain('Run!');
+  const name = () => root.querySelectorAll('.foc-row').find(r => r.style.display !== 'none' && r.querySelector('.k')?.textContent === 'Co-driver')!.querySelector('.txt')!.textContent;
+  for (const who of CO_DRIVERS) { expect(settings().coDriver).toBe(who); expect(name()).toBe(CO_DRIVER[who].name); press('right'); }
+  expect(settings().coDriver).toBe('off'); expect(name()).toBe('Quiet');
+  press('up', 'left'); expect(prompt()).toContain('Rev it!'); ui.dispose();
 });
