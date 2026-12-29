@@ -187,12 +187,25 @@ export class Signs {
         } else {
           const radius = Math.max(.7, (size < 0 ? Math.min(-size * w, h * 17) : size * h) / 200);
           for (let p = 1; p < pts.length; p++) {
-            const [a, b] = pts[p - 1], [u, v] = pts[p], dx = u - a, dy = v - b, d = dx * dx + dy * dy || 1;
-            const left = Math.max(x, Math.floor(Math.min(a, u) - radius)), right = Math.min(x + w, Math.ceil(Math.max(a, u) + radius));
+            // Each row of a round stroke is one run, bounded by two caps and two straight edges.
+            const [a, b] = pts[p - 1], [u, v] = pts[p], dx = u - a, dy = v - b, f = radius / (Math.hypot(dx, dy) || 1);
             const low = Math.max(y, Math.floor(Math.min(b, v) - radius)), high = Math.min(y + h, Math.ceil(Math.max(b, v) + radius));
-            for (let j = low; j < high; j++) for (let i = left; i < right; i++) {
-              const f = i + .5 - a, g = j + .5 - b, t = Math.max(0, Math.min(1, (f * dx + g * dy) / d));
-              if ((f - t * dx) ** 2 + (g - t * dy) ** 2 <= radius * radius) put(i, j);
+            for (let j = low; j < high; j++) {
+              const da = j + .5 - b, db = j + .5 - v, r = radius * radius;
+              let l = x + w, t = x;
+              if (da * da <= r) {
+                const d = Math.sqrt(r - da * da); l = a - d; t = a + d;
+              }
+              if (db * db <= r) {
+                const d = Math.sqrt(r - db * db); l = Math.min(l, u - d); t = Math.max(t, u + d);
+              }
+              if (dy) for (let s = -1; s <= 1; s += 2) {
+                const q = (da - s * dx * f) / dy;
+                if (q < 0 || q > 1) continue;
+                const p = a + q * dx - s * dy * f; l = Math.min(l, p); t = Math.max(t, p);
+              }
+              const start = Math.max(x, Math.ceil(l - .5)), end = Math.min(x + w, Math.floor(t + .5));
+              if (end > start) wash(start, j, end - start, 1);
             }
           }
         }

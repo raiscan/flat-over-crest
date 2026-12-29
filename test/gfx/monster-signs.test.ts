@@ -169,3 +169,23 @@ test('a curved name wraps outwards and reads from the left on either flank', () 
     expect(p.position[left * 3 + 2]).toBeCloseTo(.3 + s * 1.5, 5);
   }
 });
+
+test('round strokes keep their caps and the full width of a stripe at every angle', () => {
+  const sheet = new Signs(), lines: [number, number, number, number, number][] = [
+    [8, -2, 25, 84, 25], [12, 94, 38, 94, 86], [5, 7, 79, 81, 40], [20, 18, 13, 18, 13],
+    [2, 81, 13, 71, 33], [13, 44, 97, 52, 59], [5, 37, -7, -11, 84], [11, 5, 54, 86, 58],
+  ];
+  const { x, y, w, h } = sheet.reserve('primary', [.4, .29], p => {
+    for (const [width, a, b, c, d] of lines) p.line('#ffffff', width, [a, b], [c, d]);
+  });
+  const { decals } = sheet.print();
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const hit = lines.some(([width, a, b, c, d]) => {
+      const u = i + .5 - a * w / 100, v = j + .5 - b * h / 100;
+      const l = (c - a) * w / 100, t = (d - b) * h / 100;
+      const f = Math.max(0, Math.min(1, (u * l + v * t) / (l * l + t * t || 1)));
+      return Math.hypot(u - f * l, v - f * t) <= width * h / 200;
+    });
+    if (hit !== !!decals[((y + j) * paper + x + i) * 4 + 3]) throw Error('Missed a stroke at ' + i + ', ' + j);
+  }
+});
