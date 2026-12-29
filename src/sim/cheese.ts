@@ -57,7 +57,9 @@ class Field implements CheeseFrame {
         if (!w.age) w.vz = 5.6;
       } else if (w.caught >= 0) {
         if (++w.caught > 100) { w.number = -1; continue; }
-        w.y = this.ground.height(w.x, w.z) + CHEESES[w.kind].radius + smoothstep(0, 52, w.caught) * 1.55;
+        const lift = smoothstep(0, 52, w.caught);
+        w.y = this.ground.height(w.x, w.z) + CHEESES[w.kind].radius + lift * 1.55;
+        w.lean *= .93;
       } else this.roll(w);
     }
     for (let i = 0; i < RACK; i++) {
@@ -82,6 +84,14 @@ class Field implements CheeseFrame {
     const k = CHEESES[w.kind], r = k.radius;
     w.vy -= 9.81 * dt;
     w.x += w.vx * dt; w.y += w.vy * dt; w.z += w.vz * dt;
+    // Soft hedge inside the two ropes. A heavy wheel punches through the leaves
+    // and comes out listing. A glancing blow turns it back into the field.
+    const side = Math.sign(w.x), space = this.hill.width - .65 - k.width;
+    if (Math.abs(w.x) > space && side * w.vx > 0) {
+      w.x = side * space;
+      if (Math.abs(w.vx) > 2.9) w.side = side;
+      w.vx *= -.43; w.vz *= .94;
+    }
     const h = this.ground.sample(w.x, w.z, this.soil);
     const flat = Math.abs(dsin(w.lean)), reach = r * dcos(w.lean) + k.width * flat;
     const depth = reach - (w.y - h.y) * h.ny;
@@ -102,7 +112,7 @@ class Field implements CheeseFrame {
     const speed = Math.sqrt(w.vx * w.vx + w.vy * w.vy + w.vz * w.vz);
     w.spin += dt * speed * (1 - .78 * flat) / r;
     w.lean += dt * 11 * ((w.side ? 1.52 * w.side : .16 * dsin(.69 * w.spin + w.number) + .08 * w.vx) - w.lean);
-    if (w.z >= -12) { w.caught = 0; w.vx = w.vy = w.vz = 0; }
+    if (w.z >= 12) { w.z = 12; w.caught = 0; w.vx = w.vy = w.vz = 0; }
   }
 }
 

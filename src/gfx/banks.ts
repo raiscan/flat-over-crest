@@ -1,4 +1,5 @@
 /** The same masks guide the tyres and the eye on each face. */
+import { MEADOW } from './meadow.ts';
 import { GROUNDS } from './places.ts';
 import { SAND_LAYERS } from './place/sand.ts';
 import { COMMON_HEAD, ground } from './roads.ts';
@@ -83,4 +84,4 @@ void groundPaint(inout vec3 c, inout float r, float d, float e, vec3 world, vec3
 }
 `, { SINK: '0.0', GROOVE: '0.0' });
 
-export const BANKS = { sand: DUNE, grass: PASTURE, rock: SLABS, cheese: SLABS };
+export const BANKS = { sand: DUNE, grass: PASTURE, rock: SLABS, cheese: MEADOW };

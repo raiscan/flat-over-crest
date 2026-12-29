@@ -90,7 +90,7 @@ export class HillPosts implements Extra {
       c.fillStyle = '#ffbf00'; c.fillRect(0, y, 18, 128);
       c.fillStyle = '#fff8df'; c.font = '600 120px "FOC Cond", sans-serif'; c.textAlign = 'right'; c.fillText(String(i * (feet ? 30 : 10)), 174, y + 106, 137);
       c.font = '600 64px "FOC Cond", sans-serif'; c.textAlign = 'left'; c.fillText(feet ? 'ft' : 'm', 183, y + 105);
-      post(side * 5.2, i * spacing, row);
+      post(side * (hill.hill === 'cheese' ? 15 : 5.2), i * spacing, row);
       if (hill.hill === 'grass') post(-side * 15, i * spacing, row);
       if (hill.width > 27) for (const edge of [-1, 1]) post(edge * 29 + side * 4, i * spacing, row);
     }
@@ -102,7 +102,7 @@ export class HillPosts implements Extra {
       c.fillText(name, 128, y + 65, 226);
       c.font = '600 46px "FOC Cond", sans-serif';
       c.fillText(Math.floor(height / (feet ? .3048 : 1)) + (feet ? ' ft' : ' m'), 128, y + 109, 196);
-      post(x, height, row, true, at);
+      post(hill.hill === 'cheese' && at === undefined ? Math.sign(x) * 13.8 : x, height, row, true, at);
     };
     const across = Math.min(1, hill.width / 28);
     flag(FOES[0].name, '#895326', 11, -3.2, hill.bronze);

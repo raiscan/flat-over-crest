@@ -11,6 +11,8 @@ const REACTION_PADDING = 1.15;
 export const jumpLength = (phase: number) => .42 + phase * .20;
 
 export interface Spectator {
+  duty?: import('./fair.ts').Duty;
+  point?: number;
   style: number;
   scale: number;
   phase: number;

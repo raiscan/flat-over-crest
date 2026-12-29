@@ -1,8 +1,10 @@
 /** One spoked mould and one draw for every wheel, even on the skyline. */
-import type { SceneFrame } from '../contracts.ts';
+import type { SceneFrame, StageData } from '../contracts.ts';
 import { CHEESES, RACK } from '../shared/cheese.ts';
 import { ATTR, type Device, type Mesh } from './gl.ts';
 import type { Extra } from './place/index.ts';
+import type { Site } from './props/index.ts';
+import { Sunday } from './sunday.ts';
 import type { Renderer } from './renderer.ts';
 import { bindShadow, compileSurface, type SurfacePrograms } from './surface.ts';
 
@@ -33,7 +35,9 @@ export class Cheeses implements Extra {
   private last = new Float32Array(RACK * 8);
   private ids = new Int32Array(RACK).fill(-1);
 
-  constructor(private r: Renderer) {
+  private dress: Sunday;
+  constructor(private r: Renderer, site?: Site | null) {
+    this.dress = new Sunday(r, site);
     this.programs = compileSurface(r.g, {
       name: 'cheeses', varyings: ['vec3 vLocal'],
       vertexHead: `layout(location=0) in vec3 aPosition; layout(location=1) in vec3 aNormal;
@@ -53,7 +57,7 @@ export class Cheeses implements Extra {
         s.rough = mix(.66,.34,wax);`,
     });
   }
-  async load() { this.mesh = mould(this.r.g); }
+  async load(stage: StageData) { this.dress.load(stage); this.mesh = mould(this.r.g); }
   update(scene: SceneFrame) {
     const race = scene.cheese, d = this.wheels;
     this.count = 0;
@@ -72,10 +76,11 @@ export class Cheeses implements Extra {
     }
   }
   draw(pass: 'g' | 'shadow' | 'probe', index: number) {
+    this.dress.draw(pass, index);
     if (!this.count || pass === 'shadow' && index > 1) return;
     const g = this.r.g, p = this.programs[pass].use().v('uCheese', this.wheels);
     if (pass === 'probe') bindShadow(g, p, this.r.shadows.target.depth);
     g.cull('back'); g.draw(this.mesh!, this.count);
   }
-  unload() { this.r.g.freeMesh(this.mesh); this.mesh = undefined; }
+  unload() { this.dress.unload(); this.r.g.freeMesh(this.mesh); this.mesh = undefined; }
 }
