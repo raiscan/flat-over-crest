@@ -152,6 +152,7 @@ void groundPaint(inout vec3 c, inout float r, float d, float e, vec3 world, vec3
 const layers = pass.ground.layers.slice();
 layers[2] = { name: 'gravel_loose', size: 2.2, bump: 1.03, tint: [.88, .83, .74] };
 layers[4] = { name: 'forest_floor_leaves', size: 2.6, bump: .94 };
+layers[5] = { ...layers[5]!, road: true }; // loose stones along the edge of the gravel
 layers.push({ name: 'snow_packed', size: 2.5, bump: 1, road: true }, { name: 'ice', size: 2.4, bump: .94, road: true });
 
 const sky = pass.airs.pass_dusk!;
