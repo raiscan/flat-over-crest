@@ -308,6 +308,33 @@ test('a rival who took the simpler car borrows the close steering wheel too, kee
   } finally { fine.resolve(); rival.adopt(null); owner.adopt(null); unplug(); }
 });
 
+test('High C needs a longer table for its close drawing, and the car goes on moving meanwhile', async () => {
+  const r = new Renderer(plugIn()), owner = new Car(r), rival = new Car(r, owner);
+  const fine = Promise.withResolvers<void>();
+  line.before = name => name === 'car/highc/car.glb' ? fine.promise : undefined;
+  try {
+    await owner.choose('highc'); rival.adopt(owner.model!.twin());
+    const scene: SceneFrame = { dt: 1/60, camera: newCamera(), car: vehicleState(), ghost: null, lights: { head: false, brake: false, reverse: false },
+      horn: false, events: [], lens: null, exposure: 0, filter: 'none', doors: false, tyres: 'gravel', ringed: false };
+    const both = [owner, rival].map(car => ({ car, rig: car['rig'] }));
+    for (const { car } of both) car.update(scene);
+    scene.camera.cut = false;
+    const first = owner.model!.cabin!.first, rows = both.map(({ rig }) => rig.table.height), before = both.map(({ rig }) => rig['data'].slice(0, 20 * first));
+    fine.resolve(); await owner.model!.whole;
+    scene.car!.pos = [.4, 0, -.9]; scene.car!.quat = [0, Math.sin(.05), 0, Math.cos(.05)];
+    both.forEach(({ car, rig }, k) => {
+      car.update(scene);
+      expect(rig.table.height).toBeGreaterThan(rows[k]);
+      expect(rig.was).toEqual([0, 0, 0]); expect(rig.pos).toEqual([.4, 0, -.9]);
+      for (const name of ['body', 'steering_wheel']) {
+        const o = 20 * owner.model!.index.get(name)!;
+        expect(rig['data'].slice(o + 8, o + 16)).toEqual(before[k].slice(o, o + 8));
+        expect(rig['data'].slice(o, o + 8)).not.toEqual(before[k].slice(o, o + 8));
+      }
+    });
+  } finally { fine.resolve(); rival.adopt(null); owner.adopt(null); unplug(); }
+});
+
 test('the seats carry the measured knees and wrists through packing, without a second suit', async () => {
   await MeshoptEncoder.ready;
   for (const id of ALL_CARS) {

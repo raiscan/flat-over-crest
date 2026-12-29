@@ -73,7 +73,7 @@ class Rig {
       const g = this.r.g;
       g.freeTexture(this.table);
       this.table = g.texture({ width: 5, height: 128, format: 'rgba32f', filter: 'nearest', name: 'car parts' });
-      this.data = new Float32Array(5 * this.table.height * 4); this.fresh = true;
+      const kept = this.data; this.data = new Float32Array(5 * this.table.height * 4); this.data.set(kept);
     }
     const d = this.data; this.was = this.fresh ? [...pos] : this.pos; this.pos = [...pos]; this.quat = quat;
     // The close drawing may insert extra parts just before the crew. Start the
