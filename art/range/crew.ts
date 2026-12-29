@@ -387,16 +387,16 @@ export function notes(p: Press, name: string) {
   if (near) for (const s of sides) for (const y of [.422, .208]) p.tube(name, 'mustard', [s * .078, y, z], [s * .078, y, z + .009], .0075, 8, true);
 }
 export function crew(p: Press, prefix: string, clothes: Clothes = 'rally', options: Outfit = {}) {
-  const root = 'crew_' + prefix + '_', passenger = !!options.passenger;
-  if (options.helmet && !options.cloth) helmet(p, root + 'head', options.helmet, passenger, options.stripe);
+  const root = 'crew_' + prefix + '_', passenger = !!options.passenger, lid = options.cloth ? undefined : options.helmet;
+  if (lid) helmet(p, root + 'head', lid, passenger, options.stripe);
   else hood(p, root + 'head', clothes, options);
-  if (clothes === 'chef') toque(p, root + 'head', !!options.helmet && !options.cloth);
+  if (clothes === 'chef') toque(p, root + 'head', !!lid);
   if (options.headOnly) return;
   const coat = options.cloth ? options.cloth.coat : clothes === 'tweed' ? 'tweed' : clothes === 'gown' ? passenger ? 'scarlet' : 'sky' : clothes === 'wax' ? passenger ? 'mustard' : 'wax' :
     clothes === 'chef' ? 'wool' : clothes === 'cross' ? 'sky' : 'serge';
-  jacket(p, root + 'chest', clothes, coat, passenger, options.cloth, !!options.helmet && !options.cloth && muffled(options.helmet));
+  jacket(p, root + 'chest', clothes, coat, passenger, options.cloth, lid && muffled(lid));
   limbs(p, root, clothes, coat, passenger, options.flatBoots, options.cloth, options.iron);
-  if (options.helmet && !options.cloth) muffler(p, root, options.helmet, passenger, !!options.tails);
+  if (lid) muffler(p, root, lid, passenger, !!options.tails);
   // Give the undriven GLB a pose too. Its rest heights are what the dirt and snow go by.
   const figure = new Figure(prefix, !!options.iron);
   if (clothes === 'cross' || clothes === 'wax' && !passenger) figure.pegs(0, .964, .2);

@@ -62,8 +62,32 @@ test('both helmets wear the paint of the bike and keep an opening at every dista
         const paint = parts.find(p => p.material === 'paint');
         expect(paint?.uv?.length, where).toBeGreaterThan(0);
         expect(paint!.uv!.every(n => n >= 0 && n < 1), where).toBeTrue();
-        for (const part of parts) expect(materials[part.material], where + ' ' + part.material).toBeDefined();
+        for (const { material, normal: n } of parts) {
+          expect(materials[material], where + ' ' + material).toBeDefined();
+          let error = 0;
+          for (let k = 0; k < n.length; k += 3) error = Math.max(error, Math.abs(Math.hypot(n[k], n[k + 1], n[k + 2]) - 1));
+          expect(error, where + ' ' + material).toBeLessThan(.001);
+        }
       }
     }
+  }
+});
+
+test('the three colours in a checked scarf run from under the goggles into the collar', async () => {
+  for (const id of ['kettle', 'sidekick', 'longweekend']) {
+    const nodes = parseGLB(await Bun.file('assets/car/' + id + '/car.glb').arrayBuffer());
+    const colours = (piece: string, low: number, high: number) => {
+      const result = new Set<string>();
+      for (const { material, position: p } of nodes.find(n => n.name === 'crew_rider_' + piece)!.parts) {
+        let from = Infinity, to = -Infinity;
+        for (let i = 0; i < p.length; i += 3) if (Math.abs(p[i]) < .09 && p[i + 2] < -.08) {
+          from = Math.min(from, p[i + 1]); to = Math.max(to, p[i + 1]);
+        }
+        if (from < low && to > high) result.add(material);
+      }
+      return result;
+    };
+    const chin = colours('head', -.08, -.03), coat = colours('chest', .50, .56);
+    expect([...chin].filter(m => coat.has(m)), id).toHaveLength(3);
   }
 });
