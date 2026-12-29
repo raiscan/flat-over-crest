@@ -3,6 +3,7 @@ import type { AudioFrame, CarId, CoDriverId, HitKind, HornKind, OwnEngine, Place
 import { factsOf } from '../shared/places';
 import { createEngine, voiceOf, type Engine } from './engine';
 import type { EngineId } from './engine-model';
+import { sound } from './foley';
 import { Horn } from './horn';
 import { AudioLibrary, roadBeds } from './library';
 import type { Slice } from './library';
@@ -146,6 +147,7 @@ export class RallyAudio {
   private carDistance = 0;
   private carPanValue = 0;
   private voiceLevel = volumes.voice;
+  private bells?: Loop;
   private stoneBed?: Loop;
   private randomState = 0x6a2e497;
   private nextHonk = 0;
@@ -224,6 +226,7 @@ export class RallyAudio {
         this.stoneBed = this.startLoop(grit, this.tyreFilter, stone[1], stone[1] + stone[2]);
       }
     }
+    if (place === 'nose') this.bells ??= this.startLoop(sound(this.ctx, 'cowbells', 0), this.crowdPan);
     if (!this.placeBeds.has(place)) {
       this.placeBeds.set(place, this.startLoop(this.library.get(place)!, this.buses.effects));
     }
@@ -359,6 +362,11 @@ export class RallyAudio {
       this.automate(wind.level, (frame.wind * (1 - 0.36 * frame.forest) * 0.19 +
         (speedWeight + brawn * 0.8 * clamp((speed - 30) / 50)) * (cockpit ? 0.1 : 0.33) * ground) * (trackside ? 0.7 : 1), time, 0.13);
       this.automate(wind.rate, 0.79 + speedWeight * 0.36, time, 0.13);
+    }
+    if (this.bells) {
+      const meadow = clamp(1.4 - Math.abs(car.s - 3250) * .011);
+      const face = car.s > 3900 && car.s < 4940 ? clamp(1.2 - frame.crowdDistance / 41) : 0;
+      this.automate(this.bells.level, frame.place === 'nose' ? Math.max(.65 * meadow, face) * (cockpit ? .19 : .38) : 0, time, .13);
     }
     const crowd = this.common.get('crowd');
     if (crowd) {
