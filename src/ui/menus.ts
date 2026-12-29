@@ -737,7 +737,7 @@ export class HowToScreen implements Screen {
   private tabEls: HTMLElement[] = [];
   private pages: HTMLElement[];
   private cols = h('div', 'cols rise');
-  constructor(private ctx: Ctx) {
+  constructor(private ctx: Ctx, private riding?: () => CarId | undefined) {
     const signs = h('div', 'signs');
     const one = (n: PaceNote, name: string, text: string) => signs.appendChild(h('div', 'sign', noteSign(n), h('b', '', name), h('span', '', text)));
     one(sample('corner', 'R', 6), '6', 'Flat out');
@@ -784,7 +784,7 @@ export class HowToScreen implements Screen {
   }
   refresh(): void {
     this.prompts.set([{ nav: 'tabL', label: 'Page' }, { nav: 'tabR', label: 'Page' }, { nav: 'back', label: 'Back' }]);
-    const { cols, ctx } = this, { car } = ctx.settings(), { pops, fan } = CAR_SPEC[car];
+    const { cols, ctx } = this, car = this.riding?.() ?? ctx.settings().car, { pops, fan } = CAR_SPEC[car];
     const horn: (typeof CONTROLS)[number] | null = inShed(car) ? [TRICK[car].word, k => [padKey(k, 'horn')], 'B · L', TRICK[car].word] : DIAL.includes(car) ? FAN : pops && !fan ? SPOILER : null;
     clear(cols); toggle(cols, 'pedals', car === 'secondwind');
     for (const head of ['', 'Controller', 'Keyboard', 'Touch']) cols.appendChild(h('div', 'hd foc-label sig', head));
