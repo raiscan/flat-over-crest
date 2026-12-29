@@ -22,7 +22,14 @@ const pedalling = ['legs', 'too soon', 'one blast', 'short toots', 'hold on'] as
 const ink: Record<End, string> = { top: '#ffd04d', back: '#ff8355', stuck: '#73ccff', out: '#9d9e92', rock: '#d798ff', cheese: '#ffc538', home: '#92c47e' };
 type Help = keyof typeof LEVELS;
 const still = ['open', 'nine tenths', 'feather'] as const, learnt = ['off', 'light', 'medium'] as const;
-type Rider = typeof still[number] | 'first' | 'knows' | 'exact' | 'wide' | typeof pedalling[number];
+// A single sweep at a steady throttle, repeated against each of the three rows.
+const touches = [
+  { throttle: .7, steer: 1, seconds: .4, aim: 0 },
+  { throttle: .8, steer: 1, seconds: .4, aim: 0 },
+  { throttle: .45, steer: -1, seconds: .3, aim: 0 },
+  { throttle: .7, steer: -1, seconds: 1.1, aim: -8 },
+];
+type Rider = typeof still[number] | 'once' | 'first' | 'knows' | 'exact' | 'wide' | typeof pedalling[number];
 type Trial = {
   id: Bike; help: Help; way: Rider; go: number; line: number;
   x: number; s: number; height: number; time: number; why: End; speed: number;
@@ -33,6 +40,7 @@ const levels = Object.keys(LEVELS) as Help[];
  * hill, eight on the first evening. Look up the face, never at the result of another try. */
 export function rider(hill: Hill, id: Bike, way: Rider, help: Help, go = 0, aim = 0) {
   const rng = new Rng(14317 + go, hill.seed), miss = (n: number) => rng.range(-n, n);
+  const touch = way === 'once' ? touches[Math.floor(go / 3)] : null;
   const straight = way === 'open' || way === 'nine tenths' || way === 'feather';
   const first = way === 'first', knows = way === 'knows', feet = id === 'secondwind', delay = first ? 8 : knows ? 5 : 3;
   const sand = hill.hill === 'sand', grass = hill.hill === 'grass', rock = hill.hill === 'rock', cheese = hill.hill === 'cheese';
@@ -50,13 +58,19 @@ export function rider(hill: Hill, id: Bike, way: Rider, help: Help, go = 0, aim 
     rock ? shelf(s) + a + (b - a) * smoothstep(61, 78, s) + (c - b) * smoothstep(81, 97, s) :
     grass ? (-4.6 + a) * smoothstep(0, 60, s) + (8.75 + b - a) * smoothstep(61, 82, s) - (9.32 + b - c) * (first ? smoothstep(89, 104, s) : smoothstep(81, 100, s)) :
     spine(s, lane) + a + (b - a) * smoothstep(55, 71, s) + (c - b) * smoothstep(78, 94, s);
-  const angle = straight ? aim : cheese ? error : Math.atan((rock ? want(35) : want(52) + (grass && first ? lane * 8 : 0)) / (rock ? 35 : 52)) + error;
-  const gate = { ...neutral, steer: clamp(angle / (.65 - .06 * LEVELS[help].lane), -1, 1) };
+  const rate = .65 - .06 * LEVELS[help].lane;
+  // With one correction, set the heading at the gate to the nearest tick at full lock.
+  const angle = touch ? Math.round(-touch.aim * Math.PI / 180 / rate * 120) * rate / 120 :
+    straight ? aim : cheese ? error : Math.atan((rock ? want(35) : want(52) + (grass && first ? lane * 8 : 0)) / (rock ? 35 : 52)) + error;
+  const gate = { ...neutral, steer: clamp(angle / rate, -1, 1) };
   const hand = { ...neutral, throttle: 1 }, stick = new Float64Array(delay), gas = new Float64Array(delay).fill(1);
   let i = 0, easing = 0, spent = false;
   const ride = (car: VehicleState) => {
     const s = car.s, v = car.speed, forward = -car.vel[2], k = i % delay;
-    if (straight) {
+    if (touch) {
+      hand.steer = i * .05 < touch.seconds ? touch.steer : 0;
+      hand.throttle = touch.throttle;
+    } else if (straight) {
       if (way === 'feather' && !car.wheels[0].contact && car.angVel[0] > .12) easing = .13;
       hand.throttle = way === 'nine tenths' ? .9 : easing > 0 ? .48 : 1;
       easing -= .05;
@@ -156,6 +170,7 @@ export function measure(v: HillBike, lines = 25) {
   const reach = Math.atan(hill.width / (hill.hill === 'sand' ? 108 : hill.length));
   for (const help of levels) {
     const limit = Math.min(reach, .63 + (Math.atan(hill.width * .96 / hill.length) - .63) * LEVELS[help].lane * .25);
+    if (v.cheese && v.id !== 'secondwind') for (let go = 0; go < 3 * touches.length; go++) rides.push(trial(v, 'once', help, go));
     for (const way of still) for (let i = 0; i < lines; i++) {
       const aim = limit * (2 * i / (lines - 1) - 1);
       for (let row = 0; row < (v.cheese ? 3 : 1); row++) rides.push(trial(v, way, help, row, aim));
@@ -186,6 +201,8 @@ function table(hill: Hill, bikes: Bike[], rides: Trial[], check: boolean) {
     console.log(id.padEnd(12), (total(fixed) + '/' + fixed.length).padStart(7), ' ', numbers([bronze, silver, gold]), ' ', numbers(wins), '  ', String(exact.length).padStart(3), '  ', Number.isFinite(time) ? time.toFixed(2) : '–', '/', target ?? '–');
     const through = fixed.find(x => x.why === 'top');
     if (through) fail(id + ' straight through, ' + through.way + ', ' + through.help + ', aim ' + through.line.toFixed(3) + '°, row ' + through.go);
+    const once = gs.find(x => x.way === 'once' && x.why === 'top');
+    if (once) fail(id + ' one correction, ' + once.help + ', row ' + once.go % 3 + ', ' + JSON.stringify(touches[Math.floor(once.go / 3)]));
     if (bronze < 72 || gold > 8) fail(id + ' first evening');
     if (exact.length < 36 || target && (time >= target || time < target * .86)) fail(id + ' check the time on the good line');
     if (target) {

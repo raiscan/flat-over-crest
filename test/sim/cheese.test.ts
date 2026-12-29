@@ -115,6 +115,16 @@ test('the same shove sends the little one back and hardly moves the giant', () =
   expect(big.vx).toBeLessThan(1); expect(small.side).toBe(-1);
 });
 
+test('one sweep of the bars at a steady throttle cannot win Hard Cheese', () => {
+  const bike = new HillBike(stage, ground, 'carryon');
+  for (const help of Object.keys(LEVELS) as (keyof typeof LEVELS)[]) for (let row = 0; row < 3; row++) {
+    expect(trial(bike, 'once', help, row).why).not.toBe('top');
+    expect(trial(bike, 'once', help, row + 3).why).not.toBe('top');
+  }
+  expect(trial(new HillBike(stage, ground, 'toaster'), 'once', 'strong', 6).why).not.toBe('top');
+  expect(trial(new HillBike(stage, ground, 'carousel'), 'once', 'extra', 11).why).toBe('back');
+});
+
 test('the giant takes the line chosen at the gate on every row, even with full help', () => {
   const v = new HillBike(stage, ground, 'conker'), events: SimEvent[] = [], race = v.cheese!;
   for (const row of [0, 1, 2]) {

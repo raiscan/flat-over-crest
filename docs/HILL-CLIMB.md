@@ -59,7 +59,7 @@ bun tools/cheese.ts --shed --check
 
 The [first tool](../tools/climb.ts) sends four computer riders up all four hills. Each has the same set of attempts on every bike. Use `--hill cheese` to try just Hard Cheese. Add `--shed` to include the other solo bikes.
 
-- **Still** takes 25 aims on each of the six help settings, then leaves the bars alone. It tries full throttle, nine tenths and backing off as the front lifts. On Hard Cheese it tries every aim against all three rows.
+- **Still** takes 25 aims on each of the six help settings, then leaves the bars alone. It tries full throttle, nine tenths and backing off as the front lifts. On Hard Cheese it tries every aim against all three rows. A further check gives each motorbike one sweep of the bars at a steady throttle, then leaves the bars alone.
 - **First** gets 80 goes with full help. This rider holds the throttle, looks a second ahead and takes four tenths of a second to press a key.
 - **Knows** has learnt a line and takes a quarter of a second to react. The aim and the timing vary a little. There are 40 goes each on Off, Light and Medium.
 - **Exact** takes the same line with much smaller errors, 40 times on Medium. The time to beat allows a little over the middle time of the successful rides.

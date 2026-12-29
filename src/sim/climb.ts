@@ -292,7 +292,9 @@ export class HillBike implements Vehicle {
     this.tip += (torque * c.mass / (c.pitchInertia + c.mass * (arm * arm + c.cg * c.cg)) - 3.1 * this.tip - (15 + 5 * help) * tilt) * dt;
     // Over a short lip the loaded rear tyre drives the front into the air. Shut off just before it.
     const press = this.id === 'secondwind' ? Math.abs(hands.throttle - hands.brake) : hands.throttle;
-    this.pull += (press - this.pull) * 9 * dt;
+    // At speed on short grass even part throttle can fully load the tyre. Ease off to let it unload.
+    const pressure = this.cheese ? lerp(press, 1, smoothstep(.5, .6, press + .2 * smoothstep(3.5, 6, v))) : press;
+    this.pull += (pressure - this.pull) * 9 * dt;
     const arc = (this.s - (sand ? LIP : grass ? STEP : rock ? SLAB : SILL)) / .6;
     if (Math.abs(arc) < 1) {
       const kick = this.cheese ? 1.26 * this.pull : 1 - .68 * smoothstep(.5, 1, line);
