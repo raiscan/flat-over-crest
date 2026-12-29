@@ -405,6 +405,8 @@ export interface PrivateerView {
   /** Centre the part on the ramp. With a build, let it run up to the limit on the rollers. */
   bay?(look: import('../game/showroom.ts').Bay, run?: import('../sim/tuning.ts').Tuning): void;
   /** drives the road the event is on; the host answers as to startStage */ drive(): void;
+  /** A visit to the test track costs nothing and never starts an event. */
+  practise?(): void;
   /** power, weight, gear change, 0 to 100 and back, measured by driving it */ bench(m: Motor): Bench;
 }
 

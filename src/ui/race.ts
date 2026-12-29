@@ -166,7 +166,15 @@ export class LoadingScreen implements Screen {
   refresh(): void { this.prompts.set(this.free ? [{ nav: 'back', label: 'Back' }] : []); }
   begin(spec: StageSpec, against?: string, heat = false): void {
     const hill = spec.hill && hillById(spec.id);
-    this.map.el.hidden = !!hill; this.tipWord.textContent = hill ? 'Pick a line' : 'Co-driver says';
+    this.map.el.hidden = !!hill || !!spec.practice;
+    if (spec.practice) {
+      this.serial++; this.hasMap = true;
+      this.placeEl.textContent = 'Test track'; this.name.textContent = spec.name;
+      this.facts.textContent = 'Tarmac  ·  Gravel  ·  Snow';
+      this.tipWord.textContent = 'Free practice'; this.tip.textContent = 'Take as long as you like. Nothing to pay.';
+      this.shots.show('moose-1'); this.progress(0, 'Putting up the flags'); return;
+    }
+    this.tipWord.textContent = hill ? 'Pick a line' : 'Co-driver says';
     if (hill) {
       this.serial++; this.hasMap = true;
       this.placeEl.textContent = 'Hill climb'; this.name.textContent = hill.name;
