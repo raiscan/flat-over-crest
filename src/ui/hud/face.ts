@@ -1,3 +1,4 @@
+import { Breath } from '../soletrader.ts';
 import { s, toggle } from '../dom.ts';
 import { css } from '../css.ts';
 import { box, circle, clock, Drums, Glass, label, path, screw, Segments, type Hand } from './dials.ts';
@@ -26,6 +27,7 @@ const shift = ['#52ed84', '#fdc346', '#ff4836'];
 const lit = ['.14', '1'];
 
 export interface InstrumentSpec {
+  feet?: boolean;
   face: Face; scale: Scale; mph: boolean; night: boolean;
   /** last gear at the limiter, in km/h */ top: number;
   /** what the counter counts. Away from one's own car it is a trip meter. */
@@ -33,6 +35,7 @@ export interface InstrumentSpec {
 }
 
 export class Instruments {
+  private readonly feet?: Breath;
   private glass = new Glass();
   readonly el = this.glass.el;
   private speed?: Text;
@@ -69,6 +72,14 @@ export class Instruments {
     this.speedScale = speedScale(top, mph);
     this.el.classList.add(face);
     if (this.electric) this.el.classList.add('power');
+    if (spec.feet) {
+      this.feet = new Breath(this.el);
+      this.speed = this.number('speed', 295, 145, 117, white);
+      this.gear = this.number('gear', 408, 122, 41, orange);
+      this.el.append(label(407, 170, 22, this.unit, white, 600, 2));
+      this.lcd(318, 212, '#ced2d5');
+      return;
+    }
     switch (face) {
       case 'chrome': case 'farm': this.single(face === 'farm'); break;
       case 'twins': case 'tubes': this.pair(face === 'tubes'); break;
@@ -263,7 +274,7 @@ export class Instruments {
   }
 
   /** Speed in m/s, rpm or signed kW, elapsed seconds and the reading of the little counter. */
-  show(speed: number, gear: number, load: number, change: boolean, time: number, reading: number, hours = 0) {
+  show(speed: number, gear: number, load: number, change: boolean, time: number, reading: number, hours = 0, stride = 0, breath = 1) {
     const v = Math.abs(speed) * (this.spec.mph ? 2.236936 : 3.6), sp = Math.min(999, Math.round(v)), dt = time - this.time;
     this.time = time;
     if (sp !== this.lastSpeed) {
@@ -272,7 +283,8 @@ export class Instruments {
       if (this.speed) this.speed.data = numbers[sp];
       this.digital?.show(sp);
     }
-    if (gear !== this.lastGear) { this.lastGear = gear; this.gear.data = this.electric && gear >= 0 ? 'D' : gears[gear + 1] ?? String(gear); }
+    if (gear !== this.lastGear) { this.lastGear = gear; this.gear.data = this.feet && gear >= 0 ? '' : this.electric && gear >= 0 ? 'D' : gears[gear + 1] ?? String(gear); }
+    this.feet?.show(speed, stride, breath);
     if (change !== this.lastShift) { this.lastShift = change; toggle(this.el, 'shift', change); }
     const z = this.spec.scale, q = fraction(z, load);
     this.speedometer?.move(fraction(this.speedScale, v), dt);

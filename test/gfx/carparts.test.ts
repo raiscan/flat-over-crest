@@ -2,6 +2,7 @@ import { expect, spyOn, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { ALL_CARS, CAR_SPEC, DEALER_ONLY } from '../../src/contracts.ts';
 import { PRIVATE_CARS, lineOf } from '../../src/shared/privateer/cars.ts';
+import { assemble } from '../../src/gfx/monsters/coach.ts';
 import { giveArms } from '../../src/gfx/arms.ts';
 import { hangs, qturn } from '../../src/gfx/car.ts';
 import { CarModel, doorsOf, lampRows, lidsOf } from '../../src/gfx/carmodel.ts';
@@ -71,7 +72,8 @@ test('lamps on the roof and lamps in the bumper are two rows, a pair side by sid
 test('every car carries as many extra lamps as the shop promises, in the right place', async () => {
   for (const id of PRIVATE_CARS) {
     const lenses: number[][] = [];
-    for (const n of parseGLB(await Bun.file(`assets/car/${id}/car.glb`).arrayBuffer())) for (const p of n.parts) {
+    const nodes = id === 'moonster' ? assemble(id, 0).nodes : parseGLB(await Bun.file(`assets/car/${id}/car.glb`).arrayBuffer());
+    for (const n of nodes) for (const p of n.parts) {
       if (p.material !== 'lamp_drive') continue;
       // triangles with a corner in one place belong to one lamp
       const at = (i: number) => [0, 1, 2].map(k => p.position[i * 3 + k]!), up = new Map<string, string>();
@@ -120,8 +122,9 @@ test('every part and every window of every car stands where its finest model has
   const mm = (x: number, y: number, z: number) => `${Math.round(x * 1000) + 0} ${Math.round(y * 1000) + 0} ${Math.round(z * 1000) + 0}`;
   try {
     for (const id of ALL_CARS) {
-      if (!existsSync(`assets/car/${id}/car.glb`)) continue; const m = await CarModel.load(g, id); await m.whole; expect(m.fine).toBe(true);
-      const raw = readFileSync(`assets/car/${id}/car.glb`), want = new Set<string>(), nodes = parseGLB(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length) as ArrayBuffer); giveArms(nodes, id);
+      if (id !== 'moonster' && !existsSync(`assets/car/${id}/car.glb`)) continue; const m = await CarModel.load(g, id); await m.whole; expect(m.fine).toBe(true);
+      const want = new Set<string>(), nodes = id === 'moonster' ? assemble(id, 0).nodes : parseGLB(await Bun.file(`assets/car/${id}/car.glb`).arrayBuffer());
+      if (id !== 'moonster') giveArms(nodes, id);
       for (const n of nodes) if (n.parts.length) { const p = m.parts[m.index.get(n.name)!]; expect([id, n.name, ...p.at, ...p.turn]).toEqual([id, n.name, ...n.translation, ...n.rotation]); } // the simpler model comes first, and in two cars its steering wheel sits elsewhere
       for (const n of nodes) if (n.name.startsWith('glass')) for (const p of n.parts) for (let i = 0; i < p.position.length; i += 3) want.add(mm(p.position[i], p.position[i + 1], p.position[i + 2]));
       const { bytes } = m.lods[0].glass as unknown as { bytes: Uint8Array }, v = new DataView(bytes.buffer, bytes.byteOffset), got = new Set<string>(), doors = new Set<string>();

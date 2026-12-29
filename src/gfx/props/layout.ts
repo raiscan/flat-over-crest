@@ -1,6 +1,7 @@
 import type { Ground, StageData, PropPlacement } from '../../contracts.ts';
 import { Rng } from '../../shared/rng.ts';
 import { lateLook } from '../place/index.ts';
+import { appoint } from './fair.ts';
 import type { Spectator } from './crowd.ts';
 
 export interface PropInstance {
@@ -81,6 +82,7 @@ export function layOut(stage: StageData, ground: Ground) {
     const rng = new Rng(p.seed ?? stage.spec.seed, 982);
     const { x, y, z, yaw, n } = p;
     switch (p.type) {
+      case 'cow': break; // Grazes where we put her, with the other animals.
       case 'wall': break; // Stage scatter is already responsible for the dry-stone walls.
       case 'tape': case 'crowd': case 'parapet': case 'barrier': case 'fence':
         run(p, rng); break;
@@ -124,6 +126,9 @@ export function layOut(stage: StageData, ground: Ground) {
         }
         break;
       }
+      case 'catcher': case 'roller': case 'heaver': case 'starter':
+        person(p.type === 'starter' ? 3 : p.type === 'catcher' || yaw > 0 ? 0 : 2, x, z, yaw, rng, p.type === 'catcher' ? y : undefined);
+        appoint(people[people.length - 1], props[props.length - 1], p.type, n ?? 0); break;
       case 'marshal': person(rng.int(16, 17), x, z, yaw, rng); break;
       case 'photographer': person(rng.int(18, 19), x, z, yaw, rng); break;
       case 'gate': add(p.type, x, y - .06, z, yaw + Math.PI / 2, rng.next()); break;

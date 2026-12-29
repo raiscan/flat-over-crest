@@ -1,3 +1,4 @@
+import { bodyFor } from '../../src/gfx/monsters/rack.ts';
 /** Two players, seen from one of the two computers: the whole game with its real pages and a real line to the table. Only the picture, the sound and the making of a road are stand-ins. */
 import { afterAll, afterEach, beforeAll, expect, spyOn, test } from 'bun:test';
 import { close, El, open, page, put } from '../ui/page.ts';
@@ -13,13 +14,14 @@ import { Stages, type LoadedStage } from '../../src/game/stages.ts';
 import * as files from '../../src/shared/files.ts';
 import { mateOf } from '../../src/shared/onesies.ts';
 import type { Purse } from '../../src/game/purse.ts';
-import { STAGES } from '../../src/stage/index.ts';
+import { STAGES, otherWay } from '../../src/stage/index.ts';
 import * as ui from '../../src/ui/index.ts';
 import type { GameUI, UIHost } from '../../src/ui/types.ts';
 import { serve } from '../../tools/lan.ts';
-import { fixture } from '../sim/fixture.ts';
+import { Signal } from '../../src/net/wire.ts';
+import { fixture, gas } from '../sim/fixture.ts';
 
-const root = new El('div'), canvas = new El('canvas'), meta = new El('meta'), heard = { mate: '' }, quiet: any = new Proxy({}, { get: (_, k) => k === 'setMate' ? (who: string) => { heard.mate = who; } : async () => {} });
+const root = new El('div'), canvas = new El('canvas'), meta = new El('meta'), heard = { mate: '', crowd: 0 }, quiet: any = new Proxy({}, { get: (_, k) => k === 'update' ? (_: number, frame: { crowd: number }) => { heard.crowd = frame.crowd; } : k === 'setMate' ? (who: string) => { heard.mate = who; } : async () => {} });
 /** the pictures: none on a page nobody looks at, as in a browser */
 let running = true; const frames: ((at: number) => void)[] = []; const nap = (ms: number) => Bun.sleep(ms);
 beforeAll(() => { open(); put(later); void (async () => { while (running) { await nap(12); if (!page.hidden) for (const f of frames.splice(0)) f(performance.now()); } })(); });
@@ -135,8 +137,16 @@ test('home after the table was started again: nobody is said to have stopped who
   await until(() => game.duel!.view().line === 'on' && other.view().line === 'on' && game.duel!.view().other); game.finish(); await until(() => text().includes('You are home!')); expect(text()).not.toContain('stopped');
 }, 15_000);
 
+test('the other way needs both copies up to date, then the invitation brings both to the same start', async () => {
+  await meet(); pages.at(-1)!.go('two'); const stage = otherWay(STAGES[2]!);
+  game.duel!.look({ ...entry, car: 'vesper', ways: true }); other.pick(stage);
+  await until(() => text().includes('Update the game on the other computer first')); expect(game.duel!.racing).toBe(0);
+  other.look({ ...entry, ways: true }); await until(() => !game.duel!.view().old && !other.view().old);
+  await off_we_go(stage); other.loaded(400); await until(() => game.state.phase === 'running'); expect(game.state.stage!.id).toBe(stage.id);
+}, 15_000);
+
 test('both choose a stage in the same moment: both pages end up with the one the table took', async () => {
-  await meet(); pages.at(-1)!.go('two'); await nap(50); const name = () => root.querySelectorAll('.road')[0].textContent, ours = game.duel!.view().stage!;
+  await meet(); pages.at(-1)!.go('two'); await nap(50); const name = () => root.querySelectorAll('.road')[0].querySelector('.name')!.textContent, ours = game.duel!.view().stage!;
   key('right'); await nap(60); expect(name()).not.toEndWith(ours.name); other.pick(STAGES[4]); await until(() => game.duel!.view().stage!.id === STAGES[4].id); await nap(700); expect(name()).toEndWith(STAGES[4].name);
 }, 15_000);
 
@@ -192,13 +202,13 @@ test('a motorbike on either side is a race like any other: the time counts', asy
 
 test('every car is there to choose at the table, whatever has been won, and nobody takes it home', async () => {
   await meet(); const car = () => game.settings({}).car, ui = pages.at(-1)!, forSale = () => root.querySelectorAll('.foc-row').some(e => e.textContent.startsWith('Buy this ') && e.style.display !== 'none' && e.parentNode?.parentNode?.parentNode); ui.go('menu'); await nap(20); game.settings({ car: 'tarn' }); ui.go('two'); await until(() => other.view().other?.car === 'tarn');
-  press('Car'); expect(game.state.screen).toBe('garage'); const seen = new Set<string>(); for (let i = 0; i < 60 && !seen.has(car()); i++) { seen.add(car()); expect(forSale()).toBe(false); key('right'); }
+  press('Car'); expect(game.state.screen).toBe('garage'); const seen = new Set<string>(); for (let i = 0; i < 90 && !seen.has(car()); i++) { seen.add(car()); expect(forSale()).toBe(false); key('right'); }
   expect([...seen].sort()).toEqual([...CARS, ...BIKES].filter(id => !CAR_SPEC[id].soon && !WON.has(`car:${id}`)).concat(SHED).sort());
-  for (let i = 0; i < 60 && car() !== 'lama'; i++) key('right'); key('back'); expect(game.state.screen).toBe('two'); await until(() => other.view().other?.car === 'lama');
+  for (let i = 0; i < 90 && car() !== 'lama'; i++) key('right'); key('back'); expect(game.state.screen).toBe('two'); await until(() => other.view().other?.car === 'lama');
   await off_we_go(); other.loaded(400); await until(() => game.state.phase === 'running'); expect(world.driven ?? world.applied!.car).toBe('lama'); expect(other.theirs!.car).toBe('lama');
   other.out(); key('start'); press('Leave the stage'); expect(game.state.screen).toBe('two'); expect(car()).toBe('lama');
-  press('Back'); expect(game.state.screen).toBe('race'); expect(car()).toBe('tarn'); ui.go('garage'); expect(root.querySelectorAll('.foc-mark').length).toBeGreaterThan(0); const mine = new Set<string>(); for (let i = 0; i < 60 && !mine.has(car()); i++) { mine.add(car()); expect(forSale()).toBe(sold(car() as CarId)); key('right'); } /* at home again: what can be bought has its price, and what comes with a cup is a surprise */ expect([...mine]).toEqual([...mine].filter(id => sold(id as CarId) || !PRICE.has(`car:${id}`))); expect(mine.has('teatime')).toBe(true); expect(mine.has('lama')).toBe(false); for (let i = 0; i < 40 && car() !== 'teatime'; i++) key('right'); expect(forSale()).toBe(true); key('back'); expect(car()).toBe('tarn'); game.settings({ car: 'tarn' });
-  ui.go('two'); expect(car()).toBe('lama'); press('Car'); for (let i = 0; i < 60 && car() !== 'pip'; i++) key('right'); expect(car()).toBe('pip'); key('back'); press('Back'); expect(car()).toBe('tarn');
+  press('Back'); expect(game.state.screen).toBe('race'); expect(car()).toBe('tarn'); ui.go('garage'); expect(root.querySelectorAll('.foc-mark').length).toBeGreaterThan(0); const mine = new Set<string>(); for (let i = 0; i < 90 && !mine.has(car()); i++) { mine.add(car()); expect(forSale()).toBe(sold(car() as CarId)); key('right'); } /* at home again: what can be bought has its price, and what comes with a cup is a surprise */ expect([...mine]).toEqual([...mine].filter(id => sold(id as CarId) || !PRICE.has(`car:${id}`))); expect(mine.has('teatime')).toBe(true); expect(mine.has('lama')).toBe(false); for (let i = 0; i < 40 && car() !== 'teatime'; i++) key('right'); expect(forSale()).toBe(true); key('back'); expect(car()).toBe('tarn'); game.settings({ car: 'tarn' });
+  ui.go('two'); expect(car()).toBe('lama'); press('Car'); for (let i = 0; i < 90 && car() !== 'pip'; i++) key('right'); expect(car()).toBe('pip'); key('back'); press('Back'); expect(car()).toBe('tarn');
 }, 20_000);
 
 test('the trucks in the garage: unseen, then Grandad and three with padlock and price, bought there; at the table only one\u2019s own', async () => {
@@ -212,3 +222,89 @@ test('the trucks in the garage: unseen, then Grandad and three with padlock and 
   for (const page of ['rwc', 'rxwc'] as const) { ui.go(page); expect(car()).not.toBe('leek'); ui.go('menu'); expect(car()).toBe('leek'); } // it waits outside
   game.settings({ car: 'tarn' }); ui.go('two'); press('Car'); expect(seen()).toEqual(['grandad', 'leek']); key('back'); press('Back');
 }, 20_000);
+
+test('the other Plinth brings its own reader, stride and breath to the table', async () => {
+  await meet(); other.look({ ...entry, car: 'soletrader', mate: 'gran' });
+  await until(() => game.duel!.view().other?.car === 'soletrader');
+  await off_we_go(); other.loaded(400); await until(() => game.state.phase === 'running');
+  const them = vehicleState(); them.pos[2] = -10; them.shed = [.25, 3421.625, .125, -.5];
+  await until(() => { other.send(them, performance.now(), 0); return world.scene?.rival?.car.shed?.[1] === 3421.625; });
+  const guest = world.scene!.rival!;
+  expect(guest.id).toBe('soletrader'); expect(guest.mate).toBe('gran'); expect(guest.car.shed).toEqual(them.shed);
+  expect(game.shed.has('soletrader')).toBe(false);
+}, 15_000);
+
+test('two Pogos arrive with different bodies. A late change waits for the next race', async () => {
+  await meet(); pages.at(-1)!.go('two');
+  const change = (body: string) => {
+    const { cars } = game.settings({});
+    game.settings({ car: 'pogo', cars: { ...cars, pogo: { ...cars.pogo, body } } });
+  };
+  change('overbite');
+  other.look({ ...entry, car: 'pogo', livery: { ...entry.livery, body: 'pickup' } });
+  await until(() => game.duel!.theirs?.livery.body === 'pickup' && other.theirs?.livery.body === 'overbite');
+  expect(text()).toContain('TWICE A DAY'); expect(text()).toContain('Pickup');
+  await off_we_go(); other.loaded(400); await until(() => game.state.phase === 'running');
+  expect(world.applied!.cars.pogo.body).toBe('overbite');
+  const truck = vehicleState(); truck.pos[2] = -26; truck.wheels[3].steer = -.125;
+  await until(() => { other.send(truck, performance.now(), 0); return world.scene?.rival?.car.wheels[3].steer === -.125; });
+  expect(world.scene!.rival!.livery.body).toBe('pickup');
+  change('pickup'); await nap(40);
+  expect(game.settings({}).cars.pogo.body).toBe('pickup'); expect(world.applied!.cars.pogo.body).toBe('overbite');
+  expect(other.theirs!.livery.body).toBe('overbite');
+  other.out(); key('start'); press('Leave the stage');
+  await until(() => other.table!.seats[0]!.entry.livery.body === 'pickup' && other.table!.phase === 'lobby');
+  expect(world.applied!.cars.pogo.body).toBe('pickup'); game.settings({ car: 'vesper' });
+}, 15_000);
+
+test('only the truck that brought the turbine has it, including the picture from the other seat', async () => {
+  const jet = bodyFor('stilts', 'matador')!;
+  expect(jet.jet).toBeTrue();
+  await meet(); pages.at(-1)!.go('two');
+  const { cars } = game.settings({});
+  game.settings({ car: 'stilts', cars: { ...cars, stilts: { ...cars.stilts, body: 'pickup' } } });
+  other.look({ ...entry, car: 'stilts', livery: { ...entry.livery, body: jet.id } });
+  await until(() => game.duel!.theirs?.livery.body === jet.id && other.theirs?.livery.body === 'pickup');
+  await off_we_go(); other.loaded(400); await until(() => game.state.phase === 'running');
+  const truck = vehicleState(); truck.pos[2] = -26; truck.shed = [.25, 3, 1, .75];
+  await until(() => { other.send(truck, performance.now(), 0); return world.scene?.rival?.car.shed?.[2] === 1; });
+  expect(world.scene!.rival!.livery.body).toBe(jet.id);
+  expect(world.scene!.rival!.car.shed).toEqual(truck.shed);
+  expect(world.applied!.cars.stilts.body).toBe('pickup');
+  expect(game.state.car!.shed!.slice(2)).toEqual([0, 0]);
+  other.out(); key('start'); press('Leave the stage'); press('Back');
+  game.settings({ car: 'vesper' });
+}, 15_000);
+
+test('the crowd crosses the table, the flower stays with the driver', async () => {
+  await meet(); pages.at(-1)!.go('two'); game.settings({ car: 'stilts' });
+  await until(() => other.theirCar === 'stilts' || other.view().other?.car === 'stilts');
+  await off_we_go(); other.loaded(400); await until(() => game.state.phase === 'running');
+  const them = vehicleState(); them.pos[2] = -181; them.pos[1] = height(STAGES[1]!.id);
+  await until(() => { other.send(them, performance.now(), Signal.Cheer); return !!world.scene?.rival && heard.crowd === 1; });
+  expect(game.shed.roses).toBe(0); expect(root.querySelector('.foc-ole')).toBeFalsy();
+  await until(() => { other.send(them, performance.now(), 0); return heard.crowd < 1; });
+  const car = game.state.car!;
+  game.drive(gas()); car.vel[1] = 5; car.vel[2] = -28;
+  await until(() => car.airTime > .08); game.drive({ ...gas(), aero: true });
+  await until(() => game.shed.roses === 1);
+  expect(root.querySelector('.foc-ole')?.textContent).toBe('OLÉ!');
+  await until(() => { other.update(performance.now(), () => 0); return other.rival.signals & Signal.Cheer; });
+  game.finish(); await until(() => game.state.screen === 'two' && text().includes('One rose.'));
+  other.out(); press('Back');
+}, 15_000);
+
+test('a Matador on the other side of the table needs no shed body in its entry', async () => {
+  await meet(); pages.at(-1)!.go('two');
+  other.look({ ...entry, car: 'moonster' });
+  await until(() => game.duel!.theirs?.car === 'moonster');
+  expect(text()).toContain('Matador');
+  await off_we_go(); other.loaded(400); await until(() => game.state.phase === 'running');
+  const truck = vehicleState(); truck.pos[2] = -26; truck.shed = [.125, .25, 1, .875];
+  truck.wheels[2].steer = truck.wheels[3].steer = -.125;
+  await until(() => { other.send(truck, performance.now(), 0); return world.scene?.rival?.car.shed?.[2] === 1; });
+  const seen = world.scene!.rival!;
+  expect(seen.id).toBe('moonster'); expect(seen.livery.body).toBeUndefined();
+  expect(seen.car.shed).toEqual(truck.shed); expect(seen.car.wheels[3].steer).toBe(-.125);
+  other.out(); key('start'); press('Leave the stage'); press('Back');
+}, 15_000);

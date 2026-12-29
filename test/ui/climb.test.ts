@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { close, open, type El } from './page.ts';
-import { BIKES, type CarId, type StageSpec } from '../../src/contracts.ts';
+import { ALL_CARS, type CarId, type StageSpec } from '../../src/contracts.ts';
 import { DEFAULTS } from '../../src/game/records.ts';
 import { FRAME } from '../../src/shared/bikes.ts';
-import { HILLS, solo } from '../../src/shared/climb.ts';
+import { CLIMBERS, HILLS, solo } from '../../src/shared/climb.ts';
 import { HillBook, Round, type Try } from '../../src/game/climb.ts';
 import { altitude, HillScore, HillsScreen } from '../../src/ui/climb.ts';
 import type { Ctx } from '../../src/ui/core.ts';
@@ -34,12 +34,12 @@ test('a car driver can ride at once and keeps the car', () => {
 });
 
 test('choose any available solo bike, and only those, with the two shoulder buttons', () => {
-  const { page, starts, where, settings } = rider('mousetrap', [...Object.keys(FRAME) as CarId[], 'vesper', 'sidekick', 'piggyback']);
+  const { page, starts, where, settings } = rider('mousetrap', [...ALL_CARS]);
   const bikes = Object.keys(FRAME).filter(solo);
   for (const _ of bikes) { page.nav('start'); page.nav('tabR'); }
   expect(starts[0].bike).toBe('mousetrap');
   expect(starts.map(o => String(o.bike)).sort()).toEqual(bikes.sort());
-  expect(BIKES.every(b => starts.some(x => x.bike === b))).toBe(true);
+  expect(CLIMBERS.every(b => starts.some(x => x.bike === b))).toBe(true);
   page.nav('tabL'); page.nav('left'); page.nav('ok');
   expect(where.at(-1)).toBe(HILLS.at(-1)!.id); expect(settings.car).toBe('mousetrap');
   const one = rider('vesper', ['billycan']);
@@ -95,6 +95,20 @@ test('the target becomes a clock after gold and stays visible as a flag goes by'
   expect(up.textContent).toContain('52 ft'); expect(goal.textContent).toContain('0:08.2');
 });
 
+test('Again shows the latest time down the hill without leaving the race', () => {
+  const book = new HillBook(() => ({ getItem: () => null, setItem() {}, removeItem() {} }));
+  const hud = new Hud({ device: 'keyboard', signs: 'letters', host: { hillBook: book, sound() {}, resetCar() {} } } as unknown as Ctx);
+  hud.setUnits('kmh'); hud.setCar('conker'); book.down.unlock();
+  const personal = (hud.el as unknown as El).querySelector('.personal')!;
+  const frame = { climb: { hill: HILLS[3], id: 'conker', started: false, down: { place: 1 } },
+    time: 0, speed: 0, gear: 1, rpm: 1300, rpmMax: 0, rpmRedline: 0, ghostGap: NaN } as HudFrame;
+  hud.frame(frame); expect(personal.textContent).toBe('');
+  book.down.keep('conker', 6.35, 3, () => null);
+  hud.frame(frame); expect(personal.textContent).toBe('Best 0:06.35');
+  book.down.keep('conker', 6.19, 1, () => null);
+  hud.frame(frame); expect(personal.textContent).toBe('Best 0:06.19');
+});
+
 test('the push bike tells you which foot goes first and when to sound the horn', () => {
   const { page, el, starts } = rider('secondwind', ['conker', 'secondwind']);
   page.nav('start'); expect(starts[0].bike).toBe('secondwind');
@@ -148,4 +162,38 @@ test('again comes first on the third try too, with the highest mark picked out',
   score.nav('ok'); expect(actions.at(-1)).toBe('again');
   score.show({ round, ride: { ...ride, bike: 'puddle' }, hill, record: false }); score.enter();
   expect(el.textContent).toContain('Just for fun'); expect(score.says()).toEqual(['Again']);
+});
+
+test('the fourth card opens a race back down, with the same controls and a separate best', () => {
+  const { hillBook, page, starts, where, el } = rider('vesper', []);
+  const back = el.querySelector('.way-back')!;
+  expect(back.textContent).toContain('Get to the top');
+  page.nav('left'); page.nav('ok');
+  expect(where.at(-1)).toBe('climb-cheese'); expect(starts.at(-1)?.down).toBeUndefined();
+  hillBook.down.unlock(); hillBook.down.keep('conker', 6.19, 2, () => null); page.enter();
+  page.nav('right'); expect(page.says()[0]).toBe('Race'); expect(back.textContent).toContain('Race them down');
+  expect(el.textContent).toContain('0:06.19');
+  page.nav('ok'); expect(starts.at(-1)).toEqual({ ghost: true, bike: 'conker', down: true });
+  page.nav('left'); page.nav('ok'); expect(starts.at(-1)?.down).toBeUndefined();
+  back.click(); expect(starts.at(-1)?.down).toBeTrue();
+  hillBook.reset(); page.enter(); page.nav('ok'); expect(starts.at(-1)?.down).toBeUndefined();
+});
+
+test('a third try with a summit offers the race and a sliding finish still earns a medal', () => {
+  const starts: StartOptions[] = [];
+  const score = new HillScore({ host: { sound() {}, startStage(_: StageSpec, options: StartOptions) { starts.push(options); } }, settings: () => DEFAULTS } as unknown as Ctx);
+  const hill = HILLS.find(h => h.hill === 'cheese')!, round = new Round();
+  const gold: Try = { bike: 'conker', height: hill.rise, x: 1, s: hill.length, time: 19, end: 'top' };
+  const low: Try = { ...gold, height: 10, s: 34, time: null, end: 'cheese' };
+  round.tries.push(gold, low, low); round.best = gold;
+  score.show({ round, ride: low, hill, record: false }); score.enter();
+  expect(score.says()).toEqual(['Again']);
+  score.nav('right'); score.nav('ok');
+  expect(starts).toEqual([{ bike: 'conker', ghost: true, down: true }]);
+  score.show({ down: true, hill, bike: 'conker', place: 4, time: 6.5, fallen: true, record: true }); score.enter();
+  expect(score.says()).toEqual(['Fourth', 'silver', 'Again']);
+  expect(score.el.textContent).toContain('4th'); expect(score.el.textContent).toContain('0:06.50');
+  score.nav('right'); expect(score.says()).toEqual(['Fourth', 'silver', 'Watch the replay']);
+  score.show({ down: true, hill, bike: 'puddle', place: 1, time: 5.8, fallen: false, record: false }); score.enter();
+  expect(score.el.textContent).toContain('Just for fun'); expect(score.says()).toEqual(['First', 'Again']);
 });

@@ -1,4 +1,5 @@
 import { CARS, CAR_SPEC, CO_DRIVERS, HELP_LEVELS, HOUSE_CARS, HORN_KINDS, INSTRUMENTS, NAVIGATION, TRUCKS, TYRES, WRAPS, isTruck, type Aids, type AidId, type CarId, type CarPose, type OwnCar, type RoadData, type Settings, type StageSpec } from '../contracts.ts';
+import { MONSTERS, bodyKey, monster } from '../shared/monsters.ts';
 import { CO_DRIVER } from '../shared/codrivers.ts';
 import { base64ToBytes } from '../shared/files.ts';
 import { LEVELS } from '../shared/help.ts';
@@ -13,7 +14,7 @@ export const DEFAULTS: Settings = {
   help: 'strong', aids: LEVELS.medium, asked: false, autoGears: true, real: false, volumes: { master: 0.7, engine: 0.74, effects: 0.66, voice: 0.84, music: 0.42 },
   coDriver: 'rory', aloud: true, units: 'mph', instruments: 'car', satnav: 'car', camera: 'chase',
   car: 'vesper', taken: { rally: 'vesper', cross: 'biscuit' }, metal: 0, number: 21, horn: 'own', rumble: true,
-  cars: Object.fromEntries(HOUSE_CARS.map(id => [id, { paint: { ...CAR_SPEC[id].works }, plain: CAR_SPEC[id].works.primary, wrap: 'none', fit: { tyres: 'team', springs: 0, gears: 0, engine: 0 } } satisfies OwnCar])) as Record<CarId, OwnCar>,
+  cars: Object.fromEntries(HOUSE_CARS.map(id => [id, { ...(monster(id) ? { body: 'pickup' } : {}), paint: { ...CAR_SPEC[id].works }, plain: CAR_SPEC[id].works.primary, wrap: 'none', fit: { tyres: 'team', springs: 0, gears: 0, engine: 0 } } satisfies OwnCar])) as Record<CarId, OwnCar>,
 };
 
 const PREFIX = 'foc.v1.';
@@ -41,6 +42,9 @@ function sane<T extends object>(saved: unknown, normal: T): T {
   return out;
 }
 
+/** A circuit win or a medal with a slower machine can come after the fastest run. */
+const withMedal = (fast: StageRecord, other?: StageRecord): StageRecord => other && gradeOf(other.medal) > gradeOf(fast.medal) ? { ...fast, medal: other.medal } : fast;
+
 export class Records {
   private entries: Record<string, StageRecord> = Object.create(null);
 
@@ -53,7 +57,7 @@ export class Records {
       if (!data || typeof data !== 'object') return;
       for (const [id, value] of Object.entries(data)) {
         const r = value as StageRecord | null, mine = this.entries[id];
-        if (r && Number.isFinite(r.best) && r.best >= 0 && Array.isArray(r.splits) && r.splits.every(t => Number.isFinite(t) && t >= 0) && (!mine || r.best < mine.best)) this.entries[id] = r;
+        if (r && Number.isFinite(r.best) && r.best >= 0 && Array.isArray(r.splits) && r.splits.every(t => Number.isFinite(t) && t >= 0)) this.entries[id] = mine && mine.best <= r.best ? withMedal(mine, r) : withMedal(r, mine);
       }
     } catch { /* Storage may be blocked or contain older data. */ }
   }
@@ -76,6 +80,8 @@ export class Records {
     // at first there was one livery for both painted cars
     if (old?.livery && !old.cars) { const { number, ...paint } = sane(old.livery, { ...CAR_SPEC.vesper.works, number: s.number }); s.number = number; s.cars.vesper.paint = paint; s.cars.tarn.paint = { ...paint }; }
     for (const own of Object.values(s.cars)) { const { fit } = own; if (!WRAPS.includes(own.wrap)) own.wrap = 'none'; if (fit.tyres !== 'team' && !TYRES.includes(fit.tyres)) fit.tyres = 'team'; fit.springs = clamp(Math.round(fit.springs), -1, 1) as OwnCar['fit']['springs']; fit.gears = clamp(Math.round(fit.gears), -1, 1) as OwnCar['fit']['gears']; fit.engine = clamp(Math.round(fit.engine), 0, 3) as OwnCar['fit']['engine']; }
+    // A newer page may know another name. Only the drawing falls back to the pickup in that case.
+    for (const id of MONSTERS) if (!bodyKey(s.cars[id].body)) s.cars[id].body = 'pickup';
     // there used to be one car for everything
     for (const kind of ['rally', 'cross'] as const) if (!HOUSE_CARS.includes(s.taken[kind])) s.taken[kind] = DEFAULTS.taken[kind]; if (!(old as { taken?: unknown } | null)?.taken && HOUSE_CARS.includes(s.car)) s.taken[CAR_SPEC[s.car].cross ? 'cross' : 'rally'] = s.car;
     return { ...s, car: HOUSE_CARS.includes(s.car) ? s.car : DEFAULTS.car, horn: HORN_KINDS.includes(s.horn) ? s.horn : 'own' };
@@ -138,9 +144,10 @@ export class Records {
 
   save(id: string, record: StageRecord, ghost: string | null): void {
     const before = this.entries[id]; this.look(); const now = this.entries[id];
-    if (now && now !== before && now.best <= record.best) return; // a faster run from another tab, with its own ghost
-    this.entries[id] = gradeOf(now?.medal) > gradeOf(record.medal) ? { ...record, medal: now!.medal } : record; // won is won, also when the times to beat were easier then
+    const keep = now && now !== before && now.best <= record.best; // a faster run from another tab, with its own ghost
+    this.entries[id] = keep ? withMedal(now, record) : withMedal(record, now);
     try {
+      if (keep) { if (this.entries[id] !== now) this.write(RECORDS, JSON.stringify(this.entries)); return; }
       const storage = this.storage(), key = ghostKey(id);
       storage.removeItem(key);
       this.write(RECORDS, JSON.stringify(this.entries));
@@ -168,6 +175,9 @@ export class Records {
 }
 
 const STRIDE = 26;
+/** The Matador can have a tail after all the old positions, with a signed angle, clock, flame and heat.
+ * With neither extra control in use the old ghost is byte for byte the same. */
+const BURNER = 4;
 /** Motorbikes have the four numbers of `car.shed` behind every step: whether the rider sits, falls or stands on one wheel. */
 const RIDER = 8, FIRST_BIKE = 4096, FIRST_TRUCK = 200, SHARE = 8000;
 const codeOf = (id: CarId) => motorbike(id) ? FIRST_BIKE + (MOTORBIKES as readonly CarId[]).indexOf(id) : isTruck(id) ? FIRST_TRUCK + TRUCKS.indexOf(id) : CARS.indexOf(id);
@@ -193,13 +203,17 @@ const fine = (road: RoadData) => (road.count > 13_000 ? 2 : 5);
 
 /** the number a car has on a ghost: its place in CARS; the trucks have a row of their own further on, so that both lists can grow */
 
+/** The same piece of land has the same seed. A ghost only fits its own direction. */
+const ghostSeed = (s: StageSpec) => s.back ? ~s.seed >>> 0 : s.seed;
 export function packGhost(tape: RunTape, road: RoadData, spec: StageSpec, id: CarId = 'vesper'): string | null {
   // A shed ride on a hill has no ghost. Its landing point cannot go in a ghost's pedal track.
   if (spec.hill && id === 'secondwind') return null;
   const count = Math.ceil(tape.duration * HZ) + 1;
   if (count < 2 || count > 60_000) return null;
-  const stride = STRIDE + (motorbike(id) ? RIDER : 0), bytes = new Uint8Array(HEADER + count * stride), data = new DataView(bytes.buffer), car = vehicleState();
-  data.setUint32(0, spec.seed, true); data.setFloat64(4, tape.duration, true);
+  const stride = STRIDE + (motorbike(id) ? RIDER : 0), end = HEADER + count * stride;
+  const bytes = new Uint8Array(end + (id === 'moonster' ? count * BURNER : 0)), data = new DataView(bytes.buffer), car = vehicleState();
+  let extended = false;
+  data.setUint32(0, ghostSeed(spec), true); data.setFloat64(4, tape.duration, true);
   data.setUint32(12, road.count, true);
   data.setUint32(16, codeOf(id), true);
   for (let i = 0; i < count; i++) {
@@ -218,9 +232,17 @@ export function packGhost(tape: RunTape, road: RoadData, spec: StageSpec, id: Ca
     }
     data.setInt8(at + 24, Math.round(clamp(car.wheels[0].steer * 150, -127, 127)));
     data.setInt8(at + 25, Math.round(clamp(car.wheels[1].steer * 150, -127, 127)));
+    if (id === 'moonster' && (car.shed || car.wheels[2].steer)) {
+      const p = end + i * BURNER, state = car.shed;
+      data.setInt8(p, clamp(Math.round(car.wheels[2].steer * 600), -127, 127));
+      bytes[p + 1] = Math.round(clamp(state?.[1] ?? 0, 0, 4) * 60);
+      bytes[p + 2] = Math.round(clamp(state?.[2] ?? 0, 0, 1) * 255);
+      bytes[p + 3] = Math.round(clamp(state?.[3] ?? 0, 0, 1) * 255);
+      extended = true;
+    }
     if (stride > STRIDE) for (let k = 0; k < 4; k++) data.setInt16(at + STRIDE + 2 * k, signed(ownNumber(id, car.shed, k) * SHARE), true);
   }
-  return bytesToBase64(bytes);
+  return bytesToBase64(extended ? bytes : bytes.subarray(0, end));
 }
 
 export class Ghost {
@@ -232,7 +254,7 @@ export class Ghost {
 
   private constructor(private readonly data: DataView, private readonly road: RoadData, readonly duration: number, private readonly count: number, private readonly stride: number) {
     const car = this.pose.car = carOf(data.getUint32(16, true)) ?? 'vesper';
-    if (motorbike(car)) { this.pose.shed = [1, 0, 0, 0]; this.a.shed = [1, 0, 0, 0]; this.b.shed = [1, 0, 0, 0]; }
+    if (motorbike(car) || car === 'moonster' && data.byteLength > HEADER + count * stride) { this.pose.shed = [1, 0, 0, 0]; this.a.shed = [1, 0, 0, 0]; this.b.shed = [1, 0, 0, 0]; }
     this.progress = new Float32Array(count);
     let furthest = 0;
     for (let i = 0; i < count; i++) this.progress[i] = furthest = Math.max(furthest, this.distance(i));
@@ -243,12 +265,14 @@ export class Ghost {
     if (!text) return null; try { const bytes = base64ToBytes(text.slice(0, 28)); return carOf(new DataView(bytes.buffer, bytes.byteOffset).getUint32(16, true)) ?? null; } catch { return null; }
   }
   static open(text: string | null, road: RoadData, spec: StageSpec): Ghost | null {
-    if (!text || text.length > 2_100_000) return null;
+    if (!text || text.length > 2_400_032) return null;
     try {
       const data = new DataView(base64ToBytes(text).buffer);
-      if (data.getUint32(0, true) !== spec.seed || data.getUint32(12, true) !== road.count) return null;
-      const duration = data.getFloat64(4, true), stride = STRIDE + (data.getUint32(16, true) >= FIRST_BIKE ? RIDER : 0), count = (data.byteLength - HEADER) / stride;
-      return duration > 0 && count === Math.ceil(duration * HZ) + 1 ? new Ghost(data, road, duration, count, stride) : null;
+      if (data.getUint32(0, true) !== ghostSeed(spec) || data.getUint32(12, true) !== road.count) return null;
+      const duration = data.getFloat64(4, true), count = Math.ceil(duration * HZ) + 1, code = data.getUint32(16, true);
+      const stride = STRIDE + (code >= FIRST_BIKE ? RIDER : 0), extra = data.byteLength - HEADER - count * stride;
+      if (!(duration > 0) || count > 60_000 || extra !== 0 && !(code === codeOf('moonster') && extra === count * BURNER)) return null;
+      return new Ghost(data, road, duration, count, stride);
     } catch { return null; }
   }
 
@@ -265,7 +289,14 @@ export class Ghost {
       wheel.travel = data.getInt8(p + 2) / 500;
       wheel.steer = w < 2 ? data.getInt8(at + 24 + w) / 150 : 0;
     }
-    if (out.shed) for (let k = 0; k < 4; k++) out.shed[k] = data.getInt16(at + STRIDE + 2 * k, true) / SHARE;
+    if (out.shed && this.stride === STRIDE) {
+      const p = HEADER + this.count * STRIDE + i * BURNER;
+      out.wheels[2].steer = out.wheels[3].steer = data.getInt8(p) / 600;
+      out.shed[1] = data.getUint8(p + 1) / 60;
+      out.shed[2] = data.getUint8(p + 2) / 255;
+      out.shed[3] = data.getUint8(p + 3) / 255;
+      out.shed[0] = 1 - out.shed[3];
+    } else if (out.shed) for (let k = 0; k < 4; k++) out.shed[k] = data.getInt16(at + STRIDE + 2 * k, true) / SHARE;
   }
 
   sample(time: number): CarPose {

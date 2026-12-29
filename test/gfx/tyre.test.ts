@@ -4,6 +4,7 @@ import { CAR_SPEC, ALL_CARS } from '../../src/contracts.ts';
 import { CarModel, outline } from '../../src/gfx/carmodel.ts';
 import { parseGLB } from '../../src/gfx/glb.ts';
 import { Device } from '../../src/gfx/gl.ts';
+import { quad } from '../../src/shared/quads.ts';
 import { frameOf } from '../../src/shared/bikes.ts';
 import { plugIn, unplug } from './fakecard.ts';
 
@@ -19,11 +20,11 @@ test('the road tyre is the gravel tyre with its grooves filled', () => {
   expect(at(6)).toEqual([0, 0]); // the side wall is not tread
 });
 
-// the first wheel with a tyre: a sidecar outfit has only one at the front, a board only one altogether, and a tank none
+// the first wheel with a tyre: a sidecar outfit has only one at the front, a board only one altogether, a tank none and the Plinth wears solid stone
 for (const id of ALL_CARS) if (id !== 'fishtank') for (const file of ['car', 'car_lod1', 'car_lod2']) {
   const path = `assets/car/${id}/${file}.glb`;
   if (existsSync(path)) test(`${id} ${file}: a string round the tyre lies close to it`, () => {
-    const raw = readFileSync(path), nodes = parseGLB(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length) as ArrayBuffer), part = nodes.filter(n => n.name.startsWith('wheel_') || n.name === 'hub').flatMap(n => n.parts).find(p => p.material === 'tyre')!, o = outline(part.position);
+    const raw = readFileSync(path), nodes = parseGLB(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length) as ArrayBuffer), part = nodes.filter(n => n.name.startsWith('wheel_') || n.name === 'hub').flatMap(n => n.parts).find(p => p.material === (id === 'soletrader' ? 'basalt' : 'tyre'))!, o = outline(part.position);
     const { radius, tyre } = CAR_SPEC[id]; expect(Math.abs(o.radius - radius)).toBeLessThan(.03); expect(Math.abs(o.half - tyre)).toBeLessThan(.04); // a tractor's are half as big again
     let tread = 0; for (let i = 0; i < o.lean.length; i++) if (o.lean[i]) { tread++; expect(o.under[i]).toBeLessThan(230); expect(Math.hypot(part.position[i * 3 + 1], part.position[i * 3 + 2]) + o.under[i] / 1e4).toBeLessThan(o.radius + 1e-3); }
     expect(tread / o.lean.length).toBeWithin(.15, .98);
@@ -31,11 +32,11 @@ for (const id of ALL_CARS) if (id !== 'fishtank') for (const file of ['car', 'ca
 }
 
 // Cricket and Ladybird wore gravel tyres whatever one chose: their back wheels are wider, and the picture knew one size only
-test('a car that is wider behind shows road and snow tyres like any other, each axle in its own size; tractors and motorbikes have shapes of their own', async () => {
+test('a car that is wider behind shows road and snow tyres like any other, each axle in its own size; tractors, quads and solo bikes have shapes of their own', async () => {
   const device = new Device(plugIn()); let wider = 0;
   try {
     for (const id of ALL_CARS) if (CAR_SPEC[id].rear || id === 'vesper') {
-      const model = await CarModel.load(device, id); await model.whole; expect(model.shaped, id).toBe(id === 'bull' || !!frameOf(id)); if (model.shaped) continue;
+      const model = await CarModel.load(device, id); await model.whole; expect(model.shaped, id).toBe(id === 'bull' || quad(id) || !!frameOf(id)); if (model.shaped) continue;
       const { radius, tyre, rear } = CAR_SPEC[id], [r, h, back, wide] = model.tread; if (!rear) { expect([back, wide]).toEqual([r, h]); continue; }
       wider++; [radius, tyre, ...rear].forEach((v, i) => expect(Math.abs(v - model.tread[i]!), `${id} ${i}`).toBeLessThan(.002));
     }

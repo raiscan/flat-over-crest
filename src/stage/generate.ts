@@ -14,6 +14,8 @@ import { RUNS, choosePlan, drawnRoad, isDrawn, tryRoute, type Candidate } from '
 import { dress } from './props.ts';
 import { Collector, scatter } from './scatter.ts';
 import { assemble, listTiles, type TileId } from './tiles.ts';
+import { lampsHome } from './place/storm.ts';
+import { turned } from './turn.ts';
 import { pave, tread } from './yard.ts';
 
 export type Progress = (done: number, label: string) => void;
@@ -106,9 +108,15 @@ export async function finish(spec: StageSpec, plan: Plan, raw: RawTile[], say: P
   const carver = new Carver(plan), ground = createGround(stage), out = new Collector(), set = dress(carver, ground, out), sown = out.mark(); if (set.yards.round.length || set.yards.along.length) pave(terrain, stage.road, set.yards, carver.n1, carver.n2);
   const own = (LATER[spec.place as keyof typeof LATER] as Later | undefined)?.drawn; if (own?.town) tread(terrain, out.segments, own.town, own.water ?? (() => 0));
   say(0.9, LABELS.trees); await breathe(); await scatter(carver, ground, set.zones, out, breathe); await breathe(); out.thin(set.late, sown); if (!isDrawn(spec)) out.prune(new Built(out.segments));
+  if (spec.back && spec.place === 'storm') lampsHome(set.kit);
   stage.scatter = out.groups(); stage.props = set.props; stage.cameras = set.cameras; stage.splits = set.splits; stage.colliders = { circles: new Float32Array(out.circles), segments: new Float32Array(out.segments) };
   if (set.shut) stage.shut = set.shut;
-  stage.notes = writeNotes(carver, stage.colliders, set.bridges); say(1, 'Ready');
-  const lanes = plan.branches.filter(b => b.to !== undefined); if (!lanes.length) return stage; const { circuit, open } = LATER[spec.place as keyof typeof LATER] as Later;
-  return circuit ? overLaps(stage, lanes[0], circuit.plan) : { ...stage, joker: lanes.reduce((road, lane) => longer(road, lane, open!.plan.earth), stage.road) };
+  if (!spec.back) stage.notes = writeNotes(carver, stage.colliders, set.bridges);
+  const lanes = plan.branches.filter(b => b.to !== undefined); let made = stage;
+  if (lanes.length) {
+    const { circuit, open } = LATER[spec.place as keyof typeof LATER] as Later;
+    made = circuit ? overLaps(stage, lanes[0], circuit.plan) : { ...stage, joker: lanes.reduce((road, lane) => longer(road, lane, open!.plan.earth), stage.road) };
+  }
+  if (spec.back) made = turned(made, set);
+  say(1, 'Ready'); return made;
 }

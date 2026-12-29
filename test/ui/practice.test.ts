@@ -25,7 +25,7 @@ test('the instructor on snow, in both units, leaves the stage clock to its own r
   expect(note.textContent).toContain('50–60 km/h'); expect(note.textContent).toContain('0 / 2'); expect(note.textContent).toContain('handbrake for a second');
   p.reason = 'slow'; p.speed = 8; hud.frame(frame); expect(note.textContent).toContain('Too slow · 29 km/h');
   p.speed = 10; hud.frame(frame); expect(note.textContent).toContain('36 km/h');
-  hud.setUnits('mph'); hud.frame(frame); expect(note.textContent).toContain('22 mph');
+  hud.setUnits('mph'); hud.frame(frame); expect(note.textContent).toContain('22 mph'); expect(note.textContent).toContain('Try 30–37 mph');
   p.angle = .26; p.reason = 'early'; hud.frame(frame); expect(note.textContent).toContain('Handbrake too early'); expect(note.textContent).toContain('15° of 22°');
   expect(note.textContent).toContain('Wait a blink before the handbrake.');
   p.angle = .379; p.reason = 'angle'; hud.frame(frame);

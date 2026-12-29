@@ -3,12 +3,14 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { close, open, type El } from './page.ts';
 import { CAR_SPEC } from '../../src/contracts.ts';
 import { PRIVATE_CARS } from '../../src/shared/privateer/cars.ts';
-import { Privateer, readMotor } from '../../src/game/privateer.ts';
+import { Privateer, readMotor, type PrivateerResults } from '../../src/game/privateer.ts';
+import { RIVALS, SIGNATURES } from '../../src/shared/privateer/events.ts';
+import { entries, regulars } from '../../src/shared/privateer/field.ts';
 import { bench } from '../../src/sim/workshop.ts';
 import { CalendarPage } from '../../src/ui/privateer/calendar.ts';
 import { Rows, type Shell } from '../../src/ui/privateer/kit.ts';
 import { PaperPage } from '../../src/ui/privateer/paper.ts';
-import { responsible } from '../../src/ui/privateer/programme.ts';
+import { entrant, programme, responsible } from '../../src/ui/privateer/programme.ts';
 import { ServicePage } from '../../src/ui/privateer/service.ts';
 import { untilRaid } from '../../src/shared/privateer/raid.ts';
 import { LinePage } from '../../src/ui/privateer/line.ts';
@@ -82,6 +84,26 @@ test('the bill names the car if the other party was in one', () => {
   expect(responsible('a gate', ['bull'])).toBe('A gate');
 });
 
+test('Mudwina keeps her draw on Kettle and puts on the Matador body only once it is won', () => {
+  const signed = { l: SIGNATURES, c: SIGNATURES, n: SIGNATURES, i: SIGNATURES };
+  const saved = JSON.stringify({ on: true, begun: true, seed: 2, week: 17, signed, motors: [{ id: 'vesper' }] });
+  let won = false;
+  const book = new Privateer(() => ({ getItem: () => saved, setItem() {} }), undefined, undefined, () => won);
+  const { cls, road } = book.cross, cars = entries(cls, 2, 17, 'vesper'), original = regulars(cls, 2, 17, 'vesper');
+  const row = { name: 'Mudwina', who: RIVALS.indexOf('Mudwina'), time: 210 };
+  expect([cls.id, road.id, cars[row.who]]).toEqual(['w', 'kettle-1', 'moonster']);
+  const result = { motor: book.motor, rally: { cars } } as PrivateerResults;
+  for (won of [false, true]) {
+    const name = won ? 'Matador' : 'PICKUP';
+    expect(programme(book, cls).textContent).toContain('Mudwina' + name);
+    expect(entrant(result, row, book).textContent).toBe('Mudwina' + name);
+    expect(responsible('Mudwina', cars, book)).toBe('Mudwina · ' + name);
+    const grid = book.regulars(cls);
+    expect(grid.map(f => f.car)).toEqual(original.map(f => f.car));
+    expect(grid.find(f => f.name === 'Mudwina')!.livery.body).toBe(won ? undefined : 'pickup');
+  }
+});
+
 test('the programme follows the selected car from next weekend onto the start line', () => {
   const { shell, book, calendar, el } = visit(), line = new LinePage(shell);
   while (!book.weekend(1).cross) book.week++;
@@ -141,4 +163,31 @@ test('even a tall diary entry stays inside the visible list', () => {
     expect(list.scrollTop).toBeLessThanOrEqual(290);
     expect(list.scrollTop + list.clientHeight).toBeGreaterThanOrEqual(449);
   }
+});
+
+test('Church Crest and the camp recommend short gears for the Pip and long ones for the Vesper', () => {
+  for (const [id, gears, word] of [['pip', -1, 'Short'], ['vesper', 1, 'Long']] as const) {
+    const { shell, book } = visit({ l: 2 }), line = new LinePage(shell), camp = new ServicePage(shell);
+    const m = book.motors[0] = readMotor({ id, parts: { gearbox: 1, guard: 1 } })!;
+    m.fit.gears = gears; line.on = { kind: 'test', id: 'c4' }; line.enter();
+    const start = line.el as unknown as El; expect(start.textContent).toContain('Church Crest');
+    expect(start.textContent).toContain('GearsRight for this road' + word);
+    m.fit.gears = 0; book.week += untilRaid(book.seed, book.week); book.enter('raid', 'c');
+    book.event!.times.push(130); book.event!.service = { spent: 0, done: [] };
+    camp.enter(); camp.nav('up'); camp.nav('up'); camp.nav('ok'); camp.nav('down'); camp.nav('down');
+    const page = camp.el as unknown as El;
+    expect(page.textContent).toContain('For this road: ' + word.toLowerCase());
+    expect(page.querySelector('.pv-press')!.textContent).toBe(word + ', 8 min');
+  }
+});
+
+test('the job card quotes no extra minutes for a new set after changing compound', () => {
+  const { shell, book } = visit({ l: 2 }), camp = new ServicePage(shell);
+  book.motors[0] = readMotor({ id: 'vesper', parts: { tyres: 2, guard: 1 }, ills: { tyres: .3 } })!;
+  book.week += untilRaid(book.seed, book.week); book.enter('raid', 'c');
+  book.event!.times.push(130); book.event!.service = { spent: 0, done: [] };
+  expect(book.service({ kind: 'tyres', tyre: 'road' })).toBe(true);
+  camp.enter(); const page = camp.el as unknown as El;
+  expect(page.querySelector('.pv-press')!.textContent).toContain('no extra time');
+  expect(page.querySelector('.pv-body')!.textContent).toContain(' · 0 min');
 });

@@ -136,6 +136,59 @@ test('two windows, a full book, a broken flag and a reset all leave every old sa
   expect(blocked.keep(hill, mark, () => null)).toBe(true); expect(blocked.best(hill)?.height).toBe(mark.height);
 });
 
+test('an evening on the three-hill page cannot wipe out a flag or film on Hard Cheese', () => {
+  const cheese = HILLS.find(h => h.hill === 'cheese')!, old = 'foc.v1.climb', own = 'foc.v1.climb.cheese';
+  const disk = new Map<string, string>(), store = () => ({
+    getItem: (k: string) => disk.get(k) ?? null, setItem: (k: string, v: string) => { disk.set(k, v); }, removeItem: (k: string) => { disk.delete(k); },
+  });
+  const win = { ...top, height: cheese.rise, s: cheese.length, ghost: 'old film' };
+  disk.set(old, JSON.stringify({ [hill.id]: mark, [cheese.id]: win }));
+  const book = new HillBook(store);
+  expect(book.best(cheese)).toEqual(win); expect(book.down.open).toBeTrue();
+  // The old page only writes the hills it knows.
+  disk.set(old, JSON.stringify({ [hill.id]: top }));
+  const next = new HillBook(store);
+  expect(next.best(cheese)).toEqual(win);
+  expect(next.keep(cheese, { ...win, time: 21 }, () => 'new film')).toBeTrue();
+  expect(JSON.parse(disk.get(old)!)).toEqual({ [hill.id]: top });
+  book.keep(hill, { ...top, time: 20 }, () => null);
+  expect(JSON.parse(disk.get(old)!)[cheese.id]).toBeUndefined();
+  expect(JSON.parse(disk.get(own)!)).toEqual({ ...win, time: 21, ghost: 'new film' });
+  disk.set(old, JSON.stringify({ [hill.id]: { ...top, time: 19 } }));
+  const back = new HillBook(store);
+  expect(back.best(cheese)?.time).toBe(21); expect(back.best(hill)?.time).toBe(19);
+  back.reset(); expect(disk.size).toBe(0);
+});
+
+test('a quad cannot set a ghost or open the way down on Hard Cheese', () => {
+  const hill = HILLS.find(h => h.hill === 'cheese')!, disk = new Map<string, string>();
+  disk.set('foc.v1.climb.cheese', JSON.stringify({ ...top, bike: 'bog', height: hill.rise, s: hill.length }));
+  const store = () => ({ getItem: (k: string) => disk.get(k) ?? null, setItem: (k: string, v: string) => { disk.set(k, v); }, removeItem: (k: string) => { disk.delete(k); } });
+  const book = new HillBook(store);
+  expect(book.best(hill)).toBeNull(); expect(book.down.open).toBeFalse();
+  disk.set('foc.v1.cheese', JSON.stringify({ open: true, place: 2, fastest: { bike: 'candles', time: 5, ghost: 'quad' } }));
+  expect(new HillBook(store).down.fastest).toBeNull();
+});
+
+test('a full fourth book drops the film without disturbing the three other hills', () => {
+  const cheese = HILLS.find(h => h.hill === 'cheese')!, disk = new Map<string, string>();
+  const store = () => ({
+    getItem: (k: string) => disk.get(k) ?? null, removeItem: (k: string) => { disk.delete(k); },
+    setItem: (k: string, v: string) => { if (v.length > 300) throw Error('full'); disk.set(k, v); },
+  });
+  const a = new HillBook(store), b = new HillBook(store);
+  a.keep(hill, top, () => 'old film');
+  a.keep(cheese, mark, () => 'x'.repeat(400));
+  expect(a.best(cheese)?.ghost).toHaveLength(400);
+  expect(b.keep(cheese, { ...mark, height: 1 }, () => null)).toBeFalse();
+  expect(b.best(cheese)?.height).toBe(mark.height); expect(b.best(cheese)?.ghost).toBeUndefined();
+  expect(b.best(hill)?.ghost).toBe('old film');
+  disk.set('foc.v1.climb', '{');
+  expect(new HillBook(store).best(cheese)?.height).toBe(mark.height);
+  disk.set('foc.v1.climb', JSON.stringify({ [hill.id]: top })); disk.set('foc.v1.climb.cheese', '{');
+  expect(new HillBook(store).best(hill)?.time).toBe(top.time);
+});
+
 test('the ghost follows both tyres off centre all the way to the mark', async () => {
   const stage = await generateStage(hill), ground = createGround(stage), tape = new RunTape(), bike = new HillBike(stage, ground, 'conker');
   const dt = 1 / 120, full = gas(); bike.place(0, -3); tape.push(bike.state, 0);

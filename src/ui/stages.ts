@@ -2,19 +2,19 @@
 
 import { CAR_SPEC, DUST, FIRST, OPEN, Surface, type PlaceId, type StageSpec, type SurfaceId } from '../contracts.ts';
 import type { NavInput, StagePreview, StartOptions } from './types.ts';
-import { Prompts, cycle, pageHead, type Ctx, type Screen } from './core.ts';
+import { Prompts, cycle, keyGlyph, pageHead, type Ctx, type Screen } from './core.ts';
 import { css } from './css.ts';
 import { add, clear, h, toggle } from './dom.ts';
 import { lookOf } from './portrait.ts';
 import { HELP_LINE, HELP_NAME, LOOK_ICON, LOOK_NAME, PLACE_COUNTRY, PLACE_LINE, PLACE_NAME, PLACE_SURFACE, distance, helpStep, stageTime, surfaceName } from './format.ts';
-import { medalDisc, shownMedal, surfaceIcon, thumb, trophy, weatherIcon } from './glyphs.ts';
+import { icon, medalDisc, shownMedal, surfaceIcon, thumb, trophy, weatherIcon } from './glyphs.ts';
 import { suits } from '../shared/fit.ts';
 import { roadMedals, type Grade } from '../shared/prizes.ts';
 import { dustTimes } from '../shared/dust.ts';
 import { FOES, foeOf, type Foe } from '../shared/foes.ts';
 import { everywhere, factsOf } from '../shared/places.ts';
-import { forFun, inShed, TRICK } from '../shared/shed.ts';
-import { trickPic } from './shed.ts';
+import { forFun, inShed } from '../shared/shed.ts';
+import { trickFace, trickWord } from './shed.ts';
 import { thumbRow, thumbsFor } from './setup.ts';
 import { Profile, RouteMap } from './route.ts';
 import { fetchBytes } from '../shared/files.ts';
@@ -60,7 +60,17 @@ export const STAGES_CSS = css`
 .foc-stages .mine.plain { height: 96u; }
 .foc-stages .them { display: none; position: absolute; right: 0; top: 157u; width: 346u; height: 84u; padding: 0 14u; flex-direction: column; justify-content: center; align-items: flex-start; gap: 7u; text-align: left; pointer-events: auto; z-index: 2; border-left: 12u solid; box-sizing: border-box; }
 .foc-stages .them.on { display: flex; } .foc-stages .them b { font: 600 34u/1 'FOC Cond', sans-serif; letter-spacing: .03em; text-transform: uppercase; white-space: nowrap; color: #fff; text-shadow: 0 1u 5u rgba(0,0,0,.75); } .foc-stages .them .foc-label { color: #fff; text-shadow: 0 1u 5u rgba(0,0,0,.75); }
-.foc-stages .mapbox { position: absolute; left: 0; top: 286u; width: 600u; bottom: 150u; }
+.foc-direction { position: absolute; pointer-events: auto; display: flex; align-items: center; gap: 22u; font: 600 36u/1 'FOC Cond', sans-serif; white-space: nowrap; background: rgba(8,10,11,.72); padding: 8u 16u; border-radius: 8u; }
+.foc-direction span.dir { display: flex; gap: 10u; align-items: center; color: var(--dim); }
+.foc-direction span.dir.on { color: var(--sig); }
+.foc-direction .foc-ico, .foc-direction .foc-medal { width: 34u; height: 34u; }
+.foc-direction:disabled { cursor: default; }
+.foc-stages .foc-direction { top: 280u; left: 0; }
+.foc.compact .foc-direction { font-size: 25u; gap: 12u; padding: 6u 9u; }
+.foc.compact .foc-direction .foc-ico, .foc.compact .foc-direction .foc-medal { width: 24u; height: 24u; }
+.foc.compact .foc-direction .foc-key { height: 26u; min-width: 26u; font-size: 20u; }
+.foc.compact .foc-stages .foc-direction { top: 111u; }
+.foc-stages .mapbox { position: absolute; left: 0; top: 348u; width: 600u; bottom: 150u; }
 .foc-stages .times { position: absolute; left: 648u; right: 0; top: 262u; padding: 0 22u 2u; background: rgba(8,10,11,.66); } .foc-stages .times .foc-trow:last-child { border-bottom: 0; } .foc-stages .times .foc-trow { height: 45u; } .foc-stages .times .foc-trow.best { height: 72u; }
 .foc-trow { display: flex; align-items: center; gap: 16u; height: 49u; border-bottom: var(--hairline) solid var(--faint); font: 500 28u/1 'FOC Cond', sans-serif; letter-spacing: .12em; text-transform: uppercase; }
 .foc-trow .foc-medal { width: 26u; height: 26u; }
@@ -93,7 +103,7 @@ export const STAGES_CSS = css`
 .foc.compact .foc-facts { margin-top: 6u; gap: 34u; }
 .foc.compact .foc-fact { font-size: 24u; }
 .foc.compact .foc-fact .foc-ico { width: 30u; height: 30u; }
-.foc.compact .foc-stages .mapbox { top: 128u; bottom: 0; width: 340u; }
+.foc.compact .foc-stages .mapbox { top: 162u; bottom: 0; width: 340u; }
 .foc.compact .foc-stages .times { top: 118u; left: 364u; padding: 0 16u; } .foc.compact .foc-stages .times .foc-trow { height: 41u; } .foc.compact .foc-stages .times .foc-trow.best { height: 58u; }
 .foc.compact .foc-stages .mine { width: auto; height: 60u; border: 0; overflow: visible; }
 .foc.compact .foc-stages .mine canvas { display: none; }
@@ -162,6 +172,7 @@ export class Shots {
   private front = 0;
   private wanted: string | null = null;
   static url(id: string): Promise<string> {
+    id = id.replace(/-back$/, '');
     let u = Shots.urls.get(id);
     if (!u) Shots.urls.set(id, u = fetchBytes(`ui/stages/${id}.webp`).then(b => {
       const link = URL.createObjectURL(new Blob([b], { type: 'image/webp' })), img = new Image();
@@ -188,7 +199,34 @@ export class Shots {
 const WAYS: readonly number[] = [0, 1, 2];
 
 /** the places, and after them the eight stages of Dust Run in one row, once somebody has a trophy from there */
+const WAY_BACK: Partial<Record<PlaceId, string>> = {
+  ferry: 'Off the ship and up into the woods.',
+  gorge: 'Through the red rock, down to the ship.',
+  medina: 'Out of the great square and into the narrow streets.',
+};
 const DESERT: PlaceId = 'dunes', ROWS: readonly PlaceId[] = [...OPEN, DESERT];
+
+export class Way {
+  readonly el = h('button', 'foc-direction');
+  private home: StageSpec | null = null;
+  constructor(private ctx: Ctx, private change: (spec: StageSpec | null) => void) {
+    this.el.type = 'button'; this.el.addEventListener('click', e => {
+      if (!(e.target as Element).closest?.('.dir.on')) this.turn();
+    });
+  }
+  show(spec: StageSpec): void {
+    const { host } = this.ctx, back = this.home = host.otherWay?.(spec) ?? null;
+    clear(this.el); this.el.disabled = !back; this.el.setAttribute('aria-pressed', String(!!spec.back));
+    const medal = (id: string) => medalDisc(shownMedal(host.record(id)) ?? host.otherMedal?.(id) ?? null);
+    const there = spec.id.replace(/-back$/, '');
+    add(this.el, [back && keyGlyph(this.ctx, 'way'), h('span', 'dir' + (!spec.back ? ' on' : ''), medal(there), 'There'),
+      back ? h('span', 'dir' + (spec.back ? ' on' : ''), icon('left'), 'The other way', medal(there + '-back')) : h('span', 'dir', icon('lock'), 'Win a medal first')]);
+  }
+  turn(): void {
+    if (!this.home) { this.ctx.toast('Win a medal first'); return; }
+    this.ctx.host.sound('move'); this.change(this.home.back ? this.home : null);
+  }
+}
 
 export class StagesScreen implements Screen {
   /** how many rows are shown */ private rows = OPEN.length;
@@ -232,7 +270,8 @@ export class StagesScreen implements Screen {
     this.prompts = new Prompts(ctx);
     this.mine.type = 'button'; this.mine.addEventListener('click', () => { ctx.host.sound('select'); ctx.open('garage', true); });
     this.them.type = 'button'; this.them.addEventListener('click', () => this.another());
-    const panel = h('div', 'panel rise', this.mine, this.them, this.tabs, this.name, this.line, this.facts,
+    this.way = new Way(ctx, s => { this.back = s?.id ?? ''; this.show(); this.ctx.look(); });
+    const panel = h('div', 'panel rise', this.way.el, this.mine, this.them, this.tabs, this.name, this.line, this.facts,
       h('div', 'mapbox', this.map.el), this.times,
       h('div', 'prof', this.cap, this.profile.el));
     panel.style.setProperty('--i', '4');
@@ -242,21 +281,24 @@ export class StagesScreen implements Screen {
     this.refresh();
   }
   private stagesOf(place: PlaceId): readonly StageSpec[] { return place === DESERT ? this.ctx.host.dust.roads : this.ctx.host.stages.filter(st => st.place === place); }
-  private evening: StageSpec | null = null;
+  private back = '';
+  private way: Way;
   private current(): StageSpec | null {
     const list = this.stagesOf(ROWS[this.placeIdx]!);
-    const spec = list[Math.min(this.stageIdx, list.length - 1)] ?? null, dusk = spec && lapOf(spec.place)?.dusk; return spec && dusk && rivalry.dusk && !rivalry.against(spec) ? this.evening ??= { ...spec, look: dusk } : spec;
+    const road = list[Math.min(this.stageIdx, list.length - 1)]; if (!road) return null;
+    const spec = this.back === road.id + '-back' ? this.ctx.host.otherWay?.(road) ?? road : road, dusk = lapOf(spec.place)?.dusk;
+    return dusk && rivalry.dusk && !rivalry.against(spec) ? { ...spec, look: dusk } : spec;
   }
   place(): PlaceId | null { return this.current()?.place ?? ROWS[this.placeIdx]!; }
   /** somebody else will be on this road */
   private get race(): boolean { const spec = this.current(); return spec ? !!rivalry.against(spec) : rivalry.on; }
   refresh(): void {
-    const { race } = this;
+    const { race } = this, spec = this.current(); if (spec) this.way.show(spec);
     this.prompts.set([{ nav: 'ok', label: race ? 'Race!' : 'Drive' }, { nav: 'left', label: lapOf(ROWS[this.placeIdx]!) ? 'Change' : 'Stage' }, { nav: 'tabL', label: inShed(this.ctx.settings().car) ? 'The shed' : 'Set up the car' }, { nav: 'tabR', label: race ? 'Someone else' : 'Driving help' }, { nav: 'back', label: 'Back' }]);
   }
   enter(): void {
     clear(this.head); this.head.appendChild(pageHead(rivalry.on ? 'Race / Rival' : 'Race / Rally'));
-    const goal = this.ctx.mind(), dust = this.ctx.host.dust.roadsOpen; this.rows = dust ? ROWS.length : OPEN.length; this.placeIdx = Math.max(0, DUST.includes(goal.place) ? dust ? OPEN.length : 0 : OPEN.indexOf(goal.place)); this.stageIdx = Math.max(0, this.stagesOf(ROWS[this.placeIdx]!).findIndex(q => q.id === goal.id)); this.placeEls[OPEN.length]!.style.display = dust ? '' : 'none';
+    const goal = this.ctx.mind(), dust = this.ctx.host.dust.roadsOpen; this.back = goal.back ? goal.id : ''; this.rows = dust ? ROWS.length : OPEN.length; this.placeIdx = Math.max(0, DUST.includes(goal.place) ? dust ? OPEN.length : 0 : OPEN.indexOf(goal.place)); this.stageIdx = Math.max(0, this.stagesOf(ROWS[this.placeIdx]!).findIndex(q => q.id === goal.id.replace(/-back$/, ''))); this.placeEls[OPEN.length]!.style.display = dust ? '' : 'none';
     ROWS.slice(0, this.rows).forEach((p, i) => {
       clear(this.gotEls[i]);
       if (!(FIRST as readonly PlaceId[]).includes(p) && !this.stagesOf(p).some(st => this.ctx.host.record(st.id)) && p !== DESERT) { this.gotEls[i].appendChild(h('span', 'new', 'New!')); return; }
@@ -272,7 +314,7 @@ export class StagesScreen implements Screen {
     i = (i + n) % n;
     if (i === this.placeIdx && !force) return;
     if (sound) this.ctx.host.sound('move');
-    this.placeIdx = i;
+    if (i !== this.placeIdx) this.back = ''; this.placeIdx = i;
     this.placeEls.forEach((r, k) => toggle(r, 'is-focus', k === i));
     const small = this.ctx.root.classList.contains('compact'), pics = n > 5, rowH = pics ? Math.min(small ? 72 : 104, Math.floor((small ? 424 : 740) / n)) : small ? 78 : 118, markH = pics ? rowH - 10 : small ? 40 : 50, top = pics ? 5 : small ? 30 : 48;
     this.list.style.setProperty('--tall', `calc(var(--u)*${rowH})`); toggle(this.list, 'close', rowH < (small ? 60 : 88));
@@ -313,13 +355,12 @@ export class StagesScreen implements Screen {
     if (race) { const { who } = rivalry; clear(this.them); add(this.them, [h('span', 'foc-label', 'You against'), h('b', '', who.name)]); this.them.style.background = who.livery.primary; this.them.style.borderColor = who.livery.accent; }
     const units = this.ctx.settings().units;
     this.name.textContent = spec.name;
-    this.line.textContent = PLACE_LINE[place];
-    const cached = this.cache.get(spec.id);
+    this.line.textContent = spec.back ? WAY_BACK[place] ?? PLACE_LINE[place] : PLACE_LINE[place];
+    const mine = ++this.serial, cached = this.cache.get(spec.id);
     this.fill(spec, cached ?? null);
     if (cached) { this.map.draw(cached, false); this.profile.draw(cached); this.caption(cached, units, place); }
     else {
       this.map.clear(); this.profile.clear();
-      const mine = ++this.serial;
       this.ctx.host.preview(spec).then(p => {
         this.cache.set(spec.id, p);
         if (mine !== this.serial) return;
@@ -349,7 +390,7 @@ export class StagesScreen implements Screen {
     if (inShed(car) && forFun(car)) {
       const time = this.ctx.host.shed?.best(car, spec.id);
       row('best', null, CAR_SPEC[car].name, time ? stageTime(time) : 'Just for fun');
-      row('pick', trickPic(car, this.ctx.settings().coDriver), 'The shed', TRICK[car].word).addEventListener('click', () => this.setUp());
+      row('pick', trickFace(this.ctx, car), 'The shed', trickWord(this.ctx, car)).addEventListener('click', () => this.setUp());
       row('pick', null, 'Driving help', HELP_NAME[this.ctx.settings().help]).addEventListener('click', () => this.setHelp()); return;
     }
     row('best', null, this.ctx.settings().real ? 'Real cars' : 'Your best', rec ? stageTime(best) : 'Not driven yet').classList.toggle('none', !rec);
@@ -361,7 +402,7 @@ export class StagesScreen implements Screen {
     row('', medalDisc('gold') as unknown as Node, 'Gold', tm(m?.gold));
     row('', medalDisc('silver') as unknown as Node, 'Silver', tm(m?.silver));
     if (!platinum) row('', medalDisc('bronze') as unknown as Node, 'Bronze', tm(m?.bronze));
-    if (inShed(car)) row('pick', trickPic(car), 'The shed', TRICK[car].word).addEventListener('click', () => this.setUp());
+    if (inShed(car)) row('pick', trickFace(this.ctx, car), 'The shed', trickWord(this.ctx, car)).addEventListener('click', () => this.setUp());
     else {
       const { fit } = this.ctx.settings().cars[car], wrong = fit.tyres !== 'team' && fit.tyres !== suits(spec).tyres;
       const set = row('pick', null, 'Set up', ''); set.lastElementChild!.append(...(wrong ? [thumb(false)] : []), thumbRow(thumbsFor(fit, spec, this.ctx.settings()))); set.addEventListener('click', () => this.setUp());
@@ -380,6 +421,7 @@ export class StagesScreen implements Screen {
         if (lapOf(ROWS[this.placeIdx]!) && !rivalry.on) { this.ctx.host.sound('move'); this.take(cycle(WAYS, rivalry.hunt ? 2 : rivalry.dusk ? 1 : 0, input === 'left' ? -1 : 1)); }
         else if (n > 1) { this.ctx.host.sound('move'); this.stageIdx = (this.stageIdx + (input === 'left' ? -1 : 1) + n) % n; this.show(); }
         break;
+      case 'way': this.way.turn(); break;
       case 'tabL': this.setUp(); break;
       case 'tabR': if (this.race) { this.another(); break; } this.ctx.host.sound('move'); this.setHelp(); break;
       case 'ok': case 'start': {

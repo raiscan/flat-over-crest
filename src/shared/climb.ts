@@ -1,7 +1,7 @@
 /** Short events of their own. None belongs to a rally, a season or a journey. */
 import { clamp, lerp, smoothstep } from './mathx.ts';
 import { FRAME, type Bike } from './bikes.ts';
-import type { GarageBike, StageSpec } from '../contracts.ts';
+import { BIKES, type GarageBike, type StageSpec } from '../contracts.ts';
 
 export interface Hill extends StageSpec {
   hill: NonNullable<StageSpec['hill']>;
@@ -12,7 +12,7 @@ export interface Hill extends StageSpec {
   going: string;
   hint: string;
   /** metres for bronze and silver, seconds for an extra challenge after gold */
-  bronze: number; silver: number; beat: Record<GarageBike, number>;
+  bronze: number; silver: number; beat: Record<GarageBike & Bike, number>;
 }
 
 /** A little slower than a good line in tools/climb.ts. Even the bike on loan can beat the clock. */
@@ -26,9 +26,14 @@ export const HILLS: readonly Hill[] = [
   { id: 'climb-rock', hill: 'rock', name: 'The Cheese Grater', place: 'col', look: 'col_clear', seed: 818, length: 104, rise: 79, width: 4, difficulty: .85, bronze: 14, silver: 47,
     beat: { billycan: 16, conker: 25, mousetrap: 12, lighthouse: 10, elbows: 15, carryon: 8, organetto: 10, teaspoon: 16, toaster: 7, settee: 10, tembo: 9, tabby: 9, carousel: 8 },
     going: 'Rock', hint: 'One narrow ledge. Keep the speed up for the steps at the top.' },
+  { id: 'climb-cheese', hill: 'cheese', name: 'Hard Cheese', place: 'island', look: 'island_day', seed: 862, length: 108, rise: 64, width: 16, difficulty: .74, bronze: 12, silver: 38,
+    beat: { billycan: 16, conker: 21, mousetrap: 12, lighthouse: 10, elbows: 14, carryon: 8, organetto: 9, teaspoon: 16, toaster: 14, settee: 10, tembo: 9, tabby: 9, carousel: 8 },
+    going: 'Grass and cheese', hint: 'You go up. The cheese comes down. Watch the top and steer early.' },
 ];
 
 export const solo = (id: string): id is Bike => Object.hasOwn(FRAME, id);
+/** What a garage can send up a hill. Four wheels stay at home. */
+export const CLIMBERS = BIKES.filter((id): id is GarageBike & Bike => solo(id));
 export const hillById = (id: string) => HILLS.find(h => h.id === id);
 
 /** Keep the fraction on a fixed mark. At 52 whole feet the back tyre may still be inches short of bronze. */

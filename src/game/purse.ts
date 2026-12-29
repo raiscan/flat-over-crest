@@ -1,6 +1,6 @@
 /** Coins, cups, and what the player has won or bought. Kept in the browser beside the times; the cups follow from the medals. */
 import { CARS, CAR_SPEC, FIRST, HOUSE_CARS, OPEN, isTruck, metalOf, type CarId, type PlaceId, type Settings, type StageSpec } from '../contracts.ts';
-import { FIRST_CROSS } from '../shared/rwc.ts';
+import { CROSS_PRIZE, FIRST_CROSS } from '../shared/rwc.ts';
 import { BEATEN, BEST, CUPS, CUP_PAY, FIRST_TRUCK, GIFT, PAY, CROSS, PRICE, PRIZE, SECRET, START, WON, christmas, gradeOf, type CupId, type Grade, type Reward, type Thing } from '../shared/prizes.ts';
 import { inGarage, inShed, stickers } from '../shared/shed.ts';
 import type { Shed } from './shed.ts';
@@ -28,7 +28,7 @@ export class Purse {
     /** the cars that somebody has earned by now with platinum (`secrets`) and on the circuits (`circuitPrizes`) */ private readonly earned: () => CarId[] = () => [], private readonly shed?: Shed,
     /** has this car, or another one of its class, been all the way through Dust Run (src/game/dust.ts)? Then it may wear the shield */ private readonly arrived: (car: CarId) => boolean = () => false) {
     if (!this.open()) for (const s of stages) { const g = gradeOf(medal(s.id)); if (g) this.coins += PAY[g]; } // medals from before there were coins
-    this.settle();
+    this.settle(); this.roses();
   }
 
   /** what lies in the store. Looked at again before every change, for the game may be open twice; false: nothing there */
@@ -41,6 +41,14 @@ export class Purse {
     this.things = new Set(Array.isArray(kept.things) ? kept.things.filter(t => PRICE.has(t) || WON.has(t) && t.startsWith('car:')) : []);
     this.fresh = Array.isArray(kept.fresh) ? HOUSE_CARS.filter(id => (kept.fresh as unknown[]).includes(id) && this.owns(`car:${id}`)) : [];
     return true;
+  }
+
+  /** The prize has one key, even though it lives in two places. Its sheet is in the shed, never in the queue of curtains. */
+  roses(): void {
+    if (!this.shed || this.shed.trying) return;
+    this.shed.look(); this.open();
+    if (this.shed.won && !this.things.has('car:moonster')) { this.things.add('car:moonster'); this.save(); }
+    if (this.things.has('car:moonster') && !this.shed.has('stilts')) this.shed.open('stilts');
   }
 
   /** a car that is only being tried (`lend` in index.ts) */ loan: CarId | null = null;
@@ -72,7 +80,7 @@ export class Purse {
   /** coins for whoever tries things out and wants to drive every car today */
   readonly lend = TRYING ? (): void => this.earn(100) : undefined;
   /** and the cars that no coins can buy; each comes with its curtain, as if it had been won */
-  readonly spoil = TRYING ? (): void => { for (const car of CARS) if (WON.has(`car:${car}`) && !CAR_SPEC[car].soon && !this.owns(`car:${car}`)) this.give(car); } : undefined;
+  readonly spoil = TRYING ? (): void => { for (const car of [...CARS, CROSS_PRIZE]) if (WON.has(`car:${car}`) && !CAR_SPEC[car].soon && !this.owns(`car:${car}`)) this.give(car); } : undefined;
   /** finals won in the car that gets a spot for each (`dots` in CAR_SPEC) */ dots = 0;
   dot(): void { this.open(); this.dots++; this.save(); }
   /** coins from the career */
@@ -104,15 +112,21 @@ export class Purse {
   gift(today = new Date()): number { return christmas(today) > this.given ? GIFT : 0; }
   unwrapGift(today = new Date()): number { this.open(); const n = this.gift(today); if (n) { this.coins += n; this.given = christmas(today); this.save(); } return n; }
 
+  /** A saved choice from a trial is not a key. Leave unknown bodies for their own version. */
+  rack(s: Settings): Settings {
+    const car = s.cars.stilts;
+    return car?.body !== 'matador' || this.owns('car:moonster') ? s : { ...s, cars: { ...s.cars, stilts: { ...car, body: 'pickup' } } };
+  }
+
   /** settings without anything that is not the player's: a car from the shop window, an engine, a horn, stickers */
   allowed(s: Settings): Settings {
-    const out = structuredClone(s);
+    const out = structuredClone(this.rack(s));
     if (!this.has(`car:${out.car}`)) out.car = 'vesper'; if (!this.has(`car:${out.taken.rally}`)) out.taken.rally = 'vesper'; if (!this.has(`car:${out.taken.cross}`)) out.taken.cross = FIRST_CROSS;
     if (!this.has(`horn:${out.horn}`)) out.horn = 'own';
     for (const id of HOUSE_CARS) {
       const own = out.cars[id], { fit, paint, plain } = own;
       if (own.wrap === 'gold' ? !this.golden(id) : own.wrap === 'dust' ? !this.arrived(id) : !this.has(`wrap:${own.wrap}`)) own.wrap = 'none';
-      if (!stickers(id)) own.wrap = 'none';
+      if (id !== 'moonster' && !stickers(id)) own.wrap = 'none'; // the old Moonster's stickers stay in the drawer
       if (CAR_SPEC[id].shed) { fit.tyres = 'team'; fit.springs = fit.gears = fit.engine = 0; } // nobody makes parts for them
       while (fit.engine && !this.has(`engine:${id}:${fit.engine}`)) fit.engine--;
       for (const zone of ZONES) { const metal = metalOf(paint[zone]); if (metal >= 0 && !this.has(`paint:${metal as 0 | 1 | 2}`)) paint[zone] = zone === 'primary' ? plain : CAR_SPEC[id].works[zone]; }

@@ -4,6 +4,7 @@
  * changed. Every block has a fixed size and `contain`, so a changed number never makes the browser lay out anything else.
  */
 
+import { RUNNERS } from '../shared/cheese.ts';
 import { hillTarget } from '../shared/climb.ts';
 import { inShed } from '../shared/shed.ts';
 import { CAR_SPEC, type CarId, type PaceNote, type Settings } from '../contracts.ts';
@@ -238,6 +239,7 @@ export class Hud {
   private goal = h('div', 'goal');
   private personal = h('div', 'personal');
   private target = -1;
+  private downTime?: number;
   private tMain = document.createTextNode('0:00');
   private tTenth = document.createTextNode('.0');
   private gap = h('div', 'gap');
@@ -382,8 +384,8 @@ export class Hud {
       this.dash.replaceChildren(pedals.el); this.signals.el.dataset.face = 'pedals';
       return this.face = pedals;
     }
-    const scale = spec.electric ? powerScale(d?.out ?? 350, d?.back ?? 180) : revScale(d?.high || max || topOf(spec.limit), d?.red || red || redOf(spec.limit));
-    const face = new Instruments({ face: chosen(id, this.choice), scale, mph: this.units === 'mph', top: d?.top ?? 220, night: !!d?.night, counter: d?.odometer !== undefined ? 'ODO' : id === 'bull' ? 'HOURS' : 'TRIP' });
+    const scale = spec.electric ? powerScale(d?.out ?? 350, d?.back ?? 180) : revScale(d?.high || max || topOf(spec.limit, id), d?.red || red || redOf(spec.limit));
+    const face = new Instruments({ feet: id === 'soletrader', face: chosen(id, this.choice), scale, mph: this.units === 'mph', top: d?.top ?? 220, night: !!d?.night, counter: d?.odometer !== undefined ? 'ODO' : id === 'bull' ? 'HOURS' : 'TRIP' });
     this.dash.replaceChildren(face.el); this.signals.el.dataset.face = face.spec.face;
     return this.face = face;
   }
@@ -458,7 +460,20 @@ export class Hud {
 
   frame(f: HudFrame): void {
     this.club?.frame(f, this.units);
-    if (f.climb) {
+    if (f.climb?.down) {
+      const { started, id, down } = f.climb, code = -10 - down.place - Number(started) * 16;
+      if (code !== this.high) {
+        this.high = code; this.rise.textContent = placeWord(down.place) + ' / ' + (RUNNERS.length + 1);
+        this.hillWord.textContent = 'Race them down'; toggle(this.gate, 'away', started);
+      }
+      const best = this.ctx.host.hillBook?.down.fastest;
+      if (this.target !== -2 || this.downTime !== best?.time) {
+        this.target = -2; this.downTime = best?.time; this.tryWord.textContent = 'To the chalk';
+        this.personal.textContent = inShed(id) ? 'Just for fun' : best ? 'Best ' + stageTime(best.time) : '';
+        clear(this.goal); this.goal.append(icon('clock'), h('span', '', stageTime(f.time).slice(0, -1)));
+      }
+      if (Math.floor(f.time * 10) !== 10 * this.lSec + this.lTenth) this.goal.lastChild!.textContent = stageTime(f.time).slice(0, -1);
+    } else if (f.climb) {
       const { height, hill, started, id } = f.climb, feet = this.units === 'mph', unit = feet ? .3048 : 1, suffix = feet ? ' ft' : ' m';
       const now = Math.floor(height / unit), code = now * 4 + Number(feet) + (started ? 2 : 0);
       const best = this.ctx.host.hillBook?.best(hill), fun = inShed(id), timed = !fun && best?.time != null;
@@ -507,7 +522,7 @@ export class Hud {
     else {
       const hours = ((this.dials?.running ?? 0) + t) / 3600;
       const reading = face.spec.counter === 'HOURS' ? hours : ((this.dials?.odometer ?? 0) + (f.trip ?? Math.max(0, f.s))) / (this.units === 'mph' ? MILE : 1000);
-      face.show(f.speed, f.gear, f.kw ?? (f.power === undefined ? f.rpm : f.power * (f.power < 0 ? -face.spec.scale.low : face.spec.scale.high)), f.shiftLight, t, reading, hours);
+      face.show(f.speed, f.gear, f.kw ?? (f.power === undefined ? f.rpm : f.power * (f.power < 0 ? -face.spec.scale.low : face.spec.scale.high)), f.shiftLight, t, reading, hours, f.pose?.shed?.[1], f.pose?.shed?.[2]);
     }
     if (this.cabin !== !!f.cockpit) { this.cabin = !!f.cockpit; toggle(this.el, 'cabin', this.cabin); }
     this.signals.show(f);

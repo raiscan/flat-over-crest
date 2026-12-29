@@ -10,8 +10,10 @@ import { stageTime } from '../format.ts';
 import type { NavInput } from '../types.ts';
 import { wants } from './events.ts';
 import { Rows, foot, star, type Line, type Row, type Shell } from './kit.ts';
-import { fittings, settings } from './workshop.ts';
+import { controls, fittings, systems } from './workshop.ts';
 
+const settings = (sh: Shell, m: Motor, changed: () => void) =>
+  [...fittings(sh, m, changed), ...controls(sh, m, changed, true), ...systems(sh, m, changed, true)];
 const basic = (id: string) => id === 'tyres' || id === 'springs' || id === 'gears';
 const text = (v: Child) => typeof v === 'string' ? v : v ? v.textContent : '';
 

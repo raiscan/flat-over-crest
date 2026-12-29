@@ -75,6 +75,22 @@ function lamps(k: Kit): void {
   for (const b of k.carver.plan.branches) if (b.to !== undefined) row(b.count - 20, q => { const a = Math.max(0, Math.min(b.count - 1, Math.round(q))); return [b.x[a]!, b.z[a]!]; }, q => { const a = Math.max(1, Math.min(b.count - 2, q)); return (b.psi[a + 1]! - b.psi[a - 1]!) / 2; }, (q, side) => { const d = side * (b.half + OUT), x = b.x[q]! + dcos(b.psi[q]!) * d, z = b.z[q]! - dsin(b.psi[q]!) * d; if (k.clearOf(x, z) < 2.5) return false; stand(x, z, b.psi[q]!, b.s + q, d, ROUGH + (side > 0 ? RIGHT : 0)); return true; });
 }
 
+// The wreck is now behind the driver as they come to the line. The far side of the crest on the rough way needs a lamp too.
+// These go in after the last die has been thrown. No new clearings in the scrub.
+export function lampsHome(k: Kit): void {
+  const put = (s: number, d: number, x: number, z: number, yaw: number, n: number) => {
+    const y = k.ground.height(x, z); k.props.push({ type: 'lamppost', x, y, z, yaw, s, d, n, seed: s }); k.out.circle(x, z, .05, y + 4, Hit.Pole);
+  };
+  for (const s of [112, 84, 56, 28]) {
+    const d = -(k.half(s, -1) + OUT), p = k.at(s, d); put(s, d, p.x, p.z, p.psi, 0);
+  }
+  const b = k.carver.plan.branches.find(b => b.to !== undefined)!;
+  for (const q of [126, 154]) {
+    const a = b.psi[q]!, d = -(b.half + OUT);
+    put(b.s + q, d, b.x[q]! + dcos(a) * d, b.z[q]! - dsin(a) * d, a, ROUGH);
+  }
+}
+
 const ROCKS = [one('boulder_granite_01', 1.0, 1.25, 0.25), one('boulder_granite_02', 0.7, 0.78, 0.16)], BUSH = [sp('thorn_scrub_01', 1, 0.6, 1.2, 0, 0.69, 0.04)];
 function dress(k: Kit, when: 'first' | 'last'): void {
   if (when === 'last') return; const { heap, lies, put } = setter(k), at = (off: number, n: number) => way().at(n) + off;

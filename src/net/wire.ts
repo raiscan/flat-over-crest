@@ -3,7 +3,7 @@ import type { VehicleState } from '../contracts.ts';
 import { CAR_FLOATS, packCar, unpackCar } from '../game/pose.ts';
 
 export const POSE_BYTES = 8 + 8 + CAR_FLOATS * 4;
-export const Signal = { Horn: 1, Lamps: 2, Brake: 4, Reverse: 8, Finished: 16 } as const;
+export const Signal = { Horn: 1, Lamps: 2, Brake: 4, Reverse: 8, Finished: 16, Cheer: 32 } as const;
 export interface PoseHead { /** ms on the table's clock */ at: number; race: number; signals: number; /** changes when the car jumps: put back on the road */ jump: number }
 
 const KIND = 77;

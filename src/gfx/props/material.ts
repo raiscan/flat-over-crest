@@ -1,6 +1,7 @@
 import { LAMP_GLSL } from '../glsl.ts';
 import { IDS_GLSL } from '../ids.ts';
 import type { SurfaceDef } from '../surface.ts';
+import { sundayClothes } from '../sunday.ts';
 import { POSE_PREVIOUS } from './pose.ts';
 
 export const propSurface: SurfaceDef = {
@@ -175,6 +176,7 @@ export const propSurface: SurfaceDef = {
       if (tile == 71) color *= garment(fract(vSeed * 5.37 + .31)) * 1.35;
       if (tile == 75) color *= shirt(fract(vSeed * 7.71 + .13));
       if (tile == 72) color *= mix(vec3(.80, .84, .90), vec3(1.16, 1.08, .98), fract(vSeed * 4.739));
+      ${sundayClothes}
       if (tile == 64 || tile == 65) color *= mix(.90, 1.06, fract(vSeed * 9.13));
     } else texel = textureGrad(uPropAtlas, tex, alongX * scale, alongY * scale).rgb;
     if (tile == 32) color *= garment(vSeed);

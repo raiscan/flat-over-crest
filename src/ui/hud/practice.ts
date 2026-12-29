@@ -55,7 +55,7 @@ const full = Math.ceil(180 * steering.flickAngle / Math.PI);
 const term = (p: Practice) => p.result === 'fine' ? 'With distinction' : p.result === 'pass' ? 'That would pass' : 'Have another go';
 
 function flick(p: Practice, units: Units): [string, string] {
-  const speed = (units === 'mph' ? '31–37' : '50–60') + unitsOf(units);
+  const speed = (units === 'mph' ? '30–37' : '50–60') + unitsOf(units);
   const degrees = 180 * p.angle / Math.PI, nearest = Math.round(degrees);
   const round = ' · ' + (nearest === full ? degrees.toFixed(1) : nearest) + '° of ' + full + '°';
   switch (p.reason) {

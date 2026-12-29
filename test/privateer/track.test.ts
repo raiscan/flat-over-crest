@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { LEVELS } from '../../src/shared/career.ts';
 import { EXAM } from '../../src/shared/privateer/events.ts';
+import { asIs, setupMinutes } from '../../src/shared/privateer/service.ts';
 import { FULL } from '../../src/shared/privateer/parts.ts';
 import { LOOPS, SPARE_MILE, pit } from '../../src/shared/privateer/track.ts';
 import { buy, errors, game, host, kept, key, others, root, text, play, playHere, press, results, screen, switchOn, until } from './play.ts';
@@ -65,6 +66,26 @@ test('try the fitted parts, leave from these pits, undo and take only the final 
   expect(p.money).toBe(money); expect(p.week).toBe(week); expect(errors).toEqual([]);
 }, 20000);
 
+test('running on worn tyres and changing the set-up costs no tyres, service minutes or money', async () => {
+  switchOn(); press('Career'); buy();
+  const club = host.privateer, book = club.book, car = book.motor!;
+  Object.assign(car, { id: 'vesper', year: 2010, parts: { ...FULL }, ills: { tyres: .31 } }); book.save();
+  const arrival = structuredClone(car), { money, week } = book;
+  const minutes = () => book.event?.service?.spent ?? 0;
+  club.practise!(); await until(() => screen() === 'drive', 12);
+  game.drive({ steer: 0, throttle: 1, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false });
+  play.fast = true;
+  try { await until(() => game.state.car!.s > 170 && game.state.car!.s < 340); } finally { play.fast = false; }
+  key('start'); choose('Tyres'); key('right'); choose('Springs'); key('left');
+  expect(setupMinutes(asIs(arrival), asIs(car))).toBeGreaterThan(0); // these same jobs in the service park
+  expect(minutes()).toBe(0); expect(book.event).toBeNull();
+  key('back'); expect(screen()).toBe('drive'); expect(game.state.car!.s).toBeCloseTo(pit(LOOPS[0]), 1);
+  key('start'); choose('Leave the track');
+  expect(book.motor).toEqual({ ...arrival, fit: car.fit }); expect(car.ills.tyres).toBe(.31);
+  expect(book.money).toBe(money); expect(book.week).toBe(week); expect(minutes()).toBe(0); expect(book.late).toBe(0);
+  expect(JSON.parse(kept.get('foc.v1.privateer')!).motors[0].ills.tyres).toBe(.31); expect(errors).toEqual([]);
+}, 20000);
+
 test('an old car cannot borrow a rack of tyres or buy a part at the track', async () => {
   switchOn(); press('Career'); buy();
   const club = host.privateer, p = club.book;
@@ -125,7 +146,8 @@ test('back to the same place in the programme, at the village pin and in the gar
 test('the paid button still starts the test and all ways to the track close during an event', async () => {
   switchOn(); press('Career'); press('Licences'); visit('Moving off'); expect(house().textContent).not.toContain('Practise first');
   buy(); press('Licences'); const p = host.privateer.book, money = p.money;
-  visit('Moving off'); key('ok', 'ok'); await until(() => screen() === 'drive');
+  visit('Moving off'); key('ok', 'ok'); expect(house().dataset.tab).toBe('line');
+  expect(p.money).toBe(money); expect(p.event).toBeNull(); key('ok'); await until(() => screen() === 'drive');
   expect(p.event?.kind).toBe('test'); expect(p.money).toBe(money - 12); game.skipCountdown(); host.quit();
   expect(p.enter('test', 'l1')).toBeTruthy();
   press('Map'); expect(house().textContent).not.toContain('Test track');

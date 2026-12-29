@@ -1,0 +1,282 @@
+{
+ "bark": {
+  "base": [
+   1,
+   1,
+   1
+  ],
+  "roughness": 0.83,
+  "metallic": 0,
+  "textures": {
+   "color": "bark.webp"
+  }
+ },
+ "wood": {
+  "base": [
+   0.648,
+   0.347,
+   0.122
+  ],
+  "roughness": 0.83,
+  "metallic": 0
+ },
+ "heart": {
+  "base": [
+   0.425,
+   0.158,
+   0.049
+  ],
+  "roughness": 0.83,
+  "metallic": 0
+ },
+ "rust": {
+  "base": [
+   0.558,
+   0.097,
+   0.034
+  ],
+  "roughness": 0.83,
+  "metallic": 0
+ },
+ "leather": {
+  "base": [
+   0.177,
+   0.052,
+   0.02
+  ],
+  "roughness": 0.83,
+  "metallic": 0
+ },
+ "basalt": {
+  "base": [
+   1,
+   1,
+   1
+  ],
+  "roughness": 0.83,
+  "metallic": 0,
+  "textures": {
+   "color": "grain.webp"
+  }
+ },
+ "shale": {
+  "base": [
+   0.286,
+   0.284,
+   0.257
+  ],
+  "roughness": 0.83,
+  "metallic": 0
+ },
+ "flint": {
+  "base": [
+   0.084,
+   0.101,
+   0.139
+  ],
+  "roughness": 0.52,
+  "metallic": 0
+ },
+ "chalk": {
+  "base": [
+   0.78,
+   0.735,
+   0.667
+  ],
+  "roughness": 0.83,
+  "metallic": 0
+ },
+ "moss": {
+  "base": [
+   0.121,
+   0.207,
+   0.051
+  ],
+  "roughness": 0.83,
+  "metallic": 0
+ },
+ "lichen": {
+  "base": [
+   0.348,
+   0.451,
+   0.098
+  ],
+  "roughness": 0.83,
+  "metallic": 0
+ },
+ "cord": {
+  "base": [
+   0.76,
+   0.467,
+   0.191
+  ],
+  "roughness": 0.83,
+  "metallic": 0
+ },
+ "twine": {
+  "base": [
+   0.934,
+   0.692,
+   0.363
+  ],
+  "roughness": 0.83,
+  "metallic": 0
+ },
+ "oat": {
+  "base": [
+   0.986,
+   0.524,
+   0.247
+  ],
+  "roughness": 0.83,
+  "metallic": 0
+ },
+ "nut": {
+  "base": [
+   0.633,
+   0.284,
+   0.152
+  ],
+  "roughness": 0.83,
+  "metallic": 0
+ },
+ "nail": {
+  "base": [
+   0.984,
+   0.655,
+   0.466
+  ],
+  "roughness": 0.83,
+  "metallic": 0
+ },
+ "plum": {
+  "base": [
+   0.17,
+   0.039,
+   0.064
+  ],
+  "roughness": 0.83,
+  "metallic": 0
+ },
+ "sole": {
+  "base": [
+   0.93,
+   0.298,
+   0.161
+  ],
+  "roughness": 0.83,
+  "metallic": 0
+ },
+ "honey": {
+  "base": [
+   1,
+   0.54,
+   0.076
+  ],
+  "roughness": 0.83,
+  "metallic": 0
+ },
+ "ivory": {
+  "base": [
+   0.944,
+   0.873,
+   0.717
+  ],
+  "roughness": 0.83,
+  "metallic": 0
+ },
+ "ink": {
+  "base": [
+   0.019,
+   0.024,
+   0.039
+  ],
+  "roughness": 0.83,
+  "metallic": 0
+ },
+ "hair": {
+  "base": [
+   0.056,
+   0.021,
+   0.018
+  ],
+  "roughness": 0.83,
+  "metallic": 0
+ },
+ "sea": {
+  "base": [
+   0.046,
+   0.532,
+   0.462
+  ],
+  "roughness": 0.83,
+  "metallic": 0
+ },
+ "lagoon": {
+  "base": [
+   0.015,
+   0.207,
+   0.219
+  ],
+  "roughness": 0.83,
+  "metallic": 0
+ },
+ "berry": {
+  "base": [
+   0.755,
+   0.081,
+   0.095
+  ],
+  "roughness": 0.83,
+  "metallic": 0
+ },
+ "lamp_head": {
+  "base": [
+   1,
+   0.73,
+   0.294
+  ],
+  "roughness": 0.26,
+  "metallic": 0
+ },
+ "lamp_brake": {
+  "base": [
+   0.72,
+   0.016,
+   0.01
+  ],
+  "roughness": 0.29,
+  "metallic": 0
+ },
+ "lamp_reverse": {
+  "base": [
+   1,
+   0.902,
+   0.685
+  ],
+  "roughness": 0.34,
+  "metallic": 0
+ },
+ "lamp_tail": {
+  "base": [
+   0.42,
+   0.02,
+   0.008
+  ],
+  "roughness": 0.83,
+  "metallic": 0
+ },
+ "paint": {
+  "base": [
+   0.037,
+   0.29,
+   0.26
+  ],
+  "roughness": 0.83,
+  "metallic": 0,
+  "textures": {
+   "mask": "livery_mask.png",
+   "decals": "livery_decals.webp"
+  }
+ }
+}

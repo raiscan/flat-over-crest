@@ -1,4 +1,6 @@
 import { expect, spyOn, test } from 'bun:test';
+import { liveryOf } from '../../src/contracts.ts';
+import { Burner } from '../../src/gfx/fx/burner.ts';
 import { Room } from '../../src/gfx/shed/room.ts';
 import { Renderer } from '../../src/gfx/renderer.ts';
 import { DEFAULTS } from '../../src/game/records.ts';
@@ -84,4 +86,42 @@ test('the last choice stays hidden while fitting, a late arrival cannot start th
     room.shed('knucklebone',false); draw(); expect(world.car.where.on).toBe(false);
     room.shed(); draw(); expect(world.car.where.on).toBe(true); expect(card.wrong).toEqual([]);
   } finally { unplug(); }
+}, 15000);
+
+test('the two coats on one frame need separate sheets, and a late delivery cannot give the surprise away', async () => {
+  const world = new World(plugIn()), room = new Showroom(), fit = spyOn(world.car,'underSheet'), fire = spyOn(Burner.prototype,'draw');
+  const draw = () => {
+    const frame = room.update(1/60, 'stilts', 'round', 16/9, false, DEFAULTS.cars.stilts.fit, 'gravel', 0);
+    world.garage(frame); return frame.shed?.pull;
+  };
+  try {
+    world.apply({ ...DEFAULTS, car: 'stilts' }); world.resize(640,360); await world.prepare(() => {}); await world.carReady(true);
+    room.shed('stilts',true); draw();
+    for (let i=0; i<160 && !fit.mock.calls.length; i++) { await rest(5); draw(); }
+    expect(fit.mock.calls).toHaveLength(1);
+    room.shed('stilts',true,false,true); draw(); // the old pickup still stands there
+    expect(fit.mock.calls).toHaveLength(1); expect(world.car.where.on).toBeFalse();
+    world.drive('stilts',true,{ ...liveryOf(DEFAULTS, 'stilts'), body: 'matador' }); await world.carReady(true); draw();
+    expect(fit.mock.calls).toHaveLength(2); expect(world.car.where.on).toBeFalse();
+    const panels = fit.mock.results[1]!.value as ReturnType<typeof world.car.underSheet>;
+    expect(panels.some(n => n.parts.some(p => p.material === 'mirror'))).toBeTrue();
+    room.reveal('stilts',true);
+    for (let i=0; i<150 && !draw(); i++) await rest(5);
+    expect(draw()).toBeGreaterThan(0); expect(world.car.where.on).toBeFalse();
+    expect(fire).not.toHaveBeenCalled();
+    const outside = [...world.r.veils];
+    const cape = world.car.model!.panels.find(p => p.name === 'spring_cape')!.parts;
+    const smallCape = () => world.car.underSheet().some(p => p.parts === cape);
+    for (let i = 0; i < 71; i++) draw();
+    expect(world.car.where.on).toBeTrue(); expect(smallCape()).toBeFalse();
+    expect(fire).toHaveBeenCalled();
+    expect(world.r.veils).toEqual(outside);
+    for (let i = 0; i < 90; i++) draw();
+    expect(smallCape()).toBeTrue();
+    fire.mockClear();
+    world.drive(null); room.shed('stilts',false); draw();
+    expect(world.car.where.on).toBeFalse();
+    await world.carReady(true); draw(); expect(world.car.where.on).toBeTrue(); expect(card.wrong).toEqual([]);
+    expect(fire).not.toHaveBeenCalled();
+  } finally { fire.mockRestore(); fit.mockRestore(); unplug(); }
 }, 15000);

@@ -1,3 +1,12 @@
+import { quad } from '../shared/quads.ts';
+import { monsterFrame } from '../shared/monsters.ts';
+import { matadorTyres } from './monsters/wheel.ts';
+import { proxyTruck } from './monsters/build.ts';
+import { assemble } from './monsters/coach.ts';
+import { bodyFor } from './monsters/rack.ts';
+import type { Body as Shell, Hinge } from './monsters/body.ts';
+import { paper, Signs } from './monsters/sign.ts';
+import { tile, tileSize } from './monsters/surface.ts';
 import { frameOf } from '../shared/bikes.ts';
 import { CAR_SPEC, METAL_PAINT, WRAPS, isTruck, type CarId, type CarSpec, type CoDriverId, type Livery, type WrapId } from '../contracts.ts';
 import { frameYield } from '../shared/card.ts';
@@ -10,6 +19,7 @@ import { MOST_DOTS, dotsOn } from './dots.ts';
 import { ATTR, type Device, type Mesh, type Program, type Tex } from './gl.ts';
 import { uploadSheet } from './sheets.ts';
 import { BIKE_PIECE_OF, bikeTyres } from './biketyres.ts';
+import { quadTyres } from './quadtyres.ts';
 import { truckTyres } from './trucktyres.ts';
 import { PIECE_OF, tyreSets } from './farmtyres.ts';
 import { loadGLB, type Node } from './glb.ts';
@@ -18,7 +28,7 @@ import { measure, onPlate, sheetTex, wrap, wrapProgram, type Body } from './wrap
 
 /** what the shader does with a material */
 const NO_DOTS = new Float32Array(MOST_DOTS * 4);
-export const KIND = { plain: 0, paint: 1, head: 2, drive: 3, tail: 4, brake: 5, reverse: 6, indicator: 7, tyre: 8, inside: 9, rim: 10, mesh: 11, disc: 12, cloth: 13, dial: 14, mirror: 15 } as const;
+export const KIND = { plain: 0, paint: 1, head: 2, drive: 3, tail: 4, brake: 5, reverse: 6, indicator: 7, tyre: 8, inside: 9, rim: 10, mesh: 11, disc: 12, cloth: 13, dial: 14, mirror: 15, fire: 16 } as const;
 const GLASS = new Set(['glass', 'lamp_glass']);
 /** the same material on an instrument needle: it lights up with the instruments */ const NEEDLE = 'needle:';
 const INSIDE = new Set(['interior', 'dash', 'fabric', 'suede', 'harness', 'cage', 'suit', 'helmet', 'visor', 'iridium']);
@@ -144,16 +154,19 @@ export class CarModel {
   /** closed simple shape for ray tracing: nine numbers per triangle, car space */ proxy = new Float32Array(0); /** where its spots go, when it has any (dots.ts) */ dots = NO_DOTS; private proxyUv = new Float32Array(0); /** r g b, kind: 0..1 = how shiny, 2 and up = KIND of a lamp */ proxyColor = new Float32Array(0);
   /** the driver's arms, and what moves them; null: a car nobody holds the wheel of */ arms: Arms | null = null;
   /** the tyres: how far out their tread lies, half their width; the same behind */ tread: [number, number, number, number] = [0.325, 0.1, 0.325, 0.1];
-  /** For tyres of their own shape: which pieces belong to which, and which of them they were drawn with (0 gravel, 1 road) */ get shaped() { return isTruck(this.id) || !!frameOf(this.id) || (CAR_SPEC[this.id].rear?.[0] ?? 0) > 0.5; /* not a car that is only wider behind */ } get pieces() { return isTruck(this.id) ? TRUCK_PIECES : frameOf(this.id) ? BIKE_PIECE_OF : PIECE_OF; } get fitted() { return frameOf(this.id)?.road ? 1 : 0; }
+  get truckWheels() { return isTruck(this.id) || this.id === 'moonster'; }
+  /** For tyres of their own shape: which pieces belong to which, and which of them they were drawn with (0 gravel, 1 road) */ get shaped() { return this.truckWheels || quad(this.id) || !!frameOf(this.id) || (CAR_SPEC[this.id].rear?.[0] ?? 0) > 0.5; /* not a car that is only wider behind */ } get pieces() { return this.truckWheels ? TRUCK_PIECES : frameOf(this.id) ? BIKE_PIECE_OF : PIECE_OF; } get fitted() { return frameOf(this.id)?.road ? 1 : 0; }
   /** counts repaints, so that the ray tracer knows when to fetch the colours again */ changed = 0;
   private metals: { gold: RGB; silver: RGB; bronze: RGB } = { gold: [0.88, 0.55, 0.17], silver: [0.80, 0.81, 0.83], bronze: [0.62, 0.30, 0.13] };
   /** the car this one borrows shape and pictures from: only the paint is its own */ of: CarModel | null = null;
   /** `guest`: the other player's car. Rays do not look for it, and where memory is short it comes in a lighter build */
+  shell?: Shell; springs?: Hinge[];
+  private signs?: Signs; private printedNumber?: number;
   private constructor(private g: Device, readonly id: CarId, private readonly guest = false, readonly mate?: CoDriverId) {
-    const side = guest && room.small ? 512 : 1024, array = (format: 'srgb8a' | 'rgba8', name: string) => g.texture({ kind: 'array', width: side, height: side, depth: 8, format, levels: 0, filter: 'mip', wrap: 'repeat', aniso: 4, name });
+    const side = monsterFrame(id) ? tileSize : guest && room.small ? 512 : 1024, array = (format: 'srgb8a' | 'rgba8', name: string) => g.texture({ kind: 'array', width: side, height: side, depth: 8, format, levels: 0, filter: 'mip', wrap: 'repeat', aniso: 4, name });
     this.colors = array('srgb8a', 'car colours'); this.bumps = array('rgba8', 'car bumps'); this.livery = this.canvas(guest);
   }
-  private canvas(guest: boolean): Tex { const n = (room.small ? 2048 : 4096) / (guest ? 2 : 1); return this.g.texture({ width: n, height: n, format: 'srgb8a', levels: 0, filter: 'mip', aniso: 8, name: 'livery' }); }
+  private canvas(guest: boolean): Tex { const n = (monsterFrame(this.id) ? 1024 : room.small ? 2048 : 4096) / (guest ? 2 : 1); return this.g.texture({ width: n, height: n, format: 'srgb8a', levels: 0, filter: 'mip', aniso: 8, name: 'livery' }); }
   /** The same kind of car in other colours. Let go of it before the one it borrows from. */
   twin(): CarModel {
     const t: CarModel = Object.assign(Object.create(CarModel.prototype), this, { of: this, guest: true, supplied: 0, mask: null, decals: null, digits: null, skin: null, sheets: new Map(), fetching: null, letGo: undefined, coat: null });
@@ -185,6 +198,40 @@ export class CarModel {
   }
   private async bring(choice?: Choice): Promise<CarModel> {
     const m = this, { id, guest } = this, dir = homeOf(id);
+    if (monsterFrame(id)) {
+      const signs = m.signs = new Signs(), shell = m.shell = bodyFor(id, choice?.look.body);
+      const middle = assemble(id, 1, shell, signs), far = assemble(id, 2, shell, signs);
+      const fine = guest && room.small ? null : assemble(id, 0, shell, signs);
+      const table = { ...far.table, ...middle.table, ...fine?.table };
+      m.springs = middle.hinges;
+      enlist(m.parts, m.index, middle.nodes);
+      // A little moving part, such as a bulb, may have nothing drawn on its pin at the middle distance.
+      if (fine) enlist(m.parts, m.index, fine.nodes);
+      enlist(m.parts, m.index, far.nodes);
+      const { radius: r, tyre: w } = CAR_SPEC[id]; m.tread = [r, w, r, w];
+      m.lods.push(await m.build(middle.nodes, 1, false));
+      m.lods.push(await m.build(far.nodes, 2, false));
+      m.lods.unshift(fine ? await m.build(fine.nodes, 0, false) : m.lods[0]);
+      const layers = new Map<NonNullable<ReturnType<typeof tile>>, number>();
+      for (const name of Object.keys(table)) {
+        const skin = tile(name); if (!skin) continue;
+        const z = layers.get(skin) ?? layers.size; m.layerOf.set(name, z);
+        if (z < layers.size) continue;
+        layers.set(skin, z);
+        m.g.upload(m.colors, skin.px, { z }); m.g.upload(m.bumps, skin.bump, { z });
+      }
+      if (m.layerOf.size) { m.g.mips(m.colors); m.g.mips(m.bumps); }
+      // The distant drawing leaves off both mirrors. Keep just their glass
+      // from the next drawing to hold the red cover clear of the doors.
+      if (id === 'stilts' && shell?.id === 'matador' && !guest) {
+        m.cape = [...far.nodes];
+        for (const n of middle.nodes) {
+          const parts = n.parts.filter(p => p.material === 'mirror');
+          if (parts.length) m.cape.push({ ...n, parts });
+        }
+      }
+      m.simple = far.nodes; m.shape(proxyTruck(id), far.nodes); m.table(table); m.fine = true; return m;
+    }
     const colours = fetchJSON<Table>(dir + 'tex/materials.json').catch(() => ({} as Table));
     const shapes = Promise.all([m.nodes(dir, '_lod1.glb'), m.nodes(dir, '_lod2.glb'), carNodes(dir + 'car_proxy.glb')]); shapes.catch(() => {}); // unpacked beside the table, not after it
     const table = this.suit ? { ...await fetchJSON<Table>(this.suit + '.json'), ...await colours } : await colours;
@@ -236,15 +283,16 @@ export class CarModel {
   /** position f32x3, normal s16x4, uv f32x2, colour u8x4, (part, material, and for tyres `outline`: under, lean) u8x4 */
   private async build(nodes: Node[], level: number, live = true): Promise<Lod> {
     const wheel = (n: Node) => WHEELS.indexOf(n.name), all = nodes.filter(n => n.parts.length).sort((a, b) => wheel(a) - wheel(b)), ends: number[] = [], sets: number[] = []; let from = 0;
-    const truck = isTruck(this.id), wheels = this.shaped ? all.filter(n => wheel(n) >= 0) : [], spec = CAR_SPEC[this.id];
-    const own = truck ? truckTyres(wheels, spec, spec.radius === .6 ? .33 : .35, level)
+    const truck = this.truckWheels, wheels = this.shaped ? all.filter(n => wheel(n) >= 0) : [], spec = CAR_SPEC[this.id];
+    const own = this.id === 'moonster' ? matadorTyres(wheels, level) : truck ? truckTyres(wheels, spec, spec.radius === .6 ? .33 : .35, level)
+      : quad(this.id) ? quadTyres(wheels, spec, level)
       : frameOf(this.id) ? bikeTyres(wheels, spec, this.fitted, level) : this.shaped ? tyreSets(wheels, level) : [];
     const bare = own.length ? all.map(n => wheel(n) < 0 ? n : { ...n, parts: n.parts.filter(p => p.material !== 'tyre') }) : all, first = new Map(own.map((g, i) => [g[0], i])), sorted = [...bare, ...own.flat()];
     const panes = CAR_SPEC[this.id].doors ? [] /* doors that swing up bring their own windows */ : this.panes;
     let since = performance.now();
     const make = async (glass: boolean) => {
       let checkAt = 8192;
-      const belly = glass ? [] : bellyOf(CAR_SPEC[this.id]); let n = belly.length * 8, t = belly.length * 36; for (const q of sorted) for (const p of q.parts) if (GLASS.has(p.material) === glass) { n += p.position.length / 3; t += p.index.length; }
+      const belly = glass || monsterFrame(this.id) ? [] : bellyOf(CAR_SPEC[this.id]); let n = belly.length * 8, t = belly.length * 36; for (const q of sorted) for (const p of q.parts) if (GLASS.has(p.material) === glass) { n += p.position.length / 3; t += p.index.length; }
       if (truck && !glass) for (const q of bare) if (wheel(q) >= 0) for (const p of q.parts) t += p.index.length;
       const bytes = new ArrayBuffer(Math.max(1, n) * 36), f = new Float32Array(bytes), s = new Int16Array(bytes), u = new Uint8Array(bytes), idx = new Uint32Array(t); let v = 0, k = 0;
       for (const q of sorted) {
@@ -254,7 +302,7 @@ export class CarModel {
           sets.push(k);
         } else if (!glass && wheel(q) >= 0 && !sets.length) ends.push(k);
         const part = this.index.get(q.name) ?? 0;
-        for (const p of q.parts) { if (GLASS.has(p.material) !== glass) continue; const mat = this.material(/^needle_/.test(q.name) && !/^(dash|metal)/.test(p.material) ? NEEDLE + p.material : p.material), c = p.position.length / 3, tyre = (!own.length || !!frameOf(this.id) && own[1 + this.fitted]!.includes(q)) && p.material === 'tyre' && wheel(q) >= 0 ? outline(p.position) : null; if (tyre && this.lods.length !== 1) /* the finest shape there is so far, not the coarsest */ { const { radius, half } = tyre, [r, h, back, wide] = this.tread, behind = wheel(q) > 1; this.tread = !CAR_SPEC[this.id].rear ? [radius, half, radius, half] : behind ? [r, h, radius, half] : [radius, half, back, wide]; }
+        for (const p of q.parts) { if (GLASS.has(p.material) !== glass) continue; const mat = this.material(/^needle_/.test(q.name) && !/^(dash|metal)/.test(p.material) ? NEEDLE + p.material : p.material), c = p.position.length / 3, tyre = (!own.length || !!frameOf(this.id) && own[1 + this.fitted]!.includes(q)) && p.material === 'tyre' && wheel(q) >= 0 && !monsterFrame(this.id) ? outline(p.position) : null; if (tyre && this.lods.length !== 1) /* the finest shape there is so far, not the coarsest */ { const { radius, half } = tyre, [r, h, back, wide] = this.tread, behind = wheel(q) > 1; this.tread = !CAR_SPEC[this.id].rear ? [radius, half, radius, half] : behind ? [r, h, radius, half] : [radius, half, back, wide]; }
           for (let i = 0; i < c; i++) { const o = (v + i) * 36, F = o >> 2, S = o >> 1; f[F] = p.position[i * 3]; f[F + 1] = p.position[i * 3 + 1]; f[F + 2] = p.position[i * 3 + 2]; for (let a = 0; a < 3; a++) s[S + 6 + a] = Math.round(Math.max(-1, Math.min(1, p.normal[i * 3 + a])) * 32767); f[F + 5] = p.uv ? p.uv[i * 2] : 0; f[F + 6] = p.uv ? p.uv[i * 2 + 1] : 0; for (let a = 0; a < 4; a++) u[o + 28 + a] = p.color ? p.color[i * 4 + a] : a === 1 || a === 2 ? 60 : 255; u[o + 32] = part; const d = glass && q.name === 'glass' && paneAt(panes, p.position, p.normal, i); if (d) { u[o + 32] = this.index.get(d.name) ?? part; for (let a = 0; a < 3; a++) f[F + a] -= d.at[a]; } u[o + 33] = mat; if (tyre) { u[o + 34] = tyre.under[i]; u[o + 35] = tyre.lean[i]; } }
           for (let i = 0; i < p.index.length; i++) idx[k + i] = p.index[i] + v; k += p.index.length; v += c;
           if (live && v >= checkAt) {
@@ -317,6 +365,7 @@ void main() { a = uHas.x > 0.5 ? texture(uCol, vUV) : vec4(1.0); b = vec4(0.5, 0
   private strip() { this.supplied = 0; clearTimeout(this.letGo); for (const t of [this.mask, this.decals, this.digits, this.skin, ...this.sheets.values()]) if (t) this.g.freeTexture(t); this.mask = this.decals = this.digits = this.skin = null; this.sheets.clear(); }
   /** Already here for stickers. The shed can hang a sheet on these without fetching another model. */
   get panels(): readonly Node[] { return this.simple; }
+  cape?: Node[];
   /** the simplest shape, to find places for stickers on, and what came of it */ private simple: Node[] = []; private body: Body | null = null; private skin: Tex | null = null; private sheets = new Map<WrapId, Tex | null>();
   /** everything that is stuck on, in the car's own texture space (wrap.ts); null: nothing */
   private stick(id: WrapId, colours: [Tone, Tone, Tone]): Tex | null {
@@ -341,8 +390,8 @@ void main() { a = uHas.x > 0.5 ? texture(uCol, vUV) : vec4(1.0); b = vec4(0.5, 0
   private table(table: Table) {
     this.names.forEach((full, i) => {
       if (i >= MAX_MATERIALS) return; const name = full.replace(NEEDLE, ''), e = table[name], f = FALLBACK[name] ?? FALLBACK.trim, layer = this.layerOf.get(name) ?? -1, own: number[] = e?.base_color ?? e?.base ?? f, c = name === 'lamp_reverse' ? own.map(x => x * 0.6) : own, /* off, it is clear plastic over a dark hollow, not white paint */ textured = this.colored.has(name), taxi = this.names.includes('lamp_roof'), lamp = taxi && name === 'lamp_indicator' ? undefined : name === 'lamp_roof' ? 'indicator' as const : /^lamp_(head|drive|tail|brake|reverse|indicator)$/.exec(name)?.[1] as 'head' | undefined;
-      const kind = lamp ? KIND[lamp] : name === 'paint' ? KIND.paint : name === 'tyre' || name === 'slick' ? KIND.tyre : name === 'rim' ? KIND.rim : name === 'disc' ? KIND.disc : name === 'mesh' ? KIND.mesh : name === 'suit' ? KIND.cloth : name === 'mirror' ? KIND.mirror : name === 'dash' || name === 'ping' /* what the blade on the tail says: lit at night like a dial */ || this.id === 'piggyback' && name.startsWith('bulb_') || full !== name ? KIND.dial : INSIDE.has(name) ? KIND.inside : KIND.plain;
-      const shiny = /mirror|reflector/.test(name), metal = shiny || /^metal_|disc/.test(name) || (name === 'rim' && CAR_SPEC[this.id].paint !== 'colours') ? 1 : name === 'steel_worn' ? f[4] : name === 'iridium' ? e?.metallic ?? f[4] : this.suit && e?.metallic !== undefined ? e.metallic : 0, coat = name === 'paint' ? (CAR_SPEC[this.id].paint === 'colours' ? 1 : 0.45) : e?.clearcoat !== undefined && e.clearcoat > 0.25 && !shiny ? Math.min(1, e.clearcoat * 1.4) : name === 'visor' ? 1 : f[5] > 0.4 ? f[5] : 0;
+      const kind = lamp ? KIND[lamp] : name.startsWith('fire_') ? KIND.fire : name === 'paint' ? KIND.paint : name === 'tyre' || name === 'slick' ? KIND.tyre : name === 'rim' ? KIND.rim : name === 'disc' ? KIND.disc : name === 'mesh' ? KIND.mesh : name === 'suit' ? KIND.cloth : name === 'mirror' ? KIND.mirror : name === 'dash' || name === 'torch' || name === 'ping' /* what the blade on the tail says: lit at night like a dial */ || name.startsWith('bulb_') && (this.id === 'piggyback' || monsterFrame(this.id)) || full !== name ? KIND.dial : INSIDE.has(name) ? KIND.inside : KIND.plain;
+      const shiny = /mirror|reflector/.test(name), metal = shiny || /^metal_|disc/.test(name) || (name === 'rim' && CAR_SPEC[this.id].paint !== 'colours') ? 1 : name === 'steel_worn' ? f[4] : name === 'iridium' ? e?.metallic ?? f[4] : (this.suit || this.springs) && e?.metallic !== undefined ? e.metallic : 0, coat = name === 'paint' ? (CAR_SPEC[this.id].paint === 'colours' ? 1 : 0.45) : e?.clearcoat !== undefined && e.clearcoat > 0.25 && !shiny ? Math.min(1, e.clearcoat * 1.4) : name === 'visor' ? 1 : f[5] > 0.4 ? f[5] : 0;
       this.works.set([textured ? 1 : c[0], textured ? 1 : c[1], textured ? 1 : c[2], name === 'mirror' ? 0.03 : shiny ? 0.05 : Math.max(0.12, layer >= 0 && e?.textures?.roughness ? 1 : e?.roughness ?? f[3]), metal, coat, kind, layer], i * 8);
     });
     const rim = this.names.indexOf('rim'), e = table.rim;
@@ -370,7 +419,7 @@ void main() { a = uHas.x > 0.5 ? texture(uCol, vUV) : vec4(1.0); b = vec4(0.5, 0
 
   /** paint the car in the player's colours, or in metal */
   paint(l: Livery, metal: number, later = false) {
-    this.coat = [l, metal]; clearTimeout(this.letGo); if (this.fetching) return; const need = sheetsFor(this.id, l);
+    this.coat = [l, metal]; clearTimeout(this.letGo); if (this.fetching) return; const need = monsterFrame(this.id) ? 0 : sheetsFor(this.id, l);
     if (need > this.supplied) {
       this.strip();
       this.fetching = this.sources(need).finally(() => { this.fetching = null; if (!this.gone && this.supplied) this.paint(...this.coat!); });
@@ -378,13 +427,19 @@ void main() { a = uHas.x > 0.5 ? texture(uCol, vUV) : vec4(1.0); b = vec4(0.5, 0
     }
     this.letGo = setTimeout(() => this.strip(), 30000);
     const g = this.g;
+    if (this.signs && (!this.mask || this.printedNumber !== (l.plain ? -1 : l.number))) {
+      const ink = this.signs.print(l.number, !!l.plain);
+      this.mask ??= g.texture({ width: paper, height: paper, format: 'rgba8' });
+      this.decals ??= g.texture({ width: paper, height: paper, format: 'srgb8a' });
+      g.upload(this.mask, ink.mask); g.upload(this.decals, ink.decals); this.printedNumber = l.plain ? -1 : l.number;
+    }
     const lin = (h: string): RGB => { const n = parseInt(h.replace('#', ''), 16) || 0; return [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }) as RGB; };
     const kind = CAR_SPEC[this.id].paint, m = this.metals, order = [m.gold, m.silver, m.bronze], zones = [l.primary, l.secondary, l.accent].map(c => (METAL_PAINT as readonly string[]).indexOf(c)), own = kind === 'colours';
     const [A, B, C] = own ? [l.primary, l.secondary, l.accent].map((c, i) => order[zones[i]] ?? lin(c)) : kind === 'gold' ? [m.gold, m.gold.map((v, i) => v * [0.72, 0.62, 0.5][i]) as RGB, m.gold.map((v, i) => Math.min(0.97, v * [1.08, 1.25, 1.9][i])) as RGB] : [order[metal % 3], order[(metal + 1) % 3], order[(metal + 2) % 3]];
-    const tone = (rgb: RGB, i: number): Tone => ({ rgb, shine: own && zones[i] < 0 ? 0 : 1 }), skin = l.plain ? null : this.stick(l.wrap, [tone(A, 0), kind === 'gold' ? { rgb: lin(l.secondary), shine: 0 } : tone(B, 1), tone(C, 2)]);
+    const tone = (rgb: RGB, i: number): Tone => ({ rgb, shine: own && zones[i] < 0 ? 0 : 1 }), skin = l.plain || monsterFrame(this.id) ? null : this.stick(l.wrap, [tone(A, 0), kind === 'gold' ? { rgb: lin(l.secondary), shine: 0 } : tone(B, 1), tone(C, 2)]);
     const t = g.target([this.livery], null), p = paintProgram(g).use(), P = new Float32Array(32), K = new Float32Array(32); g.setTarget(t); g.blend('none');
     this.places.slice(0, 8).forEach((q, i) => { P.set([q.u, q.v, q.width, q.height], i * 4); K.set([q.color[0], q.color[1], q.color[2], q.angle], i * 4); }); const off = skin && this.body && (isScattered(l.wrap) || l.wrap === 'shark') ? this.body.places(l.wrap).off.slice(0, 12) : [], any = this.mask ?? this.decals ?? this.digits ?? this.paintBumps ?? skin;
-    if (any) p.t('uMask', this.mask ?? any).t('uDecals', this.decals ?? any).t('uDigits', this.digits ?? any).t('uSkin', skin ?? any); p.f('uWrapped', !skin ? 0 : isScattered(l.wrap) ? 2 : 1).i('uOffs', off.length).f('uA', ...A).f('uB', ...B).f('uC', ...C).f('uHas', this.mask ? 1 : 0, this.decals && !l.plain ? 1 : 0, this.digits && this.places.length && !l.plain ? 1 : 0).v('uPlace', P).v('uInk', K).i('uPlaces', Math.min(8, this.places.length)).f('uShine', ...zones.map(z => (own && z < 0 ? 0 : 1)) as RGB).f('uNumber', Math.max(0, Math.min(99, l.number))); if (off.length) p.v('uOff', new Float32Array(off.flat())); g.full(p); g.freeTarget(t, false); g.mips(this.livery);
+    if (any) p.t('uMask', this.mask ?? any).t('uDecals', this.decals ?? any).t('uDigits', this.digits ?? any).t('uSkin', skin ?? any); p.f('uWrapped', !skin ? 0 : isScattered(l.wrap) ? 2 : 1).i('uOffs', off.length).f('uA', ...A).f('uB', ...B).f('uC', ...C).f('uHas', this.mask ? 1 : 0, this.decals && (!l.plain || this.signs) ? 1 : 0, this.digits && this.places.length && !l.plain ? 1 : 0).v('uPlace', P).v('uInk', K).i('uPlaces', Math.min(8, this.places.length)).f('uShine', ...zones.map(z => (own && z < 0 ? 0 : 1)) as RGB).f('uNumber', Math.max(0, Math.min(99, l.number))); if (off.length) p.v('uOff', new Float32Array(off.flat())); g.full(p); g.freeTarget(t, false); g.mips(this.livery);
     if (!this.guest && !later) this.tint();
   }
 

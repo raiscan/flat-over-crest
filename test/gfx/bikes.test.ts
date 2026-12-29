@@ -12,8 +12,10 @@ import { Device } from '../../src/gfx/gl.ts';
 import { add, rotate } from '../../src/gfx/mat.ts';
 import { actOf, type Moment } from '../../src/gfx/shed/index.ts';
 import { LOWER } from '../../src/gfx/shed/crew.ts';
+import { monster } from '../../src/shared/monsters.ts';
 import { FRAME, LID, frameOf, type Bike } from '../../src/shared/bikes.ts';
 import { special, stickers } from '../../src/shared/shed.ts';
+import { QUADS, quad, type Quad } from '../../src/shared/quads.ts';
 import { plugIn, unplug } from './fakecard.ts';
 
 const picture = (): Moment => ({ car: vehicleState(), dt: 1 / 60, events: [], push: [0, 0, 0], time: 0, inside: false, parked: false });
@@ -22,8 +24,8 @@ test('one table knows the solo bikes, and whoever asks it gets the same answer',
   for (const id of ALL_CARS) {
     const bike = id in FRAME;
     expect(frameOf(id), id).toBe(bike ? FRAME[id as Bike] : undefined);
-    expect(stickers(id), id).toBe(!bike && id !== 'piggyback');
-    if (bike) expect([whole(id).top, special(id)], id).toEqual([CAR_SPEC[id].size[1], true]); // the rider gets off in the garage
+    expect(stickers(id), id).toBe(!bike && !quad(id) && id !== 'piggyback' && id !== 'moonster' && !monster(id));
+    if (bike || quad(id)) expect([whole(id).top, special(id)], id).toEqual([CAR_SPEC[id].size[1], true]); // the rider gets off in the garage
   }
 });
 
@@ -203,4 +205,26 @@ test('winding the film back restores the right deliveries to a hillside and a fl
   m.reel.time = 3; act.update(m);
   expect(pie(0)!.at[0]).toBe(-3); expect(pie(1)).toBeNull();
   m.reel.time = .5; act.update(m); expect(pie(0)).toBeNull();
+});
+
+test('from every quad saddle both gloves are on the grips and in the picture', () => {
+  const { stage, ground } = fixture(), view = newCamera(), camera = new CameraRig(stage, ground, view);
+  for (const id of Object.keys(QUADS) as Quad[]) {
+    const m = picture(), { car } = m, act = actOf(id)!, { grip } = QUADS[id];
+    m.inside = true; m.pillion = true; car.shed = [1, 0, 0, 0]; car.speed = 7;
+    const pose = (n: string) => act.pose(n, [0, 0, 0, 1], [0, 0, 0]);
+    camera.setCar(id); camera.update(car, 'cockpit', false, 0, .02); act.update(m);
+    for (const name of ['crew_rider_head', 'crew_rider_chest', 'crew_mate_head', 'notes']) expect(pose(name), id).toBeNull();
+    for (const side of [-1, 1]) {
+      const arm = pose(side < 0 ? 'crew_rider_sleeve_L' : 'crew_rider_sleeve_R')!;
+      const [x, y, z] = add(arm.at, rotate(arm.q, [0, -LOWER, 0]));
+      expect(Math.hypot(x - side * grip[0], y - grip[1], z - grip[2]), id).toBeLessThan(.001);
+      const angle = Math.atan2(view.pos[1] - y, view.pos[2] - z);
+      expect(angle - Math.asin(view.back[1]), id).toBeLessThan(view.fov * .49);
+    }
+    m.inside = false; act.update(m); expect(pose('notes'), id).toBeTruthy();
+    if (id === 'collie') expect(pose('lamb')).toBeTruthy();
+    m.pillion = false; act.update(m); expect(pose('notes'), id).toBeNull();
+    if (id === 'collie') expect(pose('lamb')).toBeNull();
+  }
 });

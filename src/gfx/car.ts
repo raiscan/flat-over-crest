@@ -1,7 +1,12 @@
-import { CAR_SPEC, TYRES, isTruck, type Ground, type Livery, type CarId, type CoDriverId, type CarPose, type PlaceId, type Quat, type SceneFrame, type Settings, type SimEvent, type VehicleState } from '../contracts.ts';
+import { CAR_SPEC, TYRES, type Ground, type Livery, type CarId, type CoDriverId, type CarPose, type PlaceId, type Quat, type SceneFrame, type Settings, type SimEvent, type VehicleState } from '../contracts.ts';
+import { knockSpeed } from '../shared/monster-impact.ts';
+import { monsterFrame } from '../shared/monsters.ts';
+import type { Body } from './monsters/body.ts';
+import { bodyFor } from './monsters/rack.ts';
 import { vehicleState } from '../shared/pose.ts';
 import { ARM_PARTS, hold } from './arms.ts';
 import { CarModel, KIND, MAX_MATERIALS, type Part } from './carmodel.ts';
+import { quad } from '../shared/quads.ts';
 import { special } from '../shared/shed.ts';
 import { paired } from './fx/tyres.ts';
 import type { Program, Tex } from './gl.ts';
@@ -44,27 +49,44 @@ export function hangs(name: string, turn: ArrayLike<number>, at: V, much: number
 
 /** the moving state of one car on screen: a table of where every part is now and was in the last picture */
 class Rig {
-  readonly table: Tex; private data = new Float32Array(5 * ROWS * 4); pos: V = [0, 0, 0]; was: V = [0, 0, 0]; quat: Quat = [0, 0, 0, 1]; private fresh = true; blur = [0, 0, 0, 0];
+  table: Tex; private data = new Float32Array(5 * ROWS * 4); pos: V = [0, 0, 0]; was: V = [0, 0, 0]; quat: Quat = [0, 0, 0, 1]; private fresh = true; blur = [0, 0, 0, 0];
   constructor(private r: Renderer) { this.table = r.g.texture({ width: 5, height: ROWS, format: 'rgba32f', filter: 'nearest', name: 'car parts' }); }
   restart() { this.fresh = true; }
   /** `local` gives each part its own turn and shift in the car's frame, or null to hide it */
-  set(parts: Part[], pos: V, quat: Quat, local: (p: Part, i: number) => { q: Quat; at: V } | null, prevExtra?: (i: number) => { q: Quat; at: V } | null) {
+  set(parts: Part[], pos: V, quat: Quat, local: (p: Part, i: number) => { q: Quat; at: V; stretch?: number } | null, prevExtra?: (i: number) => { q: Quat; at: V } | null) {
+    if (parts.length > this.table.height) {
+      const g = this.r.g;
+      g.freeTexture(this.table);
+      this.table = g.texture({ width: 5, height: 128, format: 'rgba32f', filter: 'nearest', name: 'car parts' });
+      this.data = new Float32Array(5 * this.table.height * 4); this.fresh = true;
+    }
     const d = this.data; void prevExtra; this.was = this.fresh ? [...pos] : this.pos; this.pos = [...pos]; this.quat = quat;
     parts.forEach((p, i) => {
-      if (i >= ROWS) return; const o = i * 20, l = local(p, i); for (let k = 0; k < 8; k++) d[o + 8 + k] = d[o + k];
+      if (i >= this.table.height) return; const o = i * 20, l = local(p, i); for (let k = 0; k < 8; k++) d[o + 8 + k] = d[o + k];
       if (!l) d[o + 7] = 0; else { const q = qmul(quat, l.q), a = qturn(quat, l.at); d[o] = q[0]; d[o + 1] = q[1]; d[o + 2] = q[2]; d[o + 3] = q[3]; d[o + 4] = a[0]; d[o + 5] = a[1]; d[o + 6] = a[2]; d[o + 7] = 1; }
-      if (this.fresh || !d[o + 15]) for (let k = 0; k < 8; k++) d[o + 8 + k] = d[o + k]; d[o + 16] = p.at[0]; d[o + 17] = p.at[1]; d[o + 18] = p.at[2];
+      if (this.fresh || !d[o + 15]) for (let k = 0; k < 8; k++) d[o + 8 + k] = d[o + k]; d[o + 16] = p.at[0]; d[o + 17] = p.at[1]; d[o + 18] = p.at[2]; d[o + 19] = l?.stretch ?? 0;
     });
     this.fresh = false;
   }
   point(i: number, out: V) { for (let k = 0; k < 3; k++) out[k] = this.pos[k] + this.data[i * 20 + 4 + k]; }
+  joint(i: number, out: V, q: Quat) {
+    const o = 20 * i;
+    if (!this.data[o + 7]) return false;
+    this.point(i, out);
+    for (let k = 0; k < 4; k++) q[k] = this.data[o + k];
+    return true;
+  }
   /** Take a copy before the next picture changes it. */
   still(i: number) {
     const o = 20*i, d = this.data;
     return d[o+7] ? { rotation: [d[o],d[o+1],d[o+2],d[o+3]] as Quat, translation: [d[o+4],d[o+5],d[o+6]] as V } : null;
   }
   /** last picture's turn of a part, overwritten: for wheels, whose own spinning is blurred separately */
-  before(i: number, q: Quat) { const o = i * 20 + 8; this.data.set(q, o); }
+  before(i: number, q?: Quat) {
+    const o = i * 20;
+    if (q) this.data.set(q, o + 8);
+    else this.data.copyWithin(o + 8, o, o + 4); // The walking beam's other wheel has its own steering angle.
+  }
   send() { this.r.g.upload(this.table, this.data); }
 }
 
@@ -79,6 +101,7 @@ uniform vec4 uTyre; uniform vec2 uTyreBack; // 0 gravel, 1 road, 2 snow, 3 bike 
 #define KIND_DISC ${KIND.disc}
 #define KIND_CLOTH ${KIND.cloth}
 #define KIND_DIAL ${KIND.dial}
+#define KIND_FIRE ${KIND.fire}
 #define KIND_MIRROR ${KIND.mirror}
 vec4 part(int p, int k) { return texelFetch(uParts, ivec2(k, p), 0); }
 /** mud close to, 0 to 1: crumbs of eight millimetres and of three */ float crumbs(vec3 p) { return 0.5 + (vnoise3(p * 120.0) * 0.72 + vnoise3(p.zxy * 290.0 + 3.0) * 0.28 - 0.5) * 1.28; }
@@ -123,7 +146,16 @@ vec3 dent(vec3 n, vec3 rel, float h) { vec3 dx = dFdx(rel), dy = dFdy(rel), a = 
  */
 const TREAD = `{
   vec3 hub = part(int(vWhat.x), 4).xyz, w = vRest - hub; vec2 size = hub.z > 0.0 ? uTyreBack : uTyre.yz; float r = length(w.yz), px = length(fwidth(w)), x = w.x / size.y, a = abs(x), turn = atan(w.y, w.z) * size.x, under = size.x - r;
-  if (uTyre.w > 0.5 && a > 0.55) { float ring = smoothstep(0.0055 + px, 0.0055 - px * 0.5, abs(under - 0.047)); vec3 tone = uTyre.x < 0.5 ? vec3(0.80, 0.20, 0.012) : uTyre.x < 1.5 ? vec3(0.74, 0.72, 0.66) : vec3(0.07, 0.40, 0.92);
+  if (uTyre.w > 1.5) {
+    // On the wide tyres the blocks are in the mesh. Add the tiny ribs and mould marks between them and the bead.
+    float rib = abs(fract(26.0 * r) - 0.5), fine = 1.0 - smoothstep(0.004, 0.016, px);
+    float mark = smoothstep(0.925, 0.98, a) * (1.0 - smoothstep(0.574, 0.6, r)) * fine;
+    float lip = (1.0 - smoothstep(0.025, 0.1 + px * 20.0, rib)) * mark;
+    float cut = max(lip, mark * step(0.52, r) * smoothstep(0.6, 1.0, cos(turn / size.x * 160.0 + r * 19.0)));
+    float wear = smoothstep(-0.022, 0.0, -under);
+    s.albedo *= 0.96 + 0.42 * cut + 0.34 * wear + (vnoise3(w * 85.0) - 0.5) * fine * 0.46;
+    n = normalize(mix(n, dent(n, s.rel, 0.0017 * cut), fine)); s.rough -= wear * 0.13;
+  } else if (uTyre.w > 0.5 && a > 0.55) { float ring = smoothstep(0.0055 + px, 0.0055 - px * 0.5, abs(under - 0.047)); vec3 tone = uTyre.x < 0.5 ? vec3(0.80, 0.20, 0.012) : uTyre.x < 1.5 ? vec3(0.74, 0.72, 0.66) : vec3(0.07, 0.40, 0.92);
     s.albedo = mix(s.albedo, tone * (0.86 + 0.28 * vnoise3(w * 160.0)), ring * 0.94); s.rough = mix(s.rough, 0.62, ring); }
   float near = 1.0 - smoothstep(0.004, 0.011, px);
   if (uTyre.x > 2.5) {
@@ -150,11 +182,23 @@ const TREAD = `{
   }
 }`;
 const PLACE_VERTEX = `
-    int pt = int(aExtra.x); vec4 q = part(pt, 0), at = part(pt, 1), q0 = part(pt, 2), at0 = part(pt, 3); vec3 rest = part(pt, 4).xyz, v = aPosition, n = aNormal; float hurt = 0.0;
+    int pt = int(aExtra.x); vec4 q = part(pt, 0), at = part(pt, 1), q0 = part(pt, 2), at0 = part(pt, 3), mount = part(pt, 4); vec3 rest = mount.xyz, v = aPosition, n = aNormal; float hurt = 0.0;
+    if (mount.w > 0.0) { v.y *= mount.w; n.y /= mount.w; } // a link between two moving points
     if (uTyre.x == 1.0 && aExtra.w > 0u) { /* a road tyre: the grooves between the blocks are filled (carmodel.ts, outline) */ vec2 o = normalize(v.yz); v.yz += o * float(aExtra.z) * 1e-4; n = normalize(vec3(sign(v.x) * (float(aExtra.w) - 1.0) / 254.0, o)); }
     if (uDent[1].w > 0.0 && uBlur.w < 0.5) { vec4 d = dented(v + rest, n); v += d.xyz; hurt = d.w; }
     if (uBlur.w > 0.5) { // a turning wheel: several copies along the way it turns while the shutter is open, each keeping its share of the pixels
       float a = (float(gl_InstanceID) + fract(uTime.z * 0.6180340)) / uBlur.y - 0.5; /* elsewhere in every picture, or the steps between the copies stay visible as teeth */ int w = pt - int(uBlur.z); if (w > 3) w -= 2; q = qmul(q, vec4(sin(0.5 * a * part(uGlow[2], w)), 0.0, 0.0, cos(0.5 * a * part(uGlow[2], w)))); }
+    if (mount.w < 0.0) { // Wide tyres, rig.ts. The bottom remains the bottom as each copy turns.
+      float grow = (floor(-mount.w) - 1.0) * 0.0001, load = fract(-mount.w) * 0.125;
+      vec3 up = qinv(q, qrot(uBodyQuat, vec3(0.0, 1.0, 0.0)));
+      float d = length(v.yz), wall = smoothstep(0.34, 0.53, d);
+      v.yz *= 1.0 + grow * wall / max(0.01, d);
+      float h = rest.y + grow + dot(up, v) - load;
+      float swell = load * wall * (1.0 - smoothstep(0.07, 0.32, h));
+      float crease = cos((up.y * v.z - up.z * v.y) * 36.0 + d * 11.0);
+      v.x += sign(v.x) * swell * (0.134 + 0.046 * crease);
+      v -= up * min(h, 0.0); n = mix(n, -up, 1.0 - smoothstep(-0.016, 0.011, h));
+    }
     if (at.w < 0.5) { rel = vec3(0.0, 0.0, 0.0); prevRel = rel; normal = vec3(0.0, 1.0, 0.0); }
     else { rel = uAt.xyz + at.xyz + qrot(q, v); prevRel = uWas.xyz + at0.xyz + qrot(q0, v); normal = qrot(q, n); }`;
 
@@ -172,6 +216,8 @@ vec3 bumpBy(vec3 n, vec3 rel, vec2 uv, vec2 t, float strength) { vec3 dx = dFdx(
       float want = uDirtCol.w * mix(0.9, 5.0, edge) / 64.0, whole = clamp(ceil(want * 512.0), 1.0, 400.0) / 512.0; s.model = MODEL_GLOW; s.param = whole; s.albedo = mix(vec3(0.42, 0.72, 1.0), vec3(0.80, 0.95, 1.0), edge) * want / whole; s.normal = s.geo; s.rough = 0.9; return; }
     vec2 gx = dFdx(vUV), gy = dFdy(vUV); int m = int(vWhat.y) * 2; vec4 a = uMat[m], b = uMat[m + 1]; int kind = int(b.z + 0.5), layer = int(b.w); vec3 n = s.geo; float metal = b.x, coat = b.y, clean = 1.0, dial = 0.0; bool print = kind == KIND_DIAL; if (print) { kind = KIND_INSIDE; dial = uGlow[1].w; }
     s.albedo = a.rgb; s.rough = a.a; s.ao = print ? max(vCol.r, 0.55) : vCol.r; // under the hub of a needle it is pitch dark, and from there dark wedges would run across the figures
+    // A hot gas, even in daylight. A solid knot in the plume must not take a shadow or a coat of mud.
+    if (kind == KIND_FIRE) { s.model = MODEL_GLOW; s.param = 0.96; s.normal = n; return; }
     if (kind == KIND_PAINT && !s.front) { kind = KIND_INSIDE; layer = -1; metal = 0.0; coat = 0.0; s.albedo = vec3(0.040, 0.042, 0.045) * (0.8 + 0.4 * vnoise3(vRest * 60.0)); s.rough = 0.8; } /* the sheet metal seen from the seats */
     if (layer >= 0) { vec4 c = texture(uCols, vec3(vUV, float(layer))), t = texture(uBumps, vec3(vUV, float(layer))); if (kind == KIND_MESH && c.a < 0.35 + 0.3 * ign(gl_FragCoord.xy + 7.0)) discard; if (print && uTripInk[2].w != 0.0 && layer == int(uTripInk[3].w)) c.rgb = uTripInk[2].w > 0.0 ? tripped(vUV, c.rgb, max(length(gx), length(gy))) : rolled(vUV, c.rgb, float(layer), gx, gy); if (print && uRed[0].x > 0.0 && layer == int(uRed[0].w)) c.rgb = reddened(vUV, c.rgb, gx, gy); s.albedo *= c.rgb; s.rough = clamp(s.rough * t.b, 0.12, 1.0); n = bumpBy(n, s.rel, vUV, t.rg * 2.0 - 1.0, kind == KIND_INSIDE ? 0.45 : 1.0); if (kind == KIND_INSIDE) s.rough = max(s.rough, 0.5); }
     if (kind == KIND_TYRE && uTyre.x + uTyre.w > 0.0) ${TREAD}
@@ -263,6 +309,7 @@ const DIRT: Record<OldPlace, V> = { glen: [0.105, 0.078, 0.052], jarvi: [0.17, 0
 /** The player's car (and the ghost): poses, paint, dirt, damage, lamps. */
 export class Car implements Drawable {
   model: CarModel | null = null; private ghostModel: CarModel | null = null; private rig: Rig; private ghostRig: Rig; private ghostOn: CarModel | null = null; private shown = false; private inside = false; /** all of it is drawn the way the ghost is, without a shadow (see RivalFrame.ghost) */ faint = false; private prog: SurfacePrograms; private glassP: Program; private dropsP: Program; readonly glass: Veil;
+  private shell?: Body;
   private want: CarId = 'vesper'; private reader?: CoDriverId; private coDriver: CoDriverId = 'rory'; private painted = ''; private loading: Promise<void> | null = null; private livery = (id: CarId): Livery => ({ ...CAR_SPEC[id].works, number: 21, wrap: 'none' }); private metal = 0;
   /** mud, dust, how wet the dirt is, drops of rain on the car */ dirt = [0, 0, 0, 0]; private snow = 0; private dirtColor: V = DIRT.glen; private place: PlaceId = 'glen';
   private dents = new Float32Array(48); private dentCount = 0; /** bruises from before, on the road and in the garage */ private battered = 0; private scraped = false; private readonly still = new Float32Array(48); private loose = new Map<string, number>(); private lampGlow = new Float32Array(12); private heat = 0; /** seconds since the blades set off, for one stroke, between two starts */ private wiping = [99, 1, 1]; private flapSwing = 0; /** doors, 0 shut .. 1 up */ private open = 0; private bodyLean: V = [0, 0, 0]; private lastVel: V = [0, 0, 0]; /** whatever stands on a spring (nodes `wobble_*`): nodding and leaning, radians, and how fast */ private wobble = [0, 0, 0, 0];
@@ -278,18 +325,18 @@ export class Car implements Drawable {
   }
   /** fetch the chosen car if it is not here yet; the old one stays until the new one is ready */
   async choose(id: CarId, mate?: CoDriverId) {
-    this.want = id; this.reader = mate;
+    this.want = id; this.reader = mate; this.shell = monsterFrame(id) ? bodyFor(id, this.livery(id).body) : undefined;
     if (this.chosen()) return;
     // One delivery, one address. Only look up the next address when the van is free.
     if (this.loading) return this.loading;
     this.loading = this.bring();
     try { await this.loading; } finally { this.loading = null; }
   }
-  private chosen() { return this.model?.id === this.want && this.model.mate === this.reader; }
+  chosen() { return this.model?.id === this.want && this.model.mate === this.reader && this.model.shell === this.shell; }
   private async bring() {
     while (!this.chosen()) {
-      const id = this.want, mate = this.reader, current = () => this.want === id && this.reader === mate;
-      const m = await CarModel.load(this.r.g, id, false, this.model ? { look: this.livery(id), current } : undefined, mate)
+      const id = this.want, mate = this.reader, shell = this.shell, current = () => this.want === id && this.reader === mate && this.shell === shell;
+      const m = await CarModel.load(this.r.g, id, false, this.model || shell ? { look: this.livery(id), current } : undefined, mate)
         .catch(e => { if (current()) throw e; return null; });
       if (!m) continue;
       if (!current()) { m.dispose(); continue; }
@@ -305,7 +352,7 @@ export class Car implements Drawable {
     }
   }
   /** a model somebody else has made ready; the one before goes */
-  adopt(m: CarModel | null) { this.model?.dispose(); this.model = m; this.cargo = m && Cargo.of(m.parts); this.shown = false; if (m) { this.want = m.id; this.reader = m.mate; this.reset(); } }
+  adopt(m: CarModel | null) { this.model?.dispose(); this.model = m; this.cargo = m && Cargo.of(m.parts); this.shown = false; if (m) { this.want = m.id; this.reader = m.mate; this.shell = m.shell; this.reset(); } }
   /** resolves once the car that is wanted stands there, however often somebody changed their mind; `whole`: with everything one sees from the driver's seat */
   async ready(whole = false) {
     do {
@@ -316,7 +363,7 @@ export class Car implements Drawable {
   }
   /** every car has its own colours: the one that is still standing there keeps them until the next has arrived */
   look(livery: (id: CarId) => Livery, metal: number, id?: CarId, who: CoDriverId = 'rory') { this.coDriver = who; this.livery = livery; this.metal = metal; if (!id || this.model?.id === id) this.repaint(); }
-  private repaint() { const m = this.model; if (!m) return; const livery = this.livery(m.id), key = JSON.stringify([m.id, livery, this.metal]); if (key === this.painted) return; this.painted = key; m.paint(livery, this.metal); }
+  private repaint() { const m = this.model; if (!m) return; const livery = this.livery(m.id); if (m.shell && bodyFor(m.id, livery.body) !== m.shell) return; const key = JSON.stringify([m.id, livery, this.metal]); if (key === this.painted) return; this.painted = key; m.paint(livery, this.metal); }
   stage(place: PlaceId, long = 0) { this.place = place; this.long = long; this.clock = 0; this.dirtColor = lateLook(place)?.dirt ?? DIRT[place as OldPlace]; }
   /** clean, whole and with nobody in it for the length of `work`, whatever the run that is still going on has done to it */
   asNew(work: () => void) {
@@ -334,22 +381,30 @@ export class Car implements Drawable {
     if (h > 0.4) loose.set('bumper_F', 0.5 * h); if (h > 0.7) loose.set(s < 0 ? 'mirror_L' : 'mirror_R', 0.8 * h); return n;
   }
   private knock(e: SimEvent, car: VehicleState) {
-    if (e.type !== 'impact' || e.kind === 5 || e.kind >= 9 || e.speed < 2.5) return; const inv: Quat = [-car.quat[0], -car.quat[1], -car.quat[2], car.quat[3]], p = qturn(inv, [e.pos[0] - car.pos[0], e.pos[1] - car.pos[1], e.pos[2] - car.pos[2]]), n = qturn(inv, e.normal);
-    const hard = Math.min(1, (e.speed - 2) / 16), i = this.dentCount % 6, size = CAR_SPEC[this.want].size, at: V = [Math.max(-size[0] / 2, Math.min(size[0] / 2, p[0])), Math.max(0.25, Math.min(Math.max(0.95, size[1] - 2.9) /* the box of a truck begins higher up */, p[1] + 0.35)), Math.max(-size[2] / 2, Math.min(size[2] / 2, p[2]))]; this.dentCount++; const far = size[2] > 5 ? size[2] / 4.35 : 1; // on a truck everything is further apart
+    if (e.type !== 'impact' || e.kind === 5 || e.kind >= 9 || e.speed < 2.5) return;
+    const shell = monsterFrame(this.want), speed = shell ? knockSpeed(e) : e.speed; if (speed < 2.5) return;
+    const inv: Quat = [-car.quat[0], -car.quat[1], -car.quat[2], car.quat[3]], p = qturn(inv, [e.pos[0] - car.pos[0], e.pos[1] - car.pos[1], e.pos[2] - car.pos[2]]), n = qturn(inv, e.normal);
+    const hard = Math.min(1, (speed - 2) / 16), i = this.dentCount % 6, size = CAR_SPEC[this.want].size, at: V = [Math.max(-size[0] / 2, Math.min(size[0] / 2, p[0])), Math.max(0.25, Math.min(Math.max(0.95, size[1] - 2.9) /* the box of a truck begins higher up */, p[1] + 0.35)), Math.max(-size[2] / 2, Math.min(size[2] / 2, p[2]))]; this.dentCount++; const far = size[2] > 5 ? size[2] / 4.35 : 1; // on a truck everything is further apart
+    // On a monster truck the whole body is above the hubs. The first crease goes into the sill at the edge of the deck.
+    if (shell) { at[1] = CAR_SPEC[this.want].eye[1] - .55; at[0] = Math.max(-1, Math.min(1, at[0])); }
     this.dents.set([...at, 0.45 + 0.45 * hard, n[0], n[1] * 0.3, n[2], 0.03 + 0.11 * hard], i * 8);
     for (const name of Object.keys(LOOSE)) { const k = this.model?.index.get(name); if (k === undefined) continue; const side = /_(F|R)L$|_L$/.test(name) ? -1 : /_(F|R)R$|_R$/.test(name) ? 1 : 0, z = /bonnet|bumper_F/.test(name) ? -1.7 : /bootlid|bumper_R|wing/.test(name) ? 1.8 : /door_F|mirror/.test(name) ? -0.3 : 0.7, door = this.model?.doors.get(name), d = door ? Math.hypot((door.lo[0] + door.hi[0]) / 2 - at[0], (door.lo[2] + door.hi[2]) / 2 - at[2]) : Math.hypot((side ? side * 0.85 * far : at[0] * 0.3) - at[0], z * far - at[2]); if (d < 0.95) this.loose.set(name, Math.min(1, (this.loose.get(name) ?? 0) + hard * (1.1 - d) * 0.9)); }
   }
 
+  /** The Sole Trader carries all fourteen faces. Swapping reader needn't fetch the car again. */
+  get mate() { return this.model?.id === 'soletrader' ? this.coDriver : this.model?.mate; }
+
   /** once per picture, before anything is drawn */
-  update(f: SceneFrame) {
+  update(f: SceneFrame, mate = this.mate) {
     const m = this.model, car = f.car; this.tyres = [TYRES.indexOf(f.tyres), f.ringed ? 1 : 0]; this.shown = !!car && !!m; this.learner = !!f.learner; this.alone = !!f.alone; if (!this.mine) this.dots = f.dots ?? 0; this.bare = f.bare; this.power = f.lights.power ?? 1; this.time += f.dt; if (f.camera.cut) { this.rig.restart(); this.ghostRig.restart(); } this.inside = !this.mine && f.camera.mode === 'cockpit';
     if (f.camera.cut && !f.doors) this.open = 0; else this.open = Math.max(0, Math.min(1, this.open + (f.doors ? 1 : -1) * f.dt / 1.5));
     const old = this.mine ? 0 : f.battered ?? 0; this.scraped = Math.abs(old) >= 0.3; if (this.parked) { if (old) this.bruise(old, this.dents = this.still, this.loose); } else if (old !== this.battered) this.dentCount = this.bruise(this.battered = old, this.dents, this.loose);
     if (car && m) {
+      this.moment.car = car;
       for (const e of f.events) this.knock(e, car); if (!this.parked) this.cargo?.update(car, f.events, this.ground, f.dt); this.soil(car, f.dt); this.lamps(f); this.count(m, car.s, f.begun ?? 0, f.odometer); this.red = redPlaces(m.id, f.limit ?? Infinity, m.needles.rpm[2], m.dials);
       const dt = Math.max(f.dt, 1e-3), acc: V = f.dt > 0 ? [(car.vel[0] - this.lastVel[0]) / dt, (car.vel[1] - this.lastVel[1]) / dt, (car.vel[2] - this.lastVel[2]) / dt] : [0, 0, 0]; this.lastVel = [...car.vel]; const inv: Quat = [-car.quat[0], -car.quat[1], -car.quat[2], car.quat[3]], la = qturn(inv, acc), ease = 1 - Math.exp(-f.dt * 7); for (let k = 0; k < 3; k++) this.bodyLean[k] += (Math.max(-20, Math.min(20, la[k])) - this.bodyLean[k]) * ease; this.sway(la, f.dt);
       const shake = Math.min(1, Math.abs(car.speed) / 30); this.flapSwing += (Math.max(-0.2, Math.min(0.9, car.speed * 0.013)) + Math.sin(this.time * 31) * 0.10 * shake - this.flapSwing) * (1 - Math.exp(-f.dt * 14)); this.sweep(f.dt, car.speed); this.pull(m, car, f); this.ribbons.update(car, f);
-      if (m.popup) this.pop.update(f.dt, car.pos, car.speed, this.parked ? car.throttle > 0.04 || car.rpm > CAR_SPEC[m.id].limit * 0.5 : car.blade); if (this.acting !== m) { this.acting = m; this.act = special(m.id) ? actOf(m.id) : null; } if (this.act) { const o = this.moment; o.car = car; o.events = f.events; o.dt = f.dt; o.time = this.time; o.push = this.bodyLean; o.parked = this.parked; o.mate = m.mate; o.standing = f.shed?.standing; o.inside = this.inside; o.pillion = f.pillion; o.hill = f.hill; o.ground = this.ground; o.camera = this.mine ? undefined : f.camera; o.aspect = this.r.view.aspect; o.reel = this.mine ? null : f.reel; this.act.update(o); } this.pose(this.rig, m, car.pos, car.quat, car.wheels, car, f.dt, false);
+      if (m.popup) this.pop.update(f.dt, car.pos, car.speed, this.parked ? car.throttle > 0.04 || car.rpm > CAR_SPEC[m.id].limit * 0.5 : car.blade); if (this.acting !== m) { this.acting = m; this.act = special(m.id) || m.id === 'moonster' ? actOf(m.id, m.springs) : null; } if (this.act) { const o = this.moment; o.race = f; o.host = this.mine?.shown ? this.mine.moment.car : null; o.events = f.events; o.dt = f.dt; o.time = this.time; o.push = this.bodyLean; o.parked = this.parked; o.mate = mate; o.standing = m.id === 'soletrader' ? this.parked && (f.shed?.pull ?? 1) > .48 : f.shed?.standing; o.inside = this.inside; o.pillion = f.pillion; o.hill = f.hill; o.ground = this.ground; o.camera = this.mine ? undefined : f.camera; o.aspect = this.r.view.aspect; o.reel = this.mine ? null : f.reel; this.act.update(o); } this.pose(this.rig, m, car.pos, car.quat, car.wheels, car, f.dt, false);
       const b = this.r.main; void b;
     }
     const g = f.ghost, other = g && this.ghostFor(g); this.ghostOn = other;
@@ -379,10 +434,10 @@ export class Car implements Drawable {
     for (const k of [0, 1]) { const beat = Math.sin(this.time * (17 + 30 * car.rpm / spec.limit) + k * 2.1) * 0.5 + 0.5, want = Math.min(1, push * (0.45 + 0.55 * beat) + this.bang * 0.9); this.lids[k] += (want - this.lids[k]) * (1 - Math.exp(-f.dt * (want > this.lids[k] ? 60 : 22))); }
   }
   /** what its load, or a boot, does to the ground, for the dust; null: nothing but wheels touches it */ get towed() { return this.shown ? this.tow?.marks ?? this.act?.marks ?? null : null; }
-  /** A motorbike that comes back as a ghost brings its rider: the same movements as on the road, from what the run has kept. Whoever drives now has theirs separately. */
+  /** The ghost has its own moving parts. The early films of the prize truck have the wheels but no heat or flame. */
   private haunt(f: SceneFrame, g: CarPose, m: CarModel) {
-    if (this.haunted !== m) { this.haunted = m; this.ghostAct = g.shed && special(m.id) ? actOf(m.id) : null; }
-    if (!this.ghostAct || !g.shed) return; const o = this.ghostMoment, c = o.car, way = Math.hypot(g.pos[0] - c.pos[0], g.pos[2] - c.pos[2]);
+    if (this.haunted !== m) { this.haunted = m; this.ghostAct = m.id === 'moonster' || g.shed && special(m.id) ? actOf(m.id, m.springs) : null; }
+    if (!this.ghostAct || !g.shed && m.id !== 'moonster') return; const o = this.ghostMoment, c = o.car, way = Math.hypot(g.pos[0] - c.pos[0], g.pos[2] - c.pos[2]);
     if (f.dt > 0 && way < f.dt * 110) { c.speed += (way / f.dt - c.speed) * (1 - Math.exp(-f.dt * 9)); c.s += way; }
     for (let i = 0; i < 3; i++) c.pos[i] = g.pos[i]!; for (let i = 0; i < 4; i++) { c.quat[i] = g.quat[i]!; Object.assign(c.wheels[i]!, g.wheels[i]!); }
     c.shed = g.shed; o.dt = f.dt; o.time = this.time; o.pillion = f.pillion; o.hill = f.hill; o.ground = CAR_SPEC[m.id].shed ? null : this.ground; this.ghostAct.update(o);
@@ -443,7 +498,7 @@ export class Car implements Drawable {
       return { q, at };
     });
     // spinning is blurred by drawing the wheel several times, so for the motion of the picture the wheel only moves with the car
-    let fast = 0; wheels.forEach((w, k) => { const i = m.index.get('wheel_' + order[k]); if (i === undefined) return; const rate = (w.spinRate ?? 0) * slow(k), turn = rate * Math.min(0.02, Math.max(dt, 1 / 240)) * 0.6 * (this.r.motionBlur > 0 ? 1 : 0.2); rig.blur[k] = Math.max(-1.3, Math.min(1.3, turn)); fast = Math.max(fast, Math.abs(turn)); if (Math.abs(turn) <= 0.06) return; const was = qmul(quat, qmul(qaxis(0, 1, 0, w.steer), qaxis(1, 0, 0, -(w.spin * slow(k) % (Math.PI * 2))))), twin = k > 1 ? m.index.get('wheel_' + order[k + 2]) : undefined; rig.before(i, was); if (twin !== undefined) rig.before(twin, was); });
+    let fast = 0; wheels.forEach((w, k) => { const i = m.index.get('wheel_' + order[k]); if (i === undefined) return; const rate = (w.spinRate ?? 0) * slow(k), turn = rate * Math.min(0.02, Math.max(dt, 1 / 240)) * 0.6 * (this.r.motionBlur > 0 ? 1 : 0.2); rig.blur[k] = Math.max(-1.3, Math.min(1.3, turn)); fast = Math.max(fast, Math.abs(turn)); if (Math.abs(turn) <= 0.06) return; const was = qmul(quat, qmul(qaxis(0, 1, 0, w.steer), qaxis(1, 0, 0, -(w.spin * slow(k) % (Math.PI * 2))))), twin = k > 1 ? m.index.get('wheel_' + order[k + 2]) : undefined; rig.before(i, was); if (twin !== undefined) rig.before(twin); });
     (rig as Rig & { copies: number }).copies = fast > 0.06 ? WHEEL_COPIES : 1; rig.send();
   }
 
@@ -492,17 +547,25 @@ export class Car implements Drawable {
     if (kind === 'main') { const d = distance * this.r.view.fov; this.lodMain = this.inside || d < 16 ? 0 : d < 48 ? 1 : 2; }
   }
   private bindBody(p: Program, m: CarModel, rig: Rig, eye: ArrayLike<number>, ghost: boolean) {
-    const round = !ghost && this.tyres[0] === 1 && CAR_SPEC[m.id].bike;
-    const plain = ghost || isTruck(m.id) || m.shaped && (!!CAR_SPEC[m.id].rear || this.tyres[0] !== m.fitted); // the tread and ring are in the mesh
-    const at = rig.pos, was = rig.was, pe = this.r.view.prevPos; p.t('uParts', rig.table).f('uAt', at[0] - eye[0], at[1] - eye[1], at[2] - eye[2], this.scraped && !ghost ? 1 : 0).f('uWas', was[0] - pe[0], was[1] - pe[1], was[2] - pe[2], 0).f('uBodyQuat', ...rig.quat).v('uMat', m.materials).f('uDirt', ...(ghost ? [0, 0, 0, 0] : this.dirt) as [number, number, number, number]).f('uDirtCol', ...this.dirtColor, ghost ? 0.18 / this.r.air.exposure : 0).v('uDent', ghost ? NONE : this.dents).f('uTyre', round ? (m.fitted ? 3 : 4) : plain ? 0 : this.tyres[0], m.tread[0], m.tread[1], plain ? 0 : this.tyres[1]).f('uTyreBack', m.tread[2], m.tread[3]);
+    const round = !ghost && this.tyres[0] === 1 && CAR_SPEC[m.id].bike && !quad(m.id);
+    const plain = ghost || m.springs || m.truckWheels || quad(m.id) || m.shaped && (!!CAR_SPEC[m.id].rear || this.tyres[0] !== m.fitted); // the tread and ring are in the mesh
+    const materials = (ghost ? this.ghostAct : this.act)?.materials?.(m.names, m.materials) ?? m.materials;
+    const at = rig.pos, was = rig.was, pe = this.r.view.prevPos; p.t('uParts', rig.table).f('uAt', at[0] - eye[0], at[1] - eye[1], at[2] - eye[2], this.scraped && !ghost ? 1 : 0).f('uWas', was[0] - pe[0], was[1] - pe[1], was[2] - pe[2], 0).f('uBodyQuat', ...rig.quat).v('uMat', materials).f('uDirt', ...(ghost ? [0, 0, 0, 0] : this.dirt) as [number, number, number, number]).f('uDirtCol', ...this.dirtColor, ghost ? 0.18 / this.r.air.exposure : 0).v('uDent', ghost ? NONE : this.dents).f('uTyre', round ? (m.fitted ? 3 : 4) : plain ? 0 : this.tyres[0], m.tread[0], m.tread[1], m.springs ? 2 : plain ? 0 : this.tyres[1]).f('uTyreBack', m.tread[2], m.tread[3]);
     if (!ghost) { this.lampGlow.set(rig.blur, 8); p.v('uGlow', this.lampGlow); } else { GHOST_GLOW.set(rig.blur, 8); p.v('uGlow', GHOST_GLOW); }
     p.v('uRed', this.red).v('uTripAt', this.trip.at).v('uTripInk', this.trip.ink).t('uLivery', m.livery).t('uFine', m.paintBumps ?? m.livery).t('uCols', m.colors).t('uBumps', m.bumps).v('uDots', m.dots).i('uDotN', ghost || !CAR_SPEC[m.id].dots ? 0 : Math.min(MOST_DOTS, this.dots)).f('uLook', ghost ? this.ghostLook() : 0, m.paintBumps ? 1 : 0, ghost ? 0 : this.snow);
   }
   /** how much of the ghost one sees: less and less when it is right beside or inside one's own car */
   private ghostLook() { const a = (this.mine ?? this).rig.pos, b = (this.mine ? this.rig : this.ghostRig).pos, d = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); return 0.10 + 0.80 * Math.min(1, Math.max(0, (d - 2.5) / 9)); }
   private drawSolid(p: Program, m: CarModel, rig: Rig, lod: number, dark = false) {
-    const l = m.lods[lod], g = this.r.g, copies = (rig as Rig & { copies?: number }).copies ?? 1; p.f('uBlur', 0, 1, 0, 0); g.draw(l.solid, 1, 0, l.wheels[0]); if (dark) g.draw(l.solid, 1, ...l.belly); const last = l.wheels[l.wheels.length - 1]; if (last > l.wheels[0]) { p.f('uBlur', 0, copies, m.index.get('wheel_FL') ?? 0, 1); if (!isTruck(m.id)) g.draw(l.solid, copies, l.wheels[0], last - l.wheels[0]); }
+    // Every piece from the truck kit is closed, even a tuft of hair. Leave the inside unpainted.
+    // The fine tread is smaller than a texel in its shadow.
+    if (m.springs) {
+      if (dark) lod = Math.min(2, lod + 1);
+      this.r.g.cull('back');
+    }
+    const l = m.lods[lod], g = this.r.g, copies = (rig as Rig & { copies?: number }).copies ?? 1; p.f('uBlur', 0, 1, 0, 0); g.draw(l.solid, 1, 0, l.wheels[0]); if (dark) g.draw(l.solid, 1, ...l.belly); const last = l.wheels[l.wheels.length - 1]; if (last > l.wheels[0]) { p.f('uBlur', 0, copies, m.index.get('wheel_FL') ?? 0, 1); if (!m.truckWheels) g.draw(l.solid, copies, l.wheels[0], last - l.wheels[0]); }
     if (l.sets.length) { const ghost = rig === this.ghostRig, [a, b] = m.pieces[ghost ? m.fitted : this.tyres[0]]![ghost ? 0 : this.tyres[1]]!; g.draw(l.solid, copies, l.sets[a], l.sets[b] - l.sets[a]); }
+    if (m.springs) g.cull('none');
   }
   draw(pass: 'g' | 'shadow' | 'probe', index: number) {
     if (this.absent(pass, index)) return; const g = this.r.g, m = this.model, p = this.prog[pass]; g.cull('none');
@@ -527,10 +590,10 @@ export class Car implements Drawable {
     const m = this.model; if (!m || !this.shown || !this.inside || this.dirt[3] < 0.02) return; const p = this.dropsP.use(); c.bind(p); this.bindBody(p, m, this.rig, this.r.view.pos, false); this.pane(p, m); c.g.draw(m.lods[Math.min(1, this.lodMain)].glass);
   }
   /** One fitting, using the very poses sent to the card. That includes the wheels, a horse if there is one, and anybody who stays on board. */
-  underSheet() {
+  underSheet(red = false) {
     this.shown = false;
-    const m = this.model!;
-    return m.panels.flatMap(n => {
+    const m = this.model!, panels = red && m.cape || m.panels;
+    return panels.flatMap(n => {
       const part = this.rig.still(m.index.get(n.name) ?? 0);
       return part && n.parts.length ? [{ ...part, parts: n.parts }] : [];
     });
@@ -538,6 +601,20 @@ export class Car implements Drawable {
   /** pose for everything that asks where the car is: ray tracing, shade under the car, lamps */
   get glow(): ArrayLike<number> { return this.lampGlow; }
   get soilColor(): V { return this.dirtColor; }
+  /** Where to put something the rider wears or holds, after the bones have moved. */
+  joint(name: string, out: V, q: Quat) {
+    const i = this.model?.index.get(name);
+    return this.shown && i !== undefined && this.rig.joint(i, out, q);
+  }
+  turbine(ghost = false) {
+    if (!(ghost ? this.ghostOn : this.model)?.shell?.jet) return;
+    const rig = ghost ? this.ghostRig : this.rig;
+    return (ghost ? this.ghostAct : this.act)?.pose('spring_turbine', rig.quat, rig.pos);
+  }
+  /** Spill orange light on the ground behind the exhaust through the two existing tail lights. */
+  private get burn() { return this.shown && this.model?.shell?.jet ? this.moment.car.shed?.[2] ?? 0 : 0; }
+  get tailGlow() { return (this.glow[2] * .35 + this.glow[3] * .5) * .056 + 1.65 * this.burn; }
+  get backGlow() { return this.glow[4] * .28 + .32 * this.burn; }
   get headlamp() { return this.act?.headlamp; }
   get where(): { pos: V; quat: Quat; on: boolean } { return { pos: this.rig.pos, quat: this.rig.quat, on: this.shown }; }
 }

@@ -4,7 +4,7 @@ import type { Ctx } from '../../src/ui/core.ts';
 import { expect, test } from 'bun:test';
 import { suits } from '../../src/shared/fit.ts';
 import { mayRace } from '../../src/shared/rwc.ts';
-import { EVERY, randomStage, STAGES } from '../../src/stage/stages.ts';
+import { EVERY, otherWay, randomStage, STAGES } from '../../src/stage/stages.ts';
 import { DEFAULTS } from '../../src/game/records.ts';
 import { fitWords, thumbsFor, SetupScreen } from '../../src/ui/setup.ts';
 
@@ -26,6 +26,10 @@ test('the Daft pulls out of bends in short gears and still gets the long set on 
     expect(thumbsFor(fit, spec, { ...DEFAULTS, car: 'daft', real }), spec.id).toBe(3);
     expect(suits(spec, 'grandad', real)).toEqual(suits(spec));
   }
+  for (const spec of roads.filter(s => ['coast-1', 'coast-2', 'savanna-2'].includes(s.id)).map(otherWay)) for (const real of [false, true]) {
+    const fit = { ...suits(spec), gears: spec.id === 'coast-2-back' ? 1 : -1 } as const;
+    expect(thumbsFor(fit, spec, { ...DEFAULTS, car: 'daft', real }), spec.id).toBe(3);
+  }
   expect(suits(randomStage('yards-0.3', 'coast', 2700, 0.3), 'daft').gears).toBe(-1);
   expect(suits(randomStage('yards-0.65', 'savanna', 2700, 0.65), 'daft').gears).toBe(1);
 });
@@ -39,14 +43,27 @@ test('changing vehicles changes the snow picture and the spoken note together', 
   open();
   try {
     const settings = structuredClone(DEFAULTS), screen = new SetupScreen({ device: 'keyboard', settings: () => settings, mind: () => STAGES[0], consider() {}, host: {} } as unknown as Ctx);
-    for (const id of ['vesper', ...TRUCKS, 'settee', 'bull', 'pip'] as const) {
-      settings.car = id; const fit = settings.cars[id].fit, chains = id === 'bull' || TRUCKS.some(t => t === id);
+    for (const id of ['vesper', ...TRUCKS, 'moonster', 'settee', 'bull', 'pip'] as const) {
+      settings.car = id; const fit = settings.cars[id].fit, ribs = id === 'moonster' || TRUCKS.some(t => t === id), chains = id === 'bull' || ribs;
       fit.tyres = 'snow'; screen.enter();
       const snow = screen.el.querySelectorAll('.foc-tile')[3].firstElementChild!;
       expect(screen.says()[2]).toContain(chains ? 'chains' : 'spikes');
       expect(!!snow.querySelector('circle')).toBe(!chains);
       expect([...snow.querySelectorAll('ellipse')].some(e => e.getAttribute('stroke-dasharray'))).toBe(chains);
-      fit.tyres = 'road'; expect(screen.says()[2].includes('ribs')).toBe(TRUCKS.some(t => t === id));
+      fit.tyres = 'road'; expect(screen.says()[2].includes('ribs')).toBe(ribs);
+      fit.tyres = 'gravel'; expect(screen.says()[2].includes('bars')).toBe(id === 'bull' || id === 'moonster');
     }
+  } finally { close(); }
+});
+
+test('a set of wide tyres for the quad, then the usual ones when the driver changes back', () => {
+  open();
+  try {
+    const settings = structuredClone(DEFAULTS), page = new SetupScreen({ device: 'keyboard', signs: 'letters', host: { sound() {} }, bound: () => null, settings: () => settings, change: (edit: (x: typeof settings) => void) => edit(settings), mind: () => STAGES[0], consider() {}, insist() {} } as unknown as Ctx);
+    const blocks = () => page.el.querySelectorAll('.foc-tile')[3]!.querySelectorAll('.pic circle').length;
+    settings.car = 'vesper'; page.enter(); const before = blocks(); page.leave();
+    settings.car = 'six'; page.enter(); expect(page.el.querySelector('.title')!.textContent).toBe('Set up the bike'); expect(blocks()).toBeGreaterThan(before);
+    for (const what of ['blocks', 'grooves', 'studs']) { page.nav('right'); expect(page.says()[2]).toContain(what); }
+    page.leave(); settings.car = 'vesper'; page.enter(); expect(blocks()).toBe(before); expect(page.el.querySelector('.where b')!.textContent).toBe('Set up the car');
   } finally { close(); }
 });
