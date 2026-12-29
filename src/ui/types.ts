@@ -127,6 +127,8 @@ export interface StageRecord {
 
 /** Everything the HUD needs for one run. Given once, when the stage has been generated. */
 export interface RaceInfo {
+  /** One visit to the club. */
+  practice?: import('../game/practice.ts').Practice;
   /** The car at the start. A different car selected during a pause waits until the next run. */
   /** Samples of the two ways round the lap or the one way down the hill. */
   roads?: Pick<StageData, 'road' | 'once' | 'joker'>;
@@ -406,7 +408,7 @@ export interface PrivateerView {
   bay?(look: import('../game/showroom.ts').Bay, run?: import('../sim/tuning.ts').Tuning): void;
   /** drives the road the event is on; the host answers as to startStage */ drive(): void;
   /** A visit to the test track costs nothing and never starts an event. */
-  practise?(): void;
+  practise?(test?: string): void;
   /** power, weight, gear change, 0 to 100 and back, measured by driving it */ bench(m: Motor): Bench;
 }
 

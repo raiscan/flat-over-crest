@@ -1,0 +1,110 @@
+/** The timekeeper's notebook. None of it goes into the career book. */
+import { Hit, type FlickReading, type SimEvent, type VehicleState } from '../contracts.ts';
+import type { Test } from '../shared/career.ts';
+import { classOf, passMark, passed } from '../shared/privateer/events.ts';
+import type { Motor } from '../shared/privateer/motor.ts';
+import { ARCH, LINE, LOOPS, loopAt, type Loop } from '../shared/privateer/track.ts';
+import { Lesson } from './lesson.ts';
+import { STEP, lineTime } from './rules.ts';
+
+export type Adjustment = Pick<Motor, 'fit' | 'knobs' | 'set'>;
+const copy = (m: Adjustment): Adjustment => ({ fit: { ...m.fit }, set: { ...m.set }, ...(m.knobs && { knobs: { ...m.knobs } }) });
+export interface Lap { loop: Loop; time: number; setup: Adjustment }
+interface Clock { last?: Lap; best?: Lap }
+export const course = (t?: Test): Loop => t?.road.place === 'fjell' ? LOOPS[2] : t?.road.place === 'col' ? LOOPS[1] : LOOPS[0];
+
+export class Practice {
+  readonly home: Loop; loop: Loop; readonly original: Adjustment;
+  private readonly clocks = new Map<Loop, Clock>(LOOPS.map(l => [l, {}]));
+  readonly laps: Lap[] = [];
+  private start = -1; private next = 1; lap = 0;
+  /** The examiner's time, and the same pace for a whole lap. */
+  readonly mark: number; readonly fine: number; readonly target: number;
+  private lesson?: Lesson; value = 0; result: 'pass' | 'fine' | 'again' | '' = ''; hint = '';
+  private now = 0; private until = 0; private finished = false; private serial = 0; private fade = 0;
+  reason: FlickReading['reason'] = null; speed = 0; angle = 0;
+  dirty = false;
+  get pull() { return this.reason === 'swing' && this.fade - this.now < 3.31; }
+
+  constructor(readonly motor: Motor, readonly test?: Test) {
+    this.original = copy(motor); this.loop = this.home = course(test);
+    this.mark = test ? passMark(classOf(test.id), test) : 0;
+    this.fine = test ? passMark(classOf(test.id), test, true) : 0;
+    this.target = test?.goal === 'time' ? this.mark * this.home.length / test.road.length : this.mark;
+    this.reset(this.home);
+  }
+
+  get clock() { return this.clocks.get(this.loop)!; }
+  best(lap: Lap) { return this.clocks.get(lap.loop)!.best === lap; }
+  reset(loop: Loop) {
+    this.loop = loop; this.start = -1; this.next = 1; this.lap = this.serial = 0;
+    this.dirty = false; this.reason = null;
+    this.again(); this.hint = this.result = '';
+  }
+  private again() {
+    this.lesson = this.test && new Lesson(this.test.goal);
+    this.value = 0; this.finished = false;
+  }
+
+  private cross(at: number) {
+    if (this.start >= 0 && this.next === 8) {
+      const lap: Lap = { time: at - this.start, loop: this.loop, setup: copy(this.motor) };
+      this.laps.unshift(lap);
+      const clock = this.clock; clock.last = lap;
+      if (!clock.best || lap.time < clock.best.time) clock.best = lap;
+      // Keep the last six, plus any best times that would otherwise disappear.
+      for (let i = this.laps.length - 1; i >= 6; i--) if (!this.best(this.laps[i])) this.laps.splice(i, 1);
+      if (this.loop === this.home && this.test) {
+        if (this.test.goal === 'time') this.value = lap.time * this.test.road.length / this.home.length;
+        if (!this.finished) this.judge(at, true);
+        this.again();
+      }
+    }
+    this.next = 1; this.start = at;
+  }
+  private judge(now: number, over = false) {
+    const { goal } = this.test!;
+    this.result = passed(goal, this.value, this.fine) ? 'fine' : passed(goal, this.value, this.mark) ? 'pass' : over ? 'again' : '';
+    this.until = now + 5;
+  }
+  private tell = (text: string) => { this.hint = text; this.until = this.now + 2; };
+
+  /** Count at the painted line: each loop has its own return to zero in the survey. */
+  step(now: number, beforeZ: number, car: VehicleState, speed: number, landing: number, events: SimEvent[], from: number, pencil?: FlickReading) {
+    this.now = now;
+    const loop = loopAt(car.s), s = car.s - loop.base, d = Math.abs(car.d), z = car.pos[2];
+    if (loop !== this.loop || d > loop.half + 10) { this.start = -1; this.loop = loop; }
+    if (beforeZ > LINE && z <= LINE && Math.abs(car.pos[0] - loop.x) <= loop.half + 1)
+      this.cross(lineTime(-beforeZ, -z, -LINE, now - STEP, STEP));
+    if (this.start >= 0 && this.next < 8 && Math.abs(s - loop.length * this.next / 8) < 3) this.next++;
+    this.lap = this.start < 0 ? 0 : now - this.start;
+    if (now > this.until) this.result = this.hint = '';
+    if (now > this.fade) this.reason = null;
+    const lesson = this.lesson;
+    if (pencil && this.serial !== pencil.serial) {
+      this.serial = pencil.serial;
+      if (pencil.reason === 'count' || this.reason !== 'count' || this.fade - now < 2) {
+        this.reason = pencil.reason; this.speed = pencil.speed; this.angle = pencil.angle; this.fade = now + 3.5;
+      }
+    }
+    if (!lesson || loop !== this.home || this.finished) return;
+    let changed = false;
+    for (let i = from; i < events.length; i++) {
+      const e = events[i];
+      if (e.type === 'impact' && e.kind !== Hit.Pole && lesson.knock(e.speed)) this.value = lesson.bumps;
+      if (lesson.goal === 'flicks' && e.type === 'flick') { this.value = ++lesson.flicks; changed = true; }
+    }
+    if (lesson.goal === 'speed' && speed > this.value) { this.value = speed; changed = true; }
+    if (lesson.goal === 'jump' && landing > this.value) { this.value = landing; changed = true; }
+    if (changed) this.judge(now);
+    if (lesson.goal === 'stop' && this.start < 0) return;
+    const stopped = lesson.step(STEP, s - ARCH, speed, this.tell);
+    if (lesson.goal === 'stop') {
+      this.value = this.lap;
+      if (stopped !== 'drive') {
+        this.finished = true; this.hint = ''; this.judge(now, true);
+        if (stopped === 'again') this.result = 'again';
+      }
+    }
+  }
+}
