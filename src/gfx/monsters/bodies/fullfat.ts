@@ -185,13 +185,12 @@ function tea(k: BodyKit) {
 function lightbox(k: BodyKit) {
   k.box(silver, [0, 3.72, -1.927], [2.361, .379, .599], .097);
   k.box(green, [0, 3.721, -2.2], [2.285, .345, .087], .029);
-  const words = 'FULL FAT';
-  k.words('front', [0, 3.721, -2.249], [1.949, .263], words, '#c4cdc0', ink);
+  k.name('front', [0, 3.721, -2.249], [1.949, .263], 'fullfat', '#c4cdc0');
   // A second opal face comes in front of the unlit one. Two brief dips at start-up.
   k.spring('lamp', [2.397, 3.721, -2.26], { axis: [0, 1, 0], low: 0, limit: .016, hz: 9, damping: .84,
     move: m => (m.horn > .046 && m.horn < .205 || m.horn > .45 && m.horn < .629
       || m.throttle > .7 && m.time % 3.4 < .146) ? .016 : 0 }, () => {
-    k.words('front', [0, 3.721, -2.262], [1.949, .263], words, paper, ink);
+    k.name('front', [0, 3.721, -2.262], [1.949, .263], 'fullfat', paper);
     k.both(s => {
       k.box('lamp_drive', [0, 3.721 + s * .14, -2.262], [2, .019, .009]);
       k.box('lamp_drive', [s * .989, 3.721, -2.262], [.028, .284, .009]);
@@ -328,7 +327,7 @@ function bed(k: BodyKit) {
     k.box(green, [.752 * s, 2.687, 1.907], [1.396, .22, .746]);
     arches(k, s);
     k.box(ink, [s * 1.512, 2.345, 1.865], [.083, .517, 2.674], k.lod ? 0 : .024);
-    k.words(face(s), [s * 1.557, 2.345, 1.865], [2.615, .475], 'FULL FAT', ink, paper);
+    k.name(face(s), [s * 1.557, 2.345, 1.865], [2.615, .475], 'fullfat', ink);
     for (let i = 0; i < foil.length; i++) {
       k.box(foil[i], [s * 1.521, 2.078 - i * .024, 1.871], [.031, .024, 2.457]);
       if (k.lod < 2) k.box(foil[i], [s * 1.257, 2.147 - i * .032, -1.525], [.013, .029, 1.341]);

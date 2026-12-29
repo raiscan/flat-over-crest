@@ -231,7 +231,7 @@ function jacket(k: BodyKit, s: number) {
   }
   raddle(k, s);
   k.box('secondary', [s * 1.188, 2.41, .917], [.386, .534, 3.114], .057);
-  k.words(face(s), [s * 1.386, 2.41, .917], [2.976, .482], name, '#094951', '#fff9db');
+  k.name(face(s), [s * 1.386, 2.41, .917], [2.976, .482], 'lamb', '#ffeec4');
   if (!k.lod) k.both(end => k.bolt([s * 1.384, 2.41, .917 + end * 1.519], [s, 0, 0], .022));
 }
 

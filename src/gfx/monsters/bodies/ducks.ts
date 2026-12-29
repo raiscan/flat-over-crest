@@ -336,7 +336,7 @@ export default {
         if (k.lod < 2) k.tube(bronze, [s * .985, 2.823, z + .113], [s * .985, 3.070, z + .113], .049);
       }
       k.box('secondary', [s * .986, 2.355, .037], [.199, .577, 5.715], .034);
-      k.words(face(s), [s * 1.09, 2.355, .037], [5.62, .516], name, navy, white);
+      k.name(face(s), [s * 1.09, 2.355, .037], [5.62, .516], 'ducks', navy);
     });
     bank(k, 1, true); helm(k);
   },

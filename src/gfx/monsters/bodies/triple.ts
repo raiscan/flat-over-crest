@@ -77,7 +77,7 @@ function load(k: BodyKit, i: number) {
         k.number(face(s), p(1.129 * s, .28, -1.69), .417, plum);
         // One continuous broadside from the leading edge of the door to the end of the bed.
         box(leaf, s * 1.07, .096, .919, .157, .59, 3.443, .025);
-        k.words(face(s), p(s * 1.152, .096, .919), [3.382, .531], 'TRUCK & SON & SON', plum, cream);
+        k.name(face(s), p(s * 1.152, .096, .919), [3.382, .531], 'triple', plum);
       });
     } else {
       box(colour, 0, .21, -1.024, 2.038, .468, 3.31, .073);
