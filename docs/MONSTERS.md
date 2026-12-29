@@ -108,6 +108,8 @@ The [kit](../src/gfx/monsters/kit.ts) closes the solids, shades the corners and 
 
 Use `primary`, `secondary`, `accent` for the player's colours. Use six-digit hex strings for fixed colours. For real materials use `metal_dark`, `metal_bright`, `bronze`, `verdigris`, `trim`, `glass`, `mirror`, `wood`, `rubber`, `fabric`, `matt`, `fur`, `scales`, `privet`. For lilac cloth lit from behind in the dark use `torch`. Check a light and a dark paint job. The player's stripe can be exactly the same colour as the door.
 
+Use `wool` for a matt red tuft or `fur` for a natural one. They share the same fibres.
+
 For a small coloured bulb use a material such as `bulb_ffda83`. The six digits are its colour. A bright colour lights up with the instruments at night, even from the side. Use `lamp_drive` only on the nose.
 
 Each sign has its own 100 by 100 drawing, origin at the upper left as you look at it. Faces are `front`, `back`, `left`, `right`, `top`. A matched pair costs one piece of the 1024 square sheet. Use only the three paint colours and six-digit hex on the sheet. The pen draws in order.

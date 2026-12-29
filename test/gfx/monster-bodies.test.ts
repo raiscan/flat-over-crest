@@ -5,6 +5,7 @@ import { gull } from '../../src/gfx/monsters/gull.ts';
 import { CAR_SPEC } from '../../src/contracts.ts';
 import { MONSTERS } from '../../src/shared/monsters.ts';
 import { CarModel, KIND } from '../../src/gfx/carmodel.ts';
+import { tile } from '../../src/gfx/monsters/surface.ts';
 import { Device } from '../../src/gfx/gl.ts';
 import { line, plugIn, unplug } from './fakecard.ts';
 import { assemble } from '../../src/gfx/monsters/coach.ts';
@@ -299,5 +300,23 @@ test('a bulb too small to see from the middle distance stays on its moving pin c
     const part = model.index.get('spring_pearl');
     expect(part).toBeDefined();
     expect(model.parts[part!].at).toEqual([.6, 2.82, -1]);
+  } finally { model?.dispose(); stub.mockRestore(); unplug(); }
+});
+
+test('red wool has a matt finish and shares the short fur on the card', async () => {
+  const g = new Device(plugIn()), original = pickup.draw;
+  const stub = spyOn(pickup, 'draw').mockImplementation(k => {
+    original(k);
+    k.both(s => k.oval(s < 0 ? 'wool' : 'fur', [s * .4, 3.2, 0], [.11, .11, .11]));
+  });
+  let model: CarModel | undefined;
+  try {
+    model = await CarModel.load(g, 'pogo');
+    const at = (name: string) => model!.names.indexOf(name) * 8;
+    expect(model.materials[at('wool')]).toBeCloseTo(.53, 3);
+    expect(model.materials[at('wool') + 3]).toBeGreaterThan(.9);
+    expect(model.materials[at('wool') + 7]).toBeGreaterThanOrEqual(0);
+    expect(model.materials[at('wool') + 7]).toBe(model.materials[at('fur') + 7]);
+    expect(tile('wool')).toBe(tile('fur'));
   } finally { model?.dispose(); stub.mockRestore(); unplug(); }
 });

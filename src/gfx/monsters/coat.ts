@@ -20,6 +20,7 @@ const finishes: Record<string, Finish> = {
   lamp_reverse: { base: [.78, .73, .67], roughness: .2 }, lamp_indicator: { base: [.95, .26, .006], roughness: .23 },
   privet: { base: [.074, .29, .034], roughness: .72 },
   wood: { base: [.38, .177, .056], roughness: .67 }, rubber: { base: [.022, .023, .023], roughness: .86 },
+  wool: { base: [.53, .019, .033], roughness: .93 },
   fur: { base: [.45, .365, .25], roughness: .9 }, scales: { base: [.113, .316, .195], roughness: .44, clearcoat: .27 },
   matt: { base: [.072, .078, .091], roughness: .95 }, fabric: { base: [.147, .16, .176], roughness: .95 },
   harness: { base: [.69, .042, .014], roughness: .75 }, dash: { base: [.43, .55, .51], roughness: .41 },

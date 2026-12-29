@@ -205,9 +205,12 @@ export class CarModel {
       m.lods.push(await m.build(middle.nodes, 1, false));
       m.lods.push(await m.build(far.nodes, 2, false));
       m.lods.unshift(fine ? await m.build(fine.nodes, 0, false) : m.lods[0]);
+      const layers = new Map<NonNullable<ReturnType<typeof tile>>, number>();
       for (const name of Object.keys(table)) {
         const skin = tile(name); if (!skin) continue;
-        const z = m.layerOf.size; m.layerOf.set(name, z);
+        const z = layers.get(skin) ?? layers.size; m.layerOf.set(name, z);
+        if (z < layers.size) continue;
+        layers.set(skin, z);
         m.g.upload(m.colors, skin.px, { z }); m.g.upload(m.bumps, skin.bump, { z });
       }
       if (m.layerOf.size) { m.g.mips(m.colors); m.g.mips(m.bumps); }
