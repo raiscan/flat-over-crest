@@ -73,7 +73,11 @@ class Rig {
     return d[o+7] ? { rotation: [d[o],d[o+1],d[o+2],d[o+3]] as Quat, translation: [d[o+4],d[o+5],d[o+6]] as V } : null;
   }
   /** last picture's turn of a part, overwritten: for wheels, whose own spinning is blurred separately */
-  before(i: number, q: Quat) { const o = i * 20 + 8; this.data.set(q, o); }
+  before(i: number, q?: Quat) {
+    const o = i * 20;
+    if (q) this.data.set(q, o + 8);
+    else this.data.copyWithin(o + 8, o, o + 4); // The walking beam's other wheel has its own steering angle.
+  }
   send() { this.r.g.upload(this.table, this.data); }
 }
 
@@ -482,7 +486,7 @@ export class Car implements Drawable {
       return { q, at };
     });
     // spinning is blurred by drawing the wheel several times, so for the motion of the picture the wheel only moves with the car
-    let fast = 0; wheels.forEach((w, k) => { const i = m.index.get('wheel_' + order[k]); if (i === undefined) return; const rate = (w.spinRate ?? 0) * slow(k), turn = rate * Math.min(0.02, Math.max(dt, 1 / 240)) * 0.6 * (this.r.motionBlur > 0 ? 1 : 0.2); rig.blur[k] = Math.max(-1.3, Math.min(1.3, turn)); fast = Math.max(fast, Math.abs(turn)); if (Math.abs(turn) <= 0.06) return; const was = qmul(quat, qmul(qaxis(0, 1, 0, w.steer), qaxis(1, 0, 0, -(w.spin * slow(k) % (Math.PI * 2))))), twin = k > 1 ? m.index.get('wheel_' + order[k + 2]) : undefined; rig.before(i, was); if (twin !== undefined) rig.before(twin, was); });
+    let fast = 0; wheels.forEach((w, k) => { const i = m.index.get('wheel_' + order[k]); if (i === undefined) return; const rate = (w.spinRate ?? 0) * slow(k), turn = rate * Math.min(0.02, Math.max(dt, 1 / 240)) * 0.6 * (this.r.motionBlur > 0 ? 1 : 0.2); rig.blur[k] = Math.max(-1.3, Math.min(1.3, turn)); fast = Math.max(fast, Math.abs(turn)); if (Math.abs(turn) <= 0.06) return; const was = qmul(quat, qmul(qaxis(0, 1, 0, w.steer), qaxis(1, 0, 0, -(w.spin * slow(k) % (Math.PI * 2))))), twin = k > 1 ? m.index.get('wheel_' + order[k + 2]) : undefined; rig.before(i, was); if (twin !== undefined) rig.before(twin); });
     (rig as Rig & { copies: number }).copies = fast > 0.06 ? WHEEL_COPIES : 1; rig.send();
   }
 

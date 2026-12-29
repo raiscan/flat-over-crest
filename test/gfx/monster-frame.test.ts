@@ -154,15 +154,60 @@ test('the reflection has a tyre on the road under every hub, including the middl
   }
 });
 
+function truckScene(): SceneFrame {
+  return { dt: 1 / 60, camera: newCamera(), car: vehicleState(), ghost: null,
+    lights: { head: false, brake: false, reverse: false }, horn: false, events: [], lens: null,
+    exposure: 0, filter: 'none', doors: false, tyres: 'gravel', ringed: false };
+}
+
+test('Full Fat has no pipes whichever player drives it, even when both change up', () => {
+  const canvas = plugIn();
+  try {
+    const fx = createEffects(new Renderer(canvas)), spray = spyOn((fx as unknown as { specks: Specks }).specks, 'add');
+    const scene = truckScene(), other = vehicleState(); other.pos[0] = 10;
+    fx.car = CAR_SPEC.stilts; scene.events = [{ type: 'backfire' }];
+    scene.rival = { id: 'stilts', car: other, livery: { ...fx.car.works, number: 1, wrap: 'none', body: 'fullfat' },
+      metal: 0, tyres: 'gravel', ringed: false, lights: scene.lights, horn: false, hornKind: 'own', jumped: false, events: scene.events };
+    const flames = () => {
+      spray.mockClear(); fx.update(scene);
+      const fire = spray.mock.calls.filter(c => c[1] === SPECK.Flame);
+      return [fire.some(c => c[2] < 5), fire.some(c => c[2] > 5)];
+    };
+    expect(flames()).toEqual([true, false]);
+    fx.noPipes = true; scene.rival.livery.body = 'pickup';
+    expect(flames()).toEqual([false, true]);
+    spray.mockRestore();
+  } finally { unplug(); }
+});
+
+test('the middle wheels of Sixpence cancel their own spin at full rear lock', async () => {
+  const canvas = plugIn();
+  try {
+    const r = new Renderer(canvas), car = new Car(r), scene = truckScene();
+    car.look(() => ({ ...CAR_SPEC.sixpence.works, number: 1, wrap: 'none' }), 0);
+    await car.choose('sixpence'); await car.ready(true);
+    const upload = spyOn(r.g, 'upload');
+    for (const w of scene.car!.wheels.slice(2)) { w.spin = 1; w.spinRate = 40; w.steer = 11 * Math.PI / 180; }
+    car.update(scene);
+    for (const w of scene.car!.wheels.slice(2)) w.spin += w.spinRate * scene.dt;
+    car.update(scene);
+    const data = upload.mock.calls.at(-1)![1] as Float32Array;
+    for (const side of ['L', 'R']) {
+      const i = car.model!.index.get('wheel_M' + side)! * 20;
+      expect(data[i+7]).toBe(1);
+      expect(data.slice(i+8, i+12)).toEqual(data.slice(i, i+4));
+    }
+    upload.mockRestore(); car.adopt(null);
+  } finally { unplug(); }
+});
+
 test('a close truck casts the next smaller silhouette and draws its closed surfaces only once', async () => {
   const canvas = plugIn();
   try {
     const r = new Renderer(canvas), car = new Car(r);
     car.look(() => ({ ...CAR_SPEC.pogo.works, number: 1, wrap: 'none', body: 'paws' }), 0);
     await car.choose('pogo'); await car.ready(true);
-    const scene: SceneFrame = { dt: 1 / 60, camera: newCamera(), car: vehicleState(), ghost: null,
-      lights: { head: false, brake: false, reverse: false }, horn: false, events: [], lens: null,
-      exposure: 0, filter: 'none', doors: false, tyres: 'gravel', ringed: false };
+    const scene = truckScene();
     car.update(scene);
     const view = { pos: [0, 2, 2], planes: new Float64Array(), planeCount: 0 };
     const draw = spyOn(r.g, 'draw'), cull = spyOn(r.g, 'cull');

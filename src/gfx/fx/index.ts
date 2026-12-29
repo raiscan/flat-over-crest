@@ -9,6 +9,7 @@ import { CAR_SPEC, Hit, Surface, type CarPose, type CarSpec, type Ground, type G
 import { height as muzzleHeight } from '../../shared/fishtank.ts';
 import { MONSTERS, TRAVEL, prizeScale } from '../../shared/monsters.ts';
 import { cleats } from '../monsters/wheel.ts';
+import { bodyFor } from '../monsters/rack.ts';
 import { paired, Tread } from './tyres.ts';
 import { PLACE, type OldPlace } from '../../stage/places.ts';
 import { lateLook } from '../place/index.ts';
@@ -201,7 +202,7 @@ class Fx implements Effects {
     if (this.car.brawn && !bars.has(this.car)) { this.stacks(o.car, dt, now); this.soot(o.car, dt, now); }
     const smoke = OILY.get(this.car), pot = BOIL.get(this.car); if (smoke) this.oil(o.car, dt, now, smoke); if (o.car.shed && pot) this.boil(o.car, dt, now, pot);
     if (this.car === CAR_SPEC.secondwind && o.car.shed?.[3]) this.breath(o.car, dt, now);
-    for (const e of o.events) this.event(e, o.car, now);
+    for (const e of o.events) this.event(e, o.car, now, o);
     this.desk = 0; this.car = car; this.hitWater = hitWater; this.hitMud = hitMud;
   }
 
@@ -483,7 +484,7 @@ class Fx implements Effects {
       this.specks.add(now, SPECK.Stalk, x0, y + this.sym() * 0.25, z0, u, vy * pull + upMin + (upMax - upMin) * this.rnd(), w, this.ground ? this.ground.height(x0 + u * out, z0 + w * out) : y - 0.3, long * (0.5 + this.rnd()), life * (0.5 + this.rnd()), k, weight, wide * (0.7 + 0.6 * this.rnd()), 1, m[0] * l, m[1] * l, m[2] * l, this.rnd());
     }
   }
-  private event(e: SimEvent, car: VehicleState | null, now: number) {
+  private event(e: SimEvent, car: VehicleState | null, now: number, guest?: RivalFrame) {
     const pal = this.pal, cv = car?.vel ?? [0, 0, 0];
     if (e.type === 'splash') {
       if (this.own?.splash?.(this.lent, e.pos[0], e.pos[2], cv[0], cv[2], e.size, now)) return;
@@ -555,7 +556,8 @@ class Fx implements Effects {
         const m = material(w.surface, w.wet);
         if (m.grit + m.dust + m.mud + m.snow > .02) this.burst(now, SPECK.Clod, 22, w.px, w.py + .09, w.pz, cv[0] * .52 + 6 * dx, 0, cv[2] * .52 + 6 * dz, 4, 1, 4.5, m.snow ? SNOW : pal.clod, .019, .84, 1, 1, .69);
       }
-    } else if (e.type === 'backfire' && car && (this.desk || !this.noPipes)) {
+    } else if (e.type === 'backfire' && car) {
+      if (guest ? bodyFor(guest.id, guest.livery.body)?.engine === 'hum' : this.noPipes) return;
       this.flare(car, now, this.car.up ? 1.3 : 1, this.car.up ? 14 : 8);
     }
   }
