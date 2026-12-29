@@ -7,6 +7,7 @@ import type { CarId, Settings } from '../../src/contracts.ts';
 import { CLASSES, dustTimes, ordinary } from '../../src/shared/dust.ts';
 import { TRUCK_ROW } from '../../src/shared/prizes.ts';
 import { EVERY } from '../../src/stage/stages.ts';
+import { ResultsScreen } from '../../src/ui/race.ts';
 import { DustScreen, dustLine, dustPlan, trucksLine } from '../../src/ui/dust.ts';
 import { dustBadge } from '../../src/ui/shields.ts';
 
@@ -43,4 +44,12 @@ test('the class of trucks has just been opened: Grandad is there, the others sho
   w.offered.delete('leek'); w.has.add('car:leek'); w.page.enter(); expect(w.settings().car).toBe('leek'); expect(choices()).toEqual(['Start']); expect(w.text()).toContain('Two more trucks wait in the garage.');
   w.press('right'); expect(w.settings().car).toBe('millepiedi'); w.page.leave(); expect(w.settings().car).toBe('grandad'); // elsewhere one arrives with a truck of one's own
   w.offered.clear(); w.offered.add('kitchensink'); w.page.enter(); expect(w.text()).toContain('One more truck waits in the garage.'); w.press('ok'); expect(w.run.on!.car).toBe('grandad'); expect(w.text()).not.toContain('garage');
+});
+
+test('the finish can show the first time on the board and the new trucks together', () => {
+  const w = world(), page = new ResultsScreen(w.ctx, { next() {}, final() {}, season() {}, journey() {}, replay() {}, retry() {}, quit() {} });
+  w.run.begin('vesper'); w.run.marks.car.fill(1, 1);
+  const spec = w.run.roads[0]!, medals = dustTimes(spec.id, 'vesper', false)!, dust = w.run.finish(1, spec, 'vesper', medals.gold, false)!;
+  page.show({ spec, time: medals.gold, medal: 'gold', medals, dust, record: true, previousBest: null, penalty: 0, splits: [], against: 'none', topSpeed: 0, longestJump: 0, next: null, reward: null });
+  expect(page.el.textContent).toContain('First time on the board'); expect(page.el.textContent).toContain('Trucks are open!');
 });
