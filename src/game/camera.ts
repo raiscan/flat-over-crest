@@ -395,6 +395,12 @@ export class CameraRig {
       const edge = hill === 'rock' ? (1 - high) * (1 - down) : 0;
       aim[1] = p[1] + lerp(far ? 3.75 - 1.2 * high : 1.81 - .87 * high, .58, down) - .31 * close + edge * .31;
       fov = lerp((far ? 54 : 56) + high + speedMix * 4, 62, down) + edge * 3;
+      if (hill === 'cheese') {
+        // A fast bike can meet a wheel in under a second after it reappears over the top of a side view.
+        const look = smoothstep(3, 39, car.s) * (1 - down);
+        aim[1] = lerp(aim[1], arm[1] + .264 * distance, look);
+        fov += (far ? 13 : 17) * look;
+      }
     } else {
       const far = mode === 'far', side = lookBack ? -1 : 1, lag = clamp((speed - this.speed) * (0.10 + 0.4 * brawn), -0.7, 0.9 + brawn); // it runs away from the camera
       // Leave sky above the reader even when he stands up on the driver's shoulders.

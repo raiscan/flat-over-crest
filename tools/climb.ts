@@ -1,6 +1,7 @@
 /**
  * Ride every line with each bike. T = top, B = on your back, S = stuck, R = rock, X = outside the tape.
  *   bun tools/climb.ts [--hill sand] [--bike conker] [--shed] [--check] [--lines 25] [--map folder]
+ * Use tools/cheese.ts for the three rows on Hard Cheese. --hill cheese still draws the map without dodging.
  * The maps show the face as seen from below. Each dot is where the back tyre got to.
  * With --check, fail if a garage bike can't beat its time or the clumsy rider is getting nowhere.
  */
@@ -18,8 +19,8 @@ import { createGround, generateStage } from '../src/stage/index.ts';
 
 const dt = 1 / 120, ways = ['flat out', 'nine tenths', 'feather', 'short shift', 'slow away'] as const;
 type Way = typeof ways[number] | 'child';
-const code: Record<End, string> = { top: 'T', stuck: 'S', back: 'B', out: 'X', rock: 'R' };
-const ink: Record<End, string> = { top: '#ffd04d', back: '#ff8355', stuck: '#73ccff', out: '#9d9e92', rock: '#d798ff' };
+const code: Record<End, string> = { top: 'T', stuck: 'S', back: 'B', out: 'X', rock: 'R', cheese: 'C' };
+const ink: Record<End, string> = { top: '#ffd04d', back: '#ff8355', stuck: '#73ccff', out: '#9d9e92', rock: '#d798ff', cheese: '#ffc538' };
 export interface Ride { id: Bike; x: number; s: number; time: number; height: number; why: End; way: Way; line: number; speed: number }
 
 /** Same late yes-or-no steering as the child in clumsy.ts. A grown-up can aim at the gate and follow a strip of firm ground. */
@@ -109,7 +110,7 @@ function map(hill: Hill, stage: StageData, rides: Ride[]) {
 
 if (import.meta.main) {
   const args = process.argv.slice(2), get = (name: string) => args.includes(name) ? args[args.indexOf(name) + 1] : undefined;
-  const hills = HILLS.filter(h => !get('--hill') || get('--hill') === h.hill), lines = Math.max(3, Number(get('--lines') ?? 25) | 0);
+  const hills = HILLS.filter(h => get('--hill') ? get('--hill') === h.hill : h.hill !== 'cheese'), lines = Math.max(3, Number(get('--lines') ?? 25) | 0);
   const bikes = (args.includes('--shed') ? Object.keys(FRAME) as Bike[] : BIKES).filter(b => !get('--bike') || get('--bike') === b);
   if (!hills.length || !bikes.length) throw new Error('No such hill or motorbike');
   const check = args.includes('--check'), folder = get('--map'); if (folder) mkdirSync(folder, { recursive: true });

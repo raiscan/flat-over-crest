@@ -6,13 +6,14 @@ import { LEVELS } from '../shared/help.ts';
 import { clamp, lerp, saturate, smoothstep } from '../shared/mathx.ts';
 import { vehicleState } from '../shared/pose.ts';
 import { datan, dcos, dsin } from '../stage/dmath.ts';
+import { CheeseRun } from './cheese.ts';
 import { Powertrain } from './powertrain.ts';
 import { MACHINES } from './shed/index.ts';
 import type { Lean } from './shed/lean.ts';
 import { tuningFor, type Tuning } from './tuning.ts';
 
 const HZ = 120, dt = 1 / HZ;
-export type End = 'top' | 'back' | 'stuck' | 'out' | 'rock';
+export type End = 'top' | 'back' | 'stuck' | 'out' | 'rock' | 'cheese';
 
 /** The team puts a big sprocket on the back. The road bikes already have enough torque to spin a knobbly tyre. */
 function forHill(id: Bike, t: Tuning) {
@@ -52,6 +53,7 @@ class Motor extends Powertrain implements HillDrive {
 export class HillBike implements Vehicle {
   readonly state = vehicleState();
   readonly hill: Hill;
+  readonly cheese?: CheeseRun;
   readonly mass: number;
   readonly tuning: Tuning;
   private readonly drive: HillDrive;
@@ -84,6 +86,7 @@ export class HillBike implements Vehicle {
 
   constructor(readonly stage: StageData, private readonly ground: Ground, readonly id: Bike, tuning = tuningFor(id), drive?: HillDrive) {
     this.hill = hillById(stage.spec.id)!;
+    if (this.hill.hill === 'cheese') this.cheese = new CheeseRun(this.hill, ground);
     this.tuning = drive ? tuning : forHill(id, tuning);
     this.mass = this.tuning.chassis.mass;
     this.lean = MACHINES[id].lean!(this.tuning);
@@ -106,6 +109,7 @@ export class HillBike implements Vehicle {
     this.end = null; this.started = fast > 0 || s > 0; car.speed = fast;
     this.request = this.accumulator = this.time = this.after = this.lost = this.bounce = this.rise = this.lift = this.tip = this.yaw = this.aimed = this.roll = this.spin = 0;
     this.markS = this.markX = this.height = 0;
+    this.cheese?.reset(0);
     this.drive.reset(car);
     this.x = x; this.s = s - b.wheelbase / 2;
     this.pitch = 0; this.pitch = this.slope();
@@ -132,13 +136,14 @@ export class HillBike implements Vehicle {
       const car = this.state;
       events.push({ type: 'trick', what: 'fall', pos: [...car.pos], size: end === 'back' ? 1 : .6 });
       if (end === 'back') this.rise = 2.2;
+      if (end === 'cheese') { this.rise = 3.5; car.speed = -2; }
     }
   }
 
   private tick(hands: Controls, events: SimEvent[]) {
     if (this.held) return;
     const car = this.state, { chassis: c, tyres, surfaces } = this.tuning;
-    if (this.end) { this.coast(events); return; }
+    if (this.end) { this.cheese?.step(this.s, true); this.coast(events); return; }
     if (!this.started) {
       if (!this.drive.starts(hands)) {
         const room = datan(this.hill.width * .96 / this.hill.length);
@@ -150,7 +155,7 @@ export class HillBike implements Vehicle {
       this.aimed = this.yaw; // the rider chose the line, even with all the steering help on
       this.started = true;
     }
-    this.time += dt;
+    this.time += dt; this.cheese?.step(this.s, false);
     const h = this.ground.sample(this.x, -this.s, this.tyre), v = car.speed, g = c.gravity, a = this.slope(), normal = g * dcos(a);
     const surface = surfaces[h.surface], help = this.aids.slides * .25, line = this.aids.lane * .25;
     const grass = this.hill.hill === 'grass', rock = this.hill.hill === 'rock';
@@ -172,7 +177,7 @@ export class HillBike implements Vehicle {
     this.request = 0;
     // A spade tyre cuts into the face. Harder pull transfers weight to the rear until the front has none.
     const load = clamp(1 - c.front + (drive * c.cg) / (normal * c.wheelbase), .35, 1);
-    const rubber = rock ? 1.13 - .59 * smoothstep(.4, .88, Math.abs(offset) / room(this.s)) : grass ? 1 + .42 * groove : 1;
+    const rubber = this.cheese ? 1.46 : rock ? 1.13 - .59 * smoothstep(.4, .88, Math.abs(offset) / room(this.s)) : grass ? 1 + .42 * groove : 1;
     const grip = rubber * surface[0] * tyres.rearGrip * tyres.traction * 1.79 * normal * load * (1 - .22 * Math.abs(this.roll));
     const spin = Math.max(0, drive - grip) * (1 - this.aids.spin * .21);
     this.spin += (spin - this.spin) * 9 * dt;
@@ -183,7 +188,7 @@ export class HillBike implements Vehicle {
     const loss = normal * (surface[4] + surface[5] * v) * tyres.rolling + (c.drag / c.mass + digging) * v * v;
     const speed = car.speed = Math.max(0, v + (thrust - g * dsin(a) - loss - this.drive.brake) * dt);
     // Moment about the rear axle. Once the bars come up, the centre of mass moves back and it takes less to keep them there.
-    const arm = c.front * c.wheelbase + help * .18 + (rock ? .256 + .085 * (1 - hands.throttle) : .163 * groove), tilt = this.lift;
+    const arm = c.front * c.wheelbase + help * .18 + (this.cheese ? .215 : rock ? .256 + .085 * (1 - hands.throttle) : .163 * groove), tilt = this.lift;
     const torque = thrust * (c.cg * dcos(tilt) + arm * dsin(tilt)) - normal * (arm * dcos(tilt) - c.cg * dsin(tilt));
     this.tip += (torque * c.mass / (c.pitchInertia + c.mass * (arm * arm + c.cg * c.cg)) - 3.1 * this.tip - (6 + 22 * help) * tilt) * dt;
     this.lift = Math.max(0, tilt + this.tip * dt); if (!this.lift) this.tip = 0;
@@ -197,6 +202,7 @@ export class HillBike implements Vehicle {
     if (height > this.height) { this.height = Math.min(height, this.hill.rise - .01); this.markX = this.x; this.markS = this.s; }
     this.lost = speed < .45 && (this.s > 30 || this.time > 2) ? this.lost + dt : 0;
     if (this.lift > .58) this.finish('back', events);
+    else if (this.cheese?.meet(car)) this.finish('cheese', events);
     else if (grass && this.hitsStone()) this.finish('rock', events);
     else if (rock && this.s > 30 && Math.abs(this.x - shelf(this.s)) > room(this.s)) this.finish(this.x < shelf(this.s) ? 'rock' : 'out', events);
     else if (Math.abs(this.x) > this.hill.width) this.finish('out', events);

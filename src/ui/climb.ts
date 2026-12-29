@@ -168,7 +168,7 @@ export class HillsScreen implements Screen {
 
 export const altitude = (metres: number, units: 'mph' | 'kmh') => units === 'mph' ? Math.floor(metres / .3048) + ' ft' : Math.floor(metres) + ' m';
 
-const result = { back: 'Over you go!', stuck: 'Out of puff!', out: 'Outside the tape', rock: 'Mind the gap!', top: 'On top!' };
+const result = { cheese: 'Hard cheese!', back: 'Over you go!', stuck: 'Out of puff!', out: 'Outside the tape', rock: 'Mind the gap!', top: 'On top!' };
 const score = (m: Mark, units: 'mph' | 'kmh') => m.time === null ? altitude(m.height, units) : stageTime(m.time);
 
 /** Small enough to leave the fall in view. The same buttons work the instant a ride ends. */

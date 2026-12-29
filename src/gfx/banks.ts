@@ -78,4 +78,4 @@ void groundPaint(inout vec3 c, inout float r, float d, float e, vec3 world, vec3
 }
 `, { SINK: '0.0', GROOVE: '0.0' });
 
-export const BANKS = { sand: DUNE, grass: PASTURE, rock: SLABS };
+export const BANKS = { sand: DUNE, grass: PASTURE, rock: SLABS, cheese: SLABS };

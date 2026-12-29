@@ -47,7 +47,7 @@ export type LookId = (typeof LOOKS)[number];
 
 export interface StageSpec {
   /** A short motorcycle hill climb. The finish is the lip, and the score is height. */
-  hill?: 'sand' | 'grass' | 'rock';
+  hill?: 'sand' | 'grass' | 'rock' | 'cheese';
   /** 'glen-1', or 'random-<place>-<seed>' */
   id: string;
   name: string;
@@ -729,6 +729,8 @@ export interface SceneFrame {
   car: VehicleState | null;
   /** best run so far, drawn as a see-through car; null = none */
   ghost: CarPose | null;
+  /** What is coming down the fourth hill. Also set during replays. */
+  cheese?: import('./shared/cheese.ts').CheeseFrame;
   /** Where the back tyre got to on the best climb to date. Stable for the whole run. */
   hillMark?: { x: number; s: number; height: number } | null;
   /** the other player's car, solid and real */

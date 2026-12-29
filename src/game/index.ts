@@ -944,7 +944,7 @@ class Rally {
     this.scene.hillMark = best;
     this.ghost = this.requested?.options.ghost && !inShed(bike.id) && best && Ghost.carOf(film) === best.bike
       ? Ghost.open(film, bike.stage.road, bike.hill) : null;
-    bike.place(0); this.syncPose();
+    bike.place(0); bike.cheese?.reset(this.round.tries.length); this.syncPose();
     this.world?.resetCar(true); this.audio.music('none');
     if (this.screen !== 'drive') this.ui.go('drive');
   }
@@ -1330,6 +1330,7 @@ class Rally {
     rig.update(car, view, this.screen === 'drive' && this.input.lookBack && !isPhoto, this.settings.cameraShake,
       isPhoto && foreground ? dt : replay && foreground ? dt : time, saturate(this.intro / INTRO), this.photo.focal, this.screen === 'drive' && foreground ? this.input.lookAside : 0);
     scene.dt = time;
+    scene.cheese = this.vehicle instanceof HillBike ? this.vehicle.cheese?.show(replay ? this.playback.time : undefined) : undefined;
     scene.car = car; scene.pillion = this.settings.coDriver !== 'off' && !stage.spec.hill && !this.current?.stage.road.lap; // round a circuit everybody is alone
     if (replay) { this.reel.time = this.playback.time; scene.reel = this.reel; } else scene.reel = null;
     const ghostTime = Math.max(0, this.clock - STEP + this.accumulator);
