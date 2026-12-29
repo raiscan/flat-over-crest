@@ -7,31 +7,102 @@ const white = 'primary', blue = 'secondary', orange = 'accent', black = '#141720
 const x = 1.055, y = 3.122, z = -2.145;
 const p = (u: number, v: number, w: number): V => [x + u, y + v, z + w];
 
+function tween(rows: number[][], at: number, point: (row: number[]) => V): V {
+  const i = Math.floor(at), t = at - i, a = point(rows[i]), b = point(rows[i + 1]);
+  return [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])];
+}
+
 function breast(k: BodyKit) {
-  // A low round bonnet. The high side swells into the base of the neck.
-  const n = k.pick(36, 18, 8);
-  k.rail(white, [
-    [-3.113, 2.097, 2.169, .048], [-3.045, 1.856, 2.355, .442],
-    [-2.867, 1.717, 2.467, .745], [-2.658, 1.826, 2.528, .971],
-    [-2.336, 1.993, 2.522, 1.146], [-2.033, 2.048, 2.544, 1.224],
-    [-1.687, 2.048, 2.552, 1.242], [-1.303, 2.046, 2.521, 1.19],
-    [-.889, 2.048, 2.345, 1.088], [-.601, 2.049, 2.189, .972],
-  ].map(([z, lo, hi, w]) => Array.from({ length: n }, (_, i): V => {
-    const a = Math.PI * 2 * i / n, v = Math.sin(a), x = w * Math.cos(a);
-    const swell = .263 * Math.max(0, v) * Math.exp(-5 * (x - .908) ** 2 - 1.83 * (z + 1.742) ** 2);
-    return [x, (lo + hi + v * (hi - lo)) / 2 + swell, z];
-  })));
-  k.loft(white, [[-.974, 2.04, 2.201, 1.018, .079], [.47, 2.04, 2.192, 1.03, .071],
-    [1.643, 2.07, 2.501, 1.089, .211], [2.391, 2.044, 2.562, .963, .245],
-    [2.658, 2.091, 2.513, .829, .203], [2.767, 2.139, 2.487, .574, .172],
-    [2.791, 2.168, 2.454, .355, .131]], k.pick(5, 3, 1));
-  k.oval(white, [0, 2.664, 1.563], [1.121, .618, 1.222], k.pick(22, 14, 8));
+  // Walk from the sharp entry of the keel, through the shoulders, to
+  // the flat under the tail. The deep part fits between the front tyres.
+  const bow = [
+    // z, half beam, chine, crown, keel, fall at the sides
+    [-3.295, .011, 1.792, 1.864, 1.699, 0],
+    [-3.269, .182, 1.831, 2.059, 1.497, 0],
+    [-3.202, .36, 1.889, 2.208, 1.33, .041],
+    [-3.104, .553, 1.939, 2.342, 1.236, .086],
+    [-2.992, .738, 1.994, 2.424, 1.183, .125],
+    [-2.859, .914, 2.057, 2.462, 1.161, .176],
+    [-2.718, 1.048, 2.125, 2.482, 1.154, .157],
+    [-2.519, 1.186, 2.19, 2.493, 1.186, .155],
+    [-2.319, 1.293, 2.224, 2.518, 1.238, .167],
+    [-2.119, 1.357, 2.256, 2.532, 1.311, .187],
+    [-1.897, 1.398, 2.277, 2.548, 1.392, .201],
+    [-1.621, 1.392, 2.289, 2.549, 1.488, .222],
+    [-1.335, 1.328, 2.291, 2.482, 1.657, .266],
+    [-1.101, 1.239, 2.224, 2.393, 1.841, .239],
+    [-.892, 1.186, 2.135, 2.266, 2.04, .095],
+  ];
+  const deck = [
+    [-.634, 1.158, 2.115, 2.198], [.464, 1.168, 2.153, 2.227],
+    [.684, 1.172, 2.324, 2.512], [.976, 1.21, 2.512, 2.886],
+    [1.42, 1.224, 2.589, 3.071], [1.839, 1.175, 2.601, 3.109],
+    [2.218, 1.086, 2.613, 3.054], [2.58, .928, 2.537, 2.907],
+    [2.726, .746, 2.464, 2.791], [2.781, .568, 2.379, 2.656],
+    [2.791, .32, 2.342, 2.513],
+  ];
+  const rows = [...bow.filter((_, i) => !k.lod || i % 2 === 0 || i >= 7 && i <= 11),
+    deck[0], ...cuts(k, deck.slice(1))];
+  function surface([z, w, chine, crown, keel, fall]: number[], u: number, v: number): V {
+    const x = w * u;
+    const swell = Math.exp(-2.41 * (z + 1.68) ** 2 - 6.04 * (Math.abs(x) - .966) ** 2);
+    const keelLine = Math.exp(-10.7 * Math.abs(x) - 2.51 * (z + 2.897) ** 2);
+    if (v >= 0) {
+      const top = chine + (crown - chine) * v + (x < 0 ? .286 : .484) * v * swell;
+      return [x, top + .05 * v * keelLine, z - .036 * keelLine];
+    }
+    const depth = Math.min(1, -1.64 * v);
+    const bottom = keel === undefined ? 2.04 + (chine - 2.04) * (1 - depth) ** 2
+      : chine + v * fall - (chine - fall - keel) * (-v) ** (1 + 23 * Math.min(1, w / 1.36) ** 6);
+    return [x, bottom, z - .036 * keelLine];
+  }
+  k.skin(white, rows.map(row => round(k.pick(32, 20, 12), (u, v) => surface(row, u, v))));
   k.both(s => {
-    const head = (d: number): V => [s * (.632 + d * .55), 2.175 + d * .093, -2.909 - d * .83];
-    const stops = k.pick(18, 10, 5);
-    k.tube(black, head(-.23), head(.023), .173, .158, stops);
-    if (k.lod < 2) k.tube('metal_bright', head(.014), head(.047), .15, .134, stops);
-    k.tube('lamp_head', head(.019), head(.055), .124, .118, stops);
+    if (k.lod < 2) {
+      // Short feathers over the lamps, longer ones sweeping back and
+      // over the joint where the shoulder and the moving neck meet.
+      for (let j = 0; j < 3; j++) {
+        const count = (k.lod ? 3 : 4) + j;
+        for (let i = 0; i < count; i++) {
+          const f = i / (count - 1), a = Math.sin(2.413 * i + 2.11 * j);
+          const width = (.106 + .032 * j + .008 * a) * (k.lod ? 1.26 : 1);
+          plume(k, -1, width, .931 + .06 * f + .032 * a, (t, u, h) => {
+            const at = 3.153 + 2.281 * j + 1.078 * f + t * (3.728 + .525 * j + .316 * a);
+            const angle = -.137 + 1.17 * f + .24 * (1 - t) + .102 * a;
+            const turn = angle - s * u / (.367 + .764 * f);
+            const r = h - .056 * (1 - t) ** 2 + .084 * t;
+            const v = Math.sin(turn), c = s * Math.cos(turn);
+            return tween(bow, at, row => {
+              const [x, y, z] = surface(row, c, v);
+              return [x + r * c, y + r * v, z - .426 * r];
+            });
+          });
+        }
+      }
+      for (let i = 0; i < 4; i++) {
+        const f = i / 3;
+        plume(k, -1, .083 + .019 * f, .957 + .021 * i, (t, u, h) => {
+          const angle = .48 + .912 * f - (.421 + .161 * f) * t - s * u / (.396 + .427 * f);
+          const at = 1.54 + (4.067 + 1.31 * f) * t + .382 * Math.sin(i * 2.468);
+          const lift = h + .061 * t - .023 - .093 * (1 - t) ** 2;
+          return tween(bow, at, row => {
+            const [x, y, z] = surface(row, s * Math.cos(angle), Math.sin(angle));
+            return [x + s * lift, y + .611 * lift, z - lift - .053 * t];
+          });
+        });
+      }
+    }
+    // Taper each headlight towards the wing and tilt it back into the breast.
+    function lamp(mat: string, rows: number[][]) {
+      k.skin(mat, rows.map(([d, w, h]) => round(k.pick(16, 10, 6), (u, v) => {
+        const a = s * u;
+        return [s * (.746 + w * a - .517 * d), 1.977 + h * v * (1 - .394 * a) + .406 * w * a,
+          -3.017 + d + w * a * (.754 + .374 * a) + .026 * v * v];
+      })));
+    }
+    lamp(black, [[-.022, .208, .099], [.002, .223, .119], [.084, .168, .103]]);
+    lamp('lamp_head', [[-.045, .151, .054], [-.038, .177, .081], [-.015, .191, .091]]);
+    const stops = k.pick(16, 10, 5);
     const light = (h: number, z: number): V => [.542 * s, 2.318 + h, z];
     if (k.lod < 2) k.tube(black, light(0, 2.63), light(0, 2.783), .137, .133, stops);
     k.tube('lamp_tail', light(0, 2.78), light(0, 2.798), .117, .113, stops);
@@ -78,13 +149,13 @@ function tail(k: BodyKit) {
 // One cupped vane, from the scales on the shoulder up to the primaries.
 // Width is the half-span at the broadest part, before the shaft curves.
 type Plume = (t: number, across: number, lift: number) => V;
-type FeatherSize = 0 | 1 | 2 | 3;
+type FeatherSize = -1 | 0 | 1 | 2 | 3;
 const splits: Record<number, number> = { 5: -1, 7: 1, 9: -1 };
 function plume(k: BodyKit, size: FeatherSize, width: number, shade: number, at: Plume) {
   const primary = size === 3, flat = k.lod === 2 && !primary;
   const shaft = !k.lod && size > 1;
-  const rows = k.pick([6, 8, 10, 13][size], [3, 4, 5, 6][size], 3);
-  const cols = k.pick(size > 1 ? 4 : 3, primary ? 4 : 2, primary ? 2 : 1);
+  const rows = size < 0 ? k.pick(4, 3, 2) : k.pick([6, 8, 10, 13][size], [3, 4, 5, 6][size], 3);
+  const cols = size < 0 ? k.pick(2, 1, 1) : k.pick(size > 1 ? 4 : 3, primary ? 4 : 2, primary ? 2 : 1);
   const quill: V[] = [];
   k.dark(shade, () => {
     const mesh: V[][] = [];
@@ -93,7 +164,7 @@ function plume(k: BodyKit, size: FeatherSize, width: number, shade: number, at: 
       // towards the shaft without a hard fold across the whole vane.
       const a = j / rows, slit = !k.lod && primary ? splits[j] : 0;
       for (let f = slit ? -1 : 0; f <= (slit ? 1 : 0); f++) {
-        const t = .5 - .5 * Math.cos(Math.PI * (a + .006 * f));
+        const t = size < 0 ? a * (1.77 - .77 * a) : .5 - .5 * Math.cos(Math.PI * (a + .006 * f));
         mesh.push(Array.from({ length: cols + 1 }, (_, i) => {
           let v = 2 * i / cols - 1;
           if (slit && !f && v === slit) v *= j === 9 ? .792 : .683;
@@ -116,7 +187,7 @@ function plume(k: BodyKit, size: FeatherSize, width: number, shade: number, at: 
     }
     k.drape(mesh, [.726, 1.28], white, pen => {
       pen.fill(blue, [0, 0], [100, 0], [100, 21], [48, 9], [0, 24]);
-      if (!k.lod && size && width > .16) for (let i = 0; i < 21; i++) {
+      if (!k.lod && size > 0 && width > .16) for (let i = 0; i < 21; i++) {
         const a = i * 2.761, y = 9 + 3.76 * i + .83 * Math.sin(a);
         const reach = 28 + 11 * Math.sin(1.674 * i), rake = 4.6 + 2.18 * Math.sin(.164 * i);
         k.both(s => {
@@ -157,8 +228,9 @@ function wing(k: BodyKit, s: number) {
         const rise = b + t * dy - dz * u + .37 * bow * dz;
         const y = rise < 2.14 ? Math.max(rise, k.arch(run, 1.327) + .07) : rise;
         const crown = y - 2.476 - .181 * run;
+        const arch = Math.max(0, crown - .451);
         const x = 1.502 - .068 * (run - .214) ** 2 - .631 * Math.max(0, -.424 - run) ** 2
-          - .291 * crown ** 2 - .155 * Math.max(0, crown) ** 3;
+          - .291 * crown ** 2 - .155 * Math.max(0, crown) ** 3 + .515 * arch ** 2;
         const tuck = inside ? -.097 + .028 * f : .124 * (1 - t) ** 2 + .072 * f;
         return [s * (x + depth + turn * (lift - tuck)), y, run];
       });
@@ -168,7 +240,7 @@ function wing(k: BodyKit, s: number) {
     // The feathers turn round the leading edge, then lengthen as they
     // sweep over one another. Only their ends describe the top of the sail.
     plumeRow(2, 9, f => [-1.063 + 2.104 * f, 2.378 + .377 * f],
-      f => [-.836 + 3.326 * f, 3.106 + .658 * Math.sin(Math.PI * f ** .712) + .204 * f], .278, -.087, .998);
+      f => [-.896 + 3.454 * f ** 1.08, 3.031 + .812 * Math.sin(Math.PI * f ** .695) ** 1.496 + .1 * f + .023 * f ** 4], .269, -.087, .998);
     plumeRow(2, 8, f => [-1.057 + 1.538 * f, 2.312 + .286 * f],
       f => [-.536 + 2.929 * f, 1.493 + 1.087 * f ** 1.269 + .122 * Math.cos(6.737 * f)], .267, -.087, .899);
     plumeRow(1, 8, f => [-1.183 + 1.625 * f, 2.278 + .176 * f],
@@ -189,7 +261,7 @@ function wing(k: BodyKit, s: number) {
       f => [-.682 + 2.429 * f, 2.196 + .414 * Math.sin(f * 2.411) + .233 * f], .249, .069, .993);
     plumeRow(0, 7, f => [-1.182 + .101 * Math.sin(Math.PI * f), 2.086 + .539 * f],
       f => [-1.082 + 1.061 * Math.sin(.22 + 2.51 * f), 2.365 - .444 * Math.cos(Math.PI * f)], .171, .152, .994);
-    plumeRow(0, 7, f => [-1.017 + 2.217 * f, 1.924 + .157 * f],
+    plumeRow(-1, 7, f => [-1.017 + 2.217 * f, 1.924 + .157 * f],
       f => [-.662 + 2.679 * f, 2.764 + .408 * Math.sin(f * 2.367)], .343, -.323, .912, true);
   }
   // Tilt the hinge back from the shoulder so the trailing edge lifts as it
@@ -213,7 +285,7 @@ function wing(k: BodyKit, s: number) {
 }
 
 function armband(k: BodyKit) {
-  const at: V = [.784, 3.071, 2.49], n = k.pick(23, 14, 8);
+  const at: V = [.784, 3.071, 2.49], n = k.pick(18, 11, 6);
   k.rotate(at, [-.392, -.388, 0], () => {
     k.rotate(at, [0, -Math.PI / 2, 0], () => {
       k.lathe('#ff6518', at, [[-.453, .506], [-.369, .601], [-.218, .643], [0, .612],
@@ -227,15 +299,77 @@ function armband(k: BodyKit) {
 }
 
 function neck(k: BodyKit) {
-  const neck: V[] = [], n = k.pick(11, 7, 4);
-  function arc(a: V, b: V, c: V, d: V) {
-    for (let i = neck.length ? 1 : 0; i <= n; i++) {
-      const t = i / n, u = 1 - t;
-      neck.push(a.map((v, j) => u ** 3 * v + 3 * u * t * (u * b[j] + t * c[j]) + t ** 3 * d[j]) as V);
+  // Two outlines of the same S. The shorter curve on the inside of
+  // the bend keeps its shape even where the throat doubles back.
+  const spine = [
+    // centre, half width, front y/z, nape y/z
+    [.852, .394, 2.221, -2.395, 2.132, -1.035],
+    [.862, .457, 2.429, -2.369, 2.184, -1.011],
+    [.879, .465, 2.552, -2.27, 2.247, -1.005],
+    [.892, .456, 2.658, -2.147, 2.324, -.981],
+    [.899, .438, 2.769, -2.014, 2.413, -.942],
+    [.903, .409, 2.864, -1.859, 2.505, -.893],
+    [.896, .381, 2.954, -1.683, 2.578, -.831],
+    [.865, .351, 3.029, -1.502, 2.659, -.743],
+    [.827, .329, 3.102, -1.314, 2.762, -.645],
+    [.781, .308, 3.169, -1.156, 2.88, -.544],
+    [.728, .284, 3.243, -1.025, 3.008, -.455],
+    [.681, .266, 3.303, -.952, 3.159, -.392],
+    [.638, .245, 3.354, -.929, 3.327, -.363],
+    [.613, .229, 3.391, -.943, 3.493, -.379],
+    [.601, .218, 3.413, -.98, 3.631, -.446],
+    [.612, .212, 3.422, -1.028, 3.736, -.561],
+    [.635, .203, 3.426, -1.089, 3.796, -.712],
+    [.672, .194, 3.421, -1.164, 3.811, -.889],
+    [.719, .189, 3.407, -1.249, 3.791, -1.072],
+    [.789, .181, 3.363, -1.376, 3.752, -1.268],
+    [.868, .182, 3.288, -1.537, 3.682, -1.449],
+    [.956, .192, 3.177, -1.709, 3.57, -1.647],
+    [1.019, .209, 3.054, -1.902, 3.427, -1.866],
+    [1.062, .194, 2.978, -2.008, 3.267, -2.082],
+  ];
+  function throat() {
+    k.skin(white, cuts(k, spine).map(([x, w, y, z, n, b]) => round(k.pick(22, 12, 6), (u, v) => {
+      const f = .5 + .5 * v;
+      const tendon = .073 * Math.cos(7 * v - .61) * w;
+      return [x + (w + tendon) * u, n + f * (y - n), b + f * (z - b)];
+    })));
+    // The throat feathers radiate down and back into the breast.
+    if (k.lod < 2) k.both(s => {
+      const count = k.pick(6, 4, 0);
+      for (let i = 0; i < count; i++) {
+        const f = i / (count - 1);
+        plume(k, -1, .096 + .038 * f, 1 - .04 * f, (t, u, h) => {
+          const a = .567 + 1.086 * f + .718 * t - s * u * 2.203;
+          return tween(spine, 6.774 + f * 2.53 - (4.531 + .421 * Math.sin(2.483 * i)) * t, ([x, w, y, z, n, b]) => {
+            const r = .5 + .5 * Math.cos(a);
+            return [x + s * (w + h + .053 * t - .025) * Math.sin(a),
+              n + (y - n) * r, b + (z - b) * r];
+          });
+        });
+      }
+    });
+    // Three staggered ranks. Lift each tip away from the curve of
+    // the neck and rake it towards the shoulder.
+    if (k.lod === 2) return;
+    for (let j = -1; j <= 1; j++) {
+      const count = k.pick(j ? 9 : 11, j ? 5 : 7, 0);
+      for (let i = 0; i < count; i++) {
+        const f = i / (count - 1), shift = Math.sin(2.72 * i + j);
+        const w = (.084 + .063 * f + .009 * shift) * (k.lod ? 1.29 : 1);
+        plume(k, -1, w, .96 + .04 * shift, (t, u, h) => {
+          const at = (j ? 20.73 : 21.12) - f * 12.74 - t * (3.216 + .247 * shift);
+          const a = u / (.183 + .168 * f) + j * (.58 + .303 * t) + .084 * shift;
+          const lift = h + t * t * (j ? .034 : .093 + .036 * shift) - .017 * (1 - t);
+          return tween(spine, at, ([x, w, y, z, n, b]) => {
+            const d = (y - n) ** 2 + (z - b) ** 2;
+            const r = .5 - (.5 + lift / Math.sqrt(d)) * Math.cos(a);
+            return [x + (w + lift) * Math.sin(a), n + (y - n) * r, b + (z - b) * r];
+          });
+        });
+      }
     }
   }
-  arc([.742, 2.394, -1.182], [.841, 2.454, -2.49], [.914, 2.71, -1.381], [.749, 3.074, -.895]);
-  arc(neck[n], [.457, 3.521, -.339], [.611, 4.103, -1.023], p(0, .119, .155));
   // The head rides on the stretching neck. Cancel pitch before steering
   // so that even at the top of a wheelie both eyes hold their level.
   const glance = (time: number) => {
@@ -245,7 +379,7 @@ function neck(k: BodyKit) {
   k.spring('stretch', [.796, 2.49, -.823], {
     axis: [0, 1, 0], hop: [.059, .079, -.243], limit: .001, low: -.463, hz: 2.63, damping: .844,
     move: m => .461 * glance(m.time),
-  }, () => k.path(white, neck, .346, k.pick(23, 12, 6), .192));
+  }, throat);
   k.spring('level', p(0, -.077, -.339), { parent: 'stretch', move: m => -m.pitch, low: -.793, limit: .641, hz: 8.8, damping: .67 }, () =>
     k.oval(white, p(0, .087, .229), [.262, .256, .348], k.pick(11, 8, 5)));
   k.spring('look', p(.151, 0, -.07), {
