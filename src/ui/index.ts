@@ -159,7 +159,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   const made: Partial<Record<UIScreen, Screen>> = {};
   const loading = new LoadingScreen(ctx);
   const results = new ResultsScreen(ctx, {
-    next: spec => { prepare(drive(spec)); host.quit('ready'); },
+    next: spec => { prepare(host.tracks.some(s => s.place === spec.place) ? heatPlan(ctx, spec) : drive(spec)); host.quit('ready'); },
     season: q => { const next = rwcPlan(ctx, q); if (next) { prepare(next); host.quit('ready'); } else { unveil(q); host.quit(); } },
     journey: to => { const next = to === 'next' ? dustPlan(ctx) : null; if (next) { prepare(next); host.quit('ready'); } else { if (host.dust.over) arrive(); host.quit(); } },
     final: () => host.final(),
