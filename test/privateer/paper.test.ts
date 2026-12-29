@@ -27,8 +27,8 @@ test('the first dealer paper keeps the handshake on the very same Turnip, down t
   expect(open().money).toBe(24);
 });
 
-test('the paper with four dealer models keeps the inspection on the Matador, including the last two digits', () => {
-  const { open } = reader(moonster), p = open();
+test('the owner keeps the Matador inspection in the four-model paper, including the last two digits', () => {
+  const { open } = reader(moonster, () => true), p = open();
   expect(nameOf(p.ads[5].motor.id)).toBe('Lambkin Matador');
   expect(p.ads[5]).toMatchObject({ motor: { id: 'moonster', year: 2001, miles: 111017 }, seen: true });
   expect(p.inspect(5)).toBeNull();
@@ -148,6 +148,30 @@ test('two vans can come to market together without telling the same joke or movi
   const ads = printPaper(46, 2, 500);
   expect(ads.map(a => [a.motor.id, a.ask])).toEqual([['bull',365], ['dripper',2300], ['dripper',2850], ['pip',385], ['errand',1025], ['pip',75]]);
   expect(ads[5]).toMatchObject({ owner: 'Mr Ogilvy', motor: { miles: 169288 } });
+});
+
+for (const paper of ['saved', 'torn', 'older']) test(`the ${paper} paper only offers the Matador to somebody who has it already`, () => {
+  const printed = printPaper(4, 17, 34000);
+  printed[0].ask = 3100; printed[0].firm = true; printed[1].seen = true; printed[2].gone = 'sold';
+  const ads = paper === 'older' ? printed.map(({ motor, ask, seen, firm, gone }) => ({ id: motor.id, ask, seen, firm, gone }))
+    : printed.map((a, i) => paper === 'torn' && i === 3 ? null : a);
+  const book = { on: true, begun: true, seed: 4, week: 17, reach: 34000, money: 34000, motors: [{ id: 'pip' }], edition: paper === 'older' ? 2 : 3, ads };
+  const raw = JSON.stringify(book), won = reader(raw, () => true).open();
+  expect(won.ads[5]).toMatchObject({ motor: { id: 'moonster' }, ask: 17400 });
+  const owned = reader(JSON.stringify({ ...book, motors: [...book.motors, { id: 'moonster' }] })).open();
+  expect(owned.ads).toEqual(won.ads);
+  const { open } = reader(raw), p = open();
+  expect(p.ads[0]).toMatchObject({ ask: 3100, firm: true }); expect(p.ads[1].seen).toBeTrue(); expect(p.ads[2].gone).toBe('sold');
+  expect(p.ads.slice(0, 5)).toEqual(won.ads.slice(0, 5));
+  expect(p.ads[5]).toEqual(printPaper(4, 17, 34000, 'current', 'cabbage')[5]);
+  expect(p.buy(5)).toBeTrue(); expect(open().motor?.id).toBe('cabbage'); expect(open().ads).toEqual(p.ads);
+});
+
+test('a spare column in an older paper can outlive the one in the current edition', () => {
+  const ads = printPaper(2, 50, 500, 'trade').map(({ motor, ask }) => ({ id: motor.id, ask }));
+  expect(ads[5].id).toBe('moonster');
+  const p = reader(JSON.stringify({ begun: true, seed: 2, week: 50, reach: 500, edition: 1, ads })).open();
+  expect(p.ads.map(a => a.motor.id)).toEqual([...ads.slice(0, 5).map(a => a.id), 'cabbage']);
 });
 
 test('the surprise stays out of new papers and dealer tickets until it is won', () => {

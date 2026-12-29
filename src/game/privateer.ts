@@ -192,6 +192,13 @@ export class Privateer {
     list(k.sale).forEach((s, i) => { const m = kept[i]; if (!m || !s) return; const c = obj(s), sum = Math.round(num(c.sum, 1, 1e6, 0)); this.sale.set(m, sum ? { who: text(c.who, 40), sum } : null); });
     if (k.edition === undefined && this.motors.some(markedDown)) this.note('Prices have come down in the trade, ours included.');
     this.readPaper(k);
+    // Old papers may have printed the prize. Keep every other column and honour a car already in this garage.
+    const last = this.ads.length - 1, model = this.ads[last].motor.id;
+    if (!this.offered(model) && !this.motors.some(m => m.id === model)) {
+      // At the old prices there could be a spare column in a week when today's paper has none.
+      const spare = printPaper(this.seed, this.week, this.reach, 'current', 'cabbage').at(-1)!;
+      this.ads[last] = spare.motor.id === 'cabbage' ? spare : printPaper(this.seed, this.week, this.reach, 'trade', 'cabbage').at(-1)!;
+    }
     for (const id of list(k.sold)) if (known(id)) this.sold.add(id);
     const e = obj(k.event), kind = e.kind as Kind, id = text(e.id, 4); if (!['test', 'rally', 'sprint', 'round', 'cross', 'raid'].includes(kind) || !CLASSES.some(c => id.startsWith(c.id))) return;
     const motor = kind === 'round' ? van() : kept[Math.floor(num(e.motor, 0, ROOM, 99))], times = list(e.times).filter((t): t is number => typeof t === 'number' && t > 0), s = obj(e.service);
@@ -487,7 +494,7 @@ export class Privateer {
 
   // ---------------------------------------------------------------------------------------------- the dealers
 
-  /** What may come to market this week. A car or a paper already in the book stays there. */
+  /** What may come to market this week. A car already in the book stays there. */
   offered(id: PrivateCar): boolean { return id !== 'moonster' || this.hasMatador(); }
   /** Sold tickets stay in the window until Saturday, even if the car has been sold on. */
   private sold = new Set<PrivateCar>();
