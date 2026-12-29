@@ -7,6 +7,7 @@ import { CarModel, paintPrograms } from './carmodel.ts';
 import { CarRays } from './carrays.ts';
 import { createCover, type Cover } from './cover/index.ts';
 import { createEffects, type Effects } from './fx/index.ts';
+import { City } from './desert/city.ts';
 import { Guest } from './guest.ts';
 import { table } from './atlas/visit.ts';
 import { Atlas } from './atlas/index.ts';
@@ -48,7 +49,7 @@ const RICHNESS: Record<Quality, { cover: number; flora: number; mirror: number; 
 const roomOver = (id: CarId | undefined): number => { const { size, top = size[1] } = CAR_SPEC[id ?? 'vesper']; return top > 3.4 ? top - 3.15 : 0; };
 const ownThings = (t: LaterLook['things']) => (t ? [t.models, ...[t.also ?? []].flat()].map(f => `props/${f}.glb`).concat(`props/${t.picture}.webp`) : []);
 /** what a stage is made of, as far as its place and its weather say so: all but a few hundred kilobytes */
-const stageFiles = (s: StageSpec): string[] => ['plants/plants.json', 'rocks/rocks.json', ...listing('plants/').filter(f => /^plants\/models\./.test(f) || /^plants\/[\w-]+\.txt$/.test(f) && f.slice(7, -4).split('-').includes(s.place)), ...new Set(GROUNDS[s.place].layers.flatMap(l => groundFiles(l.name))), 'ground/ground.json', 'sky/sky.json', ...listing(`sky/${AIRS[s.look].sky}_`), 'props/surfaces.webp', 'props/people.webp', 'props/dressing.glb', `props/crowd-${crowdWardrobe(s.place)}.glb`, ...ownThings(lateLook(s.place)?.things)].filter(f => listing(f).length);
+const stageFiles = (s: StageSpec): string[] => ['plants/plants.json', 'rocks/rocks.json', ...listing('plants/').filter(f => /^plants\/models\./.test(f) || /^plants\/[\w-]+\.txt$/.test(f) && f.slice(7, -4).split('-').includes(s.place)), ...new Set(GROUNDS[s.place].layers.flatMap(l => groundFiles(l.name))), 'ground/ground.json', 'sky/sky.json', ...listing(`sky/${AIRS[s.look].sky}_`), 'props/surfaces.webp', 'props/people.webp', 'props/dressing.glb', `props/crowd-${crowdWardrobe(s.place)}.glb`, ...ownThings(lateLook(s.place)?.things), ...(s.place === 'medina' ? listing('props/medina') : [])].filter(f => listing(f).length);
 
 export class World implements WorldView {
   readonly r: Renderer; readonly car: Car; readonly cover: Cover; readonly fx: Effects; readonly props: Props; readonly loose: LooseThings; readonly animals: Animals; private hall: Hall; private joined: ReturnType<typeof addCar>; readonly stats = { fps: 0, scale: 1 }; private width = 0; private height = 0; private scale = 1;
@@ -118,12 +119,16 @@ export class World implements WorldView {
     const turn = this.turn, r = this.r, wanted = () => { if (turn !== this.turn) throw new Overtaken(stage.spec.id); };
     for (const x of this.extras) { for (const v of x.veils ?? []) r.veils.splice(r.veils.indexOf(v) >>> 0, 1); x.unload(); } this.extras.length = 0;
     const place = stage.spec.place; this.plant(place); if (place !== this.road) { this.before = this.road; this.road = place; } // nothing of the stage before is drawn any more; and even if this one is given up, it may still be at work with its plants
-    await r.load(stage, room.small ? 1024 : 2048, d => progress(d * 0.7, 'Painting the hills')); wanted(); r.flora!.reach = this.rich.flora;
+    // While the ground is painted, the helpers can already round the corners of the houses.
+    if (place === 'medina' && !this.made.has(place)) this.made.set(place, lateLook(place)!.extras!(r));
+    const city = this.made.get(place)?.find(x => x instanceof City);
+    if (city) this.extras.push(city);
+    await Promise.all([r.load(stage, room.small ? 1024 : 2048, d => progress(d * 0.7, 'Painting the hills')), city?.load(stage, ground)]); wanted(); r.flora!.reach = this.rich.flora;
     progress(0.72, 'Growing the grass'); await this.cover.load(stage); wanted(); r.things.push(this.cover);
     await this.props.load(stage, ground, d => progress(0.74 + d * 0.14, 'Setting out the stage')); wanted(); this.loose.load(stage, ground, this.props.site); r.things.push(this.props, this.loose);
     await this.animals.load(stage, ground).then(() => r.things.push(this.animals), e => { wanted(); console.warn('No animals today', e); }); wanted();
-    if (!this.made.has(place)) this.made.set(place, lateLook(place)?.extras?.(r) ?? []); this.extras.push(...this.made.get(place)!);
-    for (const x of [...this.extras]) { await x.load(stage, ground); wanted(); if (x.draw) r.things.push(x as Drawable); r.veils.push(...x.veils ?? []); } r.veils.sort((a, b) => a.order - b.order);
+    if (!this.made.has(place)) this.made.set(place, lateLook(place)?.extras?.(r) ?? []); this.extras.length = 0; this.extras.push(...this.made.get(place)!);
+    for (const x of [...this.extras]) { if (x !== city) await x.load(stage, ground); wanted(); if (x.draw) r.things.push(x as Drawable); r.veils.push(...x.veils ?? []); } r.veils.sort((a, b) => a.order - b.order);
     this.fx.own = this.extras.find(x => x.air)?.air ?? null; await this.fx.load(stage, ground); this.joined.attach(); this.stands = c => { c.stage(stage.spec.place, stage.road.length); c.ground = ground; c.reset(); }; this.stands(this.car); for (const g of this.guests) { g.attach(); this.stands(g.car); } forget(stageFiles(stage.spec)); await r.g.finishPrograms(d => progress(0.9 + d * 0.1, 'Lighting the scene')); wanted();
   }
   /** what only this place has, and what every place seen so far keeps for the next time */ private readonly extras: Extra[] = []; private readonly made = new Map<PlaceId, Extra[]>();

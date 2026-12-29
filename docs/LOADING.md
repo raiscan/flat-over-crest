@@ -58,3 +58,14 @@ Not on Low and not with little memory. Whoever looks at another road or goes bac
 ## What stays on the graphics card
 
 The plants and rocks of a place weigh 220 to 530 MB there. The card keeps those of the place on the road and of the one before it, so that going back and forth is quick, and never more: a tour of the first five places peaks at 730 MB instead of 1000. On Low only those of the place on the road stay (290 MB instead of 570). They go while the next stage is being loaded, never while somebody drives. Reading a place's plants again from the browser's own store and unpacking them takes 0.1 to 0.4 seconds on two cores (without the way to the graphics card), and that happens while the road is being made. `test/gfx/plants.test.ts` watches over it.
+
+## The Mud City (29 December 2026)
+
+From "Go!" to the gate, in seconds. First visit, Chromium, High at 1600x900, 100 Mbit/s and 20 ms. Four goes at each finished page by turns, with other work going on. The pause is the longest time the page stood still on the way to the gate.
+
+| page | middle time | quickest | middle pause | worst pause | MB on the line |
+|---|---|---|---|---|---|
+| 9da11ebb | 8.97 | 8.28 | 2.56 | 2.64 | 7.4 |
+| now | 5.62 | 5.21 | 0.17 | 0.31 | 7.4 |
+
+The line was busy for 0.6 seconds. On the page it took nearly a second to find where the sand gives way to the street, and another two to give the walls their shape. One of the helpers that raised the ground now finishes the streets on it. Only at the edge of town does it have to measure every point. While the ground is painted, up to four helpers round the corners of the houses, a square at a time. They remember the lumps in the plaster from one corner to the next.
