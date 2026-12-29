@@ -43,11 +43,12 @@ function flank(k: BodyKit, s: number) {
     for (let j = 0; j < m; j++) {
       const v = 2 * j / (m - 1) - 1, edge = j === m - 1;
       const ear = Math.max(0, 1 - Math.abs(i - peak) * 6.9 / (n - 1) - Math.abs(j - crown) * 1.68 / (m - 1));
-      const r = 1 + .306 * v, h = .712 - .27 * u + ear * .754 - .076 * v * v;
-      const root: V = [s * r, 2.4, z], x = s * (r + .064 + .15 * v + .132 * ear);
+      // Wider bundles stand further in at distance. The last one still fits the stock.
+      const w = .351 / (m - 1), d = 2.32 / (n - 1);
+      const r = 1 + (.356 - w) * v, h = .712 - .27 * u + ear * .754 - .076 * v * v;
+      const root: V = [s * r, 2.478, z], x = s * (r + .064 + .15 * v + .132 * ear);
       const end: V = [x, 2.407 + h + .023 * Math.sin(2 * i + j), z + .187 + u * .312 + ear * .171];
       const mat = ear > .19 && v < .32 ? rust : (i + j * 3) % 7 === 1 ? tip : copper;
-      const w = .351 / (m - 1), d = 2.32 / (n - 1);
       k.dark(.798 + .053 * ((i * 7 + j * 11) % 5), () => tuft(k, mat, root, end, w, d));
       if (edge && k.lod < 2) {
         // Broad cuts of light and dark on the outboard face. Reuse the same two prints.
@@ -187,14 +188,6 @@ function muzzle(k: BodyKit) {
     k.box('secondary', [0, 2.446 - .0069 * j, z], [.588 + .044 * j, .021, .077]);
     k.box(rubber, [0, 2.452 - .0069 * j, z - .011], [.51 + .044 * j, .019, .035]);
   }
-  // The number plate under his chin faces the crowd when he sits up.
-  const chin: V = [0, 1.637, -2.413];
-  k.box('primary', [0, 1.856, -2.366], [.511, .411, .138], .036);
-  if (!k.lod) for (let j = 0; j < 4; j++) k.box(steel, [0, 1.77 + j * .071, -2.436], [.421, .027, .018]);
-  k.rotate(chin, [-.668, 0, 0], () => {
-    k.box('secondary', chin, [.754, .224, .127], .029);
-    k.plate('front', add(chin, [0, 0, -.067]), 'ST4Y', .726);
-  });
   k.tube(steel, [0, 2.243, -2.441], [0, 2.243, -2.729], .081);
   k.spring('whiskers', [0, 2.243, -2.559], { axis: [0, 0, 1], force: [.13, .096, -.063],
     hz: 3.49, damping: .017, limit: .198, move: m => m.horn ? .146 * Math.sin(16 * m.horn) : 0 }, () => {
@@ -251,8 +244,8 @@ function handle(k: BodyKit) {
 }
 
 export default {
-  id: 'paws', name: 'Wipe Your Paws', frames: ['pogo'],
-  line: "They had the yard done on Tuesday. He's done it again.",
+  id: 'paws', name: 'Walkies', frames: ['pogo'],
+  line: 'They only had the yard done on Tuesday.',
   paint: ['#0f4aab', '#1565cd', '#ffca4e'],
   horn: [[0, .59, 814, 2923, .297, 'noise'], [.295, .387, 1110, 184, .46, 'noise'],
     [.581, .121, 149, 57, .335, 'thump'], [.754, .067, 305, 584, .471, 'horn'],
@@ -261,23 +254,19 @@ export default {
     k.deck('primary', 1.97, false);
     k.box('primary', [0, 2.166, .03], [2.64, .196, 4.94], .068);
     k.both(s => {
-      stock(k, [s * .997, 2.311, .047], 4.78, .766, .29);
+      stock(k, [s * .997, 2.282, .047], 4.78, .766, .496);
       flank(k, s);
       sweep(k, s);
-      k.box('secondary', [s * 1.317, 2.124, .024], [.121, .09, 4.593], .028);
-      k.box('accent', [s * 1.369, 2.141, .024], [.043, .023, 4.448]);
-      if (k.lod < 2) for (const z of [-2.181, 1.633, 2.194]) {
-        k.bolt([s * 1.376, 2.311, z], [s, 0, 0], .037);
-        k.box(steel, [s * 1.385, 2.242, z], [.016, .218, .107], .006);
+      if (k.lod < 2) for (const z of [-2.217, -1.552, 2.19]) {
+        k.box(steel, [s * 1.384, 2.282, z], [.029, .459, .071], .012);
+        for (const y of [2.134, 2.43]) k.bolt([s * 1.395, y, z], [s, 0, 0], .026);
       }
-      k.number(face(s), [s * 1.386, 2.314, -1.886], .373);
-      k.words(face(s), [s * 1.386, 2.314, -.053], [s < 0 ? 2.732 : 1.726, .26],
-        s < 0 ? 'WIPES ITS FEET' : 'ALL FOUR', blue, '#fff3ca');
+      k.number(face(s), [s * 1.386, 2.282, -1.886], .499);
+      k.box(blue, [s * 1.39, 2.282, .319], [.04, .488, 3.631], .019);
+      k.words(face(s), [s * 1.413, 2.282, .319], [3.587, .463], 'WALKIES', blue, '#fff3ca');
     });
     k.box('secondary', [0, 2.19, 2.483], [2.459, .29, .115], .027);
     k.tube(steel, [-1.328, 2.089, 2.537], [1.328, 2.089, 2.537], .048);
-    k.box(rubber, [0, 1.982, 2.528], [.763, .284, .074], .022);
-    k.plate('back', [0, 1.951, 2.568], 'ST4Y', .726);
     back(k); tail(k); muzzle(k); handle(k);
   },
 } satisfies Body;
