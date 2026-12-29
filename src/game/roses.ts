@@ -1,0 +1,40 @@
+import type { VehicleState } from '../contracts.ts';
+import { STEP } from './rules.ts';
+
+/** The crowd watches the real trick, not the horn button. */
+export class Flight {
+  private down = false;
+  private held = 0;
+  private performed = false;
+  private after = 0;
+
+  reset(): void { this.down = this.performed = false; this.held = this.after = 0; }
+
+  // If the front axle goes light first, save the tap until the back comes up.
+  // Firing the jack straight away could turn a kerb into a jump of its own.
+  button(car: VehicleState, pressed: boolean): boolean {
+    const front = !car.wheels[0].contact && !car.wheels[1].contact;
+    if (pressed && !this.down && front && !car.airTime && !car.shed?.[1]) this.held = Math.round(.2 / STEP);
+    this.down = pressed;
+    if (!this.held) return pressed;
+    if (front && !car.airTime && --this.held) return false;
+    this.held = 0;
+    return true;
+  }
+
+  // The trick fires at the start of a tick. The tyres may be down by its end.
+  trick(beforeAir: number): void { if (beforeAir > 0) this.performed = true; }
+
+  step(car: VehicleState, beforeAir: number, metres: number, speed: number): boolean {
+    if (car.upsideDown) { this.performed = false; this.after = 0; }
+    if (this.after && !--this.after && !car.airTime && speed > 1) {
+      const w = car.wheels;
+      if ((w[0].contact || w[2].contact) && (w[1].contact || w[3].contact)) return true;
+    }
+    if (this.performed && !car.airTime) {
+      if (beforeAir >= .2 - 1e-8 && metres >= 6) this.after = Math.round(1 / STEP);
+      this.performed = false;
+    }
+    return false;
+  }
+}
