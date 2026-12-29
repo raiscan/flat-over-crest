@@ -203,7 +203,7 @@ for (const id of SHED.filter(id => !(id in TWIN)) /* in a truck they sit as in a
 
 /** where the soles rest, to the right, up and aft */
 /** whoever has something better to hold on to than the rider */ const CHAIR: Partial<Record<Bike, V>> = { settee: [.262, 1.128, .69], longweekend: [.2, 1.45, 1.36] };
-const PEGS: Record<Bike, [number, number, number]> = { puddle: [.19, .38, .056], margherita: [.154, .232, -.17], billycan: [.2, .325, .1], conker: [.19, .308, .095], mousetrap: [.195, .437, .15], lighthouse: [.168, .432, .17], elbows: [.158, .318, .125], carryon: [.193, .418, .268], organetto: [.18, .335, .14], teaspoon: [.112, .32, .355], tembo: [.18, .418, .17], tabby: [.19, .408, .245], carousel: [.16, .342, .19], longweekend: [.235, .372, -.095], fullenglish: [.285, .262, -.232], boilwash: [.18, .462, .33], kettle: [.232, .196, -.135], toaster: [.18, .462, .33], settee: [.235, .318, .12] };
+const PEGS: Record<Bike, [number, number, number]> = { secondwind: [.155, .332, .158], puddle: [.19, .38, .056], margherita: [.154, .232, -.17], billycan: [.2, .325, .1], conker: [.19, .308, .095], mousetrap: [.195, .437, .15], lighthouse: [.168, .432, .17], elbows: [.158, .318, .125], carryon: [.193, .418, .268], organetto: [.18, .335, .14], teaspoon: [.112, .32, .355], tembo: [.18, .418, .17], tabby: [.19, .408, .245], carousel: [.16, .342, .19], longweekend: [.235, .372, -.095], fullenglish: [.285, .262, -.232], boilwash: [.18, .462, .33], kettle: [.232, .196, -.135], toaster: [.18, .462, .33], settee: [.235, .318, .12] };
 for (const id of Object.keys(FRAME) as Bike[]) test(id + ' holds the turning bars and keeps both feet planted over bumps', () => {
   const act = actOf(id)!, car = vehicleState(), m: Moment = { car, events: [], dt: 0, time: 0, push: [0, 0, 0], parked: false, inside: false };
   const get = (n: string) => act.pose(n, [0, 0, 0, 1], [0, 0, 0])!;
@@ -215,14 +215,14 @@ for (const id of Object.keys(FRAME) as Bike[]) test(id + ' holds the turning bar
     for (const s of [-1, 1]) {
       const side = s < 0 ? '_L' : '_R', grip = add(bar.at, rotate(bar.q, sub([s * x, y, z], bar.at)));
       expect(gap(tip(get('crew_rider_sleeve' + side), LOWER), grip)).toBeLessThan(.002);
-      expect(gap(tip(get('crew_rider_shin' + side), SHIN), [s * PEGS[id][0], PEGS[id][1], PEGS[id][2]])).toBeLessThan(.002);
+      expect(gap(tip(get('crew_rider_shin' + side), SHIN), [s * PEGS[id][0], PEGS[id][1] - (id === 'secondwind' ? s * .16 : 0), PEGS[id][2]])).toBeLessThan(.002);
     }
   }
 });
 
 for (const id of Object.keys(FRAME) as Bike[]) test(id + ' takes the co-driver along, and nobody sits in the way', () => {
   const act = actOf(id)!, car = vehicleState(), m: Moment = { car, events: [], dt: 1 / 60, time: 0, push: [0, 0, 0], parked: false, inside: false, pillion: true };
-  const get = (n: string) => act.pose(n, [0, 0, 0, 1], [0, 0, 0]), helmets = () => gap(get('crew_rider_head')!.at, get('crew_mate_head')!.at), front = id === 'margherita';
+  const get = (n: string) => act.pose(n, [0, 0, 0, 1], [0, 0, 0]), helmets = () => gap(get('crew_rider_head')!.at, get('crew_mate_head')!.at), front = id === 'margherita' || id === 'secondwind';
   car.shed = [1, 0, 0, 0]; car.speed = 14; act.update(m);
   // both hands on the coat in front, on the leg shield, or on the arms of the chair; the page is there to be read
   const coat = get('crew_rider_chest')!; expect(get('notes')).toBeTruthy(); expect(helmets()).toBeGreaterThan(.27);
