@@ -1,9 +1,10 @@
-/** Five More Minutes. A high brass bed with an alarm on the offside. */
+/** Snooze. A high brass bed with an alarm on the offside. */
 import type { Body, BodyKit, Pair, Sign, Step, V } from '../body.ts';
 import { add, cross, normal, sub, tau } from '../kit.ts';
 import { cloth, fold, stitch, strip } from '../cloth.ts';
 import { gull } from '../gull.ts';
 
+const name = 'SNOOZE';
 const brass = 'bronze', gold = '#f5bb46', sock = '#116249', cream = '#fff8dc';
 const peach = '#f8b57d', navy = '#21315b', blue = '#407ebb', berry = '#b7193e', clip = 14;
 const arch = (z: number) => 3.34 + .32 * Math.cos(z * 1.19) ** 2;
@@ -120,15 +121,13 @@ function bed(k: BodyKit) {
     }
   }
   k.lights(-2.854, 2.815, 2.269, 1.029, false);
-  k.plate('front', [0, 2.253, -2.919], '6 59 AM', .717);
-  k.plate('back', [0, 2.251, 2.813], '6 59 AM', .81);
   k.both(s => {
     const side = s === 1 ? 'right' : 'left';
     k.number(side, [1.399 * s, 2.24, -2.357], .433, navy);
-    k.sign(side, [1.399 * s, 2.238, -.69], [2.498, .349], navy, p => {
-      for (const y of [6, 94]) stitch(p, gold, y, 28, .555);
-      const left = s < 0;
-      p.text(cream, left ? 'RISE AND GRIND' : '(NOT YET)', left ? 4 : 16, 21, left ? 92 : 68, 58, .08, 1.82);
+    k.box(gold, [1.436 * s, 2.309, -.645], [.158, .538, 2.893], near ? .038 : 0);
+    k.sign(side, [1.521 * s, 2.309, -.645], [2.818, .51], navy, p => {
+      for (const y of [5, 95]) stitch(p, gold, y, 32, .57);
+      p.text(cream, name, 5, 14, 90, 72, .074, 1.8);
     });
   });
 }
@@ -198,7 +197,7 @@ function sleeper(k: BodyKit) {
   const elbow: V = [-1.507, 2.538, 1.097];
   k.rotate(elbow, [-1.56, -1.47, -.06], () => hand(-1.507, 2.538, .913));
   k.spring('swat', [1.345, 3.067, 1.019], {
-    hz: 7, damping: .82, limit: .62, low: -.07, duration: .91, hop: [0, .195, -.325],
+    hz: 7, damping: .82, limit: .62, low: -.07, duration: .91, hop: [0, .26, -.325],
     move: m => {
       if (!m.horn) return .012 * Math.sin(3.8 * m.time);
       const up = Math.sin(Math.PI * m.horn);
@@ -255,7 +254,7 @@ function socks(k: BodyKit) {
 }
 
 function alarm(k: BodyKit) {
-  const n = k.pick(30, 18, 10), m = k.pick(13, 8, 5), dial: V = [1.254, 3.117, -.716];
+  const n = k.pick(30, 18, 10), m = k.pick(13, 8, 5), dial: V = [1.254, 3.182, -.716];
   const p = (x: number, y: number, z = 0): V => add(dial, [x, y, z]);
   k.spring('alarm', p(0, -.715), { axis: [.854, 0, -.52], force: [.014, 0, .078], flutter: .052, limit: .104, hz: 8, damping: .33,
     low: -.139, stop: [[0, .065, 445, 130, .34, 'clack']],
@@ -267,7 +266,7 @@ function alarm(k: BodyKit) {
       const count = k.pick(41, 22, 12);
       k.path('metal_bright', Array.from({ length: count + 1 }, (_, i) => {
         const t = i / count, a = 3 * tau * t;
-        return p(.114 * Math.cos(a), -.73 + t * .257, .114 * Math.sin(a));
+        return p(.114 * Math.cos(a), -.774 + t * .3, .114 * Math.sin(a));
       }), .019, 5);
     } else k.tube(brass, p(0, -.77), p(0, -.483), .072);
     k.rotate(dial, [0, -1.024, 0], () => {
@@ -288,8 +287,7 @@ function alarm(k: BodyKit) {
         for (let i = 0; i < 4; i++) k.rotate(dial, [0, 0, i * tau / 4], () => k.box(navy, p(0, .395, -.132), [.048, .116, .019]));
       } else {
         k.hoop(gold, 'z', p(0, 0, -.125), .492, .041, n);
-        k.hoop(brass, 'z', p(0, .578), .153, .021, n / 2);
-        k.sign('front', p(-.206, -.103, -.127), [.29, .138], navy, pen => pen.text(gold, '6:59', 8, 18, 84, 64, 0, 1.86));
+        k.hoop(brass, 'z', p(0, .559), .134, .021, n / 2);
         k.tube(brass, p(0, 0, .139), p(0, 0, .221), .042, .029, m);
         if (!k.lod) for (const s of [-1, 1]) k.hoop(gold, 'z', p(.067 * s, 0, .218), .058, .014, 12);
         for (let i = 0; i < 60; i++) {
@@ -376,7 +374,7 @@ function stuffing(k: BodyKit) {
 }
 
 export default {
-  id: 'snooze', name: 'Five More Minutes', frames: ['pogo'],
+  id: 'snooze', name, frames: ['pogo'],
   line: 'Fifteen hundred horsepower, and not one of them a morning horse.',
   paint: ['#8b1947', '#2781aa', '#ffbc3d'],
   horn: [
