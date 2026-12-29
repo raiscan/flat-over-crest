@@ -104,3 +104,18 @@ test('one notch past Hare needs the throttle and a fresh press', () => {
   expect(ride(0, true)).toBe(ride(0, false));
   expect(ride(1, true)).toBeGreaterThan(ride(1, false) + 3);
 });
+
+test('Four Candles can skim along on the back axle on dry tar and full help keeps the nose down', () => {
+  const frontUp = (help: keyof typeof LEVELS) => {
+    const v = fixture(Surface.Tarmac).vehicle('candles'), events: SimEvent[] = [];
+    v.setAids(LEVELS[help]); let up = 0;
+    for (let i = 0; i < 240; i++) {
+      v.step(dt, gas(), events);
+      const [l, r, a, b] = v.state.wheels;
+      if (!l.contact && !r.contact && a.contact && b.contact) up++;
+    }
+    return up;
+  };
+  expect(frontUp('off')).toBeGreaterThan(90);
+  expect(frontUp('full')).toBe(0);
+});

@@ -10,6 +10,12 @@ bun art/rx/weigh.ts chaperone
 
 The first command is for looking at the body in one colour. It writes temporary blank pictures in the car's own folder. The second makes the finished car, including its paint, from scratch. With the development server running, `bun tools/carphotos.ts --port <port> --cars chaperone` takes the picture for the shelf.
 
+## Quads
+
+Run `bun art/range/six.ts` for Hit for Six. Use `candles`, `bog`, `collie` or `buspass` in its place for the others. Each draws all three distances, the proxy, paint, number board and clocks. Try `bun art/range/look.ts six --views three,side,back,seat --pillion --out shots/six.jpg` for the view from the saddle and the two riders.
+
+[quad.ts](quad.ts) puts the wheels, pegs, bars and crew on each frame. The two utility quads share [utility.ts](utility.ts). [The seat positions](../../src/shared/quads.ts) also tell the picture where to put hands and boots. See [The quads](../../docs/SHED.md#the-quads) for the rear axles.
+
 ## The drawings
 
 * `chaperone.ts` gives the pressings and their charts. The first and last rows of neighbouring panels meet, unless there is a shut line. The lower edge of a wing is a row of points up the straight leg of the arch, round the top and back down. The flare and the inside of the wheel well use the same angles.
