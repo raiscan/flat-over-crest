@@ -4,7 +4,7 @@ import { HillBook, Round, crowd, higher, ribbon, type Mark } from '../../src/gam
 import { RunTape, vehicleState } from '../../src/game/pose.ts';
 import { Ghost, packGhost } from '../../src/game/records.ts';
 import { LEVELS } from '../../src/shared/help.ts';
-import { HILLS, solo } from '../../src/shared/climb.ts';
+import { HILLS, landing, slide, solo } from '../../src/shared/climb.ts';
 import { HillBike } from '../../src/sim/climb.ts';
 import { gas } from '../sim/fixture.ts';
 import { createGround, generateStage } from '../../src/stage/index.ts';
@@ -62,6 +62,28 @@ test('a replay sees over the last lip and the helicopter follows a wide line', a
     }
     expect(least, view).toBeGreaterThan(0);
     if (view === 'helicopter') expect(far).toBeLessThan(12);
+  }
+});
+
+test('seeking straight to a tumble keeps both the rider and the bike this side of the dune', async () => {
+  const stage = await generateStage(HILLS[0]), ground = createGround(stage);
+  const bike = new HillBike(stage, ground, 'conker'), camera = newCamera(), rig = new CameraRig(stage, ground, camera);
+  const car = bike.state, hands = gas();
+  rig.setCar(bike.id); bike.setAids(LEVELS.off);
+  for (let i = 0; i < 1800 && !bike.end; i++) bike.step(1 / 60, hands, []);
+  expect(bike.end).toBe('back');
+  for (let i = 0; i < 12; i++) {
+    bike.step(.1, hands, []); rig.cut(); rig.update(car, 'replay', false, 0, 0);
+    const [x, y, z] = camera.pos, [, t, left, at] = car.shed!;
+    const rx = landing('sand', left, at, t), rz = slide(at, t);
+    for (const [px, py, pz] of [[car.pos[0], car.pos[1] + .25, car.pos[2]], [rx, ground.height(rx, rz) + .9, rz]]) {
+      let clear = 10;
+      for (let j = 1; j < 60; j++) {
+        const u = j / 60;
+        clear = Math.min(clear, y + u * (py - y) - ground.height(x + u * (px - x), z + u * (pz - z)));
+      }
+      expect(clear).toBeGreaterThan(0);
+    }
   }
 });
 
