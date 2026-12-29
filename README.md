@@ -58,7 +58,8 @@ Your first trophy opens all eight stages to drive on their own.
   In the **Rallycross World Cup** you have to win every final with the same car.
 - **A career for beginners.** Five licences, each with four short tests and a little rally against seven others. It starts in an old banger.
 - **A career for grown-ups.** Five hundred pounds from a biscuit tin, a village paper full of old cars with things wrong with them, spanners, receipts
-  and a model of the whole world on a workbench that says what's on this weekend. Sixteen makers, a tuning shop by the stage and a long way to the world title.
+  and a model of the whole world on a workbench that says what's on this weekend. Sixteen makers, a tuning shop by the stage,
+  Dust Run every ten weeks from Club class onwards and a long way to the world title.
 - **A race** against a computer driver on the same road, or against somebody else in the house. Bumping is allowed.
 
 **How it drives**
@@ -178,7 +179,7 @@ We lined them up for the photograph. From the left, the Kitchen Sink (35 coins),
 and the Grandad. You may recognise the removal van.
 
 **[The shed](docs/SHED.md)** is at the far end of the row. Press **Q** in the garage or before the start for a shortcut.
-Seventeen machines, each with a trick on the horn button. Five are trucks in fancy dress. The seven motorbikes, including the one with a sidecar,
+Eighteen machines, each with a trick on the horn button. Five are trucks in fancy dress. The seven motorbikes, including the one with a sidecar,
 win medals. The rest keep their own times. You can race a sofa against a tank without troubling the record book.
 
 <table>
@@ -193,13 +194,13 @@ win medals. The rest keep their own times. You can race a sofa against a tank wi
   <td colspan="2"><strong>Couch Potato</strong>, with popcorn and a cat<br><strong>Fish Tank</strong>, fires backwards to go forwards</td>
 </tr>
 <tr>
-  <td><img src="assets/ui/cars/puddle.webp" alt="Puddle Jumper"></td>
+  <td><img src="assets/ui/cars/secondwind.webp" alt="Second Wind, a push bike with a pink cushion on the back"></td>
   <td><img src="assets/ui/cars/margherita.webp" alt="Margherita"></td>
   <td><img src="assets/ui/cars/sidekick.webp" alt="Sidekick"></td>
   <td><img src="assets/ui/cars/piggyback.webp" alt="Piggyback"></td>
 </tr>
 <tr>
-  <td colspan="2"><strong>Puddle Jumper</strong>, mostly on its back wheel<br><strong>Margherita</strong>, delivers at full throttle</td>
+  <td colspan="2"><strong>Second Wind</strong>, pedal to fill the cushion, parp up the hill<br><strong>Margherita</strong>, delivers at full throttle</td>
   <td colspan="2"><strong>Sidekick</strong>, the co-driver gets out and pushes<br><strong>Piggyback</strong>, pigs might fly</td>
 </tr>
 <tr>
