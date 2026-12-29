@@ -120,6 +120,16 @@ test('a wash of paint stops at the same edge as the outline, including past the 
         else p.fill('#1975b5', [x, y], [x + w, y], [x + w, y + h], [x, y + h]);
       }
     });
+    sheet.reserve('primary', [.24, .29], p => {
+      // The two legs of a clipped arch leave a gap in the same row.
+      if (box) {
+        p.box('accent', -5, -10, 110, 35);
+        p.box('accent', -5, 25, 30, 90);
+        p.box('accent', 75, 25, 30, 90);
+      } else {
+        p.fill('accent', [-5, -10], [105, -10], [105, 115], [75, 115], [75, 25], [25, 25], [25, 115], [-5, 115]);
+      }
+    });
     return sheet.print();
   }
   const a = sample(true), b = sample(false);
