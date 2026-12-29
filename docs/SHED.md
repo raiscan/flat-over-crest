@@ -65,6 +65,8 @@ Start with a pickup. Choose **Body** in the garage to see what else fits. Everyt
 * **Pogo** stands on its back wheels. Without jump help you can stand it on the front ones too. Get moving, then hold the brake and the handbrake together. Let go before the nose meets the road.
 * **Sixpence** takes a step to the right on four back wheels. Steer left when you toot to go the other way. Each pair of back wheels can rock like a seesaw.
 
+On **Stilts** with a jet in the bed the horn lights the afterburner. Tap it for a nudge or hold it for up to four seconds, even with your foot off the pedal. When the nozzle glows red, let it cool for four seconds and press again. Both **R1** and **R3** work, as do **B** on the keyboard and the horn on the screen.
+
 Use the **horn** for the trick. For a tighter turn, press the **left stick** down or press **L**. On a touch screen tap the wheels. Now the back wheels turn a little against the front ones. A picture shows which way they're pointing. Take over with the **right stick**, or hold **J** for left and **K** for right. Let go and they follow the front again. Press the left stick or **L** once more to look round with the right stick. Each run begins with the back wheels straight.
 
 The two seats at the table show the frame and the body. A change during the race waits for the next one. A hard knock can leave a panel hanging by one end, or take half the body with it. The film remembers the knock. The next start puts everything back.
