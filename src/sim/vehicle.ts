@@ -8,6 +8,7 @@ import { Band } from './band';
 import { Contacts, type Moving } from './collisions';
 import { createBot, steerLock } from './driver';
 import { Motors } from './motors';
+import { Feet } from './shed/soletrader';
 import { Powertrain } from './powertrain';
 import { MACHINES, type Body } from './shed';
 import { LATE } from './shed/lean';
@@ -41,7 +42,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   /** what it does that no car does; a car: null, and nothing below is any different */ const antics = (CAR_SPEC[id].shed || CAR_SPEC[id].bike) && MACHINES[id as ShedCar].antics?.(tuning,stage) || null;
   const lean = MACHINES[id as ShedCar]?.lean?.(tuning);
   const contacts = new Contacts(stage.colliders,tuning,factsOf(stage.spec.place)?.lap?.scrape);
-  const motors = tuning.electric ? new Motors(tuning,tuning.electric) : null, engine = motors ?? new Powertrain(tuning);
+  const motors = tuning.electric ? new Motors(tuning,tuning.electric) : null, engine = motors ?? (id === 'soletrader' ? new Feet(tuning) : new Powertrain(tuning));
   const gauges = { kw: 0, abs: false, tc: false, stability: false };
   const aero = tuning.aero ? new Aero(tuning,tuning.aero) : null, lift = tuning.aero?.at ?? 0, swift = !!CAR_SPEC[id].fan;
   const coach = createBot(stage,steering.easySkill,id,tuning);

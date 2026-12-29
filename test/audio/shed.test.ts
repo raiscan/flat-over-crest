@@ -38,7 +38,8 @@ test('with the throttle shut a two-stroke goes thin and misses most of its beats
 });
 
 test('no two share a voice, even at the same revs', () => {
-  const engines = SHED.filter(id => id !== 'secondwind'); // the freewheel has no engine note
+  const engines = SHED.filter(id => engineVoices[id].cylinders && engineVoices[id].level !== 0);
+  expect(SHED.filter(id => !engines.includes(id))).toEqual(['secondwind', 'soletrader']);
   for (const a of engines) for (const b of engines) if (a < b) expect(apart(a, b), a + ' ' + b).toBeGreaterThan(7);
 });
 

@@ -214,6 +214,7 @@ function sampledEngine(ctx: BaseAudioContext, exterior: AudioNode, mechanical: A
         retire(rack, Math.max(time, ctx.currentTime));
         rack = undefined;
       }
+      if (!engineVoices[id].cylinders) { pending = Promise.resolve(); return; }
       pending = makeBank(ctx, id, () => turn === request).then(bank => {
         if (bank) rack = install(id, bank, Math.max(time, ctx.currentTime));
       });

@@ -1048,7 +1048,8 @@ class Rally {
     if (state === 'running' || state === 'countdown' || state === 'intro') {
       controls = this.gameControls === 'bot' ? this.bot!.control(car, STEP) : this.gameControls ?? (live && this.screen !== 'drive' ? car.speed > 0.8 ? rolling : neutral : this.input.step(car.speed, STEP, CAR_SPEC[this.activeCar].shed));
     }
-    if (state === 'finished') controls = car.speed > 0.8 ? homeward(this.bot!.control(car, STEP), this.activeCar === 'secondwind') : neutral;
+    if (state === 'finished' && (car.speed > 0.8 || this.activeCar === 'soletrader' && car.speed >= 0.5))
+      controls = homeward(this.bot!.control(car, STEP), this.activeCar === 'secondwind');
     if (controls === rolling && this.activeCar === 'secondwind') controls = freewheel;
     if (this.field) { const { drivers } = this.field; for (let i = 0; i < drivers.length; i++) vehicle.meet(drivers[i]!.ghost ? null : drivers[i]!.car, drivers[i]!.who.car, NEWS, i, drivers[i]!.mass); this.field.step(STEP, car, this.activeCar, vehicle.mass); }
     if (this.passer && (state === 'running' || state === 'finished')) { this.passer.step(STEP, car, this.clock); vehicle.meet(this.passer.here ? this.passer.car : null, undefined, 0, 0, VAN.mass, VAN_SHAPE); }
@@ -1081,6 +1082,7 @@ class Rally {
       if (this.deeds) {
         this.found(this.shed.drove(car, speed, STEP));
         this.found(this.shed.coast(STEP, car.speed > 1 && !car.airTime && !car.upsideDown && controls.throttle < .05));
+        if (!this.gameControls && this.screen === 'drive' && controls.throttle > .5 && controls.brake > .5 && !this.shed.has('soletrader')) this.found(this.shed.deed('both'));
       }
       if (car.airTime > 0) this.airDistance += speed * STEP;
       else if (beforeAir > 0) {
