@@ -259,3 +259,18 @@ test('a row of bottles lights up once on entry to a clean bend and remembers the
   expect(age).toBe(0); expect(speed).toBe(18);
   tick(.16); expect(age).toBe(Infinity); expect(speed).toBe(0);
 });
+
+test('a bumper takes the hardest knock in a picture, including on a seek', () => {
+  const k = new BodyKit('pogo', 0), car = vehicleState();
+  let age = 0, speed = 0;
+  k.spring('ring', [0, 2, 0], { move: m => { age = m.knock; speed = m.knockSpeed; return 0; } }, () => {});
+  const s = springs(k.hinges);
+  const hit = (speed: number) => ({ type: 'impact' as const, speed, kind: -1 as const, pos: car.pos, normal: car.vel });
+  const m: Moment = { car, time: 1, events: [hit(11), hit(0), hit(4)], dt: 1 / 60, inside: false, push: [0, 0, 0], parked: false };
+  s.update(m); expect(age).toBe(0); expect(speed).toBe(11);
+  m.events = []; m.time = 1.3; s.update(m); expect(age).toBeCloseTo(.3);
+  m.reel = { time: 4.2, duration: 6, sample() {}, events: [{ time: 2, event: hit(14) }, { time: 4, event: hit(3) }] };
+  s.update(m); expect(age).toBeCloseTo(.2); expect(speed).toBe(3);
+  m.reel.time = 2.4; s.update(m); expect(age).toBeCloseTo(.4); expect(speed).toBe(14);
+  m.reel.time = 1; s.update(m); expect(age).toBe(Infinity); expect(speed).toBe(0);
+});

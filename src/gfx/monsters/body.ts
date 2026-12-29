@@ -21,6 +21,8 @@ export interface Motion {
   frontLeft: number; frontRight: number;
   /** Seconds since the last clean bend began, Infinity before the first. Speed at entry, m/s. */
   bend: number; bendSpeed: number;
+  /** Time from the last knock, Infinity before it. Speed felt at the body, m/s. */
+  knock: number; knockSpeed: number;
   /** Lateral velocity in m/s, positive to the right of the truck. */ side: number;
   /** Radians nose up. Hard landings this run. Overtaken on the left (−1), right (+1) or nobody (0). */
   pitch: number; landings: number; pass: number; toots: number;
