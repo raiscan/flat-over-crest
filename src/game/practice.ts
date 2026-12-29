@@ -34,6 +34,14 @@ export class Practice {
     this.reset(this.home);
   }
 
+  /** Only keys that were on this car on arrival. A lap note is a copy, never the live settings. */
+  use(then: Adjustment) {
+    const { fit, knobs, set } = copy(then);
+    this.motor.fit = fit; this.motor.set = set;
+    if (knobs) this.motor.knobs = knobs; else delete this.motor.knobs;
+    this.dirty = true;
+  }
+  get altered() { return JSON.stringify(copy(this.motor)) !== JSON.stringify(this.original); }
   get clock() { return this.clocks.get(this.loop)!; }
   best(lap: Lap) { return this.clocks.get(lap.loop)!.best === lap; }
   reset(loop: Loop) {

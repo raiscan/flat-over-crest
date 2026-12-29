@@ -26,6 +26,7 @@ test('the instructor on snow, in both units, leaves the stage clock to its own r
   p.speed = 10; hud.frame(frame); expect(note.textContent).toContain('36 km/h');
   hud.setUnits('mph'); hud.frame(frame); expect(note.textContent).toContain('22 mph');
   p.angle = .26; p.reason = 'early'; hud.frame(frame); expect(note.textContent).toContain('Handbrake too early'); expect(note.textContent).toContain('15° of 22°');
+  expect(note.textContent).toContain('Wait a blink before the handbrake.');
   p.reason = 'count'; p.value = 1; hud.frame(frame); expect(note.textContent).toContain('That counts!'); expect(note.textContent).toContain('1 / 2');
   p.reset(LOOPS[1]); hud.frame(frame); expect(note.textContent).toContain('Back to snow');
   hud.begin({ ...info, spec: testOf('i3')!.road, practice: undefined }); hud.frame(frame);

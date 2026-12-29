@@ -6,6 +6,7 @@ import { css } from '../css.ts';
 import { h, toggle } from '../dom.ts';
 import type { NavInput } from '../types.ts';
 import { CROSSBAR_CSS } from '../crossbar.ts';
+import { CLUB_CSS } from './track.ts';
 import { CABINET_CSS, CabinetPage } from './cups.ts';
 import { DEALER_CSS, DealerPage } from './dealer.ts';
 import { CalendarPage } from './calendar.ts';
@@ -68,7 +69,7 @@ export class PrivateerScreen implements Screen {
   }
 }
 
-export const PRIVATEER_CSS = css`
+export const PRIVATEER_CSS = CLUB_CSS + css`
 .foc-priv { /* every list is this wide, and this is where the things beside it begin */ --list: 480u; --by: 508u; --paper: #ece5d3; --print: #1f1c18; --pencil: #c1281e; }
 .foc-priv:not([data-tab=bank], [data-tab=shelf], [data-tab=over]) > .foc-shade { --top: 24%; background: linear-gradient(180deg, rgba(5,7,8,.72) 0%, rgba(5,7,8,0) var(--top)), linear-gradient(90deg, rgba(5,7,8,.9) 0%, rgba(5,7,8,.84) 42%, rgba(5,7,8,.2) 60%, rgba(5,7,8,0) 74%); } /* whoever pays for paint wants to see it */ .foc-priv[data-tab=service] > .foc-shade { --top: 52%; } .foc-priv.foc-pres > .foc-shade.full { --top: 20%; background: linear-gradient(180deg, rgba(5,7,8,.55) 0%, rgba(5,7,8,0) var(--top)), linear-gradient(90deg, rgba(5,7,8,.88) 0%, rgba(5,7,8,.82) 48%, rgba(5,7,8,.3) 70%, rgba(5,7,8,.2) 100%); }
 .foc-priv .pv-money { font: 600 40u/1 'FOC Cond', sans-serif; letter-spacing: .03em; color: var(--ink); margin-bottom: -4u; }

@@ -120,16 +120,22 @@ function controls(sh: Shell, m: Motor, changed: () => void): Row[] {
 
 export class SetupPage extends Split {
   protected lines(): Row[] {
-    const { sh, sh: { book, ctx } } = this, m = book.motor; if (!m) return none(sh); const free = book.free(m), need = (what: string): Child => say(what, 'dim');
-    const system = (s: SystemId): Row => {
-      const x = SYSTEM[s], there = has(m, s), all = range(m, s), now = setting(m, s), lacks = missing(m, s), word = all.length === 2 ? (now ? 'On' : 'Off') : STRENGTH[Math.min(now, 3)]!; const step = (d: -1 | 1) => { book.tune(m, s, all[(all.indexOf(now) + d + all.length) % all.length] as AidStep); this.redraw(); };
-      return { id: s, k: x.name, note: there ? (m.fitted.includes(s) ? 'Fitted by you' : `Came with the car, ${m.year}`) : m.year < x.born ? `Not invented in ${m.year}` : 'Not on this car', v: there ? word : pounds(x.price), cls: there ? '' : 'mild', ...(there ? { turn: step } : {}),
-        card: () => ({ body: [title(x.name, `${x.short}, first seen in ${x.born}`), say(x.line), there ? need(all.length === 2 ? 'This one is of the first kind: on or off.' : 'This one has a knob.') : lacks.length ? need(`It needs ${lacks.map(l => SYSTEM[l].short).join(' and ')} first.`) : need('Can be fitted for rallying, with a knob.')],
-          buttons: there || !free ? [] : [{ label: lacks.length ? `Needs ${lacks.map(l => SYSTEM[l].short).join(' and ')}` : book.money < x.price ? `${pounds(x.price - book.money)} short` : `Have it fitted, ${pounds(x.price)}`, off: !!lacks.length || book.money < x.price, sure: `Really? ${pounds(x.price)}`, act: () => { if (book.wire(m, s)) ctx.toast('Fitted, and it blinks'); this.redraw(); } }] }) };
-    };
-    return [{ head: 'Set-up', right: `${m.year} ${nameOf(m.id)}` }, ...fittings(sh, m, () => this.redraw()),
-      ...controls(sh,m,() => this.redraw()),
-      { head: 'What helps you', right: purist(m) ? 'Unaided: 10% extra' : '' }, ...SYSTEMS.map(system),
-      { id: 'why', k: 'Why are there no levels here?', cls: 'mild', card: () => ({ body: [title('No levels here'), say('In this career a car helps its driver with what it really has. The driving help under Options has no say.'), say('Old cars have nothing. Later ones came with more and more. Most of it can be fitted, and all of it can be switched off. If nothing helps for a whole event, the old hands pay a tenth more.')] }) }];
+    const { sh } = this, m = sh.book.motor;
+    return m ? settings(sh, m, () => this.redraw()) : none(sh);
   }
+}
+
+/** The test track borrows the actual controls. The shop stays in the village. */
+export function settings(sh: Shell, m: Motor, changed: () => void): Row[] {
+  const { book, ctx } = sh, free = book.free(m), need = (what: string): Child => say(what, 'dim');
+  const system = (s: SystemId): Row => {
+    const x = SYSTEM[s], there = has(m, s), all = range(m, s), now = setting(m, s), lacks = missing(m, s), word = all.length === 2 ? (now ? 'On' : 'Off') : STRENGTH[Math.min(now, 3)]!; const step = (d: -1 | 1) => { book.tune(m, s, all[(all.indexOf(now) + d + all.length) % all.length] as AidStep); changed(); };
+    return { id: s, k: x.name, note: there ? (m.fitted.includes(s) ? 'Fitted by you' : `Came with the car, ${m.year}`) : m.year < x.born ? `Not invented in ${m.year}` : 'Not on this car', v: there ? word : pounds(x.price), cls: there ? '' : 'mild', ...(there ? { turn: step } : {}),
+      card: () => ({ body: [title(x.name, `${x.short}, first seen in ${x.born}`), say(x.line), there ? need(all.length === 2 ? 'This one is of the first kind: on or off.' : 'This one has a knob.') : lacks.length ? need(`It needs ${lacks.map(l => SYSTEM[l].short).join(' and ')} first.`) : need('Can be fitted for rallying, with a knob.')],
+        buttons: there || !free ? [] : [{ label: lacks.length ? `Needs ${lacks.map(l => SYSTEM[l].short).join(' and ')}` : book.money < x.price ? `${pounds(x.price - book.money)} short` : `Have it fitted, ${pounds(x.price)}`, off: !!lacks.length || book.money < x.price, sure: `Really? ${pounds(x.price)}`, act: () => { if (book.wire(m, s)) ctx.toast('Fitted, and it blinks'); changed(); } }] }) };
+  };
+  return [{ head: 'Set-up', right: `${m.year} ${nameOf(m.id)}` }, ...fittings(sh, m, changed),
+    ...controls(sh,m,changed),
+    { head: 'What helps you', right: purist(m) ? 'Unaided: 10% extra' : '' }, ...SYSTEMS.map(system),
+    { id: 'why', k: 'Why are there no levels here?', cls: 'mild', card: () => ({ body: [title('No levels here'), say('In this career a car helps its driver with what it really has. The driving help under Options has no say.'), say('Old cars have nothing. Later ones came with more and more. Most of it can be fitted, and all of it can be switched off. If nothing helps for a whole event, the old hands pay a tenth more.')] }) }];
 }

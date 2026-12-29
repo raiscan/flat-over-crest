@@ -44,18 +44,18 @@ const term = (p: Practice) => p.result === 'fine' ? 'With distinction' : p.resul
 
 function flick(p: Practice, units: Units): [string, string] {
   const speed = (units === 'mph' ? '31–37' : '50–60') + unitsOf(units);
-  const round = 'Tail ' + angle(p.angle) + ' of ' + angle(steering.flickAngle) + '. ';
+  const round = ' · ' + angle(p.angle) + ' of ' + angle(steering.flickAngle);
   switch (p.reason) {
-    case 'slow': return ['Too slow · ' + speedValue(p.speed, units) + unitsOf(units), 'Try ' + speed + '. Then lift off.'];
+    case 'slow': return ['Too slow · ' + speedValue(p.speed, units) + unitsOf(units), 'Try ' + speed + ' before you lift off.'];
     case 'power': return ['Still on the power', 'Lift off before you steer across.'];
     case 'air': return ['Still in the air', 'Wait for the wheels to touch down.'];
-    case 'long': return ['Too long away', 'One quick jab. A quarter of a second will do.'];
+    case 'long': return ['Too long away', 'Just a quarter of a second away.'];
     case 'gap': return ['Too slow across', 'Straight from one lock to the other.'];
-    case 'weak': return ['Not enough lock', 'All the way out. All the way across.'];
+    case 'weak': return ['Not enough lock', 'Use full lock both ways.'];
     case 'swing': return p.pull ? ['Handbrake now', 'Hold it for a second.'] : ['Let it swing', 'Keep the lock on.'];
-    case 'early': return ['Handbrake too early', round + 'Let it swing first.'];
-    case 'short': return ['Handbrake too short', round + 'Hold it for a second.'];
-    case 'angle': return ['Not far enough round', round + 'Hold the handbrake for a second.'];
+    case 'early': return ['Handbrake too early' + round, 'Wait a blink before the handbrake.'];
+    case 'short': return ['Short pull' + round, 'Hold the handbrake for a second.'];
+    case 'angle': return ['Not far enough round' + round, 'Hold full lock as the tail swings.'];
     case 'count': return ['That counts!', p.test?.goal !== 'flicks' ? 'Scandinavian flick' : p.result ? term(p) : 'Once more.'];
     default: return [speed + ' · Lift off', 'Quick jab away, full lock across. Let it swing, then hold the handbrake for a second.'];
   }

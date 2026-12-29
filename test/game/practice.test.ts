@@ -50,6 +50,8 @@ test('a line needs a whole lap, the three clocks are separate and old set-ups st
     p.reset(l); expect(p.lap).toBe(0); expect(p.clock.last).toBeUndefined();
     cross(); lap(78); lap(71); lap(74); expect(p.clock.best?.time).toBeCloseTo(71, 4);
   }
+  p.use(first.setup); expect(p.motor).toMatchObject({ fit: { springs: -1 }, knobs: { bias: 1 } });
+  p.motor.fit.springs = 0; expect(first.setup.fit.springs).toBe(-1);
   p.reset(LOOPS[0]); expect(p.clock.best).toBe(first); expect(p.laps).toContain(first); expect(p.laps.filter(l => p.best(l))).toHaveLength(3);
   cross(); for (let i = 0; i < 20; i++) lap(83);
   expect(p.laps.length).toBe(9); lap(61); expect(p.laps).not.toContain(first); expect(p.laps.length).toBe(8);

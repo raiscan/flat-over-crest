@@ -1007,8 +1007,12 @@ class Rally {
     if (this.vehicle instanceof HillBike && (this.phase === 'running' || this.phase === 'finished')) { this.climb(this.vehicle); return; }
     if (this.phase !== 'running') return;
     if (this.practice && this.current) {
-      const loop = loopAt(this.vehicle!.state.s); this.practice.reset(loop); this.input.straighten();
-      this.airDistance = 0; this.installCar(this.build(this.current), pit(loop)); return;
+      const loop = loopAt(this.vehicle!.state.s), changed = this.practice.dirty;
+      if (changed) this.dress(this.practice.motor);
+      this.practice.reset(loop); this.input.straighten(); this.airDistance = 0; this.installCar(this.build(this.current), pit(loop));
+      if (this.dials) { this.dials.odometer = travelled(this.practice.motor); this.dials.running = this.practice.motor.running ?? 0; }
+      if (changed) this.ui.stageReady({ spec: this.current.stage.spec, practice: this.practice, dials: this.dials, preview: this.current.preview, notes: [], record: null, ghost: false });
+      return;
     }
     this.place(this.lesson?.goal === 'stop' ? Math.min(this.resetAt, this.current!.stage.road.length - 40) : this.resetAt, false, this.rolling(this.resetAt));
     this.remark('reset');
