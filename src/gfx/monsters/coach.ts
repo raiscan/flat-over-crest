@@ -12,9 +12,9 @@ import pickup from './bodies/pickup.ts';
 
 export function assemble(frameId: Monster | 'moonster', lod: number, body: Body = frameId === 'moonster' ? matador : pickup, signs?: Signs) {
   const prize = frameId === 'moonster', id = prize ? 'stilts' : frameId;
-  if (prize && body.id !== 'matador') throw Error('Only Matador fits the prize car.');
+  if (prize && body.id !== 'matador' && body !== pickup) throw Error('Only Matador and the plain pickup fit the prize car.');
   if (!body.frames.includes(id)) throw Error(body.name + ' does not fit ' + id);
-  const k = new Kit(id, lod, prize ? prizeDrawing : undefined), shell = new BodyKit(id, lod, signs);
+  const k = new Kit(id, lod, prize ? prizeDrawing : undefined), shell = new BodyKit(id, lod, signs, k.spec);
   frame(k, body.engine === 'hum', body.rim); rose(k); body.draw(shell);
   const panels = shell.finish(), nodes = [...k.finish(), ...panels], table = colours(nodes);
   grain(nodes);

@@ -21,7 +21,6 @@ import { aidsOf, atMost } from '../shared/help.ts';
 import { frameYield, nextPicture, shownOn } from '../shared/card.ts';
 import { clamp, lerp, saturate } from '../shared/mathx.ts';
 import { bodyOf } from '../shared/privateer/cars.ts';
-import { regulars } from '../shared/privateer/field.ts';
 import { meetingRules } from './grid.ts';
 import { CLASSES, classOf } from '../shared/privateer/events.ts';
 import { BREAKS, TROUBLE } from '../shared/privateer/faults.ts';
@@ -601,8 +600,8 @@ class Rally {
     };
   }
   private regulars(): Foe[] {
-    const { seed, event } = this.privateer, { id, week, motor } = event!;
-    return regulars(classOf(id), seed, week, motor.id);
+    const { id, week } = this.privateer.event!;
+    return this.privateer.regulars(classOf(id), week);
   }
   /** puts this car where the chosen one of the normal game stood; null: an empty garage */
   private dress(m: Motor | null): void {

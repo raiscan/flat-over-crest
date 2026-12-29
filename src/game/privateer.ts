@@ -7,7 +7,7 @@ import { LEVELS, ROADS, cupFor, type LevelId } from '../shared/career.ts';
 import type { Grade } from '../shared/prizes.ts';
 import { hash32 } from '../shared/rng.ts';
 import { PRIVATE_CARS, type PrivateCar, PINK, ROOM, known, lineOf } from '../shared/privateer/cars.ts';
-import { entries } from '../shared/privateer/field.ts';
+import { entries, regulars } from '../shared/privateer/field.ts';
 import { RAID, minutesFor, raidOf, type Raid } from '../shared/privateer/raid.ts';
 import { course, crossTable, due, meetingOf, richer, untilRally, weekendOf, type Meeting, type Weekend } from '../shared/privateer/calendar.ts';
 import { SILVER, readCabinet, region, score, type Cabinet, type Region, CLASSES, CONES, EXAM, PURIST, RIVALS, SIGNATURES, checks, classOf, delivered, levelFor, passMark, passed, roundOf, sprintOf, table, valueOf, wage, type Class, type Leaving, type Row, type Sprint } from '../shared/privateer/events.ts';
@@ -329,6 +329,13 @@ export class Privateer {
   /** what is on, this weekend and later */
   weekend(later = 0): Weekend { const w = weekendOf(this.seed, this.week + later, this.open, this.tracks, this.request && later === this.due(this.request) ? this.request : undefined); if (!later && this.club) w.sprint.road = this.course(this.club); return w; }
   get cross(): Meeting { return meetingOf(this.seed, this.week, this.open, this.tracks); }
+  /** The draw and the times stay the same. Until the prize is won Mudwina brings a plain pickup, in the film too. */
+  regulars(cls: Class, week = this.week) {
+    const e = this.event, mine = e?.kind === 'cross' && e.week === week ? e.motor : this.motor;
+    const four = regulars(cls, this.seed, week, mine?.id);
+    for (const f of four) if (!this.offered(f.car)) f.livery = { ...f.livery, body: 'pickup' };
+    return four;
+  }
   /** weeks until this class has a rally again */
   until(cls: Class): number { return untilRally(this.seed, this.week, this.open, cls, this.tracks); }
   /** what the places bring */

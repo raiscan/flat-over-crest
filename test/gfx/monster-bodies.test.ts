@@ -459,5 +459,7 @@ test('the garage Matador stands on the old centres, with a removable tyre on eac
       expect(Math.abs(radius - .725)).toBeLessThan(.03); expect(Math.abs(width - .3)).toBeLessThan(.04);
     }
   }
-  expect(() => assemble('moonster', 0, pickup)).toThrow('Only Matador');
+  const other = await readBody('fullfat');
+  expect(() => assemble('moonster', 0, other)).toThrow('Only Matador');
+  for (const lod of [0, 1, 2]) expect(checkShell('moonster', lod, pickup).parts).toBeLessThanOrEqual(128);
 });
