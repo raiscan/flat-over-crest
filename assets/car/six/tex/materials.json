@@ -157,15 +157,6 @@
   "roughness": 0.27,
   "clearcoat": 0.8
  },
- "visor": {
-  "base": [
-   0.009,
-   0.033,
-   0.052
-  ],
-  "roughness": 0.105,
-  "clearcoat": 1
- },
  "kid": {
   "base": [
    0.024,
@@ -219,6 +210,16 @@
   ],
   "roughness": 0.61,
   "clearcoat": 0
+ },
+ "iridium": {
+  "base": [
+   0.029,
+   0.18,
+   0.25
+  ],
+  "roughness": 0.14,
+  "metallic": 0.84,
+  "clearcoat": 1
  },
  "alloy": {
   "base": [

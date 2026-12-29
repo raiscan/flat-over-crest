@@ -113,6 +113,20 @@ test('the horn and the ring change hands and the first hint stays gone, even on 
   host.retry(); await driving(); expect(word()).toBe(''); expect(game.shed.counts.size).toBe(0); host.quit();
 });
 
+test('the first press clears the hint on shed bikes that can win medals', async () => {
+  const word = () => root.querySelector('.foc-trick')!.querySelector('b')!.textContent;
+  for (const [car, hint] of [['collie', 'Fetch'], ['buspass', 'Hare'], ['puddle', 'Wheelie']] as const) {
+    game.settings({ car }); await game.start('glen-1'); game.skipCountdown(); game.drive(gas(0)); pictures(2);
+    const before = Object.fromEntries(kept), key = 'foc.v1.shed', shed = JSON.parse(before[key]!);
+    expect(word()).toBe(hint); expect(game.shed.tried(car)).toBeFalse();
+    game.drive({ ...gas(0), aero: true }); pictures(4);
+    expect(word()).toBe(''); expect(game.shed.tried(car)).toBeTrue();
+    (shed.tried ??= []).push(car);
+    expect(Object.fromEntries(kept)).toEqual({ ...before, [key]: JSON.stringify(shed) });
+    host.retry(); await driving(); pictures(2); expect(word()).toBe(''); host.quit();
+  }
+});
+
 test('the last car stands in at the shop and the championships, and both careers hand it back', () => {
   game.settings({ car: 'tarn' }); menus.go('ready'); menus.nav('tabL'); menus.nav('ok');
   expect(host.getSettings().car).toBe('runnerbean');

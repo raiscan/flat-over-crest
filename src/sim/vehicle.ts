@@ -1,7 +1,7 @@
 import { CAR_SPEC, Surface, type CarId, type Controls, type Fit, type Ground, type GroundHit,
   type ShedCar, type SimEvent, type StageData, type Vehicle, type VehicleState, type WheelState } from '../contracts';
 import { clamp, lerp, saturate, wrapPi } from '../shared/mathx';
-import { TANDEM } from '../shared/quads';
+import { ROCKER, TANDEM } from '../shared/quads';
 import { factsOf } from '../shared/places';
 import { dsin, dcos, datan, datan2, dexp } from '../stage/dmath';
 import { Aero } from './aero';
@@ -154,7 +154,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
         // height until it hits a stop, then rides up with the higher one. Take grip from the loaded end.
         ground.sample(w.px+fx*TANDEM,w.pz+fz*TANDEM,h);
         ground.sample(w.px-fx*TANDEM,w.pz-fz*TANDEM,tandem);
-        const tilt = clamp(.5*(h.y-tandem.y)-fy*TANDEM,-.14,.14);
+        const tilt = clamp(.5*(h.y-tandem.y)-fy*TANDEM,-ROCKER,ROCKER);
         h.y = Math.max(h.y-fy*TANDEM-tilt,tandem.y+fy*TANDEM+tilt);
         h.nx = .5*(h.nx+tandem.nx); h.ny = .5*(h.ny+tandem.ny); h.nz = .5*(h.nz+tandem.nz);
         if (tilt < 0) { h.surface = tandem.surface; h.wet = tandem.wet; }

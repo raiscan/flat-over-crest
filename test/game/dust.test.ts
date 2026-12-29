@@ -70,7 +70,7 @@ test('gold in open country follows the speed the machine can make on dirt', () =
   const odd: string[] = [], gaps: number[] = [];
   for (const id of Object.keys(DUST_PACE.off) as CarId[]) for (const real of [false, true]) {
     const [speed, lost, toPlan] = sprint(id, real), fan = CAR_SPEC[id].fan, rates = fan ? shares.fan : classOf(id) === 'bike' ? shares.bike : shares.ordinary;
-    const boost = fan || id === 'margherita' || id === 'sidekick' ? 0.9 : id === 'puddle' ? 0.97 : 1; // same allowance as the computer on the track
+    const boost = fan || id === 'margherita' || id === 'sidekick' ? 0.9 : id === 'puddle' ? 0.97 : id === 'buspass' ? .96 : 1; // same allowance as the computer on the track
     for (const [i, stage] of FLAT_OUT.entries()) {
       const { gold, pace } = dustTimes(stage, id, real)!, [turn, straight] = rates[i]!, length = roads.find(r => r.id === stage)!.length;
       // Two more pulls out of slow bends in the gorge, one in the dunes. A bike can miss a change on the flat, so allow it at least the speed it made on the track.
@@ -127,6 +127,11 @@ const UNUSUAL: Record<string, [why: string, off?: Drive, on?: Drive]> = {
   'trophee storm-1': ['without help the driver follows the rough fork ten seconds behind the smooth drive with light help', { visible: 155.13452 }, { visible: 145.85215 }],
   'bull storm-1': ['the rough fork by sight takes over six seconds longer without help, and the smooth planned line is another eleven seconds quicker', { visible: 156.80415 }],
   'cricket storm-1': ['with light help the driver following the rough way by sight needs 157.84 s against 130.10 s with the whole line in view', { visible: 157.84347 }, { visible: 154.34856 }],
+  'collie storm-1': ['following three lamps down the rough fork beats the planned line and light help saves nothing', 182.01087],
+  'buspass storm-1': ['the rough fork by sight wins in 187.83 s without the bell, which only the computer on the track has an allowance for here', 187.82861],
+  'candles storm-1': ['without help the quickest clean run by sight takes fifteen seconds more than with light help on the same stage', { visible: 178.51547 }],
+  'bog storm-1': ['without help the driver seeing three lamps needs 175.09 s against 150.89 s on the planned rough line', { visible: 175.08970 }],
+  'six storm-1': ['with light help the quickest clean run by sight needs nearly seven seconds more than without it', { visible: 156.63002 }],
   'moonster storm-1': ['without help the rough fork by sight takes over eight seconds longer than with light help', { visible: 155.34062 }],
 };
 test('a measured exception must match the clock to the last stored thousandth', () => {
