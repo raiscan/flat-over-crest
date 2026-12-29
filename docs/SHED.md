@@ -266,6 +266,12 @@ A drawing that calls [crew](../art/range/crew.ts) itself can give each person a 
 
 ![From left to right, basin, dune and cross above club, race and flip](helmets.webp)
 
+Below the helmet both of them wear clothes from one wardrobe. [gfx/people](../src/gfx/people/index.ts) cuts it once per visit, away from the picture, and every open machine draws from the same buffers. The drawing of a machine still says where the joints, the helmet and the ornaments are. Its own bodies, arms and legs are left out when the model loads and when the page is packed.
+
+A new machine needs one line in `clothes` in [omit.ts](../src/gfx/people/omit.ts), rider first: `wax`, `rally`, `leather`, `jersey`, `gown`, `chef`, `tweed` or `hide`. `gold`, `green`, `cream`, `navy` or `sand` puts a scarf round the neck. If the joints are not called `crew_rider_…` and `crew_mate_…`, the line ends with the two names. Without a line the two stay as they were drawn. The colours of each outfit are in [wardrobe.ts](../src/gfx/people/wardrobe.ts), the cloths in [cloth.ts](../src/gfx/people/cloth.ts), and `bun run test test/gfx/people.test.ts` asks whether everybody has one body and not two.
+
+![Waxed cotton, dressing gowns, cook's whites, leathers, tweed and pyjamas](riders.webp)
+
 For another bike, follow "Adding one" and then:
 
 1. Spread the figures you want to keep: `{ ...both, chassis: { ...both.chassis, mass: 140 } }`. `solo()` takes its `FRAME` and a `Style`: how far it leans at most, and what the button does. How quickly it leans follows from weight, wheels, bars and fork; try it, and only then reach for `quick`. A trick of its own needs a branch there. The torque row has an entry every 1000 rpm and needs one beyond `limit`, or the physics runs into nothing at full revs.
