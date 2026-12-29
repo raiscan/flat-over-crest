@@ -320,3 +320,21 @@ test('red wool has a matt finish and shares the short fur on the card', async ()
     expect(tile('wool')).toBe(tile('fur'));
   } finally { model?.dispose(); stub.mockRestore(); unplug(); }
 });
+
+test('a smooth section shares the closing edge and keeps the cut ends flat', () => {
+  const k = new BodyKit('stilts', 0);
+  k.skin('trim', [0, 1, 2].map(z => [[1, 0, z], [0, 1, z], [-1, 0, z], [0, -1, z]]));
+  const { position, normal, index } = k.finish()[0].parts[0];
+  expect(position.length).toBe((3 + 2) * 4 * 3);
+  expect(index.length).toBe((2 * 4 * 2 + 2 * 2) * 3);
+  expect(Array.from(index.slice(18, 24))).toEqual([3, 0, 4, 3, 4, 7]);
+  for (const [at, direction] of [[0, [1, 0, 0]], [7, [0, -1, 0]], [12, [0, 0, -1]], [16, [0, 0, 1]]] as const) {
+    expect(Array.from(normal.slice(at * 3, at * 3 + 3), x => x || 0)).toEqual([...direction]);
+  }
+});
+
+test('the three intricate shapes must still pack small', () => {
+  for (const [id, bytes] of [['paws', 14000], ['numbernine', 20000], ['blower', 16000], ['other', 30000]] as const) {
+    expect(() => checkBody({ ...pickup, id }, bytes + 1)).toThrow('Limit is ' + bytes);
+  }
+});
