@@ -1,9 +1,12 @@
 /** The nozzle is carried by its front mounting, even after the back strap lets go. */
-import type { CarPose, Vec3 } from '../../contracts.ts';
-import { quatMul, rotate } from '../mat.ts';
+import type { CarPose, Quat, Vec3 } from '../../contracts.ts';
+import { rotate } from '../mat.ts';
+import { compose } from '../monsters/springs.ts';
 import { outlet } from '../monsters/jet.ts';
 import type { Place } from '../shed/index.ts';
 import { SPECK, type Specks } from './specks.ts';
+
+const aft: Vec3 = [0, 0, 1];
 
 export class Burner {
   constructor(private readonly scale = 1) {}
@@ -16,6 +19,9 @@ export class Burner {
   private prev: Vec3 = [0, 0, 0];
   private velocity: Vec3 = [0, 0, 0];
   private ray: Vec3 = [0, 0, 0];
+  private turn: Quat = [0, 0, 0, 1];
+  private axis: Vec3 = [0, 0, 1];
+  private at: Vec3 = [0, 0, 0];
 
   draw(specks: Specks, car: CarPose & { vel?: Vec3 }, mount: Place, eye: Vec3, now: number, dt: number, ghost: boolean, rnd: () => number, night = false) {
     const burn = car.shed?.[2] ?? 0, p = car.pos, v = car.vel;
@@ -37,8 +43,9 @@ export class Burner {
     const n = Math.min(12, Math.floor(this.credit), burst + Math.floor(this.owing));
     this.owing %= 1; this.credit -= n;
     if (!n) return;
-    const vel = v ?? this.velocity, q = quatMul(car.quat, mount.q), axis = rotate(q, [0, 0, 1]);
-    const at = rotate(car.quat, mount.at), lip = (outlet.z - outlet.pivot) * this.scale;
+    const vel = v ?? this.velocity, q = this.turn;
+    compose(q, car.quat, mount.q);
+    const axis = rotate(q, aft, this.axis), at = rotate(car.quat, mount.at, this.at), lip = (outlet.z - outlet.pivot) * this.scale;
     const x = p[0] + at[0] + lip * axis[0], y = p[1] + at[1] + lip * axis[1], z = p[2] + at[2] + lip * axis[2];
     const dx = eye[0] - x, dy = eye[1] - y, dz = eye[2] - z;
     const along = (dx * axis[0] + dy * axis[1] + dz * axis[2]) / Math.max(1, Math.hypot(dx, dy, dz));

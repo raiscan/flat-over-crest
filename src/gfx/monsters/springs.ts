@@ -8,7 +8,7 @@ import type { Moment, Place } from '../shed/index.ts';
 import type { Hinge, Motion, Monster, V } from './body.ts';
 import { tau } from './kit.ts';
 
-function compose(out: Quat, [x, y, z, w]: Quat, [a, b, c, d]: Quat) {
+export function compose(out: Quat, [x, y, z, w]: Quat, [a, b, c, d]: Quat) {
   out[0] = w * a + x * d + y * c - z * b; out[1] = w * b - x * c + y * d + z * a;
   out[2] = w * c + x * b - y * a + z * d; out[3] = w * d - x * a - y * b - z * c;
 }

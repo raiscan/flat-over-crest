@@ -390,7 +390,7 @@ class Fx implements Effects {
       if (!car.shed?.[2]) return;
       this.burners.set(mount, fire = new Burner(prize ? prizeScale : 1));
     }
-    const tail = fire.draw(this.specks, car, mount, eye, now, dt, faint, () => this.rnd(), !!this.air.stars || !!this.air.aurora);
+    const tail = fire.draw(this.specks, car, mount, eye, now, dt, faint, this.lent.rnd, !!this.air.stars || !!this.air.aurora);
     if (tail) this.puff(now, tail.x, tail.y, tail.z, tail.vx, tail.vy, tail.vz, tail.y - 3, GREY, .32, .83, .47, .37, 0, 3, .4);
   }
 
