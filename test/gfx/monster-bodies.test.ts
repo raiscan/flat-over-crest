@@ -242,3 +242,20 @@ test('a panel that drops only when the horn sounds must still miss the tyre', ()
   expect(() => checkShell('pogo', 2, lift(.5))).not.toThrow();
   expect(() => checkShell('pogo', 2, lift(-.5))).toThrow('tyre');
 });
+
+test('a row of bottles lights up once on entry to a clean bend and remembers the speed', () => {
+  const k = new BodyKit('stilts', 0), car = vehicleState();
+  let age = 0, speed = 0;
+  k.spring('shine', [0, 3, 0], { move: m => { age = m.bend; speed = m.bendSpeed; return 0; } }, () => {});
+  const s = springs(k.hinges, 'stilts');
+  const tick = (time: number) => s.update({ car, time, events: [], dt: 1 / 60, inside: false, push: [0, 0, 0], parked: false });
+  car.speed = 10; tick(0);
+  car.angVel[1] = -.4; car.airTime = .12; tick(.02);
+  car.airTime = 0; car.wheels[2].slipLat = .46; tick(.04); expect(age).toBe(Infinity); expect(speed).toBe(0);
+  car.wheels[2].slipLat = .1; tick(.06); expect(age).toBe(0); expect(speed).toBe(10);
+  car.speed = 18; for (let i = 1; i <= 9; i++) tick(.06 + i / 10);
+  expect(age).toBeCloseTo(.9); expect(speed).toBe(10);
+  car.angVel[1] = 0; tick(.98); car.angVel[1] = -.3; tick(1);
+  expect(age).toBe(0); expect(speed).toBe(18);
+  tick(.16); expect(age).toBe(Infinity); expect(speed).toBe(0);
+});

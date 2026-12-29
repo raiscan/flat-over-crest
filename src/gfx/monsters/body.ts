@@ -19,6 +19,8 @@ export interface Motion {
   /** Seconds. Rear is +1 for full lock left, −1 right. Horn is 0 at rest and 0 to 1 through a trick. Spin is wheel angle in radians. */
   /** Metres above rest at the two front hubs. */
   frontLeft: number; frontRight: number;
+  /** Seconds since the last clean bend began, Infinity before the first. Speed at entry, m/s. */
+  bend: number; bendSpeed: number;
   /** Lateral velocity in m/s, positive to the right of the truck. */ side: number;
   /** Radians nose up. Hard landings this run. Overtaken on the left (−1), right (+1) or nobody (0). */
   pitch: number; landings: number; pass: number; toots: number;
