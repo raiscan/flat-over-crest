@@ -403,6 +403,9 @@ export interface AudioFrame {
   /** the player leans on the horn */
   horn: boolean;
   paused: boolean;
+  /** How fast the tape runs, and whether the player has just moved to a different place on it. */
+  replaySpeed?: number;
+  sought?: boolean;
   /** the other player's car */
   rival?: RivalFrame | null;
   /** and the rest of the field on a circuit */ others?: readonly RivalFrame[];

@@ -1171,6 +1171,7 @@ class Rally {
 
   private seek(time: number): void {
     this.playback.time = clamp(time, 0, this.playback.duration);
+    this.audioFrame.sought = true;
     this.replaySample = -1;
     this.rig?.cut();
     this.world?.resetCar();
@@ -1320,7 +1321,9 @@ class Rally {
     audio.forest = factsOf(audio.place)?.woods ?? (audio.place === 'glen' || audio.place === 'jarvi' ? 0.82 : audio.place === 'terra' ? 0.16 : 0.46);
     audio.heard = this.world?.heard ?? 0; audio.paused = paused; audio.rival = this.scene.rival; audio.others = this.heard.length ? this.heard : this.scene.others;
     audio.servo = this.blade(dt, this.activeCar, car, false); if (audio.easing) audio.easing = this.phase === 'finished' ? Math.max(0, audio.easing - dt / 0.9) : 0;
+    audio.replaySpeed = this.phase === 'replay' ? this.playback.speed : 1;
     this.audio.update(dt, audio);
+    audio.sought = false;
     if (!paused && this.greeting.length) { if (this.phase === 'intro' || this.phase === 'countdown') this.tell(this.greeting, true); this.greeting = []; }
     if (!paused) { for (let i = 0; i < this.events.length; i++) this.audio.event(this.events[i]); for (const t of this.world!.thuds) this.audio.thud(t); }
     // what is heard is seen: only for the picture, after the film and the other player have got theirs. Pipes that point at the sky light up by themselves

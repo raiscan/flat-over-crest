@@ -36,14 +36,17 @@ export class Valve {
     if (this.voice) { steer(this.voice.gain, 0, time, .007); this.player!.stop(time + .04); }
     this.voice = this.player = undefined; this.age = 0;
   }
-  run(to: AudioNode, time: number, air: number, age: number) {
-    if (!age || age < this.age || age > this.age + .25) this.stop(time);
-    if (age && !this.player && air > .001) {
+  run(to: AudioNode, time: number, air: number, age: number, speed = 1, sought = false) {
+    if (sought) this.stop(time);
+    // The tape eases the age down to zero over several pictures as the valve closes.
+    if (!age || age < this.age) this.stop(time);
+    else if (age > this.age && !this.player && air > .001) {
       const buffer = this.ctx.createBuffer(1, Math.ceil(air * EMPTY * RATE), RATE);
       blow(buffer.getChannelData(0), air, age, ++this.take * 0x97bb31);
       const source = this.player = this.ctx.createBufferSource();
-      source.buffer = buffer; source.connect(this.voice = gain(this.ctx, to, 1)); source.start(time);
+      source.playbackRate.value = speed; source.buffer = buffer; source.connect(this.voice = gain(this.ctx, to, 1)); source.start(time);
     }
+    if (this.player && this.player.playbackRate.value !== speed) this.player.playbackRate.value = speed;
     this.age = age;
   }
 }

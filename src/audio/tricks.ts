@@ -144,7 +144,7 @@ export class ShedSound {
       this.pedal = foot;
       this.roll(0, speed / 12, .24 * clamp(speed / 3) * (speed > 14 ? 1 : 1 - .94 * car.throttle), time);
       this.roll(1, .73 + .38 * air, age ? 0 : .18 * clamp((air - .9) * 16), time);
-      this.valve.run(this.out, time, air, age);
+      this.valve.run(this.out, time, air, age, frame.replaySpeed, frame.sought);
     } else if (this.id === 'royal') this.roll(0, .72 + car.rpm / 6100, state?.[3] ? .035 : .087 + .06 * clamp(speed / 21), time);
     else if (this.beds.length) this.roll(0, speed / 13, .178 * clamp(speed / 4) * (1 - .38 * car.throttle), time);
 

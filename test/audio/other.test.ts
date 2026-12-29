@@ -276,3 +276,26 @@ test('even a rider from another computer can spend at most one cushion at a time
   hear(1.4, .01); expect(nodes.BufferSource.length).toBe(before + 2);
   shed.retire(1.5);
 });
+
+test('one closing of the cushion in slow motion, and a fresh sound after a seek', async () => {
+  const { ctx, library, nodes, frame } = await scene();
+  const shed = new ShedSound('secondwind', ctx, new Horn(ctx, {} as AudioNode), library);
+  const before = nodes.BufferSource.length;
+  let time = 1;
+  const hear = (age: number, speed = .25, seek = false) => {
+    frame.car.shed = [.9, 0, 10, age]; frame.replaySpeed = speed; frame.sought = seek;
+    shed.update(frame.car, frame, time += 1 / 60, 1, 1, 0, false, 'own');
+  };
+  for (const age of [.2, .204, .208, .156, .104, .052, 0]) hear(age);
+  expect(nodes.BufferSource.length).toBe(before + 1);
+  const first = nodes.BufferSource[before];
+  expect(first.to.gain.value).toBe(0); expect(first.playbackRate.value).toBe(.25);
+  hear(.3); hear(.31, 1);
+  const second = nodes.BufferSource[before + 1];
+  expect(second.playbackRate.value).toBe(1);
+  hear(.27, .25, true); hear(.274);
+  expect(second.to.gain.value).toBe(0); expect(nodes.BufferSource.length).toBe(before + 3);
+  const third = nodes.BufferSource[before + 2];
+  expect(third.buffer.duration / third.playbackRate.value).toBeCloseTo(.9 * 2.8 * 4, 2);
+  shed.retire(time);
+});
