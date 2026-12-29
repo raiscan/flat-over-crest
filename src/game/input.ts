@@ -39,7 +39,7 @@ interface InputActions {
 }
 
 /** a controller that is plugged in */
-interface Hand { id: string; held: boolean[]; state: PadState; known: boolean; own?: OwnPad; signs: PadSigns; /** the right stick: seconds it has rested in the middle, seconds it may still turn the view, and whether it has said anything yet */ calm: number; trust: number; heard: boolean }
+interface Hand { id: string; held: boolean[]; state: PadState; known: boolean; own?: OwnPad; signs: PadSigns; /** the right stick: seconds in the middle, seconds it may still turn the view, whether it has moved and whether it has ever rested in the middle */ calm: number; trust: number; heard: boolean; centred: boolean }
 
 export class GameInput {
   readonly controls = { ...neutral };
@@ -172,7 +172,7 @@ export class GameInput {
       const pad = list[i];
       if (!pad || pad.connected === false) continue;
       let hand = this.pads.get(pad.index); const fresh = !hand;
-      if (!hand) { hand = { id: pad.id, held: [], state: padState(), known: false, signs: 'letters', calm: 0, trust: 0, heard: false }; this.pads.set(pad.index, hand); this.recall(hand); }
+      if (!hand) { hand = { id: pad.id, held: [], state: padState(), known: false, signs: 'letters', calm: 0, trust: 0, heard: false, centred: false }; this.pads.set(pad.index, hand); this.recall(hand); }
       const { state } = hand, oldBits = state.buttons, oldX = state.x, oldRX = state.rx, oldWay = state.way, oldLT = state.lt, oldRT = state.rt, wasDown = state.any;
       if (!this.latest || pad.index === latestIndex) this.latest = pad;
       if (this.teacher && pad.index === latestIndex) { // whatever it does now is a lesson
@@ -311,16 +311,17 @@ export class GameInput {
   /** how far the view is turned aside: -1 left, 1 right */
   get lookAside(): number { return this.controls.rear === undefined ? this.rightStick('look') : 0; }
   private rightStick(forWhat: 'look' | 'steer'): number {
-    const { hand } = this; return this.device === 'gamepad' && hand?.known && (forWhat === 'steer' || hand.trust > 0) ? stickCurve(hand.state.rx) : 0;
+    const { hand } = this; return this.device === 'gamepad' && hand?.known && (forWhat === 'steer' ? hand.centred : hand.trust > 0) ? stickCurve(hand.state.rx) : 0;
   }
   /**
    * Some controllers have a pedal where the right stick should be, and that one does not come back to the middle. So whatever is there may turn the view only four times
    * as long as it has rested in the middle, half a minute at most; and what speaks for the first time from near its end may be a pedal or a quick thumb: four seconds.
+   * The rear wheels wait for that first rest too, then take the stick for as long as it is held.
    */
   private rely(hand: Hand, dt: number): void {
     const { rx } = hand.state;
     if (stickCurve(rx)) { hand.calm = 0; hand.trust = Math.max(0, Math.min(hand.trust, hand.heard || Math.abs(rx) < 0.5 ? 30 : 4) - dt); }
-    else if ((hand.calm += dt) > 0.25) hand.trust = Math.min(30, hand.trust + dt * 4);
+    else if ((hand.calm += dt) > 0.25) { hand.centred = true; hand.trust = Math.min(30, hand.trust + dt * 4); }
     hand.heard ||= rx !== 0;
   }
 
