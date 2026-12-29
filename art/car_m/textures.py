@@ -156,7 +156,8 @@ def tyre():
     for v in (0.325, 0.675):
         for k in range(76): x = k * w / 76; dh.rectangle([x, v * h - 9, x + 6, v * h + 9], fill=175)
     for half in (0, 1):
-        strip = Image.new('L', (w, int(h * 0.2)), 0); words = [fit(text_img(txt, hh, (255, 255, 255, 255), fnt), h=hh) for txt, fnt, hh in (('TARN', XBI, 62), ('HOPSCOTCH', XB, 46), ('185/55 R15', CB, 34), ('TARN', XBI, 62), ('HOPSCOTCH', XB, 46), ('GRAVEL', CB, 26))]
+        strip = Image.new('L', (w, int(h * 0.2)), 0); words = [fit(text_img(txt, hh, (255, 255, 255, 255), fnt), h=hh) for txt, fnt, hh in (('TARN', XBI, 62), ('HOPSCOTCH', XB, 46), ('185/55 R15', CB, 34), ('TARN', XBI, 62), ('HOPSCOTCH', XB, 46), ('RALLY', CB, 26))]
+        words[-1] = words[-1].resize((109, 23))  # keep the gaps round the wheel
         gap = (w - sum(q.width for q in words)) / len(words); x = gap / 2; assert gap > 60, gap                                              # once round, and no word over the seam
         for q in words: strip.paste(255, (int(x), (strip.height - q.height) // 2), q.getchannel('A')); x += q.width + gap
         strip = strip.rotate(180) if half else strip; y0 = int(h * (0.745 if half == 0 else 0.055)); m = strip.filter(ImageFilter.GaussianBlur(0.8)); hgt.paste(ImageChops.lighter(hgt.crop((0, y0, w, y0 + strip.height)), ImageChops.add(Image.new('L', strip.size, 128), m.point(lambda v: int(v * .45)))), (0, y0)); col.paste((48, 48, 49), (0, y0), m.point(lambda v: int(v * .75))); rgh.paste(190, (0, y0), m)

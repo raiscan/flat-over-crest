@@ -1,4 +1,4 @@
-import { CAR_SPEC, TYRES, type Ground, type Livery, type CarId, type CoDriverId, type CarPose, type PlaceId, type Quat, type SceneFrame, type Settings, type SimEvent, type VehicleState } from '../contracts.ts';
+import { CAR_SPEC, TYRES, isTruck, type Ground, type Livery, type CarId, type CoDriverId, type CarPose, type PlaceId, type Quat, type SceneFrame, type Settings, type SimEvent, type VehicleState } from '../contracts.ts';
 import { vehicleState } from '../shared/pose.ts';
 import { ARM_PARTS, hold } from './arms.ts';
 import { CarModel, KIND, MAX_MATERIALS, type Part } from './carmodel.ts';
@@ -70,7 +70,7 @@ class Rig {
 
 const COMMON_CAR = `
 uniform sampler2D uParts; uniform vec4 uAt, uWas, uBlur, uBodyQuat; uniform vec4 uMat[${MAX_MATERIALS * 2}]; uniform vec4 uDirt, uDirtCol, uDent[12]; uniform vec4 uGlow[3], uDots[${MOST_DOTS}]; uniform int uDotN;
-uniform vec4 uTyre; uniform vec2 uTyreBack; // 0 gravel, 1 road, 2 snow; how far out the tread lies, half its width; wears a ring in the colour of its kind. The size of the back wheels
+uniform vec4 uTyre; uniform vec2 uTyreBack; // 0 gravel, 1 road, 2 snow, 3 bike road, 4 bike road with grooves in the mesh; how far out the tread lies, half its width; wears a ring in the colour of its kind. The size of the back wheels
 #define KIND_PAINT ${KIND.paint}
 #define KIND_TYRE ${KIND.tyre}
 #define KIND_INSIDE ${KIND.inside}
@@ -126,7 +126,18 @@ const TREAD = `{
   if (uTyre.w > 0.5 && a > 0.55) { float ring = smoothstep(0.0055 + px, 0.0055 - px * 0.5, abs(under - 0.047)); vec3 tone = uTyre.x < 0.5 ? vec3(0.80, 0.20, 0.012) : uTyre.x < 1.5 ? vec3(0.74, 0.72, 0.66) : vec3(0.07, 0.40, 0.92);
     s.albedo = mix(s.albedo, tone * (0.86 + 0.28 * vnoise3(w * 160.0)), ring * 0.94); s.rough = mix(s.rough, 0.62, ring); }
   float near = 1.0 - smoothstep(0.004, 0.011, px);
-  if (uTyre.x > 0.5 && uTyre.x < 1.5 && under < 0.022) {
+  if (uTyre.x > 2.5) {
+    /* Rubber polished by the road, right round the crown of a motorbike tyre. Leave the writing on the walls. */
+    float top = 1.0 - smoothstep(0.75, 0.95, a), polish = top * (1.0 - smoothstep(0.025, 0.055, under));
+    s.albedo = mix(s.albedo, vec3(0.012, 0.013, 0.014) * (0.86 + 0.28 * vnoise3(w * 80.0)), polish);
+    s.rough = mix(s.rough, 0.52 + 0.22 * a, polish);
+    if (uTyre.x < 3.5) {
+      /* The six drawn on road tyres have no open grooves. Sweep the water off to either side. */
+      float pitch = size.x * 6.2831853 / 14.0, q = turn / pitch + sign(x) * 0.25 + a * (2.6 - a) * size.y / pitch;
+      float cut = (1.0 - smoothstep(0.002, 0.005 + px, abs(fract(q) - 0.5) * pitch)) * smoothstep(0.06, 0.2, a) * polish * near;
+      n = dent(n, s.rel, -0.002 * cut); s.albedo *= 1.0 - 0.9 * cut; s.ao *= 1.0 - 0.6 * cut;
+    }
+  } else if (uTyre.x > 0.5 && uTyre.x < 1.5 && under < 0.022) {
     n = s.geo; s.albedo = vec3(0.021, 0.021, 0.022) * (0.86 + 0.28 * vnoise3(w * 55.0)); s.rough = 0.66; s.ao = 0.88;
     float b = a * size.y, lane = min(abs(b - size.y * 0.33), b), hoop = smoothstep(0.0036 + px, 0.0036 - px * 0.5, lane), pitch = size.x * 6.2831853 / 34.0; /* a whole number of cuts, or the last one meets the first askew */
     float q = turn + sign(x) * pitch * 0.5 + (b - size.y * 0.33) * 0.55, cut = smoothstep(0.0024 + px, 0.0024 - px * 0.5, abs(fract(q / pitch) - 0.5) * pitch) * smoothstep(0.36, 0.42, a) * smoothstep(1.02, 0.86, a), groove = max(hoop, cut * 0.9);
@@ -466,16 +477,17 @@ export class Car implements Drawable {
     if (kind === 'main') { const d = Math.hypot(x, y, z) * (this.r.view.fov / 1.0); this.lodMain = this.inside || d < 16 ? 0 : d < 48 ? 1 : 2; }
   }
   private bindBody(p: Program, m: CarModel, rig: Rig, eye: ArrayLike<number>, ghost: boolean) {
-    const plain = ghost || m.shaped && (quad(m.id) || !!CAR_SPEC[m.id].rear || this.tyres[0] !== m.fitted); // those have shapes of their own (biketyres.ts, farmtyres.ts, quadtyres.ts)
-    const at = rig.pos, was = rig.was, pe = this.r.view.prevPos; p.t('uParts', rig.table).f('uAt', at[0] - eye[0], at[1] - eye[1], at[2] - eye[2], this.scraped && !ghost ? 1 : 0).f('uWas', was[0] - pe[0], was[1] - pe[1], was[2] - pe[2], 0).f('uBodyQuat', ...rig.quat).v('uMat', m.materials).f('uDirt', ...(ghost ? [0, 0, 0, 0] : this.dirt) as [number, number, number, number]).f('uDirtCol', ...this.dirtColor, ghost ? 0.18 / this.r.air.exposure : 0).v('uDent', ghost ? NONE : this.dents).f('uTyre', plain ? 0 : this.tyres[0], m.tread[0], m.tread[1], plain ? 0 : this.tyres[1]).f('uTyreBack', m.tread[2], m.tread[3]);
+    const round = !ghost && this.tyres[0] === 1 && CAR_SPEC[m.id].bike && !quad(m.id);
+    const plain = ghost || isTruck(m.id) || quad(m.id) || m.shaped && (!!CAR_SPEC[m.id].rear || this.tyres[0] !== m.fitted); // the tread and ring are in the mesh
+    const at = rig.pos, was = rig.was, pe = this.r.view.prevPos; p.t('uParts', rig.table).f('uAt', at[0] - eye[0], at[1] - eye[1], at[2] - eye[2], this.scraped && !ghost ? 1 : 0).f('uWas', was[0] - pe[0], was[1] - pe[1], was[2] - pe[2], 0).f('uBodyQuat', ...rig.quat).v('uMat', m.materials).f('uDirt', ...(ghost ? [0, 0, 0, 0] : this.dirt) as [number, number, number, number]).f('uDirtCol', ...this.dirtColor, ghost ? 0.18 / this.r.air.exposure : 0).v('uDent', ghost ? NONE : this.dents).f('uTyre', round ? (m.fitted ? 3 : 4) : plain ? 0 : this.tyres[0], m.tread[0], m.tread[1], plain ? 0 : this.tyres[1]).f('uTyreBack', m.tread[2], m.tread[3]);
     if (!ghost) { this.lampGlow.set(rig.blur, 8); p.v('uGlow', this.lampGlow); } else { GHOST_GLOW.set(rig.blur, 8); p.v('uGlow', GHOST_GLOW); }
     p.v('uRed', this.red).v('uTripAt', this.trip.at).v('uTripInk', this.trip.ink).t('uLivery', m.livery).t('uFine', m.paintBumps ?? m.livery).t('uCols', m.colors).t('uBumps', m.bumps).v('uDots', m.dots).i('uDotN', ghost || !CAR_SPEC[m.id].dots ? 0 : Math.min(MOST_DOTS, this.dots)).f('uLook', ghost ? this.ghostLook() : 0, m.paintBumps ? 1 : 0, ghost ? 0 : this.snow);
   }
   /** how much of the ghost one sees: less and less when it is right beside or inside one's own car */
   private ghostLook() { const a = (this.mine ?? this).rig.pos, b = (this.mine ? this.rig : this.ghostRig).pos, d = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); return 0.10 + 0.80 * Math.min(1, Math.max(0, (d - 2.5) / 9)); }
   private drawSolid(p: Program, m: CarModel, rig: Rig, lod: number, dark = false) {
-    const l = m.lods[lod], g = this.r.g, copies = (rig as Rig & { copies?: number }).copies ?? 1; p.f('uBlur', 0, 1, 0, 0); g.draw(l.solid, 1, 0, l.wheels[0]); if (dark) g.draw(l.solid, 1, ...l.belly); const last = l.wheels[l.wheels.length - 1]; if (last > l.wheels[0]) { p.f('uBlur', 0, copies, m.index.get('wheel_FL') ?? 0, 1); g.draw(l.solid, copies, l.wheels[0], last - l.wheels[0]); }
-    if (l.sets.length) { const [kind, ringed] = rig === this.ghostRig ? [m.fitted, 0] : this.tyres, [a, b] = m.pieces[kind]![ringed]!; g.draw(l.solid, copies, l.sets[a], l.sets[b] - l.sets[a]); }
+    const l = m.lods[lod], g = this.r.g, copies = (rig as Rig & { copies?: number }).copies ?? 1; p.f('uBlur', 0, 1, 0, 0); g.draw(l.solid, 1, 0, l.wheels[0]); if (dark) g.draw(l.solid, 1, ...l.belly); const last = l.wheels[l.wheels.length - 1]; if (last > l.wheels[0]) { p.f('uBlur', 0, copies, m.index.get('wheel_FL') ?? 0, 1); if (!isTruck(m.id)) g.draw(l.solid, copies, l.wheels[0], last - l.wheels[0]); }
+    if (l.sets.length) { const ghost = rig === this.ghostRig, [a, b] = m.pieces[ghost ? m.fitted : this.tyres[0]]![ghost ? 0 : this.tyres[1]]!; g.draw(l.solid, copies, l.sets[a], l.sets[b] - l.sets[a]); }
   }
   draw(pass: 'g' | 'shadow' | 'probe', index: number) {
     if (this.absent(pass, index)) return; const g = this.r.g, m = this.model, p = this.prog[pass]; g.cull('none');

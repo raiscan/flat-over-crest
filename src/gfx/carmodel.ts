@@ -1,5 +1,4 @@
 import { quad } from '../shared/quads.ts';
-import { quadTyres } from './quadtyres.ts';
 import { frameOf } from '../shared/bikes.ts';
 import { CAR_SPEC, METAL_PAINT, WRAPS, isTruck, type CarId, type CarSpec, type CoDriverId, type Livery, type WrapId } from '../contracts.ts';
 import { frameYield } from '../shared/card.ts';
@@ -12,6 +11,8 @@ import { MOST_DOTS, dotsOn } from './dots.ts';
 import { ATTR, type Device, type Mesh, type Program, type Tex } from './gl.ts';
 import { uploadSheet } from './sheets.ts';
 import { BIKE_PIECE_OF, bikeTyres } from './biketyres.ts';
+import { quadTyres } from './quadtyres.ts';
+import { truckTyres } from './trucktyres.ts';
 import { PIECE_OF, tyreSets } from './farmtyres.ts';
 import { loadGLB, type Node } from './glb.ts';
 import { FULL_VERTEX, HEAD } from './glsl.ts';
@@ -35,7 +36,7 @@ type RGB = [number, number, number];
 interface MaterialEntry { road?: [number, number, number, number, number]; base_color?: number[]; base?: number[]; roughness?: number; metallic?: number; clearcoat?: number; textures?: Record<string, string>; metals?: { gold: RGB; silver: RGB; bronze: RGB } }
 type Table = Record<string, MaterialEntry>;
 export interface Part { name: string; at: RGB; turn: [number, number, number, number]; /** what a steering wheel or needle turns about: the way it is thin */ axis: RGB }
-export interface Lod { solid: Mesh; glass: Mesh; /** where the four wheels (a truck may have six) begin among the solid triangles, and where the last one ends */ wheels: number[]; /** a tractor: where each piece of its three sets of tyres begins (farmtyres.ts) */ sets: number[]; /** where the closed belly begins that only shadows are made of, and its length */ belly: [number, number] }
+export interface Lod { solid: Mesh; glass: Mesh; /** where the four wheels (a truck may have six) begin among the solid triangles, and where the last one ends */ wheels: number[]; /** where each piece of the shaped tyres begins */ sets: number[]; /** where the closed belly begins that only shadows are made of, and its length */ belly: [number, number] }
 type NumberPlace = { u: number; v: number; width: number; height: number; angle: number; color: number[] };
 /** the direction a flat round part is thinnest in, of its own y and z (exporters differ) */
 function thin(n: Node): RGB { const lo = [9, 9, 9], hi = [-9, -9, -9]; for (const p of n.parts) for (let i = 0; i < p.position.length; i++) { const k = i % 3, v = p.position[i]; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; } return hi[2] - lo[2] < hi[1] - lo[1] ? [0, 0, 1] : [0, 1, 0]; }
@@ -100,6 +101,8 @@ interface Choice { look: Livery; current?(): boolean }
 /** A single colour needs no mask. Trim needs the zones, a competition car the lettering as well. */
 const sheetsFor = (id: CarId, l: Livery) => !l.plain ? 2 : CAR_SPEC[id].paint === 'colours' && l.primary === l.secondary && l.secondary === l.accent ? 0 : 1;
 const WHEELS = ['wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR', 'wheel_ML', 'wheel_MR' /* the first of two axles behind: it goes with the last one */];
+// Rims, gravel, its ring, road ring, road, rims again, snow, its ring. One draw whichever set is on.
+const TRUCK_PIECES = [[[0, 2], [0, 3]], [[4, 6], [3, 6]], [[5, 7], [5, 8]]] as const;
 export const MAX_MATERIALS = 40;
 
 /**
@@ -143,7 +146,7 @@ export class CarModel {
   /** closed simple shape for ray tracing: nine numbers per triangle, car space */ proxy = new Float32Array(0); /** where its spots go, when it has any (dots.ts) */ dots = NO_DOTS; private proxyUv = new Float32Array(0); /** r g b, kind: 0..1 = how shiny, 2 and up = KIND of a lamp */ proxyColor = new Float32Array(0);
   /** the driver's arms, and what moves them; null: a car nobody holds the wheel of */ arms: Arms | null = null;
   /** the tyres: how far out their tread lies, half their width; the same behind */ tread: [number, number, number, number] = [0.325, 0.1, 0.325, 0.1];
-  /** a tractor and a motorbike have other tyres of their own shape: which pieces belong to which, and which of them they were drawn with (0 gravel, 1 road) */ get shaped() { return quad(this.id) || !!frameOf(this.id) || (CAR_SPEC[this.id].rear?.[0] ?? 0) > 0.5; /* not a car that is only wider behind */ } get pieces() { return frameOf(this.id) ? BIKE_PIECE_OF : PIECE_OF; } get fitted() { return frameOf(this.id)?.road ? 1 : 0; }
+  /** For tyres of their own shape: which pieces belong to which, and which of them they were drawn with (0 gravel, 1 road) */ get shaped() { return isTruck(this.id) || quad(this.id) || !!frameOf(this.id) || (CAR_SPEC[this.id].rear?.[0] ?? 0) > 0.5; /* not a car that is only wider behind */ } get pieces() { return isTruck(this.id) ? TRUCK_PIECES : frameOf(this.id) ? BIKE_PIECE_OF : PIECE_OF; } get fitted() { return frameOf(this.id)?.road ? 1 : 0; }
   /** counts repaints, so that the ray tracer knows when to fetch the colours again */ changed = 0;
   private metals: { gold: RGB; silver: RGB; bronze: RGB } = { gold: [0.88, 0.55, 0.17], silver: [0.80, 0.81, 0.83], bronze: [0.62, 0.30, 0.13] };
   /** the car this one borrows shape and pictures from: only the paint is its own */ of: CarModel | null = null;
@@ -235,16 +238,25 @@ export class CarModel {
   /** position f32x3, normal s16x4, uv f32x2, colour u8x4, (part, material, and for tyres `outline`: under, lean) u8x4 */
   private async build(nodes: Node[], level: number, live = true): Promise<Lod> {
     const wheel = (n: Node) => WHEELS.indexOf(n.name), all = nodes.filter(n => n.parts.length).sort((a, b) => wheel(a) - wheel(b)), ends: number[] = [], sets: number[] = []; let from = 0;
-    const hubs = this.shaped ? all.filter(n => wheel(n) >= 0) : [], spec = CAR_SPEC[this.id];
-    const own = !hubs.length ? [] : quad(this.id) ? quadTyres(hubs, spec, level) : frameOf(this.id) ? bikeTyres(hubs, spec, this.fitted, level) : tyreSets(hubs, level), bare = own.length ? all.map(n => wheel(n) < 0 ? n : { ...n, parts: n.parts.filter(p => p.material !== 'tyre') }) : all, first = new Map(own.map((g, i) => [g[0], i])), sorted = [...bare, ...own.flat()];
+    const truck = isTruck(this.id), wheels = this.shaped ? all.filter(n => wheel(n) >= 0) : [], spec = CAR_SPEC[this.id];
+    const own = truck ? truckTyres(wheels, spec, spec.radius === .6 ? .33 : .35, level)
+      : quad(this.id) ? quadTyres(wheels, spec, level)
+      : frameOf(this.id) ? bikeTyres(wheels, spec, this.fitted, level) : this.shaped ? tyreSets(wheels, level) : [];
+    const bare = own.length ? all.map(n => wheel(n) < 0 ? n : { ...n, parts: n.parts.filter(p => p.material !== 'tyre') }) : all, first = new Map(own.map((g, i) => [g[0], i])), sorted = [...bare, ...own.flat()];
     const panes = CAR_SPEC[this.id].doors ? [] /* doors that swing up bring their own windows */ : this.panes;
     let since = performance.now();
     const make = async (glass: boolean) => {
       let checkAt = 8192;
       const belly = glass ? [] : bellyOf(CAR_SPEC[this.id]); let n = belly.length * 8, t = belly.length * 36; for (const q of sorted) for (const p of q.parts) if (GLASS.has(p.material) === glass) { n += p.position.length / 3; t += p.index.length; }
+      if (truck && !glass) for (const q of bare) if (wheel(q) >= 0) for (const p of q.parts) t += p.index.length;
       const bytes = new ArrayBuffer(Math.max(1, n) * 36), f = new Float32Array(bytes), s = new Int16Array(bytes), u = new Uint8Array(bytes), idx = new Uint32Array(t); let v = 0, k = 0;
       for (const q of sorted) {
-        if (!glass && first.has(q)) { if (!sets.length) ends.push(k); sets.push(k); } else if (!glass && wheel(q) >= 0 && !sets.length) ends.push(k); const part = this.index.get(q.name) ?? 0;
+        if (!glass && first.has(q)) {
+          if (!sets.length) { ends.push(k); if (truck) sets.push(ends[0]); }
+          if (truck && first.get(q) === 4) /* copy only the rim indices between road and snow */ { sets.push(k); idx.copyWithin(k, ends[0], ends.at(-1)!); k += ends.at(-1)! - ends[0]; }
+          sets.push(k);
+        } else if (!glass && wheel(q) >= 0 && !sets.length) ends.push(k);
+        const part = this.index.get(q.name) ?? 0;
         for (const p of q.parts) { if (GLASS.has(p.material) !== glass) continue; const mat = this.material(/^needle_/.test(q.name) && !/^(dash|metal)/.test(p.material) ? NEEDLE + p.material : p.material), c = p.position.length / 3, tyre = (!own.length || !!frameOf(this.id) && own[1 + this.fitted]!.includes(q)) && p.material === 'tyre' && wheel(q) >= 0 ? outline(p.position) : null; if (tyre && this.lods.length !== 1) /* the finest shape there is so far, not the coarsest */ { const { radius, half } = tyre, [r, h, back, wide] = this.tread, behind = wheel(q) > 1; this.tread = !CAR_SPEC[this.id].rear ? [radius, half, radius, half] : behind ? [r, h, radius, half] : [radius, half, back, wide]; }
           for (let i = 0; i < c; i++) { const o = (v + i) * 36, F = o >> 2, S = o >> 1; f[F] = p.position[i * 3]; f[F + 1] = p.position[i * 3 + 1]; f[F + 2] = p.position[i * 3 + 2]; for (let a = 0; a < 3; a++) s[S + 6 + a] = Math.round(Math.max(-1, Math.min(1, p.normal[i * 3 + a])) * 32767); f[F + 5] = p.uv ? p.uv[i * 2] : 0; f[F + 6] = p.uv ? p.uv[i * 2 + 1] : 0; for (let a = 0; a < 4; a++) u[o + 28 + a] = p.color ? p.color[i * 4 + a] : a === 1 || a === 2 ? 60 : 255; u[o + 32] = part; const d = glass && q.name === 'glass' && paneAt(panes, p.position, p.normal, i); if (d) { u[o + 32] = this.index.get(d.name) ?? part; for (let a = 0; a < 3; a++) f[F + a] -= d.at[a]; } u[o + 33] = mat; if (tyre) { u[o + 34] = tyre.under[i]; u[o + 35] = tyre.lean[i]; } }
           for (let i = 0; i < p.index.length; i++) idx[k + i] = p.index[i] + v; k += p.index.length; v += c;
