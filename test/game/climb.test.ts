@@ -1,7 +1,11 @@
 import { expect, test } from 'bun:test';
 import { CameraRig, DRIVE_CAMERAS, newCamera } from '../../src/game/camera.ts';
+import { HillBook, Round, higher, ribbon, type Mark } from '../../src/game/climb.ts';
+import { RunTape } from '../../src/game/pose.ts';
+import { Ghost, packGhost } from '../../src/game/records.ts';
 import { HILLS, solo } from '../../src/shared/climb.ts';
 import { HillBike } from '../../src/sim/climb.ts';
+import { gas } from '../sim/fixture.ts';
 import { createGround, generateStage } from '../../src/stage/index.ts';
 
 test('one saddle, two wheels', () => {
@@ -26,4 +30,59 @@ test('see the crest from the start and look up the bank from every seat', async 
     expect(up + camera.fov / 2).toBeGreaterThan(Math.atan2(hill.rise, hill.length));
     for (const view of DRIVE_CAMERAS) expect(look(.65 * hill.length, view), view).toBeGreaterThan(.35);
   }
+});
+const hill = HILLS[0];
+const mark: Mark = { bike: 'conker', x: 3, s: 63, height: hill.bronze, time: null };
+const top: Mark = { ...mark, height: hill.rise, s: hill.length, time: 23 };
+
+test('height wins until somebody goes over, then time wins', () => {
+  expect(ribbon(hill, mark)).toBe('bronze'); expect(ribbon(hill, { ...mark, height: hill.silver })).toBe('silver'); expect(ribbon(hill, top)).toBe('gold');
+  expect(higher({ ...mark, height: hill.bronze - 1, s: hill.length }, mark)).toBe(false);
+  expect(higher({ ...mark, height: hill.rise }, top)).toBe(false);
+  expect(higher({ ...top, time: 22.99 }, top)).toBe(true);
+  expect(higher({ ...top }, top)).toBe(false);
+});
+
+test('a fourth go starts another round and unseating the rider does not improve the mark', async () => {
+  const stage = await generateStage(hill), ground = createGround(stage), round = new Round(), bike = new HillBike(stage, ground, 'conker');
+  for (const height of [12, 43, 39]) {
+    round.next(); bike.height = height; bike.time = 5; bike.end = 'back'; round.finish(bike);
+  }
+  expect(round.best?.height).toBe(43); expect(round.best?.time).toBeNull();
+  round.next(); expect(round.best).toBeNull(); expect(round.tries).toHaveLength(0);
+});
+
+test('two windows, a full book, a broken flag and a reset all leave every old save alone', () => {
+  const old = [['foc.v1.records', 'times'], ['foc.v1.ghost.random-1', 'keep'], ['foc.v1.settings', 'the old car']] as [string, string][];
+  const disk = new Map(old), store = () => ({
+    getItem: (k: string) => disk.get(k) ?? null,
+    setItem: (k: string, v: string) => { if (v.length > 300) throw new Error('full'); disk.set(k, v); },
+    removeItem: (k: string) => { disk.delete(k); },
+  });
+  const a = new HillBook(store), b = new HillBook(store);
+  expect(a.keep(hill, top, () => 'x'.repeat(400))).toBe(true);
+  expect(b.keep(hill, mark, () => { throw new Error('no need to pack'); })).toBe(false);
+  expect(b.best(hill)).toEqual({ ...top, ghost: undefined });
+  expect(b.keep(hill, { ...top, bike: 'puddle', time: 1 }, () => 'no')).toBe(false);
+  expect(b.keep(hill, { ...top, time: 20 }, () => 'film')).toBe(true);
+  expect(new HillBook(store).best(hill)?.ghost).toBe('film');
+  for (const saved of ['{', 'null', JSON.stringify({ [hill.id]: { ...top, x: 99e5 } }), JSON.stringify({ [hill.id]: { ...mark, time: 1 } })]) {
+    disk.set('foc.v1.climb', saved); expect(new HillBook(store).best(hill)).toBeNull();
+  }
+  b.reset(); expect([...disk]).toEqual(old); expect(b.best(hill)).toBeNull();
+  const blocked = new HillBook(() => { throw new Error('blocked'); });
+  expect(blocked.keep(hill, mark, () => null)).toBe(true); expect(blocked.best(hill)?.height).toBe(mark.height);
+});
+
+test('the ghost follows both tyres off centre all the way to the mark', async () => {
+  const stage = await generateStage(hill), ground = createGround(stage), tape = new RunTape(), bike = new HillBike(stage, ground, 'conker');
+  const dt = 1 / 120, full = gas(); bike.place(0, -3); tape.push(bike.state, 0);
+  for (let i = 1; i <= 120 * 66 && !bike.end; i++) {
+    bike.step(dt, full, []); if (!(i % 2) || bike.end) tape.push(bike.state, i * dt);
+  }
+  expect(bike.end).not.toBeNull();
+  const ghost = Ghost.open(packGhost(tape, stage.road, hill, bike.id), stage.road, hill)!;
+  const last = ghost.sample(ghost.duration);
+  for (let i = 0; i < 3; i++) expect(Math.abs(last.pos[i] - bike.state.pos[i])).toBeLessThan(.01);
+  expect(last.shed).toBeDefined(); expect(ghost.duration).toBeCloseTo(bike.time, 6);
 });
