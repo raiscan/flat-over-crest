@@ -7,7 +7,8 @@
  * So a quick screen (100, 144 pictures a second) takes the sharpness down to SHARP and no farther: below that only a machine
  * pays that can't hold 60, and as soon as it shows more it gets a step back, on the road too. Three steps down and still too slow?
  * Then a look from the very bottom and one at SHARP tell whether it is the dots at all. If it is the processor, SHARP stays.
- * And whoever has ended up at the bottom, and is too slow even there, gets a look at SHARP in the menu now and then.
+ * And whoever has ended up at the bottom, and is too slow even there, gets a look at SHARP in the menu now and then. On the road
+ * only when the bottom turns out as slow as the picture the verdict came from: then it was a moment that deceived.
  */
 export const LADDER = [0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.77, 0.85, 1];
 const TOP = LADDER.length - 1;
@@ -23,7 +24,7 @@ export class Pace {
   /** the sharpest step for now: the one above it was too much, right after it was raised, and stays shut for a while */ private ceiling = TOP; private shut = 0; private raisedAt = -1e9;
   /** until when fewer dots are known to be no use: on the road, and at calm moments */ private hold = [0, 0];
   /** the last step we were sure of: three below it comes a look from the bottom, and at once if the last one did not blame the dots. When one did */ private known = TOP; private doubt = false; private blamed = -1e9; private movedAt = 0;
-  /** 1: at the very bottom, 2: at SHARP. A few seconds that nobody has to remember. How it went before, and at the bottom */ looking = 0; private before: Went | null = null; private floor: Went | null = null;
+  /** 1: at the very bottom, 2: at SHARP. A few seconds that nobody has to remember. How it went before, how at the bottom, and the step to go back to */ looking = 0; private before: Went | null = null; private floor: Went | null = null; private back = 0;
   constructor(start: number) { this.step = this.known = nearest(start); }
   get scale() { return LADDER[this.step]; }
   /** milliseconds between two pictures of the screen itself, as far as we have seen */
@@ -47,28 +48,28 @@ export class Pace {
       if (same(before!, this.floor = went)) return go(SHARP, 2);
       this.doubt = false; this.known = before!.step; this.blamed = now; return !behind && this.known - 1 > step && go(this.known - 1);
     }
-    if (looking === 2) { // from SHARP: just as quick? Then it stays. Otherwise back to where it began. The next look comes without three steps before it, but not soon
-      this.doubt = true; this.hold[kind] = now + (this.hold[kind] ? 300000 : 30000); return !same(went, floor!) && go(before!.step);
+    if (looking === 2) { // from SHARP: just as quick? Then it stays, and what was said about the dots before was wrong. Otherwise back to where it began. The next look comes without three steps before it, but not soon
+      this.doubt = true; this.hold[kind] = now + (this.hold[kind] ? 300000 : 30000); if (!same(went, floor!)) return go(this.back); this.blamed = -1e9; return false;
     }
     if (behind && now > this.hold[kind]) { // too much: down
-      if (!step) { this.before = this.floor = went; return calm && go(SHARP, 2); }
+      if (!step) { this.floor = went; this.back = 0; return (calm || !!before && before.step > 3 && same(before, went)) && go(SHARP, 2); } // a verdict that fell below .6 is no measure: too few dots lie between
       if (now - this.raisedAt < 30000) { this.ceiling = step - 1; this.shut = now + 180000; }
-      if ((this.doubt || this.known - step > 2) && now - this.blamed > 60000) { this.before = went; return go(0, 1); }
+      if ((this.doubt || this.known - step > 2) && now - this.blamed > 60000) { this.before = went; this.back = step; return go(0, 1); }
       return go(step - 1);
     }
     if (now > this.shut) this.ceiling = TOP;
-    const spare = step < SHARP && each < 16.5 /* more than 60, so the screen is a quick one */, room = calm ? this.calmFor > 500 && now - this.raisedAt > 1500 && (spare || idle > 0.93 && late < 0.02) : spare && now - this.movedAt > 10000;
+    const spare = step < SHARP && each < (calm && this.interval < 12 ? SMOOTH : 16.5) /* more than 60, so the screen is a quick one. On one that is known to be quick 60 will do in the menu: some browsers take every second beat and never show more */, room = calm ? this.calmFor > 500 && now - this.raisedAt > 1500 && (spare || idle > 0.93 && late < 0.02) : spare && now - this.movedAt > 10000;
     if (room && step < this.ceiling) { this.raisedAt = now; this.known = Math.max(this.known, step + 1); return go(step + 1); }
     return false;
   }
   /** Nobody looks at the world for a while, because a road is being made. What was too much on the last one says nothing about the next. */
-  leave() { this.left = true; this.hold = [0, 0]; this.ceiling = TOP; this.raisedAt = this.blamed = -1e9; }
+  leave() { this.left = true; this.doubt = false; this.before = null; this.hold = [0, 0]; this.ceiling = TOP; this.raisedAt = this.blamed = -1e9; }
   private fresh() { this.seen = this.late = this.idle = this.spent = 0; }
   /** Another scene: how quick the last one was says nothing about this one. A look that was cut short ends where it began. */
-  private again(now: number) { const short = this.looking > 0; if (short) this.step = this.before!.step; this.fresh(); this.looking = 0; this.known = Math.max(this.step, SHARP); this.movedAt = now; return short; }
+  private again(now: number) { const short = this.looking > 0; if (short) this.step = this.back; this.fresh(); this.looking = 0; this.known = Math.max(this.step, SHARP); this.movedAt = now; return short; }
 }
 /** Was the sharper step about as quick as the softer one? Part of the share of dots given away has to come back as time, and more of it when even the softer one falls behind. */
-const same = (a: Went, b: Went) => b.each > a.each * (1 - (b.late > 0.16 && b.each > SMOOTH ? 0.3 : 0.08) * (1 - (LADDER[b.step] / LADDER[a.step]) ** 2));
+const same = (a: Went, b: Went) => b.each > a.each * (1 - (b.late > 0.16 && b.each > SMOOTH ? 0.2 : 0.08) * (1 - (LADDER[b.step] / LADDER[a.step]) ** 2));
 export const nearest = (scale: number) => { let k = 0; LADDER.forEach((s, i) => { if (Math.abs(s - scale) < Math.abs(LADDER[k] - scale)) k = i; }); return k; };
 /** a careful first guess: about four million dots, whatever the screen */
 export const firstScale = (width: number, height: number) => Math.min(1, Math.sqrt(3.4e6 / Math.max(1, width * height)));

@@ -92,7 +92,17 @@ test('what the last step costs is not paid with all the others', () => { // all 
 });
 test('a slow road says nothing about the next one', () => { // 30 a second whatever is drawn, and then .77 is needed for 60
   const r = play({ hz: 60, fixed: 0, full: 0, code: 0, lock: true, start: 1, seconds: 100, calm: () => false, cost: (t, dots) => t < 60 ? 30 : 7 + 16 * dots, loading: (_, t) => t >= 60 }); expect(r.scale).toBe(0.77);
+  const heavy = play({ hz: 60, fixed: 0, full: 0, lock: true, start: 1, seconds: 180, calm: () => false, cost: (t, dots) => t < 60 ? 26 : 15 + 26 * dots, loading: (_, t) => t >= 60 }); expect(heavy.scale).toBeGreaterThanOrEqual(0.65); // 30 a second there too, down to .4
 });
 test('a browser that waits for the next beat does not end up with fewer dots than it needs', () => { // .55 is the sharpest that makes all 60, and .4 makes them too
   const r = play({ hz: 60, fixed: 7, full: 28, start: 0.85, seconds: 60, calm: () => false, lock: true, code: 0 }); expect(r.scale).toBe(0.55); expect(r.changes.length).toBeLessThan(9);
+});
+test('a weak card is not left with 43 pictures a second when 54 are to be had', () => {
+  for (const hz of [60, 144]) expect(play({ hz, fixed: 17, full: 9, start: 1, seconds: 180, calm: () => false, wobble: 0.05 }).rate).toBeGreaterThan(50);
+});
+test('a moment that deceived does not keep the picture soft for a whole race', () => { // the processor has less to do just while the bottom is looked at
+  const r = play({ hz: 60, fixed: 19, full: 0, code: 0, lock: true, start: 0.85, seconds: 60, calm: () => false, load: t => 1 - 0.2 * Math.exp(-(((t - 7) / 2) ** 2)) }); expect(r.kept).toContain(0.6); expect(r.scale).toBe(0.85);
+});
+test('a browser that takes every second beat of a quick screen gets its sharpness back in the menu', () => {
+  const r = play({ hz: 120, fixed: 8, full: 9, code: 0, lock: true, start: firstScale(3840, 2160), seconds: 60, calm: t => t < 15 }); expect(r.scale).toBe(0.85); expect(r.rate).toBeGreaterThan(59);
 });
