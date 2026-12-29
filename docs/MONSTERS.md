@@ -183,6 +183,7 @@ k.reveal('lid', () => k.box('accent', [0, k.floor + .23, k.tail - .8], [.32, .16
 - `engine: 'hum'` substitutes a quiet motor and four batteries for the V8 and its pipes. Otherwise leave the field out.
 - `bend(speed)` and `landing(speed)` can pick a sound on a clean turn or a hard landing. Return a list of steps made in advance, or undefined. Speed is m/s along the road for a bend and down on to it for a landing. The picture can pass on four different sounds at once.
 - `horn`, `stop` and `off` take a list of steps. Each step is `[start, length, fromHz, toHz, amount, voice]`. Start and length are seconds, relative to the button or the knock. Start several at once for several pipes. Use 0 to 1 for amount, 12 to 9000 Hz, at most 48 steps in four seconds. Voices are `horn`, `sine`, `whine`, `noise`, `clack`, `ring` and `thump`. For a sound of your own see [the synthesiser](../src/audio/monster.ts). These two steps give a sleepy hoot with a rattle at the end.
+- If the horn gets loud, the game turns it down to match the trumpets on the pickup. It keeps the balance between the notes.
 
 ```ts
 horn: [[0, .47, 146, 102, .6, 'horn'], [.38, .14, 740, 165, .28, 'clack']],
