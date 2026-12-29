@@ -14,6 +14,7 @@ export interface Mark {
   time: number | null;
 }
 export interface Try extends Mark { end: End }
+export interface HillResult { hill: Hill; ride: Try; round: Round; record: boolean }
 export interface Best extends Mark { ghost?: string }
 const KEY = 'foc.v1.climb';
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;

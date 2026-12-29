@@ -36,6 +36,7 @@ import type {
   CameraMode, CarId, CoDriverId, GarageBike, HornKind, PaceNote, PlaceId, Settings, ShedCar, StageData, StageSpec, SurfaceId, UiSound, Vehicle, VehicleState,
 } from '../contracts.ts';
 import type { Bike } from '../shared/bikes.ts';
+import type { HillBook, HillResult } from '../game/climb.ts';
 import type { HillBike } from '../sim/climb.ts';
 import type { Shed } from '../game/shed.ts';
 import type { Kind, Privateer, PrivateerResults } from '../game/privateer.ts';
@@ -55,8 +56,8 @@ export type NavInput = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'start
 export type InputDevice = 'keyboard' | 'gamepad' | 'mouse' | 'touch';
 
 export type UIScreen =
-  | 'title' | 'who' | 'menu' | 'race' | 'tracks' | 'stages' | 'random' | 'ready' | 'garage' | 'shed' | 'setup' | 'stickers' | 'shop' | 'cups' | 'prize' | 'present' | 'options' | 'howto' | 'pad' | 'help'
-  | 'career' | 'privateer' | 'rwc' | 'rxwc' | 'dust' | 'two' | 'loading' | 'drive' | 'pause' | 'results' | 'replay' | 'photo';
+  | 'title' | 'who' | 'menu' | 'race' | 'hills' | 'tracks' | 'stages' | 'random' | 'ready' | 'garage' | 'shed' | 'setup' | 'stickers' | 'shop' | 'cups' | 'prize' | 'present' | 'options' | 'howto' | 'pad' | 'help'
+  | 'career' | 'privateer' | 'rwc' | 'rxwc' | 'dust' | 'two' | 'loading' | 'drive' | 'pause' | 'results' | 'hillScore' | 'replay' | 'photo';
 
 /** what is written on a controller's buttons: letters; a cross, a circle, a square, a triangle (`older`: the same, with another word beside them); letters the other way round; nothing we know */
 export type PadSigns = 'letters' | 'shapes' | 'older' | 'turned' | 'plain';
@@ -188,7 +189,8 @@ export interface StartOptions {
  * and allocates nothing.
  */
 export interface HudFrame {
-  climb?: Pick<HillBike, 'height' | 'time' | 'hill' | 'end' | 'started'>;
+  climb?: Pick<HillBike, 'id' | 'height' | 'time' | 'hill' | 'end' | 'started'>;
+  climbTry?: number;
   /** m/s along the car's nose (the interface converts to the chosen units) */
   speed: number;
   /** -1 reverse, 0 neutral, 1..6 */
@@ -439,6 +441,7 @@ export interface UIHost {
   record(stageId: string): StageRecord | null;
   /** the cars' own medals: how many a car has, and whether it has earned the golden sticker */
   medals?: { count(car: CarId): [gold: number, silver: number, bronze: number]; golden(car: CarId): boolean };
+  readonly hillBook?: Pick<HillBook, 'best'>;
   readonly purse: PurseView;
   readonly shed?: Pick<Shed, 'has' | 'open' | 'last' | 'remember' | 'knocks' | 'splashes' | 'best' | 'tried'>;
   /** Try one in the shed without changing the car for the next race. */
@@ -456,7 +459,7 @@ export interface UIHost {
   /** from the pause menu or results: same stage again */
   retry(): void;
   /** leave the stage; the host answers with ui.go('menu') */
-  /** `ready`: not to the menu, but to the page before the next event */ quit(to?: 'ready' | 'stages' | 'random' | 'tracks' | 'menu'): void;
+  /** `ready`: not to the menu, but to the page before the next event */ quit(to?: 'ready' | 'stages' | 'random' | 'tracks' | 'hills' | 'menu'): void;
   /** from results: the host shows the replay and calls ui.go('replay') */
   watchReplay(): void;
   replay(command: ReplayCommand): void;
@@ -523,6 +526,7 @@ export interface GameUI {
   /** move to a screen. 'loading' needs `{ spec }`, 'results' needs a ResultsData, 'two' takes what a race has just brought; the others need nothing. */
   go(screen: 'loading', data: { spec: StageSpec; /** whoever is raced against */ against?: string; /** on a circuit: the one lap for the place on the grid */ heat?: boolean }): void;
   go(screen: 'results', data: ResultsData): void;
+  go(screen: 'hillScore', data: HillResult): void;
   go(screen: 'two', earned?: Reward): void;
   go(screen: Exclude<UIScreen, 'loading' | 'results'>): void;
 

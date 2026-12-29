@@ -7,6 +7,8 @@ import { lessonOf } from './career.ts';
 import { pointed } from './aloud.ts';
 import { ActionBar, Form, Prompts, cycle, pageHead, type Ctx, type FormRow, type Screen } from './core.ts';
 import { css } from './css.ts';
+import { hillById } from '../shared/climb.ts';
+import { altitude } from './climb.ts';
 import { Payout, PurseTag, confetti } from './cups.ts';
 import { clear, h, toggle } from './dom.ts';
 import { LOOK_NAME, QUALIFYING, delta, distance, medalWord, placeWord, speedValue, stageTime, stageTimeWhole, whereabouts } from './format.ts';
@@ -136,6 +138,7 @@ export class LoadingScreen implements Screen {
   private map = new RouteMap(900);
   private shots = new Shots();
   private tipIdx = 0;
+  private tipWord = h('div', 'foc-label');
   private hasMap = false;
   private done = 0;
   private serial = 0;
@@ -148,12 +151,20 @@ export class LoadingScreen implements Screen {
     this.el = h('div', 'foc-screen foc-loading', ...this.shots.els, h('div', 'foc-shade wide'),
       h('div', 'foc-safe', emblem(),
         h('div', 'what', this.placeEl, this.name, this.facts),
-        h('div', 'tip', h('div', 'foc-label', 'Co-driver says'), this.tip),
+        h('div', 'tip', this.tipWord, this.tip),
         this.map.el,
         h('div', 'bar', h('div', 'row', this.label, this.pct), h('div', 'track', this.fill)), this.prompts.el));
   }
   refresh(): void { this.prompts.set(this.free ? [{ nav: 'back', label: 'Back' }] : []); }
   begin(spec: StageSpec, against?: string, heat = false): void {
+    const hill = spec.hill && hillById(spec.id);
+    this.map.el.hidden = !!hill; this.tipWord.textContent = hill ? 'Pick a line' : 'Co-driver says';
+    if (hill) {
+      this.serial++; this.hasMap = true;
+      this.placeEl.textContent = 'Hill climb'; this.name.textContent = hill.name;
+      this.facts.textContent = hill.going + '  ·  ' + altitude(hill.rise, this.ctx.settings().units);
+      this.tip.textContent = hill.hint; this.shots.show(spec.id); this.progress(0, 'Putting up the flags'); return;
+    }
     this.placeEl.textContent = heat ? QUALIFYING : whereabouts(spec);
     this.name.textContent = spec.name;
     this.facts.textContent = [distance(spec.length, this.ctx.settings().units), LOOK_NAME[spec.look], against && `You against ${against}`].filter(Boolean).join('  \u00b7  ');
