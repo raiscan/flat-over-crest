@@ -1,0 +1,77 @@
+import { frameYield } from '../../shared/card.ts';
+import { spawnWorker } from '../../shared/files.ts';
+import { ATTR, type Device, type Mesh, type Program, type Tex } from '../gl.ts';
+import type { Renderer } from '../renderer.ts';
+import { bindShadow, compileSurface, type SurfacePrograms } from '../surface.ts';
+import { stride } from './cut.ts';
+import { across, along, rolls } from './folds.ts';
+import { Cloth, width } from './cloth.ts';
+import { make, type Wardrobe } from './make.ts';
+import { surface } from './surface.ts';
+import type { Outfit } from './wardrobe.ts';
+
+export interface Rig {
+  table: Tex; pos: ArrayLike<number>; was: ArrayLike<number>; wind: number;
+  visible(row: number): boolean;
+}
+let work: Promise<Wardrobe> | undefined;
+function once() {
+  return work ??= new Promise<Wardrobe>((done, fail) => {
+    const worker = spawnWorker('people');
+    // Some file: pages disallow workers. Give the first paint of the garage its turn.
+    const here = () => { worker?.terminate(); void frameYield().then(make).then(done, fail); };
+    if (!worker) return here();
+    worker.onmessage = e => { worker.terminate(); done(e.data); };
+    worker.onerror = worker.onmessageerror = here;
+  });
+}
+
+/** The player and guests draw from these same three buffers. Neither changing car nor opening the garage waits on the tailor. */
+export class People {
+  readonly ready: Promise<void>;
+  private programs: SurfacePrograms;
+  private levels: { mesh: Mesh; starts: number[] }[] = [];
+  private cloth!: Tex; private relief!: Tex;
+
+  constructor(private r: Renderer, ghost: string) {
+    const g = r.g; this.programs = compileSurface(g, surface(ghost));
+    this.ready = once().then(({ tiles, levels, relief }) => {
+      this.cloth = g.texture({ name: 'cloth', width, height: width, kind: 'array', format: 'rgba8', depth: Cloth.Count, levels: 0, wrap: 'repeat', filter: 'mip', aniso: 4 });
+      g.upload(this.cloth, tiles, { depth: Cloth.Count }); g.mips(this.cloth);
+      this.relief = g.texture({ name: 'folds', width: across, height: along, kind: 'array', format: 'rg8', depth: rolls.length, levels: 0, wrap: 'repeat', wrapT: 'clamp', filter: 'mip' });
+      g.upload(this.relief, relief, { depth: rolls.length }); g.mips(this.relief);
+      this.levels = levels.map(({ vertices, index, starts }) => ({ starts, mesh: g.mesh({ index, data: [{ bytes: vertices, stride, attributes: [
+        { name: 'position', loc: ATTR.position, size: 3, type: 'f32', offset: 0 }, { name: 'normal', loc: ATTR.normal, size: 3, type: 's8n', offset: 12 },
+        { name: 'uv', loc: ATTR.uv, size: 2, type: 'f32', offset: 16 }, { name: 'color', loc: ATTR.color, size: 4, type: 'u8n', offset: 24 },
+        { name: 'extra', loc: ATTR.extra, size: 4, type: 'u8', offset: 28 },
+      ] }] }) }));
+    });
+  }
+
+  draw(crew: Outfit[], rig: Rig, lod: number, eye: ArrayLike<number>, shadow: Program | null, probe: boolean, ghost: number, dirt: number[], soil: number[]) {
+    const l = this.levels[lod]; if (!l) return;
+    const { mesh, starts: end } = l, g = this.r.g;
+    let p: Program | undefined;
+    for (let i = 0; i < crew.length; i++) {
+      const c = crew[i], full = rig.visible(c.chest);
+      if (!full && !rig.visible(c.wrist)) continue;
+      if (!p) {
+        if (shadow) p = shadow.f('uBlur', 0, 1, 0, -1);
+        else {
+          p = (probe ? this.programs.probe : this.programs.g).use();
+          const at = rig.pos, was = rig.was, prev = this.r.view.prevPos;
+          p.t('uParts', rig.table).t('uThread', this.cloth).t('uFolds', this.relief).f('uAt', at[0]-eye[0], at[1]-eye[1], at[2]-eye[2], 0).f('uWas', was[0]-prev[0], was[1]-prev[1], was[2]-prev[2], 0);
+          p.f('uLook', ghost, 0, 0).v('uDirt', dirt).f('uDirtCol', soil[0], soil[1], soil[2], ghost ? .18 / this.r.air.exposure : 0);
+          if (probe) bindShadow(g, p, this.r.shadows.target.depth);
+        }
+      }
+      p.v('uBones', c.joints).f('uFit', Math.cos(c.arch), Math.sin(c.arch), c.build, full ? rig.wind : -1);
+      if (!shadow) p.v('uDye', c.dyes);
+      const list = full ? c.full : c.seated;
+      for (let j = 0; j < list.length; j += 2) {
+        const a = end[list[j]], b = end[list[j + 1]];
+        if (b > a) g.draw(mesh, 1, a, b-a);
+      }
+    }
+  }
+}

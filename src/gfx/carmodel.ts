@@ -14,6 +14,8 @@ import { expect, fetchAhead, fetchImage, fetchJSON, forget, isFine, listing, RAN
 import { dustPlate, isScattered, tones, type Tone } from '../shared/stickers.ts';
 import { dressed } from './shed/onesies/index.ts';
 import { giveArms, type Arms } from './arms.ts';
+import { joint, undress } from './people/omit.ts';
+import { dress, type Outfit } from './people/wardrobe.ts';
 import { dataTex } from './folded.ts';
 import { MOST_DOTS, dotsOn } from './dots.ts';
 import { ATTR, type Device, type Mesh, type Program, type Tex } from './gl.ts';
@@ -133,7 +135,7 @@ const bellyOf = ({ size, track, tyre, wheelbase, radius }: CarSpec) => { const x
 const BOX = [0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6, 0, 1, 4, 1, 5, 4, 2, 6, 3, 3, 6, 7, 0, 4, 2, 2, 4, 6, 1, 3, 5, 3, 7, 5];
 
 /** gives every node with something in it a number */
-export function enlist(parts: Part[], index: Map<string, number>, nodes: Node[]) { for (const n of nodes) if (n.parts.length && !index.has(n.name)) { index.set(n.name, parts.length); parts.push({ name: n.name, at: n.translation, turn: n.rotation, axis: thin(n) }); } }
+export function enlist(parts: Part[], index: Map<string, number>, nodes: Node[]) { for (const n of nodes) if ((n.parts.length || joint(n.name)) && !index.has(n.name)) { index.set(n.name, parts.length); parts.push({ name: n.name, at: n.translation, turn: n.rotation, axis: thin(n) }); } }
 /** Everything hangs where these nodes say. A cabin that was built anew has its wheel and needles elsewhere than the simpler models: whichever of them one sees from close by has the word. */
 export function hangUp(parts: Part[], index: Map<string, number>, nodes: Node[]) {
   for (const n of nodes) { const p = parts[index.get(n.name) ?? -1]; if (p && n.parts.length) { p.at = n.translation; p.turn = n.rotation; p.axis = thin(n); } }
@@ -142,6 +144,7 @@ export function hangUp(parts: Part[], index: Map<string, number>, nodes: Node[])
 
 /** Geometry and pictures of one car design: `assets/car/<id>/`. Everything opaque is one mesh, so a car is two draw calls (body, wheels). */
 export class CarModel {
+  crew: Outfit[] = [];
   lods: Lod[] = []; parts: Part[] = []; index = new Map<string, number>(); /** two rows of four numbers per material: colour + roughness; metalness, lacquer, KIND, picture layer */ private works = new Float32Array(8 * MAX_MATERIALS); names: string[] = [];
   /** Twins share both finishes. The bare car may have steel wheels while the works car wears alloys. */
   private road?: Float32Array;
@@ -193,7 +196,7 @@ export class CarModel {
   /** Only the reader changes. The board, pilot, number and paint still come out of the same box. */
   private get suit() { return this.id === 'piggyback' && this.mate && this.mate !== 'rory' ? 'onesies/' + this.mate : ''; }
   private nodes(dir: string, end: string) {
-    const base = carNodes(dir + 'car' + end);
+    const base = carNodes(dir + 'car' + end).then(nodes => undress(nodes, this.id));
     return this.suit ? Promise.all([base, carNodes(this.suit + end)]).then(([board, reader]) => dressed(board, reader)) : base;
   }
   private async bring(choice?: Choice): Promise<CarModel> {
@@ -241,7 +244,7 @@ export class CarModel {
     check();
     m.arms = giveArms(b, id);
     if (live) { await breathe(); check(); }
-    giveArms(c, id); enlist(m.parts, m.index, b); hangUp(m.parts, m.index, b);
+    giveArms(c, id); enlist(m.parts, m.index, b); hangUp(m.parts, m.index, b); m.crew = dress(id, m.index);
     m.doors = doorsOf(b); m.lids = lidsOf(b); m.panes = panesOf(m.doors, m.lids, b);
     for (const nodes of [b, c]) {
       if (live) { await breathe(); check(); }

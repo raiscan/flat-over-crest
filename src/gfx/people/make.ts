@@ -1,0 +1,11 @@
+import { folds } from './folds.ts';
+import { Cut } from './cut.ts';
+import { body } from './body.ts';
+import { ends } from './boots.ts';
+import { swatches } from './cloth.ts';
+
+export function make() {
+  const levels = [0, 1, 2].map(i => { const k = new Cut(i); body(k); ends(k); return k.finish(); });
+  return { levels, tiles: swatches(), relief: folds() };
+}
+export type Wardrobe = ReturnType<typeof make>;
