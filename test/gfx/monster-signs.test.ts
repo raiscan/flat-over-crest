@@ -1,10 +1,11 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import { brotliCompressSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
 import { BodyKit, face } from '../../src/gfx/monsters/body.ts';
 import { paper, Signs } from '../../src/gfx/monsters/sign.ts';
 import { marks } from '../../src/gfx/monsters/names.ts';
 import { Press } from '../../src/gfx/monsters/press.ts';
+import fullfat from '../../src/gfx/monsters/bodies/fullfat.ts';
 import pickup from '../../src/gfx/monsters/bodies/pickup.ts';
 import { checkBody } from '../../tools/monster-check.ts';
 
@@ -68,6 +69,15 @@ test('a matched pair shares one print across all three models and keeps its soft
   expect(edges).toBeGreaterThan(1000);
   expect(opaque).toBeGreaterThan(1000);
   expect(() => sheet.reserve('primary', [3, .47], p => p.name('triple', 10, 0, 95, 80))).toThrow('whole name');
+});
+
+test('the milk float shares the ink across the light box and the longer side panel', () => {
+  const sheet = new Signs(), run = spyOn(Press.prototype, 'run');
+  try {
+    for (const lod of [1, 2, 0]) fullfat.draw(new BodyKit('stilts', lod, sheet));
+    sheet.print();
+    expect(run).toHaveBeenCalledTimes(1);
+  } finally { run.mockRestore(); }
 });
 
 test('the small umbrella panels use the gaps left by the large ones without moving a print', () => {
