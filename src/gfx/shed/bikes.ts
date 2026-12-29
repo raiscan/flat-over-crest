@@ -332,7 +332,8 @@ export function act(id: CarId): Act {
       const hang = clamp(-(lean + .17 * rolls) * .95, -.64, .64), fast = smoothstep(12, 39, speed);
       const iron = boot ? boot.update(m, lean, lean + .2 * rolls, !parked && !fall && speed > 4 && car.airTime < .08) : 0;
       // Whoever looks out of the helmet keeps to the saddle: standing up in a bend puts a shoulder before the eye. So does whoever has a boot on the ground.
-      const standing = pegs && !inside ? Math.max(rough * (1 - up), smoothstep(.01, .17, car.airTime)) * smoothstep(2, 8, speed) * (1 - iron) : 0;
+      // With somebody behind, stay on the pegs until both hands come down, even on landing.
+      const standing = pegs && !inside ? Math.max(rough * (1 - up), smoothstep(.01, .17, car.airTime), m.pillion ? wave : 0) * smoothstep(2, 8, speed) * (1 - iron) : 0;
       if (hinge) laid = parked ? 0 : RECLINE * (state?.[2] ?? 0);
       if (pegs) rider.pegs(0, hip[0], hip[1], standing * (1 - .86 * fly), hang * (1 - 1.4 * iron) /* the bike goes down, the body stays up */, up);
       else { tipped(spot, .054 * hang, hip[0], hip[1]); rider.seated(spot[0], spot[1], spot[2]); rider.lean = .105 + .16 * Math.abs(steer); rider.bank = -.2 * hang; }
@@ -360,7 +361,7 @@ export function act(id: CarId): Act {
         // Bumps lift them off the saddle a moment after the rider, and they always come down a little late.
         const late = m.dt ? 1 - Math.exp(-m.dt * 9) : 0, jolt = Math.max(.75 * rough * smoothstep(3, 9, speed), smoothstep(.02, .2, car.airTime));
         hop += (jolt - hop) * (jolt > hop ? 1 : late); sway += (hang * (1 - iron) - sway) * (m.dt ? late : 1);
-        mate.seated(.05 * sway, seat.hip[0] + (front ? .07 : .15) * hop + .1 * standing * +!front, seat.hip[1] + .075 * up + .02 * Math.abs(sway) + (hinge ? .5 * laid : 0));
+        mate.seated(.05 * sway, seat.hip[0] + (front ? .07 : .15) * hop + .1 * standing * +!front, seat.hip[1] + .075 * up + .02 * wave + .02 * Math.abs(sway) + (hinge ? .5 * laid : 0));
         mate.lean = front ? .06 + .05 * rough : .13 + .1 * fast - .04 * up - .1 * hop; mate.bank = (front ? -.12 : -.19) * sway; mate.twist = -.05 * sway;
         // Give the rider room to throw both hands up over a crest.
         mate.lean -= .19 * wave;

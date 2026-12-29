@@ -61,27 +61,32 @@ test('the short peak clears the rider when the reader looks down at the notes', 
 });
 
 test('the passenger keeps clear for the whole hands-off jump on either pair of helmets', async () => {
-  const act = actOf('puddle')!, m = picture(), events: SimEvent[] = [];
-  const gap = headGap(act, parseGLB(await Bun.file('assets/car/puddle/car.glb').arrayBuffer()));
+  const heads = parseGLB(await Bun.file('assets/car/puddle/car.glb').arrayBuffer());
   const old = new Press(0);
   crew(old, 'rider', 'cross', { headOnly: true });
   crew(old, 'mate', 'rally', { headOnly: true, passenger: true });
-  const oldGap = headGap(act, [...old.nodes.values()]);
 
-  // The crest and the 25 ticks on the button from the riding test.
-  const ramp = (s: number) => Math.max(0, Math.min((s - 18) * .23, (37 - s) * 1.61 / 12));
-  const v = fixture(Surface.Gravel, ramp).vehicle('puddle');
-  v.setAids(LEVELS.strong); v.place(0, 0, true, 21);
-  let wave = 0, overlaps = 0, oldOverlaps = 0;
-  for (let tick = 0; tick < 180; tick++) {
-    v.step(dt, { ...gas(), aero: tick >= 80 && tick < 105 }, events);
-    m.car = v.state; m.time += dt; act.update(m);
-    wave = Math.max(wave, m.car.shed![3]);
-    if (gap() <= 0) overlaps++;
-    if (oldGap() <= 0) oldOverlaps++;
+  // The crest from the riding test, a shallow landing with both hands still up, and a fast jump in a bend.
+  for (const [speed, rise, steer] of [[21, 1, 0], [24, .4, 0], [48, .9, 1]]) {
+    const act = actOf('puddle')!, m = picture(), events: SimEvent[] = [];
+    const gap = headGap(act, heads), oldGap = headGap(act, [...old.nodes.values()]);
+    const ramp = (s: number) => rise * Math.max(0, Math.min((s - 18) * .23, (37 - s) * 1.61 / 12));
+    const v = fixture(Surface.Gravel, ramp).vehicle('puddle');
+    v.setAids(LEVELS.strong); v.place(0, 0, true, speed);
+    m.time = .6 * steer; m.push = [-5 * steer, 0, 4 * steer];
+    let wave = 0, overlaps = 0, oldOverlaps = 0;
+    for (let tick = 0; tick < 180; tick++) {
+      const { s, airTime } = v.state;
+      const aero = rise === 1 ? tick >= 80 && tick < 105 : airTime > .065 && airTime < .65;
+      v.step(dt, { ...gas(1, s > 12 && s < 31 ? steer : 0), aero }, events);
+      m.car = v.state; m.time += dt; act.update(m);
+      wave = Math.max(wave, m.car.shed![3]);
+      if (gap() <= 0) overlaps++;
+      if (oldGap() <= 0) oldOverlaps++;
+    }
+    expect(wave).toBeGreaterThan(.99);
+    expect({ overlaps, oldOverlaps }, speed + ' m/s').toEqual({ overlaps: 0, oldOverlaps: 0 });
   }
-  expect(wave).toBeGreaterThan(.99);
-  expect({ overlaps, oldOverlaps }).toEqual({ overlaps: 0, oldOverlaps: 0 });
 });
 
 test('both helmets wear the paint of the bike and keep an opening at every distance', async () => {
