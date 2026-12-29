@@ -136,7 +136,7 @@ test('two windows, a full book, a broken flag and a reset all leave every old sa
   expect(blocked.keep(hill, mark, () => null)).toBe(true); expect(blocked.best(hill)?.height).toBe(mark.height);
 });
 
-for (const hill of HILLS.slice(0, 2)) test(hill.name + ' keeps every old medal and starts a fresh race against the clock', () => {
+for (const hill of HILLS.slice(0, 3)) test(hill.name + ' keeps every old medal and starts a fresh race against the clock', () => {
   const key = 'foc.v1.climb', old = { ...top, s: hill.length, height: hill.rise, time: 8, ghost: 'through the hill' };
   const other = HILLS.find(h => h !== hill)!;
   const disk = new Map<string, string>(), store = () => ({

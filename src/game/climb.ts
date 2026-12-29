@@ -21,7 +21,7 @@ export type HillResult = DownResult | { hill: Hill; ride: Try; round: Round; rec
 export interface Best extends Mark { ghost?: string }
 interface Saved extends Best { face?: number; earned?: Medal }
 /** A record belongs to one edition of the hill. A medal belongs to the rider. */
-const faces: Partial<Record<Hill['hill'], number>> = { sand: 2, grass: 2 };
+const faces: Partial<Record<Hill['hill'], number>> = { sand: 2, grass: 2, rock: 2 };
 const better = (a?: Medal | null, b?: Medal | null) => a === 'gold' || b === 'gold' ? 'gold' : a === 'silver' || b === 'silver' ? 'silver' : a === 'bronze' || b === 'bronze' ? 'bronze' : null;
 const KEY = 'foc.v1.climb', ASCENT = 'foc.v1.climb.cheese';
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;

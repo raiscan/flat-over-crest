@@ -4,7 +4,7 @@ import { CLIMBERS, HILLS, room, rut, shelf } from '../../src/shared/climb.ts';
 import { LEVELS } from '../../src/shared/help.ts';
 import { HillBike } from '../../src/sim/climb.ts';
 import { createGround, EVERY, generateStage } from '../../src/stage/index.ts';
-import { ride, trial } from '../../tools/climb.ts';
+import { rider, trial } from '../../tools/climb.ts';
 import { gas } from './fixture.ts';
 
 const tyre: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, s: 0, d: 0, wet: 0, surface: Surface.Grass };
@@ -47,7 +47,8 @@ test('rock shelves narrow towards the top with a wall on the left and a drop on 
   }
   for (const side of [-1, 1]) {
     const v = new HillBike(rock, g, 'conker');
-    v.place(87, x + side * (across + .16), true, 6); v.step(1 / 120, gas(), []);
+    // place takes the centre of the bike. The rear contact patch sets the mark.
+    v.place(87 + v.tuning.chassis.wheelbase / 2, x + side * (across + .16), true, 6); v.step(1 / 120, gas(), []);
     expect(v.end).toBe(side < 0 ? 'rock' : 'out');
   }
 });
@@ -63,35 +64,25 @@ test('a level perch for the spectators above each rock face', () => {
   }
 });
 
-test('a clear line with the loan bike on either hill, and a chance of gold with late steering', () => {
+test('aim alone is no longer enough on either bank, but late steering still wins medals', () => {
   for (const stage of [grass, rock]) {
     const hill = HILLS.find(h => h.id === stage.spec.id)!;
     expect(EVERY.some(s => s.id === hill.id)).toBe(false);
     const ground = createGround(stage);
     expect(ground.height(0, -hill.length)).toBeCloseTo(hill.rise, 2);
     const bike = new HillBike(stage, ground, 'conker');
-    if (hill.hill === 'grass') {
-      const first = Array.from({ length: 20 }, (_, i) => trial(bike, 'first', 'full', i));
-      expect(first.filter(r => r.height >= hill.bronze).length).toBeGreaterThanOrEqual(18);
-      expect(first.some(r => r.height >= hill.silver)).toBeTrue();
-      expect(first.filter(r => r.why === 'top').length).toBeLessThanOrEqual(3);
-    } else {
-      const go = [-.78, -.1, 0, .1, .7].some(d => ride(bike, hill.width * d, 'nine tenths').why === 'top');
-      expect(go, hill.name).toBe(true);
-      const children = Array.from({ length: 10 }, (_, i) => ride(bike, hill.width * (i / 9 - .5) * 1.6, 'child', i));
-      expect(children.filter(r => r.height >= hill.bronze).length).toBeGreaterThanOrEqual(9);
-      expect(children.filter(r => r.why === 'top').length).toBeWithin(1, 3);
-    }
+    const first = Array.from({ length: 20 }, (_, i) => trial(bike, 'first', 'full', i));
+    expect(first.filter(r => r.height >= hill.bronze).length).toBeGreaterThanOrEqual(18);
+    expect(first.some(r => r.height >= hill.silver)).toBeTrue();
+    expect(first.filter(r => r.why === 'top').length).toBeLessThanOrEqual(3);
     const events: SimEvent[] = [], full = gas();
     for (const id of CLIMBERS) {
       const p = new HillBike(stage, ground, id);
-      if (hill.hill === 'grass') {
-        for (const way of ['open', 'nine tenths', 'feather'] as const) expect(trial(p, way, 'full').why, id).toBe('rock');
-        for (const help of ['off', 'medium', 'extra'] as const) expect(trial(p, 'wide', help).why, id).toBe('back');
-        const good = trial(p, 'exact', 'medium');
-        expect(good.why, id).toBe('top'); expect(good.time, id).toBeLessThan(hill.beat[id]);
-        p.place(0);
-      }
+      for (const way of ['open', 'nine tenths', 'feather'] as const) expect(trial(p, way, 'full').why, id).toBe(hill.hill === 'grass' ? 'rock' : 'out');
+      for (const help of ['off', 'medium', 'extra'] as const) expect(trial(p, 'wide', help).why, id).toBe('back');
+      const good = trial(p, 'exact', 'medium');
+      expect(good.why, id).toBe('top'); expect(good.time, id).toBeLessThan(hill.beat[id]);
+      p.place(0);
       p.setAids(LEVELS.full);
       for (let i = 0; i < 950; i++) { p.step(1 / 60, full, events); events.length = 0; }
       p.place(0); expect(p.state).toEqual(new HillBike(stage, ground, id).state);
@@ -101,11 +92,13 @@ test('a clear line with the loan bike on either hill, and a chance of gold with 
 
 test('the forks come out under power and take the steps without moving the contact patches', () => {
   const g = createGround(rock), bike = new HillBike(rock, g, 'conker'), events: SimEvent[] = [];
-  const { chassis } = bike.tuning, full = gas(), car = bike.state, [front, , rear] = car.wheels;
-  bike.setAids(LEVELS.full);
-  let low = 0, high = 0, squat = 0, error = 0, light = 0;
+  const { chassis } = bike.tuning, car = bike.state, [front, , rear] = car.wheels;
+  const hands = rider(bike.hill, bike.id, 'exact', 'medium');
+  bike.setAids(LEVELS.medium); bike.step(1, hands.gate, events);
+  let control = hands.gate, low = 0, high = 0, squat = 0, error = 0, light = 0;
   for (let i = 0; i < 120 * 40 && !bike.end; i++) {
-    bike.step(1 / 120, full, events);
+    if (i % 6 === 0) control = hands.ride(car);
+    bike.step(1 / 120, control, events);
     if (car.s < 30) squat = Math.max(squat, rear.travel - front.travel);
     if (car.s > 45) {
       low = Math.min(low, front.travel); high = Math.max(high, front.travel);

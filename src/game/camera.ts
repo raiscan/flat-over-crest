@@ -448,7 +448,7 @@ export class CameraRig {
       // For a moment we see both of them. Then the camera stays with the rider, watching the bike go on down.
       const near = smoothstep(.03, .43, fall) * (1 - smoothstep(.72, 1.18, fall));
       const hold = smoothstep(0, .2, fall), wide = smoothstep(2.12, 4.76, fall);
-      const side = hill === 'rock' ? 1 : -1, climb = hill === 'sand' || hill === 'grass';
+      const side = hill === 'rock' ? 1 : -1, climb = hill !== 'cheese';
       const angle = lerp(this.heading * (1 - .38 * high) + side * (.055 + (climb ? (far ? .24 : .39) : far ? .33 : .63) * high + 1.03 * win), side * (2.14 + .44 * wide), down);
       const dx = Math.sin(angle), dz = Math.cos(angle), past = -side * high * (1 - down) * .37;
       const distance = lerp((far ? 8.3 : 4.95 + (climb ? 1.4 : .27) * high) + .45 * speedMix, 3.94 + 1.83 * wide, down) + near * (1.64 * smoothstep(.13, .54, fall) - .8);

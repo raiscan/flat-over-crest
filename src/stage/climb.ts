@@ -1,7 +1,7 @@
 /** A hill has no road to cut into it. The tape runs up -Z and the mark is vertical metres, wherever the rider chooses to go. */
 import { Hit, LEVEL_CELL, Surface, TILE_CELLS, TILE_N, type PropPlacement, type RoadData, type StageData } from '../contracts.ts';
 import { room, rut, shelf, summit, type Hill } from '../shared/climb.ts';
-import { GAP, LIP, spine, STEP } from '../shared/ascent.ts';
+import { GAP, LIP, SLAB, spine, STEP } from '../shared/ascent.ts';
 import { clamp, smoothstep } from '../shared/mathx.ts';
 import type { RawTile } from './carve.ts';
 import { Rng } from '../shared/rng.ts';
@@ -63,8 +63,8 @@ function fell(hill: Hill, x: number, s: number, d: number) {
 
 function scarp(hill: Hill, x: number, s: number) {
   const t = Math.min(s, hill.length), d = x - shelf(t);
-  const ledge = room(t), steps = plate(x, t, 49, .18) + plate(x, t, 65, .29) + plate(x, t, 72, .2) + plate(x, t, 83, .36) + plate(x, t, 91, .36) + plate(x, t, 96, .42);
-  const face = hill.rise * (grade(t) + steps) / (grade(hill.length) + 1.81);
+  const ledge = room(t), steps = plate(x, t, 49, .18) + .48 * smoothstep(SLAB - .6, SLAB + .6, t) + plate(x, t, 72, .2) + plate(x, t, 83, .36) + plate(x, t, 91, .36) + plate(x, t, 96, .42);
+  const face = hill.rise * (grade(t) + steps) / (grade(hill.length) + 2);
   const scar = smoothstep(30, 59, t) * (1 - smoothstep(99, 104, t));
   const joints = .057 * dsin(1.49 * t + .83 * x) + .035 * dsin(.94 * x - .84 * t);
   const cliff = Math.max(0, -d - ledge), edge = Math.max(0, d - ledge);
@@ -78,7 +78,7 @@ function scarp(hill: Hill, x: number, s: number) {
   const lips = 4.7 * smoothstep(.2, .76, cleft) + 3.1 * smoothstep(-.65, -.38, cleft);
   const drop = Math.min(66 + spur + .44 * edge, edge * 4.16) + (strata + lips - 4.9) * smoothstep(1.1, 7, edge);
   const abyss = 1 - lip * (1 - smoothstep(9 + 1.1 * cleft, 19 + .3 * spur, x));
-  return face + scar * joints + base * (left * (1 - lip) - drop * abyss);
+  return face + scar * (joints - .09 * clamp(d, -ledge, ledge)) + base * (left * (1 - lip) - drop * abyss);
 }
 
 function plate(x: number, s: number, when: number, height: number) {
@@ -112,7 +112,7 @@ function groundCover(hill: Hill, mask: Uint8Array, k: number, x: number, s: numb
   if (hill.hill === 'rock') {
     const left = Math.abs(x - shelf(s));
     mask[k + 2] = 255;
-    mask[k + 1] = Math.round(255 * smoothstep(.45, room(s) + .8, left));
+    mask[k + 1] = Math.round(255 * smoothstep(.33, room(s) + .42, left));
     return;
   }
   const speck = dsin(1.6 * x + 1.25 * s) + dsin(3.4 * x - 1.36 * s);
@@ -286,11 +286,12 @@ function quarry(hill: Hill, out: Collector) {
     const scale = rng.range(.8, 1.45), x = wall - 4.4 * scale;
     out.add(rng.pick(CLIFFS), x, height(hill, wall, s) - 3, -s, 1.37, scale, .34, 0, rng.next());
     for (let i = 0; i < 12; i++) {
-      const p = wall - rng.range(.48, 3.2), q = s + rng.range(-2, 2);
+      const back = rng.range(.67, 3.2), q = s + rng.range(-2, 2), p = shelf(q) - room(q) - back;
       out.add(rng.pick(stone), p, height(hill, p, q) - .48, -q, rng.range(0, 6.28), rng.range(.64, 1.4), .55, 0, rng.next());
     }
     for (let i = 0; i < 48; i++) {
-      const p = at + (i % 2 ? -1 : 1) * rng.range(.6, 1.08) * ledge, q = s + rng.range(-2, 2);
+      const edge = (i % 2 ? -1 : 1) * rng.range(.69, 1.08), q = s + rng.range(-2, 2);
+      const p = shelf(q) + edge * room(q);
       out.add(stone[2], p, height(hill, p, q) - .057, -q, rng.range(0, 6.28), rng.range(.12, .47), .8, 0, rng.next());
     }
   }

@@ -24,8 +24,8 @@ export const HILLS: readonly Hill[] = [
     beat: { billycan: 19, conker: 27, mousetrap: 16, lighthouse: 15, elbows: 17, carryon: 15, organetto: 15, teaspoon: 19, toaster: 16, settee: 15, tembo: 16, tabby: 15, carousel: 15 },
     going: 'Grass, mud and boulders', hint: 'Left, right, left through the rocks. Ease off at the yellow boards.' },
   { id: 'climb-rock', hill: 'rock', name: 'The Cheese Grater', place: 'col', look: 'col_clear', seed: 818, length: 104, rise: 79, width: 4, difficulty: .85, bronze: 14, silver: 47,
-    beat: { billycan: 16, conker: 25, mousetrap: 12, lighthouse: 10, elbows: 15, carryon: 8, organetto: 10, teaspoon: 16, toaster: 7, settee: 10, tembo: 9, tabby: 9, carousel: 8 },
-    going: 'Rock', hint: 'One narrow ledge. Keep the speed up for the steps at the top.' },
+    beat: { billycan: 18, conker: 27, mousetrap: 15, lighthouse: 15, elbows: 16, carryon: 15, organetto: 15, teaspoon: 19, toaster: 15, settee: 15, tembo: 15, tabby: 15, carousel: 14 },
+    going: 'Rock', hint: 'Hug the wall at first. Ease off at the step and bend right, then left.' },
   { id: 'climb-cheese', hill: 'cheese', name: 'Hard Cheese', place: 'island', look: 'island_day', seed: 862, length: 108, rise: 64, width: 16, difficulty: .74, bronze: 12, silver: 38,
     beat: { billycan: 16, conker: 21, mousetrap: 12, lighthouse: 10, elbows: 14, carryon: 8, organetto: 9, teaspoon: 16, toaster: 14, settee: 10, tembo: 9, tabby: 9, carousel: 8 },
     going: 'Grass and cheese', hint: 'You go up. The cheese comes down. Watch the top and steer early.' },
@@ -51,11 +51,11 @@ export function rut(s: number, side: number) {
 }
 
 export function shelf(s: number) {
-  return -1.12 * smoothstep(22, 54, s) + 2.46 * smoothstep(56, 76, s) - 2.05 * smoothstep(76, 98, s);
+  return -2.16 * smoothstep(42, 63, s) + 4.4 * smoothstep(63, 84, s) - 4.22 * smoothstep(84, 99, s);
 }
 
 export function room(s: number) {
-  return 4 - 2.22 * smoothstep(32, 74, s) - .48 * smoothstep(78, 96, s) + 3 * smoothstep(99, 106, s);
+  return 4 - 2.18 * smoothstep(42, 63, s) - .85 * smoothstep(79, 95, s) + 3 * smoothstep(99, 106, s);
 }
 
 /** Where the rider lands, in world coordinates. Keep a boot on the ledge even if the front wheel has gone over. */
