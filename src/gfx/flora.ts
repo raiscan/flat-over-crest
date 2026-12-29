@@ -132,6 +132,16 @@ bool hole(float alpha, vec2 uv, vec2 px) { vec2 d = vec2(textureSize(uCol, 0)); 
     float wet = uWeather.x; ${leaf
       ? 's.model = MODEL_LEAF; s.param = m.g * 0.8; s.albedo *= mix(1.0, 0.80, wet) * mix(vec3(0.80, 0.74, 0.86), vec3(0.97, 1.14, 1.08), uKind.w); s.albedo = min(s.albedo, vec3(0.93)); s.rough = mix(mix(max(s.rough, 0.45), 0.34, wet * 0.7), 0.85, uCrown.w * smoothstep(5.0, 30.0, reach));' /* far away a twig is many small mirrors that point every which way */
       : 's.albedo = min(mix(s.albedo * uKindBark, uEarth.rgb * (0.7 + 0.6 * m.g), uEarth.a * mix(0.40, 1.0, smoothstep(0.75, 0.15, vHigh / uKind.x + (vnoise(vUV * 23.0) - 0.5) * 0.5))) * mix(1.0, 0.70, wet), vec3(0.62)); /* a stone is stained by the bank it lies in, most of all at its foot */ s.rough = mix(max(s.rough, 0.5), 0.42, wet * 0.8);'}
+    #ifdef MOOR
+    if (uEarth.a > 0.0 && uKind.y == 0.0) {
+      vec3 at = s.rel + uCam.xyz;
+      float spore = .58 * vnoise(at.xz * 1.93 + at.y) + .42 * vnoise(at.xz * 12.6 - at.y * 7.6);
+      float moss = smoothstep(.42, .68, spore + .21 * n.y - .15);
+      vec3 stone = vec3(.85,.94,1.04) * (.005 + .31 * dot(s.albedo, vec3(.33)));
+      s.albedo = mix(stone, vec3(.048,.061,.018) * (.39 + .95 * spore), moss);
+      s.rough = mix(.33, .78, moss);
+    }
+    #endif
     #ifdef SNOWY
     ${leaf ? `float deep = smoothstep(0.42, 0.80, c.a) * 0.07, side = dot(dx, a); vec3 bulge = normalize(abs(side) * n - sign(side) * (dFdx(deep) * a + dFdy(deep) * b)); /* the load is thick in the middle and falls off towards its edge */
       s.normal = normalize(mix(s.normal, bulge, up)); s.ao = mix(s.ao, mix(0.55, 1.0, saturate(bulge.y * 0.7 + 0.45)), up * 0.7); up = smoothstep(0.18, 0.66, up); /* white or needles, seldom the grey between */`

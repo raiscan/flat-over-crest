@@ -1,6 +1,7 @@
 import type { AudioFrame, CoDriverId, GarageBike, HornKind, ShedCar, SimEvent, Trick, Vec3, VehicleState } from '../contracts';
 import { frameOf } from '../shared/bikes';
 import { sound, type Noise } from './foley';
+import { pedalState } from '../shared/secondwind';
 import { Valve } from './secondwind';
 import { Passenger } from './onesies';
 import type { Horn } from './horn';
@@ -124,7 +125,7 @@ export class ShedSound {
     steer(this.out.gain, near, time, .025); steer(this.pan.pan, pan, time, .031);
     for (let i = 0; i < this.spots.length; i++) this.place(this.spots[i], time);
     const dt = time - this.last, steady = this.last >= 0 && dt > 0 && dt < .16;
-    const speed = Math.abs(car.speed), state = car.shed;
+    const speed = Math.abs(car.speed), state = this.valve ? pedalState(car.shed, frame.hill) : car.shed;
     if (this.id === 'fishtank') {
       const turn = car.angVel[1], bearing = state?.[1] ?? 0, ground = car.airTime ? .17 : 1;
       const slew = steady ? Math.min(14, Math.abs(bearing - this.bearing) / dt) : 0;

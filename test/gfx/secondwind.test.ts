@@ -27,3 +27,23 @@ test('every reader fits, and the shoes meet the cranks even standing on the peda
     expect(Array.from({ length: FOLDS + 1 }, (_, i) => pose('bag' + i)).filter(Boolean).length).toBe(1);
   }
 });
+
+test('at the top the cranks stop even if the rider was in mid stroke', () => {
+  const bike = actOf('secondwind')!, car = vehicleState();
+  const m: Moment = { car, dt: 1 / 60, events: [], push: [0, 0, 0], time: 0, parked: false, inside: false, hill: 'sand' };
+  const turn = () => { bike.update(m); return bike.pose('cranks', [0, 0, 0, 1], [0, 0, 0])!.q[0]; };
+  car.shed = [.64, 0, 1, .7];
+  expect(Math.abs(turn())).toBeCloseTo(1);
+  car.shed[1] = -.01;
+  expect(turn()).toBe(0);
+});
+
+test('a full cushion trembles on the way up and lies still once the ride is over', () => {
+  const bike = actOf('secondwind')!, car = vehicleState();
+  const m: Moment = { car, dt: 1 / 60, events: [], push: [0, 0, 0], time: .1, parked: false, inside: false, hill: 'sand' };
+  const tilt = () => { bike.update(m); return bike.pose('upper', [0, 0, 0, 1], [0, 0, 0])!.q[2]; };
+  car.shed = [1, 0, 1, 0];
+  expect(Math.abs(tilt())).toBeGreaterThan(.001);
+  car.shed[1] = -.01;
+  expect(tilt()).toBeCloseTo(0, 12);
+});

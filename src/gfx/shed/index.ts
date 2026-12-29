@@ -19,7 +19,7 @@ import * as trucks from './trucks.ts';
 export type Place = { q: Quat; at: Vec3 };
 /** the same object for every picture */
 export interface Moment {
-  mate?: CoDriverId; standing?: boolean;
+  mate?: CoDriverId; standing?: boolean; hill?: SceneFrame['hill'];
   car: VehicleState; events: readonly SimEvent[];
   /** seconds since the last picture, 0 while time stands still; seconds since the page was opened */ dt: number; time: number;
   /** what the driver feels, m/s^2 in the frame of the machine and a little late: to the right, up, backwards */ push: readonly number[];
