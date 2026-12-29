@@ -1,7 +1,7 @@
 /** Both runners sit quite still. Only the road knows where their feet go. */
-import { Surface, type GroundHit, type Quat, type Vec3 as V } from '../../contracts.ts';
+import { Surface, type CoDriverId, type GroundHit, type Quat, type Vec3 as V } from '../../contracts.ts';
 import { clamp, lerp, saturate, smoothstep } from '../../shared/mathx.ts';
-import { paceOf, partner, stride } from '../../shared/soletrader.ts';
+import { CREEP, paceOf, partner, stride } from '../../shared/soletrader.ts';
 import { angles, Figure, offset, THIGH, turn } from './crew.ts';
 import type { Act, Moment, Place } from './index.ts';
 
@@ -10,6 +10,16 @@ const pose = (): Place => ({ at: [0, 0, 0], q: [0, 0, 0, 1] });
 const put = (a: V, x: number, y: number, z: number) => { a[0] = x; a[1] = y; a[2] = z; };
 const zero: V = [0, 0, 0];
 const HIP = .855, SEAT = .36, ANKLE = .095;
+
+/** Linear colours for the one material shared by all of a reader's exposed skin,
+ * including the spare feet. The driver wears a different material. */
+export const complexion: Record<CoDriverId, V> = {
+  rory: [.926, .521, .365], declan: [.265, .091, .044], veikko: [.8, .411, .271],
+  gran: [.439, .195, .078], arthur: [.148, .055, .032], dai: [.446, .203, .119],
+  fabian: [.889, .496, .292], ravi: [.334, .123, .049], gravel: [.672, .378, .214],
+  monty: [.122, .041, .023], hamish: [.611, .248, .141], isla: [.96, .584, .463],
+  penny: [.21, .077, .041], nigel: [.507, .267, .119],
+};
 
 class Foot {
   private readonly planted = pose();
@@ -25,9 +35,9 @@ class Foot {
   /** Remember the whole footprint in world space, including which way the toes point. As the
    * car tips and turns above it, take the ankle back to the hip's frame to solve the knee. */
   reach(m: Moment, inverse: Quat, who: Figure, side: number, centre: number, beat: number, pace: number, hill: number) {
-    const { car, ground } = m, { quat: q, pos, speed, airTime } = car, way = speed < -.05 ? -1 : 1;
+    const { car, ground } = m, { quat: q, pos, speed, airTime } = car, way = speed <= -CREEP ? -1 : 1;
     const p = this.here, spot = this.planted, flat = this.floor, up = this.axis;
-    const moving = smoothstep(.025, .46, pace), run = smoothstep(2, 11, pace), back = way < 0;
+    const moving = smoothstep(0, .12, pace), run = smoothstep(2, 11, pace), back = way < 0;
     const surface = car.wheels[+(centre > 0)].surface, cold = surface === Surface.Water || surface === Surface.DeepWater;
     const hop = surface === Surface.Snow || surface === Surface.DeepSnow;
     const hot = surface === Surface.Rock, light = cold || back ? 1 : hot ? .63 : 0;
@@ -38,7 +48,7 @@ class Foot {
     // Travel at road speed throughout the plant. The same derivative at both ends of the return
     // stroke gives a rolling heel strike, even on the very first step.
     const reach = stride(way * pace) * (u - stance * .5 - smoothstep(0, 1, lift)) + .155 * run * kick;
-    const tap = Math.max(0, sin(13 * m.time + side * 2 + centre * 5)) ** 3 * (1 - moving);
+    const tap = Math.max(0, sin(13 * m.time + side * 2 + centre * 5)) ** 3 * (1 - smoothstep(0, CREEP, pace));
     const bend = (.135 + run * .27 + (hop || hot ? .15 : 0)) * sin(PI * lift) ** 2;
     const out = car.wheels[0].steer * centre * .22, action = moving * (1 - heels);
     const x = centre + side * (.12 + .031 * heels + .044 * air);
@@ -47,7 +57,7 @@ class Foot {
     const y = Math.max(ANKLE * cos(pitch) + .048 * sin(pitch), .067 * cos(pitch) - .28 * sin(pitch), .089 * cos(pitch) - .26 * sin(pitch)) + action * bend + .17 * air + .27 * ouch;
     angles(p.q, -.075 * side + .22 * car.wheels[0].steer, pitch, -.035 * side * air);
     put(p.at, x, y, z);
-    const hold = moving > .99 && !heels && (car.shed?.[3] ?? 0) <= 0;
+    const hold = pace >= CREEP && !heels && (car.shed?.[3] ?? 0) <= 0;
     if (!ground || m.parked || airTime || car.upsideDown) { this.release(); }
     else {
       offset(flat.at, pos, q, x, 0, z);
@@ -70,7 +80,8 @@ class Foot {
       } else {
         offset(flat.at, pos, q, ...p.at);
         const a = flat.at[0] - spot.at[0], b = flat.at[2] - spot.at[2];
-        if (this.stamp !== number || a * a + b * b > .052) {
+        // Allow the first short step to grow into a walk. A larger jump means a cut in the replay.
+        if (this.stamp !== number || a * a + b * b > .16) {
           this.stamp = number; put(spot.at, ...flat.at); turn(spot.q, q, p.q);
         }
         const high = p.at[1];
@@ -112,7 +123,7 @@ class Runner {
     const glance = smoothstep(.65, 1.8, car.speed) * (1 - smoothstep(3, 5, pace));
     const look = smoothstep(.33, .58, air), back = smoothstep(.15, 1.85, -car.speed);
     const brace = driver ? 0 : hill * (1 - heels);
-    const f = this.body.seated(x - .117 * brace, HIP + .018 * tired * sin(10 * time + s) + .087 * brace, .04 + .028 * brace);
+    const f = this.body.seated(x - .117 * brace, HIP + .018 * tired * sin(10 * time + s) + .05 * brace, .04 + .028 * brace);
     f.bank = .29 * brace;
     f.lean = .1 + hill * .31 + .4 * hot + .08 * tired - heels * .19 + .08 * Math.max(0, on);
     f.look = s * (.85 * glance + look - back * 1.36);
@@ -123,7 +134,7 @@ class Runner {
     } else {
       const chip = Math.max(0, sin(12 * time)) ** 3;
       f.nod += .29 * wait * (1 - glance) * (1 - back) * (1 - smoothstep(9, 22, pace));
-      put(notes.at, x - .089 * brace, 1.198 + .097 * brace, -.36);
+      put(notes.at, x - .089 * brace, 1.198 + .055 * brace, -.36);
       angles(notes.q, 0, -.62, .19 * brace);
       offset(f.handTarget(-1), notes.at, notes.q, -.174, -.045, .012);
       // Work backwards from the mark on the slab to the fingers that hold the chisel.
@@ -165,7 +176,7 @@ export function act(): Act {
   const yoke = pose(), notes = pose(), point = pose();
   const hides = [pose(), pose()], rollers = [pose(), pose(), pose(), pose()];
   const travel = [0, 0, 0, 0], names = ['wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR'];
-  let parked = true, inside = false, mate = '', face = '';
+  let parked = true, inside = false, mate: CoDriverId = 'rory', face = 'face_rory', own: Float32Array | undefined;
   const marks: NonNullable<Act['marks']> = {
     quat: [0, 0, 0, 1], vel: [0, 0, 0], way: 0, knock: 0,
     wheels: [0, 1].map(() => ({ contact: false, surface: Surface.Gravel, wet: 0, px: 0, py: 0, pz: 0, slipLong: 0, slipLat: 0, load: 0 })),
@@ -173,6 +184,14 @@ export function act(): Act {
   const heel: V = [0, 0, 0], hit: GroundHit = { nx: 0, ny: 1, nz: 0, y: 0, s: 0, d: 0, surface: 0, wet: 0 };
   return {
     marks,
+    // A second car may share the timber but carry a different reader. Leave the model's copy alone.
+    materials(names, shared) {
+      const slot = names.indexOf('nut');
+      if (slot < 0) return shared;
+      own ??= new Float32Array(shared.length);
+      own.set(shared); own.set(complexion[mate], 8 * slot);
+      return own;
+    },
     reset() { one.reset(); two.reset(); marks.way = 0; },
     update(m) {
       parked = m.parked && !m.standing; inside = m.inside;

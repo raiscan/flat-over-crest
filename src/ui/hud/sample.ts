@@ -20,7 +20,7 @@ export class Sample {
     const t = tuningFor(id, settings.cars[id]?.fit, settings.real), d = t.drive;
     const scale = t.electric ? powerScale(installed?.out ?? kilowatts(t), installed?.back ?? t.electric.chargePower / 1000) :
       revScale(installed?.high ?? topOf(d.limit), installed?.red ?? redOf(d.limit));
-    const instruments = new Instruments({ face, scale, mph: settings.units === 'mph', night: !!installed?.night,
+    const instruments = new Instruments({ feet: id === 'soletrader', face, scale, mph: settings.units === 'mph', night: !!installed?.night,
       top: installed?.top ?? d.speeds[d.speeds.length - 1], counter: id === 'bull' ? 'HOURS' : 'TRIP' });
     this.el.replaceChildren(instruments.el, h('div', 'foc-label', spec.name + '  ·  ' + FACES[face]));
     this.el.hidden = false;
@@ -32,7 +32,7 @@ export class Sample {
       const v = .5 - .5 * Math.cos(Math.PI * phase / 3);
       const power = phase > 3 ? -v * .72 : v * .88;
       const value = t.electric ? power * (power < 0 ? -scale.low : scale.high) : d.idle + v * (end - d.idle);
-      instruments.show((t.electric ? 45 : d.speeds[gear] / 3.6) * v, gear, value, value >= scale.red, time, 12.3 + time * .02);
+      instruments.show((t.electric ? 45 : d.speeds[gear] / 3.6) * v, gear, value, value >= scale.red, time, 12.3 + time * .02, 0, time * 2, 1 - v);
       if (moving && this.el.isConnected && !this.el.hidden) this.frame = requestAnimationFrame(run);
     };
     run(start);

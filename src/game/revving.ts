@@ -24,6 +24,8 @@ export class Revving {
   /** `foot`: 0..1. `id`: the car that stands there, null if none may be heard. `real`: with "Real cars" on. True at the moment when the starter has to be heard */
   update(dt: number, foot: number, id: CarId | null, car: VehicleState, real = false): boolean {
     if (id !== this.id) {
+      if (this.id === 'soletrader') car.shed = undefined;
+      if (id === 'soletrader') car.shed = [1, 0, 1, 0];
       this.id = id; this.stop(); this.wait = true; // whoever still holds the pedal lets go first: another car, another start
       if (id) this.drive = tuningFor(id, undefined, real).drive;
       car.power = id && CAR_SPEC[id].electric ? 0 : undefined;
@@ -32,9 +34,16 @@ export class Revving {
     if (!down) this.wait = false;
     if (!id || this.wait) foot = 0;
     else if (down) this.rest = 0;
+    if (id === 'soletrader') {
+      const s = car.shed!;
+      car.rpm = car.speed = car.boost = car.gear = 0; car.throttle = foot; car.shifting = car.limiter = false;
+      this.loud = s[3] = Math.max(s[3] - 2.4 * dt, Math.min(s[3] + 1.8 * dt, foot));
+      s[1] += dt * 13 * this.loud; this.since = this.loud ? 0 : -1;
+      return false;
+    }
     if (!this.running) {
       car.rpm = car.throttle = car.boost = 0; car.limiter = car.shifting = false; car.gear = 0; car.speed = 0;
-      if (!id || id === 'soletrader' || !down || this.wait) return false;
+      if (!id || !down || this.wait) return false;
       this.since = this.rest = 0; starts = !CAR_SPEC[id].electric;
     }
     this.since += dt; this.rest += dt;

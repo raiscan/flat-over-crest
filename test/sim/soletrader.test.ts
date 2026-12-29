@@ -37,6 +37,17 @@ test('a long pull leaves both runners out of puff, a lift gives it back and a hi
   run(downhill, 720, gas()); expect(downhill.state.speed * 3.6).toBeGreaterThan(115);
 });
 
+test('a tap on the horn is enough to go, and either brake takes back the pedals', () => {
+  for (const stop of [gas(0, 0, 1), gas(0, 0, 0, 1)]) {
+    const v = road(), c = v.state, tap = { ...gas(0), aero: true };
+    run(v, 1, tap); run(v, 59, gas(0));
+    expect(c.speed).toBeGreaterThan(10); expect(tap.throttle).toBe(0);
+    run(v, 5, stop); const slow = c.speed;
+    run(v, 40, gas(0)); expect(c.throttle).toBe(0); expect(c.speed).toBeLessThan(slow);
+    expect(c.shed![0]).toBeLessThan(.2);
+  }
+});
+
 test('one three-second dash for a press. The sign fills even while they catch their breath', () => {
   const v = road(), c = v.state, events: SimEvent[] = [], down = { ...gas(), aero: true };
   v.place(0, 0, true, 26); run(v, 177, down, events);

@@ -8,8 +8,8 @@ import { partner } from '../../src/shared/soletrader';
 import { dt, fixture, gas, run } from '../sim/fixture';
 
 const who = ['pilot', 'scribe'], feet = ['L', 'R'];
-function take(slope = false) {
-  const { vehicle, ground } = fixture(Surface.Tarmac, (s, d) => slope ? .064 * s + .03 * d : 0);
+function take(grade = 0) {
+  const { vehicle, ground } = fixture(Surface.Tarmac, (s, d) => grade ? grade * s + .03 * d : 0);
   const v = vehicle('soletrader'), car = v.state, a = act();
   const m: Moment = { car, ground, dt, time: 0, events: [], push: [0, 0, 0], parked: false, inside: false };
   const pose = (name: string) => a.pose(name, [0, 0, 0, 1], [0, 0, 0]);
@@ -17,12 +17,14 @@ function take(slope = false) {
 }
 
 test('a sole stays on one spot, even round a bend on a bank and grade', () => {
-  for (const speed of [1.5, 3, 6, 9]) {
-    const { v, car, see, pose, m } = take(true), seen = new Map<string, Vec3>(), p: Vec3 = [0, 0, 0], at: Vec3 = [0, 0, 0];
+  for (const speed of [0, .12, .3, 1.5, 3, 6, 9]) {
+    const { v, car, see, pose, m } = take(speed ? .064 : .23), seen = new Map<string, Vec3>(), p: Vec3 = [0, 0, 0], at: Vec3 = [0, 0, 0];
     let count = 0, error = 0;
     v.place(10, 0, true, speed);
     for (let i = 0; i < 240; i++) {
-      run(v, 1, gas(Math.max(.01, .13 + (speed - car.speed) * .47), .15)); see();
+      // From rest, push hard round a bend on the steepest hill, where the reader has to reach farthest.
+      run(v, 1, speed ? gas(Math.max(.01, .13 + (speed - car.speed) * .47), .15) : gas(.58, -.8)); see();
+      if (!speed && car.speed >= 3) break;
       for (const name of who) for (const foot of feet) {
         const phase = car.shed![1] + (name === 'scribe' ? partner(car.speed) : 0) + (foot === 'R' ? .5 : 0);
         if (phase % 1 >= (speed < 3 ? .48 : .23)) continue;
@@ -36,7 +38,7 @@ test('a sole stays on one spot, even round a bend on a bank and grade', () => {
         }
       }
     }
-    expect(count).toBeGreaterThan(300); expect(error).toBeLessThan(.0001);
+    expect(count).toBeGreaterThan(speed ? 300 : 90); expect(error).toBeLessThan(.0001);
   }
 });
 
@@ -120,4 +122,29 @@ test('cold toes, high steps in snow, then a look at each other over a crest', ()
   car.speed = 0; car.airTime = 0; car.shed![3] = -1; see();
   expect(boot().at[1]).toBeGreaterThan(.35); expect(boot().q[0]).toBeGreaterThan(.2);
   expect(pose('pant_L')).toBeTruthy(); expect(pose('pant_R')).toBeTruthy();
+});
+
+test('two cars sharing the same timber keep their own readers, from the nose to the spinning toes', async () => {
+  const left = take(), right = take(), colours = new Set<string>(), names = ['oat', 'nut', 'honey'];
+  const shared = new Float32Array(names.length * 8).fill(.5);
+  right.m.mate = 'ravi'; right.see();
+  const brown = right.a.materials!(names, shared), copy = brown.slice();
+  expect(brown[8]).toBeGreaterThan(brown[9]); expect(brown[9]).toBeGreaterThan(brown[10]);
+  for (const mate of CO_DRIVERS) {
+    left.m.mate = mate; left.see();
+    const tint = left.a.materials!(names, shared);
+    expect(tint.slice(0, 8)).toEqual(shared.slice(0, 8));
+    expect(tint.slice(11)).toEqual(shared.slice(11));
+    expect(brown).toEqual(copy);
+    colours.add(tint.slice(8, 11).join());
+  }
+  expect(colours.size).toBe(CO_DRIVERS.length);
+  expect(shared.every(c => c === .5)).toBe(true);
+  for (const level of ['', '_lod1', '_lod2']) {
+    const nodes = parseGLB(await Bun.file('assets/car/soletrader/car' + level + '.glb').arrayBuffer());
+    for (const node of nodes) {
+      const reader = /^(crew_scribe_|face_|(wind|rush_echo|rush_fan)_L$)/.test(node.name);
+      expect(node.parts.some(p => p.material === 'nut'), node.name).toBe(reader);
+    }
+  }
 });

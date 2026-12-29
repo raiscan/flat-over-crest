@@ -333,7 +333,7 @@ export class Hud {
   private fit(max = 0, red = 0): Instruments {
     const d = this.dials, id = d?.car ?? this.car, spec = CAR_SPEC[id] ?? CAR_SPEC.vesper;
     const scale = spec.electric ? powerScale(d?.out ?? 350, d?.back ?? 180) : revScale(d?.high || max || topOf(spec.limit), d?.red || red || redOf(spec.limit));
-    const face = new Instruments({ face: chosen(id, this.choice), scale, mph: this.units === 'mph', top: d?.top ?? 220, night: !!d?.night, counter: d?.odometer !== undefined ? 'ODO' : id === 'bull' ? 'HOURS' : 'TRIP' });
+    const face = new Instruments({ feet: id === 'soletrader', face: chosen(id, this.choice), scale, mph: this.units === 'mph', top: d?.top ?? 220, night: !!d?.night, counter: d?.odometer !== undefined ? 'ODO' : id === 'bull' ? 'HOURS' : 'TRIP' });
     this.dash.replaceChildren(face.el); this.signals.el.dataset.face = face.spec.face;
     return this.face = face;
   }
@@ -425,7 +425,7 @@ export class Hud {
     const face = this.face ?? this.fit(f.rpmMax, f.rpmRedline);
     const hours = ((this.dials?.running ?? 0) + t) / 3600;
     const reading = face.spec.counter === 'HOURS' ? hours : ((this.dials?.odometer ?? 0) + (f.trip ?? Math.max(0, f.s))) / (this.units === 'mph' ? MILE : 1000);
-    face.show(f.speed, f.gear, f.kw ?? (f.power === undefined ? f.rpm : f.power * (f.power < 0 ? -face.spec.scale.low : face.spec.scale.high)), f.shiftLight, t, reading, hours);
+    face.show(f.speed, f.gear, f.kw ?? (f.power === undefined ? f.rpm : f.power * (f.power < 0 ? -face.spec.scale.low : face.spec.scale.high)), f.shiftLight, t, reading, hours, f.pose?.shed?.[1], f.pose?.shed?.[2]);
     if (this.cabin !== !!f.cockpit) { this.cabin = !!f.cockpit; toggle(this.el, 'cabin', this.cabin); }
     this.signals.show(f);
     const fan = f.fan === undefined ? -1 : Math.round(f.fan * 10);

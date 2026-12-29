@@ -1,5 +1,6 @@
 /** Small things in the shed that make a noise. A handful of rings, puffs of air and moving notes, made only the first time somebody needs one. */
 import { SPIN, SPIT, WHISTLE } from '../shared/bikes.ts';
+import { FOOT, isStep, revolving, soles } from './footsteps.ts';
 export const RATE = 24000;
 const seconds = {
   fire: .94, slap: .42, slosh: .52, blub: .24, mop: .85, twang: .67, lean: .35, tip: .68, wheel: 1.52, right: .51,
@@ -11,6 +12,7 @@ const seconds = {
   spin: SPIN + .5,
   whistle: WHISTLE + .2, match: .7,
   toss: 1.3, cap: .62, wave: .95, dinner: 1.62, steam: 1.75,
+  ...FOOT,
 };
 export type Noise = keyof typeof seconds;
 
@@ -77,10 +79,12 @@ export function parts(duration: number, take: number) {
 
 /** One of four takes. A row of impacts rings across the join, so allow a little extra and fold the tail back in. */
 export function strike(what: Noise, take: number): Float32Array {
-  const loop = what === 'flap' || what === 'tread' || what === 'scrape' || what === 'track' || what === 'crawl' || what === 'chain' || what === 'door';
-  const { out, rand, k, ring, air, tin, bump, spring, drops } = parts(seconds[what] + (loop ? .4 : 0), take);
+  const loop = what === 'flap' || what === 'tread' || what === 'scrape' || what === 'track' || what === 'crawl' || what === 'chain' || what === 'door' || revolving(what);
+  const p = parts(seconds[what] + (loop ? .4 : 0), take);
+  const { out, rand, k, ring, air, tin, bump, spring, drops } = p;
   const tau = 2 * Math.PI;
-  switch (what) {
+  if (isStep(what)) soles(what, p, RATE);
+  else switch (what) {
     case 'fire':
       // The gas front, the hollow of the barrel and the long rumble. The block then slides and shuts.
       air(0, 250, 9200, .018, 1.16, .0004); air(.004, 48, 1740, .091, 1.38);

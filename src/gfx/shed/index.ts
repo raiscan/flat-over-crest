@@ -33,6 +33,8 @@ export interface Moment {
 export interface Act {
   /** A headlamp that turns with the bars. */ readonly headlamp?: { at: Vec3; turn: number };
   /** What it drags over the ground besides its wheels, for dust and marks. */ readonly marks?: Tow['marks'];
+  /** Colours particular to this crew, even on a shared model. */
+  materials?(names: readonly string[], shared: Float32Array): Float32Array;
   /** Put away anything left on the road on the previous run. */ reset?(): void;
   /** once per picture, before anybody asks for a part */ update(m: Moment): void;
   /** where the part of this name is, in the frame of the machine. `turn` and `at` are as drawn. null: it is not there; undefined: as on any car */

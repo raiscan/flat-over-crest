@@ -1001,6 +1001,7 @@ class Rally {
       this.topSpeed = Math.max(speed, this.topSpeed);
       if (this.deeds && !car.upsideDown && !car.airTime && !this.shed.has('boilwash')) this.found(this.shed.turned(car.angVel[1] * STEP, STEP));
       if (this.deeds) this.found(this.shed.drove(car, speed, STEP));
+      if (this.deeds && !this.gameControls && this.screen === 'drive' && controls.throttle > .5 && controls.brake > .5 && !this.shed.has('soletrader')) this.found(this.shed.deed('both'));
       if (car.airTime > 0) this.airDistance += speed * STEP;
       else if (beforeAir > 0) {
         if (this.lesson?.goal === 'jump' && this.airDistance > 4) this.ui.toast(`${Math.floor(this.airDistance)} metres!`);

@@ -78,13 +78,13 @@ function face(p: Press, node: string, s: number) {
   for (const k of sides) pebble(p, pant, 'sole', [k * .093, -.046, -.142], [.037,.021,.019], p.count(10, 6, 4));
 }
 
-type Hair = 'hair' | 'bark' | 'rust' | 'chalk' | 'ink' | 'heart';
+type Hair = 'hair' | 'rust' | 'chalk' | 'ink' | 'heart';
 type Trim = 'smooth' | 'points' | 'bun' | 'braid' | 'curls' | 'brim';
 type Chin = 'bare' | 'curl' | 'tusk' | 'beard' | 'mutton';
 /** Shape of the hair and chin, spectacles, slope of the eyebrows, height of the nose. */
 const readers: Record<CoDriverId, [Hair, Trim, Chin, boolean, number, number]> = {
   rory: ['rust', 'points', 'bare', false, -.06, 1],
-  declan: ['bark', 'curls', 'bare', false, .34, .68],
+  declan: ['hair', 'curls', 'bare', false, .34, .68],
   veikko: ['chalk', 'smooth', 'tusk', false, .09, 1.2],
   gran: ['chalk', 'bun', 'bare', true, .23, .63],
   arthur: ['chalk', 'brim', 'curl', true, -.08, 1.12],
@@ -92,7 +92,7 @@ const readers: Record<CoDriverId, [Hair, Trim, Chin, boolean, number, number]> =
   fabian: ['heart', 'points', 'curl', false, -.38, .89],
   ravi: ['ink', 'smooth', 'mutton', true, -.22, .87],
   gravel: ['hair', 'brim', 'bare', false, -.28, .86],
-  monty: ['bark', 'smooth', 'curl', false, .03, 1.22],
+  monty: ['ink', 'smooth', 'curl', false, .03, 1.22],
   hamish: ['rust', 'braid', 'beard', false, .08, 1.14],
   isla: ['rust', 'bun', 'bare', false, .27, .75],
   penny: ['ink', 'braid', 'bare', false, -.32, .82],
@@ -117,6 +117,15 @@ function features(p: Press, id: CoDriverId | null) {
       const high = chin === 'curl';
       thread(p, node, hair, [[0, -.044, -.18], [k * .044, -.049, -.182], [k * .077, -.056, -.157],
         [k * .098, high ? -.038 : -.078, -.153], [k * .109, high ? -.036 : -.123, -.157]], high ? .014 : .024, Z, n, 1, true);
+    }
+    if (id === 'monty') {
+      // Going grey at the temples and at the very tips of the moustache.
+      thread(p, node, 'flint', [[k * .102, .138, -.071], [k * .133, .111, -.062], [k * .15, .071, -.036], [k * .154, .043, -.025], [k * .147, -.004, -.016]], .022, Z, 8, 1, true);
+      thread(p, node, 'flint', [[k * .061, -.055, -.178], [k * .077, -.056, -.158], [k * .097, -.038, -.154], [k * .111, -.035, -.158]], .015, Z, 6, 1, true);
+      if (!p.lod) {
+        thread(p, node, 'shale', [[k * .104, .144, -.078], [k * .134, .11, -.083], [k * .151, .072, -.057], [k * .154, .044, -.046], [k * .147, -.004, -.016]], .007, Z, 5, 1, true);
+        thread(p, node, 'shale', [[k * .062, -.05, -.189], [k * .08, -.055, -.174], [k * .107, -.034, -.167]], .004, Z, 5, .75, true);
+      }
     }
     if (glasses) {
       const r = id === 'gran' ? .044 : .039, metal = id === 'gran' ? 'honey' : 'leather';
@@ -174,7 +183,7 @@ export function people(p: Press) {
 
   // Two rights, a jump and a blank bit. Still writing.
   p.box('notes', 'shale', O, [.372,.285,.038], .016);
-  p.box('notes', 'basalt', [0,0,.019], [.342,.25,.004]);
+  p.box('notes', 'flint', [0,0,.019], [.342,.25,.004]);
   p.lathe('chisel', 'flint', O, Y, [[-.124,.001], [-.077,.017], [.074,.024], [.091,.011]], 7);
   if (p.lod === 2) return;
   p.lathe('chisel', 'twine', O, Y, [[-.041,.021], [.03,.025]], 7);

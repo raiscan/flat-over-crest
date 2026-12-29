@@ -2,6 +2,7 @@
 import { CAR_SPEC, SHED, type Settings, type ShedCar } from '../contracts.ts';
 import { JUMP, KNOCKS, SPLASHES, TRICK, inShed, motorbike } from '../shared/shed.ts';
 import { mateOf } from '../shared/onesies.ts';
+import { footprint } from './soletrader.ts';
 import { readerFace } from './onesies.ts';
 import { KERNELS } from '../shared/potato.ts';
 import { css } from './css.ts';
@@ -101,12 +102,12 @@ export const SHED_CSS = css`
 .foc.compact .foc-shed-door .foc-trick-pic { width: 28u; height: 28u; }
 .foc.compact .foc-garage .show.fun .name { font-size: 64u; }
 .foc.compact .foc-garage .show.fun .get { font-size: 24u; margin-top: 12u; }
-.foc.compact .foc-shed .shelf { top: 64u; bottom: 70u; gap: 9u; width: 462u; }
-.foc.compact .foc-shed .tile b { bottom: 7u; font-size: 21u; letter-spacing: .03em; }
+.foc.compact .foc-shed .shelf { top: 64u; bottom: 70u; gap: 9u; width: 462u; grid-auto-rows: 50u; }
+.foc.compact .foc-shed .tile b { bottom: 5u; font-size: 21u; letter-spacing: .03em; }
 .foc.compact .foc-shed .tile.all { gap: 2u; } .foc.compact .foc-shed .tile.all b { font-size: 18u; }
 .foc.compact .foc-shed .tile.all .foc-trick-pic { width: 26u; height: 26u; }
-.foc.compact .foc-shed .tile .foc-ico { width: 19u; height: 19u; top: 7u; right: 7u; }
-.foc.compact .foc-shed .picture { bottom: 28u; }
+.foc.compact .foc-shed .tile .foc-ico { width: 18u; height: 18u; top: 4u; right: 5u; }
+.foc.compact .foc-shed .picture { bottom: 26u; }
 .foc.compact .foc-shed .tile .foc-trick-pic, .foc.compact .foc-shed .clue .foc-trick-pic { width: 50u; height: 50u; }
 .foc.compact .foc-shed .under { gap: 8u; }
 .foc.compact .foc-machine { top: 58u; }
@@ -233,9 +234,7 @@ export function trickPic(id: ShedCar | 'door' | 'wink', who?: Settings['coDriver
     case 'soletrader':
       for (const k of [-1, 1]) {
         const c = k < 0 ? yellow : white;
-        pic.append(s('g', { transform: `translate(${32 + k * 13} ${k < 0 ? 16 : 3}) scale(${k} 1) rotate(12)` },
-          pen('M-8 15Q-5 8 5 11Q13 13 8 25L7 36C5 47 -7 45 -6 37Q-1 28 -7 23Q-10 20 -8 15Z', c, c, 1),
-          dot(-7, 5, 4, c), dot(.5, 3, 2.7, c), dot(6.5, 4.5, 2.4, c), dot(11, 8.5, 2, c), dot(13.5, 13, 1.6, c)));
+        pic.append(footprint(k, 32 + k * 13, k < 0 ? 16 : 3, 1, c));
       }
       break;
     case 'soupkitchen':
@@ -258,7 +257,8 @@ export class TrickSign {
   private pressed = 0;
   private reader?: Settings['coDriver'];
   constructor(private ctx: Ctx, id: ShedCar, private seat: HTMLElement, private horn: HTMLElement) {
-    if (id === 'piggyback') { this.reader = mateOf(ctx.settings().coDriver); this.el.classList.add('reader'); }
+    if (id === 'piggyback') this.reader = mateOf(ctx.settings().coDriver);
+    if (id === 'piggyback' || id === 'soletrader') this.el.classList.add('reader');
     this.face.appendChild(trickPic(id, this.reader));
     if (!ctx.host.shed?.tried(id)) this.word.textContent = TRICK[id].word;
     this.device();

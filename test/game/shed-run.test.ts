@@ -280,3 +280,28 @@ test('every word works without an extra press, even the P in mop', () => {
   }
   menus.nav('back'); expect(game.state.screen).toBe('garage'); type('BLUB'); expect(game.settings({}).car).toBe('fishtank'); menus.nav('back');
 });
+
+test('both pedals after the lights earn the Plinth. The robot cannot do it for you', async () => {
+  host.resetProgress(); game.settings({ car: 'vesper' }); await game.start('glen-1');
+  const key = (code: string, down: boolean) => keyboard.dispatchEvent(Object.assign(new Event(down ? 'keydown' : 'keyup'), { key: code, code }));
+  key('ArrowUp', true); key('ArrowDown', true); pictures(1);
+  expect(game.shed.has('soletrader')).toBe(false);
+  key('ArrowDown', false); game.skipCountdown(); game.drive(gas(1, 0, 1)); pictures(2);
+  expect(game.shed.has('soletrader')).toBe(false);
+  game.drive(null); pictures(2);
+  expect(game.shed.has('soletrader')).toBe(false);
+  key('ArrowDown', true); pictures(2); key('ArrowUp', false); key('ArrowDown', false);
+  expect(game.shed.has('soletrader')).toBe(true);
+  game.finish(); expect(result.found).toContain('soletrader'); host.quit();
+});
+
+test('the Plinth counts dashes and chalks up its own time. The record book stays shut', async () => {
+  host.resetProgress(); menus.go('garage'); type('toes'); expect(game.settings({}).car).toBe('soletrader'); menus.nav('back');
+  await game.start('glen-1'); game.skipCountdown(); game.drive(null); pictures(2);
+  const before = book();
+  type('b'); pictures(2); type('b'); pictures(2);
+  expect(game.shed.counts.get('dash')).toBe(1);
+  game.finish();
+  expect(result.shed?.counts.dash).toBe(1); expect(game.shed.best('soletrader', 'glen-1')).toBeGreaterThan(0);
+  expect(book()).toEqual(before); host.quit();
+});

@@ -174,3 +174,15 @@ test('the solo bikes and board have numbers and paint, and no stickers', () => {
   }
   ui.dispose();
 });
+
+test('the Sole Trader can change who writes on the slate and keep both runners when the voice is off', () => {
+  const { root, ui, shed, press, settings } = game();
+  shed.open('soletrader'); ui.go('garage');
+  root.querySelectorAll('.foc-mark').slice(-SHED.length)[SHED.indexOf('soletrader')]!.click(); press('down');
+  const prompt = () => root.querySelector('.foc-garage .foc-prompts')!.textContent;
+  expect(prompt()).toContain('Run!');
+  const name = () => root.querySelectorAll('.foc-row').find(r => r.style.display !== 'none' && r.querySelector('.k')?.textContent === 'Co-driver')!.querySelector('.txt')!.textContent;
+  for (const who of CO_DRIVERS) { expect(settings().coDriver).toBe(who); expect(name()).toBe(CO_DRIVER[who].name); press('right'); }
+  expect(settings().coDriver).toBe('off'); expect(name()).toBe('Quiet');
+  press('up', 'left'); expect(prompt()).toContain('Rev it!'); ui.dispose();
+});

@@ -1,7 +1,7 @@
 /** Four free rollers. All the push, and most of the braking, is between the axles. */
 import type { VehicleState } from '../../contracts';
 import { clamp, lerp, saturate, smoothstep } from '../../shared/mathx';
-import { AGAIN, DASH, sprinting, stride } from '../../shared/soletrader';
+import { AGAIN, CREEP, DASH, sprinting, stride } from '../../shared/soletrader';
 import { dsin } from '../../stage/dmath';
 import { Powertrain } from '../powertrain';
 import type { Changes, Tuning } from '../tuning';
@@ -40,20 +40,23 @@ export class Feet extends Powertrain {
 
 const START = .54;
 export function antics({ chassis: c, surfaces }: Tuning): Antics {
-  let down = false, start = 0, armed = true, cool = 0;
+  let down = false, dashing = false, start = 0, armed = true, cool = 0;
   return {
     reset(car) {
-      down = false; start = cool = 0; armed = true;
+      down = dashing = false; start = cool = 0; armed = true;
       // Ready, running count, breath left, spinning on the spot (+) or digging the heels in (−).
       car.shed = [1, 0, 1, 0];
     },
     hands({ car, held }, hands, events) {
       const s = car.shed!;
       if (!held && hands.aero && !down && s[0] === 1 && car.gear > 0) {
-        s[0] = 0;
+        s[0] = 0; dashing = true;
         events.push({ type: 'trick', what: 'dash', size: 1, pos: [...car.pos] });
       }
       down = !!hands.aero;
+      // A single finger on the horn will do. The usual help can still slow them for a bend.
+      if (hands.brake > .05 || hands.handbrake || !sprinting(car)) dashing = false;
+      if (dashing) hands.throttle = 1;
     },
     push(b) {
       const { car, ahead, grounded, dt } = b, s = car.shed!, back = car.gear < 0, speed = Math.abs(car.speed);
@@ -76,7 +79,7 @@ export function antics({ chassis: c, surfaces }: Tuning): Antics {
       if (dash) s[2] = Math.min(s[2], saturate(1 - s[0] * AGAIN / DASH));
       else if (foot < .65 || speed < 18) s[2] = Math.min(1, s[2] + dt * (foot < .4 ? .51 : .12));
       else if (speed > 23 && foot > .8) s[2] = Math.max(0, s[2] - dt / 14);
-      const spin = Math.max(0, s[3]), rate = speed < .025 ? 0 : speed / stride(car.speed);
+      const spin = Math.max(0, s[3]), rate = speed < CREEP ? 0 : speed / stride(car.speed);
       const cadence = Math.max(rate, 13 * spin, dash && foot > .1 ? 16 : 0);
       s[1] += dt * cadence * (1 - .86 * smoothstep(.06, .83, car.airTime));
       if (!grounded) return;
