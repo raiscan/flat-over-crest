@@ -60,7 +60,7 @@ export const stroke = (d: string, tone: string, width: number, extra: Record<str
 
 /** a wheel seen from the front quarter, standing on its own kind of road */
 export function tyrePic(kind: TyreId, car?: CarId): SVGSVGElement {
-  const truck = car && isTruck(car), wide = car && quad(car), bike = car && CAR_SPEC[car].bike && !wide, farm = car === 'bull', chains = kind === 'snow' && (truck || farm);
+  const truck = car && (isTruck(car) || car === 'moonster'), wide = car && quad(car), bike = car && CAR_SPEC[car].bike && !wide, farm = car === 'bull', chains = kind === 'snow' && (truck || farm);
   // the side of the tyre is an ellipse, the tread a band of the same ellipse moved to the right
   const W = wide ? 70 : truck || farm ? 54 : bike ? 30 : 44, rows = wide ? 2 : 3, X = 100 - W / 2, Y = 50, RX = 27, RY = 47, at = (u: number, a: number): [number, number] => [X + u * W + RX * Math.cos(a), Y + RY * Math.sin(a)], q = Math.PI / 180;
   const g = s('g');
@@ -76,7 +76,7 @@ export function tyrePic(kind: TyreId, car?: CarId): SVGSVGElement {
       g.append(stroke(`M${x} ${y}L${b} ${c}`, '#0f1112', 2.6));
     }
   } else if (kind === 'road') for (const u of truck ? [.19, .395, .605, .81] : [0.24, 0.5, 0.76]) { let d = ''; for (let a = -88; a <= 88; a += 11) { const p = at(u, a * q); d += (d ? 'L' : 'M') + n1(p[0]) + ' ' + n1(p[1]); } g.append(stroke(d, '#0f1112', 3.4, { 'stroke-linecap': 'butt' })); }
-  else if (farm) {
+  else if (farm || car === 'moonster' && kind === 'gravel') {
     for (let a = -74; a <= 74; a += 24) for (const u of [0, 1]) g.append(path(poly([at(u, (a - 12) * q), at(.5, a * q), at(.5, (a + 9) * q), at(u, (a - 3) * q)]), '#60666a'));
   } else for (let r = 0; r < 12; r++) for (let c = 0; c < rows; c++) { const a0 = -90 + r * 15 + (c % 2 ? 7.5 : 0) + 2, a1 = Math.min(89, a0 + 10.5), u0 = c / rows + 0.035, u1 = (c + 1) / rows - 0.03; if (a0 > 84) continue;
     g.append(path(poly([at(u0, a0 * q), at(u1, a0 * q), at(u1, a1 * q), at(u0, a1 * q)]), kind === 'gravel' ? '#5b6165' : '#4b5257'));
@@ -223,7 +223,7 @@ export class SetupScreen implements Screen {
     });
     const kit = KITS[this.index]!; this.note.textContent = this.word(kit.all[kit.get(f)]!);
   }
-  private word({ note, farm, truck, wide }: Choice): string { const car = this.ctx.settings().car; return wide && quad(car) ? wide : car === 'bull' && farm ? farm : truck && isTruck(car) ? truck : note; }
+  private word({ note, farm, truck, wide }: Choice): string { const car = this.ctx.settings().car; return wide && quad(car) ? wide : car === 'moonster' ? truck ?? farm ?? note : car === 'bull' && farm ? farm : truck && isTruck(car) ? truck : note; }
   says(): string[] { const kit = KITS[this.index]!, now = kit.all[kit.get(this.fit())]!; return [kit.what, now.word, this.word(now)]; }
   nav(input: NavInput): void {
     const now = KITS[this.index]!.get(this.fit());

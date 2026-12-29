@@ -11,7 +11,7 @@ export function createAudio(baseUrl: string): GameAudio & { readonly musicBus?: 
   let ctx: AudioContext | undefined;
   let mixer: RallyAudio | undefined;
   let volumes: Volumes | undefined;
-  let car: CarId = 'vesper', real = false, engine: OwnEngine | null = null, horn: HornKind = 'own', mate: CoDriverId = 'rory';
+  let car: CarId = 'vesper', body: string | undefined, real = false, engine: OwnEngine | null = null, horn: HornKind = 'own', mate: CoDriverId = 'rory';
   let track: 'menu' | 'results' | 'none' = 'none';
   let settling: ReturnType<typeof setTimeout> | undefined;
 
@@ -22,7 +22,7 @@ export function createAudio(baseUrl: string): GameAudio & { readonly musicBus?: 
         ctx = new AudioContext({ latencyHint: 'interactive' });
         const resume = ctx.resume();
         mixer = new RallyAudio(ctx, library);
-        mixer.mate = mate; mixer.setCar(car, real, engine); mixer.setHorn(horn);
+        mixer.mate = mate; mixer.setCar(car, real, engine, body); mixer.setHorn(horn);
         if (volumes) mixer.setVolumes(volumes);
         const visibility = () => mixer?.setHidden(document.hidden);
         if (typeof document !== 'undefined') {
@@ -48,9 +48,9 @@ export function createAudio(baseUrl: string): GameAudio & { readonly musicBus?: 
       else await library.prefetch(place, stage);
     },
 
-    setCar(next, like = false, own = null) {
-      car = next; real = like; engine = own;
-      mixer?.setCar(next, like, own);
+    setCar(next, like = false, own = null, shell) {
+      car = next; real = like; engine = own; body = shell;
+      mixer?.setCar(next, like, own, body);
     },
 
     setHorn(kind) { horn = kind; mixer?.setHorn(kind); },

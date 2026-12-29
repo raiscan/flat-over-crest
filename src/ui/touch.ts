@@ -112,7 +112,7 @@ export class TouchPad {
     st.addEventListener('pointerup', end); st.addEventListener('pointercancel', end);
   }
   release(): void {
-    this.state.steer = 0; this.state.throttle = 0; this.state.brake = 0; this.state.handbrake = 0; this.state.horn = this.state.hornTap = false; this.steerId = -1;
+    this.state.steer = 0; this.state.throttle = 0; this.state.brake = 0; this.state.handbrake = 0; this.state.horn = this.state.hornTap = this.state.rearTap = false; this.steerId = -1;
     this.knob.style.transform = '';
   }
 }

@@ -88,13 +88,14 @@ export class RunTape {
   private readonly cuts: Uint8Array[] = [];
   private readonly a = vehicleState();
   private readonly b = vehicleState();
+  readonly repairs: { time: number; first: number }[] = [];
   readonly events: { time: number; event: SimEvent }[] = [];
   count = 0;
   duration = 0;
 
   clear(release = false): void {
     this.count = this.duration = 0;
-    this.events.length = 0;
+    this.events.length = this.repairs.length = 0;
     if (release) this.frames.length = this.times.length = this.cuts.length = 0;
   }
 
@@ -116,6 +117,7 @@ export class RunTape {
     const out = this.frames[chunk];
     this.times[chunk][slot] = this.duration = time;
     this.cuts[chunk][slot] = Number(cut);
+    if (cut) this.repairs.push({ time, first: this.events.length });
     packCar(out, slot * stride, car);
     this.count++;
   }

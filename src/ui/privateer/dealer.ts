@@ -67,7 +67,7 @@ export class DealerPage implements Page {
   private shelves(): Shelf[] {
     const { book } = this.sh; this.stock.clear();
     return MAKERS.map(m => {
-      const ids = this.used ? forecourt(m, book.seed, book.week) : carsOf(m);
+      const ids = (this.used ? forecourt(m, book.seed, book.week) : carsOf(m)).filter(id => book.offered(id));
       return { id: m.name, name: m.name, from: book.motor?.id, mark: crest(m), tiles: ids.map(id => {
         const o = this.ticket(id); this.stock.set(id, o);
         return { id, name: CAR_SPEC[id].name, note: this.used ? `${o.motor.year} · ${mileage(o.motor, this.sh.ctx.settings().units)}` : kind(o),

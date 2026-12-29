@@ -12,6 +12,7 @@ import { Device } from '../../src/gfx/gl.ts';
 import { add, rotate } from '../../src/gfx/mat.ts';
 import { actOf, type Moment } from '../../src/gfx/shed/index.ts';
 import { LOWER } from '../../src/gfx/shed/crew.ts';
+import { monster } from '../../src/shared/monsters.ts';
 import { FRAME, LID, frameOf, type Bike } from '../../src/shared/bikes.ts';
 import { special, stickers } from '../../src/shared/shed.ts';
 import { QUADS, quad, type Quad } from '../../src/shared/quads.ts';
@@ -23,7 +24,7 @@ test('one table knows the solo bikes, and whoever asks it gets the same answer',
   for (const id of ALL_CARS) {
     const bike = id in FRAME;
     expect(frameOf(id), id).toBe(bike ? FRAME[id as Bike] : undefined);
-    expect(stickers(id), id).toBe(!bike && !quad(id) && id !== 'piggyback');
+    expect(stickers(id), id).toBe(!bike && !quad(id) && id !== 'piggyback' && id !== 'moonster' && !monster(id));
     if (bike || quad(id)) expect([whole(id).top, special(id)], id).toEqual([CAR_SPEC[id].size[1], true]); // the rider gets off in the garage
   }
 });

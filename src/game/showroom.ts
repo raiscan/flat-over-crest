@@ -2,7 +2,7 @@ import { quad } from '../shared/quads.ts';
 import { CAR_SPEC, SHED, type CarId, type Fit, type SceneFrame, type TyreId, type WorldView } from '../contracts.ts';
 import { roomFor } from '../shared/shed.ts';
 import { frameOf } from '../shared/bikes.ts';
-import { damp, lerp, wrapPi } from '../shared/mathx.ts';
+import { damp, lerp, smoothstep, wrapPi } from '../shared/mathx.ts';
 import { GARAGE_REACH } from '../gfx/tow.ts';
 import { fetchAhead, isFine, listing, plenty } from '../shared/files.ts';
 import { vehicleState } from './pose.ts';
@@ -57,26 +57,28 @@ export class Showroom {
   /** A sheet stays put until we have seen it on the right car. A second choice cancels even a tug that is still waiting for the lorry. */
   private waiting = false;
   private circle = 0;
+  private readonly burner: [number, number, number, number] = [1, 0, 0, 0];
   private bounds = whole('vesper');
-  shed(id?: CarId, covered = false, standing = false) {
+  shed(id?: CarId, covered = false, standing = false, red = false) {
     const current = this.scene.shed;
-    if (current?.id === id && !!current?.standing === standing) {
+    if (current?.id === id && !!current?.standing === standing && !!current?.red === red) {
       if (current && !this.revealing) current.pull = covered ? -1 : current.pull === -1 ? undefined : current.pull;
       return;
     }
+    if (current?.red) this.scene.car!.shed = undefined;
     this.away = true; this.id = null; this.waiting = false; this.scene.shed = undefined;
     const visit = ++this.visit;
     if (!id) return;
-    this.bounds = standing ? { x: [-.21, 1.25], top: 2.39, z: [-.55, 1.16] } : whole(id);
-    this.circle = standing ? Math.PI + .35 : begin(id);
-    this.scene.shed = { id, standing, big: roomFor(id), pull: covered ? -1 : undefined, shown: () => { if (this.visit === visit) this.waiting = false; } };
+    this.bounds = red ? { x: [-1.9, 1.9], top: 3.95, z: [-3.54, 4.03] } : standing ? { x: [-.21, 1.25], top: 2.39, z: [-.55, 1.16] } : whole(id);
+    this.circle = red ? Math.PI + .34 : standing ? Math.PI + .35 : begin(id);
+    this.scene.shed = { id, standing, red, big: roomFor(id), pull: covered ? -1 : undefined, shown: () => { if (this.visit === visit) this.waiting = false; } };
     const i = SHED.findIndex(k => k === id), n = SHED.length;
     if (i >= 0) void this.next(visit, [SHED[(i + 1) % n], SHED[(i + n - 1) % n]]).catch(() => {});
   }
-  reveal(id: CarId) {
-    this.shed(id); this.scene.shed!.pull = 0; this.waiting = true; this.circle = begin(id); this.away = true;
+  reveal(id: CarId, red = false) {
+    this.shed(id, false, false, red); this.scene.shed!.pull = 0; this.waiting = true; this.circle = red ? Math.PI + .34 : begin(id); this.away = true;
   }
-  get revealing() { const t = this.scene.shed?.pull; return t !== undefined && t >= 0 && t < 1.5; }
+  get revealing() { const s = this.scene.shed, t = s?.pull; return t !== undefined && t >= 0 && t < (s?.red ? 4 : 1.5); }
   skip() { if (this.revealing) { this.scene.shed!.pull = undefined; this.waiting = false; this.away = true; } }
 
   /** Fit the whole machine and its hem, with the name high on the right. The shed has very little room to step back. */
@@ -84,22 +86,31 @@ export class Showroom {
     const { scene, bounds: b } = this, shed = scene.shed!, { big = 1 } = shed, c = scene.camera, car = scene.car!;
     c.cut = this.away; this.away = false; this.id = shed.id;
     if (shed.pull !== undefined && shed.pull >= 0 && !this.waiting) shed.pull = Math.min(4, shed.pull + Math.min(dt, .08));
-    if (!this.revealing) this.circle += dt * .14;
-    const t = shed.pull ?? -1, bounce = Math.max(0, t - .45), y = -.105 * Math.exp(-3.9 * bounce) * Math.sin(14 * bounce);
+    const t = shed.pull ?? -1, red = shed.red && t >= 0;
+    const walk = red ? smoothstep(.19, 2.63, t) : 0;
+    if (red) {
+      // The big cover and the little cape trade places on the same frame.
+      shed.caught = t >= 2.44;
+      // Walk round from the horns to the tail. Nothing burns on the rack.
+      this.circle = Math.PI + .34 + 1.224 * walk + .038 * smoothstep(2.63, 4, t);
+      const s = car.shed = this.burner;
+      s[1] = Math.max(0, t - .64); s[2] = smoothstep(.64, .85, t); s[3] = s[1] / 4; s[0] = 1 - s[3];
+    } else if (!shed.red && !this.revealing) this.circle += dt * .14;
+    const bounce = Math.max(0, t - (red ? .69 : .45)), y = -.105 * Math.exp(-3.9 * bounce) * Math.sin(14 * bounce);
     this.turn(TOWARDS); car.quat[0] = car.quat[1] = car.quat[2] = 0; car.quat[3] = 1; car.pos[0] = car.pos[2] = 0; car.pos[1] = y;
     for (let i = 0; i < 4; i++) car.wheels[i].travel = -y;
-    const mx = (b.x[0] + b.x[1]) * .5, mz = (b.z[0] + b.z[1]) * .5, r = .5 * Math.hypot(b.x[1] - b.x[0], b.z[1] - b.z[0]);
+    const mx = (b.x[0] + b.x[1]) * .5, mz = (b.z[0] + b.z[1]) * .5 + .46 * walk, r = .5 * Math.hypot(b.x[1] - b.x[0], b.z[1] - b.z[0]);
     const small = shed.id === 'piggyback' && !shed.standing, a = Math.sin(this.circle), h = Math.cos(this.circle), height = shed.standing ? 1.28 : (small ? .57 : 1.03) + b.top * .31;
     const far = Math.min((small ? 1.58 : 3.4) + 1.32 * r, (5.25 * big - Math.sign(a) * mx) / Math.abs(a), (5.65 * big - Math.sign(h) * mz) / Math.abs(h));
     // Tangents to the circle swept out by the corners. On a long machine, allow less room for the menu as the camera passes the side wall.
-    const hem = r + (small ? .27 : .52), lens = Math.max(.275, hem / (Math.sqrt(far * far - hem * hem) * .535 * aspect), shed.standing ? b.top / (far - r) : (b.top + .16) / (far * .94 - r) / 1.08) * (big > 1 ? .67 + .11 * b.top : 1); // the taller a truck, the wider
-    const shift = Math.min(.35, Math.atan(.34 * Math.min(1.96, aspect) * lens), Math.atan(.874 * aspect * lens) - Math.asin(hem / far));
+    const hem = r + (small ? .27 : .52), lens = shed.red ? (.57 + .07 * walk) * Math.max(1, 1.78 / aspect) : Math.max(.275, hem / (Math.sqrt(far * far - hem * hem) * .535 * aspect), shed.standing ? b.top / (far - r) : (b.top + .16) / (far * .94 - r) / 1.08) * (big > 1 ? .67 + .11 * b.top : 1); // the taller a truck, the wider
+    const shift = shed.red ? .35 - .24 * walk : Math.min(.35, Math.atan(.34 * Math.min(1.96, aspect) * lens), Math.atan(.874 * aspect * lens) - Math.asin(hem / far));
     const turn = this.circle + shift, close = far * Math.cos(shift) - r;
     const tilt = Math.max(0, Math.atan2(height - .48 * b.top, close) - Math.atan(.21 * lens), Math.atan2(height, close - .45) - Math.atan(.746 * lens));
     // Look up with the cloth, then settle back on the machine.
-    const fly = t > 0 && t < 1.25 ? Math.sin(t * Math.PI / 1.25) ** 2 : 0;
+    const fly = red ? smoothstep(.48, 1.18, t) - smoothstep(1.56, 2.65, t) : t > 0 && t < 1.25 ? Math.sin(t * Math.PI / 1.25) ** 2 : 0;
     // The paint page shares this camera. Leave the ears below its longer caption as well.
-    const pitch = shed.standing ? -.099 : tilt - .053 * fly - (small ? .108 : 0), sh = Math.sin(turn), ch = Math.cos(turn), sp = Math.sin(pitch), cp = Math.cos(pitch);
+    const pitch = shed.red ? -.01 - .074 * fly : shed.standing ? -.099 : tilt - .053 * fly - (small ? .108 : 0), sh = Math.sin(turn), ch = Math.cos(turn), sp = Math.sin(pitch), cp = Math.cos(pitch);
     c.pos[0] = mx + a * far; c.pos[1] = height; c.pos[2] = mz + h * far; c.fov = 2 * Math.atan(lens * (1 + .106 * fly));
     c.right[0] = ch; c.right[1] = 0; c.right[2] = -sh; c.up[0] = -sh * sp; c.up[1] = cp; c.up[2] = -ch * sp;
     c.back[0] = sh * cp; c.back[1] = sp; c.back[2] = ch * cp;

@@ -11,6 +11,7 @@ const seconds = {
   sizzle: SPIT + .1,
   spin: SPIN + .5,
   whistle: WHISTLE + .2, match: .7,
+  burner: 1, jack: .79, rearup: .59, crab: .49, wallop: .57,
   hare: 1.4, fetch: 1.1, toss: 1.3, cap: .62, wave: .95, dinner: 1.62, steam: 1.75,
   ...FOOT,
 };
@@ -79,7 +80,7 @@ export function parts(duration: number, take: number) {
 
 /** One of four takes. A row of impacts rings across the join, so allow a little extra and fold the tail back in. */
 export function strike(what: Noise, take: number): Float32Array {
-  const loop = what === 'flap' || what === 'tread' || what === 'scrape' || what === 'track' || what === 'crawl' || what === 'chain' || what === 'door' || revolving(what);
+  const loop = what === 'flap' || what === 'tread' || what === 'scrape' || what === 'track' || what === 'crawl' || what === 'chain' || what === 'door' || what === 'burner' || revolving(what);
   const p = parts(seconds[what] + (loop ? .4 : 0), take);
   const { out, rand, k, ring, air, tin, bump, spring, drops } = p;
   const tau = 2 * Math.PI;
@@ -91,6 +92,30 @@ export function strike(what: Noise, take: number): Float32Array {
       break;
     case 'creak':
       for (let n = 0; n < 9; n++) ring(.014 * n, 320 * k + 9 * n, .021, .38, 193 * k, .009);
+      break;
+    case 'burner':
+      // A bed of short overlapping puffs. Most of the energy is below the engine's bark.
+      for (let i = 0; i < 39; i++) {
+        const at = (i + rand()) / 39;
+        air(at, 36, 486, .062, .95 + .43 * rand(), .013);
+        air(at, 510, 3270, .029, .21 * rand(), .009);
+        ring(at, 53 + 36 * rand(), .049, .16, 133, .03);
+      }
+      break;
+    case 'jack':
+      air(0, 220, 3700, .11, .72); tin(.03, 815 * k, .28); tin(.076, 470 * k, .18);
+      ring(.075, 166 * k, .14, .43, 49, .075); bump(.094, .45);
+      break;
+    case 'rearup':
+      for (let i = 0; i < 12; i++) ring(i * (.023 - i * .00071), 64 * k + i * 4, .043, .57, 92 + i * 8);
+      air(.012, 83, 1700, .132, .78, .036);
+      break;
+    case 'crab':
+      for (const t of [0, .19]) { tin(t, 730 * k, .51); ring(t, 392 * k, .061, .26, 146, .048); air(t, 300, 3600, .041, .56); }
+      break;
+    case 'wallop':
+      for (const t of [0, .062]) { ring(t, 38 * k, .091, .8, 112); air(t, 36, 490, .066, .92); }
+      tin(.095, 330 * k, .13); air(.085, 550, 4300, .088, .28);
       break;
     case 'fire':
       // The gas front, the hollow of the barrel and the long rumble. The block then slides and shuts.

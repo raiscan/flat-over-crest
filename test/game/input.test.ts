@@ -156,3 +156,64 @@ test('a held button starts the opening once and the arrow that skips it never mo
   hold(at()); hold(at(13));
   expect(done).toEqual(['down']);
 });
+
+test('L switches the rear wheels, J and K point them, only B does the trick', () => {
+  const { input, key, let: up, ui } = hands('drive'), step = () => input.step(0, 1 / 120, true);
+  input.newRun(true);
+  expect(step().rear).toBeUndefined();
+  key('KeyL'); expect(step()).toMatchObject({ aero: false, rear: 0 });
+  key('KeyL', true); expect(step().rear).toBe(0); up('KeyL');
+  key('KeyJ'); expect(step().rear).toBe(-1); up('KeyJ');
+  key('KeyK'); expect(step().rear).toBe(1); up('KeyK');
+  key('KeyB'); up('KeyB'); expect(step()).toMatchObject({ aero: true, rear: 0 }); expect(step().aero).toBeFalse();
+  key('KeyL'); up('KeyL'); expect(step().rear).toBeUndefined();
+  key('KeyB'); up('KeyB'); expect(step().rear).toBeUndefined();
+  Object.assign(ui.touch, { rearTap: true }); expect(step().rear).toBe(0); expect(step().rear).toBe(0);
+  input.clear(); expect(step().rear).toBe(0); input.newRun(); expect(step().rear).toBeUndefined();
+  key('KeyL'); expect(input.step(0, 1 / 120, true).aero).toBeTrue(); up('KeyL');
+});
+
+test('the other thumb looks round until one click, then steers without moving the camera', () => {
+  const { input, hold } = driver(), step = () => input.step(0, 1 / 120, true);
+  input.newRun(true);
+  hold(right(.66)); const by = input.lookAside; expect(by).toBeGreaterThan(.36);
+  hold(right(.66, 0, [10])); expect(step()).toMatchObject({ aero: false, rear: by }); expect(input.lookAside).toBe(0);
+  hold(right(1, 0, [10]), 12); expect(step().rear).toBe(1); expect(input.lookAside).toBe(0);
+  hold(right(-1)); expect(step().rear).toBe(-1);
+  hold(right(-.15)); expect(step().rear).toBe(0);
+  hold(right(.01, 0, [5])); expect(step()).toMatchObject({ aero: true, rear: 0 });
+  hold(right(.01)); step();
+  hold(right(1, 0, [10])); expect(step().rear).toBeUndefined(); expect(input.lookAside).toBe(1);
+});
+
+for (const end of [-1, 1]) test(`a pedal resting at ${end} leaves the rear wheels on automatic until the stick has rested in the middle`, () => {
+  const { input, hold } = hands('drive'), step = () => input.step(0, 1 / 60, true);
+  input.newRun(true);
+  hold(right(end), 60); hold(right(end, 0, [10])); expect(step().rear).toBe(0);
+  hold(right(0), 12); hold(right(end), 60); expect(step().rear).toBe(0);
+  hold(right(0), 16); hold(right(end)); expect(step().rear).toBe(end);
+  hold(null); input.newRun(true); hold(right(end)); hold(right(end, 0, [10])); expect(step().rear).toBe(0);
+});
+
+test('the camera gives up after four seconds but a truck holds rear lock for five', () => {
+  const { input, hold } = hands('drive'), step = () => input.step(0, 1 / 60, true);
+  input.newRun(true);
+  hold(right(0), 60); hold(right(0, 0, [0])); hold(right(0));
+  hold(right(1, 0, [10])); expect(step().rear).toBe(1);
+  hold(right(1), 5 * 60); expect(step().rear).toBe(1);
+  hold(right(1, 0, [10])); expect(step().rear).toBeUndefined(); expect(input.lookAside).toBe(0);
+});
+
+test('either horn button stays down while the right stick steers the back of a jet truck', () => {
+  const { input, hold } = driver(), step = () => input.step(0, 1 / 120, true);
+  input.newRun(true);
+  hold(right(0, 0, [10])); expect(step().rear).toBe(0);
+  for (const button of [5, 11]) {
+    const pressed = right(-1, 0, [button]);
+    hold(pressed); expect(step()).toMatchObject({ aero: true, rear: -1 });
+    hold(pressed, 22); expect(step()).toMatchObject({ aero: true, rear: -1 });
+    hold(right(0)); expect(step()).toMatchObject({ aero: false, rear: 0 });
+    hold(pressed); hold(right(0));
+    expect(step().aero).toBeTrue(); expect(step().aero).toBeFalse();
+  }
+});
