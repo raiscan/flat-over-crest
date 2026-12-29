@@ -29,11 +29,11 @@ test('every machine that may go has times of its own on every stage, and the slo
 });
 
 /** Rows of gold that tools/dust.ts has not worked out again since it lets everybody try every way: for some machines they are up to a fifth too easy. Whoever does so takes the stage out here */
-const OLD_ROWS = ['storm-1', 'medina-1'];
+const OLD_ROWS = ['storm-1'];
 /** Worked out with every way, but this yardstick does not fit there: on long flat-out stretches a slow machine gains nothing on the computer, which is flat out as well, and a quick one a lot, because the computer never plans for more than 114 mph. A comparison by top speed would be needed */
 const FLAT_OUT = ['gorge-1', 'dunes-1', 'salt-1'];
 /** gold that is unusual for the machine, and why that is right */
-const UNUSUAL: Record<string, string> = { 'moonster pass-1': 'its own best on the tar of the pass is hardly quicker than the computer (98 % of its pace), on the gravel of the château 88 %' };
+const UNUSUAL: Record<string, string> = { 'moonster pass-1': 'its own best on the tar of the pass is hardly quicker than the computer (98 % of its pace), on the gravel of the château 88 %', 'daft ferry-1': 'measured before and after the new city with the same result; what is usual for it moved, for it gains more between wide walls than between containers (6.7 %)' };
 test('gold is as hard for every machine as for the others: against its own pace, and against what is usual on that stage for its class', () => {
   const stages = roads.map(r => r.id).filter(id => !OLD_ROWS.includes(id) && !FLAT_OUT.includes(id)), middle = (v: number[]) => { const q = [...v].sort((x, y) => x - y), n = q.length >> 1; return q.length % 2 ? q[n]! : (q[n - 1]! + q[n]!) / 2; }, odd: string[] = [], all: number[] = [];
   for (const real of [false, true]) for (const kind of [...CLASSES, 'fan'] as const) { // the three with a fan are given other times on purpose (FAN in tools/dust.ts): they are compared with each other
