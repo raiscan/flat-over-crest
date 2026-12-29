@@ -4,7 +4,7 @@ import { HillBook, Round, crowd, higher, ribbon, type Mark } from '../../src/gam
 import { RunTape, vehicleState } from '../../src/game/pose.ts';
 import { Ghost, packGhost } from '../../src/game/records.ts';
 import { LEVELS } from '../../src/shared/help.ts';
-import { HILLS, landing, slide, solo } from '../../src/shared/climb.ts';
+import { HILLS, landing, room, shelf, slide, solo } from '../../src/shared/climb.ts';
 import { HillBike } from '../../src/sim/climb.ts';
 import { trial } from '../../tools/climb.ts';
 import { gas } from '../sim/fixture.ts';
@@ -89,6 +89,23 @@ test('seeking straight to a tumble keeps both the rider and the bike this side o
 const hill = HILLS[0];
 const mark: Mark = { bike: 'conker', x: 3, s: 63, height: hill.bronze, time: null };
 const top: Mark = { ...mark, height: hill.rise, s: hill.length, time: 23 };
+
+test('the last ledge on The Cheese Grater counts all the way to its left edge', async () => {
+  const hill = HILLS.find(h => h.hill === 'rock')!, stage = await generateStage(hill);
+  const bike = new HillBike(stage, createGround(stage), 'carryon');
+  const s = hill.length - .1, x = shelf(s) - room(s) + .1;
+  expect(x).toBeLessThan(-hill.width - 1);
+  bike.place(s + bike.tuning.chassis.wheelbase / 2, x, true, 6);
+  bike.step(.05, gas(), []);
+  expect(bike.end).toBe('top');
+  const run = new Round().finish(bike);
+  expect(run.x).toBeCloseTo(x);
+  const disk = new Map<string, string>(), store = () => ({
+    getItem: (k: string) => disk.get(k) ?? null, setItem: (k: string, v: string) => { disk.set(k, v); }, removeItem: (k: string) => { disk.delete(k); },
+  });
+  expect(new HillBook(store).keep(hill, run, () => null)).toBeTrue();
+  expect(new HillBook(store).best(hill)?.x).toBeCloseTo(x);
+});
 
 test('height wins until somebody goes over, then time wins', () => {
   expect(ribbon(hill, mark)).toBe('bronze'); expect(ribbon(hill, { ...mark, height: hill.silver })).toBe('silver'); expect(ribbon(hill, top)).toBe('gold');

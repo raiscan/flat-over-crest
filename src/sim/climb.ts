@@ -318,8 +318,8 @@ export class HillBike implements Vehicle {
     if (this.lift > .58) this.finish('back', events);
     else if (this.cheese?.meet(car)) this.finish('cheese', events);
     else if (grass && this.hitsStone()) this.finish('rock', events);
-    else if (rock && this.s > 30 && Math.abs(this.x - shelf(this.s)) > room(this.s)) this.finish(this.x < shelf(this.s) ? 'rock' : 'out', events);
-    else if (Math.abs(this.x) > this.hill.width) this.finish('out', events);
+    else if (rock && Math.abs(this.x - shelf(this.s)) > room(this.s)) this.finish(this.s > 30 && this.x < shelf(this.s) ? 'rock' : 'out', events);
+    else if (!rock && Math.abs(this.x) > this.hill.width) this.finish('out', events);
     else if (this.s >= summit(this.hill, this.x)) this.finish('top', events);
     else if (this.lost >= .48 || this.time > 65) this.finish('stuck', events);
   }
