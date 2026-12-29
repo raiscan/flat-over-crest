@@ -92,16 +92,23 @@ export const RACE_CSS = css`
 
 /* Ten named splits on the left, the clock in the middle, the other seven on the right. */
 .foc-results.ascent .bigtime .t { font-size: 164u; }
-.foc-results.ascent .tables { top: 363u; grid-template-columns: 38fr 26fr 36fr; gap: 68u; }
-.foc-results.ascent .foc-trow { height: 37u; }
+.foc .foc-results.ascent .tables { top: 367u; grid-template-columns: minmax(0,38fr) minmax(0,27fr) minmax(0,35fr); gap: 68u; }
+.foc-results.ascent .foc-trow { height: 34u; }
 .foc-results.ascent .foc-trow .d, .foc-results.ascent .foc-trow .t { width: 139u; font-size: 30u; }
 .foc-results.ascent .foc-trow .k { letter-spacing: .06em; }
 .foc-results.ascent .small { line-height: 1.45; }
 .foc-results.ascent .foc-actions { --i: 0 !important; }
 .foc.compact .foc-results.ascent .bigtime .t { font-size: 98u; }
-.foc.compact .foc-results.ascent .tables { top: 224u; gap: 36u; }
-.foc.compact .foc-results.ascent .tables .foc-trow { height: 24u; gap: 9u; }
+.foc.compact .foc-results.ascent .tables { top: 246u; gap: 34u; }
+.foc.compact .foc-results.ascent .tables .foc-trow { height: 28u; gap: 9u; }
 .foc.compact .foc-results.ascent .tables .foc-trow .d, .foc.compact .foc-results.ascent .tables .foc-trow .t { width: 108u; font-size: 23u; }
+/* On a wide phone there are only 620 units from top to bottom. Put the flags beside the time. */
+@media (min-aspect-ratio: 11/6) {
+  .foc.compact .foc-results.ascent .top { right: 0; display: grid; grid-template-columns: 1fr auto auto; align-items: center; }
+  .foc.compact .foc-results.ascent .top .sig { grid-column: 1 / -1; }
+  .foc.compact .foc-results.ascent .tables { top: 186u; }
+  .foc.compact .foc-results.ascent .tables .foc-trow { height: 24u; }
+}
 
 /* ---------- replay bar */
 .foc-replay .barbox { position: absolute; left: 0; right: 0; bottom: 0; height: 150u; }
