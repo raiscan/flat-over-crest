@@ -65,7 +65,7 @@ import { RXWC } from '../shared/rwc.ts';
 import { JUMP, SLOW, forFun, inShed, special } from '../shared/shed.ts';
 import { Shed } from './shed.ts';
 import { Purse } from './purse.ts';
-import { HillBook, Round, ribbon } from './climb.ts';
+import { HillBook, Round, crowd, ribbon } from './climb.ts';
 import { Ghost, kept, packGhost, Records } from './records.ts';
 import { horn, Passer, VAN, VAN_SHAPE, wreck } from './passer.ts';
 import { Rescue, arrived, offLimits, room, tooHot } from './rescue.ts';
@@ -874,6 +874,7 @@ class Rally {
     if (this.building && !this.worldBusy && (this.current || !sameStage(this.building, STAGES[0]))) { this.stages.drop(); this.world?.expect(null, true); }
     this.phase = 'menu';
     this.ghost = null;
+    this.scene.hill = undefined; this.scene.hillMark = null;
     this.calls = null;
     this.tape.clear(true);
     this.results = null;
@@ -1376,7 +1377,12 @@ class Rally {
     audio.crowdDistance = Math.sqrt(crowdDist);
     audio.horn = this.scene.horn;
     this.cheer = audio.horn ? 1 : Math.max(0, this.cheer - dt * 0.55); // they answer the horn, and calm down again
-    audio.crowd = saturate(1 - audio.crowdDistance / 70) * lerp(0.42, 1, Math.max(this.cheer, saturate(Math.abs(car.speed) / 29))) * (1 + 0.5 * this.cheer);
+    if (this.scene.hill && this.vehicle instanceof HillBike) {
+      this.scene.cheering = crowd(audio, this.vehicle.hill, car, this.cheer, this.settings.units === 'mph');
+    } else {
+      this.scene.cheering = false;
+      audio.crowd = saturate(1 - audio.crowdDistance / 70) * lerp(0.42, 1, Math.max(this.cheer, saturate(Math.abs(car.speed) / 29))) * (1 + 0.5 * this.cheer);
+    }
     audio.forest = factsOf(audio.place)?.woods ?? (audio.place === 'glen' || audio.place === 'jarvi' ? 0.82 : audio.place === 'terra' ? 0.16 : 0.46);
     audio.heard = this.world?.heard ?? 0; audio.paused = paused; audio.rival = this.scene.rival; audio.others = this.heard.length ? this.heard : this.scene.others;
     audio.servo = this.blade(dt, this.activeCar, car, false); if (audio.easing) audio.easing = this.phase === 'finished' ? Math.max(0, audio.easing - dt / 0.9) : 0;

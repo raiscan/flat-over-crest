@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { CameraRig, DRIVE_CAMERAS, newCamera } from '../../src/game/camera.ts';
-import { HillBook, Round, higher, ribbon, type Mark } from '../../src/game/climb.ts';
-import { RunTape } from '../../src/game/pose.ts';
+import { HillBook, Round, crowd, higher, ribbon, type Mark } from '../../src/game/climb.ts';
+import { RunTape, vehicleState } from '../../src/game/pose.ts';
 import { Ghost, packGhost } from '../../src/game/records.ts';
 import { HILLS, solo } from '../../src/shared/climb.ts';
 import { HillBike } from '../../src/sim/climb.ts';
@@ -91,4 +91,23 @@ test('the ghost follows both tyres off centre all the way to the mark', async ()
   const last = ghost.sample(ghost.duration);
   for (let i = 0; i < 3; i++) expect(Math.abs(last.pos[i] - bike.state.pos[i])).toBeLessThan(.01);
   expect(last.shed).toBeDefined(); expect(ghost.duration).toBeCloseTo(bike.time, 6);
+});
+
+test('people get louder as the climb goes on and jump when a flag goes by, in feet as well', () => {
+  const car = vehicleState(), frame = { crowd: 0, crowdDistance: 0 };
+  const at = (metres: number, feet = false, t = 0) => {
+    car.pos[1] = metres; car.shed = [1, t, 0, 0];
+    frame.crowdDistance = 30;
+    const jump = crowd(frame, hill, car, 0, feet);
+    return { jump, level: frame.crowd / (1 + (frame.crowdDistance / 12) ** 2.15) };
+  };
+  expect(at(9).jump).toBe(false);
+  expect(at(10).jump).toBe(true);
+  expect(at(18.5, true).jump).toBe(true);
+  expect(at(18.5).jump).toBe(false);
+  expect(at(40).level).toBeGreaterThan(at(10).level);
+  expect(at(70).level).toBeGreaterThan(at(40).level);
+  expect(at(hill.rise, false, -1).jump).toBe(true);
+  expect(at(32, false, 1.55).jump).toBe(false);
+  expect(at(32, false, 2.7).jump).toBe(true);
 });
