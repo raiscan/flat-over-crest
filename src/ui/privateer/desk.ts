@@ -5,6 +5,8 @@ import { CLASSES, CUPS, NEED, SIGNATURES, checks, levelFor, needOf, wage, CONES 
 import { TROUBLE } from '../../shared/privateer/faults.ts';
 import { called, card, ill, nameOf, troubles, type Motor } from '../../shared/privateer/motor.ts';
 import { colourOf } from '../../shared/privateer/paint.ts';
+import { stageOf } from './journey.ts';
+import { RAID } from '../../shared/privateer/raid.ts';
 import { rating } from '../../sim/workshop.ts';
 import { START, type Privateer } from '../../game/privateer.ts';
 import { capital, many, pounds, type Line, type Shell, type Tab } from './kit.ts';
@@ -49,7 +51,7 @@ export class Desk {
   /** the next thing worth doing */
   next(): Tip {
     const { book } = this.sh, e = book.event, m = book.motor;
-    if (e) { const n = e.times.length, all = book.roads(e).length; return { k: e.service ? 'Back to the service park' : 'The starter is waiting', note: `${book.nameOf(e)}${all > 1 ? `, road ${n + 1} of ${all}` : ''}`, tab: 'service' }; }
+    if (e) { const n = e.times.length, all = book.roads(e).length; return { k: e.service ? e.kind === 'raid' ? 'Back to the camp' : 'Back to the service park' : 'The starter is waiting', note: e.kind === 'raid' ? `${stageOf(n)} · ${book.road!.name}` : `${book.nameOf(e)}${all > 1 ? `, road ${n + 1} of ${all}` : ''}`, tab: 'service' }; }
     const frost = (why: string): Tip => ({ k: 'Drive for Mr Frost', note: `${why}. He pays up to ${pounds(wage(CONES))}`, tab: 'events', row: 'round' });
     if (book.broke) return frost(`No car in the paper for ${pounds(book.money)}`);
     if (!m) return { k: 'Buy a car', note: `${capital(many(book.ads.filter(a => !a.gone && a.ask <= book.money).length, 'car'))} in the paper for ${pounds(book.money)} or less`, tab: 'paper' };
@@ -84,6 +86,7 @@ export class Desk {
       if (cost + cls.entry > book.money) return earn(`${pounds(cost + cls.entry - book.money)} short for ${name.toLowerCase()} and entry`);
       return { k: part ? 'Tuning shop' : 'Service the car', note: `${name} for the ${rally.name}, ${pounds(cost)}`, tab: part ? 'tuner' : 'garage', row: part ?? fault };
     }
+    const long = book.raid; if (long && !book.bar('raid', long.cls.id)) return { k: RAID, note: `Once in ten weeks. Entry ${pounds(long.entry)}, first prize ${pounds(long.prizes[0]!)}`, tab: 'calendar', row: 'raid' };
     const weeks = book.until(cls), then = `${rally.name} ${weeks === 1 ? 'next weekend' : `in ${many(weeks, 'week')}`}`; if (weeks) return this.meanwhile(then) ?? frost(then);
     return { k: rally.name, note: `Entry ${pounds(cls.entry)}, first prize ${pounds(book.prizes('rally', rally.id)[0]!)}`, tab: 'calendar', row: rally.id };
   }
