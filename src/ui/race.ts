@@ -370,7 +370,14 @@ export class ResultsScreen implements Screen {
     if (d.reward && !this.paid) { this.paid = true; this.earned.pay(d.reward); }
   }
   leave(): void { this.earned.clear(); }
-  says(): string[] { const medal = this.road, rival = this.data?.rival; return [...(rival ? [rival.won ? `You beat ${rival.name}!` : `${rival.name} was quicker`] : []), ...(medal ? [medalWord(medal)] : rival ? [] : ['Well done!']), ...pointed(this.el)]; }
+  says(): string[] {
+    const medal = this.road, rival = this.data?.rival, words = pointed(this.el);
+    if (this.data?.spec.place === 'nose') {
+      if (words[0] === 'Choose a machine' || words[0] === 'Another machine') words[0] = 'Garage';
+      if (words[0] === 'Hill climb') words[0] = 'Back';
+    }
+    return [...(rival ? [rival.won ? `You beat ${rival.name}!` : `${rival.name} was quicker`] : []), ...(medal ? [medalWord(medal)] : rival ? [] : ['Well done!']), ...words];
+  }
   nav(input: NavInput): void { if (this.data?.spec.place === 'nose' || performance.now() - this.since >= 1100) { if (input === 'tabL' && this.data && !this.data.shed) this.setup.open(this.data.spec); else if (this.data?.shed && input === 'back') this.on.quit(); else this.bar.nav(input); } } // before that the fingers are still driving
 }
 

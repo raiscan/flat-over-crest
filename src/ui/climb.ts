@@ -228,7 +228,7 @@ export class HillsScreen implements Screen {
   }
   place() { return this.road ? NOSE.place : this.selected.place; }
   says() {
-    if (this.road) return [NOSE.name, this.name.textContent!, this.note.textContent!];
+    if (this.road) return ['Road', this.name.textContent!, 'Pick a road and beat the clock.'];
     return [this.descending ? 'Race' : this.selected.name, CAR_SPEC[this.bike].name, 'Driving help', HELP_NAME[this.help], this.note.textContent!];
   }
   nav(input: NavInput) {

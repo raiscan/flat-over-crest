@@ -73,8 +73,11 @@ test('at the top all ten splits, the other seven and another go at once', () => 
   for (const line of ['At the top!', 'Quickest up!', CAR_SPEC[car].name, 'Again', 'Choose a machine', 'Hill climb', 'Finish', ...NOSE_PARTS.slice(1).map(p => p[1]), ...board.map(d => d.name)])
     expect(told(page)).toContain(line);
   expect(told(page)).not.toContain('The other way');
+  for (const action of ['Again', 'Watch the replay', 'Garage', 'Back']) { expect(page.says()).toContain(action); page.nav('right'); }
   page.nav('tabL'); expect(chosen).toEqual([NOSE.id, 'setup']);
   page.nav('ok'); expect(again).toBe(true);
+  page.show({ ...run, ascent: undefined, shed: { car: 'runnerbean', before: null, counts: { mop: 1 } } });
+  page.nav('right'); expect(page.says()).toContain('Back'); page.nav('right'); expect(page.says()).toContain('Garage');
   page.show({ ...run, spec: STAGES[0]!, ascent: undefined });
   expect(told(page)).not.toContain('At the top!'); expect(told(page)).toContain('Split 1');
 });

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { close, open, type El } from './page.ts';
-import { ALL_CARS, type CarId, type StageSpec } from '../../src/contracts.ts';
+import { ALL_CARS, CAR_SPEC, type CarId, type StageSpec } from '../../src/contracts.ts';
 import { DEFAULTS } from '../../src/game/records.ts';
 import { FRAME } from '../../src/shared/bikes.ts';
 import { NOSE } from '../../src/shared/ascent.ts';
@@ -51,7 +51,8 @@ test('choose any available solo bike, and only those, with the two shoulder butt
 test('the road beside the hills takes the machine from the garage and comes back to the hills', () => {
   for (const id of ['vesper', 'daft', 'conker', 'secondwind', 'soletrader', 'six', 'collie', 'pogo'] as const) {
     const { page, el, starts, where, settings, hillBook } = rider(id, [id]);
-    page.nav('left'); expect(page.place()).toBe(NOSE.place); expect(page.says()[0]).toBe(NOSE.name);
+    page.nav('left'); expect(page.place()).toBe(NOSE.place); expect(el.textContent).toContain(NOSE.name);
+    expect(page.says()).toEqual(['Road', CAR_SPEC[id].name, 'Pick a road and beat the clock.']);
     expect(el.textContent).toContain('One set of tyres'); expect(el.textContent).toContain('Choose');
     page.nav('tabR'); page.nav('up'); page.nav('ok');
     expect(where).toEqual(['hills', NOSE.id]); expect(starts).toEqual([{ ghost: true }]); expect(settings.car).toBe(id);
