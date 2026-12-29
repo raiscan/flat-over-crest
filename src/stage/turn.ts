@@ -1,4 +1,5 @@
 import { Hit, type PropPlacement, type RoadData, type StageData } from '../contracts.ts';
+import { RIGHT } from '../shared/lamps.ts';
 import { clamp } from '../shared/mathx.ts';
 import { dcos, dsin } from './dmath.ts';
 import { writeNotes } from './notes.ts';
@@ -32,7 +33,12 @@ function dressBack(stage: StageData, k: Kit): PropPlacement[] {
       }
       return next;
     }
-    if (type === 'start' || type === 'finish') {
+    if (type === 'lamppost') p.n = old.n! ^ RIGHT;
+    else if (type === 'murk') {
+      const m = old.path!; p.path = [];
+      for (let i = m.length - 2; i >= 0; i -= 2) p.path.push(L - m[i]!, m[i + 1]!);
+    } else if (type === 'passer') move(p, s + 1400, d); // the same gap in the posts, 300 m behind it and 1700 m ahead
+    else if (type === 'start' || type === 'finish') {
       p.type = closed || type === 'start' ? 'finish' : 'start'; if (closed) p.s = L; p.yaw += Math.PI;
     } else if (type === 'flags') {
       const q = s < 0 ? 12 : L + 8, side = Math.sign(d); move(p, q, side * (half(q, side) + 2.4)); p.yaw += Math.PI;
