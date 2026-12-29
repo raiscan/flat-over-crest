@@ -11,6 +11,7 @@ export interface Body extends BodySound {
   frames: readonly Monster[];
   line?: string;
   say?: string;
+  rim?: 'primary' | 'secondary' | 'accent';
   /** The body's three colours before the owner paints it. */
   paint?: readonly [primary: string, secondary: string, accent: string];
   draw(k: BodyKit): void;
@@ -109,7 +110,7 @@ export class BodyKit extends Kit {
    * from a grid in fractions of the panel, or 'cut' for a board on two brackets. */
   name(side: Face, at: V, width: number | Pair, id: Name, back = 'primary', shape?: 'cut' | ((u: number, v: number) => number)) {
     const size: Pair = typeof width === 'number' ? [width, width / marks[id][0]] : width;
-    const draw = (p: Sign) => p.name(id);
+    const draw = (p: Sign) => id === 'movinghouse' ? p.name(id, 0, 0, 100, 100) : p.name(id);
     if (shape) return this.rotate(at, turns[side], () => {
       const job = this.signs.reserve(back, size, draw), [x, y, z] = at;
       const steps = shape === 'cut' ? this.pick(96, 48, 24) : this.pick(32, 20, 10);

@@ -333,8 +333,21 @@ test('a smooth section shares the closing edge and keeps the cut ends flat', () 
   }
 });
 
-test('the three intricate shapes must still pack small', () => {
-  for (const [id, bytes] of [['paws', 14000], ['numbernine', 20000], ['blower', 16000], ['other', 30000]] as const) {
+test('the intricate shapes must still pack small', () => {
+  for (const [id, bytes] of [['paws', 14000], ['numbernine', 20000], ['blower', 16000], ['matador', 16000], ['other', 30000]] as const) {
     expect(() => checkBody({ ...pickup, id }, bytes + 1)).toThrow('Limit is ' + bytes);
+  }
+});
+
+test('a coat can pick out the rims at every distance and leave the axles and the next pickup alone', () => {
+  for (const lod of [0, 1, 2]) {
+    const painted = assemble('stilts', lod, { ...pickup, rim: 'accent' }).nodes;
+    const plain = assemble('stilts', lod, pickup).nodes;
+    for (const p of painted.filter(p => p.name.startsWith('wheel_'))) {
+      const before = plain.find(q => q.name === p.name)!;
+      expect(p.parts.some(t => t.material === 'paint')).toBeTrue();
+      expect(before.parts.some(t => t.material === 'paint')).toBeFalse();
+    }
+    expect(painted.find(p => p.name.startsWith('axle_'))).toEqual(plain.find(p => p.name.startsWith('axle_')));
   }
 });
