@@ -1,5 +1,6 @@
 /** A hill and a bike. Neither choice changes the car parked in the hall. */
-import { CAR_SPEC, type HelpLevel } from '../contracts.ts';
+import { CAR_SPEC, type CarId, type HelpLevel } from '../contracts.ts';
+import { NOSE } from '../shared/ascent.ts';
 import type { Bike } from '../shared/bikes.ts';
 import { HILLS, hillTarget, solo } from '../shared/climb.ts';
 import { inGarage, inShed, MOTORBIKES } from '../shared/shed.ts';
@@ -23,6 +24,10 @@ export const CLIMB_CSS = css`
 .foc-hills .bank.is-focus:after { border: max(3px, 6u) solid var(--sig); }
 .foc-hills .name { position: absolute; left: 30u; bottom: 30u; }
 .foc-hills b, .foc-hills .ride { display: block; font: 600 60u/1 'FOC Cond', sans-serif; text-transform: uppercase; }
+.foc-hills .bank:last-child b { font-size: 48u; }
+.foc.compact .foc-hills .bank:last-child b { font-size: 32u; }
+.foc-hills .bike b.long { font-size: 36u; }
+.foc.compact .foc-hills .bike b.long { font-size: 25u; }
 .foc-hills .bank .foc-label { margin-bottom: 10u; }
 .foc-hills .tall { position: absolute; top: 20u; left: 20u; padding: 8u 16u; background: #141618df; font: 600 38u/1 'FOC Cond', sans-serif; border-left: 5u solid var(--sig); }
 .foc-hills .lapel { left: auto; right: 20u; display: flex; align-items: center; gap: 12u; border: none; }
@@ -95,13 +100,14 @@ export class HillsScreen implements Screen {
   private bike: Bike = 'conker';
   private bikes: Bike[] = [];
   private chosen = false;
-  private pictures = new Map<Bike, HTMLElement>();
+  private rideWord = h('span', '', 'Ride!');
+  private pictures = new Map<CarId, HTMLElement>();
   private name = h('b', '');
   private kind = h('div', 'foc-label');
   private note = h('p', '');
   private how = h('div', 'foc-label');
   private photo = h('div', '');
-  private banks = HILLS.map(hill => {
+  private banks = [...HILLS, { ...NOSE, going: 'Road · All machines' }].map(hill => {
     const tall = h('div', 'tall'), best = h('div', 'tall lapel'), el = h('button', 'bank', tall, best, h('div', 'name foc-shadow', h('div', 'foc-label', hill.going), h('b', '', hill.name)));
     el.type = 'button';
     Shots.url(hill.id).then(link => { el.style.backgroundImage = 'url(' + link + ')'; }, () => {});
@@ -118,7 +124,7 @@ export class HillsScreen implements Screen {
       const b = h('button', 'swap', icon(d === 1 ? 'right' : 'left'));
       b.type = 'button'; b.setAttribute('aria-label', d === 1 ? 'Next bike' : 'Previous bike'); b.addEventListener('click', () => this.swap(d)); return b;
     };
-    const ride = h('button', 'ride', 'Ride!', icon('play'));
+    const ride = h('button', 'ride', this.rideWord, icon('play'));
     ride.type = 'button'; ride.addEventListener('click', () => this.go());
     this.el = h('div', 'foc-screen foc-page foc-hills', h('div', 'foc-shade full'), h('div', 'foc-safe',
       pageHead('Race / Hill climb'), h('div', 'routes rise', ...this.banks.map(b => b.el)),
@@ -131,16 +137,24 @@ export class HillsScreen implements Screen {
     this.bikes = MOTORBIKES.filter(solo).filter(id => this.ctx.host.purse.has(`car:${id}`));
     if (!this.bikes.some(b => !inShed(b))) this.bikes.unshift('conker');
     if (!this.chosen || !this.bikes.includes(this.bike)) this.bike = solo(car) && this.bikes.includes(car) ? car : this.bikes[0];
-    this.el.querySelectorAll<HTMLElement>('.swap').forEach(b => b.style.visibility = this.bikes.length > 1 ? '' : 'hidden');
     this.banks.forEach(({ tall, best }, i) => {
+      if (i === HILLS.length) {
+        const record = this.ctx.host.record(NOSE.id);
+        tall.textContent = '+' + altitude(706, units); clear(best);
+        if (record?.medal) best.append(medalDisc(record.medal));
+        if (record && Number.isFinite(record.best)) best.append(h('span', '', stageTime(record.best)));
+        return;
+      }
       const hill = HILLS[i], mark = this.ctx.host.hillBook?.best(hill);
       tall.textContent = hillTarget(hill.rise, units === 'mph'); clear(best);
       if (mark) best.append(medalDisc(ribbon(hill, mark), undefined, 'bike'), h('span', '', score(mark, units)));
     });
-    this.pick(this.index); this.showBike(); this.refresh();
+    this.pick(this.index);
   }
+  private get road() { return this.index === HILLS.length; }
   private get help() { return this.ctx.host.hillBook?.help ?? this.ctx.settings().help; }
   private aid(d: -1 | 1) {
+    if (this.road) return;
     const book = this.ctx.host.hillBook;
     if (!book) return;
     book.help = helpStep(this.help, d);
@@ -149,34 +163,45 @@ export class HillsScreen implements Screen {
     this.refresh();
   }
   refresh() {
+    if (this.road) { this.prompts.set([{ nav: 'ok', label: 'Choose' }, { nav: 'left', label: 'Hill', only: 'keys' }, { nav: 'back', label: 'Race' }]); return; }
     this.prompts.set([{ nav: 'ok', label: 'Ride!' }, { nav: 'left', label: 'Hill', only: 'keys' }, { nav: 'up', label: 'Help · ' + HELP_NAME[this.help] }, ...(this.bikes.length > 1 ? [{ nav: 'tabL' as const, pair: 'tabR' as const, label: 'Bike', only: 'keys' as const }] : []), { nav: 'back', label: 'Race' }]);
   }
   private pick(i: number) {
-    i = (i + HILLS.length) % HILLS.length;
+    i = (i + this.banks.length) % this.banks.length;
     if (this.index !== i) this.ctx.host.sound('move');
-    this.index = i; this.how.textContent = 'How high can you get?'; this.note.textContent = HILLS[i].hint;
+    this.index = i;
+    this.rideWord.textContent = this.road ? 'Choose' : 'Ride!';
+    this.el.querySelectorAll<HTMLElement>('.swap').forEach(b => b.style.visibility = !this.road && this.bikes.length > 1 ? '' : 'hidden');
+    this.how.textContent = this.road ? 'How quick can you get there?' : 'How high can you get?';
+    this.note.textContent = this.road ? 'From the lake to the stars. Pick a machine and race the clock. One set of tyres all the way.' : HILLS[i].hint;
+    this.showBike(); this.refresh();
     this.banks.forEach(({ el }, j) => toggle(el, 'is-focus', i === j));
   }
   private swap(d: number) {
-    if (this.bikes.length < 2) return;
+    if (this.road || this.bikes.length < 2) return;
     this.chosen = true;
     this.bike = this.bikes[(this.bikes.indexOf(this.bike) + d + this.bikes.length) % this.bikes.length];
     this.ctx.host.sound('move'); this.showBike();
   }
   private showBike() {
-    const id = this.bike;
+    const id = this.road ? this.ctx.settings().car : this.bike;
     let photo = this.pictures.get(id);
     if (!photo) { this.pictures.set(id, photo = h('div', 'photo')); carPhoto(id, photo); }
     clear(this.photo); this.photo.appendChild(photo);
-    this.kind.textContent = inShed(id) ? 'Just for fun' : this.ctx.host.purse.has(`car:${id}`) ? 'Your bike' : 'On loan';
-    this.name.textContent = CAR_SPEC[id].name;
+    this.kind.textContent = this.road ? 'Your machine' : inShed(id) ? 'Just for fun' : this.ctx.host.purse.has(`car:${id}`) ? 'Your bike' : 'On loan';
+    this.name.textContent = CAR_SPEC[id].name; toggle(this.name, 'long', CAR_SPEC[id].name.length > 12);
   }
   private go() {
+    if (this.road) {
+      this.ctx.host.sound('select');
+      this.ctx.ready({ spec: NOSE, from: 'hills', over: 'Hill climb  ·  One set of tyres', go: () => this.ctx.host.startStage(NOSE, { ghost: ghostOn() }) });
+      return;
+    }
     const hill = HILLS[this.index];
     this.ctx.host.sound('select'); this.ctx.host.startStage(hill, { ghost: ghostOn(), bike: this.bike });
   }
-  place() { return HILLS[this.index].place; }
-  says() { return [HILLS[this.index].name, CAR_SPEC[this.bike].name, 'Driving help', HELP_NAME[this.help], this.note.textContent!]; }
+  place() { return this.road ? NOSE.place : HILLS[this.index].place; }
+  says() { if (this.road) return [NOSE.name, this.name.textContent!, this.note.textContent!]; return [HILLS[this.index].name, CAR_SPEC[this.bike].name, 'Driving help', HELP_NAME[this.help], this.note.textContent!]; }
   nav(input: NavInput) {
     if (input === 'left' || input === 'right') this.pick(this.index + (input === 'left' ? -1 : 1));
     else if (input === 'tabL' || input === 'tabR') this.swap(input === 'tabL' ? -1 : 1);

@@ -3,10 +3,11 @@ import { close, open, type El } from './page.ts';
 import { BIKES, type CarId, type StageSpec } from '../../src/contracts.ts';
 import { DEFAULTS } from '../../src/game/records.ts';
 import { FRAME } from '../../src/shared/bikes.ts';
+import { NOSE } from '../../src/shared/ascent.ts';
 import { HILLS, solo } from '../../src/shared/climb.ts';
 import { HillBook, Round, type Try } from '../../src/game/climb.ts';
 import { altitude, HillScore, HillsScreen } from '../../src/ui/climb.ts';
-import type { Ctx } from '../../src/ui/core.ts';
+import type { Ctx, Plan } from '../../src/ui/core.ts';
 import { PauseScreen } from '../../src/ui/menus.ts';
 import { Hud } from '../../src/ui/hud.ts';
 import { wantGhost } from '../../src/ui/stages.ts';
@@ -17,8 +18,8 @@ beforeAll(open); afterAll(close);
 function rider(car: CarId, owns: CarId[]) {
   const starts: StartOptions[] = [], where: string[] = [], settings = { ...DEFAULTS, car };
   const hillBook = new HillBook(() => ({ getItem: () => null, setItem() {}, removeItem() {} }));
-  const host = { hillBook, sound() {}, purse: { has: (key: string) => owns.includes(key.slice(4) as CarId) }, startStage: (hill: StageSpec, options: StartOptions) => { starts.push(options); where.push(hill.id); } };
-  const page = new HillsScreen({ host, device: 'keyboard', signs: 'letters', settings: () => settings, open: (screen: string) => where.push(screen) } as unknown as Ctx);
+  const host = { hillBook, record() { return null; }, sound() {}, purse: { has: (key: string) => owns.includes(key.slice(4) as CarId) }, startStage: (hill: StageSpec, options: StartOptions) => { starts.push(options); where.push(hill.id); } };
+  const page = new HillsScreen({ host, ready(plan: Plan) { where.push(plan.from!); plan.go(); }, device: 'keyboard', signs: 'letters', settings: () => settings, open: (screen: string) => where.push(screen) } as unknown as Ctx);
   page.enter();
   return { page, starts, where, settings, hillBook, el: page.el as unknown as El };
 }
@@ -40,11 +41,22 @@ test('choose any available solo bike, and only those, with the two shoulder butt
   expect(starts[0].bike).toBe('mousetrap');
   expect(starts.map(o => String(o.bike)).sort()).toEqual(bikes.sort());
   expect(BIKES.every(b => starts.some(x => x.bike === b))).toBe(true);
-  page.nav('tabL'); page.nav('left'); page.nav('ok');
+  page.nav('tabL'); page.nav('left'); page.nav('left'); page.nav('ok');
   expect(where.at(-1)).toBe(HILLS.at(-1)!.id); expect(settings.car).toBe('mousetrap');
   const one = rider('vesper', ['billycan']);
   one.page.nav('tabR'); one.el.querySelector('.ride')!.click();
   expect(one.starts[0].bike).toBe('billycan');
+});
+
+test('the road beside the hills takes the machine from the garage and comes back to the hills', () => {
+  for (const id of ['vesper', 'daft', 'conker', 'secondwind'] as const) {
+    const { page, el, starts, where, settings, hillBook } = rider(id, [id]);
+    page.nav('left'); expect(page.place()).toBe(NOSE.place); expect(page.says()[0]).toBe(NOSE.name);
+    expect(el.textContent).toContain('One set of tyres'); expect(el.textContent).toContain('Choose');
+    page.nav('tabR'); page.nav('up'); page.nav('ok');
+    expect(where).toEqual(['hills', NOSE.id]); expect(starts).toEqual([{ ghost: true }]); expect(settings.car).toBe(id);
+    expect(hillBook.help).toBeUndefined(); page.nav('right'); expect(page.place()).toBe(HILLS[0].place);
+  }
 });
 
 test('the rider can try all the help on a hill and keep the old settings for the road', () => {
