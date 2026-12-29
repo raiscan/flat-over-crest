@@ -156,6 +156,10 @@ export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
         at[i] = pin[i] + (spec.hop?.[i] ?? 0) * up - (parent?.pin[i] ?? 0);
       }
       q[3] = Math.cos(half);
+      if (spec.frontHub) {
+        const { droop, bump } = TRAVEL[id];
+        at[1] += Math.min(bump, Math.max(-droop, spec.frontHub < 0 ? motion.frontLeft : motion.frontRight)) - bump;
+      }
       if (spec.drift) {
         const t = (time + p.phase) % 1.42;
         if (m.parked || t > 1 || Math.abs(speed) < .12) { moving.set(name, null); continue; }

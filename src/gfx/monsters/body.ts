@@ -36,6 +36,8 @@ export type Spring = {
   /** A leaf or feather that keeps blowing away. Displacement in a second, right, up, back. */ drift?: V;
   /** Optional lower stop, e.g. 0 for a lid. The upper one is limit. Rattle when hitting a stop, chime on the way out. */
   low?: number; stop?: Steps; off?: Steps;
+  /** Travel with a front hub. Draw at full bump, left or right. */
+  frontHub?: -1 | 1;
   /** Ride on a previous hinge. Reveal after the named part comes off. */
   parent?: string; show?: string;
   /** The first, second, third … separate hit above the release speed. */
