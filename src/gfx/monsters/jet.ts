@@ -3,7 +3,8 @@ import type { BodyKit, Pair, Sign, V } from './body.ts';
 import { add, normal, sub, tau } from './kit.ts';
 
 const steel = 'metal_dark', alloy = 'metal_bright', grey = 'rim', soot = 'trim', brass = '#d89c31';
-const hot = 'bulb_ff5420', fire = 'bulb_ffac38', rope = '#2482c4', web = '#f47319';
+const hot = 'bulb_ff5420', fire = 'bulb_ffac38';
+export const rope = '#2482c4', web = '#f47319';
 const height = 3.16, pivot = 1.04, jolt = 12;
 // Truck-local mouth at full burn, measured inside the darker seals.
 // Rotate the offset from the turbine pin with its pose after a strap goes.
@@ -337,10 +338,11 @@ export const ignition = [
  * the nozzle open, with three pale shock diamonds on its axis. */
 export function afterburner(k: BodyKit) {
   const far = k.lod === 2, n = k.pick(14, 8, 5);
-  const colours = ['bulb_d5f4ff', 'bulb_fffbe2', 'bulb_ffce80'];
+  k.spring('collar', axis(3.362), { parent: 'turbine', exhaust: m => m.burn }, () =>
+    k.hoop('fire_3224a5', 'z', axis(3.362), .367, .035, k.pick(25, 17, 9)));
   const profile = far ? [[-1, .035], [0, 1], [1, .026]] :
     [[-1, .016], [-.132, .94], [0, 1], [.132, .94], [1, .013]];
-  for (let i = 0; i < colours.length; i++) {
+  for (let i = 0; i < 3; i++) {
     const z = 3.592 + .751 * i, length = .248 - .035 * i, r = .082 - .013 * i;
     const phase = i * 2.14, x = Math.cos(phase), y = Math.sin(phase);
     // Two overlapping lobes swell apart as the burner opens. Even the first
@@ -352,7 +354,7 @@ export function afterburner(k: BodyKit) {
         exhaust: m => m.burn * (.762 + .154 * Math.sin(22 * m.time + phase) + .078 * Math.cos(37 * m.time)),
         hop: [s * .007 * x, s * .007 * y, .068 * (i + 1) + s * .032],
       }, () => {
-        k.skin(colours[i], profile.map(([t, w]) =>
+        k.skin('fire_e7f9ff', profile.map(([t, w]) =>
           Array.from({ length: n }, (_, j) => rim(z + t * length, r * w, tau * j / n))));
       });
     });

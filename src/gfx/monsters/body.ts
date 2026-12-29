@@ -65,7 +65,7 @@ export const face = (side: number): Face => side < 0 ? 'left' : 'right';
 const turns: Record<Face, V> = { left: [0, -Math.PI / 2, 0], right: [0, Math.PI / 2, 0], front: [0, Math.PI, 0], back: [0, 0, 0], top: [-Math.PI / 2, 0, 0] };
 const silver = 'metal_bright', black = 'trim';
 export class BodyKit extends Kit {
-  constructor(id: Monster, lod: number, readonly signs = new Signs()) { super(id, lod); }
+  constructor(id: Monster, lod: number, readonly signs = new Signs(), spec?: Kit['spec']) { super(id, lod, spec); }
   readonly hinges: Hinge[] = [];
   private onPin = false;
   private labels: ReturnType<Signs['reserve']>[] = [];

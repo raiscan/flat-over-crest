@@ -330,7 +330,7 @@ for name,(base,rough,b,g,pattern) in surfaces.items():
             x=234+i*505
             text(ad,(x,295),"VELTREX",59,(94,90,80),"italic")
             text(ad,(x,333),"185 / 70 R15  ·  G3",16,(82,79,71),"mono")
-            text(ad,(x,364),"WORKS GRAVEL",21,(95,88,76),"cond")
+            text(ad,(x,364),"WORKS",21,(95,88,76),"cond")
         for i in range(34):
             xx=12+i*30
             ad.line((xx,238,xx+8,251),fill=(75,70,62),width=2)

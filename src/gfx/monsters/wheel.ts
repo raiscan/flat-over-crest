@@ -1,13 +1,34 @@
 /** A shaved flotation tyre. Each cleat starts at the centre, follows the crown and turns down over the shoulder.
  * The rubber is drawn round here. The weight on each individual hub puts a crease in the wall in car.ts. */
+import { MATADOR, prizeScale } from '../../shared/monsters.ts';
+import type { Node } from '../glb.ts';
+import { truckPatterns } from '../trucktyres.ts';
+import { rope, web } from './jet.ts';
+import { prizeDrawing } from './rig.ts';
 import { Kit, tau, type Pair, type V } from './kit.ts';
+
+// The prize car keeps its chevrons, dish and bolts. Scale the bead with the rim, not the outer radius.
+// Use the two straps and the rim finish again to leave room in the table of forty materials.
+const finish: Record<string, string> = { ring_gravel: web, ring_snow: rope, steel_worn: 'metal_bright' };
+export function matadorTyres(wheels: Node[], level: number) {
+  const gravel = wheels[0].parts.filter(p => p.material === 'tyre');
+  return truckPatterns(MATADOR.radius, MATADOR.tyre, .30 * prizeScale, level, gravel).map(parts => {
+    for (const p of parts) p.material = finish[p.material] ?? p.material;
+    return wheels.map(wheel => ({ ...wheel, parts }));
+  });
+}
 
 export const cleats = { stilts: 19, pogo: 15, sixpence: 17 };
 export function wheel(k: Kit, side: number, at: V, rim?: string) {
   const [x, r, z] = at, w = k.spec.tyre, near = !k.lod, far = k.lod === 2, n = cleats[k.id];
   const old = k.id === 'stilts', light = k.id === 'pogo', black = 'tyre', steel = 'metal_bright', recess = 'metal_dark';
   const base = r - (old ? .052 : light ? .067 : .058), spokes = old ? 10 : light ? 6 : 8;
-  const section: Pair[] = far ? [[-.802 * w, .305], [-w, r - .198], [-.77 * w, r - .024],
+  // On the short chassis leave a flat for the ring, from .754 to .79 of the rolling radius.
+  const short = k.spec === prizeDrawing, crown = far ? r : base;
+  const section: Pair[] = short ? [
+    [-w * .79, .297], [-w, .52 * r], [-w, .84 * r], [-w * .8, crown - .018], [-w * .55, crown],
+    [w * .55, crown], [w * .8, crown - .018], [w, .84 * r], [w, .52 * r], [w * .79, .297],
+  ] : far ? [[-.802 * w, .305], [-w, r - .198], [-.77 * w, r - .024],
     [.77 * w, r - .024], [w, r - .198], [.802 * w, .305]] : near ? [
     [-w * .79, .297], [-w * .962, .417], [-w, .523], [-w * .96, base - .079], [-w * .794, base - .016],
     [-w * .56, base], [w * .56, base], [w * .794, base - .016], [w * .96, base - .079],
@@ -17,7 +38,7 @@ export function wheel(k: Kit, side: number, at: V, rim?: string) {
   k.dark(far ? 1 : .71, () => k.lathe(black, at, section, k.pick(2 * n + 6, n + 5, 11)));
   if (!far) {
     // Across the wheel, drop at the outside of the bar, step round the tyre and half the width of the cutting face.
-    const slices = near ? [[.009, .007, -.119, .043], [.545, .001, .048, .062], [.829, .018, .121, .059],
+    const slices = near ? [[.009, .007, -.119, .043], [.545, short ? 0 : .001, .048, .062], [.829, .018, .121, .059],
       [.986, .136, .153, .045]] : [[.023, 0, -.123, .055], [.759, .011, .106, .068], [.986, .143, .147, .057]];
     for (let i = 0; i < n; i++) k.both(s => {
       const a = tau * (i + s * (old ? .116 : .045)) / n, thick = old ? .89 : 1;

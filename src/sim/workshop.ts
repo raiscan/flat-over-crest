@@ -2,7 +2,7 @@
  * What becomes of a car in the privateer's garage. `tuned` goes from the car the dealer sold to the works machine of tuning.ts, part by part, and then
  * lets the faults loose on it; with every part and no fault it is that machine to the last digit. `createOwned` drives it: there it also gets hot, wears and breaks.
  */
-import { Surface, type Controls, type Fit, type Ground, type SimEvent, type StageData, type SurfaceId, type Vehicle, type VehicleState } from '../contracts';
+import { Hit, Surface, type Controls, type Fit, type Ground, type SimEvent, type StageData, type SurfaceId, type Vehicle, type VehicleState } from '../contracts';
 import { lineOf, type PrivateCar } from '../shared/privateer/cars';
 import { MET, PER_KM, TROUBLE, canHave, knock, thump, type Blame, type FaultId, type Ills } from '../shared/privateer/faults';
 import type { Extras, Extra } from '../shared/privateer/specials';
@@ -199,6 +199,9 @@ export function createOwned(stage: StageData, ground: Ground, m: Build): Owned {
     if (e.type === 'splash') { damp = Math.max(damp,(k.intake ? 1.25 : .9)*e.size); if (k.intake && e.size > .6) hurt('engine',.003*e.size); return; }
     if (e.type !== 'impact') return;
     by = e.car !== undefined ? strain.who?.[e.car] ?? 'another car' : e.kind < 0 ? 'the ground' : MET[e.kind as Exclude<typeof e.kind,-1>];
+    // The widest goods reach just over two metres. There is a direction board right beside the spice stall.
+    if (stage.spec.place === 'medina' && (e.kind === Hit.Fence || e.kind === Hit.Post) && stage.props.some(p => p.type.startsWith('market:') && (p.x-e.pos[0])**2 + (p.z-e.pos[2])**2 < 2.3**2)
+      && !stage.props.some(p => p.type.startsWith('arrow_') && (p.x-e.pos[0])**2 + (p.z-e.pos[2])**2 < .25**2)) by = 'the market goods';
     if (e.kind < 0) { thump(e.speed,true,tough,hurt); return; }
     const [x,y,z,w] = c.quat, fx = -2*(x*z+w*y), fz = 2*(x*x+y*y)-1, front = -(e.normal[0]*fx+e.normal[2]*fz), right = clamp((-(e.pos[0]-c.pos[0])*fz+(e.pos[2]-c.pos[2])*fx),-1,1);
     if (e.speed > 4) { strain.knocks++; strain.worst = Math.max(strain.worst,e.speed); if ((ills.steering ?? 0) < TROUBLE && Math.abs(right) > .2) strain.side = now.side = right > 0 ? 1 : -1; }
@@ -208,14 +211,14 @@ export function createOwned(stage: StageData, ground: Ground, m: Build): Owned {
   const s = (f: FaultId) => ills[f] ?? 0;
   return Object.assign(Object.create(car) as Vehicle, {
     strain, tuning: live,
-    place(s: number, d?: number, _again?: boolean, fast?: number) { car.place(s,d,true,fast); lastX = c.vel[0]; lastZ = c.vel[2]; calm = .3; },
+    place(s: number, d?: number, again?: boolean, fast?: number) { car.place(s,d,again,fast); lastX = c.vel[0]; lastZ = c.vel[2]; calm = .3; },
     step(dt: number, controls: Controls, events: SimEvent[]) {
       const v = Math.abs(c.speed); time += dt;
       // hot engine, hot brakes, damp wires: the driver asks, the car gives what it can
       let gas = 1; if (strain.heat > 1) gas -= saturate((strain.heat-1)/.25)*lerp(1-walk,.6,saturate((v-4)/6));
       damp = Math.max(wet,damp-dt*.28); if (s('wiring') > .1 && damp*s('wiring') > hash01(Math.floor(time*7),stage.spec.seed)*1.6) gas = 0;
       const soft = saturate((strain.discs-1)/.6), shake = s('discs') > .1 && v > 4 ? .5*s('discs')*(.5+.5*(Math.abs(c.wheels[0].spinRate) > 1 ? dsin(c.wheels[0].spin) : 0)) : 0; // a wheel that stands still does not shake
-      hands.steer = controls.steer; hands.throttle = controls.throttle*gas; hands.brake = controls.brake*(1-.45*soft)*(1-shake); hands.handbrake = controls.handbrake; hands.shiftUp = controls.shiftUp; hands.shiftDown = controls.shiftDown; hands.aero = controls.aero;
+      hands.steer = controls.steer; hands.rear = controls.rear; hands.throttle = controls.throttle*gas; hands.brake = controls.brake*(1-.45*soft)*(1-shake); hands.handbrake = controls.handbrake; hands.shiftUp = controls.shiftUp; hands.shiftDown = controls.shiftDown; hands.aero = controls.aero;
       const before = events.length; car.step(dt,hands,events);
       for (let i = before; i < events.length; i++) hit(events[i]!); by = '';
       const km = v*dt/1000, slide = Math.min(8,Math.abs(c.wheels[2].slipLat)+Math.abs(c.wheels[2].slipLong)*.5), hard = c.wheels[0].surface === Surface.Tarmac || c.wheels[0].surface === Surface.WetTarmac ? 1.6 : 1;

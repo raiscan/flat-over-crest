@@ -6,7 +6,7 @@ import { PIZZAS } from '../../src/shared/bikes.ts';
 
 const head: V = [0, 1.079, -.555], brake: V = [0, .593, .867];
 const { sin, cos, PI } = Math;
-await cycle('margherita', scooter, head, brake, p => {
+await cycle('margherita', { ...scooter, helmets: ['club', 'sport'] }, head, brake, p => {
   const fine = !p.lod, far = p.lod === 2, n = p.count(28, 12, 6);
   // Footboard, legshield and rolled rim are one pressing. The section cups inwards at the edges.
   const stations = [[.13, .204, .185, .008], [-.176, .211, .21, 0], [-.325, .21, .231, .004], [-.408, .233, .292, .011],

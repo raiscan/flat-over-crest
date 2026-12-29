@@ -1,6 +1,6 @@
 /** Everything that stays in the truck when the four body pins come out. */
 import { Kit, tau, type V } from './kit.ts';
-import { crank } from './rig.ts';
+import { crank, prizeDrawing } from './rig.ts';
 
 const iron = 'metal_dark', bright = 'metal_bright', black = 'trim', steel = 'rim';
 
@@ -92,18 +92,20 @@ export function engine(k: Kit) {
 
 export function seat(k: Kit) {
   const y = k.floor, c = k.cab, near = !k.lod, far = k.lod === 2;
-  const p = (x: number, h: number, l: number): V => [x, y + h, c + l];
+  const pair = k.spec === prizeDrawing, width = pair ? .58 : .427;
+  let offset = 0;
+  const p = (x: number, h: number, l: number): V => [x + offset, y + h, c + l];
   const n = k.pick(8, 5, 4), tube = (a: V, b: V, r: number, m = 'secondary') => k.tube(m, a, b, r, r, n);
   // Four big tubes clear a helmet. The straps pass through the seat back and meet below the wheel.
   k.both(s => {
-    const a = .427 * s;
+    const a = width * s;
     k.path('secondary', [p(a, -.172, -.843), p(a, 1.098, -.424), p(a, 1.098, .405), p(a, -.176, .473)], .041, n);
-    tube(p(-.427, 1.098, s * .411), p(.427, 1.098, s * .411), .04);
+    tube(p(-width, 1.098, s * .411), p(width, 1.098, s * .411), .04);
     if (far) return;
     tube(p(a, .048, .455), p(a, .406, -.657), .032);
     tube(p(a, .412, .431), p(-a, .08, .45), .028);
     tube(p(a, .11, -.746), p(a, .11, .458), .032);
-    k.box('interior', p(s * .223, .261, .13), [.091, .278, .348], near ? .032 : 0);
+    k.box('interior', p(s * (pair ? .5 : .223), .261, .13), [.091, .278, .348], near ? .032 : 0);
     if (near) {
       tube(p(a, .663, -.568), p(a, .903, -.49), .048, black);
       tube(p(a, .636, -.58), p(a, .664, -.57), .048, 'accent');
@@ -111,11 +113,23 @@ export function seat(k: Kit) {
     }
   });
   k.box('interior', p(0, -.082, 0), [1.197, .164, 1.427], near ? .029 : 0);
-  k.box('interior', p(0, .055, .05), [.49, .115, .55], near ? .041 : 0);
-  k.box('interior', p(0, .463, .228), [.49, .883, .12], near ? .041 : 0);
+  const cushion = () => {
+    k.box('interior', p(0, .055, .05), [.49, .115, .55], near ? .041 : 0);
+    k.box('interior', p(0, .463, .228), [.49, .883, .12], near ? .041 : 0);
+  };
+  if (pair) {
+    k.box(black, p(-.28, .474, -.724), [.572, .224, .197], near ? .029 : 0);
+    if (!far) {
+      k.box('interior', p(-.282, .454, -.62), [.434, .141, .024], .012);
+      k.box(steel, p(-.282, .489, -.607), [.096, .016, .018]);
+    }
+    k.box('interior', p(-.282, .202, -.747), [.611, .411, .068]);
+    offset = .278;
+  }
+  cushion();
   k.box('interior', p(0, .199, -.747), [.822, .411, .068]);
   if (!far) {
-    k.box('interior', p(0, .379, .469), [.843, .768, .062]);
+    k.box('interior', p(-offset, .379, .469), [pair ? 1.133 : .843, .768, .062]);
     k.both(s => {
       k.box(iron, p(s * .382, .228, -.654), [.059, .443, .092]);
       tube(p(s * .293, .163, .428), p(s * .293, .731, .423), .049, 'harness');
@@ -130,7 +144,7 @@ export function seat(k: Kit) {
       for (let j = -2; j <= 2; j++) tube(p(-.32, .228, -.24 + .05 * j), p(-.32, .26, -.251 + .05 * j), .009, 'accent');
     }
   }
-  k.box(black, p(0, .474, -.724), [.847, .224, .197], near ? .029 : 0);
+  k.box(black, p(0, .474, -.724), [pair ? .581 : .847, .224, .197], near ? .029 : 0);
   k.both(s => {
     const x = .113 * s, at = p(x, .476, -.618);
     if (!far) {
@@ -145,7 +159,7 @@ export function seat(k: Kit) {
       if (!far) tube(p(x, .466, -.604), p(x, .545, -.604), .004, 'dash');
     });
     if (near) for (const a of [-1, 1]) {
-      const x = s * .32 + a * .031;
+      const x = s * (pair ? .226 : .32) + a * .031;
       k.tube(steel, p(x, .466, -.643), p(x, .466, -.61), .022);
       tube(p(x, .466, -.61), p(x, .484, -.585), .008, a > 0 ? 'accent' : 'harness');
     }
@@ -167,7 +181,7 @@ export function seat(k: Kit) {
     }
     tube(p(-.015, .571, -.387), p(.015, .571, -.387), .02, 'accent');
   });
-  k.part('crew_one_head', p(0, .744, 0), () => {
+  const helmet = () => {
     k.oval('helmet', p(0, .77, 0), [.151, .168, .177], k.pick(18, 10, 6));
     k.oval('visor', p(0, .786, -.049), [.151, .082, .15]);
     if (!far) {
@@ -178,7 +192,29 @@ export function seat(k: Kit) {
         k.path('accent', [p(0, .791, .178), p(0, .907, .1), p(0, .934, .011), p(0, .912, -.094), p(0, .854, -.145)], .018, 5);
       }
     }
-  });
+  };
+  if (pair) {
+    // On a circuit both the reader and that seat come out. On a stage the book lies open on their lap.
+    offset = -.278;
+    k.part('seat_codriver', p(0, .42, 0), cushion);
+    k.part('crew_codriver', p(0, .744, 0), () => {
+      helmet();
+      k.oval('suit', p(0, .37, .023), [.212, .307, .171]);
+      if (far) return;
+      k.both(s => {
+        k.tube('suit', p(s * .16, .51, .025), p(s * .184, .293, -.249), .078, .055, n);
+        k.tube('suit', p(s * .11, .185, .05), p(s * .13, .19, -.395), .095, .072, n);
+        k.tube('harness', p(s * .139, .58, -.064), p(s * .033, .33, -.156), .024, .024, n);
+        const page = p(.073 * s, .311, -.286);
+        k.rotate(page, [.41, 0, .134 * s], () => {
+          k.box('dash', page, [.146, .018, .214], .005);
+          if (near) for (let i = -2; i <= 2; i++) k.box(black, [page[0], page[1] + .01, page[2] + i * .032], [.096, .003, .006]);
+        });
+      });
+    });
+    offset = .278;
+  }
+  k.part(pair ? 'crew_driver' : 'crew_one_head', p(0, .744, 0), helmet);
   k.part('crew_one_body', p(0, .42, 0), () => {
     k.oval('suit', p(0, .37, .023), [.212, .307, .171]);
     if (far) return;

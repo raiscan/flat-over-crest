@@ -17,9 +17,12 @@ function outfit() {
 
 test('both riders can reach the bars and the edges of the notes at either lock and over either wheel', () => {
   const {car,update,part} = outfit();
-  for (const change of [0,-1]) for (const steer of [-.49,0,.49]) for (const lean of [-1,-.5,0,.5,1]) {
+  for (const change of [0,-1]) for (const steer of [-.49,0,.49]) for (const lean of [-1,-.5,0,.5,.9,1]) {
     car.wheels[0].steer = car.wheels[1].steer = steer;
     car.shed = [1,lean,change,0]; update();
+    const who = change ? 'crew_rider_' : 'crew_reader_', head = part(who+'head')!.at;
+    expect(gap(head,part(who+'sleeve_L')!.at)).toBeGreaterThan(.25);
+    for (const x of [-.126,0,.126]) for (const y of [-.166,0,.166]) expect(gap(head,offset(part('board')!,[x,y,0]))).toBeGreaterThan(.19);
     for (const side of [-1,1]) {
       const grip = (who: string) => offset(part('crew_'+who+'_sleeve_'+(side < 0 ? 'L' : 'R'))!,[0,-LOWER,0]);
       expect(gap(grip(change ? 'reader' : 'rider'),offset(part('bars')!,[side*.316,.092,.206]))).toBeLessThan(.005);

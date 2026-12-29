@@ -10,7 +10,9 @@ import { css } from './css.ts';
 import { Payout, PurseTag, confetti } from './cups.ts';
 import { clear, h, toggle } from './dom.ts';
 import { LOOK_NAME, QUALIFYING, delta, distance, medalWord, placeWord, speedValue, stageTime, stageTimeWhole, whereabouts } from './format.ts';
+import { standing } from './privateer/journey.ts';
 import { emblem, icon, medalDisc, type Shown } from './glyphs.ts';
+import { roseLine } from './roses.ts';
 import { bikeRows, shedResult, trickWord } from './shed.ts';
 import { RouteMap } from './route.ts';
 import { dustLine, dustTable, trucksLine } from './dust.ts';
@@ -167,12 +169,13 @@ export class LoadingScreen implements Screen {
       this.tip.textContent = 'Try the horn.'; this.map.clear(); this.hasMap = true; this.serial++; this.shots.show(null);
       this.progress(0, 'Raking the sand'); return;
     }
-    this.placeEl.textContent = heat ? QUALIFYING : whereabouts(spec);
+    const raid = standing(this.ctx.host.privateer);
+    this.placeEl.textContent = heat ? QUALIFYING : raid ? `${whereabouts(spec)} · ${raid}` : whereabouts(spec);
     this.name.textContent = spec.name;
     this.facts.textContent = [distance(spec.length, this.ctx.settings().units), LOOK_NAME[spec.look], against && `You against ${against}`].filter(Boolean).join('  \u00b7  ');
     const lesson = lessonOf(spec, heat), club = this.ctx.host.privateer?.driving;
     const car = this.ctx.settings().car, other = this.ctx.host.two?.view().other?.car;
-    this.tip.textContent = inShed(car) ? `Try the horn.  ·  ${trickWord(this.ctx, car)}` : lesson ?? TIPS[(club ? this.ctx.host.privateer.book.week : this.tipIdx) % TIPS.length];
+    this.tip.textContent = raid ? 'Take care of the car. It has to get you home as well.' : inShed(car) ? `Try the horn.  ·  ${trickWord(this.ctx, car)}` : lesson ?? TIPS[(club ? this.ctx.host.privateer.book.week : this.tipIdx) % TIPS.length];
     if (!inShed(car) && !(other && inShed(other)) && !lesson && !club) { this.tipIdx++; try { localStorage.setItem('foc.ui.tip', String(this.tipIdx % TIPS.length)); } catch { /* fine */ } }
     this.map.clear(); this.hasMap = false;
     const own = this.ctx.host.stages; // a random stage borrows the photograph of the fixed one that looks most like it
@@ -264,6 +267,7 @@ export class ResultsScreen implements Screen {
     });
     if (d.penalty > 0) splits.appendChild(h('div', 'foc-trow', h('span', 'k', 'Penalties'), h('span', 't', ''), h('span', 'd bad', '+' + d.penalty.toFixed(0) + ' s')));
     if (d.bike) splits.append(...bikeRows(d.bike));
+    if (d.rose) splits.append(roseLine(d.rose));
 
     const targets = h('div', 'rise'), { standing } = d; targets.style.setProperty('--i', '8');
     targets.appendChild(h('div', 'hd', h('span', 'foc-label', standing ? standing.heat ? 'The grid' : 'The race' : d.dust ? 'Dust Run' : 'Times to beat')));

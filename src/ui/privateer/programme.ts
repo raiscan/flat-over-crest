@@ -4,7 +4,7 @@ import type { Privateer, PrivateerResults } from '../../game/privateer.ts';
 import { foeOf } from '../../shared/foes.ts';
 import type { PrivateCar } from '../../shared/privateer/cars.ts';
 import { RIVALS, type Class, type Row } from '../../shared/privateer/events.ts';
-import { entries, regulars } from '../../shared/privateer/field.ts';
+import { entries } from '../../shared/privateer/field.ts';
 import { css } from '../css.ts';
 import { h } from '../dom.ts';
 import { capital } from './kit.ts';
@@ -15,24 +15,25 @@ function colours(paint: Paint) {
   return el;
 }
 
+const model = (id: PrivateCar, book?: Privateer) => book && !book.offered(id) ? 'PICKUP' : CAR_SPEC[id].name;
+
 export function programme(book: Privateer, cls: Class, week = book.week) {
-  const e = book.event, mine = e?.kind === 'cross' && e.week === week ? e.motor : book.motor;
-  const four = regulars(cls, book.seed, week, mine?.id);
-  return h('div', 'pv-programme', ...four.map(f => h('div', '', colours(f.livery), h('span', '', f.name), h('span', 'pv-model', CAR_SPEC[f.car].name))));
+  const four = book.regulars(cls, week);
+  return h('div', 'pv-programme', ...four.map(f => h('div', '', colours(f.livery), h('span', '', f.name), h('span', 'pv-model', model(f.car, book)))));
 }
 
-export function entrant(r: PrivateerResults, q: Row) {
+export function entrant(r: PrivateerResults, q: Row, book: Privateer) {
   const mine = q.who < 0, id = mine ? r.motor.id : r.rally!.cars[q.who]!;
   const paint = mine ? r.motor.paint : foeOf(RIVALS[q.who])!.livery;
-  return h('span', 'k pv-entry', colours(paint), h('span', '', mine ? 'You' : q.name), h('span', 'pv-model', CAR_SPEC[id].name), q.mishap ? h('small', '', q.mishap) : null);
+  return h('span', 'k pv-entry', colours(paint), h('span', '', mine ? 'You' : q.name), h('span', 'pv-model', model(id, mine ? undefined : book)), q.mishap ? h('small', '', q.mishap) : null);
 }
 
 /** A hedge, for instance, has no car. */
-export function responsible(name: string, cars?: readonly PrivateCar[]) {
+export function responsible(name: string, cars?: readonly PrivateCar[], book?: Privateer) {
   const i = RIVALS.findIndex(n => n === name), id = cars?.[i];
-  return id ? name + ' · ' + CAR_SPEC[id].name : capital(name);
+  return id ? name + ' · ' + model(id, book) : capital(name);
 }
-export const atService = (name: string, book: Privateer, cls: Class) => responsible(name, book.event?.kind === 'cross' ? entries(cls, book.seed, book.event.week, book.event.motor.id) : undefined);
+export const atService = (name: string, book: Privateer, cls: Class) => responsible(name, book.event?.kind === 'cross' ? entries(cls, book.seed, book.event.week, book.event.motor.id) : undefined, book);
 
 export const PROGRAMME_CSS = css`
 .pv-colours { display: block; width: 25u; height: 16u; transform: skewX(-15deg); box-shadow: inset 0 0 0 max(1px,1u) #fff6, 0 0 0 max(1px,1u) #0005; }

@@ -133,9 +133,9 @@ function goods(k: BodyKit) {
             return Math.abs(phase - column - 1) < .84 ? .354 : 0;
           } }, () => k.rotate(pivot, [-.344, 0, 0], () => {
           const shine = add(foot, [0, .424, .158]);
-          if (k.lod === 2) k.tube('lamp_drive', shine, add(foot, [0, .52, .129]), .036, .006, 3);
+          if (k.lod === 2) k.tube('bulb_effbff', shine, add(foot, [0, .52, .129]), .036, .006, 3);
           else for (const end of [[0, .319, .149], [0, .549, .115], [-.083, .424, .129], [.083, .424, .129]] as V[]) {
-            k.tube('lamp_drive', shine, add(foot, end), .029, .002, 4);
+            k.tube('bulb_effbff', shine, add(foot, end), .029, .002, 4);
           }
         }));
       }

@@ -1,12 +1,12 @@
 /** A proof sheet in the same light and camera as the rest of the range. Driving poses use the very same rig as the game. */
 import { type CarId, type Vec3 as V } from '../../src/contracts.ts';
-import { monster, TRAVEL } from '../../src/shared/monsters.ts';
+import { prizeTravel, monsterFrame, TRAVEL } from '../../src/shared/monsters.ts';
 import { assemble } from '../../src/gfx/monsters/coach.ts';
 import { paper } from '../../src/gfx/monsters/sign.ts';
 import { readBody } from '../../tools/monster-check.ts';
 
 export async function proof(id: CarId, lod: number, file: string, number: number) {
-  if (!monster(id)) return;
+  if (!monsterFrame(id)) return;
   const truck = assemble(id, lod, file ? await readBody(file) : undefined);
   const { mask, decals } = truck.signs.print(number);
   return { ...truck, mask: { w: paper, h: paper, px: mask }, decals: { w: paper, h: paper, px: decals } };
@@ -14,8 +14,8 @@ export async function proof(id: CarId, lod: number, file: string, number: number
 type Test = { steer?: number; rear?: number; spin?: number; travel?: number; back?: number; lift?: number; pitch?: number; roll?: number;
   trick?: number; speed?: number; time?: number; air?: number; throttle?: number; hit?: number; push?: V; paint?: string[] };
 export function position(id: CarId, name: string): Test {
-  if (!monster(id)) return {};
-  const { droop, bump, lock, rear } = TRAVEL[id];
+  if (!monsterFrame(id)) return {};
+  const { droop, bump, lock, rear } = id === 'moonster' ? prizeTravel : TRAVEL[id];
   switch (name) {
     case '': case 'rest': return {};
     case 'lock': return { steer: lock, rear: -rear };

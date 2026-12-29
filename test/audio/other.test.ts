@@ -10,6 +10,7 @@ import { knock, type Steps } from '../../src/shared/monster-sound.ts';
 import { bodyFor } from '../../src/gfx/monsters/rack.ts';
 import { bodyNoise, hornGain } from '../../src/audio/monster.ts';
 import { ShedSound } from '../../src/audio/tricks';
+import { WordBook } from '../../src/audio/voice';
 import { vehicleState } from '../../src/game/pose';
 
 /** a sound card made of paper: it only remembers what every knob was turned to */
@@ -264,6 +265,55 @@ test('two engines need the worklet only once, and one that is switched off is si
   expect(run(5000)).toBeGreaterThan(1); expect(run(0)).toBe(0);
 });
 
+test('even a rider from another computer can spend at most one cushion at a time', async () => {
+  const { ctx, library, nodes, frame, rival } = await scene();
+  const shed = new ShedSound('secondwind', ctx, new Horn(ctx, {} as AudioNode), library);
+  const before = nodes.BufferSource.length;
+  const hear = (time: number, age: number) => {
+    rival.car.shed = [2, 0, 47, age];
+    shed.update(rival.car, frame, time, 1, 1, 0, false, 'own');
+  };
+  hear(1, .01); hear(1.1, .11); hear(1.2, .21);
+  const made = nodes.BufferSource.slice(before);
+  expect(made).toHaveLength(1); expect(made[0].buffer.duration).toBeLessThanOrEqual(2.8);
+  hear(1.3, 0); expect(made[0].to.gain.value).toBe(0);
+  hear(1.4, .01); expect(nodes.BufferSource.length).toBe(before + 2);
+  shed.retire(1.5);
+});
+
+test('one closing of the cushion in slow motion, and a fresh sound after a seek', async () => {
+  const { ctx, library, nodes, frame } = await scene();
+  const shed = new ShedSound('secondwind', ctx, new Horn(ctx, {} as AudioNode), library);
+  const before = nodes.BufferSource.length;
+  let time = 1;
+  const hear = (age: number, speed = .25, seek = false) => {
+    frame.car.shed = [.9, 0, 10, age]; frame.replaySpeed = speed; frame.sought = seek;
+    shed.update(frame.car, frame, time += 1 / 60, 1, 1, 0, false, 'own');
+  };
+  for (const age of [.2, .204, .208, .156, .104, .052, 0]) hear(age);
+  expect(nodes.BufferSource.length).toBe(before + 1);
+  const first = nodes.BufferSource[before];
+  expect(first.to.gain.value).toBe(0); expect(first.playbackRate.value).toBe(.25);
+  hear(.3); hear(.31, 1);
+  const second = nodes.BufferSource[before + 1];
+  expect(second.playbackRate.value).toBe(1);
+  hear(.27, .25, true); hear(.274);
+  expect(second.to.gain.value).toBe(0); expect(nodes.BufferSource.length).toBe(before + 3);
+  const third = nodes.BufferSource[before + 2];
+  expect(third.buffer.duration / third.playbackRate.value).toBeCloseTo(.9 * 2.8 * 4, 2);
+  shed.retire(time);
+});
+
+test('read the push bike out with a word already in the book until its name is recorded', async () => {
+  const words = (await Bun.file('assets/audio/voices/rory/codriver.json').json())['voice-words'];
+  const book = new WordBook();
+  Object.assign(book, { words, sound: { buffer: {}, shift: 0 } });
+  expect(book.find('Whoopee')).toBeDefined();
+  expect(book.find('Second Wind')).toEqual(book.find('Whoopee'));
+  words['second-wind'] = [1, 2];
+  expect(book.find('Second Wind')?.seconds).toBe(2);
+});
+
 test('on the same Pogo the new horn is heard in the garage, on film and on the other side of the table', async () => {
   const { ctx, nodes, library, frame, other, rival, events } = await scene();
   const mixer = new RallyAudio(ctx, library, () => 1);
@@ -305,4 +355,20 @@ test('a chorus stays as loud as one trumpet, without turning up the quiet parts'
   call.fill(.64, 4321, 4321 + 3600);
   expect(hornGain(call)).toBeCloseTo(.14 / .64, 5);
   expect(hornGain(new Float32Array(2200).fill(.5))).toBeCloseTo(.28, 5);
+});
+
+test('the prize truck and the Stilts body share an ignition sound in the garage and at the other seat', async () => {
+  const { ctx, nodes, library, frame, other, rival, events } = await scene();
+  let time = 1;
+  const mixer = new RallyAudio(ctx, library, () => time);
+  const ignition = bodyNoise(ctx, bodyFor('stilts', 'matador')!.horn!), starts = () => nodes.BufferSource.filter(p => p.buffer === ignition).length;
+  const fire = { type: 'trick', what: 'jack', size: 1, pos: [0, 0, 0] } as SimEvent;
+  mixer.setCar('moonster'); mixer.honk('own'); expect(starts()).toBe(1);
+  time = 3; mixer.setCar('stilts', false, null, 'matador'); mixer.honk('own'); expect(starts()).toBe(2);
+  rival.id = 'moonster'; rival.car.shed = [.125, .25, 1, .875]; rival.horn = true;
+  events.push(fire); other.update(rival, frame, 4); events.length = 0;
+  expect(starts()).toBe(3);
+  other.update(rival, frame, 6); expect(starts()).toBe(3);
+  rival.id = 'stilts'; rival.livery.body = 'pickup'; events.push(fire);
+  other.update(rival, frame, 7); expect(starts()).toBe(3);
 });

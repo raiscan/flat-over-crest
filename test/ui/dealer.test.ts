@@ -12,9 +12,9 @@ import type { NavInput } from '../../src/ui/types.ts';
 
 beforeAll(open); afterAll(close);
 
-function visit(money = 50000) {
+function visit(money = 50000, hasMatador?: () => boolean) {
   let text = JSON.stringify({ on: true, begun: true, seed: 7, week: 5, money, motors: [{ id: 'vesper', parts: {} }] });
-  const book = new Privateer(() => ({ getItem: () => text, setItem: (_, v) => { text = v; } }));
+  const book = new Privateer(() => ({ getItem: () => text, setItem: (_, v) => { text = v; } }), undefined, undefined, hasMatador);
   const queue: { m: Motor; show: (ok: boolean) => void }[] = [], pages: string[] = [];
   const view = { bench, show(m: Motor, ready: (ok: boolean) => void) { queue.push({ m, show: ready }); } };
   const page = new DealerPage({ book, go: (tab: string) => pages.push(tab), changed() {}, ctx: { host: { privateer: view, sound() {} }, settings: () => ({ units: 'mph' }) } } as never);
@@ -84,4 +84,14 @@ test('the ticket and the comparison quote the same parts as the shop this week',
   expect(card()).toContain('All the jobs for National£' + national.toLocaleString('en-GB'));
   const own = book.priceOf(book.motor!, 'tyres'); book.motor!.parts.tyres = 2; click('Compare');
   expect(card()).toContain('Tyres£' + own + '£' + tyre);
+});
+
+test('the dealer shows the Matador only to a driver who has won it', () => {
+  for (const won of [false, true]) {
+    const { page, el, queue, press } = visit(50000, () => won);
+    page.enter('Lambkin');
+    for (let i = 0; i < 4; i++) press('right');
+    expect(queue.some(q => q.m.id === 'moonster')).toBe(won);
+    if (!won) expect(el.textContent).not.toContain('Matador');
+  }
 });

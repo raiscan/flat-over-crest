@@ -7,6 +7,7 @@ import { JUMP, KNOCKS, SPLASHES, TRICK, inShed, motorbike } from '../shared/shed
 import { mateOf } from '../shared/onesies.ts';
 import { readerFace } from './onesies.ts';
 import { KERNELS } from '../shared/potato.ts';
+import { cheatRose, rose, roseLine, stems, underCover } from './roses.ts';
 import { css } from './css.ts';
 import { Prompts, keyGlyph, padKey, pageHead, type Ctx, type Screen } from './core.ts';
 import { carPhoto } from './cups.ts';
@@ -16,8 +17,13 @@ import { QUALIFYING, placeWord, stageTime, whereabouts } from './format.ts';
 import type { HudFrame, NavInput, ResultsData, UIHost } from './types.ts';
 
 const jet = { word: 'Hold for jet', event: 'jack', one: 'Blast', plural: 'Blasts' };
-export function trickWord(ctx: Ctx, car: ShedCar) {
-  return bodyFor(car, ctx.settings().cars[car].body)?.jet ? jet.word : TRICK[car].word;
+const hasJet = (ctx: Ctx, car: ShedCar) => monster(car) && bodyFor(car, ctx.settings().cars[car].body)?.jet;
+export function trickFace(ctx: Ctx, car: ShedCar | 'moonster') {
+  return trickPic(car === 'moonster' || hasJet(ctx, car) ? 'jet' : car, ctx.settings().coDriver);
+}
+export function trickWord(ctx: Ctx, car: ShedCar | 'moonster') {
+  if (car === 'moonster') return 'Jet';
+  return hasJet(ctx, car) ? jet.word : TRICK[car].word;
 }
 
 /** Sheets side by side. The cheat takes what they leave of the last row. */
@@ -88,6 +94,9 @@ export const SHED_CSS = css`
 .foc-shed .locked .picture { filter: grayscale(1) brightness(.44); }
 .foc-shed .locked .foc-ico { display: block; }
 .foc-shed .tile.all { grid-column: span ${ACROSS - SHED.length % ACROSS}; flex-direction: ${SHED.length % ACROSS ? 'column; gap: 4u' : 'row; gap: 14u'}; text-align: center; background: rgba(65,46,11,.9); color: var(--sig); }
+.foc-shed .tile.crimson { background: rgba(84,10,23,.92); }
+.foc-shed .tile.crimson .foc-rose { width: 66%; height: 92%; transform: rotate(-9deg); }
+.foc-shed .tile.all.more { grid-column: span ${ACROSS - (SHED.length + 1) % ACROSS}; flex-direction: row; gap: 14u; }
 .foc-shed .tile.all b { position: static; white-space: normal; ${SHED.length % ACROSS === ACROSS - 1 ? 'font-size: 24u;' : ''} }
 .foc-shed .tile.all .foc-trick-pic { width: 44u; height: 44u; }
 .foc-shed .tile:hover { background: rgba(55,59,61,.94); }
@@ -98,9 +107,12 @@ export const SHED_CSS = css`
 .foc-machine .model { font: 700 108u/.96 'FOC Cond', sans-serif; text-transform: uppercase; margin-top: 8u; }
 .foc-shed .under { position: absolute; right: 0; bottom: 0; display: flex; gap: 16u; align-items: stretch; }
 .foc-shed .clue { display: flex; align-items: center; gap: 18u; background: rgba(10,12,13,.86); border-radius: 9u; padding: 12u 25u; font-size: 29u; line-height: 1.2; max-width: 760u; text-wrap: balance; }
+.foc-shed .clue:empty { display: none; }
 .foc-take { font-size: 42u; padding: 18u 26u; }
 .foc-take .foc-trick-pic { width: 50u; height: 50u; background: var(--night); border-radius: 50%; animation: foc-wink .36s var(--ease); }
 @keyframes foc-wink { 40% { transform: rotate(-21deg) scale(1.23); } }
+.foc-uncover .foc-machine .foc-rose { width: 250u; height: 110u; transform: rotate(-11deg); }
+.foc-uncover .foc-machine .foc-stems { margin-left: 0; }
 .foc-uncover .foc-machine { text-align: left; top: 30%; left: 0; right: auto; max-width: 640u; }
 .foc-uncover .foc-trick-pic { width: 124u; height: 124u; margin-bottom: 28u; }
 .foc-uncover .model { font-size: 126u; }
@@ -112,18 +124,19 @@ export const SHED_CSS = css`
 .foc.compact .foc-shed-door .foc-trick-pic { width: 28u; height: 28u; }
 .foc.compact .foc-garage .show.fun .name { font-size: 64u; }
 .foc.compact .foc-garage .show.fun .get { font-size: 24u; margin-top: 12u; }
-.foc.compact .foc-shed .shelf { top: 64u; bottom: 70u; gap: 9u; width: 462u; }
+.foc.compact .foc-shed .foc-prompts { gap: 18u; }
+.foc.compact .foc-shed .shelf { grid-auto-rows: 42u; top: 64u; bottom: 70u; gap: 9u; width: 462u; }
 .foc.compact .foc-shed .tile b { bottom: 7u; font-size: 21u; letter-spacing: .03em; }
 .foc.compact .foc-shed .tile.all { gap: 2u; } .foc.compact .foc-shed .tile.all b { font-size: 18u; }
 .foc.compact .foc-shed .tile.all .foc-trick-pic { width: 26u; height: 26u; }
-.foc.compact .foc-shed .tile .foc-ico { width: 19u; height: 19u; top: 7u; right: 7u; }
+.foc.compact .foc-shed .tile .foc-ico { width: 16u; height: 16u; top: 4u; right: 7u; }
 .foc.compact .foc-shed .picture { bottom: 28u; }
 .foc.compact .foc-shed .tile .foc-trick-pic, .foc.compact .foc-shed .clue .foc-trick-pic { width: 50u; height: 50u; }
 .foc.compact .foc-shed .under { gap: 8u; }
 .foc.compact .foc-machine { top: 58u; }
 .foc.compact .foc-machine .foc-label { font-size: 21u; }
 .foc.compact .foc-machine .model { font-size: 70u; }
-.foc.compact .foc-shed .clue { font-size: 22u; padding: 8u 14u; max-width: 468u; gap: 10u; }
+.foc.compact .foc-shed .clue { font-size: 22u; padding: 8u 14u; max-width: 424u; gap: 10u; }
 .foc.compact .foc-take { padding: 10u 14u; gap: 9u; font-size: 29u; }
 .foc.compact .foc-take .foc-trick-pic, .foc.compact .foc-take .foc-ico { width: 30u; height: 30u; }
 .foc.compact .foc-uncover .foc-machine { top: 21%; max-width: 460u; }
@@ -182,7 +195,7 @@ export function shedResult(d: ResultsData, who?: Settings['coDriver']): HTMLElem
     h('div', 'clock', h('div', 'time', stageTime(d.time)), h('div', 'order', order, rival ? h('small', '', `By ${rival.by.toFixed(1)} s`) : d.penalty ? h('small', '', `No joker  +${d.penalty} s`) : null)),
     h('div', 'record' + (better ? '' : ' lost'), better ? `New best for the ${name}` : `Best for the ${name}  ·  ${stageTime(before)}`),
     h('div', 'figures', stat(counts[trick.event] ?? 0, trick.plural, trick.one, trickPic(d.shed!.jet ? 'jet' : car, who)), second()),
-    h('p', '', 'Just for fun. The record book never hears of this.'));
+    d.rose ? roseLine(d.rose) : h('p', '', 'Just for fun. The record book never hears of this.'));
 }
 
 /** What a motorbike did besides being quick: a few lines under the splits. Nothing is said about what didn't happen. */
@@ -250,6 +263,8 @@ export function trickPic(id: ShedCar | 'jet' | 'door' | 'wink', who?: Settings['
       pic.append(pen('M9 34q3-21 24-21 19 0 22 19l-4 3Z', '#b9a16a', '#b9a16a', 2), pen('M12 33q14-7 34 0 9 1 14 8-23-6-48-8Z', '#8a744a', '#8a744a', 2), pen('M32 13v19M20 17l4 15M45 17l-3 15', 'none', dark, 2), dot(32, 12, 3), pen('M14 52q9 7 18 0 9 7 18 0', 'none', white, 5)); break;
     case 'centopiedi':
       pic.append(...[0, 1, 2, 3].map(i => dot(12 + i * 13, 38 - [0, 9, 9, 0][i]!, 8.5, i % 2 ? '#5fae4e' : '#b9d77a')), pen('M9 48v8m13-17v8m13-8v8m13 1v8', 'none', white, 3), pen('M52 30q1-12 8-15M48 30q-2-13 4-18', 'none', white, 2.5), dot(54, 36, 2, dark)); break;
+    case 'secondwind':
+      pic.append(dot(27, 34, 20, '#ff7599', dark), pen('M44 41l14 6 2-12-14-1', '#ff7599', dark, 3), pen('M15 32q3-10 12-10m18 0 7-8m-1 14 9-1m-26-15 2-8', 'none', white, 4)); break;
     case 'soupkitchen':
       pic.append(pen('M10 30h36v14q0 11-11 11H21q-11 0-11-11Z', red, red, 2), pen('M7 29h42', 'none', white, 4), pen('M46 34h13', 'none', white, 5), pen('M20 22q-5-5 0-10m9 10q-5-5 0-10m9 10q-5-5 0-10', 'none', white, 3)); break;
     case 'sidekick':
@@ -269,11 +284,10 @@ export class TrickSign {
   private ready = -1;
   private pressed = 0;
   private reader?: Settings['coDriver'];
-  constructor(private ctx: Ctx, id: ShedCar, private seat: HTMLElement, private horn: HTMLElement) {
+  constructor(private ctx: Ctx, id: ShedCar | 'moonster', private seat: HTMLElement, private horn: HTMLElement) {
     if (id === 'piggyback') { this.reader = mateOf(ctx.settings().coDriver); this.el.classList.add('reader'); }
-    const sign = bodyFor(id, ctx.settings().cars[id].body)?.jet ? 'jet' : id;
-    this.face.appendChild(trickPic(sign, this.reader));
-    if (!ctx.host.shed?.tried(id)) this.word.textContent = trickWord(ctx, id);
+    this.face.appendChild(trickFace(ctx, id));
+    if (id === 'moonster' || !ctx.host.shed?.tried(id)) this.word.textContent = trickWord(ctx, id);
     this.device();
   }
   device(): void {
@@ -301,7 +315,7 @@ export class TrickSign {
   remove(): void { this.el.remove(); toggle(this.horn, 'trick', false); }
 }
 
-export const PASSWORD: Record<ShedCar, string> = { runnerbean: 'mop', royal: 'tilt', potato: 'boing', fishtank: 'blub', puddle: 'zoom', margherita: 'yum', longweekend: 'doze', fullenglish: 'beans', boilwash: 'socks', kettle: 'choo', sidekick: 'boot', piggyback: 'oink', dafter: 'hiss', marketday: 'leek', greatgrandad: 'ahem', centopiedi: 'wave', soupkitchen: 'soup',
+export const PASSWORD: Record<ShedCar, string> = { runnerbean: 'mop', royal: 'tilt', potato: 'boing', fishtank: 'blub', puddle: 'zoom', margherita: 'yum', longweekend: 'doze', fullenglish: 'beans', boilwash: 'socks', kettle: 'choo', sidekick: 'boot', piggyback: 'oink', dafter: 'hiss', marketday: 'leek', greatgrandad: 'ahem', centopiedi: 'wave', soupkitchen: 'soup', secondwind: 'parp',
   stilts: 'loft', pogo: 'whee', sixpence: 'snip' };
 export function deed(id: ShedCar, shed: NonNullable<UIHost['shed']>): string {
   switch (id) {
@@ -321,6 +335,7 @@ export function deed(id: ShedCar, shed: NonNullable<UIHost['shed']>): string {
     case 'marketday': return 'Drive across the grass for ten seconds.';
     case 'greatgrandad': return 'Finish a road without going over 50 km/h (31 mph). He never does.';
     case 'centopiedi': return 'Drive fifty metres backwards.';
+    case 'secondwind': return 'Roll for ten seconds without touching go.';
     case 'soupkitchen': return 'Finish a road at night. Supper is on the stove.';
     case 'stilts': return 'Knock over a bale of hay.';
     case 'pogo': return 'Land three jumps in one run.';
@@ -347,6 +362,8 @@ export class ShedScreen implements Screen {
   private button = h('button', 'foc-take');
   private ring = h('button', 'foc-ring-door');
   private worth = h('div', 'foc-label sig');
+  private tag = h('b');
+  private red = h('button', 'tile crimson', h('div', 'picture', rose()), this.tag);
   private all = h('button', 'tile all', trickPic('wink'), h('b', '', 'Cheat: all of them'));
   constructor(private ctx: Ctx) {
     this.prompts = new Prompts(ctx);
@@ -355,12 +372,13 @@ export class ShedScreen implements Screen {
       tile.type = 'button'; tile.dataset.car = id; carPhoto(id, photo);
       tile.addEventListener('click', () => { if (this.i === i && this.mine(id)) this.take(); else this.focus(i); }); return tile;
     });
-    this.ring.type = this.all.type = this.button.type = 'button';
+    this.ring.type = this.red.type = this.all.type = this.button.type = 'button';
     this.ring.addEventListener('click', () => ctx.press('tabL'));
+    this.red.addEventListener('click', () => this.focus(SHED.length));
     this.all.addEventListener('click', () => this.cheat('all')); this.button.addEventListener('click', () => this.take());
     this.el = h('div', 'foc-screen foc-shed', h('div', 'foc-shade left'),
       h('div', 'foc-safe', pageHead('Garage / The shed', h('div', 'doors', this.ring, this.worth)),
-        h('div', 'shelf rise', ...this.tiles, this.all), this.plate, h('div', 'under', this.line, this.button), this.prompts.el));
+        h('div', 'shelf rise', ...this.tiles, this.red, this.all), this.plate, h('div', 'under', this.line, this.button), this.prompts.el));
   }
   private mine(id: ShedCar): boolean { return this.ctx.host.purse.has(`car:${id}`); }
   enter(): void { this.ring.hidden = this.ctx.racing() || !!this.ctx.bound(); this.focus(Math.max(0, SHED.findIndex(id => id === this.ctx.settings().car)), false); }
@@ -369,18 +387,25 @@ export class ShedScreen implements Screen {
   refresh(): void { this.ring.replaceChildren(keyGlyph(this.ctx, 'tabL'), h('span', '', BULLRING.name)); this.prompts.set([{ nav: 'left', label: 'Move' }, { nav: 'ok', label: 'Choose' }, { nav: 'tabR', label: 'Horn' }, { nav: 'back', label: 'Back' }]); }
   private focus(i: number, sound = true, wink = false): void {
     const { ctx } = this;
-    const full = SHED.every(id => this.mine(id));
-    this.all.style.display = full ? 'none' : ''; const n = SHED.length + Number(!full);
+    const full = SHED.every(id => this.mine(id)), red = underCover(ctx.host), last = SHED.length + Number(red);
+    this.red.style.display = red ? '' : 'none'; this.tag.textContent = red ? 'Under cover' : '';
+    this.all.style.display = full ? 'none' : ''; toggle(this.all, 'more', red); const n = last + Number(!full);
     if (sound && i !== this.i) ctx.host.sound('move');
     this.i = (i + n) % n;
-    this.column = this.i < SHED.length ? this.i % ACROSS : Math.max(this.column, SHED.length % ACROSS);
+    this.column = this.i < last ? this.i % ACROSS : Math.max(this.column, last % ACROSS);
     this.tiles.forEach((el, k) => { toggle(el, 'is-focus', k === this.i); toggle(el, 'locked', !this.mine(SHED[k]!)); });
-    const id = SHED[this.i], all = !id, mine = id && this.mine(id);
+    const id = SHED[this.i], all = this.i === last, mine = id && this.mine(id);
+    toggle(this.red, 'is-focus', !id && !all);
     toggle(this.all, 'is-focus', all); this.worth.textContent = all ? '' : motorbike(id) ? 'Wins medals too' : 'Just for fun';
     clear(this.plate); clear(this.button); clear(this.line);
     if (all) {
       this.plate.append(h('div', 'foc-label', 'Every last one'), h('div', 'model', 'All of them'));
       add(this.line, [trickPic('wink'), 'Off with the sheets.']); this.button.textContent = 'Cheat: all of them'; return;
+    }
+    if (!id) {
+      ctx.host.machine?.('stilts', true);
+      this.plate.append(h('div', 'foc-label', 'Under cover'), stems(ctx.host));
+      add(this.button, [trickPic('wink'), 'Cheat', icon('right')]); return;
     }
     ctx.host.machine?.(id);
     this.plate.append(h('div', 'foc-label', CAR_SPEC[id].maker), h('div', 'model', CAR_SPEC[id].name));
@@ -391,12 +416,14 @@ export class ShedScreen implements Screen {
   cheat(what: ShedCar | 'all'): void {
     const id = what === 'all' ? SHED.find(c => !this.mine(c)) ?? 'runnerbean' : what;
     const got = !this.mine(id) && this.ctx.host.shed!.open(what);
+    if (what === 'all' && cheatRose(this.ctx)) return;
     this.focus(SHED.indexOf(id), false, got);
     this.ctx.host.sound(got ? 'prize' : 'select');
     if (got) this.ctx.host.reveal?.(id);
   }
   private take(): void {
     const id = SHED[this.i];
+    if (!id && this.i === SHED.length && cheatRose(this.ctx)) return;
     if (!id || !this.mine(id)) { this.cheat(id ?? 'all'); return; }
     this.ctx.host.sound('select'); this.ctx.change(x => { x.car = id; }); this.ctx.back();
   }
@@ -405,7 +432,7 @@ export class ShedScreen implements Screen {
     if (input === 'left' || input === 'right') this.focus(this.i + (input === 'left' ? -1 : 1));
     else if (input === 'up' || input === 'down') {
       // The cheat fills what the machines leave of the last row. Leave it by the column we came down, and step over a gap.
-      const n = this.tiles.length, last = Math.floor(n / ACROSS), step = input === 'up' ? last : 1, cheat = this.all.style.display !== 'none';
+      const n = this.tiles.length + Number(underCover(this.ctx.host)), last = Math.floor(n / ACROSS), step = input === 'up' ? last : 1, cheat = this.all.style.display !== 'none';
       let row = Math.floor(this.i / ACROSS), next = n;
       do { row = (row + step) % (last + 1); next = row * ACROSS + this.column; } while (next >= n && !cheat);
       this.focus(Math.min(next, n));
@@ -424,22 +451,44 @@ export class Uncover implements Screen {
   private at = 0; private timer = 0;
   private plate = h('div', 'foc-machine foc-shadow');
   private prompts: Prompts;
-  constructor(private ctx: Ctx, private ids: ShedCar[]) {
+  constructor(private ctx: Ctx, private ids: (ShedCar | 'matador')[], private back: 'results' | 'shed' | 'two' = 'results') {
     this.prompts = new Prompts(ctx);
     this.el = h('div', 'foc-screen foc-uncover', h('div', 'foc-shade left'),
       h('div', 'foc-safe', pageHead('The shed'), this.plate, this.prompts.el));
   }
   enter(): void {
     const id = this.ids[this.at]!, { host } = this.ctx;
-    clear(this.plate); this.plate.append(trickPic(id), h('div', 'foc-label sig', 'Yours now'), h('div', 'model rise', CAR_SPEC[id].name), h('p', '', CAR_SPEC[id].line));
-    host.machine?.(id); host.reveal?.(id); host.sound('prize');
+    clear(this.plate);
+    if (id === 'matador') {
+      this.plate.append(stems(host, 3));
+      host.machine?.('stilts', true); host.reveal?.('stilts');
+      let tries = 0, named = false;
+      const watch = () => {
+        if (!named && ((host.revealTime?.() ?? 4) >= 1.8 || tries === 46)) {
+          named = true;
+          this.plate.replaceChildren(rose(), h('div', 'foc-label sig', 'Yours now'), h('div', 'model rise', bodyFor('stilts', id)!.name), h('p', '', 'Hold the horn for the jet.'));
+          host.sound('prize');
+        }
+        if (++tries < 66 && (tries < 24 || host.revealing?.())) this.timer = window.setTimeout(watch, 120);
+        else this.next();
+      };
+      this.timer = window.setTimeout(watch, 120); return;
+    } else {
+      this.plate.append(trickPic(id), h('div', 'foc-label sig', 'Yours now'), h('div', 'model rise', CAR_SPEC[id].name), h('p', '', CAR_SPEC[id].line));
+      host.machine?.(id); host.reveal?.(id);
+    }
+    host.sound('prize');
     let tries = 0;
     const step = () => { this.timer = window.setTimeout(() => { if (host.revealing?.() && ++tries < 25) step(); else this.next(); }, 120); };
     this.timer = window.setTimeout(step, 2300);
   }
   refresh(): void { this.prompts.set([{ nav: 'ok', label: 'Next' }, { nav: 'back', label: 'Skip' }]); }
   leave(): void { clearTimeout(this.timer); this.ctx.host.machine?.(null); }
-  private next(): void { clearTimeout(this.timer); if (++this.at < this.ids.length) this.enter(); else this.ctx.open('results'); }
-  nav(input: NavInput): void { if (input === 'back' || input === 'start') this.ctx.open('results'); else if (input === 'ok') this.next(); }
+  private next(skip = false): void {
+    clearTimeout(this.timer);
+    if (this.ids[this.at] === 'matador') this.ctx.host.shed?.uncover();
+    if (!skip && ++this.at < this.ids.length) this.enter(); else this.ctx.open(this.back);
+  }
+  nav(input: NavInput): void { if (input === 'back' || input === 'start') this.next(true); else if (input === 'ok') this.next(); }
   says(): string[] { return ['Your new car!']; }
 }

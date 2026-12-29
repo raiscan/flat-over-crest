@@ -3,10 +3,65 @@ import type { Trick } from '../../contracts';
 import { clamp, saturate } from '../../shared/mathx';
 import { dcos, dsin } from '../../stage/dmath';
 import { type Monster, TRAVEL } from '../../shared/monsters';
-import type { Antics, Machine } from './index';
+import type { Antics, Body, Machine } from './index';
+
+function steering(id: Monster): NonNullable<Antics['rear']> {
+  const { rear } = TRAVEL[id];
+  return ({ car, dt }, stick) => {
+    // The return spring follows the front wheels as soon as the other thumb leaves the stick.
+    const w = car.wheels;
+    if (stick === undefined) w[2].steer = w[3].steer = 0;
+    else {
+      // A half-second turn at 90 km/h could send Pogo round 47 degrees. Keep a fifth of its help there.
+      const ratio = TRAVEL[id].automatic * (id === 'pogo' ? clamp(1 - (Math.abs(car.speed) * 3.6 - 60) / 37.5, .2, 1) : 1);
+      const ask = stick ? -clamp(stick, -1, 1) * rear : -w[0].steer * ratio;
+      const diff = ask - w[2].steer, stroke = (stick ? 90 : 110) * Math.PI / 180 * dt;
+      w[2].steer = w[3].steer = Math.abs(diff) <= stroke ? ask : w[2].steer + clamp(diff, -stroke, stroke);
+    }
+  };
+}
+
+// The rear springs take the weight. In the air the jet can only push along the truck's own axis.
+function nozzle(b: Body, thrust: number, arm: number) {
+  b.push += thrust * dcos(b.pitch);
+  b.lift += thrust * dsin(b.pitch);
+  if (b.car.wheels[0].contact && b.car.wheels[1].contact) b.nose += thrust * arm;
+}
+
+/** The Matador gets one charge at a time. No extra state on an ordinary run or a computer driver's car. */
+export function matador(): Antics {
+  const duration = 1.2, cool = 9;
+  let down = false;
+  return {
+    reset(car) { down = false; car.shed = undefined; },
+    rear: steering('stilts'),
+    hands({ car, dt, held }, input, events) {
+      if (held) return;
+      if (input.aero && !down && !car.shed?.[3]) {
+        car.shed = [0, 0, 0, 1];
+        events.push({ type: 'trick', what: 'jack', size: 1, pos: [...car.pos] });
+      }
+      down = !!input.aero;
+      const s = car.shed;
+      if (!s) return;
+      s[1] = Math.min(4, s[1] + dt);
+      s[2] = saturate((duration - s[1]) * 5);
+      s[3] -= dt / cool;
+      if (s[3] < 1e-8) s[3] = 0;
+      s[0] = 1 - s[3];
+    },
+    push(b) {
+      const { car, dt, tuning } = b, s = car.shed;
+      if (!s?.[2]) return;
+      const u = Math.max(0, 1 - (s[1] - dt) / duration);
+      const thrust = tuning.chassis.mass * 8.6 * u * u * saturate((42 - car.speed) / 14); // along the jet, even on a climb
+      nozzle(b, thrust, .53 - .31 * car.throttle);
+    },
+  };
+}
 
 function antics(id: Monster, what: Trick, jet = false): Antics {
-  const { rear, beam } = TRAVEL[id];
+  const { beam } = TRAVEL[id];
   let hot = false, down = false, waiting = false, stand = false, side = 1;
   return {
     // Charge, seconds since a trick, and the two walking beams (height of the front end above the pivot).
@@ -37,27 +92,13 @@ function antics(id: Monster, what: Trick, jet = false): Antics {
       stand = id === 'pogo' && !aids?.jumps && hands.handbrake > .5 && hands.brake > .75 && car.speed > 4;
       if (id === 'pogo' && s[1] && s[1] < .77 && !stand) hands.throttle = 1;
     },
-    rear({ car, dt }, stick) {
-      // The return spring follows the front wheels as soon as the other thumb leaves the stick.
-      const w = car.wheels;
-      if (stick === undefined) w[2].steer = w[3].steer = 0;
-      else {
-        // A half-second turn at 90 km/h could send Pogo round 47 degrees. Keep a fifth of its help there.
-        const ratio = TRAVEL[id].automatic * (id === 'pogo' ? clamp(1 - (Math.abs(car.speed) * 3.6 - 60) / 37.5, .2, 1) : 1);
-        const ask = stick ? -clamp(stick, -1, 1) * rear : -w[0].steer * ratio;
-        const diff = ask - w[2].steer, stroke = (stick ? 90 : 110) * Math.PI / 180 * dt;
-        w[2].steer = w[3].steer = Math.abs(diff) <= stroke ? ask : w[2].steer + clamp(diff, -stroke, stroke);
-      }
-    },
+    rear: steering(id),
     push(b) {
       const { car, tuning: { chassis: c }, dt, pitch, pitchRate, roll, rollRate, grounded, aids } = b;
       const t = car.shed![1], help = (aids?.jumps ?? 2) * .25;
       if (jet) {
-        // The rear springs take the weight. In the air the jet can only push along the truck’s own axis.
         const thrust = car.shed![2] * c.mass * 8.6 * saturate((46 - b.ahead) / 15);
-        b.push += thrust * dcos(pitch);
-        b.lift += thrust * dsin(pitch);
-        if (car.wheels[0].contact && car.wheels[1].contact) b.nose += thrust * (.89 - .55 * car.throttle);
+        nozzle(b, thrust, .89 - .55 * car.throttle);
       } else if (id === 'stilts' && t === dt && grounded) {
         b.lift += 3.9 * c.mass / dt;
         b.nose += .65 * c.pitchInertia / dt;
@@ -139,7 +180,8 @@ export const MONSTER_MACHINES: Record<Monster, Machine> = {
         ...blower, idle: 970, launch: 2980, resume: 6490, shiftUp: 6080, shiftDown: 3250, speeds: [31, 44, 69, 98, 134],
         torque: [720, 1020, 1300, 1430, 1520, 1550, 1450, 1320], rearShare: .67, inertia: 168, brake: 82900, handbrake: 62000,
       },
-      tyres: { ...rubber, frontGrip: .838, rearGrip: .88, traction: 1.195, wide: 1.6 }, crash: crush, steering: { lock: TRAVEL.sixpence.lock, rate: 2.2 }, driver: { minPace: .32, paceRange: .34, sprint: 23 },
+      // Each rear pair is rated for twice what one front tyre carries. The four shares must still add up to four.
+      tyres: { ...rubber, frontGrip: .838, rearGrip: .88, traction: 1.195, wide: 4 / 3 }, crash: crush, steering: { lock: TRAVEL.sixpence.lock, rate: 2.2 }, driver: { minPace: .32, paceRange: .34, sprint: 23 },
     },
   },
 };

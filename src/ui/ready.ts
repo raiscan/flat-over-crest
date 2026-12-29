@@ -10,7 +10,7 @@ import { Prompts, pageHead, type Ctx, type Plan, type Screen } from './core.ts';
 import { css } from './css.ts';
 import { monster } from '../shared/monsters.ts';
 import { inShed } from '../shared/shed.ts';
-import { shedDoor, showDoor, trickPic, trickWord } from './shed.ts';
+import { shedDoor, showDoor, trickFace, trickPic, trickWord } from './shed.ts';
 import { carPhoto } from './cups.ts';
 import { add, clear, h, s, svg, toggle } from './dom.ts';
 import { HELP_LINE, HELP_NAME, machineWord, whereabouts } from './format.ts';
@@ -126,7 +126,7 @@ export class ReadyScreen implements Screen {
     toggle(this.carName, 'long', own.name.length > 11);
     this.carName.textContent = own.name; toggle(this.carName, 'gold', own.paint !== 'colours');
     const wrong = fit.tyres !== 'team' && fit.tyres !== wants; clear(this.tyre);
-    if (inShed(now.car)) { this.tyre.appendChild(trickPic(now.car, now.coDriver)); this.thumbs.style.display = 'none'; }
+    if (inShed(now.car)) { this.tyre.appendChild(trickFace(ctx, now.car)); this.thumbs.style.display = 'none'; }
     else { this.tyre.appendChild(tyrePic(wrong ? fit.tyres as typeof wants : wants)); this.thumbs.style.display = ''; thumbRow(thumbsFor(fit, spec, now), this.thumbs); }
     if (wrong) this.cards[2]!.el.appendChild(this.wrong as unknown as Node); else this.wrong.remove();
     clear(this.help); add(this.help, [HELP_NAME[now.help], ...(now.help === 'custom' ? [] : [1, 2, 3, 4, 5].map(i => h('i', i <= HELP_LEVELS.indexOf(now.help) ? 'on' : '')))]);

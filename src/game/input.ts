@@ -309,9 +309,9 @@ export class GameInput {
   }
 
   /** how far the view is turned aside: -1 left, 1 right */
-  get lookAside(): number { return this.controls.rear === undefined ? this.rightStick : 0; }
-  private get rightStick(): number {
-    const { hand } = this; return this.device === 'gamepad' && hand?.known && hand.trust > 0 ? stickCurve(hand.state.rx) : 0;
+  get lookAside(): number { return this.controls.rear === undefined ? this.rightStick('look') : 0; }
+  private rightStick(forWhat: 'look' | 'steer'): number {
+    const { hand } = this; return this.device === 'gamepad' && hand?.known && (forWhat === 'steer' || hand.trust > 0) ? stickCurve(hand.state.rx) : 0;
   }
   /**
    * Some controllers have a pedal where the right stick should be, and that one does not come back to the middle. So whatever is there may turn the view only four times
@@ -362,9 +362,9 @@ export class GameInput {
     }
     out.shiftUp = this.shiftUp; out.shiftDown = this.shiftDown;
     if (this.truck) {
-      // On these three the press of the left stick switches the steering. Only the horn counts as the trick.
+      // On these trucks the press of the left stick switches the steering. Only the horn counts as the trick.
       const on = (out.rear !== undefined) !== (this.aero || !!this.ui.touch.rearTap);
-      out.rear = !on ? undefined : this.device === 'keyboard' ? Number(keys.get('KeyK') === 'drive') - Number(keys.get('KeyJ') === 'drive') : this.rightStick;
+      out.rear = !on ? undefined : this.device === 'keyboard' ? Number(keys.get('KeyK') === 'drive') - Number(keys.get('KeyJ') === 'drive') : this.rightStick('steer');
       out.aero = this.horn || this.tooted;
       this.ui.touch.rearTap = false;
     } else {

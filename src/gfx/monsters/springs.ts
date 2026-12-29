@@ -8,7 +8,7 @@ import type { Moment, Place } from '../shed/index.ts';
 import type { Hinge, Motion, Monster, V } from './body.ts';
 import { tau } from './kit.ts';
 
-function compose(out: Quat, [x, y, z, w]: Quat, [a, b, c, d]: Quat) {
+export function compose(out: Quat, [x, y, z, w]: Quat, [a, b, c, d]: Quat) {
   out[0] = w * a + x * d + y * c - z * b; out[1] = w * b - x * c + y * d + z * a;
   out[2] = w * c + x * b - y * a + z * d; out[3] = w * d - x * a - y * b - z * c;
 }
@@ -129,7 +129,13 @@ export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
   }
   function update(m: Moment) {
     const time = motion.time = m.reel?.time ?? m.time, tape = m.reel?.events, { car } = m;
-    if (time < when || m.parked || (tape && time > when + .24)) reset();
+    const still = m.parked && !(m.race?.shed?.red && car.shed?.[2]);
+    if (time < when || still || m.reel && (time > when + .24 || !m.dt && time !== when)) reset();
+    const seek = m.reel && when < 0;
+    if (seek && m.reel?.repairs) for (const repair of m.reel.repairs) {
+      if (repair.time > time) break;
+      cursor = repair.first;
+    }
     bend.start(car, time, when >= 0 && time > when && time - when < .16);
     motion.bend = time - bend.when; motion.bendSpeed = bend.speed;
     when = time;
@@ -138,7 +144,7 @@ export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
         const e = tape[cursor++];
         event(m, e.event, e.time);
       }
-    } else if (!m.parked) for (const e of m.events) event(m, e, time);
+    } else if (!still) for (const e of m.events) event(m, e, time);
     motion.knock = time - hitAt;
     const dt = Math.min(.1, Math.max(0, m.dt)), n = Math.max(1, Math.ceil(dt * 120)), h = dt / n;
     const speed = Math.min(1.35, Math.max(-.54, car.speed / 25)), [x, y, z] = m.push;
@@ -162,7 +168,8 @@ export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
       }
       const parent = pins[p.parent];
       if (p.cover >= 0 && pins[p.cover].gone > time || parent && !parent.visible) { p.visible = false; continue; }
-      p.visible = true;
+      // Keep the hinge moving while the big red sheet is on its way down.
+      p.visible = !(p.name === 'spring_cape' && m.race?.shed?.red && !m.race.shed.caught && motion.burn);
       if (p.fixed) {
         if (parent) {
           for (let i = 0; i < 3; i++) out.at[i] = pin[i] - parent.pin[i];
@@ -177,11 +184,13 @@ export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
       const t = ((car.shed?.[1] ?? 0) - (spec.delay ?? 0)) / (spec.duration ?? duration);
       motion.horn = t > 0 && t < 1 ? t : 0;
       const up = spec.exhaust ? spec.exhaust(motion) : Math.sin(motion.horn * Math.PI);
-      if (spec.exhaust && (m.parked || !up)) { p.visible = false; continue; }
+      if (spec.exhaust && (still || !up)) { p.visible = false; continue; }
       const target = (spec.throttle ?? 0) * car.throttle + (spec.wind ?? 0) * speed + swing + (spec.rear ?? 0) * motion.rear
         + (spec.horn ?? 0) * up + (spec.move?.(motion) ?? 0)
         + (spec.flutter ? spec.flutter * speed * (Math.sin(time * omega + p.phase) + .38 * Math.cos(time * omega * 1.63)) : 0);
-      const goal = m.parked ? 0 : Math.max(low, Math.min(limit, p.broken ? limit * .91 + .52 * swing : target));
+      const goal = still ? 0 : Math.max(low, Math.min(limit, p.broken ? limit * .91 + .52 * swing : target));
+      // The first picture after winding the film can stay on screen for ever.
+      if (seek) p.angle = goal;
       for (let i = 0; i < n; i++) {
         p.rate += (omega * omega * (goal - p.angle) - 2 * (spec.damping ?? .32) * omega * p.rate) * h;
         p.angle = Math.max(low, Math.min(limit, p.angle + h * p.rate));

@@ -55,7 +55,7 @@ async function sheet(file: string): Promise<Sheet | null> {
 interface Look { base: V; rough: number; metal: number; coat: number; alpha: number; light: V | null; color: Sheet | null; mask: Sheet | null; decals: Sheet | null }
 interface Piece { node: string; at: V; q: Quat; parts: { look: Look; pos: Float32Array; nrm: Float32Array; uv: Float32Array | null; col: Uint8Array | null; index: Uint32Array }[] }
 const truck = await proof(id, Number(opt('lod', '0')), opt('body'), Number(opt('number', '7')));
-async function load(of: CarId, shape = ''): Promise<{ pieces: Piece[]; paint: V[]; id: CarId }> {
+async function load(of: CarId, shape = ''): Promise<{ pieces: Piece[]; paint: V[]; id: CarId; rig: ReturnType<typeof actOf> }> {
   const made = of === id ? truck : await proof(of, Number(opt('lod', '0')), '', 7);
   const home = `assets/car/${existsSync(`assets/car/${of}/car.glb`) ? of : CAR_SPEC[of].like ?? of}/`, base = made ? made.nodes.filter(n => args.includes('--body-only') ? made.panels.includes(n) : !args.includes('--bare') || !made.panels.includes(n)) : parseGLB(await Bun.file(`${home}car${shape}.glb`).arrayBuffer());
   const suit = of === 'piggyback' && mate !== 'rory' ? 'assets/onesies/' + mate : '';
@@ -68,7 +68,7 @@ async function load(of: CarId, shape = ''): Promise<{ pieces: Piece[]; paint: V[
   const looks = new Map(await Promise.all([...names].map(async name => { const m = table[name] ?? {}, tex = async (k: string) => (m.textures?.[k] ? sheet(home + 'tex/' + m.textures[k]) : null), [color, mask, decals] = await Promise.all(['color', 'mask', 'decals'].map(tex));
     return [name, { base: m.base ?? (m.textures ? [1, 1, 1] : [0.5, 0.2, 0.5]), rough: m.roughness ?? 0.6, metal: m.metallic ?? 0, coat: m.clearcoat ?? 0, alpha: m.opacity ?? 1, light: m.emissive && /head|drive/.test(name) ? m.emissive : null, color: made ? tile(name) ?? null : color!, mask: name === 'paint' && made ? made.mask : mask!, decals: name === 'paint' && made ? made.decals : decals! } satisfies Look] as const; })));
   const place = (i: number): { at: V; q: Quat } => { const n = nodes[i]!; if (n.parent < 0) return { at: n.translation, q: n.rotation }; const p = place(n.parent), t = turn(p.q, n.translation); return { at: [p.at[0] + t[0], p.at[1] + t[1], p.at[2] + t[2]], q: times(p.q, n.rotation) }; };
-  const { primary, secondary, accent } = CAR_SPEC[of].works; return { id: of, paint: [hex(opt('primary', primary)), hex(opt('secondary', secondary)), hex(opt('accent', accent))], pieces: nodes.map((n, i) => ({ node: n.name, ...place(i), parts: n.parts.map(p => ({ look: looks.get(p.material)!, pos: p.position, nrm: p.normal, uv: p.uv, col: p.color, index: p.index })) })) };
+  const { primary, secondary, accent } = CAR_SPEC[of].works; return { id: of, rig: made ? actOf(of, made.hinges) : null, paint: [hex(opt('primary', primary)), hex(opt('secondary', secondary)), hex(opt('accent', accent))], pieces: nodes.map((n, i) => ({ node: n.name, ...place(i), parts: n.parts.map(p => ({ look: looks.get(p.material)!, pos: p.position, nrm: p.normal, uv: p.uv, col: p.color, index: p.index })) })) };
 }
 
 const pick = (s: Sheet, u: number, v: number): number => { const x = Math.min(s.w - 1, Math.floor((u - Math.floor(u)) * s.w)), y = Math.min(s.h - 1, Math.floor((v - Math.floor(v)) * s.h)); return (y * s.w + x) * 4; };
@@ -141,7 +141,12 @@ function draw(model: Awaited<ReturnType<typeof load>>, moved: (name: string, q: 
   }
 }
 
-const model = await load(id, lod), other = opt('beside') ? await load(opt('beside') as CarId, lod) : null, spec = CAR_SPEC[id], [sx, , sz] = spec.size, top = spec.top ?? spec.size[1], mid = Number(opt('aim', String(top * .46))), far = Math.hypot(sx, top, sz) * (other ? 1.5 : 1.12), wheels = ['FL', 'FR', 'RL', 'RR'], aside = other ? sx / 2 + CAR_SPEC[other.id].size[0] / 2 + 0.5 : 0, act = actOf(id, truck?.hinges);
+const model = await load(id, lod), other = opt('beside') ? await load(opt('beside') as CarId, lod) : null, spec = CAR_SPEC[id], [sx, , sz] = spec.size, top = spec.top ?? spec.size[1], mid = Number(opt('aim', String(top * .46))), far = Math.hypot(sx, top, sz) * (other ? 1.5 : 1.12), wheels = ['FL', 'FR', 'RL', 'RR'], aside = other ? sx / 2 + CAR_SPEC[other.id].size[0] / 2 + 0.5 : 0, act = model.rig ?? actOf(id);
+if (other?.rig) {
+  const car = vehicleState();
+  for (const w of car.wheels) { w.contact = true; w.load = 16400; }
+  other.rig.update({ car, events: [], dt: 0, time: 0, push: [0, 0, 0], parked, inside: false });
+}
 const camera = (v: string): { pos: V; to: V; fov: number } => {
   if (v === 'seat') return { pos: [spec.eye[0], spec.eye[1], spec.eye[2]], to: [spec.eye[0], spec.eye[1] - (spec.gaze ?? 1.15) / 20 - 0.1, spec.eye[2] - 1], fov: 1.15 };
   const [yaw, high, dist, fov] = ({ three: [32, 14, 1, 34], side: [90, 3, 1, 32], front: [0, 5, 0.95, 32], rear: [180, 5, 0.95, 32], below: [90, -88, 1.05, 32], top: [90, 88, 1.05, 32], low: [28, -2, 1, 34], back: [212, 16, 1, 34] } as Record<string, number[]>)[v] ?? v.split(':').map(Number), a = yaw! * Math.PI / 180, e = high! * Math.PI / 180, r = v.includes(':') ? dist! : far * dist! / Math.tan(fov! * Math.PI / 360) * 0.4;
@@ -150,6 +155,7 @@ const camera = (v: string): { pos: V; to: V; fov: number } => {
 const cols = Math.min(3, views.length), lines = Math.ceil(views.length / cols) * rows.length, sheetOut = new Uint8Array(cols * w * lines * h * 3);
 const chosen = truck?.body.paint && !['primary', 'secondary', 'accent'].some(k => opt(k)) ? truck.body.paint.map(hex) : model.paint;
 rows.forEach((shed, r) => {
+  let held: ReturnType<typeof vehicleState>['shed'], heldAt = 0;
   views.forEach((v, i) => {
     const test = position(id, gallery ? poses[i]! : opt('pose'));
     model.paint = test.paint ? test.paint.map(hex) : chosen;
@@ -161,7 +167,7 @@ rows.forEach((shed, r) => {
       } } car.wheels[0].steer = car.wheels[1].steer = steer; car.handwheel = steer * 11.5; car.wheels[2].steer = car.wheels[3].steer = test.rear ?? Number(opt('rear', '0'));
     car.quat = times(axis(1, 0, 0, test.pitch ?? angle('pitch')), axis(0, 0, 1, test.roll ?? angle('roll')));
     car.throttle = test.throttle ?? angle('throttle'); car.speed = test.speed ?? angle('speed'); car.rpm = angle('rpm'); car.airTime = test.air ?? angle('air'); car.pos[1] = lift;
-    if (test.trick) car.shed = [test.trick * .25, test.trick, 0, 0];
+    if (test.trick) car.shed = held ?? [test.trick * .25, test.trick, 0, 0];
     const moment: Moment = { mate, standing, car, events: [], dt: 1 / 60, time: 0, push: test.push ?? [0, 0, 0], parked, inside: v === 'seat', pillion: args.includes('--pillion') }; if (test.hit) moment.events = [{ type: 'impact', kind: -1, speed: test.hit, pos: car.pos, normal: [0, 1, 0] }];
     if (!i || gallery) {
       if (gallery) act?.reset?.();
@@ -171,9 +177,10 @@ rows.forEach((shed, r) => {
           s[1] = t / time * test.trick;
           if (truck?.body.jet) { s[2] = Math.min(1, .6 + 3 * s[1]); s[3] = s[1] * .25; s[0] = 1 - s[3]; }
         }
-        act.update({ ...moment, time: t });
+        heldAt = t; act.update({ ...moment, time: t });
       }
-    } else if (act && (views[i - 1] === 'seat') !== moment.inside) act.update({ ...moment, dt: 0, time });
+      if (!gallery && test.trick) held = car.shed;
+    } else if (act && (views[i - 1] === 'seat') !== moment.inside) act.update({ ...moment, dt: 0, time: heldAt });
     const moved = (name: string, q: Quat, at: V) => { const own = act?.pose(name, q, at); if (own !== undefined) return own; const k = wheels.indexOf(name.slice(-2)); if (k >= 0 && /^(wheel|caliper)_/.test(name)) return { at: [at[0], at[1] + car.wheels[k]!.travel, at[2]] as V, q: name[0] === 'w' ? times(axis(0, 1, 0, car.wheels[k]!.steer), axis(1, 0, 0, -spin)) : axis(0, 1, 0, car.wheels[k]!.steer) }; return name === 'steering_wheel' ? { q: times(q, axis(0, 0, 1, steer * 6)), at } : { q, at }; };
     const cam = camera(v), rgb = new Float32Array(w * h * 3), depth = new Float32Array(w * h).fill(Infinity), back = norm([cam.pos[0] - cam.to[0], cam.pos[1] - cam.to[1], cam.pos[2] - cam.to[2]]), right = norm(cross([0, 1, 0], back)), up = cross(back, right), f = h / 2 / Math.tan(cam.fov / 2);
     // the ground: squares of half a metre
@@ -181,7 +188,11 @@ rows.forEach((shed, r) => {
     draw(model, (name, q, at) => {
       const p = moved(name, q, at);
       return p && v !== 'seat' ? { ...p, q: times(car.quat, p.q), at: turn(car.quat, p.at) } : p;
-    }, cam, [0, v === 'seat' ? 0 : lift, 0], rgb, depth); if (other) draw(other, (_, q, at) => ({ q, at }), cam, [aside, 0, 0], rgb, depth);
+    }, cam, [0, v === 'seat' ? 0 : lift, 0], rgb, depth);
+    if (other) draw(other, (name, q, at) => {
+      const p = other.rig?.pose(name, q, at);
+      return p === undefined ? { q, at } : p;
+    }, cam, [aside, 0, 0], rgb, depth);
     const ox = i % cols * w, oy = (r * Math.ceil(views.length / cols) + Math.floor(i / cols)) * h; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let q = 0; q < 3; q++) { const c = rgb[(y * w + x) * 3 + q]!, m = c / (1 + 0.35 * c) * 1.12; sheetOut[((oy + y) * cols * w + ox + x) * 3 + q] = Math.min(255, 255 * Math.max(0, m) ** (1 / 2.2)); }
   });
 });

@@ -16,7 +16,7 @@ export interface Call { id: CarId; number: number; roles: Sample[] }
 const liveCast: Partial<Record<CarId,CarId>> = {
   bogey:'pip', bock:'cricket', bull:'flatpack', vesper:'pip',
   fubuki:'twostep', oni:'trophee', citizen:'pip', baram:'cricket',
-  moonster:'flatpack', dado:'cricket', lama:'pip', dorata:'trophee',
+  turnip:'flatpack', dado:'cricket', lama:'pip', dorata:'trophee',
 };
 export const callTime: Partial<Record<CarId,number>> = {
   pip:0, dripper:4, flatpack:14, cricket:14, twostep:34, trophee:34,

@@ -66,3 +66,49 @@ test('the turntable clears the makers, ticket and row of models, even with a hor
   room.close(); const scene = room.update(0, 'vesper', 'menu', 16 / 9, false, fit, 'gravel', 0);
   expect(scene.car!.pos).toEqual([0, 0, 0]);
 });
+
+test('the red cover waits for its truck, then the fire stays in the shed when the driver leaves', () => {
+  const room = new Showroom();
+  const draw = () => room.update(1 / 60, 'stilts', 'round', 16 / 9, false, fit, 'gravel', 0);
+  room.shed('stilts', true, false, true);
+  expect(draw().shed?.pull).toBe(-1); expect(draw().car?.shed).toBeUndefined();
+  room.reveal('stilts', true);
+  for (let j = 0; j < 120; j++) draw();
+  expect(room.scene.shed!.pull).toBe(0);
+  room.scene.shed!.shown();
+  const rear = () => room.scene.camera.pos[2];
+  expect(rear()).toBeLessThan(0);
+  for (let j = 0; j < 29; j++) draw();
+  expect(room.scene.car?.shed?.[2] ?? 0).toBe(0);
+  for (let j = 0; j < 37; j++) draw();
+  expect(room.scene.car?.shed?.[2]).toBeGreaterThan(.9);
+  for (let j = 0; j < 88; j++) draw();
+  expect(room.revealing).toBeTrue(); expect(rear()).toBeGreaterThan(0);
+  for (let j = 0; j < 120; j++) draw();
+  expect(room.revealing).toBeFalse(); expect(room.scene.car!.shed![2]).toBeGreaterThan(.9);
+  room.shed('royal', true); const other = draw();
+  expect(other.shed?.red).toBeFalse(); expect(other.car!.shed).toBeUndefined();
+  room.reveal('royal'); room.scene.shed!.shown();
+  for (let j = 0; j < 91; j++) draw();
+  expect(room.revealing).toBeFalse(); expect(room.scene.car!.shed).toBeUndefined();
+});
+
+test('there is room for the flame at the side and the hem in front', () => {
+  for (const ratio of [4 / 3, 16 / 9, 844 / 390]) {
+    const room = new Showroom(); room.reveal('stilts', true); room.scene.shed!.shown();
+    const draw = () => room.update(1 / 60, 'stilts', 'round', ratio, false, fit, 'gravel', 0);
+    const point = (x: number, y: number, z: number) => {
+      const { pos, right, up, back, fov } = room.scene.camera;
+      const dot = (v: typeof pos) => (x - pos[0]) * v[0] + (y - pos[1]) * v[1] + (z - pos[2]) * v[2];
+      const depth = -dot(back) * Math.tan(fov / 2);
+      return [.5 + .5 * dot(right) / depth / ratio, .5 - .5 * dot(up) / depth];
+    };
+    draw();
+    expect(point(-1.33, 0, -3.26)[1]).toBeLessThan(.98);
+    expect(point(1.3, 3.26, -2.93)[0] - point(-1.3, 3.26, -2.93)[0]).toBeLessThan(-.1);
+    for (let i = 1; i < 240; i++) {
+      draw();
+      if (i > 105 && i % 10 === 0) expect(point(0, 3.16, 7.1)[0]).toBeLessThan(.99);
+    }
+  }
+});

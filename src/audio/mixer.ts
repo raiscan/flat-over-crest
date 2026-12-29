@@ -1,5 +1,5 @@
 import { CAR_SPEC, Hit, PLACES, Surface, limitOf } from '../contracts';
-import type { AudioFrame, CarId, CoDriverId, HornKind, OwnEngine, PlaceId, SimEvent, Thud, UiSound, VehicleState, Volumes } from '../contracts';
+import type { AudioFrame, CarId, CoDriverId, HitKind, HornKind, RingHit, OwnEngine, PlaceId, SimEvent, Thud, UiSound, VehicleState, Volumes } from '../contracts';
 import { factsOf } from '../shared/places';
 import { createEngine, voiceOf, type Engine } from './engine';
 import type { EngineId } from './engine-model';
@@ -17,7 +17,11 @@ import type { VoicePiece } from './voice';
 
 const volumes: Volumes = { master: 0.85, engine: 0.84, effects: 0.8, voice: 1, music: 0.6 };
 const channels = ['master', 'engine', 'effects', 'voice', 'music'] as const;
-const impactSample = ['tree', 'rock', 'rock', 'barrier', 'post', 'bush', 'straw', 'tree', 'land', 'fence', 'pole', 'board'];
+export const impactSample: Record<HitKind | RingHit, string> = {
+  [Hit.Tree]: 'tree', [Hit.Rock]: 'rock', [Hit.Wall]: 'rock', [Hit.Barrier]: 'barrier', [Hit.Post]: 'post', [Hit.Bush]: 'bush', [Hit.Bale]: 'straw',
+  [Hit.Building]: 'tree', [Hit.SnowBank]: 'land', [Hit.Fence]: 'fence', [Hit.Pole]: 'pole', [Hit.Block]: 'board', [Hit.Kerb]: 'land',
+  [Hit.Domino]: 'dropwood', [Hit.Loo]: 'board', [Hit.China]: 'dropboard', [Hit.Tin]: 'barrier',
+};
 export interface CarSound {
   cabinHz: number; cabinTail: number; tail: number; body: number; outsideHz: number;
   /** fans under it: the note of the blades at full strength in Hz, that of a second one against the first (0: there is none), and how loud */ fans?: readonly [hz: number, second: number, level: number];
@@ -245,7 +249,8 @@ export class RallyAudio {
   private changeShed(car: CarId, shell = bodyFor(car)) {
     this.nextHonk = 0;
     this.shed?.retire(this.now());
-    this.shed = special(car) ? new ShedSound(car, this.ctx, this.horn, this.library, this.horn, this.mate, shell) : undefined;
+    const machine = car === 'moonster' ? 'stilts' : car;
+    this.shed = special(machine) ? new ShedSound(machine, this.ctx, this.horn, this.library, this.horn, this.mate, shell) : undefined;
   }
 
   /** the engine that is heard */
@@ -255,7 +260,7 @@ export class RallyAudio {
   setCar(car: CarId, real = false, own: OwnEngine | null = null, body?: string): void {
     const was = this.voice, shell = bodyFor(car, body); this.real = real; this.own = own;
     if (car === this.carId && shell === this.shed?.shell) { if (this.voice !== was) this.engine?.setCar(this.voice, this.now()); return; }
-    if (this.shed || special(car)) this.changeShed(car, shell);
+    if (this.shed || special(car) || car === 'moonster') this.changeShed(car, shell);
     this.carId = car;
     this.acoustics = carSound[car];
     this.cueFlags = 0;

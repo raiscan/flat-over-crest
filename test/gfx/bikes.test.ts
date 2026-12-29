@@ -23,7 +23,7 @@ test('one table knows the solo bikes, and whoever asks it gets the same answer',
   for (const id of ALL_CARS) {
     const bike = id in FRAME;
     expect(frameOf(id), id).toBe(bike ? FRAME[id as Bike] : undefined);
-    expect(stickers(id), id).toBe(!bike && id !== 'piggyback' && !monster(id));
+    expect(stickers(id), id).toBe(!bike && id !== 'piggyback' && id !== 'moonster' && !monster(id));
     if (bike) expect([whole(id).top, special(id)], id).toEqual([CAR_SPEC[id].size[1], true]); // the rider gets off in the garage
   }
 });
@@ -62,6 +62,7 @@ for (const id of Object.keys(FRAME) as Bike[]) test(id + ' stands on its foot an
       return act.pose(name, p.turn, p.at);
     };
     m.parked = true; act.update(m); expect(part('stand')!.q[2]).toBeGreaterThan(.05);
+    if (id === 'teaspoon') expect(Math.abs(part('wheel_FL')!.q[1])).toBeLessThan(.08); // the parked wheel turns inside the nose
     expect(part('crew_rider_head')).toBeNull();
     m.parked = false; act.update(m); expect(part('stand')).toBeNull();
     expect(part('crew_rider_head')).toBeTruthy();

@@ -18,9 +18,10 @@ import { STAGES } from '../../src/stage/index.ts';
 import * as ui from '../../src/ui/index.ts';
 import type { GameUI, UIHost } from '../../src/ui/types.ts';
 import { serve } from '../../tools/lan.ts';
-import { fixture } from '../sim/fixture.ts';
+import { Signal } from '../../src/net/wire.ts';
+import { fixture, gas } from '../sim/fixture.ts';
 
-const root = new El('div'), canvas = new El('canvas'), meta = new El('meta'), heard = { mate: '' }, quiet: any = new Proxy({}, { get: (_, k) => k === 'setMate' ? (who: string) => { heard.mate = who; } : async () => {} });
+const root = new El('div'), canvas = new El('canvas'), meta = new El('meta'), heard = { mate: '', crowd: 0 }, quiet: any = new Proxy({}, { get: (_, k) => k === 'update' ? (_: number, frame: { crowd: number }) => { heard.crowd = frame.crowd; } : k === 'setMate' ? (who: string) => { heard.mate = who; } : async () => {} });
 /** the pictures: none on a page nobody looks at, as in a browser */
 let running = true; const frames: ((at: number) => void)[] = []; const nap = (ms: number) => Bun.sleep(ms);
 beforeAll(() => { open(); put(later); void (async () => { while (running) { await nap(12); if (!page.hidden) for (const f of frames.splice(0)) f(performance.now()); } })(); });
@@ -254,4 +255,37 @@ test('only the truck that brought the turbine has it, including the picture from
   expect(game.state.car!.shed!.slice(2)).toEqual([0, 0]);
   other.out(); key('start'); press('Leave the stage'); press('Back');
   game.settings({ car: 'vesper' });
+}, 15_000);
+
+test('the crowd crosses the table, the flower stays with the driver', async () => {
+  await meet(); pages.at(-1)!.go('two'); game.settings({ car: 'stilts' });
+  await until(() => other.theirCar === 'stilts' || other.view().other?.car === 'stilts');
+  await off_we_go(); other.loaded(400); await until(() => game.state.phase === 'running');
+  const them = vehicleState(); them.pos[2] = -181; them.pos[1] = height(STAGES[1]!.id);
+  await until(() => { other.send(them, performance.now(), Signal.Cheer); return !!world.scene?.rival && heard.crowd === 1; });
+  expect(game.shed.roses).toBe(0); expect(root.querySelector('.foc-ole')).toBeFalsy();
+  await until(() => { other.send(them, performance.now(), 0); return heard.crowd < 1; });
+  const car = game.state.car!;
+  game.drive(gas()); car.vel[1] = 5; car.vel[2] = -28;
+  await until(() => car.airTime > .08); game.drive({ ...gas(), aero: true });
+  await until(() => game.shed.roses === 1);
+  expect(root.querySelector('.foc-ole')?.textContent).toBe('OLÉ!');
+  await until(() => { other.update(performance.now(), () => 0); return other.rival.signals & Signal.Cheer; });
+  game.finish(); await until(() => game.state.screen === 'two' && text().includes('One rose.'));
+  other.out(); press('Back');
+}, 15_000);
+
+test('a Matador on the other side of the table needs no shed body in its entry', async () => {
+  await meet(); pages.at(-1)!.go('two');
+  other.look({ ...entry, car: 'moonster' });
+  await until(() => game.duel!.theirs?.car === 'moonster');
+  expect(text()).toContain('Matador');
+  await off_we_go(); other.loaded(400); await until(() => game.state.phase === 'running');
+  const truck = vehicleState(); truck.pos[2] = -26; truck.shed = [.125, .25, 1, .875];
+  truck.wheels[2].steer = truck.wheels[3].steer = -.125;
+  await until(() => { other.send(truck, performance.now(), 0); return world.scene?.rival?.car.shed?.[2] === 1; });
+  const seen = world.scene!.rival!;
+  expect(seen.id).toBe('moonster'); expect(seen.livery.body).toBeUndefined();
+  expect(seen.car.shed).toEqual(truck.shed); expect(seen.car.wheels[3].steer).toBe(-.125);
+  other.out(); key('start'); press('Leave the stage'); press('Back');
 }, 15_000);

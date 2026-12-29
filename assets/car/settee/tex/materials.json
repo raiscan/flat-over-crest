@@ -108,6 +108,18 @@
   "opacity": 0.22,
   "note": "thin tinted glass, double sided"
  },
+ "lamp_glass": {
+  "base": [
+   0.96,
+   0.96,
+   0.96
+  ],
+  "roughness": 0.02,
+  "metallic": 0,
+  "clearcoat": 0,
+  "opacity": 0.13,
+  "note": "lamp lenses and the clear plastic of the mud flaps"
+ },
  "mirror": {
   "base": [
    0.9,

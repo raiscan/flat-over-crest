@@ -33,6 +33,7 @@ const racks = new Map<string, readonly Body[]>(MONSTERS.map(id => [id, bodies.fi
 export const rack = (id: Monster) => racks.get(id)!;
 /** A missing name, or one that only fits a different frame, leaves the pickup in place. */
 export function bodyFor(id: string, key?: string): Body | undefined {
+  if (id === 'moonster') return key === 'pickup' ? pickup : matador;
   const list = racks.get(id);
   if (list) {
     if (key) for (const body of list) if (body.id === key) return body;

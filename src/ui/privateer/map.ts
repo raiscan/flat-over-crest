@@ -13,6 +13,7 @@ import type { NavInput } from '../types.ts';
 import { css } from '../css.ts';
 import { h, clear, toggle } from '../dom.ts';
 import { emblem, icon } from '../glyphs.ts';
+import { RAID } from '../../shared/privateer/raid.ts';
 import { WHEN } from './calendar.ts';
 import { Desk } from './desk.ts';
 import { Rows, foot, listed, pounds, signed, type Page, type Line, type Row, type Shell } from './kit.ts';
@@ -54,7 +55,7 @@ export class MapPage implements Page, Visit {
       return { id, k: flag.name, cls: 'race', v: badge, note: `${route.join(' · ')}   /   ${pounds(flag.entry)} in, ${pounds(flag.first)} first`, ok: () => sh.go('calendar', later + '/' + id) };
     }
     if (spot.kind === 'dealer') {
-      const maker = MAKERS.find(m => m.name === id)!, prices = carsOf(maker).map(c => {
+      const maker = MAKERS.find(m => m.name === id)!, prices = carsOf(maker).filter(id => book.offered(id)).map(c => {
         const old = quote(c, true, book.seed, book.week);
         return old && !book.gone(old) ? Math.min(old.price, listPrice(c)) : listPrice(c);
       });
@@ -71,13 +72,14 @@ export class MapPage implements Page, Visit {
     this.spots = sites(w); this.won = CUPS.filter(region).filter(c => book.cabinet[c]?.won).map(clubAt);
     if (book.cabinet.cross?.won) this.won.push(GREEN.cups);
     this.car = book.motor?.paint.primary;
-    this.next = tip.tab === 'paper' || tip.tab === 'garage' || tip.tab === 'tuner' ? tip.tab : tip.tab === 'calendar' ? tip.row! : tip.row === 'round' ? 'frost' : 'club';
+    this.next = book.event?.kind === 'raid' ? 'raid' : tip.tab === 'paper' || tip.tab === 'garage' || tip.tab === 'tuner' ? tip.tab : tip.tab === 'calendar' ? tip.row! : tip.row === 'round' ? 'frost' : 'club';
     const meet = this.spots.filter(s => s.flag), group = (kind: Spot['kind']) => this.spots.filter(s => s.kind === kind).map(s => this.line(s));
     this.makeLabels();
     const turn = (dir: number) => { this.later = (later + AHEAD + dir) % AHEAD; this.draw('week'); };
     const rows: Row[] = [
       { head: 'Next step' }, { id: 'next', cls: 'big', k: tip.k, note: tip.note, ok: () => sh.go(tip.tab, tip.row) },
       { id: 'week', cls: 'date', k: WHEN[later], v: 'Week ' + w.week, turn, ok: () => sh.go('calendar', later + '/') },
+      ...(w.raid ? [{ id: 'raid', k: RAID, cls: 'race', note: book.event?.kind === 'raid' ? tip.note : `Eight stages · ${pounds(w.raid.entry)} in, ${pounds(w.raid.prizes[0]!)} first`, ok: () => sh.go('calendar', later + (book.event?.kind === 'raid' ? '/on' : '/raid')) }] : []),
       ...meet.map(s => this.line(s)), { head: 'In the village' }, ...desk.home(),
       { id: 'shelf', k: 'Album and accounts', ok: () => sh.go('shelf') },
       { id: 'explore', k: 'Explore the map', note: 'From door to door, by road and by ferry', ok: () => this.explore(true, this.spots.find(s => s.id === this.last)) },
@@ -170,7 +172,7 @@ export class MapPage implements Page, Visit {
     this.near = near; this.came = undefined; this.sh.ctx.host.sound(near ? 'move' : 'back');
     this.rows.at(spot?.id ?? 'club');
   }
-  enter(row?: string) { if (this.sh.book.noPicture) { toggle(this.el, 'painted', false); this.lens = undefined; } this.near = false; this.later = 0; this.draw(row ?? this.rows.line?.id ?? 'next'); }
+  enter(row?: string) { if (this.sh.book.noPicture) { toggle(this.el, 'painted', false); this.lens = undefined; } this.near = false; if (row === 'next') this.later = 0; this.draw(row ?? this.rows.line?.id ?? 'next'); }
   nav(input: NavInput): boolean {
     if (this.near) {
       if (input === 'back' || input === 'start') { this.explore(false); return true; }

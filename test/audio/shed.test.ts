@@ -38,7 +38,8 @@ test('with the throttle shut a two-stroke goes thin and misses most of its beats
 });
 
 test('no two share a voice, even at the same revs', () => {
-  for (const a of SHED) for (const b of SHED) if (a < b) expect(apart(a, b), a + ' ' + b).toBeGreaterThan(7);
+  const engines = SHED.filter(id => id !== 'secondwind'); // the freewheel has no engine note
+  for (const a of engines) for (const b of engines) if (a < b) expect(apart(a, b), a + ' ' + b).toBeGreaterThan(7);
 });
 
 test('the Puddle Jumper bangs when the foot comes off but the scooter does not', () => {

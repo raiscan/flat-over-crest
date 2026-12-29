@@ -13,7 +13,7 @@ import { ROAD } from '../../src/sim/road.ts';
 import { tuningFor, type Tuning } from '../../src/sim/tuning.ts';
 import { bench, createOwned, kilowatts, sound, tuned, type Build } from '../../src/sim/workshop.ts';
 import { Rng } from '../../src/shared/rng.ts';
-import { fixture } from '../sim/fixture.ts';
+import { fixture, gas, run } from '../sim/fixture.ts';
 
 const build = (id: Build['id'], parts: Parts = {}, ills: Build['ills'] = {}): Build => ({ id, parts, ills, side: 1, fit: newFit() });
 /** those whose model is still being built as well */
@@ -21,12 +21,40 @@ const all = Object.keys(LINES) as Build['id'][], works = all.filter(id => !lineO
 /** their finished machine is not the rally car of the normal game: the works never made one, or hardly made it stronger */
 const own: Build['id'][] = ['citizen', 'errand', 'dripper', 'teatime', 'twostep'];
 
+describe('a knock in the market', () => {
+  const road = (kind: number, goods?: string) => {
+    const { stage, ground } = fixture(); stage.spec.place = 'medina';
+    stage.colliders.segments = Float32Array.of(0, -8, 0, -8, .4, 1.15, kind);
+    if (goods === 'sign') {
+      stage.props.push({ type: 'arrow_R', s: 8, d: 0, x: 0, y: 0, z: -8, yaw: 0 }, { type: 'market:stall_spice', s: 8, d: 1.2, x: 1.2, y: 0, z: -8, yaw: 0 });
+      stage.colliders.segments = new Float32Array(); stage.colliders.circles = Float32Array.of(0, -8, .16, 1.2, Hit.Post);
+    } else if (goods) stage.props.push({ type: 'market:' + goods, s: 8, d: 0, x: 0, y: 0, z: -8, yaw: 0 });
+    return createOwned(stage, ground, build('vesper', FULL));
+  };
+  test('rescue leaves a jar broken until the next start', () => {
+    const car = road(Hit.Fence, 'jar'), pass = (again?: boolean) => {
+      const hits: SimEvent[] = []; car.place(0, 0, again, 20); run(car, 45, gas(), hits);
+      return hits.filter(e => e.type === 'impact' && e.kind === Hit.Fence).length;
+    };
+    expect([pass(), pass(false), pass()]).toEqual([1, 0, 1]);
+  });
+  test('the repair list tells the goods apart from a fence and a post', () => {
+    const sign = road(Hit.Post, 'sign'); sign.place(0, 0, true, 20); run(sign, 45, gas()); expect(sign.strain.blame.body?.by).toBe('a post');
+    for (const [kind, goods, other] of [[Hit.Fence, 'jar', 'a fence'], [Hit.Post, 'cart', 'a post']] as const) {
+      for (const what of [goods, undefined]) {
+        const car = road(kind, what); car.place(0, 0, true, 20); run(car, 45, gas());
+        expect(car.strain.blame.body?.by).toBe(what ? 'the market goods' : other);
+      }
+    }
+  });
+});
+
 describe('from the dealer to the works', () => {
   test('with every part a rally car is the real one of the normal game, to the last digit, whatever is chosen for it', () => {
     for (const id of works) for (const fit of [newFit(), { tyres: 'snow', springs: 1, gears: -1, engine: 0 } as const]) { const full = sound({ id, parts: FULL, fit }), real = tuningFor(id, fit, true); if (own.includes(id)) { expect(full).toEqual(tuningFor(id, fit, true, true)); expect({ ...full, drive: null }).toEqual({ ...real, drive: null }); expect(kilowatts(full)).toBeGreaterThan(kilowatts(real) * 1.05); } else if (id === 'cabbage') expect(full).toEqual({ ...real, drive: { ...real.drive, diesel: true } }); else expect(full).toEqual(real); }
   });
   test('the tractor is what it was before there were real cars, part by part', () => {
-    const print = (t: string) => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x01000193); return (h >>> 0).toString(36); }, text = (t: Tuning) => JSON.stringify(t, (k, v) => (k === 'diesel' || k === 'aero' || k === 'blockLoss' /* no barrier was made of plastic */ || ['balance', 'air', 'feet', 'lead', 'chain', 'rough'].includes(k) && !v || k === 'rolling' && v === 1 ? undefined : k === 'surfaces' ? v.slice(0, 16) /* there was no desert then */ : v));
+    const print = (t: string) => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x01000193); return (h >>> 0).toString(36); }, text = (t: Tuning) => JSON.stringify(t, (k, v) => (k === 'diesel' || k === 'aero' || k === 'blockLoss' /* no barrier was made of plastic */ || ['balance', 'air', 'feet', 'lead', 'chain', 'rough', 'beam'].includes(k) && !v || k === 'rolling' && v === 1 ? undefined : k === 'surfaces' ? v.slice(0, 16) /* there was no desert then */ : v));
     expect([{}, { engine: 1, gearbox: 1, body: 2 }, { engine: 2, diffs: 1, suspension: 2, tyres: 1 }, FULL].map(parts => print(text(sound({ id: 'bull', parts, fit: newFit() }))))).toEqual(['y04hhr', '1ff40n8', '1x5urd', '12br906']);
   });
   test('the dealer has the road car: its own limit, as many gears as it had, and a better box makes it no slower on the straight than its cogs do', () => {
@@ -55,6 +83,17 @@ describe('faults', () => {
     const nose = hits(Hit.Tree, 15, 1, 0), side = hits(Hit.Tree, 15, 0, 1), tail = hits(Hit.Tree, 15, -1, 0); expect(nose.radiator).toBeGreaterThan(0.3); expect(nose.lamp).toBe(1); expect(side.steering).toBeGreaterThan(0.3); expect(side.radiator).toBeUndefined(); expect(tail.exhaust).toBeGreaterThan(0.3); expect(hits(Hit.Bush, 25, 1, 0)).toEqual({}); expect(hits(Hit.Tree, 2, 1, 0)).toEqual({});
     let bare = 0, plated = 0; thump(9, true, { guard: false, suspension: 0, cage: false }, (f, x) => { if (f === 'sump') bare += x; }); thump(9, true, { guard: true, suspension: 0, cage: false }, (f, x) => { if (f === 'sump') plated += x; }); expect(plated).toBeLessThan(bare * 0.2);
   });
+});
+
+test('a bought Matador takes automatic and manual rear steering and can switch both off', () => {
+  const { stage, ground } = fixture(), truck = createOwned(stage, ground, build('moonster')), w = truck.state.wheels;
+  truck.place(0);
+  run(truck, 50, { ...gas(0, 1), rear: 0 });
+  expect(w[0].steer).toBeLessThan(-.1);
+  expect(w[2].steer).toBeCloseTo(-w[0].steer / 9, 5);
+  run(truck, 20, { ...gas(0), rear: 1 });
+  expect(w[3].steer).toBeCloseTo(-11 * Math.PI / 180, 5);
+  run(truck, 1, gas(0)); expect(w[2].steer).toBe(0); expect(w[3].steer).toBe(0);
 });
 
 describe('on the road', () => {
