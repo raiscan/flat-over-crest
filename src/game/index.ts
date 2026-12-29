@@ -785,7 +785,8 @@ class Rally {
       this.dials.odometer = travelled(this.motor); this.dials.running = this.motor.running ?? 0;
     }
     this.countdown = COUNTDOWN;
-    this.resetAt = this.rescues = this.timeWrong = this.timeOff = this.dazed = 0; this.parts = (LATER[stage.spec.place as keyof typeof LATER] as Later | undefined)?.drawn?.names().slice(1) ?? [];
+    this.resetAt = this.rescues = this.timeWrong = this.timeOff = this.dazed = 0; const names = (LATER[stage.spec.place as keyof typeof LATER] as Later | undefined)?.drawn?.names() ?? [];
+    this.parts = stage.spec.back ? names.slice(1).map(([s], i): [number, string] => [(stage.road.lap ?? stage.road.length) - s, names[i]![1]]).reverse() : names.slice(1);
     this.rescue.clear();
     this.topSpeed = this.airDistance = this.longestJump = this.rumbleHit = this.rumbleLight = this.rumbleAt = 0;
     this.splitTimes.length = 0; this.laps = stage.road.lap ? new Laps(stage) : null;
@@ -973,7 +974,10 @@ class Rally {
     if (state === 'running' || state === 'countdown' || state === 'intro') {
       controls = this.gameControls === 'bot' ? this.bot!.control(car, STEP) : this.gameControls ?? (live && this.screen !== 'drive' ? car.speed > 0.8 ? rolling : neutral : this.input.step(car.speed, STEP, CAR_SPEC[this.activeCar].shed));
     }
-    if (state === 'finished') controls = car.speed > 0.8 ? homeward(this.bot!.control(car, STEP)) : neutral;
+    if (state === 'finished') {
+      controls = car.speed > 0.8 ? homeward(this.bot!.control(car, STEP)) : neutral;
+      if (stage.spec.back && car.speed > .8) controls.brake = 1; // 90 metres of road after the line
+    }
     if (this.field) { const { drivers } = this.field; for (let i = 0; i < drivers.length; i++) vehicle.meet(drivers[i]!.ghost ? null : drivers[i]!.car, drivers[i]!.who.car, NEWS, i, drivers[i]!.mass); this.field.step(STEP, car, this.activeCar, vehicle.mass); }
     if (this.passer && (state === 'running' || state === 'finished')) { this.passer.step(STEP, car, this.clock); vehicle.meet(this.passer.here ? this.passer.car : null, undefined, 0, 0, VAN.mass, VAN_SHAPE); }
     if (this.foe) { vehicle.meet(this.foe.car, this.foe.who.car, NEWS, 0, this.foe.mass); this.foe.step(STEP, car, this.activeCar, undefined, vehicle.mass); }
@@ -1048,7 +1052,7 @@ class Rally {
     } else if (state === 'menu' && (car.s >= stage.road.length - 15 || car.upsideDown || Math.abs(car.d) > 14)) {
       this.place(car.s >= stage.road.length - 15 ? 0 : Math.max(0, beforeS));
       this.bot = this.chauffeur();
-    } else if (state === 'finished' && car.speed < 0.5) {
+    } else if (state === 'finished' && (car.speed < 0.5 || stage.spec.back && car.s >= stage.road.length + 80)) {
       vehicle.setHeld(true);
     }
   }

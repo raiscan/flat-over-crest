@@ -1,5 +1,6 @@
 import { Hit, type PropPlacement, type RoadData, type StageData } from '../contracts.ts';
 import { clamp } from '../shared/mathx.ts';
+import { dcos, dsin } from './dmath.ts';
 import { writeNotes } from './notes.ts';
 import type { Dressing, Kit } from './props.ts';
 
@@ -18,14 +19,29 @@ function dressBack(stage: StageData, k: Kit): PropPlacement[] {
   const move = (p: PropPlacement, s: number, d: number) => {
     const a = at(s, d); p.x = a.x; p.y = a.y; p.z = a.z; p.yaw = a.psi; p.s = L - s; p.d = -d;
   };
-  const stood: number[] = [];
+  const stood = k.backBoards?.map(p => L - p.s) ?? []; let board = 0;
   return stage.props.map(old => {
     const { type, s, d, yaw } = old, p = { ...old, s: L - s, d: -d };
+    if (k.backBoards && (type.startsWith('joker_') || type === 'crossing')) {
+      const next = k.backBoards[board++]!, half = type === 'crossing' ? .8 : 1.45;
+      for (const e of [-half, half]) {
+        const x = Math.fround(old.x + dcos(yaw - Math.PI) * e), z = Math.fround(old.z - dsin(yaw - Math.PI) * e);
+        for (let i = 0; i < circles.length; i += 5) if (circles[i + 4] === Hit.Post && circles[i] === x && circles[i + 1] === z) {
+          circles[i] = next.x + dcos(next.yaw) * e; circles[i + 1] = next.z - dsin(next.yaw) * e; circles[i + 3] = next.y + 3; break;
+        }
+      }
+      return next;
+    }
     if (type === 'start' || type === 'finish') {
       p.type = closed || type === 'start' ? 'finish' : 'start'; if (closed) p.s = L; p.yaw += Math.PI;
     } else if (type === 'flags') {
       const q = s < 0 ? 12 : L + 8, side = Math.sign(d); move(p, q, side * (half(q, side) + 2.4)); p.yaw += Math.PI;
-    } else if (type === 'split' || type.startsWith('sign_')) p.yaw += Math.PI;
+    } else if (type === 'sign_croc') {
+      const water = k.carver.plan.pools.find(p => p.ford && !p.dry) ?? k.carver.plan.pools.find(p => !p.ford);
+      const q = stage.shut ? stage.shut.to + 40 : (water?.s ?? s) + 85; move(p, q, Math.sign(d) * (half(q, d) + 2.4));
+    } else if (type === 'sign_roo' && stage.shut) move(p, 170, Math.sign(d) * (half(170, d) + 2.4));
+    else if (type === 'crossing' && p.path) p.s = Math.max(0, p.s - 350 - 240); // the sleigh crosses 350 m after its cue, with 240 m to bring it into view
+    else if (type === 'split' || type.startsWith('sign_')) p.yaw += Math.PI;
     else if (type === 'sign') move(p, s + 18, Math.sign(d) * (half(s + 18, d) + 1.6));
     else if (type === 'photographer') p.yaw = 2 * at(s, 0).psi + Math.PI - yaw;
     else if (type === 'arrow_L' || type === 'arrow_R') {
@@ -51,7 +67,17 @@ function dressBack(stage: StageData, k: Kit): PropPlacement[] {
 export function turned(stage: StageData, { kit, bridges }: Dressing): StageData {
   const road = turnedRoad(stage.road), { L } = kit, props = dressBack(stage, kit);
   for (const { s, d } of stage.terrain.levels) for (let i = 0; i < s.length; i++) { s[i] = L - s[i]; d[i] = -d[i]; }
-  return { ...stage, road, props, grazing: { road: stage.road, props: stage.props },
+  const { once, joker, crossing, shut } = stage;
+  if (shut) {
+    shut.side = shut.side === 0 ? 0 : shut.side > 0 ? -1 : 1;
+    [shut.from, shut.to] = [L - shut.to, L - shut.from]; let i = 0;
+    for (const p of shut.props) {
+      if (p.type === 'shut') Object.assign(p, kit.backBoards![i++], { type: 'shut' });
+      else { p.s = L - p.s; p.d = -p.d; }
+    }
+  }
+  if (crossing) { crossing.road = L - crossing.road; crossing.lane = L - crossing.lane; }
+  return { ...stage, road, props, ...once && { once: turnedRoad(once) }, ...joker && { joker: turnedRoad(joker) }, grazing: { road: stage.road, props: stage.props },
     splits: stage.splits.map(s => road.length - s).reverse(), cameras: stage.cameras.map(c => ({ ...c, s: road.length - c.s })).reverse(),
     notes: stage.once ? [] : writeNotes(kit.carver, stage.colliders, bridges, road) };
 }

@@ -20,6 +20,8 @@ export interface Kit {
   spec: StageSpec; track: Track; land: Land; ground: Ground; carver: Carver; /** length of the road */ L: number; /** a die of the place's own: throwing it changes nothing else */ rng: Rng;
   props: PropPlacement[]; /** gravel round houses and along streets (yard.ts) */ yards: Yards; /** circles that stay free of trees, bushes and stones */ zones: Zone[]; /** trees and stones, and everything that is solid: out.circle(x, z, radius, top, Hit.X), out.segment(x0, z0, x1, z1, half thickness, top, Hit.X) */ out: Collector; bends: Bend[];
   /** a circuit: what shuts its longer way in a heat */ shut?: StageData['shut'];
+  /** On a circuit, signs to move only after the trees have grown. In the order of the crosses that cover them in a heat. */
+  backBoards?: PropPlacement[];
   /** half the width of the road there, at its widest within a few metres */ half(s: number, side: number): number;
   /** the ground d metres to the right of the centre line, and the road's heading */ at(s: number, d: number): { x: number; y: number; z: number; psi: number };
   /** index into the arrays of the road */ ix(s: number): number;
@@ -272,6 +274,9 @@ export function dress(c: Carver, ground: Ground, out: Collector): Dressing {
   for (const [side, len, n] of [[-calm, 14, 42], [calm, 11, 26]] as const) [L + 23, L + 37, L + 51].some(s => gather({ s, side, len, n, back: 5.5, last: true }));
   [-calm, calm].some(side => [17, 27].some(s => gather({ s, side, len: 8, n: 14, back: 5.5, last: true }))); const late = zones.splice(before);
   // On the way back the old service tent is the stop control. The far side has room for spectators.
-  if (spec.back && props.some(p => p.type === 'start')) [-21, -36, -50].some(s => gather({ s, side: -calm, len: 10, n: 32, back: 5.5, last: true }));
+  if (spec.back && props.some(p => p.type === 'start')) {
+    [-21, -36, -50].some(s => gather({ s, side: -calm, len: 10, n: 32, back: 5.5, last: true }));
+    zones.length = before;
+  }
   return { kit, props, zones, late, cameras, splits, yards, shut: kit.shut, bridges: plan.burns.filter(b => b.ford === undefined).map(b => b.s) };
 }
