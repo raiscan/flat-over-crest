@@ -11,10 +11,24 @@ const fast = ({ place, difficulty }: StageSpec) => place === 'jarvi' || (place =
 /** real cars with so little power that short gears alone get them going, one to five per cent quicker on every road but the long lap */
 const WEAK: readonly CarId[] = ['pip', 'errand', 'dripper'];
 
-/** `car`, `real`: who asks, and whether with "Real cars" on */
-export const suits = (spec: StageSpec, car?: CarId, real = false): Want => {
+/** The usual setup for this road. The search for gold tries it as well as the team's. */
+export const roadFit = (spec: StageSpec, car?: CarId, real = false): Want => {
   const later = factsOf(spec.place), weak = real && !!car && WEAK.includes(car) && !later?.lap;
   return { tyres: TYRE[spec.place], springs: later?.springs ?? (spec.place === 'col' ? 1 : -1), gears: weak ? -1 : fast(spec) ? 1 : later?.gears ?? -1 };
+};
+/**
+ * With the Daft's new gearbox short gears win even in Finland. Timed on all 31 fixed roads and two seeds per place for random roads.
+ * The two fixed coastal roads have long straights the random ones need not have. In the savanna the slow one is Kiboko Ford.
+ */
+export const suits = (spec: StageSpec, car?: CarId, real = false): Want => {
+  const want = roadFit(spec, car, real);
+  if (car === 'daft') {
+    const { id, place } = spec;
+    const long = place === 'island' || place === 'dunes' || place === 'salt' || place === 'storm' ||
+      id === 'coast-1' || id === 'coast-2' || (place === 'savanna' && id !== 'savanna-2');
+    want.gears = long ? 1 : -1;
+  }
+  return want;
 };
 /** the tyres that are on the car: the player's choice, or what the team fits */
 export const fitted = (tyres: Fit['tyres'], spec: StageSpec): TyreId => (tyres === 'team' ? TYRE[spec.place] : tyres);

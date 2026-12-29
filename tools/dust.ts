@@ -6,7 +6,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { ALL_CARS, CARS, CAR_SPEC, isTruck, type CarId } from '../src/contracts.ts';
 import { medalTimes } from '../src/game/rules.ts';
 import { goes, journey } from '../src/shared/dust.ts';
-import { suits } from '../src/shared/fit.ts';
+import { roadFit } from '../src/shared/fit.ts';
 import { DUST_LINE, DUST_MEDALS, DUST_PACE } from '../src/shared/dustpace.ts';
 import { motorbike } from '../src/shared/shed.ts';
 import { bikeTime, referenceTime } from '../src/sim/index.ts';
@@ -22,9 +22,9 @@ const only = process.argv.indexOf('--only'), WHO = only < 0 ? EVERYBODY : EVERYB
 /** what the horn is worth on those that have a boost: the computer on the track never touches it (tools/medals.ts). In the storm the search uses the horn itself */
 const HORN: Partial<Record<CarId, number>> = { puddle: 0.97, margherita: 0.9, sidekick: 0.9 };
 /**
- * Gold is measured on the best line there is, with the feet of somebody who dares (tools/quickline.ts), for every machine by itself: the computer keeps to the middle of the road, brakes for every crest and never plans for more
+ * Gold is measured on the quicker of the track and the best line, with the feet of somebody who dares (tools/quickline.ts), for every machine by itself: the computer keeps to the middle of the road, brakes for every crest and never plans for more
  * than 114 mph, and on long straights and in open country all of that costs it up to a fifth. In the storm both the planned line and a driver seeing three lamps try both ways through the fork. A drive outside the lamps does not count. Silver, bronze and pace still go by the computer on the track; the first two of the others also go by gold.
- * Try the thumbs in the garage and the team setup. In the storm try the tyres and springs with the team's gears on dirt too. Nothing from the shed can have parts, and the Kettle uses its whistle. With and without light help the driver in the dust must be within 3 % of gold.
+ * Try the usual setup for the road and the team setup. Keep the long gears in the search even where the garage now recommends short gears for the Daft on the track. In the storm try the tyres and springs with the team's gears on dirt too. Nothing from the shed can have parts, and the Kettle uses its whistle. With and without light help the driver in the dust must be within 3 % of gold.
  * GOLD: so much slower than that is still gold. The owner's own drive through the eight stages as they were on 28 December 2026 took 0.97 to 1.10 of the best line, 1.02 on average.
  */
 const GOLD = 1.02, FAN = 0.95, sure: readonly CarId[] = ['vesper', 'baram', 'pip'];
@@ -34,7 +34,7 @@ if (one >= 0) {
   const slow = (id: CarId) => (CAR_SPEC[id].fan ? 0.9 : HORN[id] ?? 1), pace = (real: boolean) => WHO.map(id => { const t = (motorbike(id) ? bikeTime(stage, ground, id, tuningFor(id, TEAM, real)) : referenceTime(stage, ground, 1, id, tuningFor(id, TEAM, real))) * slow(id); if (!Number.isFinite(t)) throw new Error(`${id} never arrives on ${stage.spec.id}`); return Math.round((medalTimes(stage.road.length, careful, good, t).gold / m.gold - 1) * 1000); });
   // In the storm everybody tries both ways of the fork. Elsewhere three cars try every line first and the others start with their quickest.
   const lamps = byLamps(stage), stock = (id: CarId) => lamps && CAR_SPEC[id].shed; // only this stage has been measured again on the parts the shed can have
-  const all = ways(stage, ground), few = new Set<Way>(), rank = new Map<Way, number>(), fits = (id: CarId, real: boolean) => (stock(id) ? [TEAM] : [TEAM, { ...TEAM, ...suits(stage.spec, id, real) }]).map(f => tuningFor(id, f, real)), first = new Map<string, number>();
+  const all = ways(stage, ground), few = new Set<Way>(), rank = new Map<Way, number>(), fits = (id: CarId, real: boolean) => (stock(id) ? [TEAM] : [TEAM, { ...TEAM, ...roadFit(stage.spec, id, real) }]).map(f => tuningFor(id, f, real)), first = new Map<string, number>();
   const dirt = all.filter(w => w.dirt), timed = new Map<string, ReturnType<typeof quickest>>();
   const drive = lamps && threeLamps(stage, ground), seen = new Map<string, ReturnType<typeof visibleRuns>>(), floor = new Map<string, number>();
   for (const id of lamps ? new Set<CarId>(['vesper', ...WHO]) : sure) for (const real of [false, true]) {
@@ -45,7 +45,7 @@ if (one >= 0) {
       if (!timed.has(key)) timed.set(key, quickest(list, id, f)); return timed.get(key)!;
     }, setups = fits(id, real), tried = setups.map(f => tryFit(f));
     // A small machine may run flat out all the way but never pull the long gears. Try the tyres and springs without them there.
-    if (dirt.length && !stock(id)) tried.push(tryFit(tuningFor(id, { ...TEAM, ...suits(stage.spec, id, real), gears: 0 }, real), dirt));
+    if (dirt.length && !stock(id)) tried.push(tryFit(tuningFor(id, { ...TEAM, ...roadFit(stage.spec, id, real), gears: 0 }, real), dirt));
     const [best] = tried.sort((a, b) => a.time - b.time);
     if (drive) {
       const key = id + JSON.stringify(setups);
@@ -68,11 +68,16 @@ if (one >= 0) {
     const known = first.get(id + real); if (known) return known; const setups = fits(id, real), key = id + JSON.stringify(setups), same = done.get(key); if (same) return same; // to bikes and trucks "Real cars" makes no difference
     const enough = alone(id, real) * usual * 1.02, on = (list: readonly Way[], tuned: typeof setups) => Math.min(...tuned.map(f => quickest(list, id, f).time)), quick = on([...few], setups); let best = quick, n = 0;
     const search = (tuned: typeof setups) => { let vain = 0; for (let q = 0; q < ranked.length && (road || best > enough && vain < 20); q += 4) { const now = Math.min(best, on(ranked.slice(q, q + 4), tuned)); vain = now < best * 0.997 || now === Infinity ? 0 : vain + 4; best = now; n += 4; } }; if (quick > enough) search(setups);
-    if (best > enough * 1.02) { const thumbs = suits(stage.spec, id, real); search((['tyres', 'springs', 'gears'] as const).filter(k => thumbs[k] !== undefined && thumbs[k] !== TEAM[k]).map(k => tuningFor(id, { ...TEAM, [k]: thumbs[k] }, real))); }
+    if (best > enough * 1.02) { const parts = roadFit(stage.spec, id, real); search((['tyres', 'springs', 'gears'] as const).filter(k => parts[k] !== undefined && parts[k] !== TEAM[k]).map(k => tuningFor(id, { ...TEAM, [k]: parts[k] }, real))); }
     if (n) console.error(`${stage.spec.id} ${id}${real ? ' real' : ''}: ${quick.toFixed(1)} s, after ${n} more ways ${best.toFixed(1)}`); done.set(key, best); return best;
   };
   // With the lamps, count only what a machine actually drove. The lower bound is rounded up so neither help setting loses its 3 % to rounding.
-  const line = (id: CarId, real: boolean) => lamps ? GOLD * own(id, real) : Math.min(alone(id, real) * slow(id) * 1.055 + 0.5, GOLD * Math.min(own(id, real), id === 'daft' ? alone(id, real) : Infinity) * (CAR_SPEC[id].fan ? FAN : HORN[id] ?? 1));
+  // Sometimes the computer wins by staying on the track, especially on the pass. It never presses the horn.
+  // Compare with the time it actually drove. Taking a tenth off that too would put the scooter out of reach.
+  const line = (id: CarId, real: boolean) => {
+    const track = alone(id, real), quick = own(id, real) * (lamps ? 1 : CAR_SPEC[id].fan ? FAN : HORN[id] ?? 1);
+    return lamps ? GOLD * quick : Math.min(track * slow(id) * 1.055 + 0.5, GOLD * Math.min(quick, track)); // in the storm nobody has checked whether the computer stayed between the lamps
+  };
   const lead = line('vesper', false), gold = lamps ? Math.max(Math.round(lead * 100), Math.ceil(floor.get('vesperfalse')! * 100)) / 100 : lead;
   const best = (real: boolean) => WHO.map(id => {
     const mark = Math.round((line(id, real) / gold - 1) * 1000);
