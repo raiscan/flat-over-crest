@@ -12,7 +12,7 @@ import { frameOf } from '../../src/shared/bikes.ts';
 import { STAGES, TRACKS } from '../../src/stage/index.ts';
 import { RearSign } from '../../src/ui/rear.ts';
 import type { TouchPad } from '../../src/ui/touch.ts';
-import { TrickSign } from '../../src/ui/shed.ts';
+import { TrickSign, trickPic } from '../../src/ui/shed.ts';
 import type { Ctx } from '../../src/ui/core.ts';
 import type { HudFrame, TwoHost } from '../../src/ui/types.ts';
 import { createUI, type NavInput, type UIHost } from '../../src/ui/index.ts';
@@ -288,6 +288,22 @@ test('all of them includes a red sheet only once somebody has found it', () => {
     if (earned) press('back');
     expect(shed.pending).toBeFalse(); ui.dispose();
   }
+});
+
+test('the stage and ready pages show the trick of the body fitted to Stilts', () => {
+  const { root, ui, shed, settings, purse, press } = game(undefined, 'stilts');
+  purse.give('moonster'); shed.open('stilts');
+  const face = (svg: El) => JSON.stringify(svg.kids.map(e => [...e.attrs]));
+  for (const body of ['matador', 'pickup']) {
+    settings().cars.stilts.body = body;
+    const sign = face(trickPic(body === 'matador' ? 'jet' : 'stilts') as unknown as El);
+    ui.go('stages'); press('down');
+    const stages = face(root.querySelector('.foc-stages .foc-trick-pic')!);
+    ui.go('ready');
+    const ready = face(root.querySelectorAll('.foc-card4')[2]!.querySelector('.foc-trick-pic')!);
+    expect([stages, ready]).toEqual([sign, sign]);
+  }
+  ui.dispose();
 });
 
 test('the horn on Stilts shows what that body will do, including on the touch button', () => {
