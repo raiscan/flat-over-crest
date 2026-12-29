@@ -58,3 +58,18 @@ Not on Low and not with little memory. Whoever looks at another road or goes bac
 ## What stays on the graphics card
 
 The plants and rocks of a place weigh 220 to 530 MB there. The card keeps those of the place on the road and of the one before it, so that going back and forth is quick, and never more: a tour of the first five places peaks at 730 MB instead of 1000. On Low only those of the place on the road stay (290 MB instead of 570). They go while the next stage is being loaded, never while somebody drives. Reading a place's plants again from the browser's own store and unpacking them takes 0.1 to 0.4 seconds on two cores (without the way to the graphics card), and that happens while the road is being made. `test/gfx/plants.test.ts` watches over it.
+
+## While the title waits (28 December 2026)
+
+The photograph drifts, the words move and somebody may press a button, so the page must not stand still for long. What stopped it, by the browser's own record of every thread (Edge on Windows, Radeon RX 7900 XTX, 1600x900; "first" is a browser that has never seen the game):
+
+- **At every start** the page raised the hills of the stage itself, beside its helpers. One of them now sends its copy, and the wood is planted in portions.
+- **At every start** loading asked for programs and used them in the same breath, and asked the card a question whose answer came after everything it still had to do. `Renderer.foresee` now asks for all that while the road is being made.
+- **At every start** the garage waited for `car:probe`, which shows other cars in our paint and our mirrors and is never drawn with in there. A browser keeps only what has been drawn with (Edge about 6 MB of it, so a few others drop out by turns), so this one was compiled again each time, for one and a half to two seconds. `Hall.programs` no longer has it.
+- **At the first start after shaders have changed** Direct3D has a program ready for one picture when it is linked. One that writes three (`GBUFFER_WRITE`, everything solid) it makes again when it is first drawn with, on the one thread that puts all pages on the screen: about 1.5 seconds for the car, 0.8 for the ground, 0.4 for all others together.
+  That stays. Drawing with them earlier, on a picture of one dot, only moves the wait to where it also holds up the helpers, and no single part of the two shaders costs the time. But nobody has to watch it: the photograph used to stand there for 1.7 seconds after it was told to go, and then made way in one jump. Now it stays until the card has finished the first pictures (`WorldView.settled`), the film stands still behind it, and then it melts.
+
+@@TABLE@@
+
+Half a second of the first start is the browser opening the card and taking in the shaders. That is left, too. Firefox links on the page's own thread and stands still for ten seconds at the first start; it did so before.
+
