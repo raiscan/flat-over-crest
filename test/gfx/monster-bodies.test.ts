@@ -10,6 +10,7 @@ import { line, plugIn, unplug } from './fakecard.ts';
 import { assemble } from '../../src/gfx/monsters/coach.ts';
 import { BodyKit, type Body } from '../../src/gfx/monsters/body.ts';
 import pickup from '../../src/gfx/monsters/bodies/pickup.ts';
+import { rotate } from '../../src/gfx/mat.ts';
 import { springs } from '../../src/gfx/monsters/springs.ts';
 import { vehicleState } from '../../src/game/pose.ts';
 import { checkBody, checkShell, home, packed, readBody } from '../../tools/monster-check.ts';
@@ -214,4 +215,21 @@ test('a beacon turns at rest, on its roof and in reverse on the film. A sliding 
   s.update(m); expect(side).toBeCloseTo(4); expect(angle()).toBeCloseTo(1);
   car.quat = [0, 0, 1, 0]; m.time = .5;
   s.update(m); expect(side).toBeCloseTo(-3); expect(angle()).toBeCloseTo(Math.SQRT1_2);
+});
+
+test('an upright bottle rolls on its barrel even when the truck turns away', () => {
+  const k = new BodyKit('stilts', 0), car = vehicleState();
+  k.spring('milk', [0, 3, 0], { lose: 4, toss: [0, 0, -6], roll: .157, lay: Math.PI / 2 }, () => {});
+  car.quat = [0, Math.SQRT1_2, 0, Math.SQRT1_2];
+  const s = springs(k.hinges, 'stilts'), events: Moment['events'] = [{ type: 'impact', speed: 8, kind: -1, pos: car.pos, normal: car.vel }];
+  const m: Moment = { car, time: 0, dt: 1 / 60, events, push: [0, 0, 0], parked: false, inside: false };
+  s.update(m);
+  const milk = s.pose('spring_milk')!;
+  expect(milk.q[3]).toBeCloseTo(1);
+  car.quat = [0, 0, 0, 1];
+  for (const time of [1.3, 1.71, 2]) {
+    s.update({ ...m, time, events: [] });
+    const axis = rotate(milk.q, [0, 1, 0]);
+    expect(axis[2]).toBeCloseTo(1); expect(milk.at[0]).toBeLessThan(-3); expect(milk.at[1]).toBeCloseTo(.157);
+  }
 });
