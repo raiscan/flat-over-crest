@@ -4,6 +4,8 @@ import { Hud } from '../../src/ui/hud.ts';
 import type { Ctx } from '../../src/ui/core.ts';
 import { vehicleState } from '../../src/game/pose.ts';
 import { STAGES } from '../../src/stage/stages.ts';
+import { createOwned } from '../../src/sim/workshop.ts';
+import { newFit } from '../../src/shared/privateer/motor.ts';
 import { fixture } from '../sim/fixture.ts';
 import { makePreview } from '../../src/game/rules.ts';
 import type { HudFrame } from '../../src/ui/types.ts';
@@ -84,6 +86,15 @@ test('the trip keeps turning on the way back and the distance returns to the pre
   hud.begin(run);
   expect(see({}).textContent).toContain('TRIP');
   expect(el.querySelector('.next')!.textContent).toBe('Finish · 110 yd');
+});
+
+test('the tyre lamp waits for the next start even if the tread goes on this road', () => {
+  const { hud, see } = panel(), { stage, ground } = fixture();
+  const start = (tyres: number) => createOwned(stage, ground, { id: 'pip', ills: { tyres }, parts: {}, fit: newFit(), side: 1 }).strain;
+  const lamp = () => (hud.el as unknown as El).querySelectorAll('.tells span').find(e => (e as unknown as HTMLElement).title === 'Worn tyres')!;
+  const strain = start(.24); see({ strain }); expect(lamp().hidden).toBe(true);
+  strain.ills.tyres = .26; see({ strain }); expect(lamp().hidden).toBe(true);
+  see({ strain: start(.26) }); expect(lamp().hidden).toBe(false);
 });
 
 test('a brief intervention lights a lamp, an enabled aid on its own does not', () => {

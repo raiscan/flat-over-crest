@@ -48,6 +48,8 @@ export const LOOKS = [
 export type LookId = (typeof LOOKS)[number];
 
 export interface StageSpec {
+  /** Free practice on the club's three circuits. Never a stage in the calendar. */
+  practice?: true;
   /** A short motorcycle hill climb. The finish is the lip, and the score is height. */
   hill?: 'sand' | 'grass' | 'rock' | 'cheese';
   /** A fixed road driven from its finish, with a record of its own */
@@ -372,9 +374,14 @@ export type SimEvent =
   /** something from the shed did what only it can do; `size` 0..1 says how much of it */ | { type: 'trick'; what: Trick; size: number; pos: Vec3 }
   | { type: 'scrape'; speed: number; pos: Vec3; surface: SurfaceId };
 
+export interface FlickReading {
+  serial: number; speed: number; angle: number;
+  reason: null | 'weak' | 'slow' | 'power' | 'air' | 'long' | 'gap' | 'swing' | 'early' | 'short' | 'angle' | 'count';
+}
+
 export interface Vehicle {
   /** Live instruments only. Off the driving state, so no part of a ghost or a replay needs to change. */
-  readonly gauges?: { kw: number; abs: boolean; tc: boolean; stability: boolean };
+  readonly gauges?: { flick?: FlickReading; kw: number; abs: boolean; tc: boolean; stability: boolean };
   readonly state: VehicleState;
   /** put the car on the road at s, standing still and facing along it. `again`: a new run, with everything beside the road standing again (the default); false = what was knocked down stays down. `fast`: already rolling at so many m/s */
   place(s: number, d?: number, again?: boolean, fast?: number): void;

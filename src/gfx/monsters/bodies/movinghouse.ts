@@ -439,7 +439,9 @@ function thief(k: BodyKit) {
 
 function house(k: BodyKit, i: number) {
   const { z } = homes[i];
-  k.spring('house' + i, [0, 2.229, z], { axis: [0, 0, 1], force: [.055, .017 * (1 - i), .023], limit: .067,
+  // Sit at the bay window, with the clock and the picture either side.
+  k.spring('house' + i, [0, 2.229, z], { seatOffset: i ? undefined : [0, 0, 1.415],
+    axis: [0, 0, 1], force: [.055, .017 * (1 - i), .023], limit: .067,
     hz: 1.73 + i * .43, damping: .314, delay: .24 * i, duration: .68, horn: i === 1 ? -.084 : .078 }, () => {
     roof(k, i);
     k.both(s => front(k, i, s));
@@ -583,7 +585,7 @@ function road(k: BodyKit) {
     k.tube(iron, [0, 2.18, 3.628], [0, 2.18, 3.683], .024, .024, 6);
     k.hoop(brass, 'z', [0, 2.125, 3.671], .062, .016, 9);
   }
-  gate(k);
+  k.outside(() => gate(k));
 }
 
 export default {

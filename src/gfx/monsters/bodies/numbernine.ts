@@ -334,7 +334,7 @@ function wing(k: BodyKit, s: number) {
   // spreads. Take one slow stroke for every second in the air.
   const parent = 'wing' + s;
   k.spring(parent, [s * 1.042, 2.402, -1.107], {
-    axis: [-.869, .485 * s, .064 * s], limit: .468, low: 0, horn: .234, hz: 5.37, damping: .66,
+    seatOffset: [0, -.239, 0], axis: [-.869, .485 * s, .064 * s], limit: .468, low: 0, horn: .234, hz: 5.37, damping: .66,
     move: m => m.air > 0 ? .327 + .141 * Math.cos((m.air - .14) * 6.283) : 0,
   }, () => {
     cover();
@@ -743,6 +743,8 @@ export default {
   horn: [[0, .106, 562, 97, .43, 'clack'], [.073, .127, 1260, 6180, .356, 'noise'],
     [.147, .722, 7790, 2430, .615, 'noise'], [.219, .583, 881, 486, .092, 'whine'], [.821, .317, 2400, 334, .41, 'noise']],
   draw(k) {
-    breast(k); tail(k); k.both(s => wing(k, s)); neck(k);
+    // Lower the feathers together. The head and the long neck leave the driver's view entirely.
+    k.spring('breast', [0, 0, 0], { seatOffset: [0, -.239, 0] }, () => breast(k));
+    tail(k); k.both(s => wing(k, s)); k.outside(() => neck(k));
   },
 } satisfies Body;

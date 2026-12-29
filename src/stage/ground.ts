@@ -41,6 +41,11 @@ export function createGround(stage: StageData): Ground {
     const d = seam ? lev.d[near] : mix(lev.d), s = seam ? S[near] : li < 2 ? mix(S) : s0, wet = byte(0); out.d = d; out.s = s; out.wet = wet;
     let surface: SurfaceId;
     const f = Math.max(0, Math.min(road.count - 1.001, s - road.s0)), i0 = Math.floor(f), i = Math.round(f), H = d < 0 ? road.halfL : road.halfR, half = H[i0] + (H[i0 + 1] - H[i0]) * (f - i0), ad = Math.abs(d);
+    if (stage.spec.practice) {
+      const lane = byte(2);
+      out.surface = ad <= half ? road.surface[i0] as SurfaceId : lane > .16 && lane < .55 ? Surface.Gravel : byte(1) > .5 ? Surface.DeepSnow : ad < half + .8 ? Surface.LooseGravel : Surface.Grass;
+      return out;
+    }
     if (ad < half + 0.15) {
       surface = road.surface[i] as SurfaceId;
       if (wet > SHORE + 0.12) surface = Surface.Water;

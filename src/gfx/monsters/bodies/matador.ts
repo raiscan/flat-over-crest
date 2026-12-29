@@ -64,7 +64,7 @@ function muzzle(k: BodyKit) {
     const p: V = [s * .312, 2.446, -2.924];
     k.rotate(p, [0, 0, s * .417], () => k.oval('#371d27', p, [.112, .053, .021], k.pick(12, 8, 5), k.pick(6, 4, 3)));
     lamp(k, s);
-    horn(k, s);
+    k.outside(() => horn(k, s));
   });
   k.spring('ring', [0, 2.338, -2.932], {
     axis: [.47, 0, 1], rear: .24, force: [-.31, 0, .18], hz: 3.5, damping: .24, limit: .57,
@@ -291,6 +291,6 @@ export default {
     afterburner(k);
     cape(k);
     snort(k);
-    hitch(k);
+    k.outside(() => hitch(k));
   },
 } satisfies Body;

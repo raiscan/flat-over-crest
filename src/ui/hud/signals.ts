@@ -75,7 +75,7 @@ export class Signals {
     if (f.power === undefined && (ills?.sump ?? 0) >= TROUBLE) mask |= 4;
     if (f.power === undefined && (ills?.engine ?? 0) >= TROUBLE) mask |= 8;
     if (strain && strain.discs > 1) mask |= 16;
-    if ((ills?.tyres ?? 0) >= TROUBLE) mask |= 32;
+    if (strain?.bald) mask |= 32;
     if (this.abs > time) mask |= 64;
     if (this.tc > time) mask |= 128;
     if (this.esc > time) mask |= 256;

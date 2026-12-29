@@ -6,7 +6,7 @@ import { vehicleState } from '../../shared/pose.ts';
 import { rotate } from '../mat.ts';
 import type { Moment, Place } from '../shed/index.ts';
 import type { Hinge, Motion, Monster, V } from './body.ts';
-import { tau } from './kit.ts';
+import { add, tau } from './kit.ts';
 
 export function compose(out: Quat, [x, y, z, w]: Quat, [a, b, c, d]: Quat) {
   out[0] = w * a + x * d + y * c - z * b; out[1] = w * b - x * c + y * d + z * a;
@@ -77,7 +77,8 @@ function passing({ car, race, host }: Moment) {
 export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
   const duration = id === 'stilts' ? .61 : id === 'pogo' ? 1.02 : 1.74;
   // Clipped parts (each tooth, each milk bottle) have no spring of their own.
-  const clips = new Set(['parent', 'show', 'hit', 'lose', 'off', 'toss', 'roll', 'float', 'lay']);
+  const clips = new Set(['outside', 'seatOffset', 'parent', 'show', 'hit', 'lose', 'off', 'toss', 'roll', 'float', 'lay']);
+  const offsets: (V | undefined)[] = [];
   const pins = hinges.map(({ name, axis, pin, spec }, index) => {
     const out: Place = { at: [...pin], q: [0, 0, 0, 1] };
     const find = (key?: string) => {
@@ -87,7 +88,11 @@ export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
       return i;
     };
     const fixed = Object.keys(spec).every(key => clips.has(key));
-    return { name, pin, axis, spec, out, visible: !spec.show, fixed, parent: find(spec.parent), cover: find(spec.show),
+    const parent = find(spec.parent), base = offsets[parent], shift = spec.seatOffset;
+    const offset = base && shift ? add(base, shift) : shift ?? base;
+    offsets.push(offset);
+    const cab = offset && { at: [0, 0, 0] as V, q: out.q, offset };
+    return { name, pin, axis, spec, out, cab, visible: !spec.show, fixed, parent, cover: find(spec.show),
       toss: spec.toss ? flight(hinges[index]) : undefined, gone: Infinity, count: 0, lastHit: -1, hit: -1, broken: false,
       omega: (spec.hz ?? 2.6) * tau, phase: index * 2.4, angle: 0, rate: 0 };
   });
@@ -223,9 +228,14 @@ export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
       }
     }
   }
-  function pose(name: string) {
+  function pose(name: string, seat = false) {
     const p = byName.get(name);
-    return !p ? undefined : p.visible ? p.out : null;
+    if (!p) return undefined;
+    if (!p.visible || seat && p.spec.outside) return null;
+    // A flying panel must leave from the same place whichever way the driver was looking.
+    if (!seat || !p.cab || p.gone < Infinity) return p.out;
+    for (let i = 0; i < 3; i++) p.cab.at[i] = p.out.at[i] + p.cab.offset[i];
+    return p.cab;
   }
   return { reset, update, pose };
 }

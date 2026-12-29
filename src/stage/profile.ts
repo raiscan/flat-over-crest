@@ -30,7 +30,7 @@ function smoothProfile(g: Float32Array, w: Float32Array, stiff: Float64Array, sl
 }
 
 /** a kicker laid over the profile: climb, short sharp crest, then a landing that falls away straight */
-function jumpShape(t: number, size: number): number {
+export function jumpShape(t: number, size: number): number {
   // grade as a function of t, added up; returned as height
   const up = 0.062 * size, lip = 3.2, upLen = 26, downLen = 30;
   const g = (q: number) => {

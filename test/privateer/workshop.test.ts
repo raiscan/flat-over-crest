@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { Hit, Surface, type Controls, type SimEvent } from '../../src/contracts.ts';
 import { LINES, lineOf } from '../../src/shared/privateer/cars.ts';
-import { FAULT, FAULTS, canHave, knock, thump, type FaultId, type Hurt } from '../../src/shared/privateer/faults.ts';
+import { FAULT, FAULTS, PER_KM, canHave, knock, thump, type FaultId, type Hurt } from '../../src/shared/privateer/faults.ts';
 import { newFit } from '../../src/shared/privateer/motor.ts';
 import { find } from '../../src/shared/privateer/paper.ts';
 import { FULL, GROUP, GROUPS, groupOf, steps, type Parts } from '../../src/shared/privateer/parts.ts';
@@ -102,6 +102,25 @@ describe('on the road', () => {
   test('the works car with nothing wrong drives exactly as the game drives it', () => {
     const { stage, ground } = fixture(), a = createOwned(stage, ground, build('vesper', FULL)), b = createVehicle(stage, ground, 'vesper', tuningFor('vesper', newFit(), true)), ea: SimEvent[] = [], eb: SimEvent[] = []; a.place(0); b.place(0);
     for (let i = 0; i < 240; i++) { const c = { ...go, steer: i > 60 ? 0.2 : 0 }; a.step(1 / 60, c, ea); b.step(1 / 60, c, eb); } expect(a.state.pos).toEqual(b.state.pos); expect(a.state.rpm).toBe(b.state.rpm);
+  });
+  test('tread lasts to the line, even when other wear changes the car on the way', () => {
+    const m = build('vesper', FULL, { tyres: .2499, discs: .0399 }), car = run(m, 14);
+    expect(car.strain.ills.tyres).toBeGreaterThan(.25); expect(car.strain.news).not.toContain('tyres');
+    expect(car.tuning.drive.brake).toBeLessThan(tuned(m).drive.brake);
+    expect(car.tuning.surfaces).toEqual(tuned(m).surfaces);
+    const next = tuned({ ...m, ills: car.strain.ills });
+    expect(next.surfaces[0][0]).toBeLessThan(car.tuning.surfaces[0][0]);
+  });
+  test('oil below the warning costs nothing, and boiling takes power before it takes an engine', () => {
+    const rate = (m: Build) => { const { ills, metres } = run(m, 15).strain; return ills.engine! * 1000/metres; };
+    expect(rate(build('vesper', {}, { sump: .249 }))).toBeCloseTo(PER_KM.engine, 9);
+    expect(rate(build('vesper', {}, { sump: 1 }))).toBeWithin(PER_KM.engine*2,PER_KM.engine*4);
+    const m = build('vesper', {}, { radiator: 1 }), hot = run(m, 25), cold = run(build('vesper'), 25);
+    expect(hot.strain.news).toContain('boiling'); expect(hot.state.speed).toBeLessThan(cold.state.speed);
+    expect(hot.strain.ills.engine).toBeCloseTo(hot.strain.metres/1000*PER_KM.engine, 8);
+    const late = run(m, 110).strain;
+    expect(late.ills.engine).toBeGreaterThan(late.metres/1000*PER_KM.engine*2);
+    expect(late.ills.engine).toBeLessThan(.015);
   });
   test('bent steering pulls to its side, a hole in the radiator boils, and miles wear', () => {
     const left = run({ ...build('vesper', {}, { steering: 1 }), side: -1 }, 5, { throttle: 0.5 }), right = run({ ...build('vesper', {}, { steering: 1 }), side: 1 }, 5, { throttle: 0.5 }); expect(left.state.d).toBeLessThan(-0.3); expect(right.state.d).toBeGreaterThan(0.3);
