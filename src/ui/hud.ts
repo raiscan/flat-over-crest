@@ -25,6 +25,11 @@ export const HUD_CSS = MAP_CSS + FACE_CSS + SIGNAL_CSS + css`
 .foc-hud .safe { position: absolute; inset: max(40u, env(safe-area-inset-top)) max(52u, env(safe-area-inset-right)) max(40u, env(safe-area-inset-bottom)) max(52u, env(safe-area-inset-left)); }
 .foc-plate-d { background: rgba(8,10,11,.8); contain: layout paint style; }
 
+.foc-hud.hill .foc-prog, .foc-hud.hill .foc-clock, .foc-hud:not(.hill) .foc-rise { display: none; }
+.foc-rise { position: absolute; top: 0; left: 0; min-width: 240u; border-left: 7u solid var(--sig); padding: 14u 24u 10u; }
+.foc-rise b { display: block; font: 600 86u/1 'FOC Cond', sans-serif; }
+.foc-rise .foc-label { font-size: 22u; }
+
 /* ---- clock */
 .foc-clock { position: absolute; left: 0; top: 0; width: 350u; height: 122u; border-left: 7u solid var(--sig); padding: 15u 0 0 22u; }
 .foc-clock .foc-label { font-size: 19u; }
@@ -205,6 +210,7 @@ export class Hud {
   private cabin = false;
   private choice: Choice = 'car';
   // clock
+  private rise = h('b', ''); private hillWord = h('div', 'foc-label'); private high = -1;
   private tMain = document.createTextNode('0:00');
   private tTenth = document.createTextNode('.0');
   private gap = h('div', 'gap');
@@ -287,7 +293,7 @@ export class Hud {
     this.lights.appendChild(lamps); this.lights.appendChild(word);
     const big = (label: Text, now: Text, all: Text) => { const b = h('b', ''), small = h('small', ''), above = h('span', 'foc-label'); above.appendChild(label); b.appendChild(now); small.appendChild(all); b.appendChild(small); return h('div', '', above, b); }, face = h('span', ''); face.appendChild(this.cardText); this.card.appendChild(face); this.field.append(big(document.createTextNode('Place'), this.placeText, this.ofText), big(this.lapLabel, this.lapText, this.lapsText), this.card);
     this.el = h('div', 'foc-hud',
-      h('div', 'safe', this.field, clock, this.split, this.pen, this.mount, prog, this.notesEl, this.dash, this.signals.el, this.fan, this.trickSeat, this.hint, this.wrong, this.reset, this.lights));
+      h('div', 'safe', h('div', 'foc-rise foc-plate-d', this.hillWord, this.rise), this.field, clock, this.split, this.pen, this.mount, prog, this.notesEl, this.dash, this.signals.el, this.fan, this.trickSeat, this.hint, this.wrong, this.reset, this.lights));
     this.reset.addEventListener('click', () => this.ctx.host.resetCar());
     this.signals.begin(false); this.drawPrompts();
   }
@@ -340,6 +346,7 @@ export class Hud {
 
   /** a new run: notes, profile, everything back to nought */
   begin(info: RaceInfo): void {
+    toggle(this.el, 'hill', !!info.spec.hill); this.high = -1;
     this.dials = info.dials; this.fit(); this.signals.begin(!!info.dials?.blown);
     this.roads = info.roads; this.silver = info.preview.medals.silver; this.navigate();
     this.tripText.data = '';
@@ -402,6 +409,13 @@ export class Hud {
   }
 
   frame(f: HudFrame): void {
+    if (f.climb) {
+      const { height, end, hill } = f.climb, feet = this.units === 'mph', now = Math.floor(height / (feet ? .3048 : 1)), code = now * 4 + Number(feet) + (end ? 2 : 0);
+      if (code !== this.high) {
+        this.high = code; this.rise.textContent = now + (feet ? ' ft' : ' m');
+        this.hillWord.textContent = end ? end === 'top' ? 'On top!' : end === 'back' ? 'Over you go!' : 'Down you come!' : hill.name;
+      }
+    }
     // ---- clock: whole seconds and tenths are separate text nodes; hundredths only matter at a split
     const t = f.time > 0 ? f.time : 0;
     const sec = Math.floor(t), tenth = Math.floor((t - sec) * 10);

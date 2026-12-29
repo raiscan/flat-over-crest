@@ -35,6 +35,8 @@
 import type {
   CameraMode, CarId, CoDriverId, GarageBike, HornKind, PaceNote, PlaceId, Settings, ShedCar, StageData, StageSpec, SurfaceId, UiSound, Vehicle, VehicleState,
 } from '../contracts.ts';
+import type { Bike } from '../shared/bikes.ts';
+import type { HillBike } from '../sim/climb.ts';
 import type { Shed } from '../game/shed.ts';
 import type { Kind, Privateer, PrivateerResults } from '../game/privateer.ts';
 import type { CareerResults, Level, Run } from '../shared/career.ts';
@@ -168,6 +170,7 @@ export interface TwoHost {
 }
 
 export interface StartOptions {
+  /** Borrowed or chosen for this climb. The garage selection stays as it was. */ bike?: Bike;
   ghost: boolean;
   /** the test or rally of the career this is driven for */ career?: string;
   /** the event of the career for grown-ups that is under way */ privateer?: boolean;
@@ -185,6 +188,7 @@ export interface StartOptions {
  * and allocates nothing.
  */
 export interface HudFrame {
+  climb?: Pick<HillBike, 'height' | 'time' | 'hill' | 'end' | 'started'>;
   /** m/s along the car's nose (the interface converts to the chosen units) */
   speed: number;
   /** -1 reverse, 0 neutral, 1..6 */

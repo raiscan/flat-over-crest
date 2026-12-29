@@ -273,7 +273,8 @@ export class CameraRig {
     zAxis[0] = 2 * (x * z + y * w); zAxis[1] = 2 * (y * z - x * w); zAxis[2] = 1 - 2 * (x * x + y * y);
     const nose = Math.atan2(zAxis[0], zAxis[2]);
     const drift = car.speed > 1 ? clamp(wrapPi(Math.atan2(-v[0], -v[2]) - nose), -0.95, 0.95) * 0.78 * saturate((speed - 2) / 9) : 0;
-    const travel = nose + drift;
+    const hill = this.stage.spec.hill;
+    const travel = hill && car.shed?.[1] ? this.heading : nose + drift;
     const isOnboard = mode === 'bonnet' || mode === 'cockpit' || mode === 'bumper';
     const changed = this.mode !== mode;
     if (changed) {
@@ -353,6 +354,13 @@ export class CameraRig {
           if (out > .45) view.mode = 'chase';
         }
       }
+      if (hill) {
+        const along = this.heading + (lookBack ? Math.PI : 0), sx = Math.sin(along), sz = Math.cos(along);
+        const slope = (this.ground.height(p[0] - 8 * sx, p[2] - 8 * sz) - p[1]) / 8;
+        aim[0] = arm[0] - sx * 8; aim[2] = arm[2] - sz * 8;
+        aim[1] = arm[1] + 8 * (slope + (lookBack ? -.15 : .16 - .26 * smoothstep(12, 45, car.s)));
+        fov = 70;
+      }
       near = 0.07;
     } else if (mode === 'photo' || mode === 'intro') {
       const angle = mode === 'intro' ? this.introHeading + lerp(1.12, 0.16, intro) : this.heading + this.pan;
@@ -369,6 +377,17 @@ export class CameraRig {
       aim[0] = head[0] + v[0] * 0.09; aim[1] = head[1]; aim[2] = head[2] + v[2] * 0.09;
       const d = Math.hypot(arm[0] - aim[0], arm[1] - aim[1], arm[2] - aim[2]);
       fov = fixed ? clamp(2 * Math.atan((4.4 + long * 1.3) / Math.max(3, d)) / RAD, 15, 58) : 45;
+    } else if (hill) {
+      // Follow the bank under the bike, not the nose of a bike tipping over backwards.
+      const far = mode === 'far', angle = this.heading + (lookBack ? Math.PI : 0), sx = Math.sin(angle), sz = Math.cos(angle);
+      const a = Math.atan((this.ground.height(p[0] - 3 * sx, p[2] - 3 * sz) - this.ground.height(p[0] + 3 * sx, p[2] + 3 * sz)) / 6);
+      const tilt = Math.sin(a), level = Math.cos(a), up = smoothstep(4, 36, car.s);
+      const distance = (far ? 7.8 : 4.7) + speedMix, height = (far ? 2.2 : .92) + up * (far ? 1.8 : 1.58), back = level * distance + tilt * height;
+      arm[0] = p[0] + sx * back; arm[2] = p[2] + sz * back;
+      arm[1] = Math.max(this.ground.height(arm[0], arm[2]) + .36, p[1] + level * height - tilt * distance + jitter * Math.sin(phase));
+      const above = far ? 2.65 : 1.86;
+      aim[0] = p[0] + tilt * above * sx; aim[2] = p[2] + tilt * above * sz; aim[1] = p[1] + level * above;
+      fov = (far ? 48 : 55) + speedMix * 6;
     } else {
       const far = mode === 'far', side = lookBack ? -1 : 1, lag = clamp((speed - this.speed) * (0.10 + 0.4 * brawn), -0.7, 0.9 + brawn); // it runs away from the camera
       // Leave sky above the reader even when he stands up on the driver's shoulders.
