@@ -12,6 +12,7 @@ import { caught, muzzle } from '../shared/fishtank.ts';
 import { vehicleState } from '../shared/pose.ts';
 import { hash01 } from '../shared/rng.ts';
 import { clamp } from '../shared/mathx.ts';
+import { STOCK, type Stock } from '../shared/market.ts';
 import type { PropInstance } from './props/layout.ts';
 
 type V3 = readonly [number, number, number];
@@ -47,6 +48,17 @@ const STRAW = { grip: 0.85, bounce: 0.1, drops: 'dropstraw', straw: true } as co
 /** where a board, a pole and a post break off, metres above the ground; loosemesh.ts cuts there too */
 export const BREAK = { board: 0.15, pole: 0.12, post: 0.14 };
 export const SHAPES = {
+  cart: box(-2, 2, 0, 1.45, -.94, .94, WOOD, [.95, .76, 0]),
+  vat: box(-1, 1, -.2, .95, -1, 1, WOOD), plant: box(-.37, .46, 0, 1.04, -.37, .46, WOOD),
+  skeins: box(-2.2, 2.2, 0, 2.36, -.58, .58, { ...WOOD, drag: [.01, .015, .09] }),
+  awning: box(-1.57, 1.57, 1.65, 2.68, -1.05, 1, { drag: [.04, .28, .06], flutter: .2, loft: 4, drops: 'dropstraw' }),
+  counter: box(-1.3, 1.3, -.05, 1.36, -.69, .41, WOOD),
+  upright: box(-.04, .04, 0, 2.25, -.04, .04, { ...WOOD, flex: .85 }),
+  sack: box(-.3, .3, 0, .84, -.3, .3, STRAW), basket: box(-.33, .33, 0, .3, -.33, .33, WOOD),
+  crate: box(-.36, .36, .02, .34, -.24, .24, WOOD),
+  melon: box(-.135, .135, -.125, .125, -.135, .135, { drum: true, bounce: .48, grip: .48 }),
+  orange: box(-.055, .055, -.055, .055, -.055, .055, { drum: true, bounce: .61, grip: .45 }),
+  clay: box(-.15, .15, -.14, .14, -.05, .05, { ...METAL, drops: null, drag: [.01, .02, .09] }),
   drum: box(-0.59, 0.59, -0.05, 1.09, -0.575, 0.575, { ...STRAW, drum: true, drag: [0.014, 0.014, 0.014] }),
   // the other bale is a stack of four small ones: two below, two across on top
   small0: box(-0.51, 0.51, -0.05, 0.31, -0.48, -0.01, { ...STRAW, drag: [0.008, 0.02, 0.012] }), small1: box(-0.51, 0.51, -0.05, 0.31, 0.015, 0.485, { ...STRAW, drag: [0.008, 0.02, 0.012] }),
@@ -63,7 +75,7 @@ export const SHAPES = {
 } satisfies Record<string, Shape>;
 export type PieceName = keyof typeof SHAPES;
 
-export type Kind = 'bale' | 'stack' | 'board' | 'sign' | 'pole' | 'stake' | 'flag' | 'post' | 'bay' | 'tape' | 'foot' | 'block';
+export type Kind = Stock | 'bale' | 'stack' | 'board' | 'sign' | 'pole' | 'stake' | 'flag' | 'post' | 'bay' | 'tape' | 'foot' | 'block';
 /** something that still stands; a bay of a fence or of tape is a line along its own x axis */
 export interface Thing {
   /** which placement it is in the list of props */ id: number; kind: Kind; model: string; x: number; y: number; z: number; yaw: number; cos: number; sin: number; scale: number; seed: number;
@@ -83,11 +95,15 @@ export function thingsOf(props: readonly PropInstance[]): Thing[] {
     all.push(t); return t;
   };
   props.forEach((p, id) => {
+    if (p.model.startsWith('market:')) {
+      const name = p.model.slice(7) as Stock, [half, r, high] = STOCK[name];
+      const t = put(id, p, name, r * p.sx, high * p.sy, p.x, p.z, half * p.sx); t.scale = p.sx; return;
+    }
     const k = KINDS[p.model];
     if (k) by[id] = put(id, p, k[0], k[1], k[2], p.x, p.z, k[0] === 'bay' || k[0] === 'tape' ? p.sx / 2 : k[0] === 'block' ? BLOCK / 2 : 0);
     else if (p.model === 'start' || p.model === 'finish') for (const side of [-1, 1]) put(id, p, 'foot', 0.22, 4, p.x + Math.cos(p.yaw) * side * p.sx / 2, p.z - Math.sin(p.yaw) * side * p.sx / 2, 0, side);
   });
-  for (const t of all) if (t.half && t.kind !== 'block') t.ends = [by[t.id - 1], by[t.id + 1]].map(e => e && (e.kind === 'post' || e.kind === 'stake') ? e : null); // layout.ts puts them down in that order: post, bay, post
+  for (const t of all) if (t.kind === 'bay' || t.kind === 'tape') t.ends = [by[t.id - 1], by[t.id + 1]].map(e => e && (e.kind === 'post' || e.kind === 'stake') ? e : null); // layout.ts puts them down in that order: post, bay, post
   return all;
 }
 
@@ -209,7 +225,7 @@ export class Loose {
       if (t.kind === 'foot' && !this.arches.has(t.id)) this.arches.set(t.id, { feet: new Float64Array(4), rate: new Float64Array(4), on: false });
     }
     if (!things.length) return; const add = (x: number, z: number, x1: number, z1: number, r: number, top: number, bounce: number) => { const dx = x1 - x, dz = z1 - z; spread(this.solid, { x, z, dx, dz, inv: 1 / (dx * dx + dz * dz || 1), r, top, bounce }, x, z, x1, z1, r + 0.5, CELL); };
-    const { circles: c, segments: s } = solid, firm = (kind: number) => kind === Hit.Tree || kind === Hit.Rock || kind === Hit.Wall || kind === Hit.Barrier || kind === Hit.Building;
+    const { circles: c, segments: s } = solid, firm = (kind: number) => kind === Hit.Kerb || kind === Hit.Tree || kind === Hit.Rock || kind === Hit.Wall || kind === Hit.Barrier || kind === Hit.Building;
     for (let i = 0; i < c.length; i += 5) if (firm(c[i + 4])) add(c[i], c[i + 1], c[i], c[i + 1], c[i + 2], c[i + 3], 0.3);
     for (let i = 0; i < s.length; i += 7) if (firm(s[i + 6])) add(s[i], s[i + 1], s[i + 2], s[i + 3], s[i + 4], s[i + 5], 0.3);
     for (const p of people) add(p.x, p.z, p.x, p.z, p.r, p.y + 2.2, 0); // whatever comes near somebody slips past
@@ -308,11 +324,39 @@ export class Loose {
   private thud(what: Thud['what'], speed: number, x: number, y: number, z: number) { if (!this.quiet) this.hands.thud(what, speed, x, y, z); }
 
   // ---------------------------------------------------------------------------------------------- breaking
+  private spill(name: PieceName, t: Thing, c: Ram, i: number, x: number, y: number, z: number, size: number) {
+    const b = this.piece(name, t), k = t.scale, wild = Math.min(1, Math.hypot(c.vx, c.vz) / 14), a = this.roll(t, i + 50) * 6.283, speed = wild * (1 + 4 * this.roll(t, i + 70));
+    this.size(b, k * size, k * size, k * size);
+    b.x += k * (x * t.cos + z * t.sin); b.z += k * (z * t.cos - x * t.sin); b.y += k * (y + b.shape.at[1] * (size - 1));
+    b.vx = c.vx * .22 + Math.cos(a) * speed; b.vz = c.vz * .22 + Math.sin(a) * speed;
+    b.vy = wild * (1 + 4 * this.roll(t, i + 90)); b.wx = b.vz; b.wz = -b.vx; b.wy = speed;
+  }
+
   private knock(t: Thing, c: Ram, along: number) {
     const speed = Math.hypot(c.vx, c.vz); this.touched = true;
     if (t.kind === 'foot') { this.kick(t, c, speed); return; } t.gone = true; this.hands.hide(t.id, true); const { x, y, z } = t, R = (n: number) => this.roll(t, n);
     if (this.snowy) this.shed('snow', x, y + 0.6, z, c.vx * 0.3, 0.5, c.vz * 0.3, t.kind === 'bale' || t.kind === 'stack' ? 12 : 5);
     switch (t.kind) {
+      case 'cart': case 'vat': case 'plant': case 'skeins': {
+        const b = this.piece(t.kind, t); b.wz = (R(2) > .5 ? 1 : -1) * Math.min(7, speed * .42); b.wx = Math.min(5, speed * .32);
+        this.thud('dropwood', speed, x, y + .6, z); break;
+      }
+      case 'stall_spice':
+        this.piece('counter', t); this.piece('awning', t).wx = 3;
+        for (let i = 0; i < 4; i++) this.spill('upright', t, c, i, i & 1 ? 1.35 : -1.35, 0, i & 2 ? .85 : -.85, i & 2 ? 1.17 : 1);
+        this.shed('wood', x, y + 1, z, c.vx * .3, 2, c.vz * .3, 16); this.thud('board', speed, x, y + 1, z); break;
+      case 'sacks':
+        for (let i = 0; i < 4; i++) this.spill('sack', t, c, i, i === 3 ? .35 : -.48 + i * .55, 0, i === 3 ? -.5 : 0, i === 3 ? .73 : .96);
+        this.shed('dust', x, y + .5, z, c.vx * .25, 1, c.vz * .25, 15); this.thud('dropstraw', speed, x, y, z); break;
+      case 'baskets': case 'crate': {
+        const box = t.kind === 'crate';
+        for (let i = 0; i < (box ? 2 : 3); i++) this.spill(box ? 'crate' : 'basket', t, c, i, box ? i * .1 : i === 2 ? -.1 : i * .7 - .46, box ? i * .36 : 0, box ? 0 : i === 2 ? -.3 : .25, 1);
+        for (let i = 0; i < (box ? 5 : 12); i++) this.spill(box ? 'melon' : 'orange', t, c, i + 3, .17 + .48 * (R(i) - .5), box ? .72 : .32, (box ? 0 : .25) + .39 * (R(i + 16) - .5), 1);
+        this.thud('dropwood', speed, x, y + .3, z); break;
+      }
+      case 'jar':
+        for (let i = 0; i < 12; i++) this.spill('clay', t, c, i, .4 * (R(i) - .5), .18 + .82 * R(i + 12), .4 * (R(i + 24) - .5), .45 + R(i + 36) * .78);
+        this.shed('dust', x, y + .45, z, c.vx * .25, 1, c.vz * .25, 10); this.thud('dropboard', speed, x, y + .4, z); break;
       case 'bale': {
         this.piece('skirt0', t); this.shed('litter', x, y + 0.5, z, c.vx * 0.35, 1.5, c.vz * 0.35, 40 + 3 * speed);
         const b = this.piece('drum', t); b.lift = (R(2) - 0.3) * 0.25; if (speed > 18 + 4 * R(1)) this.burst(b, t, c.vx * 0.3, c.vz * 0.3); break;
@@ -440,7 +484,7 @@ export class Loose {
     if (b.vy > KICK) b.vy = KICK; b.air = 0; const v = Math.sqrt(b.vx * b.vx + b.vy * b.vy + b.vz * b.vz);
     if (hard > 1.7 && flown > 0.1) {
       if (b.snow) this.crumble(b, hard * 0.05);
-      if (s.drum && hard > 9) b.spent = true;
+      if (b.name === 'drum' && hard > 9) b.spent = true;
       if (s.drops) this.thud(s.drops, hard, b.x, b.y, b.z); if (s.straw) this.shed('straw', b.x, h.y + 0.1, b.z, b.vx * 0.5, 0.8, b.vz * 0.5, 4 + hard * 2); else if (hard > 4) this.shed(this.snowy ? 'snow' : 'dust', b.x, h.y, b.z, b.vx * 0.3, 0.5, b.vz * 0.3, 2 + hard * 0.4);
       if (b.shape.flex) b.bendRate += (b.seed - 0.5) * Math.min(6, hard) * b.shape.flex;
     }
@@ -505,7 +549,7 @@ export class Loose {
       const hard = b.strike(X + c.x - b.x, Y + c.y - b.y, Z + c.z - b.z, NX, NY, NZ, c.vx + c.yaw * Z, c.vy, c.vz - c.yaw * X, b.shape.bounce, 0.3), out = Math.min(deep, 0.5); b.x += NX * out; b.y += NY * out; b.z += NZ * out; if (goes > 0.1) { met = true; b.rest = 0; } if (!b.ride) b.ride = STEP; // it may lie against a car that stands
       if (b.ride > (goes > 30 ? 0.45 : 1.5) && goes > 3) { const s = (gx + b.seed - 0.5 < 0 ? -1 : 1) * Math.min(4.5, 2 + goes * 0.08); b.vx += C[0] * s; b.vz += C[2] * s; b.vy += 2; b.ride = 0.2; } // long enough: off it goes to one side
       if (ny > 0.35 && goes > 30) { const off = (b.vx - c.vx) * NX + (b.vy - c.vy) * NY + (b.vz - c.vz) * NZ, want = 1.6 + 0.05 * Math.abs(c.vx * C[6] + c.vz * C[8]); if (off < want) { b.vx += NX * (want - off); b.vy += NY * (want - off); b.vz += NZ * (want - off); } } // the wind lifts it off bonnet and roof
-      if (hard > 23 && b.shape.drum) b.spent = true;
+      if (hard > 23 && b.name === 'drum') b.spent = true;
       if (hard > 5) { if (b.shape.flex) b.bendRate += (b.seed < 0.5 ? -1 : 1) * Math.min(9, hard * 0.35) * b.shape.flex; if (b.shape.straw) this.shed('straw', b.x, b.y, b.z, c.vx * 0.5, 1, c.vz * 0.5, hard * 0.6); }
     }
     return met;

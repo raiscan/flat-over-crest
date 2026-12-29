@@ -213,18 +213,20 @@ export class Contacts {
       }
       // Packed snow yields over a short stroke. Keep a rigid core so a
       // square hit at full speed cannot travel through a narrow bank.
-      const snow = kind === Hit.SnowBank;
+      const snow = kind === Hit.SnowBank, kerb = kind === Hit.Kerb;
       const penetration = radius-r;
       const depth = Math.max(0,penetration-(snow ? c.snowCrush : 0));
       p[0] += nx*depth; p[2] += nz*depth;
       this.rubbing = RUB;
       const impulse = snow ? Math.max(depth>0 ? closing : 0,
-        (c.snowSpring*penetration+c.snowDamping*closing)/b.hz) : (1+c.restitution)*closing;
+        (c.snowSpring*penetration+c.snowDamping*closing)/b.hz) : kerb ? closing : (1+c.restitution)*closing;
       if (impulse <= 0) continue;
       const tangent = v[0]*nz-v[2]*nx;
       const drag = (snow ? c.snowFriction : c.wallFriction)*impulse;
       const resist = clamp(tangent,-drag,drag);
       v[0] += nx*impulse - nz*resist; v[2] += nz*impulse + nx*resist;
+      // The tyre rubs along a round earthen lip. No edge high enough to catch the body and trip it over.
+      if (kerb) { this.yawImpulse -= arm*side*impulse*c.spin*.35; continue; }
       this.yawImpulse -= arm*side*impulse*c.spin;
       this.rollImpulse += side*impulse*c.trip;
     }

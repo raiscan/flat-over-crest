@@ -4,6 +4,8 @@ import { Rescue, arrived, room } from '../../src/game/rescue.ts';
 import { LEVELS } from '../../src/shared/help.ts';
 import { createBot, createVehicle } from '../../src/sim/index.ts';
 import { createGround, generateStage, stageById } from '../../src/stage/index.ts';
+import { ALLEYS } from '../../src/stage/place/medina-map.ts';
+import { STOCK } from '../../src/shared/market.ts';
 import { hillHeight } from '../../src/stage/land.ts';
 import { makePlan } from '../../src/stage/plan.ts';
 import { checkNotes, checkRoad, checkTiles } from './checks.ts';
@@ -18,9 +20,14 @@ for (const [id, want] of Object.entries(WANTED)) {
     for (const list of [OPEN, RANDOM, CIRCUITS]) expect(list).not.toContain(spec.place); expect(DUST).toContain(spec.place); expect(checkRoad(makePlan(spec))).toEqual([]); expect(checkTiles(stage)).toEqual([]); expect(checkNotes(stage)).toEqual([]); expect(ways.length).toBe(want.ways);
     let most = 0; for (const r of ways) for (let i = 0; i < r.count; i++) most = Math.max(most, Math.abs(r.k[i]!)); expect(1 / most).toBeGreaterThan(want.tight); const at = (s: number) => road.y[Math.round(s - road.s0)]!; expect(at(0)).toBeWithin(...want.from); expect(at(road.length)).toBeWithin(...want.to);
   });
-  test(`${id}: nothing solid stands in the way, on no way`, () => {
+  if (id === 'medina-1') test('the traders keep out of the short alleys', () => {
+    const wares = stage.props.filter(p => p.type.startsWith('market:'));
+    expect(new Set(wares.map(p => p.type.slice(7)))).toEqual(new Set(Object.keys(STOCK)));
+    for (const p of wares) expect(ALLEYS.some(([a, b]) => a <= p.s && p.s <= b)).toBe(false);
+  });
+  test(`${id}: the way is clear even of things that give way`, () => {
     const { circles, segments } = stage.colliders, bad: string[] = []; for (const r of ways) for (let s = 0; s < road.length + 60; s++) {
-      const i = Math.round(s - r.s0), x = r.x[i]!, z = r.z[i]!, half = Math.min(r.halfL[i]!, r.halfR[i]!) + 0.2, y = r.y[i]!, away = (ax: number, az: number, bx: number, bz: number) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / Math.max(1e-6, dx * dx + dz * dz))); return Math.hypot(ax + dx * t - x, az + dz * t - z); };
+      const i = Math.round(s - r.s0), x = r.x[i]!, z = r.z[i]!, half = Math.max(id === 'medina-1' ? 4 : 0, Math.min(r.halfL[i]!, r.halfR[i]!) + 0.2), y = r.y[i]!, away = (ax: number, az: number, bx: number, bz: number) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / Math.max(1e-6, dx * dx + dz * dz))); return Math.hypot(ax + dx * t - x, az + dz * t - z); };
       for (let q = 0; q < circles.length; q += 5) if (circles[q + 3]! > y + 0.2 && Math.hypot(circles[q]! - x, circles[q + 1]! - z) - circles[q + 2]! < half) bad.push(`round thing at ${s} m`);
       for (let q = 0; q < segments.length; q += 7) if (segments[q + 5]! > y + 0.2 && away(segments[q]!, segments[q + 1]!, segments[q + 2]!, segments[q + 3]!) - segments[q + 4]! < half) bad.push(`wall at ${s} m`);
     } expect([...new Set(bad)].slice(0, 12)).toEqual([]);

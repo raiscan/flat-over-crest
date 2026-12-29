@@ -1,3 +1,4 @@
+import { cityKit, marketModels } from '../loosemarket.ts';
 import type { Ground, LookId, RivalFrame, SimEvent, StageData, VehicleState } from '../../contracts.ts';
 import { fetchImage } from '../../shared/files.ts';
 import { sphereVisible } from '../frame.ts';
@@ -140,10 +141,11 @@ function buildBatch(g: Device, instances: Instance[], models: Node[], crowdBatch
   }
   const sample = instances[0];
   const hx = x * sample.sx, hy = yh * sample.sy, hz = z * sample.sz;
-  const big = !human && mode !== Motion.Tape && mode !== Motion.Flag
+  const market = instances[0].model.startsWith('market:');
+  const big = !market && !human && mode !== Motion.Tape && mode !== Motion.Flag
     && Math.max(hx * hy, hx * hz, hy * hz) > .83;
   const name = instances[0].model;
-  const range = human ? PEOPLE_RANGE : big ? 870 : name === 'snowpole' ? 220 : 285;
+  const range = market ? 125 : human ? PEOPLE_RANGE : big ? 870 : name === 'snowpole' ? 220 : 285;
   const batch: Batch = {
     mode, lods: [], instances, range, big, crowdBatch, own: false,
     scratch: Array.from({ length: LEVELS }, () => new Uint32Array(instances.length)),
@@ -260,6 +262,7 @@ export function createProps(r: Renderer): Props {
     async load(stage, ground, progress) {
       const id = ++loadId, layout = layOut(stage, ground);
       const stageFiles: Promise<Node[]>[] = [], look = lateLook(stage.spec.place), { things } = look ?? {};
+      if (stage.spec.id === 'medina-1') stageFiles.push(cityKit(stage).then(marketModels));
       if (layout.props.some(p => p.mode !== Motion.Person && p.model !== 'barn' && p.model !== 'cabin')) stageFiles.push(loadGLB('props/dressing.glb'));
       if (layout.props.some(p => p.model === 'barn' || p.model === 'cabin')) stageFiles.push(loadGLB('props/homes-' + (look?.homes ?? stage.spec.place) + '.glb'));
       if (layout.people.length) stageFiles.push(loadGLB('props/crowd-' + crowdWardrobe(stage.spec.place) + '.glb'));

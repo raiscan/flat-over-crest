@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { Hit, Surface, type ColliderData, type Ground, type GroundHit, type Reel, type SimEvent, type StageData, type SurfaceId, type Thud, type VehicleState } from '../../src/contracts.ts';
+import { marketModels } from '../../src/gfx/loosemarket.ts';
 import { parseGLB } from '../../src/gfx/glb.ts';
 import { BUSY, Loose, MOST, SHAPES, TAPES, thingsOf, type Body, type Stood } from '../../src/gfx/loose.ts';
 import { pieceParts } from '../../src/gfx/loosemesh.ts';
@@ -168,8 +169,16 @@ describe('time and replay', () => {
 });
 
 describe('the shapes', () => {
+  test('the market falls apart on the first pass and stands again after a restart', () => {
+    for (const [name, count] of [['stall_spice', 6], ['cart', 1], ['jar', 12], ['crate', 7], ['baskets', 15], ['sacks', 4], ['skeins', 1], ['vat', 1], ['plant', 1]] as const) {
+      const f = new Field([prop('market:' + name, 0, 0)]).drive(straight(75), .9);
+      expect(f.hidden.has(0)).toBe(true); expect(f.loosened.length).toBe(count);
+      for (const b of f.loosened) expect([b.x, b.y, b.z].every(Number.isFinite)).toBe(true);
+      f.loose.reset(); expect(f.hidden.size).toBe(0); expect(f.loosened.length).toBe(0);
+    }
+  });
   test('every piece is cut from what stands there, and fills the box it is thought to fill', async () => {
-    const nodes = await Promise.all(['dressing', 'rallycross'].map(async f => parseGLB(await Bun.file(`assets/props/${f}.glb`).arrayBuffer()))), parts = pieceParts(new Map(nodes.flat().map(n => [n.name, n])));
+    const nodes = await Promise.all(['dressing', 'rallycross'].map(async f => parseGLB(await Bun.file(`assets/props/${f}.glb`).arrayBuffer()))), stock = marketModels(parseGLB(await Bun.file('assets/props/medina.glb').arrayBuffer())), parts = pieceParts(new Map([...nodes.flat(), ...stock].map(n => [n.name, n])));
     for (const [name, shape] of Object.entries(SHAPES)) for (const key of name === 'arrow' ? ['arrow_L', 'arrow_R'] : name === 'sign' ? ['sign', 'split'] : name === 'block' ? ['block0', 'block1'] : [name]) {
       const p = parts.get(key)!; expect(p, key).toBeDefined(); expect(p.index.length, key).toBeGreaterThan(20); expect(p.position.every(Number.isFinite) && p.normal.every(Number.isFinite), key).toBe(true); expect(Math.max(...p.index), key).toBeLessThan(p.position.length / 3); expect(p.uv?.length).toBe(p.position.length / 3 * 2); expect(p.color?.length).toBe(p.position.length / 3 * 4);
       if ('still' in shape && shape.still) continue; /* its box is of no use: it never moves */

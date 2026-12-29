@@ -1,3 +1,4 @@
+import { cityKit } from './loosemarket.ts';
 import type { Ground, PlaceId, StageData } from '../contracts.ts';
 import { fetchImage, shut, together } from '../shared/files.ts';
 import type { Fallen } from './fallen.ts';
@@ -135,7 +136,7 @@ export class Things implements Extra {
   async load(stage: StageData, _ground: Ground) {
     const turn = ++this.turn, g = this.r.g, place = this.kind.file ?? this.from ?? stage.spec.place, { moves, lights, crowded } = this.kind, all = this.kind.pieces(stage); this.lanterns.lamps = new Float32Array(0);
     if (!all.size) return;
-    const [nodes, colors, bumps] = await together([loadGLB(`props/${place}.glb`), fetchImage(`props/${place}_col.webp`), bring([`props/${place}_nr.jpg`])], shut); if (turn !== this.turn) { shut(colors); shut(bumps); return; }
+    const [nodes, colors, bumps] = await together([place === 'medina' ? cityKit(stage) : loadGLB(`props/${place}.glb`), fetchImage(`props/${place}_col.webp`), bring([`props/${place}_nr.jpg`])], shut); if (turn !== this.turn) { shut(colors); shut(bumps); return; }
     const paint = g.texture({ width: colors.width, height: colors.height, format: 'srgb8a', name: 'own sheet' }); g.upload(paint, colors); const color = this.cut(paint, 'srgb8a', 'own colour'), bump = this.cut(bumps.make(g)[0], 'rgba8', 'own bumps'); shut(colors); shut(bumps);
     let total = 0; for (const list of all.values()) total += list.length; const rows = Math.ceil(total / ROW), data = new Float32Array(ROW * TEXELS * rows * 4), batches: Batch[] = [], lamps: number[] = [], homely = this.homely = this.kind.homely(this.r); let id = 0;
     for (const [name, list] of all) {
