@@ -3,7 +3,8 @@
  * how far somebody has come is kept by src/game/dust.ts, the page is src/ui/dust.ts.
  */
 import { ALL_CARS, CAR_SPEC, DUST, TRUCKS, isTruck, type CarId, type Livery, type StageData, type StageSpec } from '../contracts.ts';
-import { DUST_LINE, DUST_MEDALS, DUST_PACE } from './dustpace.ts';
+import * as back from './backdust.ts';
+import * as there from './dustpace.ts';
 import { foeOf, type Foe } from './foes.ts';
 import type { Grade } from './prizes.ts';
 import { hash01 } from './rng.ts';
@@ -39,6 +40,7 @@ export function withoutWreck(stage: StageData): StageData {
 
 /** Seconds for gold, silver and bronze with this machine, and `pace`: what the computer makes of it on the track, by which the others drive. One that has not been measured gets a little more time than the slowest of its class */
 export function dustTimes(stage: string, id: CarId, real: boolean): { gold: number; silver: number; bronze: number; pace: number } | null {
+  const { DUST_MEDALS, DUST_LINE, DUST_PACE } = stage.endsWith('-back') ? back : there;
   const track = DUST_MEDALS[stage], at = Object.keys(DUST_MEDALS).indexOf(stage); if (!track) return null;
   const longer = (all: typeof DUST_PACE) => { const set = all[real ? 'on' : 'off']; return 1 + (set[id]?.[at] ?? Math.max(0, ...(Object.keys(set) as CarId[]).filter(q => classOf(q) === classOf(id)).map(q => set[q]![at]!)) + 60) / 1000; }, k = longer(DUST_PACE);
   return { gold: track[0] * longer(DUST_LINE), silver: track[1] * k, bronze: track[2] * k, pace: track[3] * k };

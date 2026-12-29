@@ -1,4 +1,5 @@
 import { BACK_MEDALS, BACK_PLATINUM } from '../shared/backpace.ts';
+import { DUST_MEDALS as HOME, DUST_PLATINUM } from '../shared/backdust.ts';
 import { DUST_MEDALS } from '../shared/dustpace.ts';
 import type { StageData, StageSpec } from '../contracts.ts';
 import { PACE } from '../shared/pace.ts';
@@ -66,8 +67,8 @@ export const PLATINUM: Record<string, number> = {
 /** known without driving; null for random stages. The roads of the career have rules of their own (src/shared/career.ts): here they only say how long a run may take */
 export function knownMedals(spec: StageSpec): StageData['medals'] | null {
   const p = PACE[spec.id]; if (p) return { gold: p[0], silver: p[0] * 2, bronze: 600 };
-  const m = spec.back ? BACK_MEDALS[spec.id] : factsOf(spec.place)?.lap?.medals ?? MEDALS[spec.id] ?? DUST_MEDALS[spec.id], s = stageById(spec.id); if (!m || !s || s.seed !== spec.seed || s.length !== spec.length || s.difficulty !== spec.difficulty || s.look !== spec.look && factsOf(spec.place)?.lap?.dusk !== spec.look) return null; // in the evening a lap is the same road
+  const m = spec.back ? BACK_MEDALS[spec.id] ?? HOME[spec.id] : factsOf(spec.place)?.lap?.medals ?? MEDALS[spec.id] ?? DUST_MEDALS[spec.id], s = stageById(spec.id); if (!m || !s || s.seed !== spec.seed || s.length !== spec.length || s.difficulty !== spec.difficulty || s.look !== spec.look && factsOf(spec.place)?.lap?.dusk !== spec.look) return null; // in the evening a lap is the same road
   return { gold: m[0], silver: m[1], bronze: m[2] };
 }
 /** null: none here, or the cars are not real ones */
-export const platinumOf = (spec: StageSpec, real: boolean): number | null => (real && knownMedals(spec) && (spec.back ? BACK_PLATINUM[spec.id] : factsOf(spec.place)?.lap?.platinum ?? PLATINUM[spec.id])) || null;
+export const platinumOf = (spec: StageSpec, real: boolean): number | null => (real && knownMedals(spec) && (spec.back ? BACK_PLATINUM[spec.id] ?? DUST_PLATINUM[spec.id] : factsOf(spec.place)?.lap?.platinum ?? PLATINUM[spec.id])) || null;
