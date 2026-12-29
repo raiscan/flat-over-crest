@@ -153,7 +153,7 @@ export class Duel {
   get theirs(): Entry | null {
     const [me, entry] = this.cars ?? [this.entry, this.table?.seats[1 - this.side]?.entry ?? null]; if (!entry || !me) return entry;
     const { primary, secondary, accent } = entry.livery, mine = me.livery;
-    return entry.car === me.car && primary === mine.primary && secondary === mine.secondary ? { ...entry, livery: { ...entry.livery, primary: secondary, secondary: primary, accent } } : entry;
+    return entry.car === me.car && entry.livery.body === mine.body && primary === mine.primary && secondary === mine.secondary ? { ...entry, livery: { ...entry.livery, primary: secondary, secondary: primary, accent } } : entry;
   }
   get theirCar(): CarId { return this.theirs?.car ?? 'vesper'; }
   /** what we drive in this race, whatever has been looked at in the garage while its start was on the way */

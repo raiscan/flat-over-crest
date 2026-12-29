@@ -1,0 +1,27 @@
+/** The plain pickup comes with the frame. Everything else on its rack comes with it too. */
+import type { Paint } from '../../contracts.ts';
+import { MONSTERS, MONSTER_SPEC, type Monster } from '../../shared/monsters.ts';
+import type { Body } from './body.ts';
+import pickup from './bodies/pickup.ts';
+import triple from './bodies/triple.ts';
+import overbite from './bodies/overbite.ts';
+import hedge from './bodies/hedge.ts';
+
+export const bodies: readonly Body[] = [pickup, triple, overbite, hedge];
+const racks = new Map<string, readonly Body[]>(MONSTERS.map(id => [id, bodies.filter(b => b.frames.includes(id))]));
+
+export const rack = (id: Monster) => racks.get(id)!;
+/** A missing name, or one that only fits a different frame, leaves the pickup in place. */
+export function bodyFor(id: string, key?: string): Body | undefined {
+  const list = racks.get(id);
+  if (list) {
+    if (key) for (const body of list) if (body.id === key) return body;
+    return pickup;
+  }
+}
+export function team(id: Monster, key?: string): Paint {
+  const colours = bodyFor(id, key)?.paint;
+  if (!colours) return MONSTER_SPEC[id].works;
+  const [primary, secondary, accent] = colours;
+  return { primary, secondary, accent };
+}

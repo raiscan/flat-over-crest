@@ -1,4 +1,7 @@
 import { CAR_SPEC, TYRES, type Ground, type Livery, type CarId, type CoDriverId, type CarPose, type PlaceId, type Quat, type SceneFrame, type Settings, type SimEvent, type VehicleState } from '../contracts.ts';
+import { monster } from '../shared/monsters.ts';
+import type { Body } from './monsters/body.ts';
+import { bodyFor } from './monsters/rack.ts';
 import { vehicleState } from '../shared/pose.ts';
 import { ARM_PARTS, hold } from './arms.ts';
 import { CarModel, KIND, MAX_MATERIALS, type Part } from './carmodel.ts';
@@ -278,6 +281,7 @@ const DIRT: Record<OldPlace, V> = { glen: [0.105, 0.078, 0.052], jarvi: [0.17, 0
 /** The player's car (and the ghost): poses, paint, dirt, damage, lamps. */
 export class Car implements Drawable {
   model: CarModel | null = null; private ghostModel: CarModel | null = null; private rig: Rig; private ghostRig: Rig; private ghostOn: CarModel | null = null; private shown = false; private inside = false; /** all of it is drawn the way the ghost is, without a shadow (see RivalFrame.ghost) */ faint = false; private prog: SurfacePrograms; private glassP: Program; private dropsP: Program; readonly glass: Veil;
+  private shell?: Body;
   private want: CarId = 'vesper'; private reader?: CoDriverId; private coDriver: CoDriverId = 'rory'; private painted = ''; private loading: Promise<void> | null = null; private livery = (id: CarId): Livery => ({ ...CAR_SPEC[id].works, number: 21, wrap: 'none' }); private metal = 0;
   /** mud, dust, how wet the dirt is, drops of rain on the car */ dirt = [0, 0, 0, 0]; private snow = 0; private dirtColor: V = DIRT.glen; private place: PlaceId = 'glen';
   private dents = new Float32Array(48); private dentCount = 0; /** bruises from before, on the road and in the garage */ private battered = 0; private scraped = false; private readonly still = new Float32Array(48); private loose = new Map<string, number>(); private lampGlow = new Float32Array(12); private heat = 0; /** seconds since the blades set off, for one stroke, between two starts */ private wiping = [99, 1, 1]; private flapSwing = 0; /** doors, 0 shut .. 1 up */ private open = 0; private bodyLean: V = [0, 0, 0]; private lastVel: V = [0, 0, 0]; /** whatever stands on a spring (nodes `wobble_*`): nodding and leaning, radians, and how fast */ private wobble = [0, 0, 0, 0];
@@ -293,18 +297,18 @@ export class Car implements Drawable {
   }
   /** fetch the chosen car if it is not here yet; the old one stays until the new one is ready */
   async choose(id: CarId, mate?: CoDriverId) {
-    this.want = id; this.reader = mate;
+    this.want = id; this.reader = mate; this.shell = monster(id) ? bodyFor(id, this.livery(id).body) : undefined;
     if (this.chosen()) return;
     // One delivery, one address. Only look up the next address when the van is free.
     if (this.loading) return this.loading;
     this.loading = this.bring();
     try { await this.loading; } finally { this.loading = null; }
   }
-  private chosen() { return this.model?.id === this.want && this.model.mate === this.reader; }
+  private chosen() { return this.model?.id === this.want && this.model.mate === this.reader && this.model.shell === this.shell; }
   private async bring() {
     while (!this.chosen()) {
-      const id = this.want, mate = this.reader, current = () => this.want === id && this.reader === mate;
-      const m = await CarModel.load(this.r.g, id, false, this.model ? { look: this.livery(id), current } : undefined, mate)
+      const id = this.want, mate = this.reader, shell = this.shell, current = () => this.want === id && this.reader === mate && this.shell === shell;
+      const m = await CarModel.load(this.r.g, id, false, this.model || shell ? { look: this.livery(id), current } : undefined, mate)
         .catch(e => { if (current()) throw e; return null; });
       if (!m) continue;
       if (!current()) { m.dispose(); continue; }
@@ -320,7 +324,7 @@ export class Car implements Drawable {
     }
   }
   /** a model somebody else has made ready; the one before goes */
-  adopt(m: CarModel | null) { this.model?.dispose(); this.model = m; this.cargo = m && Cargo.of(m.parts); this.shown = false; if (m) { this.want = m.id; this.reader = m.mate; this.reset(); } }
+  adopt(m: CarModel | null) { this.model?.dispose(); this.model = m; this.cargo = m && Cargo.of(m.parts); this.shown = false; if (m) { this.want = m.id; this.reader = m.mate; this.shell = m.shell; this.reset(); } }
   /** resolves once the car that is wanted stands there, however often somebody changed their mind; `whole`: with everything one sees from the driver's seat */
   async ready(whole = false) {
     do {
@@ -331,7 +335,7 @@ export class Car implements Drawable {
   }
   /** every car has its own colours: the one that is still standing there keeps them until the next has arrived */
   look(livery: (id: CarId) => Livery, metal: number, id?: CarId, who: CoDriverId = 'rory') { this.coDriver = who; this.livery = livery; this.metal = metal; if (!id || this.model?.id === id) this.repaint(); }
-  private repaint() { const m = this.model; if (!m) return; const livery = this.livery(m.id), key = JSON.stringify([m.id, livery, this.metal]); if (key === this.painted) return; this.painted = key; m.paint(livery, this.metal); }
+  private repaint() { const m = this.model; if (!m) return; const livery = this.livery(m.id); if (m.shell && bodyFor(m.id, livery.body) !== m.shell) return; const key = JSON.stringify([m.id, livery, this.metal]); if (key === this.painted) return; this.painted = key; m.paint(livery, this.metal); }
   stage(place: PlaceId, long = 0) { this.place = place; this.long = long; this.clock = 0; this.dirtColor = lateLook(place)?.dirt ?? DIRT[place as OldPlace]; }
   /** clean, whole and with nobody in it for the length of `work`, whatever the run that is still going on has done to it */
   asNew(work: () => void) {

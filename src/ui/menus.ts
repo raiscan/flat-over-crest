@@ -1,6 +1,7 @@
 /** Title, main menu, pause, options, random stage, garage, how to drive. */
 
 import { CARS, CAR_SPEC, SHED, type ShedCar, DIAL, INSTRUMENTS, NAVIGATION, METAL_PAINT, RANDOM, isTruck, liveryOf, type CameraMode, type CarId, type HelpLevel, type PaceNote, type PlaceId, type Quality, type RaceKind, type Settings, type StageSpec } from '../contracts.ts';
+import { bodyFor, rack, team } from '../gfx/monsters/rack.ts';
 import { monster } from '../shared/monsters.ts';
 import { pointed } from './aloud.ts';
 import type { NavInput, PadSigns, RaceInfo } from './types.ts';
@@ -626,10 +627,11 @@ export class GarageScreen implements Screen {
     const not = (kind: 'colours' | 'metals' | 'gold') => () => spec().paint !== kind || !this.mine(), locked = () => !this.mine();
     const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
     const cars = ctx.cars(this.kind), shed = () => !!spec().shed, word = () => machineWord(ctx.settings().car).toLowerCase();
-    const schemes = () => [{ name: 'Team', ...spec().works }, ...SCHEMES], schemeIndex = () => schemes().findIndex(p => same(p.primary, L().primary) && same(p.secondary, L().secondary) && same(p.accent, L().accent));
+    const works = () => { const { car, cars } = ctx.settings(); return monster(car) ? team(car, cars[car].body) : spec().works; };
+    const schemes = () => [{ name: 'Team', ...works() }, ...SCHEMES], schemeIndex = () => schemes().findIndex(p => same(p.primary, L().primary) && same(p.secondary, L().secondary) && same(p.accent, L().accent));
     const metals: readonly string[] = METAL_PAINT.filter((_, i) => ctx.host.purse.has(`paint:${i as 0 | 1 | 2}`)), all: readonly string[] = METAL_PAINT;
     const paint = (label: string, key: 'primary' | 'secondary' | 'accent', help: string): FormRow => ({
-      label, help, hidden: not('colours'), swatches: { colours: [...PAINTS, ...metals], look: c => METALS[all.indexOf(c)] ?? c, cls: metals.length ? 'many' : '', current: () => L()[key], pick: c => ctx.change(x => { own(x).paint[key] = c; }) },
+      get label() { return key === 'primary' && monster(ctx.settings().car) ? 'Colour' : label; }, help, hidden: not('colours'), swatches: { colours: [...PAINTS, ...metals], look: c => METALS[all.indexOf(c)] ?? c, cls: metals.length ? 'many' : '', current: () => L()[key], pick: c => ctx.change(x => { own(x).paint[key] = c; }) },
     });
     this.form = new Form(ctx, [
       { label: 'For', hidden: () => !!ctx.bound(), get help() { return self.kind === 'cross' ? ctx.host.rxwc.won ? 'Your gold has opened the gate. Rally cars may race here too.' : 'Cars for the circuits. Win the RXWC to bring your rally cars.' : ctx.host.rwc.won ? 'Your gold has opened the gate. Rallycross cars may rally too.' : 'Cars for the rallies. Win the RWC to bring your rallycross cars.'; },
@@ -640,6 +642,14 @@ export class GarageScreen implements Screen {
       { label: 'Co-driver', hidden: () => ctx.settings().car !== 'piggyback' || locked(), help: 'The same person calls the corners in your other cars.',
         value: () => { const who = ctx.settings().coDriver; return who === 'off' ? 'Nobody' : CO_DRIVER[who].name + ', ' + ONESIE[who].animal; },
         step: d => { changeReader(ctx, d); this.dress(); } },
+      { label: 'Body', hidden: () => !monster(ctx.settings().car) || locked(), help: 'Try another body. They all come with the truck.',
+        value: () => bodyFor(ctx.settings().car, own(ctx.settings()).body)?.name ?? '',
+        step: d => {
+          const { car, cars } = ctx.settings(); if (!monster(car)) return;
+          const next = cycle(rack(car), bodyFor(car, cars[car].body)!, d), match = schemeIndex() === 0;
+          ctx.change(x => { const truck = x.cars[car]; truck.body = next.id; if (match) truck.paint = { ...team(car, next.id) }; });
+          this.showCar();
+        } },
       { label: 'Cheat', hidden: () => !shed() || !locked(), help: 'Go on. Nobody is looking.', act: () => this.cheat(ctx.settings().car as ShedCar) },
       { get label() { return `Buy this ${word()}`; }, hidden: () => shed() || !locked(), get help() { return spec().bike ? 'It is yours for good, on every road and round every circuit.' : isTruck(ctx.settings().car) ? 'It is yours for good, on every rally road and in Dust Run.' : self.where(ctx.settings().car) ? 'Or win it. Every cup brings a new car.' : 'It is yours for good.'; }, value: () => coins(PRICE.get(`car:${ctx.settings().car}`) ?? 0), act: () => this.pay() },
       { get label() { return `Set up the ${word()}`; }, hidden: () => shed() || locked(), help: 'Tyres, springs and gears. A thumbs-up shows what the next stage likes.', value: () => fitWords(own(ctx.settings()).fit), act: () => ctx.open('setup', true) },
@@ -669,14 +679,14 @@ export class GarageScreen implements Screen {
   }
   /** the name plate beside the car: maker, name and the one line from the contract. The golden cars get gold lettering and a star; under a car still to be won stands how */
   private showCar(): void {
-    const id = this.ctx.settings().car, mine = this.mine(), board = mine && id === 'piggyback';
+    const { car: id, cars } = this.ctx.settings(), mine = this.mine(), board = mine && id === 'piggyback', body = mine && bodyFor(id, cars[id]?.body);
     if (board) this.dress();
-    toggle(this.el, 'full', board || mine && !!CAR_SPEC[id].doors && CAR_SPEC[id].paint === 'colours'); const won = mine && !forFun(id) ? this.ctx.host.medals?.count(id) ?? [0, 0, 0] : [0, 0, 0], key = id + mine + won;
+    toggle(this.el, 'full', board || !!body || mine && !!CAR_SPEC[id].doors && CAR_SPEC[id].paint === 'colours'); const won = mine && !forFun(id) ? this.ctx.host.medals?.count(id) ?? [0, 0, 0] : [0, 0, 0], key = id + mine + won + (body ? body.id : '');
     if (key === this.shown) return;
     this.shown = key;
     const sp = CAR_SPEC[id] ?? CAR_SPEC.vesper, gold = sp.paint !== 'colours', where = this.where(id);
     const el = h('div', 'show rise' + (gold ? ' gold' : board ? ' fun reader' : inShed(id) ? ' fun' : ''),
-      h('div', 'who', h('div', 'foc-label foc-shadow maker', sp.maker), gold && h('div', 'tag', icon('star'), 'Golden supercar')), h('div', 'name', sp.name), board ? this.face : h('div', 'rule'), board ? this.line : h('p', 'line', sp.line),
+      h('div', 'who', h('div', 'foc-label foc-shadow maker', sp.maker), gold && h('div', 'tag', icon('star'), 'Golden supercar')), h('div', 'name', sp.name), board ? this.face : h('div', 'rule'), board ? this.line : h('p', 'line', body && body.line || sp.line),
       won.some(Boolean) && h('div', 'won', ...(['gold', 'silver', 'bronze'] as const).flatMap((m, i) => won[i] ? [medalDisc(m, undefined, motorbike(id) ? 'bike' : 'car') as unknown as HTMLElement, h('span', '', String(won[i]))] : [])),
       !mine && inShed(id) && h('div', 'get', icon('lock'), deed(id, this.ctx.host.shed!)),
       !mine && where && h('div', 'get', trophy(0), `Win the ${where}`, h('i', '', 'or'), coin(), String(PRICE.get(`car:${id}`))));
