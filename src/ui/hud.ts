@@ -110,6 +110,9 @@ export const HUD_CSS = PEDAL_CSS + MAP_CSS + FACE_CSS + SIGNAL_CSS + css`
 .foc-note-cell.s2 { transform: translateX(332u) scale(.56); opacity: 1; }
 .foc-note-cell.s3 { transform: translateX(440u) scale(.5); opacity: 0; }
 .foc-note-cell.gone { transform: translateX(-170u) scale(.6); opacity: 0; }
+/* Keep the ladder and the next crest in sight. The old sign goes up, clear of the clock. */
+.foc:not(.touching) .foc-hud.ascent .foc-notes { left: max(480u, calc(50% - 428u)); }
+.foc:not(.touching) .foc-hud.ascent .foc-note-cell.gone { transform: translateY(-160u) scale(.6); }
 .foc-note-cell.early { opacity: 0; }
 .foc-note-cell.s1 .near, .foc-note-cell.s2 .near, .foc-note-cell.s3 .near, .foc-note-cell.s1 .extra, .foc-note-cell.s2 .extra, .foc-note-cell.s3 .extra { display: none; }
 .foc-note-cell.s1 .main, .foc-note-cell.s2 .main, .foc-note-cell.s3 .main { font-size: 40u; top: 200u; letter-spacing: .06em; }
@@ -387,7 +390,7 @@ export class Hud {
     toggle(this.el, 'hill', !!info.spec.hill); this.high = this.target = -1;
     this.dials = info.dials; this.fit(); this.signals.begin(!!info.dials?.blown);
     this.roads = info.roads; this.silver = info.preview.medals.silver; this.navigate();
-    this.mountain = info.spec.place === 'nose'; this.tripText.data = '';
+    this.mountain = info.spec.place === 'nose'; toggle(this.el, 'ascent', this.mountain); this.tripText.data = '';
     this.splits = info.preview.splits; this.lTrip = this.lNext = this.lAt = -1;
     toggle(this.strip, 'lap', !!info.roads?.once);
     for (const dot of this.dots) dot.hidden = true;

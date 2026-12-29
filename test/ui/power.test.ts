@@ -71,6 +71,7 @@ test('the mountain shows the height and names each place on the way up', () => {
   const run = { spec: NOSE, notes: [], ghost: false, record: null,
     preview: { length: NOSE.length, xz: new Float32Array(6), y: new Float32Array([4, 340, 710]), surfaces: [], medals: { gold: 316, silver: 460, bronze: 1006 }, splits } };
   hud.setUnits('kmh'); hud.setCar('conker'); hud.begin(run);
+  expect(el.classList.contains('ascent')).toBe(true);
   pose.pos[1] = 321.7; see({ s: 3400, pose });
   const next = el.querySelector('.next')!;
   expect(next.textContent).toBe('Height 321 mThe ladder · 510 m');
@@ -82,6 +83,7 @@ test('the mountain shows the height and names each place on the way up', () => {
   hud.setUnits('mph'); pose.pos[1] = 701.9; see({ s: 6700 });
   expect(next.textContent).toBe('Height 701 mFinish · 30 yd');
   hud.begin({ ...run, spec: STAGES[0]! }); see({ s: 0 });
+  expect(el.classList.contains('ascent')).toBe(false);
   expect(next.textContent).toContain('Split 1'); expect(next.textContent).not.toContain('Height');
 });
 
