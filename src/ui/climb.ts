@@ -203,7 +203,7 @@ export class HillScore implements Screen {
     this.el = h('div', 'foc-screen foc-hill-end', h('div', 'foc-safe', this.board, this.round, this.bar.el));
   }
   show({ hill, ride, round, record }: HillResult) {
-    const { units } = this.ctx.settings(), { host } = this.ctx;
+    const { units } = this.ctx.settings();
     const medal = inShed(ride.bike) ? null : ribbon(hill, ride);
     const target = inGarage(ride.bike) ? hill.beat[ride.bike] : 0;
     const next = !target ? 'Just for fun' : medal === 'gold' ? ride.time! < target ? 'Time beaten!' : 'Beat ' + stageTime(target)
@@ -219,6 +219,9 @@ export class HillScore implements Screen {
       const m = tries[i];
       row.appendChild(h('div', m === round.best ? 'mark high' : 'mark', m ? score(m, units) : '–'));
     }
+  }
+  enter() {
+    const { host } = this.ctx;
     this.bar.set([{ label: 'Again', act: () => host.retry() }, { label: 'Replay', act: () => host.watchReplay() }, { label: 'Hills', act: () => host.quit() }]);
     const icons = ['reset', 'play', 'flag'] as const;
     this.bar.el.querySelectorAll('button').forEach((el, i) => el.prepend(icon(icons[i])));
