@@ -12,11 +12,12 @@ export interface Duty {
   side: number;
   bend: number;
   signal: number;
+  lastTick: number;
   wheel?: Wheel;
 }
 
 export function appoint(p: Spectator, instance: PropInstance, role: string, station: number) {
-  p.duty = { role, station, side: Math.sign(p.x - station), signal: 0, bend: 0 };
+  p.duty = { role, station, side: Math.sign(p.x - station), signal: 0, bend: 0, lastTick: 0 };
   const big = role === 'catcher';
   instance.seed += (big ? 4 : 2) + (big ? Math.abs(station % 2) : +(p.x > station));
   p.scale = instance.sx = instance.sy = instance.sz = (big ? 1.08 : 1) + .047 * p.phase;
@@ -41,10 +42,13 @@ export function direct(p: Spectator, race: CheeseFrame, car: VehicleState | null
     return;
   }
   job.wheel = undefined; job.bend = job.signal = 0;
-  if (race.down) {
-    // Volunteers have their own places beside the gate. Leave enough room for the bike between them.
+  // Again with the throttle held can already be a few steps into the new run at the first picture.
+  const fresh = !race.tick || race.tick < job.lastTick && !p.escaping;
+  job.lastTick = race.tick;
+  if (race.down || fresh) {
     p.jump = p.hold = p.speed = p.stride = p.head = 0; p.escaping = false;
     p.x = p.homeX; p.z = p.homeZ; p.yaw = p.homeYaw;
+    if (fresh) { p.y = ground.height(p.x, p.z); p.look = p.duck = 0; }
   }
   if (job.role === 'starter') {
     const top = job.station === 1;

@@ -52,6 +52,32 @@ test('a flag, four people for the giant and one pair for each ordinary cheese', 
   expect(poses.every(Number.isFinite)).toBeTrue();
 });
 
+test('a quick retry and a rewind put the pair who jumped clear back at their wheel', () => {
+  const bike = new HillBike(stage, ground, 'conker'), race = new CheeseRun(hill, ground);
+  const pair = layOut(stage, ground).people.filter(p => p.duty?.role === 'roller' && !p.duty.station);
+  expect(pair).toHaveLength(2);
+  for (const rewind of [false, true]) {
+    bike.place(hill.length);
+    for (let i = 0; i < 310; i++) race.step(hill.length, false);
+    for (const p of pair) {
+      updateSpectator(p, ground, 1 / 60, bike.state);
+      direct(p, race.live, bike.state, ground);
+      expect(p.escaping).toBeTrue();
+    }
+    bike.place(0);
+    if (!rewind) { race.reset(1); race.step(0, false); }
+    const start = rewind ? race.show(0) : race.live;
+    for (const p of pair) {
+      updateSpectator(p, ground, 0, bike.state);
+      direct(p, start, bike.state, ground, 0);
+      expect(p.duty!.wheel?.x).toBe(0);
+      expect([p.x, p.z, p.yaw]).toEqual([p.homeX, p.homeZ, p.homeYaw]);
+      expect(p.y).toBe(ground.height(p.x, p.z));
+      expect([p.jump, p.hold, p.speed, p.stride]).toEqual([0, 0, 0, 0]);
+    }
+  }
+});
+
 test('one shirt comes to the bike and another brings the winner round beside the rider', () => {
   const { people } = layOut(stage, ground), bike = new HillBike(stage, ground, 'conker');
   bike.descend();
