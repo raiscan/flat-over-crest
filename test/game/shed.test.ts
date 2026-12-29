@@ -160,6 +160,14 @@ test('the dog comes after five metres backwards, with every wheel on the grass i
   s.begin(); expect(s.drove(car, 2, 1)).toBeNull(); expect(s.drove(car, 3, 1)).toBe('collie');
 });
 
+test('being put back on the road is not a bus stop', () => {
+  const s = new Shed(shelf().store), car = vehicleState(), step = (speed: number) => s.drove(car, speed, 1 / 60);
+  for (const w of car.wheels) w.contact = true;
+  car.gear = 1;
+  step(10); step(0); step(10); s.moved(); expect(step(0)).toBeNull();
+  step(10); expect(step(0)).toBe('buspass');
+});
+
 test('two bus stops in a run with a proper drive in between', () => {
   const s = new Shed(shelf().store), car = vehicleState(), step = (speed: number) => s.drove(car, speed, 1 / 60);
   for (const w of car.wheels) w.contact = true;

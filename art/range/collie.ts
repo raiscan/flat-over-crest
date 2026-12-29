@@ -40,12 +40,18 @@ await quad('collie', [.333, .735, -1.02], [.41, .766, 1.063], p => {
   for (const s of sides) {
     const z = .956 + s * .074;
     for (const a of sides) {
-      const x = a * .184;
-      p.tube(dog, 'coal', [x, 1.31, z], [x-.016, 1.126, z], .034);
-      p.tube(dog, 'wool', [x-.016, 1.138, z], [x, 1.021, z], .023);
-      ball(dog, 'wool', [x-.017, 1.013, z], .052, .025, .029);
+      const x = a * .184, legs = a < 0 ? 'dog_front' : 'dog_back';
+      p.node(legs, [x, 1.31, .956]);
+      p.tube(legs, 'coal', [x, 1.31, z], [x-.016, 1.126, z], .034);
+      p.tube(legs, 'wool', [x-.016, 1.138, z], [x, 1.021, z], .023);
+      ball(legs, 'wool', [x-.017, 1.013, z], .052, .025, .029);
     }
   }
+  const stick = 'dog_stick';
+  p.node(stick);
+  p.tube(stick, 'straw', [0, 0, -.293], [0, 0, .256], .019, 7, true);
+  p.tube(stick, 'straw', [0, 0, .119], [-.016, .081, .21], .012, 5, true);
+  p.tube(stick, 'hay', [0, 0, -.298], [0, 0, -.29], .017, 6, true);
   ball(head, 'scarlet', [-.23, 1.397, .956], .099, .05, .093);
   ball(head, 'coal', [-.253, 1.477, .956], .127, .128, .117);
   ball(head, 'wool', [-.345, 1.49, .956], .039, .106, .037);

@@ -157,7 +157,7 @@ All five count as motorbikes. Each front tyre has its own spring. The rider move
 | Wade That’ll Do | Shed | 382 kg | Four driven wheels. Fetch steadies a slide for 1.3 seconds |
 | Tuppence Bus Pass | Shed | 211 kg | A little twin under the seat. Four seconds between presses of the bell |
 
-[The figures](../src/sim/shed/quads.ts) put the weight of an 81 kg rider as far as 23.6 cm to either side. Help for slides gets the rider across early and braces a foot on the outside peg. Without it a tight turn on tar can put the rider on the road. The first two places in `car.shed` hold the button and the fall, as on a solo bike. The last two tell [the picture](../src/gfx/shed/quads.ts) how far the rider has moved across and forward.
+[The figures](../src/sim/shed/quads.ts) put the weight of an 81 kg rider as far as 23.6 cm to either side. Help for slides gets the rider across early and braces a foot on the outside peg. Without it a tight turn on tar can put the rider on the road. The first two places in `car.shed` hold the button and the fall, as on a solo bike. The last two tell [the picture](../src/gfx/shed/quads.ts) how far the rider has moved across and forward. During Fetch the dog borrows the last number for four seconds. Its sign gives the side of the slide and its size gives the room to run, less on planks or beside a wall. The whistle tells the picture when to jump off, gallop round, pick up the stick and jump back.
 
 [The tyres](../src/gfx/quadtyres.ts) have two rows of blocks for gravel and take two steel studs in each block for snow. The flat road tread has three grooves for rain. Both back axles of Hit for Six take a wider tyre.
 

@@ -229,6 +229,23 @@
   "roughness": 0.58,
   "clearcoat": 0
  },
+ "brass": {
+  "base": [
+   0.81,
+   0.406,
+   0.082
+  ],
+  "metallic": 0.74,
+  "roughness": 0.32
+ },
+ "calf": {
+  "base": [
+   0.144,
+   0.051,
+   0.021
+  ],
+  "roughness": 0.56
+ },
  "needles": {
   "rpm": {
    "zero": 2.27,

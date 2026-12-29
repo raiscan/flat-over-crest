@@ -202,6 +202,15 @@
   "roughness": 0.5,
   "clearcoat": 0
  },
+ "sky": {
+  "base": [
+   0.045,
+   0.257,
+   0.456
+  ],
+  "roughness": 0.82,
+  "clearcoat": 0
+ },
  "mustard": {
   "base": [
    0.81,
@@ -219,6 +228,31 @@
   ],
   "roughness": 0.82,
   "clearcoat": 0
+ },
+ "brass": {
+  "base": [
+   0.81,
+   0.406,
+   0.082
+  ],
+  "metallic": 0.74,
+  "roughness": 0.32
+ },
+ "worsted": {
+  "base": [
+   0.019,
+   0.137,
+   0.089
+  ],
+  "roughness": 0.94
+ },
+ "calf": {
+  "base": [
+   0.144,
+   0.051,
+   0.021
+  ],
+  "roughness": 0.56
  },
  "willow": {
   "base": [
