@@ -6,6 +6,7 @@ import type { Reward } from '../shared/prizes.ts';
 import type { NavInput, TwoSide, TwoView } from './types.ts';
 import { BigList, Prompts, pageHead, type Ctx, type Screen } from './core.ts';
 import { shedDoor, showDoor } from './shed.ts';
+import { roseLine } from './roses.ts';
 import { css } from './css.ts';
 import { Payout, PurseTag } from './cups.ts';
 import { add, h, setText, toggle } from './dom.ts';
@@ -143,6 +144,10 @@ export class TwoScreen implements Screen {
     else if (won === 'other') title = 'Player 2 wins!';
     else if (other) under = me.ready ? other.ready ? '' : 'Waiting for player 2 \u2026' : other.ready ? 'Player 2 is ready!' : '';
     setText(this.title, title); setText(this.under, under); toggle(this.head, 'won', won === 'me' && mine !== null);
+
+    const flower = this.head.querySelector('.foc-rose-line'), rose = home && this.ctx.host.shed?.rose;
+    if (rose && !flower) this.head.appendChild(roseLine(rose));
+    if (!rose) flower?.remove();
 
     const score = !!me && !!other && me.wins + other.wins > 0;
     this.me.show(me, mine, score); this.other.show(other, theirs, score);

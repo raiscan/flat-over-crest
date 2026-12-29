@@ -9,7 +9,7 @@ import { AIRS } from '../gfx/places.ts';
 import { Popup } from '../gfx/popup.ts';
 import { flaps } from '../shared/secondwind.ts';
 import { monster, monsterFrame } from '../shared/monsters.ts';
-import { bodyFor } from '../gfx/monsters/rack.ts';
+import { bodyFor, team } from '../gfx/monsters/rack.ts';
 import { CO_DRIVER } from '../shared/codrivers.ts';
 import { mateOf } from '../shared/onesies.ts';
 import { factsOf } from '../shared/places.ts';
@@ -65,6 +65,7 @@ import { Season } from './rwc.ts';
 import { RXWC } from '../shared/rwc.ts';
 import { JUMP, SLOW, forFun, inShed, special } from '../shared/shed.ts';
 import { Shed } from './shed.ts';
+import { say } from './roses.ts';
 import { Purse } from './purse.ts';
 import { Ghost, kept, packGhost, Records } from './records.ts';
 import { horn, Passer, VAN, VAN_SHAPE, wreck } from './passer.ts';
@@ -84,6 +85,7 @@ type Phase = 'menu' | 'intro' | 'countdown' | 'running' | 'finished' | 'replay';
 const freewheel: Controls = { ...neutral, handbrake: .3 };
 const rolling: Controls = { ...neutral, brake: 0.3 };
 const MOVED = 'The book changed in another window. This drive did not count.';
+const CHEER = 1.4;
 const GO = ['go'], COUNT = ['three', 'two', 'one'];
 const REPLAY_VIEWS: ReadonlyArray<{ mode: ViewMode; name: string }> = [
   { mode: 'replay', name: 'Trackside' }, { mode: 'chase', name: 'Chase' },
@@ -214,6 +216,7 @@ class Rally {
   private crowds: LoadedStage['stage']['props'] = [];
   private error: string | null = null;
   private sample: ShedCar | null = null;
+  private redSheet = false;
   private screen: UIScreen = 'title';
   private phase: Phase = 'menu';
   /** inside somebody else's page we have no focus until the first click, but should already be alive */
@@ -242,6 +245,9 @@ class Rally {
   /** with all the help the car steers itself: nobody could learn the flick like that */
   private get aids(): Aids { if (this.motor) return aidsFor(this.motor); const now = aidsOf(this.settings); return this.lesson?.goal === 'flicks' ? atMost(now, 'strong') : now; }
   private cheer = 0;
+  private flowers = false;
+  private oleUntil = 0;
+  private roseAt = 0;
   private airDistance = 0;
   private longestJump = 0;
   private rumbleAt = 0;
@@ -307,13 +313,17 @@ class Rally {
       ahead: spec => { this.ahead = spec; this.world?.fetchNext([spec]); // its files set off while one still looks at the car
         if (this.current && !this.building && this.settings.quality !== 'low' && !((navigator as { deviceMemory?: number }).deviceMemory! < 8)) this.stages.foresee(factsOf(spec.place)?.lap ? spec : null); }, // and a long lap, which takes twice as long as the others, is begun already
       honk: kind => this.audio.honk(kind),
-      machine: id => {
-        if (id === this.sample) return;
-        this.sample = id; this.world?.drive(id ?? (this.phase === 'menu' || this.screen === 'shed' ? null : this.activeCar), !!id);
-        this.audio.setCar(id ?? this.activeCar, !id && this.activeReal, null, id ? this.settings.cars[id].body : this.activeTruck?.body);
-        if (id) this.sheet(); else this.showroom.shed();
+      machine: (id, red = false) => {
+        if (id === this.sample && red === this.redSheet) return;
+        this.sample = id; this.redSheet = red;
+        // A look under the red sheet must never change the truck chosen for the start.
+        const coat = red ? { ...liveryOf(this.settings, 'stilts'), ...team('stilts', 'matador'), body: 'matador' } : undefined;
+        const home = this.phase === 'menu' || this.screen === 'shed' || this.screen === 'garage';
+        this.world?.drive(id ?? (home ? null : this.activeCar), !!id, coat ?? (!id && !home ? this.activeTruck : undefined));
+        this.audio.setCar(id ?? this.activeCar, !id && this.activeReal, null, coat?.body ?? (id ? this.settings.cars[id].body : this.activeTruck?.body));
+        if (id || this.screen === 'garage') this.sheet(); else this.showroom.shed();
       },
-      reveal: id => this.showroom.reveal(id), revealing: () => this.showroom.revealing,
+      reveal: id => this.showroom.reveal(id, this.redSheet), revealing: () => this.showroom.revealing, revealTime: () => this.showroom.scene.shed?.pull ?? 0,
       rev: on => { this.press = { on, until: on ? performance.now() + 280 : this.press.until }; },
       hello: who => this.audio.hello(who),
       read: texts => { if (this.settings.aloud || !texts.length) this.audio.read(texts); },
@@ -356,7 +366,10 @@ class Rally {
     window.addEventListener('focus', () => { this.focus = true; this.previousStamp = 0; });
     // the game is open in two windows, and the other one has written something. A drive reads the book again when the car comes back, also one that is still loading.
     window.addEventListener('storage', e => {
-      if (this.shed.look(e) && (this.screen === 'shed' || this.screen === 'garage')) { this.sheet(); this.ui.shedChanged?.(); }
+      if (this.shed.look(e)) {
+        this.purse.roses();
+        if (this.screen === 'shed' || this.screen === 'garage') { this.sheet(); this.ui.shedChanged?.(); }
+      }
       if ((!this.hired || this.phase === 'menu' && this.screen !== 'loading') && this.privateer.look() && this.screen === 'privateer') this.ui.go('privateer');
     });
     // inside somebody else's page the keys belong to that page: whoever moves the mouse over the game wants them here
@@ -460,6 +473,7 @@ class Rally {
   }
 
   private applySettings(value: Settings): void {
+    value = this.purse.rack(value);
     const previous = this.settings, changed = value.car !== previous.car || value.cars[value.car]?.body !== previous.cars[previous.car]?.body;
     this.settings = value;
     if (value.camera !== previous.camera && DRIVE_CAMERAS.includes(value.camera)) {
@@ -519,9 +533,9 @@ class Rally {
 
   private sheet(): void {
     const id = this.sample ?? (this.screen === 'garage' && inShed(this.settings.car) ? this.settings.car : undefined);
-    const covered = !!id && !this.purse.has(`car:${id}`);
+    const covered = this.redSheet || !!id && !this.purse.has(`car:${id}`);
     const garage = !this.sample && this.screen === 'garage';
-    this.showroom.shed(id, covered, garage && id === 'piggyback' && !covered);
+    this.showroom.shed(id, covered, garage && id === 'piggyback' && !covered, this.redSheet);
     if (garage) this.world?.drive(null, covered && id === 'piggyback');
   }
 
@@ -816,6 +830,8 @@ class Rally {
     const fun = this.justForFun = forFun(this.activeCar) || !!this.duel?.racing && forFun(this.duel.theirCar);
     const { rwc, rxwc, dust } = this.requested!.options;
     this.deeds = !this.records.trying /* a gift that is gone tomorrow is none */ && !this.job && !this.hired && !this.duel?.racing && rwc === undefined && rxwc === undefined && dust === undefined;
+    this.flowers = monsterFrame(this.activeCar) && (this.deeds || !!this.duel?.racing && !this.records.trying);
+    this.oleUntil = this.roseAt = 0;
     this.shed.begin(); this.pressing = false; this.hud.presses = 0; this.record = this.job || fun ? null : this.records.get(id);
     const { help } = this.settings; // whoever cannot be seen does not race
     const comes = stage.props.find(p => p.type === 'passer'); this.passer = comes && !this.against && !this.pack.length && !this.duel?.racing && Passer.comesFor(this.activeCar) ? new Passer(stage.road, loaded.ground, comes.s, Math.sign(comes.d) || 1, legend()) : null;
@@ -972,7 +988,7 @@ class Rally {
     const { state } = this.vehicle!, { lights, horn } = this.scene, { rival } = duel, them = duel.theirs, f = this.rivalFrame;
     for (const event of this.events) duel.event(event);
     if (this.phase === 'running') duel.pass(state.s, this.ticks * STEP);
-    duel.send(state, stamp - this.accumulator * 1000, (horn ? Signal.Horn : 0) | (lights.head ? Signal.Lamps : 0) | (lights.brake ? Signal.Brake : 0) | (lights.reverse ? Signal.Reverse : 0) | (this.phase === 'finished' ? Signal.Finished : 0));
+    duel.send(state, stamp - this.accumulator * 1000, (horn ? Signal.Horn : 0) | (lights.head ? Signal.Lamps : 0) | (lights.brake ? Signal.Brake : 0) | (lights.reverse ? Signal.Reverse : 0) | (this.phase === 'finished' ? Signal.Finished : 0) | (this.oleUntil > this.clock && this.phase === 'running' ? Signal.Cheer : 0));
     if (this.verge && them?.car === 'runnerbean') this.verge.hear(rival.events, this.clock);
     if (!duel.shown || !them || !this.world!.company) { this.scene.rival = null; return; }
     f.car = rival.car; f.id = them.car; f.livery = them.livery; f.metal = them.metal; f.tyres = fitted(them.tyres, this.current!.stage.spec); f.ringed = them.tyres !== 'team'; f.horn = rival.horn; f.hornKind = them.horn; f.mate = them.mate; f.events = rival.events; f.jumped = rival.jumped;
@@ -1000,7 +1016,8 @@ class Rally {
     if (this.field && car.joker && state === 'running' && this.aids.lane > 0) controls = this.field.care(STEP, car, controls, this.activeCar === 'secondwind');
     if (this.laps) vehicle.turnOff(state === 'running' && this.aids.lane > 0 && this.laps.due(car));
     this.hud.rear = controls.rear !== undefined;
-    vehicle.step(STEP, controls, this.events);
+    const flight = state === 'running' && this.flowers ? this.shed.flight : null;
+    vehicle.step(STEP, flight ? flight.hands(car, controls) : controls, this.events);
 
     if (live && (state === 'intro' || state === 'countdown')) { /* see raceTime */ }
     else if (state === 'intro') {
@@ -1025,6 +1042,7 @@ class Rally {
         this.found(this.shed.drove(car, speed, STEP));
         this.found(this.shed.coast(STEP, car.speed > 1 && !car.airTime && !car.upsideDown && controls.throttle < .05));
       }
+      const flown = this.airDistance;
       if (car.airTime > 0) this.airDistance += speed * STEP;
       else if (beforeAir > 0) {
         if (this.lesson?.goal === 'jump' && this.airDistance > 4) this.ui.toast(`${Math.floor(this.airDistance)} metres!`);
@@ -1040,6 +1058,7 @@ class Rally {
       for (let i = fromEvents; i < this.events.length; i++) {
         const event = this.events[i];
         this.tape.events.push({ time: this.clock, event });
+        if (flight && event.type === 'trick') flight.trick(beforeAir);
         if (this.deeds) this.found(this.shed.event(this.activeCar, event, this.clock));
         if (event.type === 'flick') this.ui.toast(this.lesson?.goal === 'flicks' ? `Flick ${++this.lesson.flicks}!` : 'Scandi flick!');
         if (event.type !== 'impact') continue;
@@ -1057,14 +1076,26 @@ class Rally {
       const there = this.lesson?.step(STEP, car.s - stage.road.length, speed, text => this.ui.toast(text));
       if (there === 'there') { this.finish(this.clock); return; }
       if (there === 'again') { this.place(stage.road.length - 70); this.ui.toast('Too far! Once more.'); return; }
-      if (arrived(stage.road, car) && this.lesson?.goal !== 'stop') {
+      const finish = arrived(stage.road, car) && this.lesson?.goal !== 'stop';
+      if (this.parts.length && !finish && car.s >= this.parts[0]![0]) { let name = ''; while (this.parts.length && car.s >= this.parts[0]![0]) name = this.parts.shift()![1]; this.ui.toast(name); }
+      if (!finish) this.recovery(controls, beforeS);
+      if (flight?.step(car, beforeAir, flown, speed, this.activeCar === 'pogo')) {
+        if (!this.shed.rose) {
+          this.roseAt = this.clock;
+          this.purse.roses();
+          const frame = this.activeCar, body = bodyFor(frame, this.activeTruck?.body);
+          this.shed.rose = monster(frame) && body && !this.purse.owns('car:moonster') ? this.shed.catchRose(frame, body.id) : 'cheer';
+          if (this.shed.won) this.purse.roses();
+        }
+        this.oleUntil = this.clock + CHEER;
+        this.ui.ole?.(); say('OLÉ!');
+      }
+      if (finish) {
         const crossing = lineTime(beforeS, car.s, stage.road.length, time, STEP);
         interpolateCar(this.finishPose, this.previous, car, saturate((crossing - time) / STEP));
         this.finish(crossing, this.finishPose);
         return;
       }
-      if (this.parts.length && car.s >= this.parts[0]![0]) { let name = ''; while (this.parts.length && car.s >= this.parts[0]![0]) name = this.parts.shift()![1]; this.ui.toast(name); }
-      this.recovery(controls, beforeS);
       if (this.ticks % 2 === 0 || this.replayCut) {
         this.tape.push(car, this.clock, this.replayCut);
         this.replayCut = false;
@@ -1129,6 +1160,7 @@ class Rally {
       against: record ? 'best' : 'none', previousBest: record?.best ?? null, record: isRecord,
       topSpeed: this.topSpeed, longestJump: this.longestJump, next: justForFun || fixed < 0 ? null : STAGES[fixed + 1] ?? null, reward: null,
     };
+    if (this.shed.rose) this.results.rose = this.shed.rose;
     if (this.shed.fresh.length) this.results.found = this.shed.fresh.slice();
     // the shed keeps a book of its own for each machine, motorbikes included
     const car = this.activeCar, own = special(car) && !job && !this.duel?.racing ? { car, before: this.shed.best(car, recordKey(spec) + (heat ? '.one' : '') /* a heat has one lap; times under '.heat' are from when it had three */, time), counts: Object.fromEntries(this.shed.counts) } : null;
@@ -1303,6 +1335,7 @@ class Rally {
     scene.car = car; scene.pillion = this.settings.coDriver !== 'off' && !this.current?.stage.road.lap; // round a circuit everybody is alone
     if (replay) { this.reel.time = this.playback.time; scene.reel = this.reel; } else scene.reel = null;
     const ghostTime = Math.max(0, this.clock - STEP + this.accumulator);
+    scene.rose = state === 'running' && this.roseAt ? ghostTime - this.roseAt : undefined;
     if (this.verge) scene.parked = state === 'menu' ? null : this.verge.show(car, replay ? this.playback.time : ghostTime);
     scene.ghost = this.ghost && state === 'running' && ghostTime <= this.ghost.duration ? this.ghost.sample(ghostTime) : null;
     scene.lens = isPhoto || replay && this.replayView === 0 ? this.lens : null;
@@ -1341,6 +1374,11 @@ class Rally {
     audio.horn = this.scene.horn;
     this.cheer = audio.horn ? 1 : Math.max(0, this.cheer - dt * 0.55); // they answer the horn, and calm down again
     audio.crowd = saturate(1 - audio.crowdDistance / 70) * lerp(0.42, 1, Math.max(this.cheer, saturate(Math.abs(car.speed) / 29))) * (1 + 0.5 * this.cheer);
+    // At the other end of the table only the cheer travels.
+    if (this.phase === 'running' && (this.oleUntil > this.clock || this.live?.shown && this.live.rival.signals & Signal.Cheer)) {
+      audio.crowdDistance = Math.min(audio.crowdDistance, 2);
+      audio.crowd = Math.max(audio.crowd, 1);
+    }
     audio.forest = factsOf(audio.place)?.woods ?? (audio.place === 'glen' || audio.place === 'jarvi' ? 0.82 : audio.place === 'terra' ? 0.16 : 0.46);
     audio.heard = this.world?.heard ?? 0; audio.paused = paused; audio.rival = this.scene.rival; audio.others = this.heard.length ? this.heard : this.scene.others;
     audio.servo = this.blade(dt, this.activeCar, car, false); if (audio.easing) audio.easing = this.phase === 'finished' ? Math.max(0, audio.easing - dt / 0.9) : 0;
@@ -1420,12 +1458,17 @@ class Rally {
     if (this.world && !document.hidden && (this.sample || this.screen === 'garage' || this.phase === 'menu' && HOME.has(this.screen))) {
       if (!this.home) this.showroom.enter();
       // When the sheet has come off in the garage, step back to take in the reader as well.
-      const onShow = this.showroom.scene.shed;
+      const onShow = this.showroom.scene.shed, before = onShow?.pull ?? -1;
       if (this.screen === 'garage' && !this.sample && onShow?.id === 'piggyback' && !onShow.standing && (onShow.pull ?? -1) >= 1.5) this.sheet();
       const round = !!this.sample || ROUND.has(this.screen), id = this.showroom.scene.dealer ?? this.world.standing ?? this.settings.car, fit = (this.settings.cars[id] ?? this.settings.cars[this.settings.car]).fit, look = this.screen === 'setup' ? this.fitting ?? 'menu' : this.screen === 'stickers' ? 'stickers' : this.screen === 'privateer' ? 'beside' : round ? 'round' : 'menu';
       this.showroom.scene.learner = this.learner; this.showroom.scene.alone = !!CAR_SPEC[id].cross && this.settings.taken.rally !== id; /* the second seat goes in once it is taken for a rally */ this.showroom.scene.bare = this.motor ? this.bare : undefined; this.showroom.scene.battered = this.motor ? this.bruises : undefined;
       try { const scene = this.showroom.update(dt, id, look, innerWidth / innerHeight, round && this.doors, fit, fitted(fit.tyres, this.ahead), liftOf(fit)); shown = this.world.garage(this.house && !this.motor ? { ...scene, car: null } : scene); if (shown && !scene.shed && this.screen !== 'setup' && !this.house) this.portrait(); }
       catch (error) { console.error(error); this.fail('The graphics stopped drawing. Reload the game to continue.'); return true; }
+      if (onShow?.red && shown) {
+        const t = onShow.pull ?? -1;
+        if (before < .1 && t >= .1) this.audio.honk('cow');
+        if (before < .64 && t >= .64) this.audio.honk('own');
+      }
     }
     if (shown !== this.home) { this.home = shown; this.ui.indoors(shown); if (!shown) this.rig?.cut(); }
     if (!shown) return false;

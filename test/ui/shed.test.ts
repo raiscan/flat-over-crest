@@ -213,7 +213,7 @@ test('the pickup comes first, the new body brings its colours and it leaves a ho
 
 test('all the coats on a rack can be tried on in turn and the pickup comes round again', () => {
   for (const [id, extra] of [['stilts', 'triple'], ['pogo', 'lamb'], ['sixpence', 'ducks']] as const) {
-    const { root, ui, shed, settings, press } = game(undefined, id); shed.open('all'); ui.go('garage');
+    const { root, ui, shed, purse, settings, press } = game(undefined, id); shed.open('all'); purse.give('moonster'); ui.go('garage');
     const list = rack(id);
     expect(list.map(b => b.id)).toContain(extra);
     press('down');
@@ -224,6 +224,69 @@ test('all the coats on a rack can be tried on in turn and the pickup comes round
       expect(settings().cars[id].paint.primary).toBe(body.paint?.[0] ?? DEFAULTS.cars[id].paint.primary);
     }
     ui.dispose();
+  }
+});
+
+test('nothing on the rack gives the surprise away before the first rose', () => {
+  const { root, ui, shed, settings, press } = game(undefined, 'stilts');
+  shed.open('all'); ui.go('garage');
+  press('down', 'left');
+  expect(settings().cars.stilts.body).toBe('nobumping');
+  expect(root.textContent).not.toMatch(/under cover|rose|matador/i);
+  press('right'); expect(settings().cars.stilts.body).toBe('pickup');
+  shed.catchRose('pogo', 'pickup'); press('left');
+  expect(root.querySelectorAll('.foc-stems .bloom')).toHaveLength(1);
+  expect(root.querySelectorAll('.foc-stems .bud')).toHaveLength(2);
+  expect(root.textContent).not.toMatch(/matador|honk in|different truck|try another body/i);
+  expect(settings().cars.stilts.body).toBe('pickup');
+  press('left'); expect(settings().cars.stilts.body).toBe('nobumping');
+  expect(root.textContent).toContain('Try another body.');
+  shed.catchRose('sixpence', 'pickup'); press('right');
+  expect(root.querySelectorAll('.foc-stems .bloom')).toHaveLength(2);
+  expect(root.querySelectorAll('.foc-stems .bud')).toHaveLength(1);
+  press('right'); expect(settings().cars.stilts.body).toBe('pickup');
+  press('left', 'back'); expect(settings().cars.stilts.body).toBe('pickup');
+  ui.dispose();
+});
+
+test('a coat that is still under a sheet cannot slip in through an old selection', () => {
+  const { ui, settings, purse } = game(undefined, 'stilts');
+  const old = settings(); old.cars.stilts.body = 'matador';
+  expect(purse.allowed(old).cars.stilts.body).toBe('pickup');
+  expect(old.cars.stilts.body).toBe('matador');
+  purse.give('moonster'); expect(purse.allowed(old).cars.stilts.body).toBe('matador');
+  ui.dispose();
+});
+
+test('the red sheet has its own Cheat only after a rose, including in a full shed', () => {
+  for (const all of [false, true]) {
+    const { root, ui, shed, purse, press, car } = game();
+    if (all) shed.open('all');
+    ui.go('shed'); expect(root.textContent).not.toMatch(/under cover|roses|matador/i);
+    shed.catchRose('sixpence', 'pickup'); ui.shedChanged!();
+    press('left'); if (!all) press('left');
+    expect(root.querySelector('.shelf .is-focus')?.textContent).toBe('Under cover');
+    expect(root.querySelectorAll('.foc-machine .bloom')).toHaveLength(1);
+    expect(root.querySelectorAll('.foc-machine .bud')).toHaveLength(2);
+    expect(root.textContent).not.toMatch(/honk in|different truck/i);
+    expect(root.querySelector('.foc-take')?.textContent).toBe('Cheat');
+    expect(car()).toBe('vesper'); expect(purse.owns('car:moonster')).toBeFalse();
+    press('ok'); expect(purse.owns('car:moonster')).toBeTrue();
+    expect(root.querySelector('.foc-uncover')).toBeTruthy();
+    press('ok'); expect(shed.pending).toBeFalse(); expect(ui.screen).toBe('shed');
+    expect(car()).toBe('vesper'); expect(shed.has('stilts')).toBeTrue();
+    ui.dispose();
+  }
+});
+
+test('all of them includes a red sheet only once somebody has found it', () => {
+  for (const earned of [false, true]) {
+    const { root, ui, shed, purse, press } = game();
+    if (earned) shed.catchRose('pogo', 'pickup');
+    ui.go('shed'); root.querySelector('.all')!.click();
+    expect(purse.owns('car:moonster')).toBe(earned); expect(SHED.every(id => shed.has(id))).toBeTrue();
+    if (earned) press('back');
+    expect(shed.pending).toBeFalse(); ui.dispose();
   }
 });
 

@@ -103,7 +103,10 @@ export class World implements WorldView {
     }
     this.hall.show(scene, this.settings?.quality === 'low', () => this.car.asNew(() => { r.view.basis([...c.pos], [...c.right], [...c.up], [...c.back]); r.view.fov = c.fov; r.view.near = c.near; if (c.cut) r.reset = true; this.car.rain = 0;
       this.hall.park(scene, this.settings?.quality === 'low');
-      r.render(scene.dt); })); this.last = scene; this.inside = true;
+      const fire = scene.shed?.red && this.fx.inShed(scene);
+      if (fire) r.veils.push(fire);
+      try { r.render(scene.dt); } finally { if (fire) r.veils.pop(); }
+    })); this.last = scene; this.inside = true;
     if (scene.dt > 0) this.stats.fps += (1 / scene.dt - this.stats.fps) * 0.05; return true;
   }
   get standing() { return this.car.model?.id ?? null; }

@@ -177,3 +177,24 @@ test('a close truck casts the next smaller silhouette and draws its closed surfa
     car.adopt(null);
   } finally { unplug(); }
 });
+
+test('the flower sticks to one tyre through spin, steer and travel, only on the local truck', () => {
+  for (const id of MONSTERS) {
+    const rig = act(id)!, car = vehicleState(), w = car.wheels[2], race = { car } as SceneFrame;
+    const m: Moment = { ...moment, car, race, camera: newCamera() };
+    const see = (name: string) => rig.pose(name, [0, 0, 0, 1], [0, 0, 0]);
+    const flower = () => { rig.update(m); return see('rose'); };
+    expect(flower()).toBeNull();
+    race.rose = .65; expect(flower()).toBeNull();
+    race.rose = .85;
+    expect(flower()!.at[0]).toBeLessThan(-2.5);
+    race.rose = 1.5;
+    const stem: Vec3 = [-.4, .67, 0];
+    expect(gap(world(flower()!, stem), world(see('wheel_RL')!, stem))).toBeLessThan(.001);
+    race.rose = 49; w.spin = 14; w.steer = .12; w.travel = -.16;
+    expect(gap(world(flower()!, stem), world(see('wheel_RL')!, stem))).toBeLessThan(.001);
+    m.camera = undefined; expect(flower()).toBeNull();
+    m.camera = newCamera(); m.parked = true; expect(flower()).toBeNull();
+    m.parked = false; race.rose = undefined; expect(flower()).toBeNull();
+  }
+});

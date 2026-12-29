@@ -12,6 +12,7 @@ import { clear, h, toggle } from './dom.ts';
 import { LOOK_NAME, QUALIFYING, delta, distance, medalWord, placeWord, speedValue, stageTime, stageTimeWhole, whereabouts } from './format.ts';
 import { standing } from './privateer/journey.ts';
 import { emblem, icon, medalDisc, type Shown } from './glyphs.ts';
+import { roseLine } from './roses.ts';
 import { bikeRows, shedResult, trickWord } from './shed.ts';
 import { RouteMap } from './route.ts';
 import { dustLine, dustTable, trucksLine } from './dust.ts';
@@ -261,6 +262,7 @@ export class ResultsScreen implements Screen {
     });
     if (d.penalty > 0) splits.appendChild(h('div', 'foc-trow', h('span', 'k', 'Penalties'), h('span', 't', ''), h('span', 'd bad', '+' + d.penalty.toFixed(0) + ' s')));
     if (d.bike) splits.append(...bikeRows(d.bike));
+    if (d.rose) splits.append(roseLine(d.rose));
 
     const targets = h('div', 'rise'), { standing } = d; targets.style.setProperty('--i', '8');
     targets.appendChild(h('div', 'hd', h('span', 'foc-label', standing ? standing.heat ? 'The grid' : 'The race' : d.dust ? 'Dust Run' : 'Times to beat')));
