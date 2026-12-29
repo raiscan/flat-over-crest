@@ -11,6 +11,7 @@ export interface Body extends BodySound {
   frames: readonly Monster[];
   line?: string;
   say?: string;
+  rim?: 'primary' | 'secondary' | 'accent';
   /** The body's three colours before the owner paints it. */
   paint?: readonly [primary: string, secondary: string, accent: string];
   draw(k: BodyKit): void;
