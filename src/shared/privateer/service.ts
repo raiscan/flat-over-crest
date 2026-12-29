@@ -14,7 +14,7 @@ export const sameJob = (a: Job, b: Job): boolean => JSON.stringify(a) === JSON.s
 export const RACK: Record<Fit['tyres'], string> = { team: 'All-round tyres', gravel: 'Gravel tyres', road: 'Tarmac tyres', snow: 'Studded tyres' };
 /** everything two hands could do to this car now, the worst first */
 export function tasks(m: Motor): Task[] {
-  const out: Task[] = [], bad = FAULTS.filter(f => ill(m, f) >= 0.15 && (m.known.includes(f) || ill(m, f) < TROUBLE)).sort((a, b) => ill(m, b) - ill(m, a));
+  const out: Task[] = [], bad = FAULTS.filter(f => f === 'tyres' ? ill(m, f) > 0 : ill(m, f) >= 0.15 && (m.known.includes(f) || ill(m, f) < TROUBLE)).sort((a, b) => ill(m, b) - ill(m, a));
   for (const fault of bad) {
     const { feel, bodge } = FAULT[fault], sev = ill(m, fault);
     out.push({ job: { kind: 'mend', fault }, name: called(m, fault), line: feel, minutes: repairMinutes(fault, sev), price: cost(m, fault) });

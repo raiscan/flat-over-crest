@@ -92,6 +92,14 @@ describe('on the road', () => {
     const { stage, ground } = fixture(), a = createOwned(stage, ground, build('vesper', FULL)), b = createVehicle(stage, ground, 'vesper', tuningFor('vesper', newFit(), true)), ea: SimEvent[] = [], eb: SimEvent[] = []; a.place(0); b.place(0);
     for (let i = 0; i < 240; i++) { const c = { ...go, steer: i > 60 ? 0.2 : 0 }; a.step(1 / 60, c, ea); b.step(1 / 60, c, eb); } expect(a.state.pos).toEqual(b.state.pos); expect(a.state.rpm).toBe(b.state.rpm);
   });
+  test('tread lasts to the line, even when other wear changes the car on the way', () => {
+    const m = build('vesper', FULL, { tyres: .2499, discs: .0399 }), car = run(m, 14);
+    expect(car.strain.ills.tyres).toBeGreaterThan(.25); expect(car.strain.news).not.toContain('tyres');
+    expect(car.tuning.drive.brake).toBeLessThan(tuned(m).drive.brake);
+    expect(car.tuning.surfaces).toEqual(tuned(m).surfaces);
+    const next = tuned({ ...m, ills: car.strain.ills });
+    expect(next.surfaces[0][0]).toBeLessThan(car.tuning.surfaces[0][0]);
+  });
   test('bent steering pulls to its side, a hole in the radiator boils, and miles wear', () => {
     const left = run({ ...build('vesper', {}, { steering: 1 }), side: -1 }, 5, { throttle: 0.5 }), right = run({ ...build('vesper', {}, { steering: 1 }), side: 1 }, 5, { throttle: 0.5 }); expect(left.state.d).toBeLessThan(-0.3); expect(right.state.d).toBeGreaterThan(0.3);
     const hot = run(build('vesper', {}, { radiator: 1 }), 14), cool = run(build('vesper'), 14); expect(hot.strain.heat).toBeGreaterThan(cool.strain.heat * 1.3); expect(cool.strain.ills.tyres).toBeGreaterThan(0); expect(cool.strain.metres).toBeGreaterThan(100);

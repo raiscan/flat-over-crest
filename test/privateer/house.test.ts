@@ -437,3 +437,12 @@ test('the jump comes by the start line, and the next attempt is two presses away
   key('ok'); expect(tab()).toBe('line'); expect(text()).toContain('Pay £30, and go'); expect(book.money).toBe(170);
   key('ok'); await until(() => screen() === 'drive'); expect(book.money).toBe(140); expect(book.event?.id).toBe('c4'); expect(book.event?.motor.fit).toEqual(fit); expect(errors).toEqual([]);
 });
+
+test('the price of new tyres is on the receipt and the job card, even when the tin is empty', async () => {
+  switchOn(); press('Career'); buy(); const { book } = host.privateer, m = book.motor!;
+  m.ills = { tyres: .35 }; m.known = ['tyres']; book.money = 12;
+  await toTheStart(); game.finish();
+  const quote = `New set £${book.price(m,'tyres')} · 4 min`;
+  expect(text()).toContain(quote); expect(text()).toContain('less grip'); key('back'); visit('Garage'); key('down');
+  expect(text()).toContain(quote); expect(book.money).toBe(0); expect(m.ills.tyres).toBeGreaterThanOrEqual(.35);
+});

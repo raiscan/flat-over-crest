@@ -1,6 +1,6 @@
 /** After a drive: how it went, and a till receipt for what it has cost. */
 import { PURIST, SIGNATURES } from '../../shared/privateer/events.ts';
-import { FAULT, TROUBLE } from '../../shared/privateer/faults.ts';
+import { FAULT, TROUBLE, repairMinutes } from '../../shared/privateer/faults.ts';
 import { SILVER, EXAM } from '../../shared/privateer/events.ts';
 import { START, type PrivateerResults } from '../../game/privateer.ts';
 import { ActionBar, Prompts, pageHead, type Ctx, type Screen } from '../core.ts';
@@ -8,6 +8,8 @@ import { clear, h, toggle } from '../dom.ts';
 import { QUALIFYING, delta, distance, placeWord, speedValue, stageTime } from '../format.ts';
 import type { NavInput, ResultsData } from '../types.ts';
 import { foot, leaf, long, many, pounds, signed } from './kit.ts';
+import { keepTyres, tread } from './workshop.ts';
+import { ill } from '../../shared/privateer/motor.ts';
 import { entrant, responsible } from './programme.ts';
 
 export class PrivateerResultsScreen implements Screen {
@@ -36,13 +38,14 @@ export class PrivateerResultsScreen implements Screen {
     if (news) { toggle(main, 'full', !!rally); main.append(rise(h('p', 'words open', news), 7)); }
     /* the bill is sorted, the dearest first; there is no end to what can break */ const shown = r.bill.length > 5 ? 4 : 5;
     const tin = h('div', 'l sum', h('span', '', 'In the tin'), h('b', '', pounds(book.money))), over = !rally || rally.over, total = cost, line = (k: string, v: string, note?: string, cls = '') => h('div', 'l ' + cls, h('span', '', k, note ? h('small', '', note) : null), h('b', '', v));
+    const m = r.motor, tyres = ill(m,'tyres'), wheels = !trial && !round && tyres ? line(tread(m), `New set ${pounds(book.price(m,'tyres'))} · ${repairMinutes('tyres',tyres)} min`, keepTyres(m), 'tyres') : null;
     this.safe.append(pageHead(`Privateer / ${r.name}`), main, this.slip = h('div', `pv-receipt rise${r.bill.length > 3 ? ' long' : ''}`, h('div', 'top', h('b', '', 'Crest Motor Club'), h('small', '', `${r.name}, week ${over && !trial ? book.week - 1 : book.week}`)),
       r.cup ? line(SILVER[r.cup.cup][0], r.cup.round === 3 && r.cup.place === 1 ? 'Cup won' : placeWord(r.cup.place), `Round ${r.cup.round} of 3, ${many(r.cup.points, 'point')}`, 'gift') : null,
       !trial && r.paid && !(r.kind === 'raid' && rally?.road) ? line(r.kind === 'test' ? 'Examiner' : 'Entry', signed(-r.paid)) : null, over && rally ? line(`Prize, ${placeWord(rally.place)}`, signed(rally.prize)) : null, test?.honours ? line('Board of honour', signed(test.honours), 'All four with distinction') : null, over && rally?.purist ? line('Drove it unaided', signed(rally.purist), `${Math.round(PURIST * 100)} in the hundred more`) : null, over && rally?.patron ? line(r.cls.patron.who, signed(rally.patron), r.cls.patron.line, 'gift') : null, round ? line('Wages', signed(round.wage)) : null, rally && !over ? line('Prize', 'later') : null,
       r.kind === 'round' ? null : h('div', 'rule', r.kind === 'raid' ? r.bill.length ? 'What the stage took' : 'No fresh damage' : r.bill.length ? 'What the road took' : 'The road took nothing'), ...r.bill.slice(0, shown).map(b => line(b.is >= TROUBLE ? FAULT[b.fault].name : `${FAULT[b.fault].name}, slight`, pounds(b.price), b.covered ? 'Under guarantee' : b.blame ? `${responsible(b.blame.by, rally?.cars)}, ${distance(b.blame.at, units)} in` : 'Wear')), r.bill.length > shown ? line(`And ${many(r.bill.length - shown, 'thing')} more`, pounds(r.bill.slice(shown).reduce((n, b) => n + b.price, 0))) : null,
-      trial ? line('Paid for damage', signed(-r.paid), total > r.paid ? 'After insurance' : undefined, 'sum') : r.bill.length ? line('To put right', pounds(total), undefined, 'sum') : null, h('div', 'rule', ''), tin, h('div', 'end', over && rally && (crown || rally.signatures === SIGNATURES && r.opened) ? 'Congratulations.' : 'Thank you. Drive carefully.')), this.bar.el, this.prompts.el);
-    const m = r.motor, known = over && r.kind !== 'round' && book.free(m) ? r.bill.filter(b => b.is >= TROUBLE && m.known.includes(b.fault)) : [], sum = known.reduce((n, b) => n + book.price(m, b.fault), 0);
-    const bar = (focus = 0) => this.bar.set([...(test && !test.passed ? [{ label: 'Try again', act: () => this.on.again(r.id) }] : []), !over ? { label: r.kind === 'raid' ? 'To the camp' : 'To the service park', act: this.on.quit } : { label: trial ? 'Back to the dealer' : 'Home', act: this.on.quit }, ...(known.length && sum <= book.money && !fixed ? [{ label: `Put it right, ${pounds(sum)}`, act: () => { if (book.look()) { this.on.quit(); this.ctx.toast('The garage has changed. Check the job card again.'); return; } for (const b of known) book.repair(m, b.fault); fixed = true; tin.lastChild!.textContent = pounds(book.money); this.ctx.toast('Put right'); bar(); } }] : []), { label: 'Watch the replay', act: this.on.replay }], focus); let fixed = false; bar(); this.refresh();
+      trial ? line('Paid for damage', signed(-r.paid), total > r.paid ? 'After insurance' : undefined, 'sum') : r.bill.length ? line('To put right', pounds(total), undefined, 'sum') : null, wheels, h('div', 'rule', ''), tin, h('div', 'end', over && rally && (crown || rally.signatures === SIGNATURES && r.opened) ? 'Congratulations.' : 'Thank you. Drive carefully.')), this.bar.el, this.prompts.el);
+    const known = over && r.kind !== 'round' && book.free(m) ? r.bill.filter(b => b.is >= TROUBLE && m.known.includes(b.fault)) : [], sum = known.reduce((n, b) => n + book.price(m, b.fault), 0);
+    const bar = (focus = 0) => this.bar.set([...(test && !test.passed ? [{ label: 'Try again', act: () => this.on.again(r.id) }] : []), !over ? { label: r.kind === 'raid' ? 'To the camp' : 'To the service park', act: this.on.quit } : { label: trial ? 'Back to the dealer' : 'Home', act: this.on.quit }, ...(known.length && sum <= book.money && !fixed ? [{ label: `Put it right, ${pounds(sum)}`, act: () => { if (book.look()) { this.on.quit(); this.ctx.toast('The garage has changed. Check the job card again.'); return; } for (const b of known) book.repair(m, b.fault); fixed = true; if (wheels && !ill(m,'tyres')) wheels.textContent = 'New tyres fitted'; tin.lastChild!.textContent = pounds(book.money); this.ctx.toast('Put right'); bar(); } }] : []), { label: 'Watch the replay', act: this.on.replay }], focus); let fixed = false; bar(); this.refresh();
   }
   says(): string[] { return []; }
   refresh(): void { const r = this.data; this.prompts.set(foot({ up: !!this.slip && long(this.slip) && 'Read on', left: 'Choose', ok: 'Do it', back: r?.kind === 'trial' ? 'Dealer' : r?.rally && !r.rally.over ? r.kind === 'raid' ? 'The camp' : 'Service park' : 'Home' })); }

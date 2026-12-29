@@ -174,7 +174,7 @@ export interface Owned extends Vehicle { readonly strain: Strain; readonly tunin
 export function createOwned(stage: StageData, ground: Ground, m: Build): Owned {
   const now: Build = { ...m, ills: { ...m.ills } }, first = tuned(now);
   // the vehicle reads these three at every step, so whatever breaks is broken at once
-  const live: Tuning = { ...first, chassis: { ...first.chassis }, drive: { ...first.drive }, steering: { ...first.steering }, surfaces: [...first.surfaces] };
+  const live: Tuning = { ...first, chassis: { ...first.chassis }, drive: { ...first.drive }, steering: { ...first.steering } };
   const car = createVehicle(stage,ground,m.id,live), c = car.state, { ills } = now, wet = /rain|storm|mist|snow|night|dusk/.test(stage.spec.look) ? .3 : 0;
   const k = m.kit ?? {}, wear = risks(m);
   const tough = { guard: !!m.parts.guard, suspension: share(m.parts,'suspension'), cage: !!m.parts.cage }, cool = cooling(m);
@@ -186,13 +186,14 @@ export function createOwned(stage: StageData, ground: Ground, m: Build): Owned {
     if (!(much > 0) || !canHave(m.id,f)) return; if (k.seam && f === 'body') much *= .78;
     if (k.bush && f === 'steering') much *= 1.18;
     const was = ills[f] ?? 0, is = Math.min(1,was+much); ills[f] = is;
+    if (f === 'tyres') return; // the tread we set out with lasts to the line, even after a knock
     if (by && much > .04 && much >= (strain.blame[f]?.much ?? 0)) strain.blame[f] = { by, at: c.s, much };
     if (was < TROUBLE && is >= TROUBLE) strain.news.push(f);
     stale ||= Math.floor(is*25) !== Math.floor(was*25);
   };
   function refit() {
     stale = false; const next = tuned(now); walk = least(next);
-    Object.assign(live.chassis,next.chassis); Object.assign(live.drive,next.drive); Object.assign(live.steering,next.steering); (live.surfaces as (readonly number[])[]).splice(0,16,...next.surfaces);
+    Object.assign(live.chassis,next.chassis); Object.assign(live.drive,next.drive); Object.assign(live.steering,next.steering);
   }
   function hit(e: SimEvent) {
     if (e.type === 'land') { by = 'a hard landing'; thump(e.speed,false,tough,hurt); return; }
