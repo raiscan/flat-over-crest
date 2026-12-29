@@ -54,11 +54,16 @@ export function quickTime(stage: StageData, ground: Ground, line: RoadData, bold
   } return Infinity;
 }
 /** The computer itself on that line, daring so many times as much as it does on the track; seconds, or Infinity if it comes to grief */
-export function botTime(stage: StageData, ground: Ground, line: RoadData, dare: number, id: CarId = 'vesper', fit: Tuning = tuningFor(id, TEAM, false)): number {
+export function botTime(stage: StageData, ground: Ground, line: RoadData, dare: number, id: CarId = 'vesper', fit: Tuning = tuningFor(id, TEAM, false), limit = Infinity): number {
   const v = createVehicle(stage, ground, id, fit), c = v.state, bot = createBot({ ...stage, road: line }, 1, id, { ...fit, driver: { ...fit.driver, sprint: 200 /* it never plans for more than 114 mph otherwise, whatever the car can do */, minPace: fit.driver.minPace * dare, paceRange: fit.driver.paceRange * dare } }), dt = 1 / 60; v.place(0); let i = 0, slow = 0;
   for (let frame = 1; frame <= 60 * (30 + stage.road.length / 3); frame++) {
-    while (i < line.count - 2 && (line.x[i + 1]! - c.pos[0]) ** 2 + (line.z[i + 1]! - c.pos[2]) ** 2 <= (line.x[i]! - c.pos[0]) ** 2 + (line.z[i]! - c.pos[2]) ** 2) i++; const psi = line.psi[i]!, before = c.s, along = -(c.pos[0] - line.x[i]!) * Math.sin(psi) - (c.pos[2] - line.z[i]!) * Math.cos(psi), own = { ...c, s: i + Math.max(-0.5, Math.min(0.5, along)), d: (c.pos[0] - line.x[i]!) * Math.cos(psi) - (c.pos[2] - line.z[i]!) * Math.sin(psi) };
-    v.step(dt, bot.control(own, dt), []); if (c.upsideDown || frame > 240 && c.speed < 2) { if (++slow > 60) return Infinity; } if (c.s >= stage.road.length) return (frame - (c.s - stage.road.length) / Math.max(1e-3, c.s - before)) * dt;
+    const before = c.s, on = line === stage.road;
+    let own = c;
+    if (!on) {
+      while (i < line.count - 2 && (line.x[i + 1]! - c.pos[0]) ** 2 + (line.z[i + 1]! - c.pos[2]) ** 2 <= (line.x[i]! - c.pos[0]) ** 2 + (line.z[i]! - c.pos[2]) ** 2) i++; const psi = line.psi[i]!, along = -(c.pos[0] - line.x[i]!) * Math.sin(psi) - (c.pos[2] - line.z[i]!) * Math.cos(psi);
+      own = { ...c, s: i + Math.max(-0.5, Math.min(0.5, along)), d: (c.pos[0] - line.x[i]!) * Math.cos(psi) - (c.pos[2] - line.z[i]!) * Math.sin(psi) };
+    }
+    v.step(dt, bot.control(own, dt), []); if (Math.abs(c.d) > limit) return Infinity; if (c.upsideDown || frame > 240 && c.speed < 2) { if (++slow > 60) return Infinity; } if (c.s >= stage.road.length) return (frame - (c.s - stage.road.length) / Math.max(1e-3, c.s - before)) * dt;
   } return Infinity;
 }
 /** one way of driving a stage: which line, and how */
