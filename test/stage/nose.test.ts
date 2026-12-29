@@ -1,10 +1,15 @@
 import { expect, test } from 'bun:test';
-import { CIRCUITS, DUST, OPEN, RANDOM, Surface, type GroundHit } from '../../src/contracts.ts';
+import { CIRCUITS, DUST, OPEN, RANDOM, Surface, type Fit, type GroundHit } from '../../src/contracts.ts';
+import { RunTape, vehicleState } from '../../src/game/pose.ts';
+import { Ghost, packGhost } from '../../src/game/records.ts';
 import { overEdge, Rescue } from '../../src/game/rescue.ts';
 import { LEVELS } from '../../src/shared/help.ts';
+import { planVoice, stageBank, VOICE_COMMON, type VoiceSheet } from '../../src/audio/voice.ts';
+import { Calls, Welcome } from '../../src/game/rules.ts';
+import { coDrivers } from '../../src/shared/codrivers.ts';
 import { suits } from '../../src/shared/fit.ts';
 import { TEAM } from '../../src/sim/tuning.ts';
-import { createBot, createVehicle } from '../../src/sim/index.ts';
+import { createBot, createVehicle, referenceTime } from '../../src/sim/index.ts';
 import { createGround, generateStage, stageById } from '../../src/stage/index.ts';
 import { makePlan } from '../../src/stage/plan.ts';
 import { checkNotes, checkRoad, checkThings, checkTiles } from './checks.ts';
@@ -102,11 +107,45 @@ test('even a key held down all the way does not steer a beginner off the ridge',
   }
 }, 30000);
 
-test('a car, a motorbike and a truck reach the observatory without help', () => {
+test('the calls, including every place to start again, join from what all the co-drivers have already said', async () => {
+  const calls = new Calls(stage.notes)['calls'];
+  expect(calls.length).toBeGreaterThan(45);
+  for (const id of coDrivers()) {
+    const sheet: VoiceSheet = await Bun.file(`assets/audio/voices/${id}/codriver.json`).json(), banks = [stageBank(sheet, spec.id), VOICE_COMMON];
+    const missing = [...calls.map(c => c.clips), new Welcome().words(spec.id, spec.place)].filter(clips => {
+      const pieces = planVoice(clips, sheet, banks);
+      return pieces.map(p => p.key).join('+') !== clips.join('+') || pieces.some(p => !(p.seconds > 0 && p.at >= 0));
+    });
+    expect(missing, id).toEqual([]);
+  }
+});
+
+test('one set of tyres, stiff springs and short gears are quicker here', () => {
+  const team = suits(spec), time = (adjust: Partial<Fit>) => referenceTime(stage, g, 1, 'vesper', { ...TEAM, ...team, ...adjust });
+  const best = time({});
+  expect(time({ tyres: 'team' })).toBe(best);
+  for (const other of [time({ tyres: 'snow' }), time({ tyres: 'road' }), time({ springs: -1 }), time({ gears: 1 }), time(TEAM)]) expect(other).toBeGreaterThan(best);
+}, 60000);
+
+test('a car, a motorbike and a truck reach the observatory without help and their ghosts follow', () => {
   for (const id of ['vesper', 'conker', 'daft'] as const) {
     const fit = { ...TEAM, ...suits(spec, id) }, v = createVehicle(stage, g, id, fit), c = v.state, bot = createBot(stage, 1, id, fit), dt = 1 / 60;
-    let hop = 0, wide = 0, n = 0; for (; n < 60 * 520 && c.s < r.length; n++) { v.step(dt, bot.control(c, dt), []); if (c.s < 320) hop = Math.max(hop, c.airTime); wide = Math.max(wide, Math.abs(c.d)); }
+    const tape = new RunTape(); tape.push(c, 0);
+    let hop = 0, wide = 0, n = 0;
+    for (; n < 60 * 520 && c.s < r.length; n++) {
+      v.step(dt, bot.control(c, dt), []); tape.push(c, (n + 1) * dt);
+      if (c.s < 320) hop = Math.max(hop, c.airTime);
+      wide = Math.max(wide, Math.abs(c.d));
+    }
     if (id === 'vesper') expect(hop).toBeWithin(.15, .58);
     expect([id, c.s >= r.length, wide < 4]).toEqual([id, true, true]);
+    const packed = packGhost(tape, r, spec, id), ghost = Ghost.open(packed, r, spec)!, car = vehicleState();
+    expect(Ghost.carOf(packed)).toBe(id);
+    let miss = 0;
+    for (let t = 0; t < tape.duration; t++) {
+      tape.sample(t, car); const there = ghost.sample(t);
+      for (let i = 0; i < 3; i++) miss = Math.max(miss, Math.abs(there.pos[i] - car.pos[i]));
+    }
+    expect(miss).toBeLessThan(.01); expect(ghost.sample(ghost.duration).pos[1]).toBeGreaterThan(709);
   }
 }, 60000);

@@ -1,5 +1,6 @@
 /** One road from the lake to the observatory. Coordinates here are east and north, the third number the radius of the bend. */
 import { Surface, type StageSpec } from '../../contracts.ts';
+import { NOSE, NOSE_PARTS as parts } from '../../shared/ascent.ts';
 import { lerp, saturate, smoothstep } from '../../shared/mathx.ts';
 import type { Noise2 } from '../../shared/noise.ts';
 import { dsin } from '../dmath.ts';
@@ -12,7 +13,7 @@ import { gardens, orchard } from './nose-lake.ts';
 import { high } from './nose-high.ts';
 import { pass } from './pass.ts';
 
-const LONG = 6727, DAM = 264, TARN = 587;
+const LONG = NOSE.length, DAM = 264, TARN = 587;
 const ice = (x: number, z: number) => ((x - 949) / 60) ** 2 + ((z + 3084) / 37) ** 2;
 /** The flooded valley behind the dam. Its straight edge is the only straight shore in the hills. */
 const reservoir = [
@@ -57,8 +58,6 @@ function surface(s: number) {
   if (s >= 5580 && s < 6430) return s > 5970 && s < 6015 ? Surface.Ice : Surface.Snow;
   return Surface.Gravel;
 }
-const parts: [number, string][] = [[0, 'The quay'], [470, 'The vines'], [1300, 'Beech Wood'], [1880, 'The gallery'], [2625, 'The dam'],
-  [3100, 'High Pasture'], [3910, 'The ladder'], [4940, 'Knife Edge'], [5640, 'The tarn'], [6350, 'Last pitch']];
 
 /** Beyond the far bank the rock stands up in broken teeth. Leave a clear view down the valley to the quay. */
 function land(_: StageSpec, N: Noise2, M: Noise2) {
@@ -167,7 +166,7 @@ export const nose: Later = {
   params: { ...pass.params, half: [4.4, 3.65], maxGrade: .218, topSpeed: 58, grip: 7.1, cutSlope: 2.1, fillSlope: 3.15, ditch: .05,
     treeline: () => 335, density: .026, homes: 0, bluff: 0, stones: .28, skirts: .26, onward: .62 },
   species: { ...pass.species, ...orchard },
-  roads: [{ id: 'nose-1', name: 'The Nosebleed', look: 'nose_cloud', seed: 923, length: LONG, difficulty: .76 }],
+  roads: [NOSE],
   looks: ['nose_cloud'], names: [['The'], ['Nosebleed']], gap: ' ', sheer: 'exact', sea: 0, land,
   wood: (N, x, z) => smoothstep(-540, -600, z) * smoothstep(-1510, -1210, z) * smoothstep(30, -180, x) * saturate(.72 + N.at(x / 124, z / 111)),
   water: () => [{ s: 2820, side: -1, ford: false, y: DAM - 3.5, count: reservoir.length,
