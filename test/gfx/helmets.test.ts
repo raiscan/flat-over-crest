@@ -37,24 +37,24 @@ test('both scarves lift in the wind, stay tied to the coat in a fall and leave w
   act.update({ ...m, pillion: false }); expect(at('crew_mate_scarf')).toBeNull(); expect(at('crew_rider_scarf')).toBeTruthy();
 });
 
-// A gap along the bike proves that no point on one helmet can touch the other.
-function headGap(act: Act, nodes: Node[]) {
+// If there is daylight along this line, no point of one part can touch the other.
+function clearance(act: Act, nodes: Node[], front = 'crew_rider_head', back = 'crew_mate_head', rise = 0) {
   const extent = (name: string, sign: number) => {
     const node = nodes.find(n => n.name === name)!, { at, q } = act.pose(name, node.rotation, node.translation)!;
     let end = -Infinity;
     for (const { position: v } of node.parts) for (let i = 0; i < v.length; i += 3) {
-      const z = rotate(q, [v[i], v[i + 1], v[i + 2]])[2];
-      end = Math.max(end, sign * (at[2] + z));
+      const [, y, z] = rotate(q, [v[i], v[i + 1], v[i + 2]]);
+      end = Math.max(end, sign * (at[2] + z + rise * (at[1] + y)));
     }
     return end * sign;
   };
-  return () => extent('crew_mate_head', -1) - extent('crew_rider_head', 1);
+  return () => extent(back, -1) - extent(front, 1);
 }
 
 test('the short peak clears the rider when the reader looks down at the notes', async () => {
   const act = actOf('puddle')!, m = picture(), { car } = m;
   const nodes = parseGLB(await Bun.file('assets/car/puddle/car.glb').arrayBuffer());
-  const gap = headGap(act, nodes);
+  const gap = clearance(act, nodes);
   for (const [speed, brake, up] of [[0, 0, 0], [14, 0, 0], [14, 1, 0], [28, 0, 1]]) {
     car.speed = speed; car.brake = brake; car.shed = [1, 0, up, 0]; act.update(m);
     expect(gap()).toBeGreaterThan(.005);
@@ -70,7 +70,7 @@ test('the passenger keeps clear for the whole hands-off jump on either pair of h
   // The crest from the riding test, a shallow landing with both hands still up, and a fast jump in a bend.
   for (const [speed, rise, steer] of [[21, 1, 0], [24, .4, 0], [48, .9, 1]]) {
     const act = actOf('puddle')!, m = picture(), events: SimEvent[] = [];
-    const gap = headGap(act, heads), oldGap = headGap(act, [...old.nodes.values()]);
+    const gap = clearance(act, heads), oldGap = clearance(act, [...old.nodes.values()]);
     const ramp = (s: number) => rise * Math.max(0, Math.min((s - 18) * .23, (37 - s) * 1.61 / 12));
     const v = fixture(Surface.Gravel, ramp).vehicle('puddle');
     v.setAids(LEVELS.strong); v.place(0, 0, true, speed);
@@ -95,6 +95,24 @@ test('the passenger keeps clear for the whole hands-off jump on either pair of h
     }
     expect(wave).toBeGreaterThan(.99);
     expect({ overlaps, oldOverlaps }, speed + ' m/s').toEqual({ overlaps: 0, oldOverlaps: 0 });
+  }
+});
+
+test('the peg clears the book and the scarf clears the rider when Second Wind lets go', async () => {
+  const act = actOf('secondwind')!, m = picture(), { car } = m;
+  car.speed = 36; car.throttle = 1;
+  for (const suffix of ['', '_lod1', '_lod2']) {
+    const nodes = parseGLB(await Bun.file('assets/car/secondwind/car' + suffix + '.glb').arrayBuffer());
+    const book = clearance(act, nodes, 'notes', 'crew_mate_head'), heads = clearance(act, nodes, 'crew_mate_head', 'crew_rider_head');
+    // The rider looks over the basket. The short ends fly back below the goggles.
+    const scarf = suffix === '_lod2' ? null : clearance(act, nodes, 'crew_mate_scarf', 'crew_rider_head', .5);
+    for (let i = 0; i < 48; i++) {
+      const turn = i * Math.PI / 24, bank = .375 * Math.sin(turn);
+      car.quat = [0, 0, Math.sin(bank), Math.cos(bank)]; car.wheels[0].steer = .42 * Math.cos(turn);
+      car.shed = [.7, 0, i / 12, .5]; m.time += m.dt; act.update(m);
+      expect(book()).toBeGreaterThan(0); expect(heads()).toBeGreaterThan(0);
+      if (scarf) expect(scarf()).toBeGreaterThan(0);
+    }
   }
 });
 
@@ -123,11 +141,14 @@ test('both helmets wear the paint of the bike and keep an opening at every dista
 });
 
 test('the three colours in a checked scarf run from under the goggles into the collar', async () => {
-  for (const id of ['kettle', 'sidekick', 'longweekend']) {
+  for (const [id, who, thread] of [
+    ['kettle', 'rider', 'worsted'], ['sidekick', 'rider', 'worsted'], ['longweekend', 'rider', 'serge'],
+    ['secondwind', 'rider', 'worsted'], ['secondwind', 'mate', 'serge'],
+  ]) {
     const nodes = parseGLB(await Bun.file('assets/car/' + id + '/car.glb').arrayBuffer());
     const colours = (piece: string, low: number, high: number) => {
       const result = new Set<string>();
-      for (const { material, position: p } of nodes.find(n => n.name === 'crew_rider_' + piece)!.parts) {
+      for (const { material, position: p } of nodes.find(n => n.name === 'crew_' + who + '_' + piece)!.parts) {
         let from = Infinity, to = -Infinity;
         for (let i = 0; i < p.length; i += 3) if (Math.abs(p[i]) < .09 && p[i + 2] < -.08) {
           from = Math.min(from, p[i + 1]); to = Math.max(to, p[i + 1]);
@@ -137,6 +158,6 @@ test('the three colours in a checked scarf run from under the goggles into the c
       return result;
     };
     const chin = colours('head', -.08, -.03), coat = colours('chest', .50, .56);
-    expect([...chin].filter(m => coat.has(m)), id).toHaveLength(3);
+    for (const dye of [thread, 'wool', 'mustard']) expect(chin.has(dye) && coat.has(dye), id + ' ' + who + ' ' + dye).toBeTrue();
   }
 });

@@ -28,6 +28,7 @@ export interface Make {
   /** what the rider wears, and the co-driver on the back */ clothes: Clothes; mate: Clothes; helmets: [Helmet, Helmet];
   /** use another part of a pale livery for the band */ band?: 'secondary' | 'accent';
   /** the rider's boots have iron soles of this material, and move by themselves */ iron?: string;
+  /** level with the pedals all the way round */ flatBoots?: boolean;
   /** the far-away block that casts the shadow: body, bars (height of middle, height) */ block: [body: number, bars: number];
   rim: { base: V; roughness?: number; metallic?: number };
   /** cast instead of wires: arms, how wide one is, how far it leans round, two and two (a fork) */ cast?: [arms: number, wide: number, sweep?: number, forked?: boolean];
@@ -192,7 +193,7 @@ export function cycle(id: Bike, make: Make, head: V, brake: V, build: (p: Press)
     p.box('stand', dark, foot, [.072, .014, .085]);
     build(p);
     const stripe: [number, number] = [make.band === 'secondary' ? .5 : make.band === 'accent' ? .84 : .15, .94];
-    crew(p, 'rider', make.clothes, { tails: true, helmet: make.helmets[0], stripe, iron: make.iron });
+    crew(p, 'rider', make.clothes, { tails: true, helmet: make.helmets[0], stripe, iron: make.iron, flatBoots: make.flatBoots });
     crew(p, 'mate', make.mate, { passenger: true, tails: true, helmet: make.helmets[1], stripe }); notes(p, 'notes');
     for (const node of p.nodes.values()) for (const part of node.parts) used.add(part.material);
     p.write(dir + 'car' + (lod ? '_lod' + lod : '') + '.glb');

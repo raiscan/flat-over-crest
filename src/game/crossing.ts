@@ -27,8 +27,15 @@ export class Crossing {
   }
 
   /** lifts off and brakes as much as that takes; changes `c` */
-  ease<T extends Controls>(dt: number, c: T, car: VehicleState, others: readonly VehicleState[]): T {
-    const most = this.limit(dt, car, others); if (car.speed <= most - 0.5) return c; c.throttle = 0; c.brake = car.speed > 0.8 ? Math.max(c.brake, saturate((car.speed - most) * 0.4)) : 0; return c;
+  ease<T extends Controls>(dt: number, c: T, car: VehicleState, others: readonly VehicleState[], bicycle = false): T {
+    const most = this.limit(dt, car, others); if (car.speed <= most - 0.5) return c;
+    const brake = car.speed > .8 ? saturate((car.speed - most) * .4) : 0;
+    if (bicycle) {
+      // Squeezing both feet is also a brake. A single foot must come up, whichever one it is.
+      c.handbrake = Math.max(c.handbrake, brake, Math.min(c.throttle, c.brake));
+      c.brake = 0;
+    } else c.brake = car.speed > .8 ? Math.max(c.brake, brake) : 0;
+    c.throttle = 0; return c;
   }
 
   /** Somebody who stands or crawls where the two ways cross, seen from the way of `car`: as if they stood on it. null: nobody it has to look out for. Written into `out` */
