@@ -51,6 +51,7 @@ export const HUD_CSS = PEDAL_CSS + MAP_CSS + FACE_CSS + SIGNAL_CSS + css`
 .foc.compact .foc-climb-goal .goal svg { width: 35u; height: 35u; }
 
 /* ---- clock */
+.foc-hud.survive { display: none; }
 .foc-hud.arena :is(.foc-clock, .foc-prog, .foc-lights) { display: none; }
 .foc-clock { position: absolute; left: 0; top: 0; width: 350u; height: 122u; border-left: 7u solid var(--sig); padding: 15u 0 0 22u; }
 .foc-clock .foc-label { font-size: 19u; }
@@ -396,7 +397,7 @@ export class Hud {
     const raid = standing(this.ctx.host.privateer); toggle(this.el, 'raid', !!raid); this.clockLabel.textContent = raid || 'Stage time';
     toggle(this.el, 'hill', !!info.spec.hill); this.high = this.target = -1;
     this.dials = info.dials; this.fit(); if (info.spec.hill) this.drawPrompts(); this.signals.begin(!!info.dials?.blown);
-    toggle(this.el, 'arena', !!info.spec.arena);
+    toggle(this.el, 'arena', !!info.spec.arena); toggle(this.el, 'survive', info.spec.arena === 'survive');
     this.ring.el.hidden = info.spec.arena !== 'points'; toggle(this.el, 'for-points', !this.ring.el.hidden);
     this.roads = info.spec.arena ? undefined : info.roads; this.silver = info.preview.medals.silver; this.navigate();
     this.tripText.data = '';

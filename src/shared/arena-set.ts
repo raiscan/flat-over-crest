@@ -6,6 +6,7 @@ import { hash01 } from './rng.ts';
 
 export type ArenaMode = NonNullable<StageSpec['arena']>;
 export const POINTS: StageSpec = { ...BULLRING, id: 'bullring-points', arena: 'points' };
+export const SURVIVE: StageSpec = { ...BULLRING, id: 'bullring-survive', arena: 'survive' };
 export const HIGH = 1.15;
 export type Pitch = { x: number; z: number; yaw: number; cos: number; sin: number };
 const at = (x: number, z: number, yaw: number): Pitch => ({ x, z, yaw, cos: dcos(yaw), sin: dsin(yaw) });
@@ -30,6 +31,7 @@ const cars = [
   car(6, 'bogey', 200, 93, 41), car(7, 'errand', 236, 236, 229), car(8, 'chaperone', 184, 50, 42),
 ];
 export const SETS: Record<ArenaMode, readonly ObjectPlan[]> = {
+  survive: [],
   drive: [cars[1], cars[3], cars[4], cars[5], cars[7]],
   points: [
     ...cars, { kind: 'row', count: 38, path: arc }, { kind: 'row', count: 33, path: line },

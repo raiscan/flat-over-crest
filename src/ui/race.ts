@@ -175,8 +175,8 @@ export class LoadingScreen implements Screen {
     const hill = spec.hill && hillById(spec.id);
     this.map.el.hidden = !!hill || !!spec.arena; this.tipWord.textContent = hill ? 'Pick a line' : 'Co-driver says';
     if (spec.arena) {
-      this.placeEl.textContent = 'The shed'; this.name.textContent = spec.name; this.facts.textContent = spec.arena === 'points' ? 'For points' : 'Just drive';
-      this.tip.textContent = spec.arena === 'points' ? 'Knock one over. Go for a jump while the rest fall.' : 'Try the horn.'; this.map.clear(); this.hasMap = true; this.serial++; this.shots.show(null);
+      this.placeEl.textContent = 'The shed'; this.name.textContent = spec.name; this.facts.textContent = spec.arena === 'points' ? 'For points' : spec.arena === 'survive' ? 'Dodge' : 'Just drive';
+      this.tip.textContent = spec.arena === 'points' ? 'Knock one over. Go for a jump while the rest fall.' : spec.arena === 'survive' ? 'Watch the wheels.' : 'Try the horn.'; this.map.clear(); this.hasMap = true; this.serial++; this.shots.show(null);
       this.progress(0, 'Raking the sand'); return;
     }
     if (hill) {

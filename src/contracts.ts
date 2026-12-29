@@ -66,7 +66,7 @@ export interface StageSpec {
   /** how high the biggest ramp is; 1.12 is the usual one */
   leap?: number;
   /** No road, stages or medals. The place and look still say what the sand and sunlight are made of. */
-  arena?: 'drive' | 'points';
+  arena?: 'drive' | 'points' | 'survive';
 }
 
 /** What a tyre (or a boot) is touching. */
@@ -745,6 +745,7 @@ export interface RivalFrame {
 
 /** What the game tells the picture for every frame. One object, reused; the picture side copies what it keeps. */
 export interface SceneFrame {
+  /** In the ring only. One when the car is as flat as a pancake. */ flat?: number;
   /** In a maker’s window. Omitted everywhere else, including the normal garage. */
   dealer?: CarId;
   /** The shed. No sheet unless pull is set. Negative keeps it on, 0 waits for the first picture, then seconds since the tug. */

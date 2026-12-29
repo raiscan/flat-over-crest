@@ -442,13 +442,13 @@ export class CameraRig {
       if (isOnboard) view.mode = 'chase';
       fov = follow(this.downhill, car, this.ground, arm, aim, mode === 'far', lookBack);
     } else if (arena) {
-      const far = mode === 'far', side = lookBack ? -1 : 1, distance = far ? 14 : 10.7;
+      const small = this.stage.spec.arena === 'survive', far = mode === 'far', side = lookBack ? -1 : 1, distance = small ? 7.1 : far ? 14 : 10.7, ahead = small ? 3.6 : 5;
       round = aside;
       const sx = side * Math.sin(this.heading - round), sz = side * Math.cos(this.heading - round);
       arm[0] = p[0] + distance * sx; arm[2] = p[2] + distance * sz;
       const row = (outside(arm[0], arm[2]) - FIRST) / TREAD;
-      arm[1] = Math.max(this.rideY + (far ? 8.2 : 6.3), LOW + 3.2 + row * RISE);
-      aim[0] = p[0] - sx * 5; aim[1] = this.rideY + Math.max(.9, bodyHeight * .4); aim[2] = p[2] - sz * 5;
+      arm[1] = Math.max(this.rideY + (small ? 3.75 : far ? 8.2 : 6.3), LOW + 3.2 + row * RISE);
+      aim[0] = p[0] - sx * ahead; aim[1] = this.rideY + (small ? .8 : Math.max(.9, bodyHeight * .4)); aim[2] = p[2] - sz * ahead;
       fov = far ? 52 : 54;
     } else if (hill) {
       if (isOnboard) view.mode = 'chase';

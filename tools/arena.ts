@@ -27,7 +27,7 @@ type Driver = 'lap' | 'pedal' | 'bank' | 'bank+horn' | 'clumsy' | 'horn' | 'aim'
 function trial(id: Monster, who: Driver, seed = 0) {
   const lap = who === 'lap', bank = who === 'bank' || who === 'bank+horn';
   const { stage, ground } = lap ? empty : set;
-  const v = createVehicle(stage, ground, id), c = v.state, run = new ArenaRun(ground, id, v, !lap), board = run.chain!;
+  const v = createVehicle(stage, ground, id), c = v.state, run = new ArenaRun(ground, id, v, stage), board = run.chain!;
   const events: SimEvent[] = [], pedal: Controls = { ...neutral }, flight = new Flight();
   const rx = lap ? 56 : EAST + 1.4, rz = lap ? 40 : SOUTH + 1.4;
   v.setAids(LEVELS.medium); v.setHeld(false);

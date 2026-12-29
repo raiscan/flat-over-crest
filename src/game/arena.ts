@@ -1,4 +1,5 @@
-import type { CarId, Controls, Ground, SimEvent, Vehicle } from '../contracts.ts';
+import type { CarId, Controls, Ground, SimEvent, StageData, Vehicle } from '../contracts.ts';
+import { BULL, Survive } from './survive.ts';
 import { Chain } from './chain.ts';
 import { START } from '../shared/bullring.ts';
 import { Contact, Smash, type Look } from '../sim/smash.ts';
@@ -8,16 +9,32 @@ import { datan2 } from '../stage/dmath.ts';
 export class ArenaRun {
   readonly smash: Smash;
   readonly chain?: Chain;
-  constructor(ground: Ground, id: CarId, private readonly vehicle: Vehicle, points = false) {
-    if (points) this.chain = new Chain();
+  readonly survive?: Survive;
+  constructor(ground: Ground, id: CarId, private readonly vehicle: Vehicle, stage?: StageData) {
+    if (stage?.spec.arena === 'points') this.chain = new Chain();
     if (!(ground instanceof ArenaGround)) throw new Error('The ring needs its floor');
     ground.reset(); this.smash = new Smash(ground, [new Contact(id, vehicle.state)]);
+    if (stage?.spec.arena === 'survive') {
+      this.survive = new Survive(stage, ground, id, vehicle);
+      this.smash.drivers.push(new Contact(BULL.id, this.survive.bull.truck.state));
+    }
   }
   private down = 0;
   private stalled = 0;
   step(dt: number, hands: Controls, events: SimEvent[], look?: Look, from = 0) {
     const { vehicle } = this;
+    if (this.survive) {
+      // A shove shouldn't dent a door or break a window.
+      let keep = from;
+      for (let i = from; i < events.length; i++) {
+        const e = events[i];
+        if (e.type !== 'impact' && e.type !== 'backfire') events[keep++] = e;
+      }
+      events.length = keep;
+      this.survive.step(dt);
+    }
     this.smash.step(dt, events, look);
+    if (this.survive?.squashed) return;
     this.chain?.step(vehicle.state, events, from, this.smash.falling);
     const { quat: q, vel } = vehicle.state;
     const tilt = q[0] * q[0] + q[2] * q[2], stuck = vel[0] * vel[0] + vel[2] * vel[2] < 9;
@@ -31,6 +48,7 @@ export class ArenaRun {
 
   right(nudge = false) {
     const { vehicle } = this;
+    if (this.survive?.squashed) return;
     this.chain?.rescue();
     const { pos, quat: q } = vehicle.state, yaw = datan2(2 * (q[0] * q[2] + q[1] * q[3]), 1 - 2 * (q[0] * q[0] + q[1] * q[1]));
     vehicle.place(pos[0] + START, pos[2], false, nudge ? 3.8 : 0, yaw);

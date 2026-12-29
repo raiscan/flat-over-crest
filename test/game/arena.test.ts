@@ -6,6 +6,7 @@ import { layOut } from '../../src/gfx/props/layout.ts';
 import { neutral } from '../../src/game/input.ts';
 import { STEP } from '../../src/game/rules.ts';
 import { BANK, BULLRING, EAST, FIRST, LOW, outside, RAMPS, RISE, START, TREAD } from '../../src/shared/bullring.ts';
+import { POINTS } from '../../src/shared/arena-set.ts';
 import { LEVELS } from '../../src/shared/help.ts';
 import { MONSTERS } from '../../src/shared/monsters.ts';
 import { arenaTuning, Bank } from '../../src/sim/arena.ts';
@@ -144,7 +145,7 @@ test('the bicycle, quads and stone wheels turn here and a fall puts the rider ba
 });
 
 test('rescue by hand or after a roll cannot pay for the hop or keep the clock going', () => {
-  const v = createVehicle(stage, ground, 'stilts'), run = new ArenaRun(ground, 'stilts', v, true), log: SimEvent[] = [];
+  const v = createVehicle(stage, ground, 'stilts'), run = new ArenaRun(ground, 'stilts', v, { ...stage, spec: POINTS }), log: SimEvent[] = [];
   v.setHeld(false); v.setAids(LEVELS.medium);
   const c = v.state, board = run.chain!;
   c.quat[0] = 1; c.quat[1] = c.quat[2] = c.quat[3] = 0; c.airTime = .6;

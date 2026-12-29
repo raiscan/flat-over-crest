@@ -44,6 +44,8 @@ import type {
 } from '../ui/types.ts';
 import type { Entry } from '../net/table.ts';
 import { Signal } from '../net/wire.ts';
+import { SURVIVE } from '../shared/arena-set.ts';
+import { BULL } from './survive.ts';
 import { ArenaRun } from './arena.ts';
 import { Best, type Chain } from './chain.ts';
 import { CameraRig, DRIVE_CAMERAS, newCamera, type ViewMode } from './camera.ts';
@@ -431,7 +433,7 @@ class Rally {
       },
       drive(controls) { rally.gameControls = controls; },
       start(id, rival, heat) {
-        const spec = typeof id !== 'string' ? id : stageById(id) ?? hillById(id) ?? ROADS.find(stage => stage.id === id)
+        const spec = typeof id !== 'string' ? id : id === SURVIVE.id ? SURVIVE : stageById(id) ?? hillById(id) ?? ROADS.find(stage => stage.id === id)
           ?? (rally.requested?.spec.id === id ? rally.requested.spec : randomStage(id));
         const foe = rival && FOES.find(f => f.name.startsWith(rival)); return rally.start(spec, foe ? { ghost: false, against: foe.name } : heat ? { ghost: false, cross: { heat, grid: 5 } } : { ghost: true });
       },
@@ -740,10 +742,14 @@ class Rally {
         this.audioFrame.rain = air.rain; this.audioFrame.wind = air.wind;
       }
       this.stages.report(0.95, spec.hill ? 'Warming up the bike' : 'Rolling out the car'); this.world.drive(car instanceof HillBike ? car.id : spec.arena ? this.driver : null, false, spec.arena ? this.colours : undefined);
-      await this.world.carReady(race).catch(error => console.warn('The car before stays', error));
+      await this.world.carReady(race).catch(error => {
+        if (spec.arena === 'survive') throw error; // only the closed car we asked for
+        console.warn('The car before stays', error);
+      });
       this.foe = null; this.against = race && !this.job && !this.duel?.racing ? this.requested?.options.dust !== undefined ? companion(this.dust.on?.no ?? 0, this.dust.roads.findIndex(r => r.id === this.requested!.spec.id)) : foeOf(this.requested?.options.against) : null;
       const them = this.duel?.racing ? this.duel.theirs : this.against;
-      await this.world.rival(them && { id: them.car, livery: them.livery, metal: them.metal, mate: 'mate' in them ? them.mate : undefined }).catch(error => console.warn('The other car could not be fetched', error));
+      if (spec.arena === 'survive') await this.world.rival(BULL);
+      else await this.world.rival(them && { id: them.car, livery: them.livery, metal: them.metal, mate: 'mate' in them ? them.mate : undefined }).catch(error => console.warn('The other car could not be fetched', error));
       if (race && !this.job && !this.duel?.racing && loaded.stage.road.lap) { const four = invited ?? circuitFoes(spec.place, this.settings.car), there = await this.world.rivals(four.map(f => ({ id: f.car, livery: f.livery, metal: f.metal }))); this.pack = four.filter((_, i) => there[i]); }
       { const p = loaded.stage.props.find(p => p.type === 'passer' || p.type === 'tipped'), look = race && p && !this.duel?.racing && !isLegend(this.settings.car) ? legend() : null; this.wreck = null; this.scene.modelled = false; if (look) { await this.world.park(look).catch(error => console.warn('The van stayed at home', error)); this.scene.modelled = true; if (p!.type === 'tipped') this.wreck = wreck(p!, look); } }
       const options = this.requested?.options;
@@ -793,6 +799,7 @@ class Rally {
 
   /** car and set-up as they are chosen now: what the vehicle on the road was built from */
   private get driver() {
+    if (this.requested?.spec.arena === 'survive') return 'fubuki';
     const id = this.requested?.options.arena ?? this.settings.car;
     return this.requested?.spec.arena === 'points' && !monsterFrame(id) ? 'pogo' : id;
   }
@@ -886,7 +893,7 @@ class Rally {
     }
     this.tape.prepare(Math.min(stage.medals.bronze + 30, 720));
     // In a race of two even an ordinary car can get a shove from a tank.
-    this.arena = stage.spec.arena ? new ArenaRun(loaded.ground, this.activeCar, this.vehicle!, stage.spec.arena === 'points') : null;
+    this.arena = stage.spec.arena ? new ArenaRun(loaded.ground, this.activeCar, this.vehicle!, stage) : null;
     const fun = this.justForFun = !!this.arena || forFun(this.activeCar) || !!this.duel?.racing && forFun(this.duel.theirCar);
     const { rwc, rxwc, dust } = this.requested!.options;
     this.deeds = !this.arena && !this.records.trying /* a gift that is gone tomorrow is none */ && !this.job && !this.hired && !this.duel?.racing && rwc === undefined && rxwc === undefined && dust === undefined;
@@ -1478,7 +1485,7 @@ class Rally {
     const scene = this.scene, car = this.pictured, rig = this.rig!, stage = this.current!.stage, state = this.phase;
     const isPhoto = this.screen === 'photo', replay = state === 'replay';
     const view = isPhoto ? 'photo' : replay ? REPLAY_VIEWS[this.replayView].mode
-      : state === 'menu' || this.screen === 'loading' ? 'menu' : state === 'intro' ? 'intro' : this.mode;
+      : state === 'menu' || this.screen === 'loading' ? 'menu' : state === 'intro' ? 'intro' : this.arena?.survive ? 'chase' : this.mode;
     for (let i = 0; i < this.events.length; i++) {
       const event = this.events[i];
       if (event.type === 'trick' && event.what === 'jack' && car.shed?.[2] && state === 'running') {
@@ -1571,7 +1578,7 @@ class Rally {
     if (!paused && this.greeting.length) { if (this.phase === 'intro' || this.phase === 'countdown') this.tell(this.greeting, true); this.greeting = []; }
     if (!paused) { for (let i = 0; i < this.events.length; i++) this.audio.event(this.events[i]); for (const t of this.world!.thuds) this.audio.thud(t); }
     // what is heard is seen: only for the picture, after the film and the other player have got theirs. The tractor has its own time for it
-    if (this.audio.bang() > 0.25 && !paused && (!CAR_SPEC[this.activeCar].up || monsterFrame(this.activeCar))) this.events.push(FLAME);
+    if (this.audio.bang() > 0.25 && !paused && !this.arena?.survive && (!CAR_SPEC[this.activeCar].up || monsterFrame(this.activeCar))) this.events.push(FLAME);
     if (this.audio.bang(true) > 0.25 && this.scene.rival && !paused && (!CAR_SPEC[this.scene.rival.id].up || monsterFrame(this.scene.rival.id))) this.duel?.rival.events.push(FLAME);
     if (this.phase !== 'running' || paused || !this.settings.rumble || this.clock < this.rumbleAt) return;
     if (audio.cheese) this.rumbleHit = Math.max(this.rumbleHit, tremor(audio.cheese, car));
@@ -1696,7 +1703,10 @@ class Rally {
       interpolateCar(this.pictured, this.previous, this.vehicle.state, saturate(this.accumulator / STEP));
     }
     const { foe } = this, { head } = this.scene.lights;
-    if (live) this.exchange(live, stamp); else this.scene.rival = !foe || !this.world!.company ? null : replay ? foe.film(this.playback.time, head) : foe.show(saturate(this.accumulator / STEP), head);
+    this.scene.flat = this.arena?.survive?.flat;
+    if (live) this.exchange(live, stamp);
+    else if (this.arena?.survive) this.scene.rival = this.arena.survive.bull.show(saturate(this.accumulator / STEP));
+    else this.scene.rival = !foe || !this.world!.company ? null : replay ? foe.film(this.playback.time, head) : foe.show(saturate(this.accumulator / STEP), head);
     if (this.field) {
       this.others.length = 0; let first: RivalFrame | null = null, s = this.scene.car?.s ?? 0; for (const f of this.field.drivers) { const o = replay ? f.film(this.playback.time, head) : f.show(saturate(this.accumulator / STEP), head); if (!o) continue; this.others.push(o); o.lights.lead = false; if (o.car.s > s) { s = o.car.s; first = o; } }
       this.scene.lights.lead = !first && s > 15; if (first && s > 15) first.lights.lead = true; this.scene.rival = this.others.shift() ?? null; this.scene.others = this.others;
