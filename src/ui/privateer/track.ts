@@ -128,7 +128,7 @@ export const CLUB_CSS = css`
 .club-book { position: absolute; left: var(--by); top: 0; width: min(1050u, calc(100% - var(--by))); max-height: 100%; display: flex; flex-direction: column; background: rgba(11,13,14,.93); border-top: 3u solid var(--ink); padding: 22u 28u; pointer-events: auto; }
 .club-title { font: 600 44u/1 'FOC Cond',sans-serif; display: flex; align-items: center; justify-content: space-between; margin-bottom: 18u; }
 .club-title small { font-size: 26u; color: var(--sig); }
-.club-book svg { width: 24u; height: 24u; color: var(--sig); vertical-align: middle; margin-left: 6u; }
+.club-book svg { display: inline-block; width: 24u; height: 24u; color: var(--sig); vertical-align: middle; margin-left: 6u; }
 .club-times { overflow-y: auto; min-height: 0; touch-action: pan-y; }
 .club-grid { width: 100%; display: grid; grid-template-columns: 1fr .92fr 1.13fr 1.1fr 1.1fr; align-items: center; padding: 13u 12u; gap: 9u; border-bottom: var(--hairline) solid var(--hair); text-align: left; font: 500 29u/1.1 'FOC Cond',sans-serif; font-variant-numeric: tabular-nums; }
 .club-grid b { font-weight: 600; }

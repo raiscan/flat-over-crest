@@ -31,6 +31,7 @@ export const PRACTICE_CSS = css`
 .foc.compact .mile-clock { padding: 10u 15u; gap: 12u; }
 .foc.compact .mile-clock svg { width: 93u; height: 110u; }
 .foc.compact .mile-clock .now { font-size: 49u; }
+.foc.compact .mile-clock small { font-size: 21u; }
 .foc.compact .mile-clock b { font-size: 27u; }
 .foc.compact .mile-note { max-width: 506u; padding: 10u 16u; }
 .foc.compact .mile-note .answer { font-size: 35u; }
@@ -108,7 +109,7 @@ export class ClubHud {
       if (x !== this.x || z !== this.z) { this.x = x; this.z = z; this.dot.setAttribute('transform', 'translate(' + x + ' ' + z + ')'); }
     }
     const free = f.time < 8 || Math.abs(f.speed) < .5;
-    const amount = p.test?.goal === 'speed' ? speedValue(p.value, units) : p.test?.goal === 'stop' ? Math.floor(p.value * 10) / 10 : p.value;
+    const amount = p.test?.goal === 'speed' ? speedValue(p.score, units) : p.test?.goal === 'stop' ? Math.floor(p.score * 10) / 10 : p.score;
     if (!changed && this.speed === p.speed && this.angle === p.angle && this.amount === amount && this.result === p.result && this.hint === p.hint && this.reason === p.reason && this.pull === p.pull && this.unit === units && this.free === free) return;
     this.speed = p.speed; this.angle = p.angle; this.amount = amount; this.result = p.result; this.hint = p.hint; this.reason = p.reason; this.pull = p.pull; this.unit = units; this.free = free;
     const { test, mark, result } = p, goal = test?.goal;
@@ -119,17 +120,17 @@ export class ClubHud {
     const home = p.loop === p.home;
     if (test && !home) { answer = 'Back to ' + p.home.name.toLowerCase(); words = 'Across the pits for this test.'; }
     else if (why) {
-      if (test) number = p.value + ' / ' + p.mark;
+      if (test) number = p.score + ' / ' + p.mark;
       [answer, words] = flick(p, units);
     } else if (test) {
       switch (goal) {
         case 'time': number = mark.toFixed(1) + ' s'; answer = 'Lap in ' + stageTime(p.target); words = 'Same pace as the test.'; break;
         case 'stop': number = mark.toFixed(1) + ' s'; answer = 'Stop between the flags'; words = p.hint || 'After the flags, before the arch.'; break;
-        case 'bumps': number = p.value + ' / ' + mark; answer = 'At most ' + mark + ' bumps'; words = 'One whole lap. Mind the trees.'; break;
-        case 'jump': number = Number(mark.toFixed(3)) + ' m'; answer = p.value ? p.value.toFixed(1) + ' m in the air' : 'Over the brow'; words = 'Take a long run at the jump.'; break;
+        case 'bumps': number = p.score + ' / ' + mark; answer = 'At most ' + mark + ' bumps'; words = 'One whole lap. Mind the trees.'; break;
+        case 'jump': number = Number(mark.toFixed(3)) + ' m'; answer = p.score ? p.score.toFixed(2) + ' m in the air' : 'Over the brow'; words = 'Take a long run at the jump.'; break;
         case 'speed': number = speedValue(mark, units) + unitsOf(units); answer = amount + unitsOf(units); words = 'Best speed anywhere on this road.'; break;
       }
-      if (result) { words = answer; answer = term(p); }
+      if (result) { words = goal === 'stop' ? p.score.toFixed(1) + ' s · Back to the pits to try again.' : answer; answer = term(p); }
     }
     toggle(this.note, 'good', home && (why ? p.reason === 'count' : result === 'pass' || result === 'fine'));
     toggle(this.note, 'try', home && (why ? !!p.reason && p.reason !== 'count' && p.reason !== 'swing' : result === 'again'));

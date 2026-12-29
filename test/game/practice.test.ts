@@ -59,7 +59,7 @@ test('a line needs a whole lap, the three clocks are separate and old set-ups st
 
 test('only a real flick adds to the chalk marks, and the count is free to start again', () => {
   const { p, pass } = visit('i3');
-  for (const result of ['', 'pass', 'fine'] as const) { pass(20, 17, [{ type: 'flick' }]); expect(p.result).toBe(result); }
+  for (const result of ['', 'pass', 'fine'] as const) { pass(20, 17, [{ type: 'flick' }]); expect(p.result).toBe(result); expect(p.reason).toBe('count'); }
   p.reset(p.home); expect(p.value).toBe(0);
   p.reset(LOOPS[0]); pass(80, 17, [{ type: 'flick' }]); expect(p.value).toBe(0);
 });
@@ -79,4 +79,24 @@ test('a tap, a pole and one long scrape, a landing, a run through the trap and a
   stop.pass(ARCH, 1);
   for (let i = 0; i < 49; i++) stop.pass(ARCH - 6, 0);
   expect(stop.p.result).toBe('fine');
+});
+
+test('the number on the verdict belongs to the run just finished, even as the next begins', () => {
+  const bad = visit('w2'); bad.cross();
+  const hit: SimEvent = { type: 'impact', speed: 4, kind: Hit.Tree, pos: [0,0,0], normal: [0,1,0] };
+  for (let i = 0; i < 3; i++) { bad.pass(30, 12, [hit]); for (let j = 0; j < 100; j++) bad.pass(34); }
+  bad.lap(73); expect(bad.p.result).toBe('again'); expect(bad.p.value).toBe(0); expect(bad.p.score).toBe(3);
+  for (let i = 0; i < 621; i++) bad.pass(25);
+  expect(bad.p.result).toBe(''); expect(bad.p.score).toBe(0);
+  const run = visit('i1'); run.cross(); run.pass(177, run.p.fine); run.lap(68);
+  expect(run.p.result).toBe('fine'); expect(run.p.score).toBe(run.p.fine);
+});
+
+test('a stop keeps its verdict until the driver comes round again or goes back to the pits', () => {
+  const stop = visit('l2'); stop.cross();
+  for (let i = 0; i < 700; i++) stop.pass(ARCH - 4, 0);
+  expect(stop.p.result).toBe('fine'); expect(stop.p.value).toBeLessThan(1);
+  stop.cross(); expect(stop.p.result).toBe('');
+  stop.pass(ARCH + 55); expect(stop.p.result).toBe('again');
+  stop.p.reset(stop.p.home); expect(stop.p.result).toBe(''); expect(stop.p.value).toBe(0);
 });
