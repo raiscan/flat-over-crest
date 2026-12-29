@@ -70,7 +70,8 @@ function dressBack(stage: StageData, k: Kit): PropPlacement[] {
 }
 
 /** One turn, after the last die has been thrown. Tiles and things beside a circuit know only one lap. */
-export function turned(stage: StageData, { kit, bridges }: Dressing): StageData {
+export function turned(stage: StageData, { kit, bridges, welcome }: Dressing): StageData {
+  const original = stage.props.slice(); welcome?.();
   const road = turnedRoad(stage.road), { L } = kit, props = dressBack(stage, kit);
   for (const { s, d } of stage.terrain.levels) for (let i = 0; i < s.length; i++) { s[i] = L - s[i]; d[i] = -d[i]; }
   const { once, joker, crossing, shut } = stage;
@@ -83,7 +84,7 @@ export function turned(stage: StageData, { kit, bridges }: Dressing): StageData 
     }
   }
   if (crossing) { crossing.road = L - crossing.road; crossing.lane = L - crossing.lane; }
-  return { ...stage, road, props, ...once && { once: turnedRoad(once) }, ...joker && { joker: turnedRoad(joker) }, grazing: { road: stage.road, props: stage.props },
+  return { ...stage, road, props, ...once && { once: turnedRoad(once) }, ...joker && { joker: turnedRoad(joker) }, grazing: { road: stage.road, props: original },
     splits: stage.splits.map(s => road.length - s).reverse(), cameras: stage.cameras.map(c => ({ ...c, s: road.length - c.s })).reverse(),
     notes: stage.once ? [] : writeNotes(kit.carver, stage.colliders, bridges, road) };
 }

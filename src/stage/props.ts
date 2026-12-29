@@ -13,7 +13,7 @@ import { CLIFFS, SPECIES, WALL_KINDS } from './species.ts';
 import type { Collector, Zone } from './scatter.ts';
 import type { Yards } from './yard.ts';
 
-export interface Dressing { kit: Kit; props: PropPlacement[]; /** circles in which nothing grows */ zones: Zone[]; /** circles that are cleared when everything has grown */ late: Zone[]; cameras: StageData['cameras']; splits: number[]; bridges: number[]; /** where there is gravel instead of grass */ yards: Yards; shut?: StageData['shut'] }
+export interface Dressing { kit: Kit; welcome?: () => void; props: PropPlacement[]; /** circles in which nothing grows */ zones: Zone[]; /** circles that are cleared when everything has grown */ late: Zone[]; cameras: StageData['cameras']; splits: number[]; bridges: number[]; /** where there is gravel instead of grass */ yards: Yards; shut?: StageData['shut'] }
 
 /** the tools a place gets to put its own things beside the road; `d` and `side` positive = right */
 export interface Kit {
@@ -274,9 +274,8 @@ export function dress(c: Carver, ground: Ground, out: Collector): Dressing {
   for (const [side, len, n] of [[-calm, 14, 42], [calm, 11, 26]] as const) [L + 23, L + 37, L + 51].some(s => gather({ s, side, len, n, back: 5.5, last: true }));
   [-calm, calm].some(side => [17, 27].some(s => gather({ s, side, len: 8, n: 14, back: 5.5, last: true }))); const late = zones.splice(before);
   // On the way back the old service tent is the stop control. The far side has room for spectators.
-  if (spec.back && props.some(p => p.type === 'start')) {
+  const welcome = spec.back && props.some(p => p.type === 'start') ? () => {
     [-21, -36, -50].some(s => gather({ s, side: -calm, len: 10, n: 32, back: 5.5, last: true }));
-    zones.length = before;
-  }
-  return { kit, props, zones, late, cameras, splits, yards, shut: kit.shut, bridges: plan.burns.filter(b => b.ford === undefined).map(b => b.s) };
+  } : undefined;
+  return { kit, welcome, props, zones, late, cameras, splits, yards, shut: kit.shut, bridges: plan.burns.filter(b => b.ford === undefined).map(b => b.s) };
 }

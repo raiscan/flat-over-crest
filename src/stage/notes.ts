@@ -41,7 +41,7 @@ export function writeNotes(c: Carver, colliders: ColliderData, bridges: number[]
   const jumps = back ? track.jumps.map(j => ({ ...j, s: L - j.s })).reverse() : track.jumps;
   const ditchL = back ? c.ditchR.slice().reverse() : c.ditchL, ditchR = back ? c.ditchL.slice().reverse() : c.ditchR;
   const notes: (PaceNote & { end: number })[] = [], bends = findBends(road).filter(b => b.s0 > 8 && b.s0 < L - 5);
-  const ix = (s: number) => Math.max(1, Math.min(road.count - 2, Math.round(s - road.s0)));
+  const ix = (s: number) => Math.max(1, Math.min(road.count - 2, back ? Math.round(s - road.s0) : Math.round(s) - road.s0));
   /** how much of its weight the car loses at s (positive over a crest), as a share of g */
   const lift = (s: number) => { const i = ix(s), v = speed[i]; const a = Math.max(0, i - 4), b = Math.min(road.count - 1, i + 4); return -((road.grade[b] - road.grade[a]) / (b - a)) * v * v / 9.81; };
   const peak = (a: number, b: number, sign: number) => { let m = 0, at = a; for (let s = a; s <= b; s += 2) { const q = lift(s) * sign; if (q > m) { m = q; at = s; } } return { m, at }; };
