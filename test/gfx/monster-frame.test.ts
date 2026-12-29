@@ -1,5 +1,5 @@
 import { expect, spyOn, test } from 'bun:test';
-import { CAR_SPEC, Surface, type SceneFrame, type Vec3 } from '../../src/contracts.ts';
+import { CAR_SPEC, Hit, Surface, type SceneFrame, type SimEvent, type Vec3 } from '../../src/contracts.ts';
 import { vehicleState } from '../../src/game/pose.ts';
 import { MONSTERS, TRAVEL } from '../../src/shared/monsters.ts';
 import { Guest } from '../../src/gfx/guest.ts';
@@ -7,7 +7,9 @@ import { Car, qturn } from '../../src/gfx/car.ts';
 import type { Moment, Place } from '../../src/gfx/shed/index.ts';
 import { act, axleZ, corners, joints } from '../../src/gfx/monsters/rig.ts';
 import { frame } from '../../src/gfx/monsters/frame.ts';
-import { fixture } from '../sim/fixture.ts';
+import { BodyKit } from '../../src/gfx/monsters/body.ts';
+import { springs } from '../../src/gfx/monsters/springs.ts';
+import { fixture, gas, run } from '../sim/fixture.ts';
 import { newCamera } from '../../src/game/camera.ts';
 import { Renderer } from '../../src/gfx/renderer.ts';
 import { createEffects } from '../../src/gfx/fx/index.ts';
@@ -96,6 +98,7 @@ test('each rear tyre on a walking beam throws mud from the bars, only a bang lig
     const fire = spray.mock.calls.filter(c => c[1] === SPECK.Flame);
     expect(fire).toHaveLength(28); expect(fire[0][2]).toBeCloseTo(-.73); expect(fire[14][2]).toBeCloseTo(.73);
     expect(spray.mock.calls.some(c => c[1] === SPECK.Clod)).toBeFalse();
+    spray.mockClear(); fx.noPipes = true; fx.update(scene); expect(spray.mock.calls.some(c => c[1] === SPECK.Flame)).toBeFalse();
     spray.mockRestore();
   } finally { unplug(); }
 });
@@ -118,4 +121,21 @@ test('a change of mind while a truck is coming. Two can share a frame and still 
     key = 'fromtomorrow'; await car.choose('pogo'); expect(car.model!.shell?.id).toBe('pickup');
     car.adopt(null);
   } finally { unplug(); }
+});
+
+test('the bed stays on through a bush, a fence, a post, a bale and a plastic block. At the tree it comes off', () => {
+  for (const id of MONSTERS) {
+    const f = fixture(Surface.Tarmac), events: SimEvent[] = [];
+    f.stage.colliders.segments = Float32Array.of(-3, -8, 3, -8, .06, 1.15, Hit.Fence);
+    f.stage.colliders.circles = Float32Array.of(0, -6, .2, 1.15, Hit.Bush, 0, -10, .1, 1.3, Hit.Post, 0, -12, .6, 1.3, Hit.Bale, 0, -14, .5, 1.25, Hit.Block, 0, -31, .7, 4, Hit.Tree);
+    const v = f.vehicle(id); v.place(0, 0, true, 20);
+    const k = new BodyKit(id, 2), p: Vec3 = [0, k.floor + .45, 0];
+    k.spring('bed', p, { lose: 9 }, () => k.box('trim', p, [1, .1, 2]));
+    const s = springs(k.hinges, id), before = { ...moment, car: v.state, events };
+    run(v, 62, gas(0), events); s.update(before);
+    expect(events.filter(e => e.type === 'impact').map(e => e.kind)).toEqual([Hit.Bush, Hit.Fence, Hit.Post, Hit.Bale, Hit.Block]);
+    expect(v.state.speed).toBeGreaterThan(17); expect(s.pose('spring_bed')).toBeTruthy();
+    events.length = 0; run(v, 76, gas(0), events); s.update({ ...before, time: 2 });
+    expect(v.state.speed).toBeLessThan(1); expect(s.pose('spring_bed')).toBeNull();
+  }
 });

@@ -7,6 +7,7 @@ import type { AudioFrame, CarId, RivalFrame, SimEvent, Vec3 } from '../contracts
 import { createEngine, voiceOf, type Engine } from './engine';
 import { Horn } from './horn';
 import { special } from '../shared/shed';
+import { bodyFor } from '../gfx/monsters/rack.ts';
 import { ShedSound } from './tricks';
 import { roadBeds, type AudioLibrary } from './library';
 import type { CarSound } from './mixer';
@@ -65,7 +66,7 @@ export class OtherCar {
   }
 
   /** how hard it has banged in its exhaust since the last call */
-  bang(): number { const { fire } = this; this.fire = 0; return fire; }
+  bang(): number { const { fire } = this; this.fire = 0; return this.shed?.shell?.engine === 'hum' ? 0 : fire; }
 
   hush(time: number): void {
     this.shed?.hush(time); this.horn.release(time);
@@ -77,10 +78,10 @@ export class OtherCar {
   update(other: RivalFrame, frame: AudioFrame, time: number, real = false): void {
     this.heard = time;
     const { car, id } = other, { camera } = frame;
-    const voice = voiceOf(id, other.engine);
-    if (voice !== this.car || id === 'piggyback' && this.shed?.mate !== (other.mate ?? 'rory')) {
+    const shell = bodyFor(id, other.livery.body), hum = shell?.engine === 'hum', voice = hum ? 'piggyback' : voiceOf(id, other.engine);
+    if (voice !== this.car || shell !== this.shed?.shell || id === 'piggyback' && this.shed?.mate !== (other.mate ?? 'rory')) {
       this.shed?.retire(time);
-      this.shed = special(id) ? new ShedSound(id, this.ctx, this.horn, this.library, this.hills, other.mate) : undefined;
+      this.shed = special(id) ? new ShedSound(id, this.ctx, this.horn, this.library, this.hills, other.mate, shell) : undefined;
     }
     if (voice !== this.car) { this.car = voice; this.engine?.setCar(voice, time); }
     const sound = this.sounds[id], cockpit = camera.mode === 'cockpit', trackside = camera.mode === 'replay' || camera.mode === 'far';
@@ -92,7 +93,7 @@ export class OtherCar {
     const near = clamp((FAR - distance) / 120) / (1 + (distance / 13) ** 1.33);
     const { huge } = other, roar = huge ? Math.min(1, near * 1.8) : near;
     this.input.note = other.engine?.note ?? 0;
-    readEngine(car, other.engine?.limit ?? limitOf(id, real), other.engine ? false : !!sound.free, doppler, this.input, CAR_SPEC[id].electric);
+    readEngine(car, other.engine?.limit ?? limitOf(id, real), other.engine ? false : !!sound.free, doppler, this.input, hum || CAR_SPEC[id].electric);
     this.engine?.update(this.input, time);
     steer(this.tail.gain, roar * sound.tail * (cockpit ? 0.45 : 0.68), time);
     steer(this.body.gain, roar * sound.body * (cockpit ? 0.1 : 0.24), time);

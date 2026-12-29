@@ -158,6 +158,7 @@ export class Duel {
   get theirCar(): CarId { return this.theirs?.car ?? 'vesper'; }
   /** what we drive in this race, whatever has been looked at in the garage while its start was on the way */
   get mine(): CarId | undefined { return this.cars?.[0]?.car; }
+  get livery() { return this.cars?.[0]?.livery; }
   /** and who rides on it, as the other computer has dressed them */
   get mate(): CoDriverId | undefined { return this.cars?.[0]?.mate; }
 
@@ -171,7 +172,7 @@ export class Duel {
 
   // ---- for the page
   view(): TwoView {
-    const t = this.table, side = (i: number): TwoSide | null => { const s = t?.seats[i]; return s ? { car: s.entry.car, here: s.here, ready: s.ready, time: s.time, out: s.out, wins: t!.wins[i] } : null; };
+    const t = this.table, side = (i: number): TwoSide | null => { const s = t?.seats[i]; return s ? { car: s.entry.car, body: s.entry.livery.body, here: s.here, ready: s.ready, time: s.time, out: s.out, wins: t!.wins[i] } : null; };
     const me = side(this.side), other = side(1 - this.side); if (me && this.home !== null) { me.time = this.home; me.out = false; } if (other && this.alone) other.out = false; // this table never saw our race, so it cannot say who gave up
     // nobody has won anything yet, or our line was away for so long that the table gave us up, though we are home now
     const open = !t || this.alone || t.phase !== 'lobby' || !(t.wins[0] + t.wins[1]) || this.home !== null && t.seats[this.side]!.time === null, won = open ? null : winner(t!);
