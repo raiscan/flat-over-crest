@@ -1,93 +1,221 @@
-/** Running gear under every body. All the moving pieces, including those on the other side, share the same rest positions with the rig. */
+/** The three frames, from the hubs inwards. All the distances used for moving parts come from the rig. */
 import { Kit, tau, type V } from './kit.ts';
-
 import { axleZ, corners, joints } from './rig.ts';
+import { wheel } from './wheel.ts';
+import { engine, seat } from './cockpit.ts';
 
-function wheel(k: Kit, side: number, at: V) {
-  const [x, r, z] = at, w = k.spec.tyre, a = r - .054;
-  k.lathe('tyre', at, [
-    [-w * .78, .31], [-w * .94, .37], [-w, .51], [-w * .978, a - .09], [-w * .88, a - .025],
-    [-w * .65, a - .006], [0, a], [w * .65, a - .006], [w * .88, a - .025],
-    [w * .978, a - .09], [w, .51], [w * .94, .37], [w * .78, .31],
-  ], k.pick(42, 26, 15));
-  const bars = k.id === 'stilts' ? 19 : k.id === 'pogo' ? 15 : 17;
-  if (k.lod !== 2) for (let i = 0; i < bars; i++) k.both(s => {
-    // The stagger is deliberate. Cut away the heel so mud can leave between the two halves of the V.
-    const theta = tau * (i + s * .15) / bars;
-    k.rotate(at, [theta, 0, 0], () => {
-      const centre: V = [x + s * w * .45, r + a + .012, z];
-      k.rotate(centre, [0, -s * .48, -s * .055], () => {
-        k.box('tyre', centre, [w, .064, .11]);
-        if (!k.lod) k.box('tyre', [x + s * w * .904, r + a - .054, z], [.134, .13, .115]);
-      });
-    });
-  });
-  const rim = x + side * w * .86, n = k.pick(32, 16, 10);
-  k.tube('metal_dark', [x - side * w * .8, r, z], [rim, r, z], .33, .33, n);
-  k.tube('rim', [rim, r, z], [rim + side * .024, r, z], .295, .297, n);
-  if (k.lod !== 2) {
-    k.lathe('metal_bright', [rim + side * .021, r, z], [[-.028, .326], [-.022, .346], [.022, .346], [.028, .326], [.026, .295], [-.026, .295]], n);
-    k.tube('metal_dark', [rim, r, z], [rim + side * .035, r, z], .178, .164, n);
-  }
-  k.tube('metal_bright', [rim, r, z], [rim + side * .077, r, z], .117, .091, n);
-  if (!k.lod) {
-    for (let i = 0; i < 10; i++) {
-      const u = Math.cos(tau * i / 10), v = Math.sin(tau * i / 10);
-      for (const [d, size] of [[.14, .019], [.316, .012]]) {
-        const h = r + u * d, l = z + v * d;
-        k.tube('metal_bright', [rim + side * .03, h, l], [rim + side * .057, h, l], size, size, 6);
-      }
-      const h = r + u * .233, l = z + v * .233;
-      k.tube('trim', [rim, h, l], [rim + side * .025, h, l], .042, .04, 9);
-    }
-  }
-}
+const iron = 'metal_dark', bright = 'metal_bright', black = 'trim';
 
-export function frame(k: Kit) {
-  const { radius: r, track } = k.spec, axles = k.travel.beam ? 3 : 2;
+function runningGear(k: Kit) {
+  const { radius: r, track } = k.spec, axles = k.travel.beam ? 3 : 2, old = k.id === 'stilts';
+  const near = !k.lod, far = k.lod === 2, paint = old ? 'rim' : 'accent';
   for (let i = 0; i < axles * 2; i++) {
     const side = i % 2 ? 1 : -1, at: V = [side * track * .5, r, axleZ(k.id, i >> 1)];
     k.part('wheel_' + corners[i], at, () => wheel(k, side, at));
   }
   for (let j = 0; j < axles; j++) {
-    const z = axleZ(k.id, j);
+    const z = axleZ(k.id, j), f = Math.sign(z), n = k.pick(12, 7, 5);
     k.part('axle_' + corners[j * 2][0], [0, r, z], () => {
-      k.tube('metal_dark', [-1, r, z], [1, r, z], .113, .113, k.pick(14, 9, 6));
-      k.oval('metal_dark', [0, r, z], [.31, .242, .258]);
+      k.tube(iron, [-1, r, z], [1, r, z], old ? .124 : .101, old ? .124 : .101, n);
+      if (far) { k.oval(iron, [0, r, z], [.31, .238, .258], 6, 3); return; }
+      // Cast iron centre, inspection cover, filler and a bright ring of bolt heads.
+      k.lathe(iron, [0, r, z], [[-.33, .11], [-.239, .142], [-.147, .226], [.13, .245], [.226, .141], [.325, .11]], n);
+      const cover = (y: number, d: number, x = 0): V => [x, y + r, z + f * d];
+      k.tube(paint, cover(0, .137), cover(0, .243), .185, .18, n);
+      k.tube(iron, cover(0, .242), cover(0, .291), .155, .099, n);
+      if (near) for (let j = 0; j < 12; j++) {
+        const t = j * tau / 12, x = .16 * Math.cos(t), h = .16 * Math.sin(t);
+        k.tube(bright, cover(h, .24, x), cover(h, .256, x), .013, .013, 5);
+      }
+      k.tube(bright, cover(-.036, .28), cover(-.036, .305), .027, .024, 6);
+      k.both(s => {
+        const a = (x: number, h = 0, d = 0): V => [s * x, r + h, z + f * d];
+        k.tube(paint, a(.555), a(.706), .136, .149, n);
+        k.tube(iron, a(.682), a(.91), .161, .127, n);
+        k.box(iron, a(.386), [.119, .317, .16], near ? .015 : 0);
+        k.tube(paint, a(.482, .051), a(.553, .051), .106, .106, n);
+        if (!near) return;
+        k.tube(bright, a(.694), a(.716), .166, .166, 12);
+        k.tube(bright, a(.348, -.109), a(.434, -.109), .031, .031, 6);
+        k.tube(iron, a(.26, .034, .16), a(.301, .013, 0), .038);
+        k.path(black, [a(.05, .184), a(.33, .139), a(.57, .159), a(.69, .081, .123)], .012, 5);
+      });
     });
   }
-  joints(k.id).forEach(({ kind, pin, length }, i) => k.part('link' + i, pin, () => {
-    const at = (t: number): V => [pin[0], pin[1] + t * length, pin[2]];
-    if (kind === 'shock') {
-      k.tube('metal_bright', pin, at(1), .032);
-      k.tube('cage', pin, at(.61), .068);
-      k.tube('metal_dark', at(.55), at(.64), .073);
-    } else k.tube(kind === 'shaft' ? 'metal_dark' : 'metal_bright', pin, at(1), kind === 'shaft' ? .072 : .035);
-  }));
-  const y = k.floor, c = k.cab;
+  joints(k.id).forEach(({ kind, pin, foot, length }, i) => {
+    // In the drawing all links stand on end along Y. The rig puts each foot on the moving pin.
+    const at = (t: number, x = 0, z = 0): V => [pin[0] + x, pin[1] + t * length, pin[2] + z];
+    const rod = (m: string, a: number, b: number, r: number, n = k.pick(7, 5, 4)) => k.tube(m, at(a), at(b), r, r, n);
+    const collar = (t: number, r: number, m = bright) => rod(m, t - .022 / length, t + .022 / length, r);
+    if (kind === 'shock') k.part('case' + i, pin, () => {
+      const end = k.id === 'pogo' ? .53 : .584;
+      // The case stays the same length. On impact the chrome rod disappears into the seal.
+      rod(old ? 'helmet' : paint, 0, end, .064); collar(end, .072, iron);
+      if (far) return;
+      collar(.07, .071); collar(end - .048, .068, black);
+      const x = -.116 * Math.sign(pin[0]);
+      if (!old) {
+        k.tube('rim', at(.027, x), at(.37, x), .046); k.tube(iron, at(.255, x), at(.287, x), .051);
+        k.path(black, [at(.071), at(-.045), at(-.055, x), at(.044, x)], .014, 5);
+        k.tube(bright, at(.113), at(.113, x), .025);
+      }
+      if (near) {
+        collar(.114, .067, iron);
+        k.tube(bright, at(-.002, -.079), at(-.002, .079), .027, .027, 6);
+        for (let i = 0; i < 5; i++) rod(iron, .436 + i * .013, .441 + i * .013, .066);
+      }
+    });
+    k.part('link' + i, pin, () => {
+      if (kind === 'shock') {
+        rod(bright, .255, 1, .032); if (!far) { rod(iron, .92, 1.02, .049); collar(.909, .049, bright); }
+      } else if (kind === 'shaft') {
+        rod(iron, 0, 1, .068);
+        if (far) return;
+        rod('rim', .576, .921, .075);
+        for (const t of [.06, .94]) {
+          collar(t, .087, paint);
+          if (near) k.tube(bright, at(t, -.108), at(t, .108), .031, .031, 6);
+        }
+        if (near) for (let i = 0; i < 6; i++) rod(black, .148 + .033 * i, .164 + .033 * i, .079);
+      } else if (kind === 'beam') {
+        k.box(paint, at(.5), [.131, length, .193], near ? .03 : 0);
+        if (!far) {
+          k.box(iron, at(.5), [.139, length * .87, .108]);
+          for (const t of [0, .5, 1]) k.tube('rim', at(t, -.108), at(t, .108), .102, .102, near ? 10 : 6);
+        }
+      } else if (kind === 'leaf') {
+        const dir = Math.sign(foot[2] - pin[2]);
+        if (far) { k.box('rim', at(.5), [.125, length, .115]); return; }
+        // Successively shorter leaves, held between two U-bolts above the axle.
+        const leaves = near ? 7 : 3;
+        for (let j = 0; j < leaves; j++) {
+          const z = .131 / leaves, t0 = j * .099, steps = near ? 6 : 4;
+          const rows = Array.from({ length: steps + 1 }, (_, l) => {
+            const t = t0 + l * (1 - t0) / steps, a = ((j - leaves * .5) * z + t * (1 - t) * .406) * dir;
+            return [at(t, -.055, a - .41 * z), at(t, -.055, a + .41 * z), at(t, .055, a + .41 * z), at(t, .055, a - .41 * z)];
+          });
+          k.rail(j % 2 ? 'cage' : iron, rows);
+        }
+        if (near) k.box(bright, at(.884, 0, .038 * dir), [.119, .043, .149]);
+      } else if (kind === 'ram') {
+        if (far) return;
+        rod(bright, .147, 1, .027); rod(iron, 0, .41, .046);
+        if (near) { collar(.417, .049, paint); rod(iron, .971, 1.041, .048); }
+      } else {
+        rod(old ? 'cage' : paint, 0, 1, .039);
+        if (near) for (const t of [.053, .947]) {
+          collar(t, .044, iron);
+          rod(bright, t - .044, t + .044, .037);
+          collar(t < .5 ? .007 : .993, .042);
+        }
+      }
+    });
+    if (near && kind !== 'ram' && kind !== 'beam') k.tube(iron, [pin[0] - .066, pin[1], pin[2]], [pin[0] + .066, pin[1], pin[2]], .051, .051, 6);
+  });
+}
+
+function chassis(k: Kit) {
+  const old = k.id === 'stilts', long = k.id === 'sixpence', near = !k.lod, far = k.lod === 2;
+  const y = k.floor, c = k.cab, top = y - .176, half = k.tail - .12;
+  const m = old ? 'rim' : 'secondary', tube = (a: V, b: V, r = .048, mat = m) => k.tube(mat, a, b, r, r, k.pick(7, 5, 4));
   k.both(s => {
-    const x = s * .44;
-    k.box('cage', [x, y - .24, 0], [.12, .15, k.tail * 1.9], .016);
-    k.path('metal_dark', [[x, y - .14, -1.36], [x, 1, -.5], [x, 1, .45], [x, y - .14, 1.46]], .061);
-    k.path('cage', [[x, y - .18, c - .86], [x, y + 1.098, c - .41], [x, y + 1.098, c + .41], [x, y - .18, c + .5]], .053);
-    k.tube('cage', [-.44, y + 1.098, c + s * .41], [.44, y + 1.098, c + s * .41], .048);
-    k.tube('metal_dark', [x, 1, -.46], [x, y - .16, .51], .042);
-    k.tube('metal_dark', [x, 1, .46], [x, y - .16, -.51], .042);
-  });
-  k.box('metal_dark', [0, 1.0, 0], [.99, .1, 1.08], .036);
-  k.box('interior', [0, y - .08, c], [1.43, .17, 1.58], .035);
-  k.box('interior', [0, y + .055, c + .05], [.51, .115, .55], .041);
-  k.box('interior', [0, y + .396, c + .228], [.49, .79, .12], .04);
-  k.part('crew_one_head', [0, y + .77, c], () => {
-    k.oval('helmet', [0, y + .77, c], [.151, .168, .177]);
-    k.oval('visor', [0, y + .78, c - .054], [.15, .081, .15]);
-  });
-  k.part('crew_one_body', [0, y + .42, c], () => {
-    k.oval('suit', [0, y + .37, c + .023], [.212, .307, .171]);
-    for (const s of [-1, 1]) {
-      k.tube('suit', [s * .181, y + .54, c], [s * .162, y + .442, c - .37], .071, .049);
-      k.tube('suit', [s * .11, y + .185, c + .05], [s * .13, y + .216, c - .427], .1, .087);
-      k.tube('suit', [s * .13, y + .216, c - .427], [s * .13, y + .054, c - .61], .086, .06);
+    const p = (h: number, z: number, w = .4): V => [w * s, h, z];
+    if (old) {
+      k.box(iron, p(top, 0), [.092, .174, 2 * half], near ? .009 : 0);
+      if (!far) for (const h of [top - .096, top + .096]) k.box('rim', p(h, 0), [.143, .028, 2 * half]);
+      for (let j = 0; j < 2; j++) for (const end of [-1, 1]) {
+        const z = axleZ(k.id, j) + end * .664;
+        k.box('rim', p((1.45 + top) / 2, z, .365), [.088, top - 1.42, .102]);
+        if (!far) tube(p(1.45, z, .365), p(top, z - end * .366, .398), .033, iron);
+      }
+    } else {
+      tube(p(top, -half), p(top, half), .056);
+      // The straight truck has square bays, the short one a lower rail that kicks up at either axle.
+      if (long) {
+        k.box(iron, p(top, 0), [.106, .171, 2 * half]);
+        if (!far) {
+          tube(p(top - .276, -half), p(top - .276, half));
+          for (let j = 0; j < 16; j++) tube(p(top - j % 2 * .276, (j / 8 - 1) * half), p(top - (1 - j % 2) * .276, ((j + 1) / 8 - 1) * half), .026);
+        }
+      }
+    }
+    k.path(m, [p(top, -1.448), p(1, -.434), p(1, .437), p(top, 1.481)], .055);
+    for (const f of [-1, 1]) {
+      const a = (long ? .29 : .42) * f;
+      tube(p(1, f * .425), p(top, -f * .414), .039, iron);
+      tube(p(1, a), p(top, a), .046, iron);
+      tube(p(1.37, a), p(top, f * .97), .032);
+      if (!far) {
+        tube(p(top, f * 1.335), p(top - .21, f * (half - .36)), .033, iron);
+        tube(p(top - .21, f * (half - .36)), p(top, f * half), .033);
+        tube(p(y - .04, c + f * .52, .52), p(top, c + f * .52), .041, iron);
+        k.box('rim', p(y - .017, c + f * .52, .52), [.127, .037, .122]);
+        k.box(iron, p(top + .038, axleZ(k.id, f < 0 ? 0 : 1) - f * .241), [.187, .125, .097], near ? .018 : 0);
+      }
+    }
+    if (near && old) {
+      // Ladder to the footboard. A hinged bottom tread on two flat straps.
+      for (const dir of [-1, 1]) {
+        const b = dir * .227;
+        k.path(iron, [p(1.77, b), p(1.685, b, .817), p(1.22, b, .891)], .023, 6);
+        tube(p(1.243, b, .848), p(1.243, b, .921), .026, bright);
+      }
+      for (let i = 0; i < 3; i++) {
+        const h = 1.209 + .217 * i, w = .899 - .035 * i;
+        k.box('rim', p(h, 0, w), [.128, .041, .482], .009);
+        for (let j = -4; j <= 4; j++) k.box(iron, p(h + .02, j * .047, w), [.093, .009, .018]);
+      }
+    }
+    if (!far && !old) {
+      // A U-shaped side hoop beside the oil pan, with a small skid on the show truck.
+      const w = long ? .591 : .722;
+      k.path(m, [p(top, -.595), p(1.14, -.369, w), p(1.14, .353, w), p(top, .617)], .036, k.pick(8, 5, 4));
+      tube(p(1.14, -.369, w), p(1, -.356), .032, iron);
+      tube(p(1.14, .353, w), p(1, .356), .032, iron);
+      if (!long) k.box(iron, p(1.133, 0, w), [.067, .092, .646], near ? .018 : 0);
+    }
+    tube([-.4, top, s * half], [.4, top, s * half], .061, iron);
+    tube([-.4, top, s * 1.405], [.4, top, s * 1.405], .051, m);
+    // A tow loop, and on the high one a chain hanging slightly slack from the back.
+    if (!far) {
+      const d = s * (half + .168);
+      k.path('harness', [[-.134, top, s * half], [-.081, top - .048, d], [.081, top - .048, d], [.134, top, s * half]], .021, 6);
+      if (near && old) {
+        for (let i = 0; i < 17; i++) {
+          const t = i / 16, x = t * .728 - .364, y = top - .728 * t * (1 - t), a = [x, y, s * half] as V;
+          k.rotate(a, [i % 2 * Math.PI / 2, 0, Math.atan(2 * t - 1)], () => k.path(i % 2 ? iron : 'rim', [
+            [x - .032, y, a[2]], [x - .023, y + .017, a[2]], [x + .023, y + .017, a[2]], [x + .031, y, a[2]],
+            [x + .023, y - .017, a[2]], [x - .023, y - .017, a[2]], [x - .032, y, a[2]],
+          ], .007, 4));
+        }
+      }
     }
   });
+  if (!far) {
+    // A radiator with two electric fans, at the end furthest from the engine.
+    const f = old ? 1 : -1, z = f * (old ? .955 : 1.112);
+    k.box(iron, [0, top - .13, z], [.771, .407, .114], near ? .033 : 0);
+    k.both(s => {
+      const a: V = [s * .189, top - .123, z + f * .069];
+      k.tube(black, a, [a[0], a[1], z], .155, .155, near ? 14 : 8);
+      k.tube('rim', a, [a[0], a[1], z + f * .116], .061, .05, 7);
+      if (!near) return;
+      for (let j = 0; j < 6; j++) k.rotate(a, [0, 0, j * tau / 6], () => {
+        k.box('cage', [a[0] - .022, a[1] + .088, a[2] + f * .013], [.051, .107, .017]);
+      });
+      k.path(black, [[s * .347, top - .197, z], [s * .312, top - .347, z * .68],
+        [s * .306, top - .23, -.489 * f], [s * .218, top - .264, f * -.678]], .024, 6);
+      if (s > 0) for (let i = -6; i <= 6; i++) k.box('rim', [i * .056, top - .136, z - f * .061], [.011, .312, .017]);
+    });
+  }
+  k.box(iron, [0, 1.005, 0], [.914, .073, 1.012], near ? .024 : 0);
+  k.box('rim', [0, 1.132, 0], [.433, .217, .81], near ? .052 : 0);
+  if (near) {
+    for (let i = -3; i <= 3; i++) k.box('cage', [i * .11, .966, 0], [.037, .025, .93]);
+    k.both(s => { for (let i = -3; i <= 3; i++) k.tube(bright, [s * .409, .955, i * .14], [s * .409, .976, i * .14], .021, .021, 6); });
+  }
+}
+
+export function frame(k: Kit) {
+  runningGear(k); chassis(k); engine(k); seat(k);
 }

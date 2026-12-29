@@ -128,7 +128,16 @@ vec3 dent(vec3 n, vec3 rel, float h) { vec3 dx = dFdx(rel), dy = dFdy(rel), a = 
  */
 const TREAD = `{
   vec3 hub = part(int(vWhat.x), 4).xyz, w = vRest - hub; vec2 size = hub.z > 0.0 ? uTyreBack : uTyre.yz; float r = length(w.yz), px = length(fwidth(w)), x = w.x / size.y, a = abs(x), turn = atan(w.y, w.z) * size.x, under = size.x - r;
-  if (uTyre.w > 0.5 && a > 0.55) { float ring = smoothstep(0.0055 + px, 0.0055 - px * 0.5, abs(under - 0.047)); vec3 tone = uTyre.x < 0.5 ? vec3(0.80, 0.20, 0.012) : uTyre.x < 1.5 ? vec3(0.74, 0.72, 0.66) : vec3(0.07, 0.40, 0.92);
+  if (uTyre.w > 1.5) {
+    // On the wide tyres the blocks are in the mesh. Add the tiny ribs and mould marks between them and the bead.
+    float rib = abs(fract(26.0 * r) - 0.5), fine = 1.0 - smoothstep(0.004, 0.016, px);
+    float mark = smoothstep(0.925, 0.98, a) * (1.0 - smoothstep(0.574, 0.6, r)) * fine;
+    float lip = (1.0 - smoothstep(0.025, 0.1 + px * 20.0, rib)) * mark;
+    float cut = max(lip, mark * step(0.52, r) * smoothstep(0.6, 1.0, cos(turn / size.x * 160.0 + r * 19.0)));
+    float wear = smoothstep(-0.022, 0.0, -under);
+    s.albedo *= 0.96 + 0.42 * cut + 0.34 * wear + (vnoise3(w * 85.0) - 0.5) * fine * 0.46;
+    n = normalize(mix(n, dent(n, s.rel, 0.0017 * cut), fine)); s.rough -= wear * 0.13;
+  } else if (uTyre.w > 0.5 && a > 0.55) { float ring = smoothstep(0.0055 + px, 0.0055 - px * 0.5, abs(under - 0.047)); vec3 tone = uTyre.x < 0.5 ? vec3(0.80, 0.20, 0.012) : uTyre.x < 1.5 ? vec3(0.74, 0.72, 0.66) : vec3(0.07, 0.40, 0.92);
     s.albedo = mix(s.albedo, tone * (0.86 + 0.28 * vnoise3(w * 160.0)), ring * 0.94); s.rough = mix(s.rough, 0.62, ring); }
   float near = 1.0 - smoothstep(0.004, 0.011, px);
   if (uTyre.x > 0.5 && uTyre.x < 1.5 && under < 0.022) {
@@ -150,6 +159,17 @@ const PLACE_VERTEX = `
     if (uDent[1].w > 0.0 && uBlur.w < 0.5) { vec4 d = dented(v + rest, n); v += d.xyz; hurt = d.w; }
     if (uBlur.w > 0.5) { // a turning wheel: several copies along the way it turns while the shutter is open, each keeping its share of the pixels
       float a = (float(gl_InstanceID) + fract(uTime.z * 0.6180340)) / uBlur.y - 0.5; /* elsewhere in every picture, or the steps between the copies stay visible as teeth */ int w = pt - int(uBlur.z); if (w > 3) w -= 2; q = qmul(q, vec4(sin(0.5 * a * part(uGlow[2], w)), 0.0, 0.0, cos(0.5 * a * part(uGlow[2], w)))); }
+    if (mount.w < 0.0) { // Wide tyres, rig.ts. The bottom remains the bottom as each copy turns.
+      float grow = (floor(-mount.w) - 1.0) * 0.0001, load = fract(-mount.w) * 0.125;
+      vec3 up = qinv(q, qrot(uBodyQuat, vec3(0.0, 1.0, 0.0)));
+      float d = length(v.yz), wall = smoothstep(0.34, 0.53, d);
+      v.yz *= 1.0 + grow * wall / max(0.01, d);
+      float h = rest.y + grow + dot(up, v) - load;
+      float swell = load * wall * (1.0 - smoothstep(0.07, 0.32, h));
+      float crease = cos((up.y * v.z - up.z * v.y) * 36.0 + d * 11.0);
+      v.x += sign(v.x) * swell * (0.134 + 0.046 * crease);
+      v -= up * min(h, 0.0); n = mix(n, -up, 1.0 - smoothstep(-0.016, 0.011, h));
+    }
     if (at.w < 0.5) { rel = vec3(0.0, 0.0, 0.0); prevRel = rel; normal = vec3(0.0, 1.0, 0.0); }
     else { rel = uAt.xyz + at.xyz + qrot(q, v); prevRel = uWas.xyz + at0.xyz + qrot(q0, v); normal = qrot(q, n); }`;
 
@@ -473,7 +493,7 @@ export class Car implements Drawable {
   }
   private bindBody(p: Program, m: CarModel, rig: Rig, eye: ArrayLike<number>, ghost: boolean) {
     const plain = ghost || m.shaped && (!!CAR_SPEC[m.id].rear || this.tyres[0] !== m.fitted); // those have shapes of their own (biketyres.ts, farmtyres.ts)
-    const at = rig.pos, was = rig.was, pe = this.r.view.prevPos; p.t('uParts', rig.table).f('uAt', at[0] - eye[0], at[1] - eye[1], at[2] - eye[2], this.scraped && !ghost ? 1 : 0).f('uWas', was[0] - pe[0], was[1] - pe[1], was[2] - pe[2], 0).f('uBodyQuat', ...rig.quat).v('uMat', m.materials).f('uDirt', ...(ghost ? [0, 0, 0, 0] : this.dirt) as [number, number, number, number]).f('uDirtCol', ...this.dirtColor, ghost ? 0.18 / this.r.air.exposure : 0).v('uDent', ghost ? NONE : this.dents).f('uTyre', plain ? 0 : this.tyres[0], m.tread[0], m.tread[1], plain ? 0 : this.tyres[1]).f('uTyreBack', m.tread[2], m.tread[3]);
+    const at = rig.pos, was = rig.was, pe = this.r.view.prevPos; p.t('uParts', rig.table).f('uAt', at[0] - eye[0], at[1] - eye[1], at[2] - eye[2], this.scraped && !ghost ? 1 : 0).f('uWas', was[0] - pe[0], was[1] - pe[1], was[2] - pe[2], 0).f('uBodyQuat', ...rig.quat).v('uMat', m.materials).f('uDirt', ...(ghost ? [0, 0, 0, 0] : this.dirt) as [number, number, number, number]).f('uDirtCol', ...this.dirtColor, ghost ? 0.18 / this.r.air.exposure : 0).v('uDent', ghost ? NONE : this.dents).f('uTyre', plain || m.springs ? 0 : this.tyres[0], m.tread[0], m.tread[1], m.springs ? 2 : plain ? 0 : this.tyres[1]).f('uTyreBack', m.tread[2], m.tread[3]);
     if (!ghost) { this.lampGlow.set(rig.blur, 8); p.v('uGlow', this.lampGlow); } else { GHOST_GLOW.set(rig.blur, 8); p.v('uGlow', GHOST_GLOW); }
     p.v('uRed', this.red).v('uTripAt', this.trip.at).v('uTripInk', this.trip.ink).t('uLivery', m.livery).t('uFine', m.paintBumps ?? m.livery).t('uCols', m.colors).t('uBumps', m.bumps).v('uDots', m.dots).i('uDotN', ghost || !CAR_SPEC[m.id].dots ? 0 : Math.min(MOST_DOTS, this.dots)).f('uLook', ghost ? this.ghostLook() : 0, m.paintBumps ? 1 : 0, ghost ? 0 : this.snow);
   }

@@ -81,8 +81,19 @@ function draw(model: Awaited<ReturnType<typeof load>>, moved: (name: string, q: 
       if (look.alpha < 1 !== glass) continue; const n = pos.length / 3, room = (n + 2) * 3, S = new Float32Array(room), N = new Float32Array(room), P = new Float32Array(room);
       let uv = plate, col = shades;
       for (let i = 0; i < n; i++) {
-        const t = now.stretch ?? 1, l = i * 3;
-        const p = turn(now.q, [pos[l]!, pos[l + 1]! * t, pos[l + 2]!]), a = turn(now.q, [nrm[l]!, nrm[l + 1]! / t, nrm[l + 2]!]); for (let k = 0; k < 3; k++) { P[i * 3 + k] = p[k]! += now.at[k]! + shift[k]!; N[i * 3 + k] = a[k]!; }
+        const t = (now.stretch ?? 1) > 0 ? now.stretch ?? 1 : 1, l = i * 3;
+        const p = turn(now.q, [pos[l]!, pos[l + 1]! * t, pos[l + 2]!]), a = turn(now.q, [nrm[l]!, nrm[l + 1]! / t, nrm[l + 2]!]);
+        if (now.stretch && now.stretch < 0) {
+          const grow = (Math.floor(-now.stretch) - 1) * .0001, load = (-now.stretch % 1) * .125;
+          const d = Math.hypot(pos[l + 1]!, pos[l + 2]!), f = .5 - now.q[1] ** 2 - now.q[2] ** 2;
+          const ease = (x: number) => { x = Math.max(0, Math.min(1,x)); return x*x*(3-2*x); };
+          const wall = ease((d - .34) / .19), h = CAR_SPEC[id].radius + grow + p[1] * (1 + grow * wall / Math.max(.01, d)) - load;
+          const swell = load * wall * (1 - ease((h - .07) / .25)) * (.134 + .046 * Math.cos((p[2] * f * 2 + p[0] * 2 * (now.q[1] * now.q[3] - now.q[0] * now.q[2])) * 36 + d * 11));
+          const v = turn(now.q, [Math.sign(pos[l]!) * swell, pos[l + 1]! * grow * wall / Math.max(.01,d), pos[l + 2]! * grow * wall / Math.max(.01,d)]);
+          p[0] += v[0]; p[1] += v[1] - Math.min(0,h); p[2] += v[2];
+          if (h < -.016) { a[0] = a[2] = 0; a[1] = -1; }
+        }
+        for (let k = 0; k < 3; k++) { P[i * 3 + k] = p[k]! += now.at[k]! + shift[k]!; N[i * 3 + k] = a[k]!; }
         const d: V = [p[0] - cam.pos[0], p[1] - cam.pos[1], p[2] - cam.pos[2]], z = -dot(d, back); S[i * 3] = w / 2 + f * dot(d, right) / z; S[i * 3 + 1] = h / 2 - f * dot(d, up) / z; S[i * 3 + 2] = z;
       }
       // A floor or a long sign can straddle the eye. Cutting it against the near plane keeps the view from the seat honest.
@@ -143,7 +154,11 @@ rows.forEach((shed, r) => {
     const test = position(id, gallery ? poses[i]! : opt('pose'));
     model.paint = test.paint ? test.paint.map(hex) : chosen;
     const steer = test.steer ?? angle('steer'), travel = test.travel ?? angle('travel'), time = test.time ?? angle('time'), lift = test.lift ?? angle('lift');
-    const car = vehicleState(); car.shed = shed as never; for (const o of car.wheels) { o.contact = true; o.travel = car.wheels.indexOf(o) < 2 ? travel : Number(opt('back-travel', String(travel))); if (test.back !== undefined && car.wheels.indexOf(o) >= 2) o.travel = test.back; o.spin = test.spin ?? spin; } car.wheels[0].steer = car.wheels[1].steer = steer; car.handwheel = steer * 11.5; car.wheels[2].steer = car.wheels[3].steer = test.rear ?? Number(opt('rear', '0'));
+    const car = vehicleState(); car.shed = shed as never; for (const o of car.wheels) { o.contact = true; o.travel = car.wheels.indexOf(o) < 2 ? travel : Number(opt('back-travel', String(travel))); if (test.back !== undefined && car.wheels.indexOf(o) >= 2) o.travel = test.back; o.spin = test.spin ?? spin;
+      if (truck) {
+        o.load = Number(opt('load', String((test.air ?? 0) > 0 ? 0 : (test.push?.[1] ?? 0) > 20 ? 78000 : 16400)));
+        o.contact = !!o.load; o.spinRate = (test.speed ?? angle('speed')) / CAR_SPEC[id].radius;
+      } } car.wheels[0].steer = car.wheels[1].steer = steer; car.handwheel = steer * 11.5; car.wheels[2].steer = car.wheels[3].steer = test.rear ?? Number(opt('rear', '0'));
     car.quat = times(axis(1, 0, 0, test.pitch ?? angle('pitch')), axis(0, 0, 1, test.roll ?? angle('roll')));
     car.throttle = test.throttle ?? angle('throttle'); car.speed = test.speed ?? angle('speed'); car.rpm = angle('rpm'); car.airTime = test.air ?? angle('air'); car.pos[1] = lift;
     if (test.trick) car.shed = [test.trick * .25, test.trick, 0, 0];

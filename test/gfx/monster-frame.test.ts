@@ -1,0 +1,70 @@
+import { expect, test } from 'bun:test';
+import { CAR_SPEC, type Vec3 } from '../../src/contracts.ts';
+import { vehicleState } from '../../src/game/pose.ts';
+import { MONSTERS, TRAVEL } from '../../src/shared/monsters.ts';
+import { qturn } from '../../src/gfx/car.ts';
+import type { Moment, Place } from '../../src/gfx/shed/index.ts';
+import { act, axleZ, corners, joints } from '../../src/gfx/monsters/rig.ts';
+import { frame } from '../../src/gfx/monsters/frame.ts';
+import { Kit } from '../../src/gfx/monsters/kit.ts';
+
+const car = vehicleState(), moment: Moment = { car, events: [], push: [0, 0, 0], parked: false, inside: false, time: 1, dt: .016 };
+const gap = (p: Vec3, q: Vec3) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+function world(p: Place, local: Vec3): Vec3 {
+  const v = qturn(p.q, local);
+  return [v[0] + p.at[0], v[1] + p.at[1], v[2] + p.at[2]];
+}
+for (const id of MONSTERS) {
+  test(id + ' keeps every shaft, leaf, bar and damper on its pins as one end of the axle goes up and the other comes down', () => {
+    const actor = act(id)!, { radius: r } = CAR_SPEC[id], { beam, bump, droop, lock, rear } = TRAVEL[id];
+    const links = joints(id), get = (name: string) => actor.pose(name, [0, 0, 0, 1], [0, 0, 0])!;
+    const axle = (v: Vec3, i: number) => i < 0 ? v : world(get('axle_' + corners[2 * i][0]), [v[0], v[1] - r, v[2] - axleZ(id, i)]);
+    let error = 0;
+    for (const a of [-droop, 0, bump]) for (const b of [-droop, 0, bump]) for (const side of [-1, 1]) {
+      car.shed = [1, 0, beam ? side * .19 : 0, beam ? -side * .19 : 0];
+      for (let i = 0; i < 4; i++) {
+        const w = car.wheels[i]; w.steer = side * (i < 2 ? lock : -rear); w.travel = i % 2 ? b : a;
+        w.contact = w.travel > -droop; w.load = w.travel === bump ? 100000 : 15000; w.spin = i * .3; w.spinRate = i * 16;
+      }
+      actor.update(moment);
+      links.forEach(({ pin, foot, length, kind, from, axle: i }, j) => {
+        const p = get('link' + j), end = world(p, [0, length * p.stretch!, 0]);
+        error = Math.max(error, gap(p.at, axle(pin, from)));
+        if (kind === 'ram') {
+          const s = Math.sign(foot[0]), wheel = get('wheel_' + corners[2 * i + (s > 0 ? 1 : 0)]);
+          const z = Math.sign(foot[2]) * .166, a = car.wheels[i ? 2 : 0].steer * (i === 2 ? .44 : 1);
+          error = Math.max(error, gap(end, [wheel.at[0] - s * .485 * Math.cos(a) + z * Math.sin(a), wheel.at[1] + .03, wheel.at[2] + z * Math.cos(a) + s * .485 * Math.sin(a)]));
+        } else error = Math.max(error, gap(end, axle(foot, i)));
+        if (kind === 'shock') {
+          const barrel = get('case' + j);
+          expect(barrel.stretch).toBeUndefined(); expect(gap(p.at, barrel.at)).toBeLessThan(1e-6);
+        }
+      });
+      for (const name of corners.slice(0, beam ? 6 : 4)) {
+        const p = get('wheel_' + name);
+        const grow = (Math.floor(-p.stretch!) - 1) / 10000, load = -p.stretch! % 1 / 8;
+        expect(grow).toBeLessThanOrEqual(.0105); expect(load).toBeLessThan(.1110001);
+      }
+    }
+    expect(error).toBeLessThan(.00001);
+  });
+  test(id + ' leaves room for the body and uses fewer triangles than the Daft at all three distances', () => {
+    const names = new Set<string>();
+    for (const lod of [0, 1, 2]) {
+      const kit = new Kit(id, lod); frame(kit);
+      const nodes = kit.finish(); let tris = 0, wheels = 0;
+      expect(nodes.length + 73).toBeLessThanOrEqual(128);
+      for (const n of nodes) {
+        if (lod === 0) names.add(n.name);
+        else expect(names.has(n.name)).toBeTrue();
+        for (const part of n.parts) {
+          expect(part.position.every(Number.isFinite) && part.normal.every(Number.isFinite)).toBeTrue();
+          tris += part.index.length / 3;
+          if (n.name.startsWith('wheel_')) wheels += part.index.length / 3;
+        }
+      }
+      expect(tris + [29000, 12200, 3900][lod]).toBeLessThan([78119, 28243, 8366][lod]);
+      expect(wheels).toBeLessThan([23616, 10400, 1872][lod]);
+    }
+  });
+}
