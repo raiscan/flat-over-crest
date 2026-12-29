@@ -162,6 +162,11 @@ export class LoadingScreen implements Screen {
   }
   refresh(): void { this.prompts.set(this.free ? [{ nav: 'back', label: 'Back' }] : []); }
   begin(spec: StageSpec, against?: string, heat = false): void {
+    if (spec.arena) {
+      this.placeEl.textContent = 'The shed'; this.name.textContent = spec.name; this.facts.textContent = 'Just drive';
+      this.tip.textContent = 'Try the horn.'; this.map.clear(); this.hasMap = true; this.serial++; this.shots.show(null);
+      this.progress(0, 'Raking the sand'); return;
+    }
     this.placeEl.textContent = heat ? QUALIFYING : whereabouts(spec);
     this.name.textContent = spec.name;
     this.facts.textContent = [distance(spec.length, this.ctx.settings().units), LOOK_NAME[spec.look], against && `You against ${against}`].filter(Boolean).join('  \u00b7  ');

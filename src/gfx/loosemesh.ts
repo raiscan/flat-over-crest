@@ -12,7 +12,7 @@ const PLAIN = 0, ZINC = 1, WOOD = 2, STRAW = 5, PAINT = 14;
 const OLD = [0x9d, 0x96, 0x81], TORN = [0xd2, 0xb4, 0x82], METAL = [0x77, 0x7f, 0x7c], CORE = [0xd8, 0xcf, 0xbc];
 
 /** collects faces; anticlockwise as seen from outside */
-class Clay {
+export class Clay {
   private p: number[] = []; private n: number[] = []; private t: number[] = []; private c: number[] = []; private i: number[] = [];
   face(points: V3[], tile: number, color: readonly number[], uv: readonly (readonly [number, number])[] = [[0, 0], [1, 0], [1, 1], [0, 1]], normal?: V3): void {
     const at = this.p.length / 3, [a, b, c] = points, u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], n = normal ?? [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = 1 / (Math.hypot(n[0], n[1], n[2]) || 1);

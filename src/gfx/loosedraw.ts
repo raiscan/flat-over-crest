@@ -61,6 +61,8 @@ const surface: SurfaceDef = {
   `,
 };
 
+export { surface as looseSurface, WIDTH };
+
 interface Model { mesh: Mesh; pivot: readonly number[]; bend: readonly number[]; /** pieces that have no place on the thing they come from: the dirt near the ground is not for them */ raise: number; mode: number; list: Uint16Array; n: number; bases: Uint32Array; counts: Uint32Array }
 /** what a piece looked like in the last picture */
 interface Seen { body: Body | null; model: Model | null; was: Float64Array; settled: boolean }

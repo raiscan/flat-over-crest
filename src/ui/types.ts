@@ -169,6 +169,7 @@ export interface TwoHost {
 
 export interface StartOptions {
   ghost: boolean;
+  /** On loan for one visit to the ring. */ arena?: CarId;
   /** the test or rally of the career this is driven for */ career?: string;
   /** the event of the career for grown-ups that is under way */ privateer?: boolean;
   /** against a car that the computer drives: the name of whoever sits in it (src/shared/foes.ts) */ against?: string;

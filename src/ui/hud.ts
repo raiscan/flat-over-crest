@@ -26,6 +26,7 @@ export const HUD_CSS = MAP_CSS + FACE_CSS + SIGNAL_CSS + css`
 .foc-plate-d { background: rgba(8,10,11,.8); contain: layout paint style; }
 
 /* ---- clock */
+.foc-hud.arena :is(.foc-clock, .foc-prog, .foc-lights) { display: none; }
 .foc-clock { position: absolute; left: 0; top: 0; width: 350u; height: 122u; border-left: 7u solid var(--sig); padding: 15u 0 0 22u; }
 .foc-clock .foc-label { font-size: 19u; }
 .foc-clock .t { font: 600 80u/1 'FOC Cond', sans-serif; letter-spacing: .01em; margin-top: 4u; white-space: nowrap; display: flex; align-items: baseline; }
@@ -341,7 +342,8 @@ export class Hud {
   /** a new run: notes, profile, everything back to nought */
   begin(info: RaceInfo): void {
     this.dials = info.dials; this.fit(); this.signals.begin(!!info.dials?.blown);
-    this.roads = info.roads; this.silver = info.preview.medals.silver; this.navigate();
+    toggle(this.el, 'arena', !!info.spec.arena);
+    this.roads = info.spec.arena ? undefined : info.roads; this.silver = info.preview.medals.silver; this.navigate();
     this.tripText.data = '';
     this.splits = info.preview.splits; this.lTrip = this.lNext = this.lAt = -1;
     toggle(this.strip, 'lap', !!info.roads?.once);
