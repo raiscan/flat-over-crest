@@ -10,8 +10,8 @@ import { createGround, generateStage, stageById, STAGES } from '../../src/stage/
 
 // A race against the computer in the real game class, without a picture or a sound. race.test.ts runs this in a process of its own.
 const g = globalThis as any, anything: any = new Proxy(() => {}, { get: (_, k) => k === 'then' || k === Symbol.toPrimitive ? undefined : anything, apply: () => anything, set: () => true });
-const rest = (ms = 8) => new Promise(r => setTimeout(r, ms)), listeners = () => {}, kept = new Map<string, string>();
-Object.assign(g, { window: g, document: { hidden: false, hasFocus: () => true, addEventListener: listeners, querySelector: (q: string) => q.startsWith('meta') ? null : anything }, addEventListener: listeners, innerWidth: 800, innerHeight: 600, devicePixelRatio: 1,
+const rest = (ms = 8) => new Promise(r => setTimeout(r, ms)), listeners = () => {}, kept = new Map<string, string>(), ears: Record<string, ((e: unknown) => void)[]> = {};
+Object.assign(g, { window: g, document: { hidden: false, hasFocus: () => true, addEventListener: listeners, querySelector: (q: string) => q.startsWith('meta') ? null : anything }, addEventListener: (name: string, f: (e: unknown) => void) => { (ears[name] ??= []).push(f); }, innerWidth: 800, innerHeight: 600, devicePixelRatio: 1,
   localStorage: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); }, removeItem: (k: string) => { kept.delete(k); } } });
 let frame: (t: number) => void = () => {}, now = 0;
 g.requestAnimationFrame = (f: (t: number) => void) => { if (f.name === 'frame') frame = f; else setTimeout(() => f(0), 0); return 0; };
@@ -118,7 +118,14 @@ test('play the whole fall straight away and take the next run on the same hill',
   page.retry(); pictures(1);
   expect(state.data).toBe(ground); expect(state.screen).toBe('drive'); expect(state.scene.car.s).toBeCloseTo(0, 2); expect(hud.climbTry).toBe(2);
   pictures(90); expect(state.scene.ghost).not.toBeNull(); expect(state.scene.hillMark.height).toBe(mark.height);
+  // Fall with the bars turned, by keyboard. At the next gate they point ahead.
+  const key = (name: 'keydown' | 'keyup', ...codes: string[]) => codes.forEach(code => ears[name].forEach(f => f({ code, key: code, repeat: false, timeStamp: performance.now(), preventDefault() {}, stopImmediatePropagation() {} })));
+  g.game.drive(null); key('keydown', 'ArrowUp', 'ArrowLeft'); until('finished'); key('keyup', 'ArrowUp', 'ArrowLeft');
+  page.retry(); pictures(60); expect(state.scene.car.s).toBeCloseTo(0, 2); expect(Math.abs(state.scene.car.quat[1])).toBeLessThan(1e-6);
   expect(page.purse.coins).toBe(coins);
   for (const [key, value] of saved) if (key !== 'foc.v1.climb') expect(kept.get(key), key).toBe(value);
+  // Another unit is no reason to forget the help chosen for the hills.
+  g.game.settings({ help: 'custom' }); page.hillBook.help = 'full'; g.game.settings({ aids: { ...g.game.settings({}).aids }, units: 'kmh' }); expect(page.hillBook.help).toBe('full');
+  g.game.settings({ aids: { ...g.game.settings({}).aids, lane: 3 } }); expect(page.hillBook.help).toBeUndefined();
   page.quit(); await rest(); expect(shown.at(-1)).toBe('hills');
 });

@@ -52,12 +52,10 @@ export class HillBook {
     this.read(); // the other player may have gone further in another window
     if (!valid(hill, run) || !higher(run, this.best(hill))) return false;
     const { bike, height, x, s, time } = run, mark: Best = { bike, height, x, s, time, ghost: pack() ?? undefined };
-    this.marks[hill.id] = mark;
-    try { this.store().setItem(KEY, JSON.stringify(this.marks)); }
-    catch {
-      try { this.store().setItem(KEY, JSON.stringify({ ...this.marks, [hill.id]: { ...mark, ghost: undefined } })); }
-      catch { /* The flag will stand for this visit. */ }
-    }
+    const all = this.marks; all[hill.id] = mark;
+    // No room? Leave out this film, then every film. The marks themselves are tiny.
+    for (const book of [all, { ...all, [hill.id]: { ...mark, ghost: undefined } }, Object.fromEntries(Object.entries(all).map(([id, m]) => [id, { ...m, ghost: undefined }]))])
+      try { this.store().setItem(KEY, JSON.stringify(book)); break; } catch { /* The flag will stand for this visit. */ }
     return true;
   }
   reset() { this.help = undefined; this.marks = {}; try { this.store().removeItem(KEY); } catch { /* memory only */ } }

@@ -91,6 +91,9 @@ export class GameInput {
     this.repeatWay = 0;
   }
 
+  /** The bars point ahead again. Whatever is held down stays held. */
+  straighten(): void { this.steer = 0; }
+
   private keydown = (e: KeyboardEvent): void => {
     const skip = this.actions.skipOpening;
     if (skip) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) skip(); return; }
