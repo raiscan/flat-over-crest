@@ -139,6 +139,8 @@ function bank(k: BodyKit, s: number, late = false) {
   });
 }
 
+const rackY = 2.898;
+
 // Press a square of print into a shallow china dish. Draw the flower just once per colour.
 function saucer(k: BodyKit, s: number, z: number, i: number) {
   const n = k.pick(6, 4, 2), rows: V[][] = [], blue = '#184f94';
@@ -147,7 +149,7 @@ function saucer(k: BodyKit, s: number, z: number, i: number) {
     rows.push(Array.from({ length: n + 1 }, (_, col): V => {
       const u = 2 * col / n - 1;
       const a = u * Math.sqrt(1 - v * v / 2), b = v * Math.sqrt(1 - u * u / 2);
-      return [s * (1.166 + .067 * (a * a + b * b) ** 2), 2.853 - .228 * b, z - .228 * s * a];
+      return [s * (1.166 + .067 * (a * a + b * b) ** 2), rackY - .228 * b, z - .228 * s * a];
     }));
   }
   k.drape(rows, [.456, .456], white, pen => {
@@ -160,16 +162,16 @@ function saucer(k: BodyKit, s: number, z: number, i: number) {
     }
     pen.disc('#ffb822', 50, 50, 8);
   }, .032);
-  if (k.lod < 2) k.tube(white, [s * 1.054, 2.853, z], [s * 1.136, 2.853, z], .081, .102, k.pick(10, 7, 4));
+  if (k.lod < 2) k.tube(white, [s * 1.054, rackY, z], [s * 1.136, rackY, z], .081, .102, k.pick(10, 7, 4));
 }
 
 function shields(k: BodyKit, s: number) {
   const rack = () => {
-    k.tube(wood, [s * 1.093, 2.853, -2.544], [s * 1.093, 2.853, 1.817], .05);
+    k.tube(wood, [s * 1.093, rackY, -2.544], [s * 1.093, rackY, 1.817], .05);
     for (let i = 0; i < 4; i++) saucer(k, s, berth(i) - .317, i);
   };
   if (s < 0) { rack(); return; }
-  k.spring('china', [1.122, 2.853, -.388], {
+  k.spring('china', [1.122, rackY, -.388], {
     limit: .001, lose: 9.5, toss: [4.357, 2.244, 1.726],
     off: [[0, .327, 1515, 1511, .49, 'ring'], [.051, .265, 2376, 2373, .39, 'ring']],
   }, rack);
@@ -188,14 +190,14 @@ function pipe(k: BodyKit) {
     const t = j * 2 * Math.PI / 3;
     k.tube(hot, handle, [1.313, 2.848 + .147 * Math.sin(t), valve + .147 * Math.cos(t)], .023, .023, 5);
   }
-  const plug: V = [1.153, 2.319, 2.993];
-  k.rotate(plug, [0, .27, 1.123], () => {
-    k.tube(ink, [1.049, 2.319, 2.993], [1.184, 2.319, 2.993], .147, .217, n);
-    k.tube('rubber', [1.179, 2.319, 2.993], [1.223, 2.319, 2.993], .221, .223, n);
-    k.tube(chrome, [1.223, 2.319, 2.993], [1.274, 2.319, 2.993], .051, .036, n);
+  const plug = (x: number): V => [x, 2.319, 3.215];
+  k.rotate(plug(1.153), [0, .27, 1.123], () => {
+    k.tube(ink, plug(1.049), plug(1.184), .147, .217, n);
+    k.tube('rubber', plug(1.179), plug(1.223), .221, .223, n);
+    k.tube(chrome, plug(1.223), plug(1.274), .051, .036, n);
   });
-  k.hoop(chrome, 'x', [1.201, 2.489, 2.95], .073, .019, k.pick(12, 7, 4));
-  const bead = (t: number): V => [1.165 + .042 * t, 3.008 + .152 * Math.sin(Math.PI * t) - .447 * t, 2.223 + .727 * t];
+  k.hoop(chrome, 'x', [1.201, 2.489, 3.172], .073, .019, k.pick(12, 7, 4));
+  const bead = (t: number): V => [1.165 + .042 * t, 3.008 + .152 * Math.sin(Math.PI * t) - .447 * t, 2.223 + .949 * t];
   k.path(chrome, Array.from({ length: 8 }, (_, j) => bead(j / 7)), .016, 5);
   if (k.lod < 2) for (let i = 0; i <= 11; i++) k.oval(chrome, bead(i / 11), [.037, .037, .037], k.pick(7, 5, 4), 3);
 }
@@ -323,7 +325,7 @@ function towel(k: BodyKit) {
 
 export default {
   id: 'ducks', name, frames: ['sixpence'],
-  line: "They all pull together. That's why it goes sideways.",
+  line: 'They all pull together, which is why it goes sideways.',
   horn: quack, paint: ['#de4338', '#135c7c', '#ffbf38'],
   draw(k) {
     bath(k); tap(k); fittings(k); towel(k);
