@@ -187,11 +187,14 @@ export function checkShell(id: Monster, lod: number, body: Body, sheet?: Signs) 
         verify(t, p.material, node.name, true, hub);
         const sweep = (points: Tri, depth: number) => {
           if (depth === chain.length) { if (depth) verify(points, p.material, node.name, false, hub); return; }
-          const h = chain[depth], spec = h.spec;
-          if (spec.show || !(spec.force || spec.wind || spec.throttle || spec.move || spec.flutter || spec.hang || spec.rear || spec.horn || spec.spin || spec.motor)) {
-            sweep(points, depth + 1); return;
+          const h = chain[depth], spec = h.spec, { hop } = spec;
+          const rotates = !spec.show && (spec.force || spec.wind || spec.throttle || spec.move || spec.flutter || spec.hang || spec.rear || spec.horn || spec.spin || spec.motor);
+          // A horn can move the pin itself. The spring lags behind, so test the stops again halfway and all the way up.
+          for (const f of !rotates ? [0] : chain.length === 1 ? [-1, -.5, 0, .5, 1] : [-1, 0, 1]) {
+            const pose = f ? turn(points, h, f) : points;
+            sweep(pose, depth + 1);
+            if (hop) for (const u of [.5, 1]) sweep(pose.map(a => add(a, hop, u)) as Tri, depth + 1);
           }
-          for (const f of (chain.length === 1 ? [-1, -.5, .5, 1] : [-1, 0, 1])) sweep(turn(points, h, f), depth + 1);
         };
         if (chain.length) sweep(t, 0);
       }

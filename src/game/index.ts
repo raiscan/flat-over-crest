@@ -475,8 +475,16 @@ class Rally {
     if (JSON.stringify(this.purse.allowed(value)) === JSON.stringify(value)) this.records.saveSettings(value); // what is only being tried on is not kept
   }
 
-  /** Who rides on the board: the suit, its sounds and the face on the button. In a race of two that stays whoever the other computer was told at its start; a new choice waits for the next one */
-  private mount(): void { const who = this.hud.mate = this.duel?.racing && this.duel.mate || mateOf(this.settings.coDriver); this.world?.apply({ ...this.settings, coDriver: who }); this.audio.setMate(who); }
+  /** At the table the other computer has already dressed the reader and fitted the body. A new choice waits for the next race. */
+  private mount(): void {
+    const race = this.duel?.racing ? this.duel : null, who = this.hud.mate = race?.mate ?? mateOf(this.settings.coDriver);
+    const s = { ...this.settings, coDriver: who }, id = race?.mine, coat = race?.livery;
+    if (id && monster(id) && coat) {
+      const { primary, secondary, accent, body, number } = coat;
+      s.cars = { ...s.cars, [id]: { ...s.cars[id], body, paint: { primary, secondary, accent } } }; s.number = number;
+    }
+    this.world?.apply(s); this.audio.setMate(who);
+  }
 
   /** a car just chosen may still have to come over the line: say so */
   private async rollOut(): Promise<void> {
@@ -739,7 +747,7 @@ class Rally {
 
   private installCar(car: Vehicle, s = 0): void {
     this.vehicle = car; this.owned = 'strain' in car ? car as Owned : null; this.built = this.choice(); this.builtOn = this.current;
-    this.activeCar = this.settings.car; this.activeTruck = monster(this.activeCar) ? liveryOf(this.settings) : undefined; this.activeReal = this.real; this.scene.unwrecked = isLegend(this.activeCar); this.scene.learner = this.learner; this.scene.alone = !!this.current!.stage.road.lap; this.scene.tyres = fitted(this.fit.tyres, this.current!.stage.spec); this.scene.ringed = this.fit.tyres !== 'team';
+    this.activeCar = this.settings.car; this.activeTruck = monster(this.activeCar) ? this.duel?.livery ?? liveryOf(this.settings) : undefined; this.activeReal = this.real; this.scene.unwrecked = isLegend(this.activeCar); this.scene.learner = this.learner; this.scene.alone = !!this.current!.stage.road.lap; this.scene.tyres = fitted(this.fit.tyres, this.current!.stage.spec); this.scene.ringed = this.fit.tyres !== 'team';
     const engine = this.owned?.tuning.drive ?? null; this.audio.setCar(this.activeCar, this.activeReal, engine, this.activeTruck?.body); if (this.motor) this.applyVolumes();
     this.rig?.setCar(this.activeCar);
     const limit = this.scene.limit = engine?.limit ?? limitOf(this.activeCar, this.activeReal);

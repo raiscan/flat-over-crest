@@ -1,5 +1,6 @@
 import { listen, type BodySound, type Steps } from '../shared/monster-sound.ts';
 import { bodyNoise } from './monster.ts';
+import { knockSpeed } from '../shared/monster-impact.ts';
 import { monster } from '../shared/monsters.ts';
 import type { AudioFrame, CoDriverId, GarageBike, HornKind, ShedCar, SimEvent, Trick, Vec3, VehicleState } from '../contracts';
 import { frameOf } from '../shared/bikes';
@@ -263,8 +264,10 @@ export class ShedSound {
       }
       this.trick(e.what, e.size, time, e.pos);
     } else if ((e.type === 'impact' || e.type === 'land') && time >= this.knock && e.speed > 3) {
+      const speed = e.type === 'impact' && monster(this.id) ? knockSpeed(e) : e.speed;
+      if (speed <= 3) return;
       this.knock = time + .34;
-      const loud = clamp(e.speed / 10, .4, 1);
+      const loud = clamp(speed / 10, .4, 1);
       if (this.id === 'potato') this.play(e.type === 'impact' && e.speed > 7 ? 'feathers' : 'cups', time + .064, loud);
       if (this.id === 'fishtank') this.play('slosh', time + .09, loud);
       if (monster(this.id)) this.play('wallop', time, loud);

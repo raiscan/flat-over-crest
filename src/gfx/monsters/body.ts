@@ -45,6 +45,8 @@ export type Spring = {
   hit?: number;
   /** Throw it clear. 'roll' is a rolling radius. Give 'float' for something light. */
   toss?: V; roll?: number; float?: boolean;
+  /** Tip on its side by the first bounce. Radians around local Z before spinning about X. */
+  lay?: number;
   /** Impact speed at which a clip breaks. Fall open, then lose it altogether. */ hang?: number; lose?: number;
 };
 export type Hinge = { name: string; pin: V; axis: V; spec: Spring };

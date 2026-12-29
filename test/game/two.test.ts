@@ -212,3 +212,26 @@ test('the trucks in the garage: unseen, then Grandad and three with padlock and 
   for (const page of ['rwc', 'rxwc'] as const) { ui.go(page); expect(car()).not.toBe('leek'); ui.go('menu'); expect(car()).toBe('leek'); } // it waits outside
   game.settings({ car: 'tarn' }); ui.go('two'); press('Car'); expect(seen()).toEqual(['grandad', 'leek']); key('back'); press('Back');
 }, 20_000);
+
+test('two Pogos arrive with different bodies. A late change waits for the next race', async () => {
+  await meet(); pages.at(-1)!.go('two');
+  const change = (body: string) => {
+    const { cars } = game.settings({});
+    game.settings({ car: 'pogo', cars: { ...cars, pogo: { ...cars.pogo, body } } });
+  };
+  change('overbite');
+  other.look({ ...entry, car: 'pogo', livery: { ...entry.livery, body: 'pickup' } });
+  await until(() => game.duel!.theirs?.livery.body === 'pickup' && other.theirs?.livery.body === 'overbite');
+  expect(text()).toContain('Overbite'); expect(text()).toContain('Pickup');
+  await off_we_go(); other.loaded(400); await until(() => game.state.phase === 'running');
+  expect(world.applied!.cars.pogo.body).toBe('overbite');
+  const truck = vehicleState(); truck.pos[2] = -26; truck.wheels[3].steer = -.125;
+  await until(() => { other.send(truck, performance.now(), 0); return world.scene?.rival?.car.wheels[3].steer === -.125; });
+  expect(world.scene!.rival!.livery.body).toBe('pickup');
+  change('pickup'); await nap(40);
+  expect(game.settings({}).cars.pogo.body).toBe('pickup'); expect(world.applied!.cars.pogo.body).toBe('overbite');
+  expect(other.theirs!.livery.body).toBe('overbite');
+  other.out(); key('start'); press('Leave the stage');
+  await until(() => other.table!.seats[0]!.entry.livery.body === 'pickup' && other.table!.phase === 'lobby');
+  expect(world.applied!.cars.pogo.body).toBe('pickup'); game.settings({ car: 'vesper' });
+}, 15_000);
