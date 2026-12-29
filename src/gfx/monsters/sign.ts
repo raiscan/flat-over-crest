@@ -1,0 +1,129 @@
+/** A little signwriter. The same strokes go into the masks on the card and into the pictures from the command line.
+ * A point is in hundredths of the sign, from its top left. Letters are single strokes, in tenths of a cap height. */
+import type { Pair } from './kit.ts';
+
+// A pair of digits is one point. A space lifts the brush.
+const letters: Record<string, string> = {
+  A: '094089 1666', B: '090050617364047475685909', C: '7160100108196978', D: '09004072865909', E: '70000979 0464',
+  F: '700009 0464', G: '711001081969786454', H: '0009 7079 0474', I: '1070 4049 1979', J: '107078691908',
+  K: '0009 700579', L: '000979', M: '0900458089', N: '09007970', O: '106071786919080110', P: '09006071736404',
+  Q: '106071776919080110 4679', R: '09006071736404 4479', S: '70100103146475786909', T: '0080 4049', U: '000819697870',
+  V: '004980', W: '0019457980', X: '0079 7009', Y: '004580 4549', Z: '00700979',
+  0: '106071786919080110 0861', 1: '124049 1979', 2: '01106071740979', 3: '0070446475786909',
+  4: '6069 600676', 5: '700004647578691908', 6: '60100108196978756414', 7: '007029', 8: '106071736414030110 146475786919081514',
+  9: '1969787160100103146473', '-': '1464', '.': '4849', '!': '4046 4849', "'": '4032', '/': '0970', '+': '4147 1464',
+  '(': '50112859', ')': '10515819', ',': '484928', '%': '0970 1021221110 5768685957', '£': '7160211128180979 0464', '?': '011060717345 4849', ':': '4243 4748', '&': '79574413205061431308196975', ' ': '',
+};
+type Stroke = [ink: string, width: number, points: Pair[]];
+export class Sign {
+  numbered = false;
+  readonly strokes: Stroke[] = [];
+  line(ink: string, width: number, ...points: Pair[]) { this.strokes.push([ink, width, points]); }
+  fill(ink: string, ...points: Pair[]) { this.line(ink, 0, ...points); }
+  box(ink: string, x: number, y: number, w: number, h: number) { this.fill(ink, [x, y], [x + w, y], [x + w, y + h], [x, y + h]); }
+  disc(ink: string, x: number, y: number, rx: number, ry = rx) {
+    this.fill(ink, ...Array.from({ length: 32 }, (_, i): Pair => [x + rx * Math.cos(i * Math.PI / 16), y + ry * Math.sin(i * Math.PI / 16)]));
+  }
+  text(ink: string, words: string, x = 5, y = 12, width = 90, height = 76, slope = .08, weight = 1.37) {
+    const h = height / 9, w = width / (words.length * 11 - 3 + slope * 9);
+    for (const ch of words.toUpperCase()) {
+      for (const stroke of (letters[ch] ?? letters['?']).split(' ')) {
+        if (!stroke) continue;
+        const pts: Pair[] = [];
+        for (let j = 0; j < stroke.length; j += 2) {
+          const v = Number(stroke[j + 1]);
+          pts.push([x + (Number(stroke[j]) + slope * (9 - v)) * w, y + v * h]);
+        }
+        this.line(ink, -weight * w, ...pts);
+      }
+      x += w * 11;
+    }
+  }
+}
+
+type Print = { x: number; y: number; w: number; h: number; back: string; art: Sign };
+export const paper = 1024;
+const gap = 6;
+/** The three daubs at the foot are for plain painted parts. Everything else is cut to fit the lettering. */
+export class Signs {
+  private jobs = new Map<string, Print>();
+  get numbered() { return Array.from(this.jobs.values()).some(j => j.art.numbered); }
+  private x = 0; private y = 0; private row = 0;
+  reserve(back: string, [width, height]: Pair, draw: (pen: Sign) => void) {
+    const art = new Sign(); draw(art);
+    const key = JSON.stringify([back, width, height, art.numbered, art.strokes]);
+    let job = this.jobs.get(key);
+    if (!job) {
+      const scale = Math.min(440, 480 / Math.max(width, height)), w = Math.max(48, Math.round(width * scale)), h = Math.max(32, Math.round(height * scale));
+      if (this.x + w + 2 * gap > paper) { this.y += this.row; this.x = this.row = 0; }
+      if (this.y + h + 2 * gap > paper - 32) throw Error('The sheet is full. Reuse a sign or make it smaller.');
+      job = { x: this.x + gap, y: this.y + gap, w, h, back, art };
+      this.jobs.set(key, job); this.x += w + 2 * gap; this.row = Math.max(this.row, h + 2 * gap);
+    }
+    return job;
+  }
+
+  print(number = 7, plain = false) {
+    const mask = new Uint8Array(paper * paper * 4), decals = new Uint8Array(mask.length);
+    let ink = '', dye = 0, r = 0, g = 0, b = 0;
+    function colour(value: string) {
+      if (value === ink) return;
+      ink = value;
+      dye = value === 'primary' ? 1 : value === 'secondary' ? 2 : value === 'accent' ? 3 : 0;
+      if (!dye) {
+        if (!/^#[0-9a-f]{6}$/i.test(value)) throw Error('Use paint or six hex digits on a sign. Found ' + value);
+        const n = Number.parseInt(value.slice(1), 16); r = n >> 16; g = (n >> 8) & 255; b = n & 255;
+      }
+    }
+    function put(x: number, y: number) {
+      const i = (y * paper + x) * 4;
+      mask[i] = dye === 1 ? 255 : 0; mask[i + 1] = dye === 2 ? 255 : 0; mask[i + 2] = dye === 3 ? 255 : 0; mask[i + 3] = 255;
+      decals[i] = r; decals[i + 1] = g; decals[i + 2] = b; decals[i + 3] = dye ? 0 : 255;
+    }
+    for (let x = 0; x < paper; x++) {
+      colour(['primary', 'secondary', 'accent'][Math.floor(3 * x / paper)]);
+      for (let y = paper - 32; y < paper; y++) put(x, y);
+    }
+    for (const { x, y, w, h, back, art } of this.jobs.values()) {
+      colour(back);
+      for (let j = y - gap; j < y + h + gap; j++) for (let i = x - gap; i < x + w + gap; i++) put(i, j);
+      let drawing = art;
+      if (art.numbered) {
+        if (plain) continue;
+        drawing = new Sign();
+        drawing.box('#fffae6', 0, 0, 100, 100);
+        drawing.box('#20303a', 2, 3, 96, 94); drawing.box('#fffae6', 4, 6, 92, 88);
+        drawing.text('#172530', String(number).padStart(2, '0'), 12, 16, 76, 68, .14, 1.95);
+      }
+      for (const [paint, size, path] of drawing.strokes) {
+        colour(paint);
+        const pts = path.map(([a, b]): Pair => [x + a * w / 100, y + b * h / 100]);
+        if (size === 0) {
+          for (let j = y; j < y + h; j++) {
+            const edges: number[] = [];
+            for (let p = 0; p < pts.length; p++) {
+              const [a, b] = pts[p], [u, v] = pts[(p + 1) % pts.length];
+              if ((b > j + .5) !== (v > j + .5)) edges.push(Math.round(a + (j + .5 - b) * (u - a) / (v - b)));
+            }
+            edges.sort((a, b) => a - b);
+            for (let p = 0; p + 1 < edges.length; p += 2) {
+              for (let i = Math.max(x, edges[p]); i < Math.min(x + w, edges[p + 1]); i++) put(i, j);
+            }
+          }
+        } else {
+          const radius = Math.max(.7, (size < 0 ? Math.min(-size * w, h * 17) : size * h) / 200);
+          for (let p = 1; p < pts.length; p++) {
+            const [a, b] = pts[p - 1], [u, v] = pts[p], dx = u - a, dy = v - b, d = dx * dx + dy * dy || 1;
+            const left = Math.max(x, Math.floor(Math.min(a, u) - radius)), right = Math.min(x + w, Math.ceil(Math.max(a, u) + radius));
+            const low = Math.max(y, Math.floor(Math.min(b, v) - radius)), high = Math.min(y + h, Math.ceil(Math.max(b, v) + radius));
+            for (let j = low; j < high; j++) for (let i = left; i < right; i++) {
+              const f = i + .5 - a, g = j + .5 - b, t = Math.max(0, Math.min(1, (f * dx + g * dy) / d));
+              if ((f - t * dx) ** 2 + (g - t * dy) ** 2 <= radius * radius) put(i, j);
+            }
+          }
+        }
+      }
+    }
+    return { mask, decals };
+  }
+}

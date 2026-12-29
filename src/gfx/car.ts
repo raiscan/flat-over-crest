@@ -44,14 +44,20 @@ export function hangs(name: string, turn: ArrayLike<number>, at: V, much: number
 
 /** the moving state of one car on screen: a table of where every part is now and was in the last picture */
 class Rig {
-  readonly table: Tex; private data = new Float32Array(5 * ROWS * 4); pos: V = [0, 0, 0]; was: V = [0, 0, 0]; quat: Quat = [0, 0, 0, 1]; private fresh = true; blur = [0, 0, 0, 0];
+  table: Tex; private data = new Float32Array(5 * ROWS * 4); pos: V = [0, 0, 0]; was: V = [0, 0, 0]; quat: Quat = [0, 0, 0, 1]; private fresh = true; blur = [0, 0, 0, 0];
   constructor(private r: Renderer) { this.table = r.g.texture({ width: 5, height: ROWS, format: 'rgba32f', filter: 'nearest', name: 'car parts' }); }
   restart() { this.fresh = true; }
   /** `local` gives each part its own turn and shift in the car's frame, or null to hide it */
   set(parts: Part[], pos: V, quat: Quat, local: (p: Part, i: number) => { q: Quat; at: V; stretch?: number } | null, prevExtra?: (i: number) => { q: Quat; at: V } | null) {
+    if (parts.length > this.table.height) {
+      const g = this.r.g;
+      g.freeTexture(this.table);
+      this.table = g.texture({ width: 5, height: 128, format: 'rgba32f', filter: 'nearest', name: 'car parts' });
+      this.data = new Float32Array(5 * this.table.height * 4); this.fresh = true;
+    }
     const d = this.data; void prevExtra; this.was = this.fresh ? [...pos] : this.pos; this.pos = [...pos]; this.quat = quat;
     parts.forEach((p, i) => {
-      if (i >= ROWS) return; const o = i * 20, l = local(p, i); for (let k = 0; k < 8; k++) d[o + 8 + k] = d[o + k];
+      if (i >= this.table.height) return; const o = i * 20, l = local(p, i); for (let k = 0; k < 8; k++) d[o + 8 + k] = d[o + k];
       if (!l) d[o + 7] = 0; else { const q = qmul(quat, l.q), a = qturn(quat, l.at); d[o] = q[0]; d[o + 1] = q[1]; d[o + 2] = q[2]; d[o + 3] = q[3]; d[o + 4] = a[0]; d[o + 5] = a[1]; d[o + 6] = a[2]; d[o + 7] = 1; }
       if (this.fresh || !d[o + 15]) for (let k = 0; k < 8; k++) d[o + 8 + k] = d[o + k]; d[o + 16] = p.at[0]; d[o + 17] = p.at[1]; d[o + 18] = p.at[2]; d[o + 19] = l?.stretch ?? 0;
     });
@@ -338,7 +344,7 @@ export class Car implements Drawable {
       for (const e of f.events) this.knock(e, car); if (!this.parked) this.cargo?.update(car, f.events, this.ground, f.dt); this.soil(car, f.dt); this.lamps(f); this.count(m, car.s, f.begun ?? 0, f.odometer); this.red = redPlaces(m.id, f.limit ?? Infinity, m.needles.rpm[2], m.dials);
       const dt = Math.max(f.dt, 1e-3), acc: V = f.dt > 0 ? [(car.vel[0] - this.lastVel[0]) / dt, (car.vel[1] - this.lastVel[1]) / dt, (car.vel[2] - this.lastVel[2]) / dt] : [0, 0, 0]; this.lastVel = [...car.vel]; const inv: Quat = [-car.quat[0], -car.quat[1], -car.quat[2], car.quat[3]], la = qturn(inv, acc), ease = 1 - Math.exp(-f.dt * 7); for (let k = 0; k < 3; k++) this.bodyLean[k] += (Math.max(-20, Math.min(20, la[k])) - this.bodyLean[k]) * ease; this.sway(la, f.dt);
       const shake = Math.min(1, Math.abs(car.speed) / 30); this.flapSwing += (Math.max(-0.2, Math.min(0.9, car.speed * 0.013)) + Math.sin(this.time * 31) * 0.10 * shake - this.flapSwing) * (1 - Math.exp(-f.dt * 14)); this.sweep(f.dt, car.speed); this.pull(m, car, f); this.ribbons.update(car, f);
-      if (m.popup) this.pop.update(f.dt, car.pos, car.speed, this.parked ? car.throttle > 0.04 || car.rpm > CAR_SPEC[m.id].limit * 0.5 : car.blade); if (this.acting !== m) { this.acting = m; this.act = special(m.id) ? actOf(m.id) : null; } if (this.act) { const o = this.moment; o.car = car; o.events = f.events; o.dt = f.dt; o.time = this.time; o.push = this.bodyLean; o.parked = this.parked; o.mate = m.mate; o.standing = f.shed?.standing; o.inside = this.inside; o.pillion = f.pillion; o.ground = this.ground; o.camera = this.mine ? undefined : f.camera; o.aspect = this.r.view.aspect; o.reel = this.mine ? null : f.reel; this.act.update(o); } this.pose(this.rig, m, car.pos, car.quat, car.wheels, car, f.dt, false);
+      if (m.popup) this.pop.update(f.dt, car.pos, car.speed, this.parked ? car.throttle > 0.04 || car.rpm > CAR_SPEC[m.id].limit * 0.5 : car.blade); if (this.acting !== m) { this.acting = m; this.act = special(m.id) ? actOf(m.id, m.springs) : null; } if (this.act) { const o = this.moment; o.car = car; o.events = f.events; o.dt = f.dt; o.time = this.time; o.push = this.bodyLean; o.parked = this.parked; o.mate = m.mate; o.standing = f.shed?.standing; o.inside = this.inside; o.pillion = f.pillion; o.ground = this.ground; o.camera = this.mine ? undefined : f.camera; o.aspect = this.r.view.aspect; o.reel = this.mine ? null : f.reel; this.act.update(o); } this.pose(this.rig, m, car.pos, car.quat, car.wheels, car, f.dt, false);
       const b = this.r.main; void b;
     }
     const g = f.ghost, other = g && this.ghostFor(g); this.ghostOn = other;
@@ -370,7 +376,7 @@ export class Car implements Drawable {
   /** what its load, or a boot, does to the ground, for the dust; null: nothing but wheels touches it */ get towed() { return this.shown ? this.tow?.marks ?? this.act?.marks ?? null : null; }
   /** A motorbike that comes back as a ghost brings its rider: the same movements as on the road, from what the run has kept. Whoever drives now has theirs separately. */
   private haunt(f: SceneFrame, g: CarPose, m: CarModel) {
-    if (this.haunted !== m) { this.haunted = m; this.ghostAct = g.shed && special(m.id) ? actOf(m.id) : null; }
+    if (this.haunted !== m) { this.haunted = m; this.ghostAct = g.shed && special(m.id) ? actOf(m.id, m.springs) : null; }
     if (!this.ghostAct || !g.shed) return; const o = this.ghostMoment, c = o.car, way = Math.hypot(g.pos[0] - c.pos[0], g.pos[2] - c.pos[2]);
     if (f.dt > 0 && way < f.dt * 110) { c.speed += (way / f.dt - c.speed) * (1 - Math.exp(-f.dt * 9)); c.s += way; }
     for (let i = 0; i < 3; i++) c.pos[i] = g.pos[i]!; for (let i = 0; i < 4; i++) { c.quat[i] = g.quat[i]!; Object.assign(c.wheels[i]!, g.wheels[i]!); }

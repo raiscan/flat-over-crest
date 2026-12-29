@@ -1,0 +1,219 @@
+/** A body maker can run this on one file before it is in the catalogue. No renderer, network or card. */
+import { readFileSync } from 'node:fs';
+import { basename, resolve } from 'node:path';
+import { brotliCompressSync } from 'node:zlib';
+import { BodyKit, type Body, type Monster, type V, type Steps, type Hinge } from '../src/gfx/monsters/body.ts';
+import { Signs } from '../src/gfx/monsters/sign.ts';
+import { assemble } from '../src/gfx/monsters/coach.ts';
+import { add, cross, sub } from '../src/gfx/monsters/kit.ts';
+import { axleZ } from '../src/gfx/monsters/rig.ts';
+import type { Node } from '../src/gfx/glb.ts';
+import { monster, MONSTER_SPEC, TRAVEL } from '../src/shared/monsters.ts';
+
+export const home = 'src/gfx/monsters/bodies/';
+const pathOf = (file: string) => resolve(file.includes('/') ? file : home + file.replace(/\.ts$/, '') + '.ts');
+export async function readBody(file: string) {
+  const path = pathOf(file), body = (await import(path)).default as Body;
+  if (!body || typeof body.draw !== 'function' || !/^[a-z][a-z0-9]{1,23}$/.test(body.id) || body.id !== basename(path, '.ts')
+    || !body.name?.trim() || !Array.isArray(body.frames) || !body.frames.length || !body.frames.every(monster)) {
+    throw Error('Export one body with id matching the filename, name, frames and draw(k).');
+  }
+  return body;
+}
+export const packed = (file: string) => brotliCompressSync(readFileSync(pathOf(file))).byteLength;
+type Tri = [V, V, V];
+const dot = (a: V, b: V) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+function pierce([a, b, c]: Tri, eye: V, ray: V) {
+  const e = sub(b, a), f = sub(c, a), x = cross(ray, f), d = dot(x, e);
+  if (Math.abs(d) < 1e-10) return Infinity;
+  const r = sub(eye, a), u = dot(r, x) / d, q = cross(r, e), v = dot(ray, q) / d;
+  if (u < -1e-7 || v < -1e-7 || u + v > 1.0000001) return Infinity;
+  const t = dot(f, q) / d;
+  return t > 0 ? t : Infinity;
+}
+/** Clip a triangle against a slab. Testing whole faces matters for wide floors and windscreens. */
+function cut(points: V[], dim: number, limit: number, keep: number) {
+  const out: V[] = [];
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i], b = points[(i + 1) % points.length], yes = (a[dim] - limit) * keep >= 0;
+    if (yes) out.push(a);
+    if (yes !== ((b[dim] - limit) * keep >= 0)) out.push(add(a, sub(b, a), (limit - a[dim]) / (b[dim] - a[dim])));
+  }
+  return out;
+}
+function inside(points: V[], lo: V, hi: V) {
+  for (let j = 0; j < 3 && points.length; j++) points = cut(cut(points, j, lo[j], 1), j, hi[j], -1);
+  return points.length > 0;
+}
+function wheels(id: Monster) {
+  const { radius: r, track, tyre } = MONSTER_SPEC[id], { beam, bump, droop, lock, rear } = TRAVEL[id], all = [];
+  for (let i = 0; i < (beam ? 3 : 2); i++) for (const s of [-1, 1]) {
+    const limit = i === 0 ? lock : rear, n = Math.ceil(limit / .015);
+    // Inflate by the full arc between a checked angle and its halfway point. The cylinder encloses both shoulder and lugs.
+    const arc = Math.hypot(r + .021, tyre + .02) * limit / n;
+    const w = tyre + .02 + arc, radius = r + .021 + arc, end = beam && i ? .19 : 0;
+    const lo = r - droop - end, hi = r + bump + end;
+    const angles = Array.from({ length: n + 1 }, (_, j) => {
+      const a = limit * (2 * j / n - 1); return { a, c: Math.cos(a), s: Math.sin(a) };
+    });
+    all.push({ x: track / 2 * s, z: axleZ(id, i), w, lo, hi, radius, angles });
+  }
+  return all;
+}
+/** Closest approach of every edge to the vertical interval swept by the centre of the tyre, in the plane of the wheel. */
+function touches(poly: V[], lo: number, hi: number, radius: number) {
+  let left = false, right = false;
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i], q = poly[(i + 1) % poly.length], y = p[1], z = p[2], dy = q[1] - y, dz = q[2] - z;
+    if (z * q[2] <= 0) {
+      const v = y + dy * (-z / (dz || 1));
+      if (v >= lo && v <= hi) return true;
+      if (v < lo) left = true; else right = true;
+    }
+    if (Math.abs(z) < radius && y >= lo && y <= hi) return true;
+    for (const h of [hi, lo]) {
+      const t = Math.max(0, Math.min(1, ((h - y) * dy - z * dz) / (dy * dy + dz * dz || 1)));
+      if ((y + t * dy - h) ** 2 + (z + t * dz) ** 2 < radius * radius) return true;
+    }
+  }
+  return left && right;
+}
+
+function sound(steps?: Steps) {
+  if (!steps) return;
+  if (!steps.length || steps.length > 48) throw Error('Give a sound between one and 48 steps.');
+  for (const [at, length, a, b, amount, voice] of steps) {
+    if (![at, length, a, b, amount].every(Number.isFinite) || at < 0 || length <= 0 || at + length > 4 || Math.min(a, b) < 12
+      || Math.max(a, b) > 9000 || amount < 0 || amount > 1 || !['horn', 'sine', 'whine', 'noise', 'clack', 'ring', 'thump'].includes(voice)) {
+      throw Error('Check step ' + [at, length, a, b, amount, voice] + '. Use 0–4 seconds, 12–9000 Hz and 0–1 gain.');
+    }
+  }
+}
+function turn(t: Tri, { spec, axis, pin }: Hinge, f: number) {
+  const max = spec.limit ?? 1, theta = f < 0 ? (spec.low ?? -max) * -f : max * f;
+  const c = Math.cos(theta), s = Math.sin(theta);
+  return t.map(a => {
+    const r = sub(a, pin);
+    return add(add(add(pin, r, c), cross(axis, r), s), axis, dot(axis, r) * (1 - c));
+  }) as Tri;
+}
+export function checkShell(id: Monster, lod: number, body: Body, sheet?: Signs) {
+  const start = performance.now(), built = assemble(id, lod, body, sheet), ms = performance.now() - start;
+  const { nodes, panels, hinges, table, signs } = built, k = new BodyKit(id, lod);
+  const pins = k.pins, tyres = wheels(id), eye = k.spec.eye;
+  const away: V = [-.224, k.floor + .239, eye[2] - .477], near: V = [.224, eye[1] + .181, eye[2] + .186];
+  const rays: V[] = [];
+  for (const x of [-.165, 0, .165]) for (const y of [-.093, 0, .065]) rays.push([x, y, -1]);
+  const names = new Set<string>(), lamps = new Set<string>(), marks = new Set<number>();
+  let triangles = 0, corners = 0;
+  const fail = (why: string): never => { throw Error(body.id + '/' + id + ' LOD ' + lod + ' — ' + why); };
+  if (nodes.length > 128) fail(nodes.length + ' parts. Limit is 128 including the frame.');
+  if (Object.keys(table).length > 40) fail('Use fewer than 41 finishes across the whole truck.');
+  for (const node of nodes) {
+    if (names.has(node.name)) fail('Duplicate part ' + node.name);
+    names.add(node.name);
+  }
+  if (hinges.length > 72) fail('Leave room for the suspension and engine. Use at most 72 moving and hidden parts.');
+  sound(body.horn);
+  if (body.paint && (body.paint.length !== 3 || body.paint.some(c => !/^#[0-9a-f]{6}$/i.test(c)))) fail('The three works colours need six hex digits each.');
+  for (const h of hinges) {
+    sound(h.spec.stop); sound(h.spec.off);
+    for (const key of [h.spec.parent, h.spec.show]) {
+      if (key && !hinges.slice(0, hinges.indexOf(h)).some(p => p.name === 'spring_' + key)) fail(h.name + ' needs ' + key + ' to be drawn first.');
+    }
+    if (!Number.isInteger(h.spec.hit ?? 1) || (h.spec.hit ?? 1) < 1 || (h.spec.low ?? 0) > 0 || (h.spec.duration ?? 1) <= 0) fail('Invalid stop, timing or knock number on ' + h.name);
+    if (!h.pin.every(Number.isFinite) || Math.hypot(...h.axis) < .99 || Object.values(h.spec).flat().some(x => typeof x === 'number' && !Number.isFinite(x))) fail('Invalid hinge ' + h.name);
+    if ((h.spec.limit ?? 1) <= 0 || (h.spec.limit ?? 1) > Math.PI || (h.spec.hang ?? 1) <= 0 || (h.spec.lose ?? 1) <= 0) fail('Use a positive angle up to pi and positive impact speeds on ' + h.name);
+    if ((h.spec.hz ?? 2) > 9 || (h.spec.hz ?? 2) <= 0 || (h.spec.damping ?? .3) <= 0 || (h.spec.damping ?? .3) > 1) fail('Keep ' + h.name + ' within 0–9 Hz and 0–1 damping.');
+  }
+  if (!signs.numbered || !panels.some(n => n.parts.some(p => p.material === 'paint'))) fail('Add a start number with k.number.');
+  function verify(t: Tri, material: string, name: string, home: boolean) {
+    const [a, b, c] = t;
+    const minY = Math.min(a[1], b[1], c[1]), minZ = Math.min(a[2], b[2], c[2]), maxZ = Math.max(a[2], b[2], c[2]);
+    const at = () => name + '/' + material + ' near ' + a.map(x => x.toFixed(3)).join(', ');
+    if (home) {
+      if (Math.hypot(...cross(sub(b, a), sub(c, a))) < 1e-10) fail('Collapsed triangle in ' + at());
+      if (Math.max(...t.map(p => Math.abs(p[0]))) > k.spec.size[0] / 2 + .001 || Math.max(a[1], b[1], c[1]) > k.spec.top! + .001
+        || minZ < k.front - .75 || maxZ > k.tail + .75) fail('Outside the body limits in ' + at());
+      if (name === 'shell' && minY < k.floor + .035) for (let i = 0; i < pins.length; i++) {
+        const d = pierce(t, add(pins[i], [0, -.035, 0]), [0, 1, 0]);
+        if (Math.abs(d - .035) < .012) marks.add(i);
+      }
+      if (material.startsWith('lamp_')) lamps.add(material + (a[0] < 0 ? '-' : '+'));
+    }
+    if (minZ < near[2] && maxZ > away[2] && minY < near[1] && inside(t, away, near)) fail('In the driving seat. ' + at());
+    if (minZ < eye[2] && material !== 'glass' && minY < eye[1] + .34 && Math.max(a[1], b[1], c[1]) > eye[1] - .4) {
+      for (const ray of rays) if (pierce(t, eye, ray) < Infinity) fail('Blocks the road on sight line ' + ray + '. ' + at());
+    }
+    for (const w of tyres) {
+      if (minY > w.hi + w.radius || minZ > w.z + 1.1 || maxZ < w.z - 1.1) continue;
+      if (t.every(p => Math.abs(p[0] - w.x) > 1.05) && (a[0] - w.x) * (b[0] - w.x) >= 0 && (a[0] - w.x) * (c[0] - w.x) >= 0) continue;
+      for (const { a: yaw, c: co, s } of w.angles) {
+        const p = t.map(([x, y, z]): V => [(x - w.x) * co - (z - w.z) * s, y, (z - w.z) * co + (x - w.x) * s]);
+        const clipped = cut(cut(p, 0, w.w, -1), 0, -w.w, 1);
+        if (clipped.length && touches(clipped, w.lo, w.hi, w.radius)) fail('Touches a tyre at z=' + w.z.toFixed(2) + ', lock ' + Math.round(yaw * 57.3) + '°. ' + at());
+      }
+    }
+  }
+  for (const node of panels) {
+    const chain: Hinge[] = [];
+    for (let h = hinges.find(h => h.name === node.name); h; ) {
+      chain.push(h); const key: string | undefined = h.spec.parent;
+      h = key ? hinges.find(p => p.name === 'spring_' + key) : undefined;
+    }
+    for (const p of node.parts) {
+      const N = p.position.length / 3;
+      if (!N || !p.index.length || p.index.length % 3 || p.index.some(i => i >= N) || !p.position.every(Number.isFinite)
+        || !p.normal.every(Number.isFinite) || !p.uv?.every(Number.isFinite)) fail('Bad buffers in ' + node.name + ' ' + p.material);
+      corners += N; triangles += p.index.length / 3;
+      const v: V[] = [], keys: string[] = [], edges = new Map<string, number>();
+      for (let i = 0; i < p.position.length; i += 3) {
+        if (Math.abs(1 - Math.hypot(p.normal[i], p.normal[i + 1], p.normal[i + 2])) > .005) fail('Bad normal on ' + p.material);
+        const a: V = [p.position[i], p.position[i + 1], p.position[i + 2]];
+        v.push(add(a, node.translation)); keys.push(a.map(x => Math.round(x * 1e6)).join(','));
+      }
+      for (let i = 0; i < p.index.length; i += 3) {
+        for (let j = 0; j < 3; j++) {
+          const a = keys[p.index[i + j]], b = keys[p.index[i + (j + 1) % 3]], key = a < b ? a + '/' + b : b + '/' + a;
+          edges.set(key, (edges.get(key) ?? 0) + (a < b ? 1 : -1));
+        }
+        const t: Tri = [v[p.index[i]], v[p.index[i + 1]], v[p.index[i + 2]]];
+        verify(t, p.material, node.name, true);
+        const sweep = (points: Tri, depth: number) => {
+          if (depth === chain.length) { if (depth) verify(points, p.material, node.name, false); return; }
+          const h = chain[depth], spec = h.spec;
+          if (spec.show || !(spec.force || spec.wind || spec.throttle || spec.move || spec.flutter || spec.hang || spec.rear || spec.horn || spec.spin)) {
+            sweep(points, depth + 1); return;
+          }
+          for (const f of (chain.length === 1 ? [-1, -.5, .5, 1] : [-1, 0, 1])) sweep(turn(points, h, f), depth + 1);
+        };
+        if (chain.length) sweep(t, 0);
+      }
+      for (const [edge, count] of edges) if (count) fail('Open edge or reversed face in ' + node.name + '/' + p.material + ' at ' + edge);
+    }
+  }
+  for (let i = 0; i < pins.length; i++) if (!marks.has(i)) fail('Missed pin at ' + pins[i].join(', ') + '. Try k.deck().');
+  for (const m of ['lamp_head', 'lamp_tail', 'lamp_brake']) for (const side of ['-', '+']) if (!lamps.has(m + side)) fail('Missing ' + m + ' on ' + (side === '-' ? 'left' : 'right') + '.');
+  if (triangles > [29000, 12200, 3900][lod] || corners > [39000, 18300, 6500][lod]) fail(corners + ' corners, ' + triangles + ' triangles in the body. Simplify with k.pick().');
+  const count = (nodes: Node[]) => nodes.reduce((n, q) => n + q.parts.reduce((m, p) => m + p.index.length / 3, 0), 0);
+  return { id, lod, ms, triangles, corners, whole: count(nodes), parts: nodes.length, materials: Object.keys(table).length, finishes: Object.keys(table), hinges: hinges.map(h => h.name), keys: JSON.stringify(hinges) };
+}
+export function checkBody(body: Body, bytes: number) {
+  if (bytes > 30000) throw Error(body.id + ' weighs ' + bytes + ' bytes packed. Limit is 30000.');
+  return body.frames.flatMap(id => {
+    // The three distances share their print and the same forty material slots. Check the actual packing order.
+    const sheet = new Signs(), row = [1, 2, 0].map(lod => checkShell(id, lod, body, sheet)).sort((a, b) => a.lod - b.lod);
+    if (new Set(row.flatMap(r => r.finishes)).size > 40) throw Error(body.id + ' uses more than 40 materials between the three distances.');
+    sheet.print();
+    for (const i of [1, 2]) {
+      if (row[i].triangles >= row[i - 1].triangles) throw Error(body.id + ' needs a simpler shape at distance ' + i);
+      if (row[i].keys !== row[0].keys) throw Error(body.id + ' needs the same hinges, positions and settings in the same order at all distances.');
+    }
+    return row;
+  });
+}
+if (import.meta.main) for (const arg of Bun.argv.slice(2)) {
+  const body = await readBody(arg), bytes = packed(arg), rows = checkBody(body, bytes);
+  console.log(body.name, bytes, 'bytes packed');
+  for (const r of rows) console.log(r.id, 'LOD', r.lod, r.corners, 'corners,', r.triangles, 'triangles in the body,', r.whole, 'in all,', r.ms.toFixed(1), 'ms');
+}

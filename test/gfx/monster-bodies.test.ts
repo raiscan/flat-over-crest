@@ -1,0 +1,145 @@
+import { expect, test } from 'bun:test';
+import { effect } from '../../src/audio/monster.ts';
+import { listen } from '../../src/shared/monster-sound.ts';
+import { gull } from '../../src/gfx/monsters/gull.ts';
+import { CAR_SPEC } from '../../src/contracts.ts';
+import { MONSTERS } from '../../src/shared/monsters.ts';
+import { CarModel } from '../../src/gfx/carmodel.ts';
+import { Device } from '../../src/gfx/gl.ts';
+import { line, plugIn, unplug } from './fakecard.ts';
+import { BodyKit, type Body } from '../../src/gfx/monsters/body.ts';
+import pickup from '../../src/gfx/monsters/bodies/pickup.ts';
+import { springs } from '../../src/gfx/monsters/springs.ts';
+import { vehicleState } from '../../src/game/pose.ts';
+import { checkBody, checkShell, home, packed, readBody } from '../../tools/monster-check.ts';
+import type { Moment } from '../../src/gfx/shed/index.ts';
+
+for (const file of new Bun.Glob('*.ts').scanSync(home)) {
+  test(file + ' fits its pins, clears the moving tyres and lets the driver see the road', async () => {
+    const body = await readBody(file);
+    const sizes = checkBody(body, packed(file));
+    expect(sizes.length).toBe(body.frames.length * 3);
+  }, 30000);
+}
+const draw = (add: Body['draw']): Body => ({ ...pickup, draw(k) { pickup.draw(k); add(k); } });
+
+test('a low mudguard, a hidden floor and an obstructed windscreen all fail the bench', () => {
+  expect(() => checkShell('pogo', 2, draw(k => k.box('trim', [1.25, 1.92, -1.79], [1, .03, 2])))).toThrow('tyre');
+  expect(() => checkShell('pogo', 2, draw(k => k.box('trim', [0, 2.81, -1.2], [2, 1, .01])))).toThrow('Blocks the road');
+  expect(() => checkShell('pogo', 2, draw(k => k.box('trim', [0, 2.81, .031], [2, .1, .02])))).toThrow('driving seat');
+  expect(() => checkShell('pogo', 2, { ...pickup, draw(k) { k.number('back', [0, 2.53, 2]); k.lights(); } })).toThrow('Missed pin');
+});
+test('a sign keeps its colours, the number changes and a plain door has no digits', () => {
+  const k = new BodyKit('pogo', 0); pickup.draw(k);
+  const a = k.signs.print(14), b = k.signs.print(25), c = k.signs.print(25, true);
+  expect(a.mask.some(x => x !== 0)).toBeTrue();
+  expect(Buffer.compare(a.decals, b.decals)).not.toBe(0); expect(Buffer.compare(b.decals, c.decals)).not.toBe(0);
+  expect(Buffer.compare(a.mask, b.mask)).toBe(0);
+});
+test('a hinge takes a load, hangs from its clip and disappears on the second knock. A rewind and a new start put it back', () => {
+  const k = new BodyKit('pogo', 0);
+  k.spring('jump', [0, 2, 0], { force: [0, .4, 0], hang: 8, lose: 16 }, () => k.box('trim', [0, 2, 0], [.2, .1, .2]));
+  const spring = springs(k.hinges), m: Moment = { car: vehicleState(), time: 0, dt: 1 / 60, events: [], push: [0, 9, 0], parked: false, inside: false };
+  const angle = () => spring.pose('spring_jump')?.q[0];
+  for (let i = 0; i < 20; i++) spring.update(m);
+  expect(angle()!).toBeGreaterThan(.09);
+  const impact = (speed: number) => ({ type: 'impact' as const, speed, kind: -1 as const, pos: m.car.pos, normal: m.car.vel });
+  m.push = [0, 0, 0]; m.events = [impact(9)];
+  for (let i = 0; i < 40; i++) spring.update(m);
+  expect(angle()!).toBeGreaterThan(.36);
+  m.events = [impact(18)]; spring.update(m); expect(angle()).toBeUndefined();
+  m.events = []; spring.reset(); spring.update(m); expect(angle()).toBe(0);
+  m.reel = { time: 4, duration: 6, sample() {}, events: [{ time: 2, event: impact(18) }] };
+  spring.update(m); expect(angle()).toBeUndefined();
+  m.reel.time = 1; spring.update(m); expect(angle()).toBe(0);
+});
+
+test('two knocks release the latches in order. The door underneath follows the same arm and a film can seek through both knocks', () => {
+  const k = new BodyKit('stilts', 1);
+  const click = [[0, .18, 170, 54, .6, 'clack']] as const;
+  k.spring('arm', [0, 3, 0], { axis: [0, 1, 0], rear: .86, limit: .3, hz: 4, damping: .35, stop: click }, () => {});
+  k.spring('one', [0, 3, 1], { parent: 'arm', lose: 6 }, () => {});
+  k.spring('two', [0, 3, 2], { parent: 'arm', lose: 6, hit: 2, toss: [2, 1, 1], roll: .26, off: click }, () => {});
+  k.reveal('one', () => {});
+  const s = springs(k.hinges, 'stilts'), car = vehicleState();
+  const m: Moment = { car, time: 0, dt: 1 / 60, events: [], push: [0, 0, 0], parked: false, inside: false };
+  car.wheels[2].steer = .105;
+  const place = (key: string) => s.pose('spring_' + key);
+  for (let j = 0; j < 15; j++) { m.time += m.dt; s.update(m); }
+  expect(listen(car)).toEqual(click); expect(listen(car)).toBeUndefined();
+  expect(place('one')?.at[0]).toBeCloseTo(Math.sin(.3), 2);
+  expect(place('under_one')).toBeNull();
+  const event = { type: 'impact' as const, speed: 8, kind: -1 as const, pos: car.pos, normal: car.vel };
+  m.reel = { time: 1.1, duration: 9, sample() {}, events: [1, 1.01, 2].map(time => ({ time, event })) };
+  s.update(m); expect(place('one')).toBeNull(); expect(place('under_one')).toBeTruthy();
+  expect(place('two')?.at[1]).toBeCloseTo(3);
+  m.reel.time = 2.2; s.update(m);
+  const displaced = place('two')!.at[0];
+  expect(displaced).toBeGreaterThan(.32);
+  m.reel.time = 7; s.update(m); expect(place('two')).toBeNull();
+  m.reel.time = 2.2; s.update(m); expect(place('two')!.at[0]).toBeCloseTo(displaced, 6);
+  m.reel.time = .6; s.update(m); expect(place('one')).toBeTruthy(); expect(place('under_one')).toBeNull();
+});
+
+test('the gull takes its prize up at the horn and lands, and a delayed hinge follows', () => {
+  const k = new BodyKit('pogo', 0);
+  gull(k, [.35, 3, 0], p => k.oval('accent', p, [.04, .04, .04], 6));
+  k.spring('late', [1, 2, 0], { delay: .4, duration: .35, horn: .42 }, () => {});
+  const s = springs(k.hinges), car = vehicleState();
+  const m: Moment = { car, time: 0, dt: 1 / 60, events: [], push: [0, 0, 0], parked: false, inside: false };
+  car.shed = [0, 0, 0, 0];
+  const wing = () => s.pose('spring_gull1')!, bird = () => s.pose('spring_gull')!, late = () => s.pose('spring_late')!;
+  for (let i = 1; i <= 18; i++) { m.time = car.shed[1] = i / 60; s.update(m); }
+  expect(bird().at[1]).toBeGreaterThan(3.56); expect(wing().at[1]).toBeGreaterThan(3.56); expect(late().q[0]).toBe(0);
+  for (let i = 19; i <= 37; i++) { m.time = car.shed[1] = i / 60; s.update(m); }
+  expect(bird().at[1]).toBeCloseTo(3.111); expect(late().q[0]).toBeGreaterThan(.14);
+});
+test('a short rasp, a click and a ringing stop give repeatable sound buffers without a speaker', () => {
+  const steps = [[0, .22, 105, 123, .78, 'horn'], [.18, .09, 950, 144, .71, 'clack'], [.24, .19, 810, 730, .42, 'ring']] as const;
+  const pcm = effect(steps, 24000);
+  expect(pcm.length).toBeCloseTo(.43 * 24000, -1);
+  expect(pcm).toEqual(effect(steps, 24000));
+  expect(pcm.some(x => x > .25)).toBeTrue();
+  expect(pcm.every(x => Math.abs(x) < .85)).toBeTrue();
+  expect(Math.abs(pcm.at(-1)!)).toBeLessThan(.001);
+});
+
+test('the generated truck needs no car files and two players can paint it independently', async () => {
+  const g = new Device(plugIn());
+  try {
+    line.asked = [];
+    for (const id of MONSTERS) {
+      const model = await CarModel.load(g, id);
+      const paint = { ...CAR_SPEC[id].works, wrap: 'none' as const, number: 8 };
+      await model.firstCoat(paint, 0); await model.whole;
+      expect(model.fine).toBeTrue();
+      expect(model.lods.length).toBe(3);
+      expect(model.index.has('shell')).toBeTrue();
+      expect(model.names.length).toBeLessThanOrEqual(40);
+      expect(model.parts.length).toBeLessThanOrEqual(64);
+      expect(model.names).toContain('paint');
+      for (const lod of model.lods) {
+        expect(lod.solid.count).toBeGreaterThan(300);
+        expect(lod.glass.count).toBeGreaterThan(0);
+        expect(lod.wheels.length).toBe(id === 'sixpence' ? 7 : 5);
+      }
+      const other = model.twin(); other.paint({ ...paint, number: 17, primary: '#190917' }, 0);
+      expect(other.livery).not.toBe(model.livery);
+      await other.dry(); other.dispose();
+      model.paint({ ...paint, plain: true }, 0); await model.dry(); model.dispose();
+    }
+    expect(line.asked).toEqual([]);
+  } finally { unplug(); }
+});
+
+test('a hinge follows a turned panel, and folded beams and curved pipes meet at each bend', () => {
+  const k = new BodyKit('pogo', 1);
+  k.rotate([0, 3, 0], [0, Math.PI / 2, 0], () => k.aerial([1, 3, 0], .38));
+  const h = k.hinges[0];
+  expect(h.axis[2]).toBeCloseTo(-1); expect(h.pin[2]).toBeCloseTo(-1); expect(h.pin[0]).toBeCloseTo(0);
+  expect(() => k.spring('pin', [0, 2, 0], {}, () => k.aerial([1, 3, 0], .4, 'primary', 'off'))).toThrow('beside');
+  expect(checkShell('pogo', 1, draw(k => {
+    k.rail('rubber', [0, .17, .25].map(z => [[-.12, 3.26, z], [.12, 3.26, z], [.12, 3.31 + z, z], [-.12, 3.31 + z, z]]));
+    k.curve('primary', [[-.16, 3.25, -.24], [-.16, 3.8, -.24], [.16, 3.8, -.24], [.16, 3.25, -.24]], .041);
+  })).triangles).toBeGreaterThan(1000);
+});

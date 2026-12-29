@@ -1,0 +1,147 @@
+import type { Quat, VehicleState } from '../../contracts.ts';
+import { knock } from '../../shared/monster-sound.ts';
+import { TRAVEL } from '../../shared/monsters.ts';
+import { vehicleState } from '../../shared/pose.ts';
+import { rotate } from '../mat.ts';
+import type { Moment, Place } from '../shed/index.ts';
+import type { Hinge, Motion, Monster, V } from './body.ts';
+import { tau } from './kit.ts';
+
+function compose(out: Quat, [x, y, z, w]: Quat, [a, b, c, d]: Quat) {
+  out[0] = w * a + x * d + y * c - z * b; out[1] = w * b - x * c + y * d + z * a;
+  out[2] = w * c + x * b - y * a + z * d; out[3] = w * d - x * a - y * b - z * c;
+}
+
+/** Once the pin comes out, work in the frame of the road. A seek samples the car at the instant of the knock. */
+function flight(h: Hinge) {
+  const { pin, spec } = h, from: V = [0, 0, 0], v: V = [0, 0, 0], inv: Quat = [0, 0, 0, 1], turn: Quat = [0, 0, 0, 1];
+  const down = spec.float ? 3.2 : 9.81, drag = spec.float ? 2.7 : 1.16, r = spec.roll ?? .053;
+  const distance = (t: number) => (1 - Math.exp(-t * drag)) / drag;
+  let end = 0, floor = 0;
+  function release(car: VehicleState, m: Moment) {
+    rotate(car.quat, pin, from); rotate(car.quat, spec.toss!, v);
+    for (let i = 0; i < 3; i++) { from[i] += car.pos[i]; v[i] += car.vel[i]; }
+    floor = car.pos[1] + r;
+    for (let i = 0; i < 3; i++) {
+      end = Math.min(2.5, Math.max(.12, (v[1] + Math.sqrt(Math.max(0, v[1] * v[1] + 2 * down * (from[1] - floor)))) / down));
+      if (m.ground) floor = m.ground.height(from[0] + v[0] * distance(end), from[2] + v[2] * distance(end)) + r;
+    }
+  }
+  function draw(age: number, { car }: Moment, { at, q }: Place) {
+    const t = Math.min(age, end), next = Math.max(0, age - end);
+    const d = distance(t) + (spec.roll ? .38 : .14) * distance(next), bounce = Math.min(.43, next);
+    at[0] = from[0] + v[0] * d; at[2] = from[2] + v[2] * d;
+    at[1] = from[1] + (floor - from[1]) * t / end + down * .5 * (t * (end - t) + bounce * (.43 - bounce));
+    const spin = spec.roll ? Math.hypot(v[0], v[2]) * d / r : (spec.float ? 2 : 8) * (t + bounce);
+    turn[0] = -Math.sin(.5 * spin); turn[3] = Math.cos(.5 * spin);
+    for (let i = 0; i < 3; i++) { at[i] -= car.pos[i]; inv[i] = -car.quat[i]; }
+    inv[3] = car.quat[3]; rotate(inv, at, at); compose(q, inv, turn);
+  }
+  return { release, draw };
+}
+
+/** Damped hinges take the forces felt in the cabin, with stops at either end. A group may ride on a previous pin.
+ * Only a fresh knock counts towards the next broken clip. The tape has the original times, including on rewind. */
+export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
+  const duration = id === 'stilts' ? .61 : id === 'pogo' ? 1.02 : 1.74;
+  const moving = new Map<string, Place | null>();
+  const pins = hinges.map(({ name, axis, pin, spec }, index) => {
+    const out: Place = { at: [...pin], q: [0, 0, 0, 1] };
+    moving.set(name, spec.show ? null : out);
+    const find = (key?: string) => {
+      if (!key) return -1;
+      const i = hinges.findIndex(h => h.name === 'spring_' + key);
+      if (i < 0 || i >= index) throw Error(name + ' needs ' + key + ' to be drawn first.');
+      return i;
+    };
+    return { name, pin, axis, spec, out, parent: find(spec.parent), cover: find(spec.show),
+      toss: spec.toss ? flight(hinges[index]) : undefined, gone: Infinity, count: 0, lastHit: -1, hit: -1, broken: false,
+      omega: (spec.hz ?? 2.6) * tau, phase: index * 2.4, angle: 0, rate: 0 };
+  });
+  const motion: Motion = { time: 0, rear: 0, horn: 0, spin: 0, speed: 0, throttle: 0, air: 0, brake: 0 };
+  let when = -1, cursor = 0, sample: VehicleState | undefined;
+  function reset() {
+    cursor = 0; when = -1;
+    for (const p of pins) {
+      p.angle = p.rate = p.count = 0; p.gone = Infinity; p.broken = false; p.lastHit = p.hit = -1;
+      moving.set(p.name, p.spec.show ? null : p.out);
+    }
+  }
+  function impact(m: Moment, at: number, speed: number) {
+    for (const p of pins) {
+      if (speed >= (p.spec.hang ?? Infinity)) p.broken = true;
+      if (p.gone < Infinity || speed < (p.spec.lose ?? Infinity) || at - p.lastHit < .16) continue;
+      p.lastHit = at;
+      if (++p.count < (p.spec.hit ?? 1)) continue;
+      p.gone = at;
+      if (p.spec.off && motion.time - at < .06) knock(m.car, p.spec.off);
+      if (p.toss && motion.time - at < 4) {
+        let car = m.car;
+        if (m.reel) { car = sample ??= vehicleState(); m.reel.sample(at, car); }
+        p.toss.release(car, m);
+      }
+    }
+  }
+  function update(m: Moment) {
+    const time = motion.time = m.reel?.time ?? m.time, tape = m.reel?.events, { car } = m;
+    if (time < when || m.parked || (tape && time > when + .24)) reset();
+    when = time;
+    if (tape) {
+      while (cursor < tape.length && tape[cursor].time <= time) {
+        const e = tape[cursor++];
+        if (e.event.type === 'impact') impact(m, e.time, e.event.speed);
+      }
+    } else if (!m.parked) for (const e of m.events) if (e.type === 'impact') impact(m, time, e.speed);
+    const dt = Math.min(.1, Math.max(0, m.dt)), n = Math.max(1, Math.ceil(dt * 120)), h = dt / n;
+    const speed = Math.min(1.35, Math.max(-.54, car.speed / 25)), [x, y, z] = m.push;
+    motion.rear = Math.max(-1, Math.min(1, car.wheels[2].steer / TRAVEL[id].rear)); motion.spin = car.wheels[2].spin;
+    motion.speed = car.speed; motion.throttle = car.throttle; motion.brake = car.brake; motion.air = car.airTime;
+    for (const p of pins) {
+      const { name, pin, spec, omega, axis, out } = p;
+      if (p.gone <= time) {
+        if (p.toss && time - p.gone < 4) { p.toss.draw(time - p.gone, m, out); moving.set(name, out); }
+        else moving.set(name, null);
+        continue;
+      }
+      const parent = pins[p.parent];
+      if (p.cover >= 0 && pins[p.cover].gone > time || parent && moving.get(parent.name) === null) { moving.set(name, null); continue; }
+      moving.set(name, out);
+      const f = spec.force, swing = f ? .102 * (x * f[0] + y * f[1] + z * f[2]) : 0;
+      const limit = spec.limit ?? 1, low = spec.low ?? -limit;
+      const t = ((car.shed?.[1] ?? 0) - (spec.delay ?? 0)) / (spec.duration ?? duration);
+      motion.horn = t > 0 && t < 1 ? t : 0;
+      const up = Math.sin(motion.horn * Math.PI);
+      const target = (spec.throttle ?? 0) * car.throttle + (spec.wind ?? 0) * speed + swing + (spec.rear ?? 0) * motion.rear
+        + (spec.horn ?? 0) * up + (spec.move?.(motion) ?? 0)
+        + (spec.flutter ?? 0) * speed * (Math.sin(time * omega + p.phase) + .38 * Math.cos(time * omega * 1.63));
+      const goal = m.parked ? 0 : Math.max(low, Math.min(limit, p.broken ? limit * .91 + .52 * swing : target));
+      for (let i = 0; i < n; i++) {
+        p.rate += (omega * omega * (goal - p.angle) - 2 * (spec.damping ?? .32) * omega * p.rate) * h;
+        p.angle = Math.max(low, Math.min(limit, p.angle + h * p.rate));
+        if (p.angle === limit || p.angle === low) {
+          if (spec.stop && Math.abs(p.rate) > 1.2 && time - p.hit > .085) { p.hit = time; knock(car, spec.stop); }
+          p.rate *= -.18;
+        }
+      }
+      const half = (p.angle + (spec.spin ?? 0) * motion.spin) * .5, sine = Math.sin(half);
+      const { at, q } = out;
+      for (let i = 0; i < 3; i++) {
+        q[i] = axis[i] * sine;
+        at[i] = pin[i] + (spec.hop?.[i] ?? 0) * up - (parent?.pin[i] ?? 0);
+      }
+      q[3] = Math.cos(half);
+      if (spec.drift) {
+        const t = (time + p.phase) % 1.42;
+        if (m.parked || t > 1 || Math.abs(speed) < .12) { moving.set(name, null); continue; }
+        at[0] += spec.drift[0] * t + .126 * Math.sin(12 * t);
+        at[1] += spec.drift[1] * t - 1.65 * t * t;
+        at[2] += spec.drift[2] * t + .49 * car.speed * t * t;
+      }
+      if (parent) {
+        rotate(parent.out.q, at, at); compose(q, parent.out.q, q);
+        for (let i = 0; i < 3; i++) at[i] += parent.out.at[i];
+      }
+    }
+  }
+  return { reset, update, pose: (name: string) => moving.get(name) };
+}

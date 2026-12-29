@@ -7,6 +7,7 @@
  */
 import type { CarId, CoDriverId, Ground, Quat, Reel, SceneFrame, GarageBike, ShedCar, SimEvent, Vec3, VehicleState } from '../../contracts.ts';
 import type { Tow } from '../tow.ts';
+import type { Hinge } from '../monsters/body.ts';
 import * as monsters from '../monsters/rig.ts';
 import * as bikes from './bikes.ts';
 import * as fishtank from './fishtank.ts';
@@ -39,6 +40,6 @@ export interface Act {
   pose(name: string, turn: Quat, at: Vec3): Place | null | undefined;
 }
 
-const ACTS: Record<ShedCar | GarageBike, (id: ShedCar | GarageBike) => Act | null> = { runnerbean: runnerbean.act, royal: royal.act, potato: potato.act, fishtank: fishtank.act, puddle: bikes.act, margherita: bikes.act, billycan: bikes.act, conker: bikes.act, mousetrap: bikes.act, lighthouse: bikes.act, elbows: bikes.act, carryon: bikes.act, organetto: bikes.act, teaspoon: bikes.act, toaster: bikes.act, settee: bikes.act, longweekend: bikes.act, fullenglish: bikes.act, boilwash: bikes.act, kettle: bikes.act, sidekick: sidekick.act, tembo: bikes.act, tabby: bikes.act, carousel: bikes.act, piggyback: piggyback.act, dafter: trucks.act, marketday: trucks.act, greatgrandad: trucks.act, centopiedi: trucks.act, soupkitchen: trucks.act,
+const ACTS: Record<ShedCar | GarageBike, (id: ShedCar | GarageBike, hinges?: Hinge[]) => Act | null> = { runnerbean: runnerbean.act, royal: royal.act, potato: potato.act, fishtank: fishtank.act, puddle: bikes.act, margherita: bikes.act, billycan: bikes.act, conker: bikes.act, mousetrap: bikes.act, lighthouse: bikes.act, elbows: bikes.act, carryon: bikes.act, organetto: bikes.act, teaspoon: bikes.act, toaster: bikes.act, settee: bikes.act, longweekend: bikes.act, fullenglish: bikes.act, boilwash: bikes.act, kettle: bikes.act, sidekick: sidekick.act, tembo: bikes.act, tabby: bikes.act, carousel: bikes.act, piggyback: piggyback.act, dafter: trucks.act, marketday: trucks.act, greatgrandad: trucks.act, centopiedi: trucks.act, soupkitchen: trucks.act,
   stilts: monsters.act, pogo: monsters.act, sixpence: monsters.act };
-export const actOf = (id: CarId): Act | null => ACTS[id as ShedCar]?.(id as ShedCar) ?? null;
+export const actOf = (id: CarId, hinges?: Hinge[]): Act | null => ACTS[id as ShedCar]?.(id as ShedCar, hinges) ?? null;

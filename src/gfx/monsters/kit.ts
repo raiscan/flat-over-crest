@@ -162,9 +162,61 @@ export class Kit {
       if (i && i + 1 < sides) { m.tri(first + 2, q + 2, p + 2); m.tri(first + 3, p + 3, q + 3); }
     }
   }
-  path(mat: string, points: V[], radius: number, sides = this.pick(7, 5, 4)) {
-    for (let i = 1; i < points.length; i++) this.tube(mat, points[i - 1], points[i], radius, radius, sides);
+  path(mat: string, points: V[], radius: number, sides = this.pick(7, 5, 4), end = radius) {
+    // Transport the section around the bend. A string of separate cylinders leaves a crack on the outside of every elbow.
+    const m = this.batch(mat), last = points.length - 1;
+    if (!last) return;
+    const dot = (a: V, b: V) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let old = normal(sub(points[1], points[0])), x = normal(cross(Math.abs(old[1]) < .9 ? [0, 1, 0] : [0, 0, 1], old));
+    const caps: V[][] = [[], []];
+    for (let j = 0; j <= last; j++) {
+      const p = points[j], prev = j ? normal(sub(p, points[j - 1])) : old, next = j === last ? prev : normal(sub(points[j + 1], p));
+      const axis = normal(add(prev, next)), bend = normal(sub(next, prev)), factor = 1 / Math.max(.35, dot(prev, axis)) - 1;
+      const spin = cross(old, axis), around = cross(spin, x);
+      x = normal(add(add(x, around), cross(spin, around), 1 / Math.max(.001, 1 + dot(old, axis))));
+      old = axis;
+      const y = cross(axis, x), r = radius + (end - radius) * j / last;
+      for (let i = 0; i < sides; i++) {
+        const t = tau * i / sides, c = Math.cos(t), s = Math.sin(t);
+        const n: V = [c * x[0] + s * y[0], c * x[1] + s * y[1], c * x[2] + s * y[2]];
+        const v = add(p, add(n, bend, factor * dot(n, bend)), r);
+        const a = this.put(m, v, n), b = i + 1 === sides ? a + 1 - sides : a + 1;
+        if (j) m.quad(a - sides, b - sides, b, a);
+        if (j === 0 || j === last) caps[j ? 1 : 0].push(v);
+      }
+    }
+    for (let j = 0; j < 2; j++) {
+      const n = normal(j ? sub(points[last], points[last - 1]) : sub(points[0], points[1]));
+      const a = m.p.length / 3;
+      for (const p of caps[j]) this.put(m, p, n);
+      for (let i = 1; i + 1 < sides; i++) {
+        if (j) m.tri(a, a + i, a + i + 1); else m.tri(a, a + i + 1, a + i);
+      }
+    }
   }
+  /** A solid with a sharp fold at each corner of its section. Go round each ring anticlockwise looking back from the far end.
+   * Keep the same corners at every station. Adjacent sections share the normals along each face. */
+  rail(mat: string, rows: V[][]) {
+    const m = this.batch(mat), n = rows[0].length, last = rows.length - 1;
+    for (let j = 0; j < n; j++) {
+      const k = (j + 1) % n;
+      for (let i = 0; i <= last; i++) {
+        const a = rows[i][j], b = rows[i][k], e = sub(b, a), before = rows[Math.max(i - 1, 0)], after = rows[Math.min(last, i + 1)];
+        const p = this.put(m, a, normal(cross(e, sub(after[j], before[j]))));
+        this.put(m, b, normal(cross(e, sub(after[k], before[k]))));
+        if (i) m.quad(p - 2, p - 1, p + 1, p);
+      }
+    }
+    for (const i of [0, last]) {
+      const ring = rows[i], a = m.p.length / 3, e = sub(ring[1], ring[0]), f = sub(ring[2], ring[0]), face = normal(i ? cross(e, f) : cross(f, e));
+      for (const p of ring) this.put(m, p, face);
+      for (let j = 1; j + 1 < n; j++) {
+        if (i) m.tri(a, a + j, a + j + 1); else m.tri(a, a + j + 1, a + j);
+      }
+    }
+  }
+  protected point(p: V) { return this.turn ? add(this.shift, this.turn(p)) : p; }
+  protected direction(v: V) { return this.turn ? this.turn(v) : v; }
   /** The three sizes are radii. */
   oval(mat: string, [x, y, z]: V, [w, h, l]: V, sides = this.pick(14, 10, 6), bands = Math.ceil(sides * .5)) {
     const m = this.batch(mat), bottom = this.put(m, [x, y - h, z], [0, -1, 0]), top = this.put(m, [x, y + h, z], [0, 1, 0]);

@@ -1,5 +1,9 @@
 import { monster } from '../shared/monsters.ts';
-import { drawTruck, finishes, proxyTruck } from './monsters/build.ts';
+import { proxyTruck } from './monsters/build.ts';
+import { assemble } from './monsters/coach.ts';
+import type { Hinge } from './monsters/body.ts';
+import { paper, Signs } from './monsters/sign.ts';
+import { tile, tileSize } from './monsters/surface.ts';
 import { frameOf } from '../shared/bikes.ts';
 import { CAR_SPEC, METAL_PAINT, WRAPS, isTruck, type CarId, type CarSpec, type CoDriverId, type Livery, type WrapId } from '../contracts.ts';
 import { frameYield } from '../shared/card.ts';
@@ -148,8 +152,10 @@ export class CarModel {
   private metals: { gold: RGB; silver: RGB; bronze: RGB } = { gold: [0.88, 0.55, 0.17], silver: [0.80, 0.81, 0.83], bronze: [0.62, 0.30, 0.13] };
   /** the car this one borrows shape and pictures from: only the paint is its own */ of: CarModel | null = null;
   /** `guest`: the other player's car. Rays do not look for it, and where memory is short it comes in a lighter build */
+  springs?: Hinge[];
+  private signs?: Signs; private printedNumber?: number;
   private constructor(private g: Device, readonly id: CarId, private readonly guest = false, readonly mate?: CoDriverId) {
-    const side = monster(id) ? 1 : guest && room.small ? 512 : 1024, array = (format: 'srgb8a' | 'rgba8', name: string) => g.texture({ kind: 'array', width: side, height: side, depth: 8, format, levels: 0, filter: 'mip', wrap: 'repeat', aniso: 4, name });
+    const side = monster(id) ? tileSize : guest && room.small ? 512 : 1024, array = (format: 'srgb8a' | 'rgba8', name: string) => g.texture({ kind: 'array', width: side, height: side, depth: 8, format, levels: 0, filter: 'mip', wrap: 'repeat', aniso: 4, name });
     this.colors = array('srgb8a', 'car colours'); this.bumps = array('rgba8', 'car bumps'); this.livery = this.canvas(guest);
   }
   private canvas(guest: boolean): Tex { const n = (monster(this.id) ? 1024 : room.small ? 2048 : 4096) / (guest ? 2 : 1); return this.g.texture({ width: n, height: n, format: 'srgb8a', levels: 0, filter: 'mip', aniso: 8, name: 'livery' }); }
@@ -185,12 +191,23 @@ export class CarModel {
   private async bring(choice?: Choice): Promise<CarModel> {
     const m = this, { id, guest } = this, dir = homeOf(id);
     if (monster(id)) {
-      const middle = drawTruck(id, 1), far = drawTruck(id, 2);
-      enlist(m.parts, m.index, middle);
+      const signs = m.signs = new Signs();
+      const middle = assemble(id, 1, undefined, signs), far = assemble(id, 2, undefined, signs);
+      const fine = guest && room.small ? null : assemble(id, 0, undefined, signs);
+      const table = { ...far.table, ...middle.table, ...fine?.table };
+      m.springs = middle.hinges;
+      enlist(m.parts, m.index, middle.nodes);
       const { radius: r, tyre: w } = CAR_SPEC[id]; m.tread = [r, w, r, w];
-      m.lods.push(await m.build(middle, 1, false), await m.build(far, 2, false));
-      m.lods.unshift(guest && room.small ? m.lods[0] : await m.build(drawTruck(id, 0), 0, false));
-      m.simple = far; m.shape(proxyTruck(id), far); m.table(finishes); m.fine = true; return m;
+      m.lods.push(await m.build(middle.nodes, 1, false));
+      m.lods.push(await m.build(far.nodes, 2, false));
+      m.lods.unshift(fine ? await m.build(fine.nodes, 0, false) : m.lods[0]);
+      for (const name of Object.keys(table)) {
+        const skin = tile(name); if (!skin) continue;
+        const z = m.layerOf.size; m.layerOf.set(name, z);
+        m.g.upload(m.colors, skin.px, { z }); m.g.upload(m.bumps, skin.bump, { z });
+      }
+      if (m.layerOf.size) { m.g.mips(m.colors); m.g.mips(m.bumps); }
+      m.simple = far.nodes; m.shape(proxyTruck(id), far.nodes); m.table(table); m.fine = true; return m;
     }
     const colours = fetchJSON<Table>(dir + 'tex/materials.json').catch(() => ({} as Table));
     const shapes = Promise.all([m.nodes(dir, '_lod1.glb'), m.nodes(dir, '_lod2.glb'), carNodes(dir + 'car_proxy.glb')]); shapes.catch(() => {}); // unpacked beside the table, not after it
@@ -376,13 +393,19 @@ void main() { a = uHas.x > 0.5 ? texture(uCol, vUV) : vec4(1.0); b = vec4(0.5, 0
     }
     this.letGo = setTimeout(() => this.strip(), 30000);
     const g = this.g;
+    if (this.signs && (!this.mask || this.printedNumber !== (l.plain ? -1 : l.number))) {
+      const ink = this.signs.print(l.number, !!l.plain);
+      this.mask ??= g.texture({ width: paper, height: paper, format: 'rgba8' });
+      this.decals ??= g.texture({ width: paper, height: paper, format: 'srgb8a' });
+      g.upload(this.mask, ink.mask); g.upload(this.decals, ink.decals); this.printedNumber = l.plain ? -1 : l.number;
+    }
     const lin = (h: string): RGB => { const n = parseInt(h.replace('#', ''), 16) || 0; return [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }) as RGB; };
     const kind = CAR_SPEC[this.id].paint, m = this.metals, order = [m.gold, m.silver, m.bronze], zones = [l.primary, l.secondary, l.accent].map(c => (METAL_PAINT as readonly string[]).indexOf(c)), own = kind === 'colours';
     const [A, B, C] = own ? [l.primary, l.secondary, l.accent].map((c, i) => order[zones[i]] ?? lin(c)) : kind === 'gold' ? [m.gold, m.gold.map((v, i) => v * [0.72, 0.62, 0.5][i]) as RGB, m.gold.map((v, i) => Math.min(0.97, v * [1.08, 1.25, 1.9][i])) as RGB] : [order[metal % 3], order[(metal + 1) % 3], order[(metal + 2) % 3]];
     const tone = (rgb: RGB, i: number): Tone => ({ rgb, shine: own && zones[i] < 0 ? 0 : 1 }), skin = l.plain ? null : this.stick(l.wrap, [tone(A, 0), kind === 'gold' ? { rgb: lin(l.secondary), shine: 0 } : tone(B, 1), tone(C, 2)]);
     const t = g.target([this.livery], null), p = paintProgram(g).use(), P = new Float32Array(32), K = new Float32Array(32); g.setTarget(t); g.blend('none');
     this.places.slice(0, 8).forEach((q, i) => { P.set([q.u, q.v, q.width, q.height], i * 4); K.set([q.color[0], q.color[1], q.color[2], q.angle], i * 4); }); const off = skin && this.body && (isScattered(l.wrap) || l.wrap === 'shark') ? this.body.places(l.wrap).off.slice(0, 12) : [], any = this.mask ?? this.decals ?? this.digits ?? this.paintBumps ?? skin;
-    if (any) p.t('uMask', this.mask ?? any).t('uDecals', this.decals ?? any).t('uDigits', this.digits ?? any).t('uSkin', skin ?? any); p.f('uWrapped', !skin ? 0 : isScattered(l.wrap) ? 2 : 1).i('uOffs', off.length).f('uA', ...A).f('uB', ...B).f('uC', ...C).f('uHas', this.mask ? 1 : 0, this.decals && !l.plain ? 1 : 0, this.digits && this.places.length && !l.plain ? 1 : 0).v('uPlace', P).v('uInk', K).i('uPlaces', Math.min(8, this.places.length)).f('uShine', ...zones.map(z => (own && z < 0 ? 0 : 1)) as RGB).f('uNumber', Math.max(0, Math.min(99, l.number))); if (off.length) p.v('uOff', new Float32Array(off.flat())); g.full(p); g.freeTarget(t, false); g.mips(this.livery);
+    if (any) p.t('uMask', this.mask ?? any).t('uDecals', this.decals ?? any).t('uDigits', this.digits ?? any).t('uSkin', skin ?? any); p.f('uWrapped', !skin ? 0 : isScattered(l.wrap) ? 2 : 1).i('uOffs', off.length).f('uA', ...A).f('uB', ...B).f('uC', ...C).f('uHas', this.mask ? 1 : 0, this.decals && (!l.plain || this.signs) ? 1 : 0, this.digits && this.places.length && !l.plain ? 1 : 0).v('uPlace', P).v('uInk', K).i('uPlaces', Math.min(8, this.places.length)).f('uShine', ...zones.map(z => (own && z < 0 ? 0 : 1)) as RGB).f('uNumber', Math.max(0, Math.min(99, l.number))); if (off.length) p.v('uOff', new Float32Array(off.flat())); g.full(p); g.freeTarget(t, false); g.mips(this.livery);
     if (!this.guest && !later) this.tint();
   }
 

@@ -1,0 +1,200 @@
+# Making a monster truck body
+
+Draw one file in [the body folder](../src/gfx/monsters/bodies/). The wheels, frame, engine, seat and driver come with the truck. Your file says what goes on top. The filename and the `id` must match. Keep the id short, lower case and permanent. Here's `tophat.ts`.
+
+```ts
+import type { Body } from '../body.ts';
+import { pickup } from '../tin.ts';
+
+export default {
+  id: 'tophat', name: 'Top Hat', frames: ['pogo'],
+  draw(k) {
+    pickup(k);
+    const y = k.roof, z = k.cab, n = k.pick(32, 18, 10);
+    k.spring('hat', [0, y, z], {
+      axis: [0, 0, 1], force: [.48, .13, 0], limit: .31,
+      hz: 2, damping: .23, hang: 9, lose: 17,
+    }, () => {
+      k.oval('matt', [0, y, z], [.82, .06, .72], n);
+      k.tube('matt', [0, y, z], [0, y + .56, z], .47, .54, n);
+      k.tube('accent', [0, y + .07, z], [0, y + .22, z], .49, .51, n);
+    });
+  },
+} satisfies Body;
+```
+
+Run these from the project root. They read your file directly, including before it has a place on the shelf.
+
+```sh
+bun tools/monster-check.ts tophat
+bun art/range/look.ts pogo --body tophat --proof --size 420x300 --out shots/hat.jpg
+bun test ./test/gfx/monster-bodies.test.ts
+```
+
+For a new idea give the default export a `line`, three `paint` colours, a `horn` and the shape in `draw`. Keep the id for the life of the drawing, including future changes of name.
+
+The first command checks every frame in `frames` at all three distances. It takes a path too. The second gives you twelve views. Look from the seat first. Then check the underside on full lock, the truck taking a landing and the same truck in the air. Look once more in somebody else's colours.
+
+![A top hat on a spring, the bare underside and the view from behind](monster-example.webp)
+
+Follow [the pickups](../src/gfx/monsters/bodies/pickup.ts) if you need working lamps, a number and doors. Start with `k.deck()`, `k.lights()` and `k.number()` for a different shape. Use [the tinwork](../src/gfx/monsters/tin.ts) for whatever parts of a pickup you want to keep. Leave catalogue changes to whoever puts the bodies on the shelf.
+
+## Where things go
+
+All measurements are in metres. X goes to the driver's right, Y goes up, Z goes **back**. The road is at zero. The origin is halfway between the front axle and the rear pivot. `V` is `[x,y,z]`. Use radians.
+
+| Frame | Left and right hub X | Axle Z from nose to tail | Radius × half tread | Droop / bump | Front / rear lock |
+| --- | ---: | --- | --- | --- | --- |
+| `stilts` | ±1.19 | −1.86, 1.86 | .79 × .46 | .18 / .218 | .54 / .192 |
+| `pogo` | ±1.25 | −1.79, 1.79 | .80 × .47 | .36 / .39 | .63 / .192 |
+| `sixpence` | ±1.20 | −2.02, 1.15, 2.89 | .74 × .43 | .25 / .31 | .55 / .192 |
+
+L3 or L switches rear steering on. It starts off on every run. The rear wheels then turn against the front at one ninth of their angle. The right stick takes over by up to 11° either way. J and K do the same on a keyboard. The horn does the trick. Allow the full 11° on all three frames.
+
+The two back wheels each side of Sixpence ride on a beam. Allow another .19 up at one end and down at the other. The middle pair steers less. `k.arch(z, low)` gives the height you need above the swept tread at that Z, down to `low`. Leave a couple of centimetres for the straight line between adjacent sections. See `skirts` in the tinwork.
+
+| Frame | `k.front` / `k.tail` | `k.floor` | `k.belt` | `k.roof` | Eye Y / `k.cab` (Z) | Max width |
+| --- | --- | ---: | ---: | ---: | --- | ---: |
+| Stilts | −2.69 / 2.69 | 2.24 | 2.659 | 3.46 | 3.01 / .08 | 3.30 |
+| Pogo | −2.58 / 2.58 | 2.04 | 2.459 | 3.26 | 2.81 / −.12 | 3.44 |
+| Sixpence | −3.57 / 3.57 | 2.10 | 2.519 | 3.32 | 2.87 / −.65 | 3.26 |
+
+- Four pins, `k.pins`, are at X ±.52, Y `k.floor`, Z `k.cab ± .52`. Put the underside of a fixed part on them. The roof figures are for the cab. A decoration can go as high as 3.92. Keep the ends within .75 of the drawing.
+- The driver sits in the middle. Keep the space within .224 of centre clear from `floor + .239` to `eye Y + .181`, .477 ahead of the eye to .186 behind it. The test casts nine rays through the windscreen, including down to the road about thirty metres away. Give the driver more room to see in a bend.
+- Keep big things out of the way of the wheels. The checker clips triangles against the swept tread, including the whole suspension stroke, a growing tyre, full steering in both directions and the walking beams. It inflates the tyre between steering samples. For hinged pieces it repeats this at rest, both stops and halfway to each. Look at moving parts in between too.
+
+## Shapes and fittings
+
+![The twenty drawing tools, rendered by the range camera](monster-parts.webp)
+
+The [kit](../src/gfx/monsters/kit.ts) closes the solids, shades the corners and gives each smooth surface its normals. The [body builder](../src/gfx/monsters/body.ts) adds fittings and paint. `m` below means a material, `p` a point, `a` and `b` two ends.
+
+| Call | What it draws |
+| --- | --- |
+| `k.box(m,p,[width,height,length],bevel)` | A solid centred at p. Try a .022 edge on big panels and .005 on small trim. |
+| `k.loft(m,sections,cuts?)` | Rounded rectangles joined in increasing Z, with a cap at each end. Each section is `[z,bottom,top,halfWidth,cornerRadius?,centreX?]`. Keep every section a positive size. |
+| `k.oval(m,p,[rx,ry,rz],sides?,bands?)` | Ellipsoid. All three numbers are radii. |
+| `k.tube(m,a,b,r,endRadius?,sides?)` | A bar, taper or bolt. Give even a pointed end a small radius. |
+| `k.path(m,points,r,sides?,endRadius?)` | A bent tube. Avoid a reversal in one bend. |
+| `k.panel(m,axis,at,thickness,outline,...holes)` | A sheet with straight cuts. For axis `'x'`, use pairs [Z,Y]. For `'y'` use [X,Z], and for `'z'` use [X,Y]. Pass a separate closed outline for each hole. No need to repeat the first point. |
+| `k.rail(m, rings)` | Join any matching convex sections with crisp edges. Each section is an array of points, anticlockwise looking back from the far end. |
+| `k.curve(m,[a,p,q,b],r,endRadius?,cuts?)` | A bar along a cubic curve with controls p and q. |
+| `k.hoop(m,axis,p,radius,thickness,sides?)` | A round ring. The axis goes through the hole. Thickness is the radius of the section. |
+| `k.lathe(m,p,profile,sides)` | Revolve a closed profile of [X,radius] round X. Walk left to right on the outside, return on the inside. |
+| `k.tuft(m,root,tip,width)` | A lock of hair, bristle or feather that splits into three up close. |
+| `k.bolt(p,axis,r?)`, `k.studs(p,r,n,size,side?)` | A hex head on a washer, or a circle of them looking forward (side −1) or aft (+1). |
+| `k.strap(a,b,r?,m?)` | A strap, clasp and end stops. |
+| `k.grille(p,[w,h],slots?,m?)` | A recessed grille facing the front. |
+| `k.pipe(points,r?,m?)` | A bent pipe with a dark bore at the last point. The frame has the working exhausts. |
+| `k.sign(face,p,[w,h],back,pen => …)` | Printed panel with a back and four edges. See below. |
+| `k.number(face,p,width?,back?)` | Start number in the driver's own paint scheme. Give the plate .004 clearance from the door. |
+| `k.aerial(pin,height?,m?,key?)` | A steel whip with a coloured tip. Pick different keys for a pair. |
+| `k.flag(key,pin,[w,h],m?)` | A springy pennant. Pin its top corner to a pole. |
+| `k.flap(side,pin,w?,h?,m?)` | A rubber flap hanging down from its top edge. |
+| `k.spring(key,pin,settings,draw)` | Hinge a group of solid parts. See below. |
+
+`k.both(s => …)` draws once for −1 and again for +1. `face(s)` from `body.ts` gives the corresponding side of a sign. `k.rotate(pin,[x,y,z],draw)` rotates everything drawn in the callback about the pin, X then Y then Z. `k.dark(.68,draw)` shades a recess. `k.pick(16,9,5)` picks a count for the near, middle and far model. `k.lod` is 0, 1 or 2.
+
+### Common panels
+
+`pickup(k,options?)` makes the whole pickup. `cabin(k,options?)` makes just the cab, glazing, roof, mirrors and window nets. Both take `paint`, `roof`, `back`, `brow`, `half` and `mirrors`. Back and brow measure from the eye to the back wall and the top of the windscreen. Half is half width at the door. The pickup also takes `stripe`, `flanks`, `lights`, `numbers` and `bumpers`. Turn a group off with `false` before fitting your own.
+
+`k.deck(m?,width?,steps?)` covers all four pins. For your own wheel arches, turn off the steps and call `skirts(k,m?,half?,lip?)`. `k.lights(frontZ?,tailZ?,y?,x?,round?)` fits two headlamps and direction, reverse, tail and brake lenses. When fitting your own ones keep the names `lamp_head`, `lamp_tail`, `lamp_brake`, `lamp_reverse` and `lamp_indicator`, so they work at night.
+
+### Paint, signs and numbers
+
+Use `primary`, `secondary`, `accent` for the player's colours. Use six-digit hex strings for fixed colours. For real materials use `metal_dark`, `metal_bright`, `trim`, `glass`, `mirror`, `wood`, `rubber`, `fabric`, `matt`, `fur`, `scales`, `privet`. Check a light and a dark paint job. The player's stripe can be exactly the same colour as the door.
+
+Each sign has its own 100 by 100 drawing, origin at the upper left as you look at it. Faces are `front`, `back`, `left`, `right`, `top`. A matched pair costs one piece of the 1024 square sheet. Use only the three paint colours and six-digit hex on the sheet. The pen draws in order.
+
+```ts
+k.sign('back', [0, k.floor + .22, k.tail + .02], [1.08, .24], 'primary', pen => {
+  pen.fill('accent', [0, 8], [100, 8], [91, 95], [4, 90]);
+  pen.text('#ffffee', 'MIND OUT', 9, 23, 82, 56, .16, 1.7);
+});
+```
+
+- `text(ink,words,x?,y?,w?,h?,slant?,weight?)` fits capitals and digits into a box. See [the alphabet](../src/gfx/monsters/sign.ts) for punctuation.
+- `line(ink,width,...points)` has round ends. Width is a percentage of the sign's height.
+- `fill(ink,...points)`, `box(ink,x,y,w,h)` and `disc(ink,x,y,rx,ry?)` fill a polygon, rectangle and ellipse.
+
+### Moving parts
+
+A hinge pin is in the same coordinates as the drawing. Give each pin its own key, in the same order at all three distances. Don't put a hinge inside another. The frame and the body share 40 materials, including glass and lamps. Plan on about fifteen extra colours beyond the fittings.
+
+| Setting | Units and meaning |
+| --- | --- |
+| `axis` | Direction of the pin. Default [1,0,0]. |
+| `force` | Three angles in radians per g, for a push right, up or back. |
+| `throttle`, `wind`, `flutter` | Radians with the pedal down, radians at 25 m/s, flutter amplitude. |
+| `hz`, `damping`, `limit` | Cycles a second (up to 9), damping ratio (above 0 through 1), stop angle to either side. |
+| `hang`, `lose` | Impact speed in m/s at which a clip breaks or the part comes away. Omit either to keep it on. |
+
+### A second panel, a trailer and the gull
+
+`k.words(face, at, [width,height], words, back?, ink?)` fits a line of text on a panel. Use separate calls for each side. `k.plate(face, at, words, width?, back?, ink?)` has a border and takes up to seven letters or digits, spaces extra. The defaults are a .55 m yellow plate and dark ink. Use `k.number` too for the start number.
+
+```ts
+import { gull } from '../gull.ts';
+
+// On a pickup. The sandwiches have put on weight.
+k.words('left', [-.985, k.floor + .19, k.tail - .95], [1.52, .21], 'MIND YOUR LUNCH');
+k.words('right', [.985, k.floor + .19, k.tail - .95], [1.52, .21], 'TOO LATE');
+k.plate('back', [0, k.floor + .22, k.tail + .015], 'GULL 1');
+gull(k, [.74, k.belt + .048, k.tail - .64], beak => {
+  k.box('#edca82', beak, [.082, .033, .055]);
+});
+```
+
+The optional fourth argument takes `{scale, parent}` for a smaller gull or a moving perch. A scale of 1 fits the full-size bird. The perch is at its feet. Allow .27 m above them, .23 ahead and .21 behind. The gull has three pins, named `gull`, `gull-1` and `gull1`. Leave room for its wings and the thing in its beak. It hops when the horn goes. Call it once, outside the other moving parts.
+
+`k.cable(key, points, radius?, material?, end?)` hangs a swinging lead from the first point. Draw the plug at the last one with `end(tip)`. The default is .021 m black rubber. Give it three bends, keep it clear of the wheels and let its end trail a little above the ground. The free end follows the rear wheels.
+
+### The trick and the second joke
+
+```ts
+k.spring('lid', [0, k.belt, k.tail - .53], {
+  low: 0, limit: .72, horn: .83, delay: .1, duration: .36, hz: 5, damping: .26,
+  lose: 14, toss: [1.2, 2, 1],
+  stop: [[0, .12, 560, 110, .5, 'clack']],
+}, () => k.box('primary', [0, k.belt, k.tail - .79], [1.45, .046, .56], .015));
+k.reveal('lid', () => k.box('accent', [0, k.floor + .23, k.tail - .8], [.32, .16, .35], .023));
+```
+
+- `rear` pulls by this many radians with full left on the rear wheels, the opposite on full right. Positive Y rotation turns the nose left. `horn` pulls by this many radians at the middle of the trick. `hop` moves the pin by [x,y,z] at the same instant. `delay` and `duration` override when the pull starts and how long it takes, in seconds. Default lengths are .61, 1.02 and 1.74 for Stilts, Pogo and Sixpence.
+- `move: m => …` returns extra radians for the spring. Read `m.horn` for progress from 0 to 1, 0 at rest. `m.rear` is +1 left through −1 right. `m.spin` is the wheel angle, `m.speed` is in m/s, `m.time` and `m.air` in seconds. `m.throttle` and `m.brake` run from 0 to 1. Try `move: m => .24 * m.rear + .07 * Math.sin(8 * m.time)`. Keep this function short and free of side effects. `spin: -.5` adds half the road wheel rotation after the spring, useful for a pulley. It has no end stops.
+- `low` changes just the lower stop. Use zero for a lid. `stop` is a short sound on reaching a stop with some speed. `off` plays on release. `parent: 'lid'` attaches a second hinge to the first. Declare the child after the parent, outside its callback, in the same coordinates as the rest of the drawing.
+- `lose: 8, hit: 3` breaks the fastener on the third knock of at least 8 m/s. Leave `hit` out for the first. For several parts to come off in order give each its own hinge and use the same speed with increasing `hit`. `k.reveal(key, draw)` draws what's under a lost part, only after it's gone. Use the original hinge key. A second knock on the same post counts only after .16 s.
+- `drift: [1, 1.2, 2]` lets a leaf or feather blow clear while the truck is moving. The numbers give its initial speed across, up and back. It returns after 1.42 seconds. Stagger a few with different keys.
+- Give `toss: [x,y,z]` in m/s to see the part fall away. This velocity is added to that of the truck. `float: true` for a light sheet. `roll: .3` for a ball with that radius. Without a toss the part simply goes. The next start puts everything back.
+- Keep the keys, settings and pin positions identical at the three distances. Count one moving part for a reveal, too. Aim at a handful. There is space for up to 72 pieces, including the things you can only see after a crash, for a truck that sheds its load one item at a time. Keep the frame and shell within 128 together.
+
+### Fields in the drawing file
+
+- `line` is one short sentence for the garage. `say` is a line kept for later. Nobody speaks it.
+- `paint: ['#692145', '#ffed93', '#d99925']` sets this body's three colours before the player changes them. Omit it to use the frame's.
+- `engine: 'hum'` substitutes a quiet motor for the V8. Otherwise leave the field out.
+- `horn`, `stop` and `off` take a list of steps. Each step is `[start, length, fromHz, toHz, amount, voice]`. Start and length are seconds, relative to the button or the knock. Start several at once for several pipes. Use 0 to 1 for amount, 12 to 9000 Hz, at most 48 steps in four seconds. Voices are `horn`, `sine`, `whine`, `noise`, `clack`, `ring` and `thump`. For a sound of your own see [the synthesiser](../src/audio/monster.ts). These two steps give a sleepy hoot with a rattle at the end.
+
+```ts
+horn: [[0, .47, 146, 102, .6, 'horn'], [.38, .14, 740, 165, .28, 'clack']],
+```
+
+### Check the drawing
+
+```sh
+bun art/range/look.ts pogo --body tophat --pose hang --views three,side,back --out shots/hat-hit.jpg
+bun art/range/look.ts pogo --body tophat --lod 2 --primary '#eed214' --number 28 --views front,side,seat --out shots/hat-far.jpg
+```
+
+`--pose` takes `rest`, `lock`, `crab`, `bump`, `droop`, `drive`, `horn`, `hang` (11 m/s knock), `lost` (24 m/s), `lemon` or `cherry`. Use `--bare` for the frame, `--body-only` for the shell. For a very particular view use `--views 37:14:9:31` (angle, elevation, distance, field of view). Angles on this switch are degrees. The range is a quick shape check. Inspect the actual paint, lamps, mud and shadows in the game.
+
+Keep the source below 30,000 bytes compressed with Brotli. These limits are for the body alone, including fittings and every piece that can break off.
+
+| Distance | Corners | Triangles |
+| --- | ---: | ---: |
+| Near | 39,000 | 29,000 |
+| Middle | 18,300 | 12,200 |
+| Far | 6,500 | 3,900 |
+
+Spend the triangles where the silhouette changes. Reduce counts through `k.pick`, lose screws and bars in the distance, keep distinctive parts at every distance. The checker reports the load time and the full truck count too. Look again at all three sizes on the road.

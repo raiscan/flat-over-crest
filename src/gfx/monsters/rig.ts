@@ -1,3 +1,5 @@
+import type { Hinge } from './body.ts';
+import { springs } from './springs.ts';
 import type { CarId } from '../../contracts.ts';
 import { MONSTER_SPEC, monster, TRAVEL, type Monster } from '../../shared/monsters.ts';
 import type { Act, Place } from '../shed/index.ts';
@@ -29,7 +31,7 @@ export function joints(id: Monster) {
 }
 
 const place = (): Place => ({ at: [0, 0, 0], q: [0, 0, 0, 1] });
-export function act(id: CarId): Act | null {
+export function act(id: CarId, hinges?: Hinge[]): Act | null {
   if (!monster(id)) return null;
   const { track, radius } = MONSTER_SPEC[id], links = joints(id), beam = TRAVEL[id].beam, axles = beam ? 3 : 2;
   const poses = new Map<string, Place>();
@@ -37,10 +39,12 @@ export function act(id: CarId): Act | null {
   const bars = links.map((_, i) => move('link' + i)), wheels = corners.slice(0, 2 * axles).map(c => move('wheel_' + c));
   const axle = Array.from({ length: axles }, (_, i) => move('axle_' + corners[i * 2][0]));
   const lift = new Float32Array(6), tilt = new Float32Array(3);
-  const crew = place();
+  const crew = place(), loose = hinges?.length ? springs(hinges, id) : null;
   let parked = false, seat = false;
   return {
+    reset() { loose?.reset(); },
     update(m) {
+      loose?.update(m);
       parked = m.parked; seat = m.inside;
       const { car } = m;
       for (let i = 0; i < axles; i++) {
@@ -72,7 +76,7 @@ export function act(id: CarId): Act | null {
         if (parked || seat && name.endsWith('_head')) return null;
         crew.at = at; crew.q = q; return crew;
       }
-      return poses.get(name);
+      return name.startsWith('spring_') ? loose?.pose(name) : poses.get(name);
     },
   };
 }

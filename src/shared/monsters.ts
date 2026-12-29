@@ -23,7 +23,7 @@ export const MONSTER_SPEC: Record<Monster, CarSpec> = {
 };
 /** Distances from rest. The walking beam on Sixpence reaches this far ahead of and behind its pivot. */
 export const TRAVEL = {
-  stilts: { droop: .18, bump: .218, lock: .54, rear: .105, beam: 0 },
-  pogo: { droop: .36, bump: .39, lock: .63, rear: .192, beam: 0 },
-  sixpence: { droop: .25, bump: .31, lock: .55, rear: .14, beam: .87 },
+  stilts: { droop: .18, bump: .218, lock: .54, rear: 11 * Math.PI / 180, automatic: 1 / 9, beam: 0 },
+  pogo: { droop: .36, bump: .39, lock: .63, rear: 11 * Math.PI / 180, automatic: 1 / 9, beam: 0 },
+  sixpence: { droop: .25, bump: .31, lock: .55, rear: 11 * Math.PI / 180, automatic: 1 / 9, beam: .87 },
 };
