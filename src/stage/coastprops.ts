@@ -77,7 +77,7 @@ export function dressCoast(k: Kit, coast: Coast): void {
   // the boat that is out fishing, and the whale: a die of their own. Both lie where the driver has them before him, the whale so near that one sees its white flippers
   { const die = new Rng(spec.seed, 7743), afloat = (type: string, x: number, z: number, yaw: number, s: number) => { props.push({ type, x, y: sea, z, yaw, s, d: nearest(x, z).d, seed: die.int(0, 65535), n: 1 }); };
     /** 0..1: how plainly something so high above the water is seen from the road at s */
-    const from = (s: number, x: number, z: number, up: number) => { const i = clamp(Math.round(s - road.s0), 0, road.count - 1), ex = road.x[i], ey = road.y[i] + 1.4, ez = road.z[i], dx = x - ex, dz = z - ez, d = Math.sqrt(dx * dx + dz * dz), a = (dx * -dsin(road.psi[i]) + dz * -dcos(road.psi[i])) / d; if (a < 0.8) return 0; for (let q = 1; q < 24; q++) { const t = q / 24; if (ground.height(ex + dx * t, ez + dz * t) > ey + (sea + up - ey) * t - 0.2) return 0; } return clamp((a - 0.8) / 0.1, 0, 1); };
+    const from = (s: number, x: number, z: number, up: number, way = 1) => { const i = clamp(Math.round(s - road.s0), 0, road.count - 1), ex = road.x[i], ey = road.y[i] + 1.4, ez = road.z[i], dx = x - ex, dz = z - ez, d = Math.sqrt(dx * dx + dz * dz), a = (dx * -dsin(road.psi[i]) + dz * -dcos(road.psi[i])) * way / d; if (a < 0.8) return 0; for (let q = 1; q < 24; q++) { const t = q / 24; if (ground.height(ex + dx * t, ez + dz * t) > ey + (sea + up - ey) * t - 0.2) return 0; } return clamp((a - 0.8) / 0.1, 0, 1); };
     if (!gale) { let best = 1.5, bx = 0, bz = 0, bs = 0; for (let t = 0; t < 260; t++) { const s = die.range(0, L - 200), i = Math.round(s - road.s0), a = road.psi[i] + die.range(-0.55, 0.55), d = die.range(150, 330), x = road.x[i] - dsin(a) * d, z = road.z[i] - dcos(a) * d; if (coast.edge(x, z) > -78) continue; let v = 0; for (let q = 0; q <= 200; q += 25) v += from(s + q, x, z, 3); if (v > best) { best = v; bx = x; bz = z; bs = s; } }
       if (best > 1.5) afloat('trawler', bx, bz, datan2(-coast.dirX, -coast.dirZ), bs); }
     const list: { x: number; z: number; yaw: number; s: number; v: number }[] = [];
@@ -87,7 +87,17 @@ export function dressCoast(k: Kit, coast: Coast): void {
       let v = 0; for (const [on, w] of [[0, 0.4], [20, 1], [40, 1.5], [62, 1.2], [84, 0.6], [106, 0.2]]) { const f = from(s + on, x, z, 1.5); if (on === 40 && f <= 0.3) { v = 0; break; } const i = Math.min(road.count - 1, Math.round(s + on - road.s0)), dx = x - road.x[i], dz = z - road.z[i]; const q = Math.min(1.7, 105 / Math.sqrt(dx * dx + dz * dz)); v += w * f * q * q; } if (v < 0.55) continue;
       for (const side of [1, -1]) { const yaw = a + side * (Math.PI / 2 - 0.25), fx = -dsin(yaw), fz = -dcos(yaw); if (coast.edge(x + fx * 22, z + fz * 22) > -21 || coast.edge(x + fx * 48, z + fz * 48) > -20 || coast.edge(x + fx * 82, z + fz * 82) > -18) continue; list.push({ x, z, yaw, s, v }); }
     }
-    list.sort((p, q) => q.v - p.v); const kept: typeof list = []; for (const q of list) { if (kept.length >= (gale ? 1 : 3)) break; if (kept.some(o => Math.abs(o.s - q.s) < 600) || props.some(o => (o.type === 'trawler' || o.type === 'pier') && (o.x - q.x) ** 2 + (o.z - q.z) ** 2 < 85 * 85)) continue; kept.push(q); afloat('whale', q.x, q.z, q.yaw, q.s);
+    list.sort((p, q) => q.v - p.v); const kept: typeof list = []; for (const q of list) { if (kept.length >= (gale ? 1 : 3)) break; if (kept.some(o => Math.abs(o.s - q.s) < 600) || props.some(o => (o.type === 'trawler' || o.type === 'pier') && (o.x - q.x) ** 2 + (o.z - q.z) ** 2 < 85 * 85)) continue; kept.push(q);
+      // Keep the water and the gap in the bushes. From the other end call it 40 m before a clear view of the leap.
+      let cue = q.s;
+      if (spec.back) {
+        let best = 0; cue = -1;
+        for (let s = 120; s < L - 60; s += 4) {
+          const i = Math.round(s - road.s0), d = Math.hypot(q.x - road.x[i], q.z - road.z[i]); if (d > 270) continue;
+          const v = from(s, q.x, q.z, 1.5, -1) / d; if (v > best) { best = v; cue = s + 40; }
+        }
+      }
+      if (cue >= 0) afloat('whale', q.x, q.z, q.yaw, cue);
       for (let on = 6; on <= 120; on += 6) { const i = clamp(Math.round(q.s + on - road.s0), 0, road.count - 1), dx = q.x - road.x[i], dz = q.z - road.z[i], d = Math.sqrt(dx * dx + dz * dz), ey = road.y[i] + 1.4; for (let t = 7; t < d; t += 6) { const x = road.x[i] + dx * t / d, z = road.z[i] + dz * t / d; if (coast.edge(x, z) < 0) break; if (ground.height(x, z) + 5 > ey + (sea - ey) * t / d) zones.push({ x, z, r: 3 }); } } } } // no bush between him and it
 
   // ---------------------------------------------------------------- the old ship on the rocks, only where the sea is wild
