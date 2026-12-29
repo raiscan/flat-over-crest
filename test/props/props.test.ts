@@ -3,7 +3,7 @@ import { Hit, Surface, type Ground, type StageData, type VehicleState } from '..
 import { parseGLB } from '../../src/gfx/glb.ts';
 import { CLEARANCE, LOOK_AHEAD, updateSpectator, type Spectator } from '../../src/gfx/props/crowd.ts';
 import { layOut, Motion } from '../../src/gfx/props/layout.ts';
-import { POSE_PREVIOUS, POSE_STRIDE, writePose } from '../../src/gfx/props/pose.ts';
+import { Poses, POSE_PREVIOUS, POSE_STRIDE, writePose } from '../../src/gfx/props/pose.ts';
 
 const ground: Ground = {
   height: (x, z) => 0.02 * x + 0.01 * z,
@@ -64,6 +64,15 @@ describe('crowd safety', () => {
     expect(near.x).toBe(near.homeX);
     for (let frame = 0; frame < 90; frame++) updateSpectator(near, ground, 1 / 60, car);
     expect(near.jump).toBe(0);
+  });
+
+  test('somebody on a roof still jumps for the horn without stepping off it', () => {
+    const p = person(3, 0); p.floor = p.y = 9;
+    const car = vehicle(3, 0, 0, -40);
+    for (let i = 0; i < 20; i++) updateSpectator(p, ground, 1 / 60, car, true);
+    expect(p.jump).not.toBe(0);
+    expect(p.escaping).toBeFalse();
+    expect([p.x, p.y, p.z]).toEqual([3, 9, 0]);
   });
 
   test('a parked car holds the crowd at clearance, then people walk home', () => {
@@ -160,4 +169,30 @@ test('after the bang the crowd ducks and cheers, but will always move out of the
   expect(p.duck).toBe(0); expect(p.jump).not.toBe(0);
   p.duck = .54; updateSpectator(p, ground, 1/60, vehicle(8, 0));
   expect(p.escaping).toBe(true); expect(p.duck).toBe(0);
+});
+
+test('a distant spectator holds still between poses, moves at once in danger and casts the same shadow', () => {
+  const p = person(80, 1), poses = new Poses([p]), a = poses.data, previous = POSE_PREVIOUS * 4;
+  poses.begin(1); poses.show(0, 12, true, false);
+  expect(a[0]).toBe(80); expect(a[previous]).toBe(80);
+  p.x = 81; poses.begin(1.01); poses.show(0, 12, true, false);
+  expect(a[0]).toBe(80);
+  p.escaping = true; poses.begin(1.02); poses.show(0, 12, true, false);
+  expect(a[0]).toBe(81); expect(a[previous]).toBe(80);
+  poses.show(0, 8, false, false);
+  expect(a[previous]).toBe(80);
+  p.escaping = false; poses.begin(1.03); poses.show(0, 12, true, false);
+  expect(a[previous]).toBe(81);
+  p.x = 82; poses.begin(1.04); poses.show(0, 12, true, true);
+  expect(a[0]).toBe(82); expect(a[previous]).toBe(82);
+});
+
+test('only the changed rows go to the card, even when the last row is short', () => {
+  const people = Array.from({ length: 261 }, (_, i) => person(i, 0)), poses = new Poses(people);
+  const calls: number[][] = [], device = { upload(_: unknown, data: Float32Array, b: { y: number; height: number }) {
+    calls.push([data.byteOffset / 4 / POSE_STRIDE, b.y, b.height]);
+  } } as Parameters<Poses['upload']>[0];
+  poses.begin(1); poses.show(3, 60, true, false); poses.show(260, 60, true, false);
+  poses.upload(device, null!); poses.upload(device, null!);
+  expect(calls).toEqual([[0, 0, 64], [256, 256, 5]]);
 });

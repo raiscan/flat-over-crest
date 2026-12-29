@@ -33,20 +33,20 @@ export interface Spectator {
   /** the height of whatever they stand on, when it is not the ground. They need not run from there */ floor?: number;
 }
 
-const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+const wrap = (a: number) => Math.abs(a) < Math.PI ? a : Math.atan2(Math.sin(a), Math.cos(a));
 
 /** Crowd only reads the vehicle. Its render positions never enter sim or collider data. */
 export function updateSpectator(p: Spectator, ground: Ground, dt: number, car: VehicleState | null, horn = false) {
-  const safe = CLEARANCE + BODY_MARGIN;
+  const safe = CLEARANCE + BODY_MARGIN, oldX = p.x, oldZ = p.z;
   let danger = false, awayX = 0, awayZ = 0, distance = Infinity;
-  let cx = 0, cz = 0, vx = 0, vz = 0, inv = 0;
-  if (car) {
-    cx = car.pos[0]; cz = car.pos[2]; vx = car.vel[0] * LOOK_AHEAD; vz = car.vel[2] * LOOK_AHEAD;
+  const cx = car?.pos[0] ?? 0, cz = car?.pos[2] ?? 0; let vx = 0, vz = 0, inv = 0;
+  if (car && p.floor === undefined) {
+    vx = car.vel[0] * LOOK_AHEAD; vz = car.vel[2] * LOOK_AHEAD;
     inv = 1 / Math.max(1e-8, vx * vx + vz * vz);
     const t = Math.max(0, Math.min(1, ((p.x - cx) * vx + (p.z - cz) * vz) * inv));
     awayX = p.x - cx - t * vx; awayZ = p.z - cz - t * vz;
-    distance = Math.hypot(awayX, awayZ);
-    danger = p.floor === undefined && distance < safe + REACTION_PADDING;
+    distance = Math.sqrt(awayX * awayX + awayZ * awayZ);
+    danger = distance < safe + REACTION_PADDING;
     if (danger) {
       if (distance > 0.01) { awayX /= distance; awayZ /= distance; }
       else {
@@ -64,7 +64,7 @@ export function updateSpectator(p: Spectator, ground: Ground, dt: number, car: V
   }
 
   const homeX = p.homeX - p.x, homeZ = p.homeZ - p.z;
-  const fromHome = Math.hypot(homeX, homeZ);
+  const fromHome = Math.sqrt(homeX * homeX + homeZ * homeZ);
   let dx = 0, dz = 0;
   if (danger) {
     const run = RUN_SPEED * dt * (0.78 + 0.12 * p.scale + .14 * p.phase);
@@ -92,11 +92,11 @@ export function updateSpectator(p: Spectator, ground: Ground, dt: number, car: V
   p.escaping = danger;
   p.hold = Math.max(0, p.hold - dt);
   if (p.jump !== 0) p.jump = p.jump + dt < jumpLength(p.phase) ? p.jump + dt : 0;
-  const speed = dt > 0 ? Math.hypot(dx, dz) / dt : 0;
+  const speed = dt > 0 ? Math.sqrt(dx * dx + dz * dz) / dt : 0;
   p.speed += (speed - p.speed) * Math.min(1, dt * (speed > p.speed ? 12 : 8));
   p.stride += p.speed * dt * (p.speed > 2 ? 5.5 : 6.1);
-  p.y = p.floor ?? ground.height(p.x, p.z);
-  const carDist = car ? Math.hypot(cx - p.x, cz - p.z) : Infinity;
+  if (oldX !== p.x || oldZ !== p.z) p.y = p.floor ?? ground.height(p.x, p.z);
+  const carDist = car ? Math.sqrt((cx - p.x) ** 2 + (cz - p.z) ** 2) : Infinity;
   // They love the horn: up in the air, one after the other, for as long as it sounds.
   let called = horn && carDist < 62;
   if (p.duck) {

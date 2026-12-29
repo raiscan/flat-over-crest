@@ -3,6 +3,7 @@
  * See NOTES.txt in this folder for what the rest of the renderer has to call.
  */
 import { PAN, SPIT, STEAM as FULL, WHISTLE } from '../../shared/bikes.ts';
+import { seam, width } from '../../shared/secondwind.ts';
 import { AGAIN } from '../../shared/dressed.ts';
 import { CAR_SPEC, Hit, Surface, type CarSpec, type Ground, type GroundHit, type RivalFrame, type SceneFrame, type SimEvent, type StageData, type Vec3, type VehicleState } from '../../contracts.ts';
 import { height as muzzleHeight } from '../../shared/fishtank.ts';
@@ -49,6 +50,7 @@ export interface Effects {
 }
 
 type RGB = [number, number, number];
+const PAPER: RGB[] = [[.98, .025, .06], [.05, .5, 1], [1, .75, .015], [.055, .85, .41], [1, .91, .7], [1, .08, .52]];
 type Load = Tow['marks'];
 /** whatever stirs up the ground: a car on its wheels, a horse on its rockers */
 interface Roller { quat: ArrayLike<number>; vel: ArrayLike<number>; wheels: readonly Pick<VehicleState['wheels'][number], 'contact' | 'surface' | 'wet' | 'px' | 'py' | 'pz' | 'slipLong' | 'slipLat' | 'load'>[] }
@@ -102,7 +104,8 @@ class Fx implements Effects {
   own: OwnAir | null = null; private lent: Tools;
   private puffs: Puffs; private specks: Specks; private weather: Weather; private stones: Stones; readonly tracks: Tracks; readonly lens: Lens; readonly aurora: AuroraLayer; get dust() { return this.puffs; } private hitWater = 0; private hitMud = 0;
   private place: OldPlace = 'glen'; private air: AirLook = AIRS.glen_mist; private pal: Palette = PALETTES.glen; private veils = 1; private ground: Ground | null = null;
-  private seed = 0x2f6e2b1; private owe = new Float32Array(296 + 3 * 64); /** where in there the car being worked on keeps its fractions: ours, the other one, our load, theirs; after them what a place has of its own (`lent`) */ private desk = 0; private hit: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, wet: 0, s: 0, d: 0 };
+  private seed = 0x2f6e2b1; private owe = new Float32Array(296 + 3 * 64 + 3); /** where in there the car being worked on keeps its fractions: ours, the other one, our load, theirs; after them what a place has of its own (`lent`) */ private desk = 0; private hit: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, wet: 0, s: 0, d: 0 };
+  private finish: StageData['props'][number] | undefined;
   private ringAt = -1; private reel = -1; private trail: [number, number, number] = [0, 0, 0]; private spec: PuffSpec = { size: 0.4, grow: 3, life: 7, drag: 1.6, lift: 0.2, thick: 1.5, r: 0.5, g: 0.5, b: 0.5, kind: 0 };
   /** tops of the chimneys where somebody has the stove on */ private chimneys: Vec3[] = [];
   /** switches for looking at one thing at a time */
@@ -114,6 +117,7 @@ class Fx implements Effects {
   constructor(private r: Renderer) { this.puffs = new Puffs(r); this.specks = new Specks(r); this.weather = new Weather(r); this.stones = new Stones(r); this.tracks = new Tracks(r); this.lens = new Lens(r); this.aurora = new AuroraLayer(r); this.lent = { rnd: () => this.rnd(), due: (slot, ...a) => this.due(256 - this.desk + slot, ...a), puff: (...a) => this.puff(...a), specks: this.specks }; }
 
   async load(stage: StageData, ground: Ground) {
+    this.finish = stage.spec.id === 'medina-1' ? stage.props.find(p => p.type === 'finish') : undefined;
     this.place = PLACE[stage.spec.place].like; this.air = AIRS[stage.spec.look]; this.pal = lateLook(stage.spec.place)?.palette ?? PALETTES[this.place]; this.veils = lateLook(stage.spec.place)?.veils ?? 1; this.ground = ground;
     this.weather.rain = this.air.rain; this.weather.snow = this.air.snow; this.weather.motes = ({ jarvi_evening: 0.7, jarvi_day: 0.3, terra_low: 0.45, terra_noon: 0.2, glen_break: 0.35 } as Record<string, number>)[stage.spec.look] ?? this.air.motes ?? 0;
     // houses as in art/props/dressing.py: the chimney stands to one side of the ridge
@@ -141,11 +145,13 @@ class Fx implements Effects {
     if (dt > 0) {
       if (car && this.show.wheels) { this.wheels(car, dt, now); if (this.towed) this.drag(this.towed, 128, dt, now); this.marks(car, now, other); }
       const smoke = OILY.get(this.car), pot = BOIL.get(this.car); if (car && smoke) this.oil(car, dt, now, smoke); if (car?.shed && pot) this.boil(car, dt, now, pot);
+      if (this.car === CAR_SPEC.secondwind && car?.shed?.[3]) this.breath(car, dt, now);
       if (car && this.car.up) this.stacks(car, dt, now); if (car && this.car.soot) this.soot(car, dt, now);
       if (car && scene.fumes && !this.car.electric) this.fumes(car, scene.fumes, dt, now);
       for (const e of scene.events) this.event(e, car, now);
       if (other) this.guest(other, scene.camera.pos, dt, now); if (scene.others) for (let i = 0; i < scene.others.length; i++) this.guest(scene.others[i]!, scene.camera.pos, dt, now, 296 + i * 64);
       if (this.show.weather) this.fall(scene, dt, now);
+      if (scene.salute && this.finish) this.celebrate(now, dt, scene.salute, this.finish);
       this.own?.update(this.lent, scene, dt, now, this.air.wind * 5);
     }
     // which end of the plume is nearer the camera decides the order of drawing
@@ -173,8 +179,26 @@ class Fx implements Effects {
     this.desk = desk; this.car = CAR_SPEC[o.id]; if (this.show.wheels) { this.wheels(o.car, dt, now); if (this.guestTowed && desk === 64) this.drag(this.guestTowed, 192, dt, now); }
     if (this.car.brawn) { this.stacks(o.car, dt, now); this.soot(o.car, dt, now); }
     const smoke = OILY.get(this.car), pot = BOIL.get(this.car); if (smoke) this.oil(o.car, dt, now, smoke); if (o.car.shed && pot) this.boil(o.car, dt, now, pot);
+    if (this.car === CAR_SPEC.secondwind && o.car.shed?.[3]) this.breath(o.car, dt, now);
     for (const e of o.events) this.event(e, o.car, now);
     this.desk = 0; this.car = car; this.hitWater = hitWater; this.hitMud = hitMud;
+  }
+
+  /** Fixed points beside the arch. Smoke drifts out over the spectators, only the paper crosses the road. */
+  private celebrate(now: number, dt: number, amount: number, line: StageData['props'][number]) {
+    const c = Math.cos(line.yaw), s = Math.sin(line.yaw), y = line.y;
+    for (let side = -1; side <= 1; side += 2) {
+      const tint = PAPER[side < 0 ? 0 : 1];
+      for (let i = this.due(this.owe.length - (side < 0 ? 3 : 2), 18 * amount, dt); i > 0; i--) {
+        const d = side * (7.95 + this.sym() * .45), u = this.sym() * 1.2;
+        this.puff(now - dt * this.rnd(), line.x + c * d + s * u, y + 1.3, line.z - s * d + c * u, c * side * 2, 5 + 4 * this.rnd(), -s * side * 2, y, tint, .8, 2, 3.1, 3.1, 0, .92, 1);
+      }
+    }
+    for (let i = this.due(this.owe.length - 1, 770 * amount, dt, 85); i > 0; i--) {
+      const d = 10 * this.sym(), u = 18 * this.sym(), col = PAPER[Math.floor(this.rnd() * PAPER.length)];
+      this.specks.add(now - dt * this.rnd(), SPECK.Flake, line.x + c * d + s * u, y + 3.1 + this.rnd() * 3.7, line.z - s * d + c * u,
+        this.sym() * 4, this.sym() * 3, this.sym() * 4, y, .067 + this.rnd() * .058, 3.6, 1.3, .55, 0, 1, col[0], col[1], col[2], this.rnd());
+    }
   }
 
   private puff(now: number, x: number, y: number, z: number, vx: number, vy: number, vz: number, ground: number, c: RGB, size: number, grow: number, life: number, thick: number, kind = 0, drag = 1.6, lift = 0.2) {
@@ -272,6 +296,15 @@ class Fx implements Effects {
   }
 
   private pan = 0;
+  private breath(car: VehicleState, dt: number, now: number) {
+    const air = Math.max(0, Math.min(1, car.shed![0])), v = car.vel, p = turn(car.quat, 0, seam(air), .81 + width(air));
+    const x = car.pos[0] + p[0], y = car.pos[1] + p[1], z = car.pos[2] + p[2], back = turn(car.quat, 0, 0, 3 + air * 4);
+    for (let n = this.due(59, 24 + 43 * air, dt, 5); n > 0; n--) {
+      const a = this.rnd() * dt;
+      this.puff(now - a, x - v[0] * a, y - v[1] * a, z - v[2] * a, back[0] + this.sym(), back[1] + this.sym(), back[2] + this.sym(), car.pos[1], STEAM, .067, .82, .64 + .32 * this.rnd(), .65 + .81 * air);
+    }
+  }
+
   /** White steam from whatever boils or sizzles with the horn. */
   private boil(car: VehicleState, dt: number, now: number, { again, lasts, steady = 0, spots }: Boil) {
     const since = car.shed![0] * again, v = car.vel, on = since < lasts; if (!on && !steady) return;

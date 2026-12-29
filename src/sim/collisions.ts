@@ -10,7 +10,7 @@ interface Obstacle {
 }
 
 /** another car on the road: a long shape with round ends, like our own, that moves by itself */
-export interface Moving { x: number; y: number; z: number; sin: number; cos: number; vx: number; vz: number; end: number; radius: number; /** s ago: when it had this speed */ lag: number; /** how much of a knock is ours: half when both weigh the same, nearly all of it against a truck */ share: number; /** a light sofa meeting the tank's sloping bow */ ramp?: boolean; fish?: number }
+export interface Moving { x: number; y: number; z: number; sin: number; cos: number; vx: number; vz: number; end: number; radius: number; belly?: number; /** s ago: when it had this speed */ lag: number; /** how much of a knock is ours: half when both weigh the same, nearly all of it against a truck */ share: number; /** a light sofa meeting the tank's sloping bow */ ramp?: boolean; fish?: number }
 
 function key(x: number, z: number) { return x * 1048576 + z; }
 function lossOf(c: Tuning['crash'], kind: number): number {
@@ -146,7 +146,7 @@ export class Contacts {
     const cell = this.cells.get(key(Math.floor(o.x/c.cell), Math.floor(o.z/c.cell)));
     if (!cell) return;
     for (const item of cell) {
-      if (!item.loss || item.gone || o.y + b.belly > item.top) continue;
+      if (!item.loss || item.gone || o.y + (o.belly ?? b.belly) > item.top) continue;
       for (let i = -2; i <= 2 && !item.gone; i++) {
         const x = o.x-o.sin*o.end*i/2-item.x, z = o.z-o.cos*o.end*i/2-item.z;
         const t = clamp((x*item.dx+z*item.dz)*item.invLengthSq, 0, 1);
@@ -213,18 +213,20 @@ export class Contacts {
       }
       // Packed snow yields over a short stroke. Keep a rigid core so a
       // square hit at full speed cannot travel through a narrow bank.
-      const snow = kind === Hit.SnowBank;
+      const snow = kind === Hit.SnowBank, kerb = kind === Hit.Kerb;
       const penetration = radius-r;
       const depth = Math.max(0,penetration-(snow ? c.snowCrush : 0));
       p[0] += nx*depth; p[2] += nz*depth;
       this.rubbing = RUB;
       const impulse = snow ? Math.max(depth>0 ? closing : 0,
-        (c.snowSpring*penetration+c.snowDamping*closing)/b.hz) : (1+c.restitution)*closing;
+        (c.snowSpring*penetration+c.snowDamping*closing)/b.hz) : kerb ? closing : (1+c.restitution)*closing;
       if (impulse <= 0) continue;
       const tangent = v[0]*nz-v[2]*nx;
       const drag = (snow ? c.snowFriction : c.wallFriction)*impulse;
       const resist = clamp(tangent,-drag,drag);
       v[0] += nx*impulse - nz*resist; v[2] += nz*impulse + nx*resist;
+      // The tyre rubs along a round earthen lip. No edge high enough to catch the body and trip it over.
+      if (kerb) { this.yawImpulse -= arm*side*impulse*c.spin*.35; continue; }
       this.yawImpulse -= arm*side*impulse*c.spin;
       this.rollImpulse += side*impulse*c.trip;
     }

@@ -190,6 +190,12 @@ export class FoeDriver {
     return f;
   }
 
+  /** A step of the flying debris must not move the playhead for lights and sounds. */
+  sampleCar(time: number, out: VehicleState): CarId | null {
+    if (!this.tape.count || time >= this.faded || time > this.tape.duration) return null;
+    this.tape.sample(time, out); return this.who.car;
+  }
+
   /** once per picture of the film */
   film(time: number, head: boolean): RivalFrame | null {
     const f = this.frame, { tape } = this; if (!tape.count) return null;
