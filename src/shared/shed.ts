@@ -26,7 +26,8 @@ export const motorbike = (id: CarId): boolean => (MOTORBIKES as readonly CarId[]
 /** It has an engine and nobody keeps the score. */
 export const forFun = (id: CarId): boolean => inShed(id) && !motorbike(id);
 
-export const DEEDS = { tipped: 'royal', nap: 'potato', knocks: 'fishtank', splashes: 'puddle', finish: 'margherita', late: 'longweekend', breakfast: 'fullenglish', whirl: 'boilwash', rain: 'kettle', jump: 'sidekick', toots: 'piggyback', flat: 'dafter', field: 'marketday', slow: 'greatgrandad', backwards: 'centopiedi', supper: 'soupkitchen' } as const;
+export const DEEDS = { tipped: 'royal', nap: 'potato', knocks: 'fishtank', splashes: 'puddle', finish: 'margherita', late: 'longweekend', breakfast: 'fullenglish', whirl: 'boilwash', rain: 'kettle', jump: 'sidekick', toots: 'piggyback', flat: 'dafter', field: 'marketday', slow: 'greatgrandad', backwards: 'centopiedi', supper: 'soupkitchen',
+  bale: 'stilts', landings: 'pogo', sixth: 'sixpence' } as const;
 export type Deed = keyof typeof DEEDS;
 export const JUMP = 10, KNOCKS = 30, SPLASHES = 5, TOOTS = 10;
 /** the trucks: so fast, never faster than that (m/s), so many seconds on the grass and metres backwards */ export const FLAT = 50, SLOW = 13.9, FIELD = 10, BACKWARDS = 50;
@@ -51,4 +52,7 @@ export const TRICK: Record<ShedCar, { word: string; event: string; one: string; 
   greatgrandad: { word: 'Cap', event: 'cap', one: 'Tip of the cap', plural: 'Tips of the cap' },
   centopiedi: { word: 'Wave', event: 'wave', one: 'Wave', plural: 'Waves' },
   soupkitchen: { word: 'Dinner', event: 'dinner', one: 'Call to dinner', plural: 'Calls to dinner' },
+  stilts: { word: 'Hop', event: 'jack', one: 'Hop', plural: 'Hops' },
+  pogo: { word: 'Rear up', event: 'rearup', one: 'Wheelie', plural: 'Wheelies' },
+  sixpence: { word: 'Crab', event: 'crab', one: 'Side step', plural: 'Side steps' },
 };

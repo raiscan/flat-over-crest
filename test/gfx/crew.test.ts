@@ -1,3 +1,5 @@
+import { drawTruck } from '../../src/gfx/monsters/build.ts';
+import { monster } from '../../src/shared/monsters.ts';
 import { TWIN } from '../../src/shared/dressed.ts';
 import { expect, test } from 'bun:test';
 import { crew, crewMaterials } from '../../art/range/crew.ts';
@@ -170,7 +172,7 @@ for (const id of SHED.filter(id => !(id in TWIN)) /* in a truck they sit as in a
   car.shed = [1, 0, 0, 0]; car.speed = 18; car.wheels[0].steer = car.wheels[1].steer = .19; car.handwheel = .8;
   let heads: string[] = [];
   for (const lod of ['', '_lod1', '_lod2']) {
-    const parts = parseGLB(await Bun.file('assets/car/' + id + '/car' + lod + '.glb').arrayBuffer()).filter(n => n.name.startsWith('crew_'));
+    const parts = (monster(id) ? drawTruck(id, Number(lod.slice(-1))) : parseGLB(await Bun.file('assets/car/' + id + '/car' + lod + '.glb').arrayBuffer())).filter(n => n.name.startsWith('crew_'));
     const pose = (n: typeof parts[number]) => act.pose(n.name, n.rotation, n.translation);
     m.inside = m.parked = false; act.update(m);
     const places = new Map(parts.map(n => [n.name, pose(n)!]));

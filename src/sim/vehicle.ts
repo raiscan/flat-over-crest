@@ -147,6 +147,11 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
       w.px = pos[0]+rx*x+fx*f; w.pz = pos[2]+rz*x+fz*f;
       ground.sample(w.px,w.pz,h);
       w.surface = h.surface; w.wet = h.wet;
+      if (b.beam && i >= 2) {
+        // The walking beam puts half the load at each end. Remember its tilt for the picture and the film.
+        const a = ground.height(w.px+fx*b.beam,w.pz+fz*b.beam), z = ground.height(w.px-fx*b.beam,w.pz-fz*b.beam);
+        h.y = .5*(a+z); car.shed![i] = clamp(.5*(a-z)-fy*b.beam,-.19,.19);
+      }
       if (h.surface === Surface.DeepWater) { h.y -= sunk; afloat++; }
       w.py = h.y + surfaces[h.surface][6]*dsin(w.px*tyres.chatterX+w.pz*tyres.chatterZ);
       const gap = w.py - (pos[1]+ry*x+fy*f) + b.lift;
@@ -247,7 +252,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   }
 
   function tick(input: Controls, events: SimEvent[]) {
-    if (antics?.hands) { Object.assign(hands,input); pressed = !!input.aero; stale &&= pressed; hands.aero = pressed && !stale; lend(); antics.hands(frame,hands,events); if (!held) take(); input = hands; }
+    if (antics?.hands) { Object.assign(hands,input); hands.rear = input.rear; pressed = !!input.aero; stale &&= pressed; hands.aero = pressed && !stale; lend(); antics.hands(frame,hands,events); if (!held) take(); input = hands; }
     let pedal = input.throttle, brake = input.brake, stick = input.steer;
     const speed = Math.abs(car.speed), side = vel[0]*dy-vel[2]*sy;
     const slip = datan2(side,Math.max(steering.helpSpeed,car.speed));
@@ -308,7 +313,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
 
     for (let i=0; i<4; i++) {
       const w = wheels[i], x = leftRight[i], f = lever[i], load = w.load;
-      const sin = i<2 ? sn : 0, cos = i<2 ? cs : 1;
+      const sin = i<2 ? sn : w.steer ? dsin(w.steer) : 0, cos = i<2 ? cs : w.steer ? dcos(w.steer) : 1;
       const vx = side-yawRate*f, vf = forward+yawRate*x;
       const along = vf*cos-vx*sin, across = vx*cos+vf*sin;
       const surface = surfaces[w.surface], mu = surface[0], lat = surface[1], lng = surface[2];

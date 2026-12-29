@@ -1,3 +1,4 @@
+import { monster } from '../shared/monsters.ts';
 import type { AudioFrame, CoDriverId, GarageBike, HornKind, ShedCar, SimEvent, Trick, Vec3, VehicleState } from '../contracts';
 import { frameOf } from '../shared/bikes';
 import { sound, type Noise } from './foley';
@@ -10,7 +11,8 @@ import { clamp, gain, panAt, steer } from './nodes';
 const cheerAt = [4.09, 5.08, 4.63, 5.48];
 const squeeze = [0, -49, 28, -21];
 /** what the horn does as well; on a bike from the garage it is only a horn */
-const button: Partial<Record<ShedCar | GarageBike, Trick>> = { runnerbean: 'mop', royal: 'lean', potato: 'bounce', fishtank: 'fire', puddle: 'wheelie', margherita: 'pizza', longweekend: 'notch', fullenglish: 'sizzle', boilwash: 'spin', kettle: 'whistle', sidekick: 'push', piggyback: 'fly', dafter: 'steam', marketday: 'toss', greatgrandad: 'cap', centopiedi: 'wave', soupkitchen: 'dinner' };
+const button: Partial<Record<ShedCar | GarageBike, Trick>> = { runnerbean: 'mop', royal: 'lean', potato: 'bounce', fishtank: 'fire', puddle: 'wheelie', margherita: 'pizza', longweekend: 'notch', fullenglish: 'sizzle', boilwash: 'spin', kettle: 'whistle', sidekick: 'push', piggyback: 'fly', dafter: 'steam', marketday: 'toss', greatgrandad: 'cap', centopiedi: 'wave', soupkitchen: 'dinner',
+  stilts: 'jack', pogo: 'rearup', sixpence: 'crab' };
 // Use idle time in the garage and on the start line. A tap before then can still make its own sound immediately.
 const dressed = ['call', 'fly', 'grunt', 'squeak', 'mount'] as const;
 const loose: Record<ShedCar | GarageBike, Noise[]> = {
@@ -23,6 +25,7 @@ const loose: Record<ShedCar | GarageBike, Noise[]> = {
   kettle: ['whistle', 'fall', 'mount', 'chatter'],
   billycan: ['fall', 'mount', 'chatter'], conker: ['fall', 'mount', 'chatter'], mousetrap: ['fall', 'mount', 'chatter'], lighthouse: ['fall', 'mount', 'chatter'], elbows: ['fall', 'mount', 'chatter'], carryon: ['fall', 'mount', 'chatter'], organetto: ['fall', 'mount', 'chatter'], teaspoon: ['fall', 'mount', 'chatter'], toaster: ['fall', 'mount', 'chatter'], settee: ['fall', 'mount', 'chatter'], tembo: ['fall', 'mount', 'chatter'], tabby: ['fall', 'mount', 'chatter'], carousel: ['fall', 'mount', 'chatter'], piggyback: ['fly', 'grunt', 'squeak', 'mount'],
   sidekick: ['push', 'sprint', 'fall', 'mount', 'page', 'lean', 'right', 'chatter'],
+  stilts: ['jack', 'wallop'], pogo: ['rearup', 'wallop'], sixpence: ['crab', 'wallop'],
   dafter: ['steam', 'chatter'], marketday: ['toss', 'chatter'], greatgrandad: ['cap', 'chatter'], centopiedi: ['wave', 'chatter'], soupkitchen: ['dinner', 'chatter', 'cups'],
 };
 
@@ -245,6 +248,7 @@ export class ShedSound {
       const loud = clamp(e.speed / 10, .4, 1);
       if (this.id === 'potato') this.play(e.type === 'impact' && e.speed > 7 ? 'feathers' : 'cups', time + .064, loud);
       if (this.id === 'fishtank') this.play('slosh', time + .09, loud);
+      if (monster(this.id)) this.play('wallop', time, loud);
       if (this.id === 'runnerbean') this.play('bucket', time + .052, loud);
     }
   }

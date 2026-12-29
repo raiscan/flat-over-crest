@@ -48,12 +48,12 @@ class Rig {
   constructor(private r: Renderer) { this.table = r.g.texture({ width: 5, height: ROWS, format: 'rgba32f', filter: 'nearest', name: 'car parts' }); }
   restart() { this.fresh = true; }
   /** `local` gives each part its own turn and shift in the car's frame, or null to hide it */
-  set(parts: Part[], pos: V, quat: Quat, local: (p: Part, i: number) => { q: Quat; at: V } | null, prevExtra?: (i: number) => { q: Quat; at: V } | null) {
+  set(parts: Part[], pos: V, quat: Quat, local: (p: Part, i: number) => { q: Quat; at: V; stretch?: number } | null, prevExtra?: (i: number) => { q: Quat; at: V } | null) {
     const d = this.data; void prevExtra; this.was = this.fresh ? [...pos] : this.pos; this.pos = [...pos]; this.quat = quat;
     parts.forEach((p, i) => {
       if (i >= ROWS) return; const o = i * 20, l = local(p, i); for (let k = 0; k < 8; k++) d[o + 8 + k] = d[o + k];
       if (!l) d[o + 7] = 0; else { const q = qmul(quat, l.q), a = qturn(quat, l.at); d[o] = q[0]; d[o + 1] = q[1]; d[o + 2] = q[2]; d[o + 3] = q[3]; d[o + 4] = a[0]; d[o + 5] = a[1]; d[o + 6] = a[2]; d[o + 7] = 1; }
-      if (this.fresh || !d[o + 15]) for (let k = 0; k < 8; k++) d[o + 8 + k] = d[o + k]; d[o + 16] = p.at[0]; d[o + 17] = p.at[1]; d[o + 18] = p.at[2];
+      if (this.fresh || !d[o + 15]) for (let k = 0; k < 8; k++) d[o + 8 + k] = d[o + k]; d[o + 16] = p.at[0]; d[o + 17] = p.at[1]; d[o + 18] = p.at[2]; d[o + 19] = l?.stretch ?? 0;
     });
     this.fresh = false;
   }
@@ -138,7 +138,8 @@ const TREAD = `{
   }
 }`;
 const PLACE_VERTEX = `
-    int pt = int(aExtra.x); vec4 q = part(pt, 0), at = part(pt, 1), q0 = part(pt, 2), at0 = part(pt, 3); vec3 rest = part(pt, 4).xyz, v = aPosition, n = aNormal; float hurt = 0.0;
+    int pt = int(aExtra.x); vec4 q = part(pt, 0), at = part(pt, 1), q0 = part(pt, 2), at0 = part(pt, 3), mount = part(pt, 4); vec3 rest = mount.xyz, v = aPosition, n = aNormal; float hurt = 0.0;
+    if (mount.w > 0.0) { v.y *= mount.w; n.y /= mount.w; } // a link between two moving points
     if (uTyre.x == 1.0 && aExtra.w > 0u) { /* a road tyre: the grooves between the blocks are filled (carmodel.ts, outline) */ vec2 o = normalize(v.yz); v.yz += o * float(aExtra.z) * 1e-4; n = normalize(vec3(sign(v.x) * (float(aExtra.w) - 1.0) / 254.0, o)); }
     if (uDent[1].w > 0.0 && uBlur.w < 0.5) { vec4 d = dented(v + rest, n); v += d.xyz; hurt = d.w; }
     if (uBlur.w > 0.5) { // a turning wheel: several copies along the way it turns while the shutter is open, each keeping its share of the pixels

@@ -22,6 +22,7 @@ export const chassis = {
   airAlign: [1.2, 3, 4.5, 6], airDamping: 1.8, landingSpeed: 1.25,
   belly: .17, roof: standard.size[1], roofWidth: .64, roofLength: 1.03,
   feet: null as null | readonly [number, number, number, number], // where the four wheels stand across, metres to the right of the middle: one in front is two in the same place. null: half the track to either side
+  beam: 0, // two rear contact patches either side of a walking beam (metres from its pivot)
   lead: 0, // metres the wheel of a sidecar stands ahead of the one beside it
   minUpright: .25, probeRoof: .65, skidPlateFriction: .23, bodyFriction: .6, scrapeSpeed: 1, impactSpeed: 2, scrapeDelay: .15,
   maxPitch: 1.42, maxTiltRate: 6, maxYawRate: 4.5, maxSpeed: 85,
@@ -147,6 +148,7 @@ export type Changes = {
     /** A simulated change under power. Early, off or late. */
     steps?: -1 | 0 | 1;
   };
+  crash?: Partial<typeof crash>;
   aero?: Partial<typeof aero>;
   /** what is different with "Real cars" on: engine, gearbox (as many gears as it had), weight and balance of the rally car of its kind, or of the road car where there was none */
   real?: {
@@ -1276,7 +1278,7 @@ export function tuningFor(id: CarId, fit: Fit = TEAM, real = false, career = fal
     drive: { ...gears, limit },
     surfaces: ground,
     // Keep the Vesper capsule exactly 1.29 m to either side of centre.
-    crash: { ...crash, radius: width/2, end: Math.round((length-width)*500)/1000 },
+    crash: { ...crash, ...delta.crash, radius: width/2, end: Math.round((length-width)*500)/1000 },
     tyres: rubber,
     steering: wheel,
     driver: { ...driver, ...delta.driver },

@@ -5,6 +5,15 @@ import type { HornSpec } from './horn';
 import type { CarSound } from './mixer';
 import { TRUCK_VOICES } from './trucks';
 
+// A short open pipe for every pot, left bank and right, in firing order. The belt drives the blower even at idle.
+const eight: EngineVoice = {
+  cylinders: 8, runners: [.78, 2.87, 3.02, .73, 2.8, .65, .79, 2.97], transmission: [1.53, .54, .49, 1.55, .61, 1.42, 1.38, .46],
+  pulseMs: 7.5, pressureScale: 1.43, riseMs: .22, decayMs: .57, reboundMs: 2.86, pipeMs: 3.77, shellMs: 3, pipeReflect: .17,
+  collectorDamping: .32, intake: 1.16, jitter: 244, roughness: .39, loadMs: 6, spoolMs: 15, turbos: 0, mesh: .86, bass: .43,
+  blower: true, cough: true, pops: [[.93, .02], [.83, .09], [.42, .22]], crack: 1, shrink: .29, howl: [107, 14, .55, .62],
+  edge: .7, rattle: 1.45, rasp: 1.32, level: .49,
+};
+
 /** A single fires once in two turns, except on the scooter. The twin fires left then right a full turn apart. */
 export const SHED_VOICES: Record<ShedCar | GarageBike, EngineVoice> = {
   piggyback: {
@@ -179,6 +188,9 @@ export const SHED_VOICES: Record<ShedCar | GarageBike, EngineVoice> = {
   // The big one with the silencers thrown away: two whistles, a cannonade at every breath it takes (when src/gfx/fx draws the flames).
   dafter: { ...TRUCK_VOICES.daft, whistle: [360, 2450, 0.27, 300, 1200], pops: [[0.95, 0.02], [0.7, 0.1], [0.85, 0.21], [0.55, 0.34], [0.65, 0.47], [0.4, 0.63]], bang: 0.95, rasp: 0.95 },
   marketday: TRUCK_VOICES.leek, greatgrandad: { ...TRUCK_VOICES.grandad, cough: true, pops: [[.55, .05], [.3, .21]] }, centopiedi: TRUCK_VOICES.millepiedi, soupkitchen: TRUCK_VOICES.kitchensink,
+  stilts: { ...eight, runners: [1.64, 5.41, 5.3, 1.23, 4.96, 1.37, 1.5, 5.1], pulseMs: 9.1, pipeMs: 5.9, pipeReflect: .35, jitter: 198, bass: .58, rattle: 2.2, level: .44 },
+  pogo: eight,
+  sixpence: { ...eight, runners: [1.03, 3.84, 1.31, 4.36, 1.66, 3.36, .96, 4.04], transmission: [1.37, .67, 1.3, .52, 1.59, .49, 1.38, .56], shellMs: 4.2, roughness: .3, pipeMs: 4.2, intake: .82, bass: .34, rasp: 1.05, howl: [84, 17, .48, .82] },
 };
 
 /** One squeeze. Even a long press leaves room for the trick. */
@@ -241,6 +253,9 @@ export const SHED_HORNS: Record<ShedCar | GarageBike, HornSpec> = {
   centopiedi: { tune: [[0, 311.1, .05], [.07, 349.2, .05], [.14, 392, .05], [.21, 440, .05], [.28, 466.2, .05], [.35, 523.3, .16]], chord: [311.1, 392, 523.3], flare: 2000, ring: 3, soft: 1.1, attack: .007, scoop: .98, least: .3, level: .098 },
   // The bell that calls to dinner.
   soupkitchen: { tune: [[0, 932.3, .07], [.15, 932.3, .07], [.3, 932.3, .07], [.45, 1174.7, .24]], chord: [932.3, 1174.7], flare: 3300, ring: 5, soft: 1, attack: .003, scoop: 1, least: .26, level: .1 },
+  stilts: { tune: [], chord: [122, 163], flare: 890, ring: 3.2, soft: .97, attack: .038, scoop: .74, least: .47, level: .12 },
+  pogo: { tune: [], chord: [239, 361, 482], flare: 1260, ring: 2.6, soft: .91, attack: .016, scoop: .82, least: .23, level: .11 },
+  sixpence: { tune: [], chord: [149, 183, 221], flare: 1060, ring: 4.6, soft: 1, attack: .029, scoop: .72, least: .32, level: .119 },
 };
 
 export const SHED_SOUNDS: Record<ShedCar | GarageBike, CarSound> = {
@@ -274,4 +289,7 @@ export const SHED_SOUNDS: Record<ShedCar | GarageBike, CarSound> = {
   greatgrandad: { cabinHz: 1310, cabinTail: 0.81, tail: 1.14, body: 1.11, outsideHz: 5700, free: true, lever: 0.6 },
   centopiedi: { cabinHz: 1360, cabinTail: 0.8, tail: 1.18, body: 1.12, outsideHz: 6500, free: true, lever: 0.62 },
   soupkitchen: { cabinHz: 1180, cabinTail: 0.86, tail: 1.2, body: 1.16, outsideHz: 5200, free: true, lever: 0.56 },
+  stilts: { cabinHz: 1090, cabinTail: .91, tail: 1.21, body: 1.24, outsideHz: 4900, free: true, lever: .61 },
+  pogo: { cabinHz: 2120, cabinTail: .92, tail: 1.3, body: 1.17, outsideHz: 7400, free: true, lever: .51 },
+  sixpence: { cabinHz: 1370, cabinTail: .87, tail: 1.23, body: 1.21, outsideHz: 6000, free: true, lever: .47 },
 };

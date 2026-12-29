@@ -9,6 +9,7 @@ import { FACTS, everywhere, type WeatherIcon } from '../shared/places.ts';
 const SPECIAL: Partial<Record<CarId, string>> = {
   sidekick: 'Sidecar', bull: 'Tractor', fishtank: 'Tank', potato: 'Sofa', piggyback: 'Board', errand: 'Van', dripper: 'Van',
   turnip: 'Truck', moonster: 'Truck', dafter: 'Truck', marketday: 'Truck', greatgrandad: 'Truck', centopiedi: 'Truck', soupkitchen: 'Truck',
+  stilts: 'Truck', pogo: 'Truck', sixpence: 'Truck',
 };
 export const machineWord = (id: CarId): string => SPECIAL[id] ?? (motorbike(id) ? 'Bike' : isTruck(id) ? 'Truck' : 'Car');
 

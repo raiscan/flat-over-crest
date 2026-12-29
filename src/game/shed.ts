@@ -57,8 +57,8 @@ export class Shed {
     try { this.storage().removeItem(KEY); this.known = null; } catch { /* as above */ }
   }
   private still = 0;
-  private wet = -1;
-  begin(): void { this.counts.clear(); this.fresh.length = 0; this.wet = -1; this.whirl = this.back = this.field = 0; this.moved(); }
+  private wet = -1; private landed = -1;
+  begin(): void { this.counts.clear(); this.fresh.length = 0; this.wet = this.landed = -1; this.whirl = this.back = this.field = 0; this.moved(); }
   moved(): void { this.still = 0; }
 
   /** In driving time. A pause, a replay and the wait for the lights cannot help. */
@@ -76,6 +76,7 @@ export class Shed {
   /** What brings the trucks on the road: flat out for a moment, metres in reverse, seconds with all wheels on the grass. The last two add up over a run. */
   drove({ gear, wheels }: VehicleState, speed: number, dt: number): ShedCar | null {
     if (speed > FLAT && !this.has('dafter')) return this.deed('flat');
+    if (gear === 6 && !this.has('sixpence')) return this.deed('sixth');
     if (gear < 0 && !this.has('centopiedi') && (this.back += speed * dt) >= BACKWARDS) return this.deed('backwards');
     return speed > 3 && !this.has('marketday') && wheels.every(grass) && (this.field += dt) >= FIELD ? this.deed('field') : null;
   }
@@ -88,10 +89,16 @@ export class Shed {
     } else if (event.type === 'splash') {
       const dry = time - this.wet >= .8; this.wet = time;
       if (dry && !this.has('puddle')) return this.deed('splashes');
+    } else if (event.type === 'land') {
+      if (time - this.landed >= .8 && !this.has('pogo') && this.count('landings') === 3) return this.deed('landings');
+      this.landed = time;
     } else if (event.type === 'impact') {
       const k = event.kind;
       if (k === Hit.Fence || k === Hit.Post || k === Hit.Bale || k === Hit.Pole || k === Hit.Bush || k === Hit.Block) {
-        this.count('knocks'); if (!this.has('fishtank')) return this.deed('knocks');
+        this.count('knocks');
+        const knocks = this.has('fishtank') ? null : this.deed('knocks');
+        const bale = k === Hit.Bale && !this.has('stilts') ? this.deed('bale') : null;
+        return knocks ?? bale;
       }
     }
     return null;

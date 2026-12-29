@@ -222,6 +222,12 @@ export function trickPic(id: ShedCar | 'door' | 'wink', who?: Settings['coDriver
       pic.append(pen('M10 6h44q4 0 4 4v44q0 4-4 4H10q-4 0-4-4V10q0-4 4-4Z', white, white, 2), pen('M12 14h14', 'none', dark, 4), dot(47, 14, 4.500, '#3f7fb0'), dot(32, 37, 17, '#bcd3de', dark), pen('M32 24q3 9 12 19-9 3-12 3t-12-3q9-10 12-19Z', '#3f7fb0', '#3f7fb0', 3), dot(32, 38, 3, yellow), pen('M19 50q-7 5-4 11', 'none', red, 6)); break;
     case 'kettle':
       pic.append(pen('M17 56q-6-22 7-31h16q13 9 7 31Z', '#c4662c', '#c4662c', 3), pen('M46 44q9-2 9-16l5-4', 'none', '#c4662c', 6), pen('M18 27Q32 2 46 27', 'none', white, 4), pen('M21 25h22', 'none', yellow, 4), dot(32, 20, 3.500, yellow), pen('M20 40h24', 'none', yellow, 3), pen('M57 17q-4-4 0-8m-9 6q-4-4 0-8', 'none', white, 2.8)); break;
+    case 'stilts':
+      pic.append(pen('M8 56h48M32 36V6L21 18m11-12 11 12', 'none', white, 4), dot(16, 32, 10, dark, yellow), dot(48, 32, 10, dark, yellow), pen('M16 46v4m32-4v4', 'none', yellow, 3)); break;
+    case 'pogo':
+      pic.append(pen('M5 58h54M18 44 39 12l13 7-19 29Z', yellow, dark, 2), dot(23, 46, 13, dark, white), dot(47, 15, 12, dark, white), dot(23, 46, 4), dot(47, 15, 4)); break;
+    case 'sixpence':
+      pic.append(pen('M18 32Q4 27 8 10l7 8 7-8v17m24 5q14-5 10-22l-7 8-7-8v17M8 43l18-6m30 6-18-6M14 54l14-12m22 12L36 42', 'none', yellow, 4), dot(32, 34, 14, red), dot(26, 26, 4), dot(38, 26, 4)); break;
     case 'dafter':
       pic.append(pen('M10 47h42q-3-20-24-20H16', 'none', white, 5), pen('M8 48h45l-3-9H15Z', '#84ceff', '#84ceff', 2), pen('M20 18q-5-4 0-8m13 6q-5-4 0-9m13 11q5-4 0-8', 'none', white, 3), pen('M14 56h32', 'none', yellow, 3)); break;
     case 'marketday':
@@ -280,7 +286,8 @@ export class TrickSign {
   remove(): void { this.el.remove(); toggle(this.horn, 'trick', false); }
 }
 
-export const PASSWORD: Record<ShedCar, string> = { runnerbean: 'mop', royal: 'tilt', potato: 'boing', fishtank: 'blub', puddle: 'zoom', margherita: 'yum', longweekend: 'doze', fullenglish: 'beans', boilwash: 'socks', kettle: 'choo', sidekick: 'boot', piggyback: 'oink', dafter: 'hiss', marketday: 'leek', greatgrandad: 'ahem', centopiedi: 'wave', soupkitchen: 'soup' };
+export const PASSWORD: Record<ShedCar, string> = { runnerbean: 'mop', royal: 'tilt', potato: 'boing', fishtank: 'blub', puddle: 'zoom', margherita: 'yum', longweekend: 'doze', fullenglish: 'beans', boilwash: 'socks', kettle: 'choo', sidekick: 'boot', piggyback: 'oink', dafter: 'hiss', marketday: 'leek', greatgrandad: 'ahem', centopiedi: 'wave', soupkitchen: 'soup',
+  stilts: 'loft', pogo: 'whee', sixpence: 'snip' };
 export function deed(id: ShedCar, shed: NonNullable<UIHost['shed']>): string {
   switch (id) {
     case 'runnerbean': return 'Yours already.';
@@ -300,6 +307,9 @@ export function deed(id: ShedCar, shed: NonNullable<UIHost['shed']>): string {
     case 'greatgrandad': return 'Finish a road without going over 50 km/h (31 mph). He never does.';
     case 'centopiedi': return 'Drive fifty metres backwards.';
     case 'soupkitchen': return 'Finish a road at night. Supper is on the stove.';
+    case 'stilts': return 'Knock over a bale of hay.';
+    case 'pogo': return 'Land three jumps in one run.';
+    case 'sixpence': return 'Get into sixth gear.';
   }
 }
 

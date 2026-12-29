@@ -10,6 +10,7 @@ const seconds = {
   sizzle: SPIT + .1,
   spin: SPIN + .5,
   whistle: WHISTLE + .2, match: .7,
+  jack: .79, rearup: .59, crab: .49, wallop: .57,
   toss: 1.3, cap: .62, wave: .95, dinner: 1.62, steam: 1.75,
 };
 export type Noise = keyof typeof seconds;
@@ -81,6 +82,21 @@ export function strike(what: Noise, take: number): Float32Array {
   const { out, rand, k, ring, air, tin, bump, spring, drops } = parts(seconds[what] + (loop ? .4 : 0), take);
   const tau = 2 * Math.PI;
   switch (what) {
+    case 'jack':
+      air(0, 220, 3700, .11, .72); tin(.03, 815 * k, .28); tin(.076, 470 * k, .18);
+      ring(.075, 166 * k, .14, .43, 49, .075); bump(.094, .45);
+      break;
+    case 'rearup':
+      for (let i = 0; i < 12; i++) ring(i * (.023 - i * .00071), 64 * k + i * 4, .043, .57, 92 + i * 8);
+      air(.012, 83, 1700, .132, .78, .036);
+      break;
+    case 'crab':
+      for (const t of [0, .19]) { tin(t, 730 * k, .51); ring(t, 392 * k, .061, .26, 146, .048); air(t, 300, 3600, .041, .56); }
+      break;
+    case 'wallop':
+      for (const t of [0, .062]) { ring(t, 38 * k, .091, .8, 112); air(t, 36, 490, .066, .92); }
+      tin(.095, 330 * k, .13); air(.085, 550, 4300, .088, .28);
+      break;
     case 'fire':
       // The gas front, the hollow of the barrel and the long rumble. The block then slides and shuts.
       air(0, 250, 9200, .018, 1.16, .0004); air(.004, 48, 1740, .091, 1.38);
