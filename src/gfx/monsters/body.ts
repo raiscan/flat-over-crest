@@ -19,6 +19,7 @@ export interface Motion {
   /** Seconds. Rear is +1 for full lock left, −1 right. Horn is 0 at rest and 0 to 1 through a trick. Spin is wheel angle in radians. */
   /** Metres above rest at the two front hubs. */
   frontLeft: number; frontRight: number;
+  /** Lateral velocity in m/s, positive to the right of the truck. */ side: number;
   /** Radians nose up. Hard landings this run. Overtaken on the left (−1), right (+1) or nobody (0). */
   pitch: number; landings: number; pass: number; toots: number;
   time: number; rear: number; horn: number; spin: number; throttle: number; speed: number; air: number; brake: number;
@@ -32,10 +33,12 @@ export type Spring = {
   /** Radians at full rear lock, and at the height of a trick. Delay and duration apply to the horn in seconds. */
   rear?: number; horn?: number; delay?: number; duration?: number;
   /** Any extra pull on the spring. For a freely turning wheel give a ratio as well. */
-  move?: (m: Readonly<Motion>) => number; spin?: number; hop?: V;
+  move?: (m: Readonly<Motion>) => number; spin?: number; motor?: number; hop?: V;
   /** A leaf or feather that keeps blowing away. Displacement in a second, right, up, back. */ drift?: V;
   /** Optional lower stop, e.g. 0 for a lid. The upper one is limit. Rattle when hitting a stop, chime on the way out. */
   low?: number; stop?: Steps; off?: Steps;
+  /** Travel with a front hub. Draw at full bump, left or right. */
+  frontHub?: -1 | 1;
   /** Ride on a previous hinge. Reveal after the named part comes off. */
   parent?: string; show?: string;
   /** The first, second, third … separate hit above the release speed. */

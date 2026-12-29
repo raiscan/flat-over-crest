@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
-import { BIKES, Hit, SHED, type ShedCar, type SimEvent } from '../../src/contracts.ts';
+import { vehicleState } from '../../src/game/pose.ts';
+import { MONSTERS } from '../../src/shared/monsters.ts';
+import { BIKES, Hit, SHED, liveryOf, type ShedCar, type SimEvent } from '../../src/contracts.ts';
 import { Purse } from '../../src/game/purse.ts';
 import { DEFAULTS, Records } from '../../src/game/records.ts';
 import { neutral } from '../../src/game/input.ts';
@@ -131,4 +133,32 @@ test('a machine this version has never heard of stays in the book, and nonsense 
   const { map, store } = shelf(); map.set('foc.v1.shed', JSON.stringify({ v: 1, cars: ['potato', 'hovercraft'], knocks: 1, splashes: 0, times: {} })); const a = new Shed(store);
   expect(a.has('potato')).toBe(true); a.open('royal'); expect(JSON.parse(map.get('foc.v1.shed')!).cars).toEqual(['potato', 'hovercraft', 'royal']);
   for (const cars of [[7], [null], ['<b>']]) { map.set('foc.v1.shed', JSON.stringify({ v: 1, cars, knocks: 0, splashes: 0, times: {} })); expect(new Shed(store).has('potato')).toBe(false); }
+});
+
+test('each truck has a deed. A bale can give two keys at once and a bouncy landing still counts once', () => {
+  const { store } = shelf(), s = new Shed(store), car = vehicleState();
+  s.deed('knocks', 29);
+  s.event('tarn', { type: 'impact', kind: Hit.Bale, speed: 6, pos: [0, 0, 0], normal: [0, 0, -1] }, 0);
+  expect(s.fresh).toEqual(['fishtank', 'stilts']);
+  const land = (t: number) => s.event('tarn', { type: 'land', speed: 4.5 }, t);
+  land(1); land(2); s.begin(); land(2); land(2.4); land(2.75); land(3.96);
+  expect(s.has('pogo')).toBeFalse(); expect(land(5)).toBe('pogo');
+  car.gear = 5; expect(s.drove(car, 35, .01)).toBeNull(); car.gear++;
+  expect(s.drove(car, 35, .01)).toBe('sixpence');
+  const again = new Shed(store); expect(MONSTERS.every(id => again.has(id))).toBeTrue();
+});
+
+test('a frame keeps its own body. Earlier saves get three pickups. Newer names survive a save', () => {
+  const { map, store } = shelf(), records = new Records(() => ({ ...store(), clear: () => map.clear(), length: map.size, key: () => null }));
+  map.set('foc.v1.settings', JSON.stringify({ car: 'tarn', cars: { tarn: { body: 'overbite', paint: { primary: '#112233' } } } }));
+  const s = records.settings(); expect(MONSTERS.map(id => s.cars[id].body)).toEqual(['pickup', 'pickup', 'pickup']);
+  expect(liveryOf(s).body).toBeUndefined(); expect(s.cars.tarn.paint.primary).toBe('#112233');
+  s.cars.stilts.body = 'triple'; s.cars.pogo.body = 'overbite'; s.cars.sixpence.body = 'fromtomorrow';
+  records.saveSettings(s);
+  expect(MONSTERS.map(id => liveryOf(records.settings(), id).body)).toEqual(['triple', 'overbite', 'fromtomorrow']);
+  s.cars.pogo.body = '../bad'; records.saveSettings(s); expect(liveryOf(records.settings(), 'pogo').body).toBe('pickup');
+  map.set('foc.v1.shed', JSON.stringify({ v: 1, cars: ['fromtomorrow', 'pogo'], tried: ['fromtomorrow'], knocks: 8, splashes: 1, times: { 'fromtomorrow:glen-1': 70 } }));
+  const shed = new Shed(store); expect(shed.has('pogo')).toBeTrue(); shed.open('stilts');
+  const saved = JSON.parse(map.get('foc.v1.shed')!);
+  expect(saved.cars).toContain('fromtomorrow'); expect(saved.tried).toContain('fromtomorrow'); expect(saved.times['fromtomorrow:glen-1']).toBe(70);
 });

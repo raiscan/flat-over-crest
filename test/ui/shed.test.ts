@@ -6,6 +6,7 @@ import { ONESIE } from '../../src/shared/onesies.ts';
 import { Purse } from '../../src/game/purse.ts';
 import { DEFAULTS, Records } from '../../src/game/records.ts';
 import { Shed } from '../../src/game/shed.ts';
+import { monster } from '../../src/shared/monsters.ts';
 import { frameOf } from '../../src/shared/bikes.ts';
 import { STAGES, TRACKS } from '../../src/stage/index.ts';
 import { RearSign } from '../../src/ui/rear.ts';
@@ -172,7 +173,7 @@ test('the solo bikes and board have numbers and paint, and no stickers', () => {
   const { root, ui, shed } = game(); shed.open('all'); ui.go('garage');
   for (const [i, dot] of root.querySelectorAll('.foc-mark').slice(-SHED.length).entries()) {
     dot.click(); const rows = root.querySelectorAll('.foc-row').filter(r => r.style.display !== 'none').map(r => r.querySelector('.k')!.textContent);
-    expect(rows.includes('Stickers')).toBe(!frameOf(SHED[i]!) && SHED[i] !== 'piggyback'); expect(rows).toContain('Start number'); expect(rows).toContain('Paint');
+    expect(rows.includes('Stickers')).toBe(!frameOf(SHED[i]!) && SHED[i] !== 'piggyback' && !monster(SHED[i]!)); expect(rows).toContain('Start number'); expect(rows).toContain('Paint');
   }
   ui.dispose();
 });
@@ -191,4 +192,20 @@ test('the rear steering sign points with both axles and doubles as a switch on a
   el.querySelector('.rear')!.fire('pointerdown'); expect(state).toEqual({ rearTap: true, active: true });
   sign.frame({ rear: false } as HudFrame); expect(icon.classList.contains('working')).toBeFalse();
   sign.remove(); expect(el.kids).toHaveLength(0);
+});
+
+test('the pickup comes first, the new body brings its colours and it leaves a home paint job alone', () => {
+  const { root, ui, shed, settings, press } = game(undefined, 'pogo'); shed.open('all'); ui.go('garage');
+  const truck = () => settings().cars.pogo, rows = () => root.querySelectorAll('.foc-row').filter(r => r.style.display !== 'none');
+  const row = (name: string) => rows().find(r => r.querySelector('.k')?.textContent === name)!;
+  expect(row('Body').textContent).toContain('Pickup'); expect(row('Colour')).toBeDefined();
+  press('down', 'right');
+  expect(row('Body').textContent).toContain('Overbite'); expect(root.textContent).toContain('wobbly since Tuesday');
+  expect(truck().body).toBe('overbite'); expect(truck().paint.primary).toBe('#ef4e80');
+  press('left'); expect(truck().body).toBe('pickup'); expect(truck().paint).toEqual(DEFAULTS.cars.pogo.paint);
+  truck().paint.primary = '#fefefd'; press('right'); expect(truck().body).toBe('overbite'); expect(truck().paint.primary).toBe('#fefefd');
+  press('up', 'left'); expect(row('Body').textContent).toContain('Pickup');
+  press('down', 'right'); expect(row('Body').textContent).toContain('Truck Truck Truck');
+  press('up', 'right'); expect(row('Body').textContent).toContain('Overbite'); expect(settings().cars.stilts.body).toBe('triple');
+  ui.dispose();
 });
