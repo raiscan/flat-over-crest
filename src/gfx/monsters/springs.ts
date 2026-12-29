@@ -1,4 +1,5 @@
 import type { Quat, SimEvent, VehicleState } from '../../contracts.ts';
+import { knockSpeed } from '../../shared/monster-impact.ts';
 import { knock } from '../../shared/monster-sound.ts';
 import { TRAVEL } from '../../shared/monsters.ts';
 import { vehicleState } from '../../shared/pose.ts';
@@ -100,7 +101,7 @@ export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
     }
   }
   function event(m: Moment, e: SimEvent, t: number) {
-    if (e.type === 'impact') impact(m, t, e.speed);
+    if (e.type === 'impact') impact(m, t, knockSpeed(e));
     else if (e.type === 'land' && e.speed >= 3) motion.landings++;
     else if (e.type === 'trick' && (e.what === 'jack' || e.what === 'rearup' || e.what === 'crab')) motion.toots++;
   }
