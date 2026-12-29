@@ -411,7 +411,8 @@ export function act(id: CarId): Act {
     pose(name, turn, at) {
       if (name === 'crew_rider_scarf' || name === 'crew_mate_scarf') {
         if (parked || inside || name === 'crew_mate_scarf' && !mated) return null;
-        const back = name === 'crew_mate_scarf', coat = back ? mate.pose('crew_mate_chest')! : rider.pose('crew_rider_chest')!;
+        const back = name === 'crew_mate_scarf', chest = back ? mate.pose('crew_mate_chest')! : rider.pose('crew_rider_chest')!;
+        const coat = away && !back ? landing!.pose('crew_rider_chest', chest) : chest;
         const wind = saturate(speed / 19), t = now * 17 + (back ? 2 : 0);
         offset(tmp.at, coat.at, coat.q, KNOT[0], KNOT[1], KNOT[2]);
         // On the way off and on again the reader passes the rider's shoulder. The ends spill out sideways.
