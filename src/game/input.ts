@@ -311,6 +311,7 @@ export class GameInput {
   }
 
   get lookBack(): boolean {
+    if (this.device === 'touch') return this.ui.touch.active && !!this.ui.touch.lookBack;
     if (this.device === 'keyboard') return this.keys.has('KeyV');
     return this.device === 'gamepad' && !!(this.hand && this.hand.state.buttons & LOOK);
   }

@@ -180,6 +180,7 @@ export class RingHUD {
 export class DodgeHUD {
   private timer = new Clock();
   private count = h('b');
+  private rim: number[][] = [[], [], [], []];
   private signs = BULLS.map(b => {
     const top = h('span', '', truck());
     const head = svg('0 0 52 52', 'dodge-pointer', s('path', { d: 'M6 22 26 4l20 18-20-7z', fill: 'currentColor', stroke: '#16151b', 'stroke-width': 4, 'stroke-linejoin': 'round' }));
@@ -190,7 +191,34 @@ export class DodgeHUD {
   readonly el = h('div', 'ring-hud dodge-hud', h('div', 'dodge-trucks', ...this.signs.map(s => s.top)), this.timer.el,
     h('div', 'ring-roses', h('span', '', rose(), this.count)), h('div', 'dodge-directions', ...this.signs.map(s => s.marker)));
   constructor() { this.el.hidden = true; }
+  /** Keep the order around each edge. Leave room for the next arrow even if all five are in line. */
+  private space(game: Survive, touch: boolean) {
+    for (const edge of this.rim) edge.length = 0;
+    for (let i = 0; i < game.arrows.length; i++) {
+      const a = game.arrows[i], sign = this.signs[i];
+      sign.x = a.x; sign.y = a.y;
+      if (!a.show || !a.edge) continue;
+      const side = Math.abs(a.x) > .999, edge = this.rim[side ? a.x < 0 ? 0 : 1 : a.y < 0 ? 2 : 3];
+      const axis = side ? 'y' : 'x';
+      let j = edge.length;
+      while (j && this.signs[edge[j - 1]][axis] > sign[axis]) { edge[j] = edge[j - 1]; j--; }
+      edge[j] = i;
+    }
+    for (let k = 0; k < this.rim.length; k++) {
+      const edge = this.rim[k], side = k < 2, axis = side ? 'y' : 'x', bottom = touch && k === 3;
+      const gap = side ? .29 : .16;
+      const high = side ? (touch ? .64 : .88) : bottom ? .70 : touch ? .32 : .82;
+      let low = side ? -.6 : bottom ? -.70 : -.82;
+      for (let i = 0; i < edge.length; i++) {
+        const sign = this.signs[edge[i]];
+        sign[axis] = Math.max(low, Math.min(high - gap * (edge.length - 1 - i), sign[axis]));
+        low = sign[axis] + gap;
+        if (k === 2) sign.y = -.52; // below the clock
+      }
+    }
+  }
   frame(game: Survive, touch: boolean) {
+    this.space(game, touch);
     this.timer.frame(game.seconds, SECONDS);
     setText(this.count, String(game.roses));
     for (let i = 0; i < this.signs.length; i++) {
@@ -200,26 +228,8 @@ export class DodgeHUD {
       toggle(top, 'busy', b.busy);
       if (marker.hidden) continue;
       toggle(marker, 'edge', a.edge); toggle(marker, 'quiet', !b.busy);
-      // Leave the corners to the controls. If two trucks line up, slide the second arrow along the rim.
-      const side = Math.abs(a.x) > .999, lo = side ? touch && a.x > 0 ? -.40 : -.6 : touch ? -.36 : -.82;
-      const hi = side ? touch ? .31 : .88 : touch ? .26 : .82;
-      let x = a.x, y = a.y;
-      if (a.edge) {
-        const wanted = Math.max(lo, Math.min(hi, side ? y : x));
-        for (let step = 0; step < 2 * this.signs.length; step++) {
-          const at = wanted + Math.ceil(step / 2) * (side ? .176 : .14) * (step % 2 ? -1 : 1);
-          if (at < lo || at > hi) continue;
-          if (side) y = at; else x = at;
-          let free = true;
-          for (let j = 0; j < i; j++) {
-            const other = this.signs[j];
-            if (!other.marker.hidden && Math.abs(other.x - x) < .138 && Math.abs(other.y - y) < .175) free = false;
-          }
-          if (free) break;
-        }
-      }
-      sign.x = x; sign.y = y;
-      marker.style.left = (50 + x * (a.edge ? 47 : 53)) + '%'; marker.style.top = (50 + y * (a.edge ? 46 : 54)) + '%';
+      const { x, y } = sign;
+      marker.style.left = (50 + x * (a.edge ? (touch ? 48.4 : 47) : 53)) + '%'; marker.style.top = (50 + y * (a.edge ? 46 : 54)) + '%';
       marker.style.transform = 'translate(-50%,-50%) scale(' + (b.busy ? 1 + b.stamp * .45 : .72) + ')';
       head.style.transform = 'rotate(' + a.angle + 'rad)';
     }
@@ -325,7 +335,7 @@ export const ARENA_CSS = css`
 .foc.compact .ring-hud .ring-time { transform-origin: top left; }
 .foc.compact .dodge-hud .dodge-trucks { transform-origin: top left; }
 .foc.compact .dodge-hud .dodge-directions { scale: 1; }
-.foc.compact .dodge-hud .dodge-arrow { width: 64u; height: 64u; }
+.foc.compact .dodge-hud .dodge-arrow, .foc.touching .dodge-hud .dodge-arrow { width: 60u; height: 60u; }
 .foc.compact .dodge-hud .ring-roses { transform-origin: top right; }
 .foc.compact .ring-hud .ring-cups { transform-origin: top right; }
 .foc.compact .ring-hud .ring-chain { transform-origin: bottom right; }

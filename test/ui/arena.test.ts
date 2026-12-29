@@ -4,7 +4,9 @@ import type { StageSpec } from '../../src/contracts.ts';
 import { DEFAULTS } from '../../src/game/records.ts';
 import { Shed } from '../../src/game/shed.ts';
 import type { Ctx } from '../../src/ui/core.ts';
-import { ARENA_CSS, RingDoor, RingHUD, ringResult } from '../../src/ui/arena.ts';
+import { BULLS } from '../../src/game/bull.ts';
+import type { Survive } from '../../src/game/survive.ts';
+import { ARENA_CSS, DodgeHUD, RingDoor, RingHUD, ringResult } from '../../src/ui/arena.ts';
 import { ShedScreen } from '../../src/ui/shed.ts';
 import type { NavInput, StartOptions } from '../../src/ui/types.ts';
 
@@ -82,4 +84,17 @@ test('Dodge borrows only closed cars and comes back to the same one', () => {
   expect(starts.map(([,o]) => o.arena)).toEqual(['vesper', 'tarn', 'vesper']);
   door.open(); door.nav('ok'); expect(starts[3][1].arena).toBe('tarn');
   modes[0].click(); door.nav('ok'); expect(starts[4][1].arena).toBe('pogo');
+});
+
+test('all the trucks behind the camera still get separate arrows above the touch controls', () => {
+  const hud = new DodgeHUD(), arrows = BULLS.map(() => ({ x: 1, y: .27, angle: 2, edge: true, show: true }));
+  const frame = { arrows, bulls: BULLS.map(() => ({ busy: true, stamp: .8 })), seconds: 22, roses: 1 } as unknown as Survive;
+  for (const side of [1, -1]) for (const vertical of [true, false]) {
+    for (const a of arrows) { a.x = vertical ? side : .03; a.y = vertical ? .27 : side; }
+    hud.frame(frame, true);
+    const signs = Array.from(hud.el.querySelectorAll<HTMLElement>('.dodge-arrow'));
+    expect(signs).toHaveLength(BULLS.length);
+    const places = signs.map(s => parseFloat(vertical ? s.style.top : s.style.left)).sort((a,b) => a-b);
+    for (let i = 1; i < places.length; i++) expect(places[i] - places[i - 1]).toBeGreaterThan(vertical ? 12 : 6);
+  }
 });

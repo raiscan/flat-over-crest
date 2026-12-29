@@ -40,6 +40,13 @@ export const TOUCH_CSS = css`
 .foc-touch .mini .foc-ico { width: 38u; height: 38u; }
 .foc-touch .m1 { right: calc(max(52u, env(safe-area-inset-right)) + 104u); }
 .foc-touch .m0 { right: calc(max(52u, env(safe-area-inset-right)) + 208u); }
+/* In Dodge a warning must fit between the edge of the glass and either thumb. */
+.foc-touch.dodging { inset: 0 86u 76u; }
+.foc-touch.dodging .track { scale: .8; transform-origin: bottom left; }
+.foc-touch.dodging .go { width: 150u; height: 198u; }
+.foc-touch.dodging .stop { right: calc(max(60u, env(safe-area-inset-right)) + 168u); width: 136u; height: 162u; }
+.foc-touch.dodging .hb, .foc-touch.dodging .hn { right: calc(max(60u, env(safe-area-inset-right)) + 322u); width: 110u; height: 110u; }
+.foc-touch.dodging .hn { bottom: calc(max(54u, env(safe-area-inset-bottom)) + 128u); }
 `;
 
 export class TouchPad {
@@ -51,6 +58,12 @@ export class TouchPad {
   private stop = h('div', 'pedal stop', 'Brake');
   private hb = h('div', 'round hb', 'Hand brake');
   private cycling = false;
+  private cam = h('div', 'round mini m0', icon('camera'));
+  private rearView = false;
+  camera(behind: boolean) {
+    this.rearView = behind; toggle(this.el, 'dodging', behind);
+    this.cam.setAttribute('aria-label', behind ? 'Hold to look back' : 'Change camera');
+  }
   pedals(on: boolean) {
     if (on === this.cycling) return;
     this.cycling = on;
@@ -69,7 +82,7 @@ export class TouchPad {
     this.knob = h('div', 'knob', icon('left'), icon('right'));
     this.steerEl = h('div', 'steer', h('div', 'track', this.knob));
     const { go, stop, hb } = this, horn = this.horn = h('div', 'round hn', icon('horn'));
-    const cam = h('div', 'round mini m0', icon('camera')), reset = h('div', 'round mini m1', icon('reset')), pause = h('div', 'round mini', icon('pause'));
+    const cam = this.cam, reset = h('div', 'round mini m1', icon('reset')), pause = h('div', 'round mini', icon('pause'));
     this.el = h('div', 'foc-touch', this.steerEl, go, stop, hb, horn, cam, reset, pause);
 
     const hold = (el: HTMLElement, set: (v: number) => void) => {
@@ -85,7 +98,10 @@ export class TouchPad {
     const tap = (el: HTMLElement, act: () => void) => el.addEventListener('pointerdown', e => {
       e.preventDefault(); toggle(el, 'on', true); setTimeout(() => toggle(el, 'on', false), 160); act();
     });
-    tap(cam, () => ctx.host.nextCamera());
+    hold(cam, down => {
+      if (this.rearView) this.state.lookBack = !!down;
+      else if (down) ctx.host.nextCamera();
+    });
     tap(reset, () => ctx.host.resetCar());
     tap(pause, on.pause);
 
@@ -112,7 +128,7 @@ export class TouchPad {
     st.addEventListener('pointerup', end); st.addEventListener('pointercancel', end);
   }
   release(): void {
-    this.state.steer = 0; this.state.throttle = 0; this.state.brake = 0; this.state.handbrake = 0; this.state.horn = this.state.hornTap = this.state.rearTap = false; this.steerId = -1;
+    this.state.steer = 0; this.state.throttle = 0; this.state.brake = 0; this.state.handbrake = 0; this.state.horn = this.state.hornTap = this.state.rearTap = this.state.lookBack = false; this.steerId = -1;
     this.knob.style.transform = '';
   }
 }

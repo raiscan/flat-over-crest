@@ -275,7 +275,7 @@ export interface TouchControls {
   brake: number;
   handbrake: number;
   horn: boolean;
-  hornTap?: boolean; rearTap?: boolean;
+  hornTap?: boolean; rearTap?: boolean; lookBack?: boolean;
 }
 
 // ---------------------------------------------------------------------------------------------- results, replay, photo

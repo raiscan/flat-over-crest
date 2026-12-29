@@ -943,7 +943,10 @@ class Rally {
     const lost = this.hired && (running || this.privateer.event?.kind === 'trial') && !this.privateer.retire(running ? this.toll : undefined);
     if (this.duel?.racing) { if (this.phase === 'finished') this.duel.drop(); else this.duel.out(); }
     this.changeCar(); if (two) this.mount();
-    if (two || this.against || this.pack.length || this.arena?.survive) { void this.world?.rival(null); for (let i = 0; i < 4; i++) this.vehicle?.meet(null, undefined, 0, i); }
+    if (two || this.against || this.pack.length || this.arena?.survive) {
+      void this.world?.rival(null);
+      for (let i = 0, n = this.arena?.survive ? BULLS.length : 4; i < n; i++) this.vehicle?.meet(null, undefined, 0, i);
+    }
     if (this.requested?.spec.arena) this.requested = this.arena = null;
     this.leaveVerge();
     this.against = this.foe = this.field = this.passer = this.wreck = null; this.pack = []; this.scene.others = undefined; if (this.scene.modelled) { this.scene.modelled = false; this.scene.parked = null; void this.world?.park(null); }
@@ -1089,6 +1092,7 @@ class Rally {
   }
 
   private nextCamera(): void {
+    if (this.arena?.survive) return;
     this.setCamera(DRIVE_CAMERAS[(DRIVE_CAMERAS.indexOf(this.mode) + 1) % DRIVE_CAMERAS.length]);
   }
 

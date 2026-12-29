@@ -395,7 +395,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     waiting(label) { backdrop.wait(screen === 'garage' ? label : null); },
     stageReady(info: RaceInfo) { if (!!race?.rival !== !!info.rival || !!race?.spec.hill !== !!info.spec.hill || !!race?.spec.arena !== !!info.spec.arena || once !== host.privateer.driving) delete made.pause; once = host.privateer.driving; race = info; lastMark = 0; down = false; loading.setPreview(info.preview); hud.choose(host.getSettings()); hud.begin(info);
       trick?.remove(); rear?.remove(); const car = info.dials?.car ?? host.getSettings().car;
-      pad.pedals(car === 'secondwind');
+      pad.pedals(car === 'secondwind'); pad.camera(info.spec.arena === 'survive');
       rear = monsterFrame(car) ? new RearSign(hud.trickSeat, pad, car === 'sixpence') : undefined;
       rear?.device(ctx.device === 'touch');
       trick = !info.spec.hill && (inShed(car) || car === 'moonster') ? new TrickSign(ctx, car, hud.trickSeat, pad.horn, info.body) : undefined;

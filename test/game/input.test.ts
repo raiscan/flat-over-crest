@@ -217,3 +217,11 @@ test('either horn button stays down while the right stick steers the back of a j
     expect(step().aero).toBeTrue(); expect(step().aero).toBeFalse();
   }
 });
+
+test('hold the touch camera to look behind and let it go to face the truck again', () => {
+  const { input, hold, ui } = hands('drive');
+  Object.assign(ui.touch, { active: true, lookBack: true }); hold(null);
+  expect(input.lookBack).toBeTrue();
+  Object.assign(ui.touch, { lookBack: false });
+  expect(input.lookBack).toBeFalse();
+});
