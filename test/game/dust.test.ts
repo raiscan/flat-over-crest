@@ -1,5 +1,9 @@
 import { expect, test } from 'bun:test';
 import { ALL_CARS, CARS, CAR_SPEC, CIRCUITS, DUST, OPEN, RANDOM, TRUCKS, type CarId } from '../../src/contracts.ts';
+import { carTimes } from '../../src/game/carmedals.ts';
+import { knownMedals } from '../../src/game/medals.ts';
+import { Records, kept } from '../../src/game/records.ts';
+import { awardMedal } from '../../src/game/rules.ts';
 import { DustRun } from '../../src/game/dust.ts';
 import { CLASSES, OTHERS, PRIZES, all, classOf, dustTimes, goes, journey, letUp, mishap, ordinary, placeOf, standings } from '../../src/shared/dust.ts';
 import { DUST_MEDALS, DUST_PACE } from '../../src/shared/dustpace.ts';
@@ -9,7 +13,7 @@ import { EVERY, MEASURED, STAGES, TRACKS, randomStage } from '../../src/stage/st
 
 /** Dust Run (docs/DUST-RUN.md): eight stages in a row, three classes, medals from journey to journey, and nothing is ever lost */
 const shop = () => { const has = new Set<string>(), given: CarId[] = []; let coins = 0; return { given, get coins() { return coins; }, has: (t: string) => has.has(t), give: (car: CarId) => { given.push(car); has.add(`car:${car}`); }, earn: (n: number) => { coins += n; } }; };
-const memory = () => { const kept = new Map<string, string>(); return { kept, getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); } }; };
+const memory = () => { const kept = new Map<string, string>(); return { kept, removeItem: (k: string) => kept.delete(k), getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); } }; };
 const roads = journey(EVERY), gold = (i: number, car: CarId = 'vesper') => dustTimes(roads[i]!.id, car, false)!.gold;
 const make = (purse = shop(), store = memory()) => ({ purse, store, run: new DustRun(EVERY, purse as never, () => store) });
 /** all the way, every stage in so many times its gold */
@@ -28,18 +32,28 @@ test('every machine that may go has times of its own on every stage, and the slo
   expect(gold(0, 'bull')).toBeGreaterThan(gold(0)); expect(goes('royal')).toBe(false); expect(goes('potato')).toBe(false); expect(classOf('vesper')).toBe('car'); for (const id of MOTORBIKES) expect(classOf(id)).toBe('bike');
 });
 
-/** Rows of gold that tools/dust.ts has not worked out again since it lets everybody try every way: for some machines they are up to a fifth too easy. Whoever does so takes the stage out here */
-const OLD_ROWS = ['storm-1'];
 /** Worked out with every way, but this yardstick does not fit there: on long flat-out stretches a slow machine gains nothing on the computer, which is flat out as well, and a quick one a lot, because the computer never plans for more than 114 mph. A comparison by top speed would be needed */
 const FLAT_OUT = ['gorge-1', 'dunes-1', 'salt-1'];
-/** gold that is unusual for the machine, and why that is right */
-const UNUSUAL: Record<string, string> = { 'moonster pass-1': 'its own best on the tar of the pass is hardly quicker than the computer (98 % of its pace), on the gravel of the château 88 %', 'daft ferry-1': 'measured before and after the new city with the same result; what is usual for it moved, for it gains more between wide walls than between containers (6.7 %)' };
+// Where the usual comparison misses, keep the reason. For the storm only the drive we watched, with the usual 2 % and rounding, may pass this way.
+const UNUSUAL: Record<string, [why: string, seconds?: number]> = {
+  'moonster pass-1': ['its own best on the tar of the pass is hardly quicker than the computer (98 % of its pace), on the gravel of the château 88 %'],
+  'daft ferry-1': ['measured before and after the new city with the same result; what is usual for it moved, for it gains more between wide walls than between containers (6.7 %)'],
+  'longweekend storm-1': ['the rough fork saves a second and the last two kilometres cost it nearly as much again, with the brake on for 9 % of the drive against 3 % on the track', 190.41],
+  'boilwash storm-1': ['it has the brake on for 27 % of the drive and never reaches the 183 km/h it makes on the track, even with the long gears', 143.05],
+  'toaster storm-1': ['the smooth way wins but it brakes a quarter of the time and peaks at 171 km/h against 183 on the track', 136.78],
+  'billycan storm-1': ['with the long gears it reaches 131 km/h against 121 on the track, and hardly touches the brake even on the rough way', 152.24],
+  'lighthouse storm-1': ['with the long gears it reaches 166 km/h against 154 and gains nearly six seconds in the fork alone', 142.05],
+  'elbows storm-1': ['on both drives the throttle is wide open 89 % of the time, but with the long gears it gains 12 km/h and five seconds in the fork', 146.79],
+  'teatime storm-1': ['with Real cars it takes the rough way at full throttle for 81 % of the drive against 56 % on the track', 133.36],
+  'carousel storm-1': ['the quick way is smooth but it reaches 7.68 m from the middle, brakes for 6 % of the drive and gains only a second in the fork', 142.88],
+  'flatpack storm-1': ['with Real cars the long gears give it 175 km/h against 160 and it spends half as long braking', 135.20],
+};
 test('gold is as hard for every machine as for the others: against its own pace, and against what is usual on that stage for its class', () => {
-  const stages = roads.map(r => r.id).filter(id => !OLD_ROWS.includes(id) && !FLAT_OUT.includes(id)), middle = (v: number[]) => { const q = [...v].sort((x, y) => x - y), n = q.length >> 1; return q.length % 2 ? q[n]! : (q[n - 1]! + q[n]!) / 2; }, odd: string[] = [], all: number[] = [];
+  const stages = roads.map(r => r.id).filter(id => !FLAT_OUT.includes(id)), middle = (v: number[]) => { const q = [...v].sort((x, y) => x - y), n = q.length >> 1; return q.length % 2 ? q[n]! : (q[n - 1]! + q[n]!) / 2; }, odd: string[] = [], all: number[] = [];
   for (const real of [false, true]) for (const kind of [...CLASSES, 'fan'] as const) { // the three with a fan are given other times on purpose (FAN in tools/dust.ts): they are compared with each other
     const who = (Object.keys(DUST_PACE.off) as CarId[]).filter(id => (CAR_SPEC[id].fan ? 'fan' : classOf(id)) === kind), share = stages.map(s => who.map(id => { const t = dustTimes(s, id, real)!; return Math.log(t.gold / t.pace); })); let stage = stages.map(() => 0), own = who.map(() => 0);
     for (let n = 0; n < 20; n++) { stage = share.map(row => middle(row.map((v, i) => v - own[i]!))); own = who.map((_, i) => middle(share.map((row, s) => row[i]! - stage[s]!))); }
-    who.forEach((id, i) => { if (Math.abs(own[i]!) > 0.08) odd.push(`${id}${real ? ' real' : ''} everywhere: ${(own[i]! * 100).toFixed(1)} %`); stages.forEach((s, n) => { const off = share[n]![i]! - own[i]! - stage[n]!; all.push(Math.abs(off)); if (Math.abs(off) > 0.06 && !UNUSUAL[`${id} ${s}`]) odd.push(`${id}${real ? ' real' : ''} ${s}: ${(off * 100).toFixed(1)} %`); }); });
+    who.forEach((id, i) => { if (Math.abs(own[i]!) > 0.08) odd.push(`${id}${real ? ' real' : ''} everywhere: ${(own[i]! * 100).toFixed(1)} %`); stages.forEach((s, n) => { const off = share[n]![i]! - own[i]! - stage[n]!, known = UNUSUAL[`${id} ${s}`]; all.push(Math.abs(off)); if (Math.abs(off) > 0.06 && (!known || known[1] !== undefined && Math.abs(known[1] * 1.02 - dustTimes(s, id, real)!.gold) > 0.08)) odd.push(`${id}${real ? ' real' : ''} ${s}: ${(off * 100).toFixed(1)} %`); }); });
   }
   console.log(`${all.length} golds on ${stages.length} stages, in the middle ${(middle(all) * 100).toFixed(1)} % away from what is usual, at most ${(Math.max(...all) * 100).toFixed(1)} %`); expect(odd).toEqual([]);
 });
@@ -57,6 +71,22 @@ test('a break after every stage: it is all there again after the page was closed
   const store = memory(), first = make(shop(), store).run; first.begin('tarn'); first.finish(first.count, roads[0]!, 'tarn', gold(0, 'tarn'), false); const again = make(shop(), store).run; expect(again.on).toEqual(first.on); expect(again.next).toBe(roads[1]!); expect(again.marks.car[0]).toBe(3);
   again.finish(again.count, roads[1]!, 'tarn', gold(1, 'tarn'), false); first.look(); expect(first.next).toBe(roads[2]!);
   for (const junk of ['null', '{}', 'x', '[]', '{"on":{"car":"royal","runs":[]}}', '{"on":{"car":"vesper","runs":[{"time":"a"}]},"marks":{"car":[9,-1,"x"]},"best":5}', '{"on":{"car":"vesper","runs":7},"count":-4}']) { const s = memory(); s.setItem('foc.v1.dust', junk); const { run } = make(shop(), s); run.begin('vesper'); expect(run.on!.runs).toEqual([]); expect(run.next).toBe(roads[0]!); for (const c of CLASSES) expect(run.marks[c].length).toBe(8); }
+});
+
+test('a new time to beat in the storm leaves an old gold alone, on the journey and on a single drive', () => {
+  const store = memory(), storm = roads[6]!, car = 'settee', then = { gold: 124.22 * 1.362, pace: 154.98 * 1.171, time: 169 };
+  const { run } = make(shop(), store); run.begin(car); for (const road of roads.slice(0, 6)) run.finish(run.count, road, car, 180, false);
+  const saved = JSON.parse(store.getItem('foc.v1.dust')!); saved.on.runs.push(then); saved.marks.bike[6] = 3; store.setItem('foc.v1.dust', JSON.stringify(saved));
+  const back = make(shop(), store).run, rows = back.rows(); expect(back.next).toBe(roads[7]!); expect(back.on!.runs[6]).toEqual(then);
+  expect(back.finish(back.count, storm, car, gold(6, car) * 1.01, false)).toMatchObject({ medal: 2, best: 3, better: false }); expect(back.rows()).toEqual(rows);
+  expect(make(shop(), store).run.on!.runs[6]).toEqual(then);
+  // Single drives on the eight have a stage record, outside the collection for each car.
+  expect(knownMedals(storm)!.gold).toBe(gold(6)); expect(carTimes(storm, car, false)).toBeNull();
+  const read = () => new Records(() => store as unknown as Storage), key = kept(storm.id, false);
+  read().save(key, { best: then.time, splits: [], medal: 'gold' }, null);
+  const best = then.time - 1, medal = awardMedal(best, dustTimes(storm.id, car, false)!); expect(medal).toBe('silver');
+  read().save(key, { best, splits: [], medal }, null); expect(read().get(key)!.best).toBe(best);
+  for (const real of [false, true]) expect(read().shown(storm.id, real)!.medal).toBe('gold');
 });
 
 test('all the way with gold: the trophy, its coins once, the sticker once, and the roads for single drives', () => {

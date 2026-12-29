@@ -1,22 +1,38 @@
 /**
- * The quickest sensible way over open country. The computer keeps to the track, and people do not: they cut across, over a dune or beside it, round the stones and the soft sand. So gold on the stages of Dust Run
+ * The quickest sensible way along a road or over open country. The computer keeps to the track, and people do not: they cut across, over a dune or beside it, round the stones and the soft sand. So gold on the stages of Dust Run
  * (tools/dust.ts) is measured on a line that is looked for here: it begins as the track, is pushed about piece by piece, and whatever costs less time is kept.
  */
-import type { CarId, GroundHit, Ground, RoadData, StageData } from '../src/contracts.ts';
+import type { CarId, GroundHit, Ground, RoadData, StageData, VehicleState } from '../src/contracts.ts';
 import { Surface } from '../src/contracts.ts';
-import { createBot, createVehicle } from '../src/sim/index.ts';
+import { createBot, createVehicle, referenceTime } from '../src/sim/index.ts';
 import { TEAM, surfaces, tuningFor, type Tuning } from '../src/sim/tuning.ts';
 import { LEVELS } from '../src/shared/help.ts';
+import { createGround, generateStage, stageById } from '../src/stage/index.ts';
+import { OUT } from '../src/stage/place/storm.ts';
+
+/** In the storm the two rows of lamps take the place of the edges of the road. */
+export const byLamps = (stage: StageData) => stage.spec.place === 'storm';
+/** With three lamps in sight a driver needs about a machine's half-width and a little for judging the turn. The same 1.5 m for everybody. */
+const LAMP_CUT = OUT - 1.5;
+/** At 30 m/s a reaction of 0.4 s and braking at 5.5 m/s² need 94 m, about three lamps. Only that slow can one count on holding the throttle open all the way on the dirt. */
+const SLOW = 30;
+/** A line between the lamps is worth nothing if the machine cannot hold it. The wheels know which way of the fork they are on. */
+function outside(stage: StageData, c: VehicleState): boolean {
+  const road = c.joker && stage.joker || stage.road, half = c.d < 0 ? road.halfL : road.halfR;
+  return Math.abs(c.d) > half[Math.round(c.s - road.s0)]! + OUT;
+}
 
 /** how much of the ground's grip goes into a bend, m/s² */
 const HOLD = 7.4;
 
 /** `cut`: so many metres beyond the edge of a road somebody goes who cuts a corner */
-export function quickLine(stage: StageData, ground: Ground, cut = -0.5, /** how much humps and edges count */ humps = 1, /** how fast the car is at most, m/s */ FAST = 50): RoadData {
-  const { road } = stage, L = road.length, open = !!road.wide && Math.max(...road.wide[0], ...road.wide[1]) > 25, /** metres between two knots of the line, and between two places at which its price is asked */ KNOT = open ? 50 : 14, ASK = open ? 5 : 2;
-  /** how far the middle of a car may be beside the track: on a road as far as nobody fetches one back and nothing stands in the way, in open country the band */ const [toLeft, toRight] = [road.halfL, road.halfR].map((half, e) => half.map((v, i) => (open ? road.wide![e]![i]! - 4 : v + cut))) as [Float32Array, Float32Array];
+export function quickLine(stage: StageData, ground: Ground, cut = byLamps(stage) ? LAMP_CUT : -0.5, /** how much humps and edges count */ humps = 1, /** how fast the car is at most, m/s */ FAST = 50, road = stage.road): RoadData {
+  const lamps = byLamps(stage), L = road.length, open = !!road.wide && Math.max(...road.wide[0], ...road.wide[1]) > 25, /** metres between two knots of the line, and between two places at which its price is asked */ KNOT = open ? 50 : 14, ASK = open ? 5 : 2;
+  // The lamps stand OUT beyond each edge, even on the rough way. Follow the width of that way through gaps and out to the start and finish:
+  // on a straight the posts alternate, and in the fork a metre along the rough way is not a metre of race distance.
+  const [toLeft, toRight] = [road.halfL, road.halfR].map((half, e) => half.map((v, i) => open && !lamps ? road.wide![e]![i]! - 4 : v + cut)) as [Float32Array, Float32Array];
   const hit: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, wet: 0, s: 0, d: 0 }, knots = Math.floor(L / KNOT) + 1, per = KNOT / ASK, { circles, segments } = stage.colliders;
-  const things: [number, number, number][] = []; for (let i = 0; i < circles.length; i += 5) if (!open || circles[i + 2]! >= 0.1 /* out in the open a thin post is a tap, and with a row of lamps on both sides whoever goes round every one of them never leaves the track */) things.push([circles[i]!, circles[i + 1]!, circles[i + 2]! + (open ? 2 : 1.05)]); for (let i = 0; i < segments.length; i += 7) { const n = Math.ceil(Math.hypot(segments[i + 2]! - segments[i]!, segments[i + 3]! - segments[i + 1]!)); for (let q = 0; q <= n; q++) things.push([segments[i]! + (segments[i + 2]! - segments[i]!) * q / Math.max(1, n), segments[i + 1]! + (segments[i + 3]! - segments[i + 1]!) * q / Math.max(1, n), segments[i + 4]! + (open ? 2 : 1.05)]); }
+  const things: [number, number, number][] = []; for (let i = 0; i < circles.length; i += 5) if (!open || circles[i + 2]! >= 0.1 /* a thin post in the open bends like a reed */) things.push([circles[i]!, circles[i + 1]!, circles[i + 2]! + (open ? 2 : 1.05)]); for (let i = 0; i < segments.length; i += 7) { const n = Math.ceil(Math.hypot(segments[i + 2]! - segments[i]!, segments[i + 3]! - segments[i + 1]!)); for (let q = 0; q <= n; q++) things.push([segments[i]! + (segments[i + 2]! - segments[i]!) * q / Math.max(1, n), segments[i + 1]! + (segments[i + 3]! - segments[i + 1]!) * q / Math.max(1, n), segments[i + 4]! + (open ? 2 : 1.05)]); }
   for (const p of stage.props) if (p.type === 'crowd' && p.path) for (let i = 0; i + 2 < p.path.length; i += 3) things.push([p.path[i]!, p.path[i + 2]!, 2.5]); // nobody drives through the people
   const cell = 16, near = new Map<string, [number, number, number][]>(); for (const t of things) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const k = `${Math.floor(t[0] / cell) + a},${Math.floor(t[1] / cell) + b}`; (near.get(k) ?? near.set(k, []).get(k)!).push(t); }
   /** metres beside the track at every knot; between them it runs softly */ const off = new Float64Array(knots), beside = (s: number): number => { const f = Math.max(0, Math.min(knots - 1.001, s / KNOT)), i = Math.floor(f), t = f - i, [a, b, c, d] = [off[Math.max(0, i - 1)]!, off[i]!, off[i + 1]!, off[Math.min(knots - 1, i + 2)]!]; return ((1 - t) ** 3 * a + (3 * t ** 3 - 6 * t * t + 4) * b + (-3 * t ** 3 + 3 * t * t + 3 * t + 1) * c + t ** 3 * d) / 6; };
@@ -30,7 +46,7 @@ export function quickLine(stage: StageData, ground: Ground, cut = -0.5, /** how 
     } return t;
   };
   // begin on the track, then push it about, long pieces far and then short ones a little, and keep whatever is cheaper
-  for (const far of open ? [48, 30, 30, 18, 18, 10, 10, 5, 5, 2.5, 2.5] : [3, 2, 2, 1.2, 1.2, 0.7, 0.7, 0.4, 0.4, 0.2]) for (const wide of [7, 5, 3, 2, 1]) for (let i = 1; i < knots; i++) { const a = Math.max(0, i - wide - 2), b = Math.min(knots - 1, i + wide + 2), before = price(a, b), keep = off.slice(a, b + 1); let best = before; let good: Float64Array | null = null; for (const push of [far, -far]) { for (let q = Math.max(1, i - wide + 1); q <= Math.min(knots - 1, i + wide - 1); q++) off[q] = keep[q - a]! + push * (0.5 + 0.5 * Math.cos(Math.PI * (q - i) / wide)); const now = price(a, b); if (now < best - 1e-6) { best = now; good = off.slice(a, b + 1); } off.set(keep, a); } if (good) off.set(good, a); }
+  for (const far of lamps ? [5, 3, 2, 1, 1, 0.5, 0.5, 0.25] : open ? [48, 30, 30, 18, 18, 10, 10, 5, 5, 2.5, 2.5] : [3, 2, 2, 1.2, 1.2, 0.7, 0.7, 0.4, 0.4, 0.2]) for (const wide of [7, 5, 3, 2, 1]) for (let i = 1; i < knots; i++) { const a = Math.max(0, i - wide - 2), b = Math.min(knots - 1, i + wide + 2), before = price(a, b), keep = off.slice(a, b + 1); let best = before; let good: Float64Array | null = null; for (const push of [far, -far]) { for (let q = Math.max(1, i - wide + 1); q <= Math.min(knots - 1, i + wide - 1); q++) off[q] = keep[q - a]! + push * (0.5 + 0.5 * Math.cos(Math.PI * (q - i) / wide)); const now = price(a, b); if (now < best - 1e-6) { best = now; good = off.slice(a, b + 1); } off.set(keep, a); } if (good) off.set(good, a); }
   const line: [number, number][] = []; for (let s = 0; s <= L; s += ASK) line.push(point(s));
   // a way that turns softly, a point every metre, and on beyond the finish along the track
   for (let r = L + 20; r < L + 200; r += 20) { const i = Math.round(r - road.s0); if (i < road.count) line.push([road.x[i]!, road.z[i]!]); } const fine: [number, number][] = [line[0]!]; let left = 1; for (let i = 1; i < line.length; i++) { let [x, z] = line[i - 1]!; const [X, Z] = line[i]!; let d = Math.hypot(X - x, Z - z); while (d >= left) { const f = left / d; x += (X - x) * f; z += (Z - z) * f; d -= left; fine.push([x, z]); left = 1; } left -= d; }
@@ -43,36 +59,47 @@ export function quickLine(stage: StageData, ground: Ground, cut = -0.5, /** how 
  * Whoever comes to grief somewhere begins again and is a little slower on the way there, as people are. `bold`: how much goes into a bend, m/s²; `light`: how light it lets the car get over a crest, in g, more than 1 flies
  */
 export function quickTime(stage: StageData, ground: Ground, line: RoadData, bold: number, id: CarId, fit: Tuning, light = 9, /** a hand that keeps the wheels from spinning: whoever has light help is quicker on a long straight than somebody without */ held = false): number {
-  const v = createVehicle(stage, ground, id, fit); if (held) v.setAids(LEVELS.light); const c = v.state, dt = 1 / 60, plan = new Float64Array(line.count), most = new Float64Array(line.count); for (let q = 0; q < line.count; q++) most[q] = Math.min(Math.sqrt(bold / Math.max(1e-4, Math.abs(line.k[q]!))), Math.sqrt(light * 9.81 / Math.max(1e-4, (line.grade[Math.max(0, q - 7)]! - line.grade[Math.min(line.count - 1, q + 7)]!) / 14)), 95);
+  const lamps = byLamps(stage), v = createVehicle(stage, ground, id, fit); if (held) v.setAids(LEVELS.light); const c = v.state, dt = 1 / 60, plan = new Float64Array(line.count), most = new Float64Array(line.count); for (let q = 0; q < line.count; q++) most[q] = Math.min(Math.sqrt(bold / Math.max(1e-4, Math.abs(line.k[q]!))), Math.sqrt(light * 9.81 / Math.max(1e-4, (line.grade[Math.max(0, q - 7)]! - line.grade[Math.min(line.count - 1, q + 7)]!) / 14)), 95);
   for (let again = 0; again < 16; again++) {
     for (let q = line.count - 1; q >= 0; q--) plan[q] = Math.min(most[q]!, Math.sqrt((plan[q + 1] ?? 1e3) ** 2 + 2 * 5.5)); v.place(0); let i = 0, grief = 0;
     for (let frame = 1; frame <= 60 * (30 + stage.road.length / 3) && grief < 45; frame++) {
       while (i < line.count - 2 && (line.x[i + 1]! - c.pos[0]) ** 2 + (line.z[i + 1]! - c.pos[2]) ** 2 <= (line.x[i]! - c.pos[0]) ** 2 + (line.z[i]! - c.pos[2]) ** 2) i++; const [x, y, z, w] = c.quat, psi = Math.atan2(2 * (w * y + x * z), 1 - 2 * (x * x + y * y)), j = Math.min(line.count - 1, i + Math.round(7 + c.speed * 0.5)), want = Math.atan2(-(line.x[j]! - c.pos[0]), -(line.z[j]! - c.pos[2])), err = Math.atan2(Math.sin(want - psi), Math.cos(want - psi)) - c.angVel[1] * 0.12, goal = plan[Math.min(line.count - 1, i + Math.round(c.speed * 0.3))]!, before = c.s;
-      v.step(dt, { steer: Math.max(-1, Math.min(1, -err * 2.4)), throttle: c.speed < goal ? 1 : 0, brake: c.speed > goal + 1.5 ? 0.8 : 0, handbrake: 0, shiftUp: false, shiftDown: false }, []); if (c.upsideDown || Math.abs(err) > 1.6 || frame > 240 && c.speed < 6) grief++;
+      v.step(dt, { steer: Math.max(-1, Math.min(1, -err * 2.4)), throttle: c.speed < goal ? 1 : 0, brake: c.speed > goal + 1.5 ? 0.8 : 0, handbrake: 0, shiftUp: false, shiftDown: false }, []); if (lamps && outside(stage, c)) return Infinity; if (c.upsideDown || Math.abs(err) > 1.6 || frame > 240 && c.speed < 6) grief++;
       if (c.s >= stage.road.length) return (frame - (c.s - stage.road.length) / Math.max(1e-3, c.s - before)) * dt;
     } for (let q = Math.max(0, i - 260); q < Math.min(line.count, i + 20); q++) most[q] = Math.min(most[q]!, plan[q]!, 60) * 0.85;
   } return Infinity;
 }
 /** The computer itself on that line, daring so many times as much as it does on the track; seconds, or Infinity if it comes to grief */
-export function botTime(stage: StageData, ground: Ground, line: RoadData, dare: number, id: CarId = 'vesper', fit: Tuning = tuningFor(id, TEAM, false)): number {
-  const v = createVehicle(stage, ground, id, fit), c = v.state, bot = createBot({ ...stage, road: line }, 1, id, { ...fit, driver: { ...fit.driver, sprint: 200 /* it never plans for more than 114 mph otherwise, whatever the car can do */, minPace: fit.driver.minPace * dare, paceRange: fit.driver.paceRange * dare } }), dt = 1 / 60; v.place(0); let i = 0, slow = 0;
+export function botTime(stage: StageData, ground: Ground, line: RoadData, dare: number, id: CarId = 'vesper', fit: Tuning = tuningFor(id, TEAM, false), /** foot down as in quickTime, with the computer at the wheel */ bold = 0): number {
+  const lamps = byLamps(stage), v = createVehicle(stage, ground, id, fit), c = v.state, bot = createBot({ ...stage, road: line }, 1, id, { ...fit, driver: { ...fit.driver, sprint: 200 /* it never plans for more than 114 mph otherwise, whatever the car can do */, minPace: fit.driver.minPace * dare, paceRange: fit.driver.paceRange * dare } }), dt = 1 / 60; const plan = bold && new Float64Array(line.count);
+  if (plan) { v.setAids(LEVELS.light); for (let q = line.count - 1; q >= 0; q--) plan[q] = Math.min(Math.sqrt(bold / Math.max(1e-4, Math.abs(line.k[q]!))), Math.sqrt((plan[q + 1] ?? 1e3) ** 2 + 2 * 5.5)); }
+  v.place(0); let i = 0, slow = 0;
   for (let frame = 1; frame <= 60 * (30 + stage.road.length / 3); frame++) {
     while (i < line.count - 2 && (line.x[i + 1]! - c.pos[0]) ** 2 + (line.z[i + 1]! - c.pos[2]) ** 2 <= (line.x[i]! - c.pos[0]) ** 2 + (line.z[i]! - c.pos[2]) ** 2) i++; const psi = line.psi[i]!, before = c.s, along = -(c.pos[0] - line.x[i]!) * Math.sin(psi) - (c.pos[2] - line.z[i]!) * Math.cos(psi), own = { ...c, s: i + Math.max(-0.5, Math.min(0.5, along)), d: (c.pos[0] - line.x[i]!) * Math.cos(psi) - (c.pos[2] - line.z[i]!) * Math.sin(psi) };
-    v.step(dt, bot.control(own, dt), []); if (c.upsideDown || frame > 240 && c.speed < 2) { if (++slow > 60) return Infinity; } if (c.s >= stage.road.length) return (frame - (c.s - stage.road.length) / Math.max(1e-3, c.s - before)) * dt;
+    const hands = bot.control(own, dt); if (plan) { const goal = plan[Math.min(line.count - 1, i + Math.round(c.speed * 0.3))]!; hands.throttle = c.speed < goal ? 1 : 0; hands.brake = c.speed > goal + 1.5 ? 0.8 : 0; }
+    v.step(dt, hands, []); if (lamps && (outside(stage, c) || bold === Infinity && c.speed > SLOW)) return Infinity; if (c.upsideDown || frame > 240 && c.speed < 2) { if (++slow > 60) return Infinity; } if (c.s >= stage.road.length) return (frame - (c.s - stage.road.length) / Math.max(1e-3, c.s - before)) * dt;
   } return Infinity;
 }
 /** one way of driving a stage: which line, and how */
-export interface Way { name: string; line: RoadData; time(id: CarId, fit: Tuning): number }
-/** All ways that are tried. On a road the line keeps to it or cuts its corners, as far as nothing stands there; in open country it minds humps more or less, and is made for slow and for fast cars */
+export interface Way { name: string; line: RoadData; flat?: boolean; time(id: CarId, fit: Tuning): number }
+/** All ways that are tried. On a road the line keeps to it or cuts its corners, as far as nothing stands there; in open country it minds humps more or less, and is made for slow and for fast cars. In the storm try both ways through the lamps */
 export function ways(stage: StageData, ground: Ground, fast: readonly number[] = [50, 70]): Way[] {
-  const out: Way[] = [], open = !!stage.road.wide; for (const [cut, humps] of open ? [[0, 1], [0, 0.3], [0, 0.08]] as const : [[-0.5, 1], [8, 1]] as const) for (const most of open ? fast : [fast[0]!]) {
-    const line = quickLine(stage, ground, cut, humps, most), name = open ? `humps ${humps}, for ${Math.round(most * 2.237)} mph` : cut > 0 ? 'cutting' : 'on the road'; for (const dare of [1.2, 1.4, 1.6, 1.8]) out.push({ name: `${name}, computer x${dare}`, line, time: (id, fit) => botTime(stage, ground, line, dare, id, fit) });
-    if (open) for (const light of [9, 1.6]) for (const bold of [8.5, 11]) for (const held of [false, true]) out.push({ name: `${name}, foot down ${bold}, ${light} g${held ? ', held' : ''}`, line, time: (id, fit) => quickTime(stage, ground, line, bold, id, fit, light, held) });
+  const out: Way[] = [], open = !!stage.road.wide, lamps = byLamps(stage);
+  const tracks = lamps && stage.joker ? [stage.road, stage.joker] : [stage.road], tries: [cut: number, humps: number][] = lamps ? [[LAMP_CUT, 1]] : open ? [[0, 1], [0, 0.3], [0, 0.08]] : [[-0.5, 1], [8, 1]];
+  for (const road of tracks) for (const [cut, humps] of tries) for (const most of open && !lamps ? fast : [fast[0]!]) {
+    const line = quickLine(stage, ground, cut, humps, most, road), name = lamps ? road === stage.road ? 'smooth' : 'rough' : open ? `humps ${humps}, for ${Math.round(most * 2.237)} mph` : cut > 0 ? 'cutting' : 'on the road'; for (const dare of [1.2, 1.4, 1.6, 1.8]) out.push({ name: `${name}, computer x${dare}`, line, time: (id, fit) => botTime(stage, ground, line, dare, id, fit) });
+    if (lamps) {
+      // With so little room the rider has to lean in before the bend. Keep the computer's hands even with the foot down.
+      for (const bold of [6, 9, 11]) out.push({ name: `${name}, foot down ${bold}`, line, time: (id, fit) => botTime(stage, ground, line, 1, id, fit, bold) });
+      // A slow machine can make every bend flat out on the dirt. Taking the long way round in sand costs it dearly.
+      const dirt = quickLine(stage, ground, 0, humps, SLOW, road);
+      out.push({ name: `${name}, flat out on dirt`, line: dirt, flat: true, time: (id, fit) => botTime(stage, ground, dirt, 1, id, fit, Infinity) });
+    } else if (open) for (const light of [9, 1.6]) for (const bold of [8.5, 11]) for (const held of [false, true]) out.push({ name: `${name}, foot down ${bold}, ${light} g${held ? ', held' : ''}`, line, time: (id, fit) => quickTime(stage, ground, line, bold, id, fit, light, held) });
   } return out;
 }
 /** The quickest of them: how good a drive can be */
 export function quickest(all: readonly Way[], id: CarId = 'vesper', fit: Tuning = tuningFor(id, TEAM, false)): { time: number; way: Way; order: Way[] } { const done = all.map(way => ({ way, time: way.time(id, fit) })).sort((a, b) => a.time - b.time); return { ...done[0]!, order: done.map(d => d.way) }; }
 if (import.meta.main) { // bun tools/quickline.ts dunes-1 [--car=bock] [--real] [--fit='{"gears":1}']: how much there is to be gained
-  const { createGround, generateStage, stageById } = await import('../src/stage/index.ts'), { referenceTime } = await import('../src/sim/index.ts'), flag = (n: string) => process.argv.find(a => a.startsWith(`--${n}=`))?.slice(n.length + 3);
+  const flag = (n: string) => process.argv.find(a => a.startsWith(`--${n}=`))?.slice(n.length + 3);
   const real = process.argv.includes('--real'), who = (flag('car') ?? 'vesper') as CarId, fit = tuningFor(who, { ...TEAM, ...JSON.parse(flag('fit') ?? '{}') }, real); for (const id of process.argv.slice(2).filter(a => !a.startsWith('--'))) { const stage = await generateStage(stageById(id)!), ground = createGround(stage), t0 = performance.now(), track = referenceTime(stage, ground, 1, who, fit), { time, way } = quickest(ways(stage, ground), who, fit); console.log(id.padEnd(10), `the computer on the track ${track.toFixed(1)} s, the best line ${time.toFixed(1)} s = ${(time / track).toFixed(3)} (${way.name}); looked for in ${((performance.now() - t0) / 1000).toFixed(0)} s`); }
 }
