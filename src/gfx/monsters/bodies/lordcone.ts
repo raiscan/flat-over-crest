@@ -184,10 +184,10 @@ function horse(k: BodyKit) {
     const count = k.pick(16, 9, 3);
     for (let i = 0; i < count; i++) {
       const a = tau * i / count, x = Math.sin(a) * .174, h = Math.cos(a) * .193, w = Math.sin(3 * a + .6);
-      const z = 2.695 - .16 * w - .64 * h;
-      lock([[x * .28, 2.185, 1.148], [x * .72, 2.314 + .44 * h, 1.428], [x, 2.223 + h, 1.694],
-        [x + .046, 1.966 + h, 1.909 + h * .53], [x + .05, 1.787 + h, 2.156 + h * .32],
-        [x + w * .051, 1.742 + h, z - .238], [x * 1.34 - .093, 1.876 + h * 1.29 + .096 * w, z]], far ? .16 : .107 - .018 * w, i % 3 === 0);
+      const z = 3.119 - .207 * w - .64 * h;
+      lock([[x * .28, 2.185, 1.148], [x * .72, 2.461 + .44 * h, 1.506], [x, 2.563 + h, 1.801],
+        [x + .046, 2.511 + .96 * h, 2.105 + h * .53], [x + .05, 2.405 + .793 * h, 2.432 + h * .32],
+        [x + w * .051, 2.394 + .749 * h, z - .303], [x * 1.34 - .093, 2.519 + h * 1.09 + .068 * w, z]], far ? .16 : .107 - .018 * w, i % 3 === 0);
     }
   });
 }
@@ -223,9 +223,10 @@ function stonework(k: BodyKit) {
   block(-.831, 2.239, 0, .676, .385, 4.99);
   // The capstones at the ends of the monument run right across.
   for (const s of [-1, 1]) {
-    block(0, s < 0 ? 2.177 : 2.242, s * 2.339, 2.354, s < 0 ? .262 : .392, .527);
+    if (s < 0) block(0, 2.177, -2.339, 2.354, .262, .527);
+    else block(0, 2.242, 2.658, 2.354, .392, 1.165);
     block(0, 2.16, s * 1.445, 1.115, .22, 1.324);
-    if (near) k.box(bronze, [0, 2.308, 2.6 * s], [2.263, .036, .076], .013);
+    if (near && s < 0) k.box(bronze, [0, 2.308, -2.6], [2.263, .036, .076], .013);
   }
   // A shoe in a laurel wreath, inlaid once on each end.
   if (!far) for (const s of [-1, 1]) k.sign('top', [0, 2.316, 1.423 * s], [.826, .837], '#213a38', pen => {
@@ -274,8 +275,8 @@ function stonework(k: BodyKit) {
         const [x, y, z] = lip[i], a = (Math.abs(z) - 1.79) * end;
         k.tube(fold, [x, y + .016, z], [x, Math.min(rows[i][4][1] - .018, y + .121), z + .043 * a], .007, .011, 4);
       }
-      if (!far && end > 0) {
-        const q = (h: number, z: number): V => [s > 0 ? 1.534 : -1.302, h, z];
+      if (!far && end < 0) {
+        const q = (h: number, z: number): V => [s > 0 ? 1.534 : -1.302, h, -z];
         k.path(brass, [q(2.29, 2.038), q(2.23, 2.284), q(2.328, 2.541)], .011, 5);
         for (let j = 0; j < k.pick(10, 5, 0); j++) {
           const a = j / k.pick(9, 4, 1), z = 2.07 + .457 * a, y = 2.232 + .21 * (a - .45) ** 2;
@@ -286,22 +287,22 @@ function stonework(k: BodyKit) {
       k.box(edge, [s * (s < 0 ? 1.172 : 1.306), 2.405, 2.353 * end], [s < 0 ? .304 : .462, .063, .526], near ? .016 : 0);
     }
   });
-  const plaque = (s: number, x: number, y: number, z: number, width: number) => {
-    k.box(brass, [x, y, z], [.033, .289, width + .042], near ? .013 : 0);
-    k.sign(face(s), [x + .019 * s, y, z], [width, .251], '#152828', pen => {
-      if (s < 0) pen.text(gilt, 'CONE REMOVED 114 TIMES', 3, 18, 94, 64, 0, 1.71);
-      else {
-        pen.text(gilt, 'CONE REPLACED', 4, 8, 92, 36, 0, 1.67);
-        pen.text(gilt, '115 TIMES', 18, 56, 64, 36, 0, 1.65);
-      }
-    });
-  };
+  // The block under the horse is only 1.6 m long. Carry the inscription above the rear wheels.
   k.box(slate, [-1.211, 2.248, 0], [.147, .328, 4.714]);
-  plaque(-1, -1.303, 2.246, 0, 3.449);
-  plaque(1, 1.524, .939, .043, 1.482);
-  k.number('right', [1.532, 2.245, -2.21], .352, slate);
-  k.number('left', [-1.298, 2.228, -2.171], .362, slate);
-  k.plate('back', [0, 2.209, 2.651], 'T4XI', .719);
+  k.both(s => {
+    const x = s < 0 ? -1.328 : 1.561, y = 2.323, z = 2.16;
+    k.box(slate, [s < 0 ? -1.21 : 1.291, 2.236, 2.915], [s < 0 ? .225 : .481, .358, .671], near ? .032 : 0);
+    k.box(edge, [s < 0 ? -1.212 : 1.291, 2.422, 2.917], [s < 0 ? .242 : .512, .057, .696], near ? .014 : 0);
+    k.box(bronze, [x, y, z], [.097, .535, 2.312], near ? .024 : 0);
+    k.box(brass, [x + s * .051, y, z], [.013, .493, 2.259]);
+    k.words(face(s), [x + s * .06, y, z], [2.214, .462], 'LORD CONE', '#152828', gilt);
+    if (!far) for (const i of [-1, 1]) {
+      k.tube(worn, [x, y + i * .248, 3.275], [x, y + i * .248, 1.044], .025, .025, 6);
+      k.bolt([x + s * .049, y, z + i * 1.137], [s, 0, 0], .014);
+    }
+  });
+  k.number('right', [1.54, .947, .043], .396, slate);
+  k.number('left', [-1.288, 2.243, .043], .396, slate);
   // Copper ladder on the Council side.
   if (!far) {
     if (near) for (const z of [-.548, .548]) {
@@ -315,12 +316,12 @@ function stonework(k: BodyKit) {
     const x = s * .916;
     k.tube(bronze, [x, 2.239, -2.578], [x, 2.239, -2.669], .176, .161, k.pick(17, 12, 7));
     k.tube('lamp_head', [x, 2.239, -2.642], [x, 2.239, -2.685], .129, .12, k.pick(17, 12, 7));
-    k.box(bronze, [x, 2.22, 2.614], [.43, .25, .06], near ? .021 : 0);
-    k.box('lamp_brake', [x, 2.275, 2.654], [.267, .083, .039], near ? .018 : 0);
-    k.box('lamp_tail', [x, 2.17, 2.654], [.267, .083, .039], near ? .018 : 0);
+    k.box(bronze, [x, 2.22, 3.256], [.43, .25, .06], near ? .021 : 0);
+    k.box('lamp_brake', [x, 2.275, 3.296], [.267, .083, .039], near ? .018 : 0);
+    k.box('lamp_tail', [x, 2.17, 3.296], [.267, .083, .039], near ? .018 : 0);
     if (!far) {
-      k.box('lamp_reverse', [x - .167 * s, 2.214, 2.652], [.047, .166, .039]);
-      k.box('lamp_indicator', [x + .167 * s, 2.214, 2.652], [.047, .166, .039]);
+      k.box('lamp_reverse', [x - .167 * s, 2.214, 3.294], [.047, .166, .039]);
+      k.box('lamp_indicator', [x + .167 * s, 2.214, 3.294], [.047, .166, .039]);
       for (const y of [2.161, 2.314]) k.box(brass, [x, y, -2.687], [.233, .012, .024]);
     }
   });
@@ -358,14 +359,6 @@ function tack(k: BodyKit) {
   else k.loft(fold, [[-.482, 2.491, 2.635, .157], [-.394, 2.436, 2.659, .184], [-.237, 2.396, 2.523, .182],
     [0, 2.365, 2.484, .241], [.246, 2.367, 2.55, .314], [.311, 2.392, 2.693, .318], [.391, 2.422, 2.641, .259]]
     .map(([z, a, b, w]) => [z0 + z * u, y0 + a * u, y0 + b * u, w * u, .039, x0]), k.pick(3, 1, 1));
-  const card = p(.544, 2.021, .032);
-  k.rotate(card, [-.115, 0, .119], () => {
-    k.box(bronze, card, [.021, .245, .431], .008);
-    k.sign('right', [card[0] + .014, card[1], card[2]], [.411, .227], '#ffedbf', pen => {
-      pen.text('#142228', 'SIR IS AT', 7, 11, 86, 28, 0, 1.7);
-      pen.text('#142228', 'LUNCH', 14, 51, 72, 38, 0, 1.94);
-    });
-  });
   if (far) return;
   k.both(s => {
     const half = (x: number, y: number, z: number) => p(s * x, y, z);
@@ -431,7 +424,7 @@ function cones(k: BodyKit) {
 }
 export default {
   id: 'lordcone', name: 'Lord Cone', frames: ['pogo'],
-  line: 'Nobody has ever seen who puts it there. The Council has a ladder, a form and a man called Colin.',
+  line: 'Nobody has ever seen who puts it there.',
   paint: ['#3f4e50', '#8e9189', '#c29449'],
   horn: [[0, .071, 314, 88, .62, 'thump'], [.024, 1.13, 204, 137, .68, 'ring'], [.071, .266, 238, 569, .46, 'whine'],
     [.315, .196, 551, 367, .37, 'horn'], [.494, .179, 409, 316, .3, 'horn'], [.653, .143, 327, 201, .29, 'horn'],
