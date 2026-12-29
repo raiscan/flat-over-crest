@@ -3,7 +3,7 @@ import { effect } from '../../src/audio/monster.ts';
 import { listen, knock } from '../../src/shared/monster-sound.ts';
 import { gull } from '../../src/gfx/monsters/gull.ts';
 import { CAR_SPEC } from '../../src/contracts.ts';
-import { MONSTERS } from '../../src/shared/monsters.ts';
+import { MONSTERS, TRAVEL } from '../../src/shared/monsters.ts';
 import { CarModel, KIND } from '../../src/gfx/carmodel.ts';
 import { tile } from '../../src/gfx/monsters/surface.ts';
 import { Device } from '../../src/gfx/gl.ts';
@@ -333,8 +333,22 @@ test('a smooth section shares the closing edge and keeps the cut ends flat', () 
   }
 });
 
+test('one eye can follow the front wheels even as the back points the other way', () => {
+  for (const id of MONSTERS) {
+    const k = new BodyKit(id, 1), car = vehicleState(), readings: number[] = [];
+    k.spring('eye', [0, 3, 0], { move(m) { readings.push(m.front, m.rear); return 0; } }, () => {});
+    const rig = springs(k.hinges, id);
+    for (const side of [.5, -1, 1.1]) {
+      car.wheels[0].steer = TRAVEL[id].lock * side;
+      car.wheels[2].steer = -TRAVEL[id].rear * side;
+      rig.update({ car, events: [], push: [0, 0, 0], parked: false, inside: false, time: 1, dt: 1 / 60 });
+    }
+    expect(readings).toEqual([.5, -.5, -1, 1, 1, -1]);
+  }
+});
+
 test('the intricate shapes must still pack small', () => {
-  for (const [id, bytes] of [['paws', 14000], ['numbernine', 20000], ['blower', 16000], ['matador', 16000], ['other', 30000]] as const) {
+  for (const [id, bytes] of [['paws', 14000], ['numbernine', 20000], ['crocula', 20000], ['blower', 16000], ['matador', 16000], ['other', 30000]] as const) {
     expect(() => checkBody({ ...pickup, id }, bytes + 1)).toThrow('Limit is ' + bytes);
   }
 });
