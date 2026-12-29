@@ -76,7 +76,7 @@ import { slideWithBike, tremor } from '../shared/cheese.ts';
 import { HillBook, Round, crowd, ribbon } from './climb.ts';
 import { Ghost, kept, packGhost, Records } from './records.ts';
 import { horn, Passer, VAN, VAN_SHAPE, wreck } from './passer.ts';
-import { Rescue, arrived, beforeIce, icy, offLimits, overEdge, room, tooHot } from './rescue.ts';
+import { RUN_UP, Rescue, arrived, offLimits, overEdge, room, stranded, tooHot } from './rescue.ts';
 import { Revving } from './revving.ts';
 import { Showroom } from './showroom.ts';
 import { PLATINUM_PAY, gradeOf, roadMedals, circuitPrizes, secrets } from '../shared/prizes.ts';
@@ -995,8 +995,8 @@ class Rally {
   }
 
   /** how fast one may be let go here: no faster than the next bends allow */
-  private rolling(s: number): number {
-    const { stage: { road, spec } } = this.current!, i = Math.round(s - road.s0); let v = factsOf(spec.place)?.lap?.roll ?? (road.wide || icy(spec, s) ? 14 : 0);
+  private rolling(s: number, open = this.current!.stage.road.wide !== undefined): number {
+    const { stage: { road, spec } } = this.current!, i = Math.round(s - road.s0); let v = factsOf(spec.place)?.lap?.roll ?? (open ? 14 : 0);
     if (v) for (let k = i; k < Math.min(road.count, i + 70); k++) v = Math.min(v, Math.sqrt(6 / Math.max(1e-6, Math.abs(road.k[k]!)) + 8 * (k - i)));
     return v;
   }
@@ -1081,8 +1081,8 @@ class Rally {
       if (changed) this.ui.stageReady({ spec: this.current.stage.spec, practice: this.practice, dials: this.dials, preview: this.current.preview, notes: [], record: null, ghost: false });
       return;
     }
-    const { spec, road } = this.current!.stage, at = beforeIce(spec, this.resetAt);
-    this.place(this.lesson?.goal === 'stop' ? Math.min(at, road.length - 40) : at, false, this.rolling(at));
+    if (stranded(this.current!.stage, this.resetAt, this.vehicle!.state)) { const at = Math.min(this.resetAt, RUN_UP); this.place(at, false, this.rolling(at, true)); }
+    else this.place(this.lesson?.goal === 'stop' ? Math.min(this.resetAt, this.current!.stage.road.length - 40) : this.resetAt, false, this.rolling(this.resetAt));
     this.remark('reset');
     if (this.lesson?.knock(99)) this.ui.penalty(0, `Bump ${this.lesson.bumps}`);
     this.ui.toast(++this.rescues % 4 === 3 && this.settings.help !== 'full' && !this.hired ? 'There is more driving help under Pause, Options' : why);

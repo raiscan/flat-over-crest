@@ -124,6 +124,14 @@ test('a new random road takes the place of a mountain film and not of an older r
   film('glen-1', 1200); film('random-glen-1', 1000); film(noseKey('vesper'), 1500); film('random-glen-2', 1100);
   expect(records.ghost(noseKey('vesper'))).toBeNull();
   for (const [id, size] of [['glen-1', 1200], ['random-glen-1', 1000], ['random-glen-2', 1100]] as const) expect(records.ghost(id)).toHaveLength(size);
+  // Even the list of their names must not cost one of them. Leave room for the time and not for the list.
+  for (let spare = 60; spare < 420; spare += 4) {
+    const marks = new Map<string, string>(), store = shelf(marks, 9000), r = new Records(() => store);
+    r.save('random-a', run, 'r'.repeat(2000)); r.save(noseKey('vesper'), run, 'm'.repeat(3000));
+    let used = 0; for (const [k, v] of marks) used += k.length + v.length;
+    store.setItem('other', 'o'.repeat(9000 - used - 5 - spare));
+    r.save('random-b', run, 'r'.repeat(1000)); expect([spare, r.ghost('random-a')?.length, r.ghost('random-b')?.length]).toEqual([spare, 2000, 1000]);
+  }
 });
 
 test('a time on the mountain leaves the old roads and the four hills untouched', () => {

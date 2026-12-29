@@ -7,7 +7,7 @@ import { layOut } from '../../src/gfx/props/layout.ts';
 import { smoothSteering } from '../../src/game/input.ts';
 import { RunTape, vehicleState } from '../../src/game/pose.ts';
 import { Ghost, packGhost } from '../../src/game/records.ts';
-import { beforeIce, icy, overEdge, Rescue } from '../../src/game/rescue.ts';
+import { overEdge, Rescue, RUN_UP, stranded } from '../../src/game/rescue.ts';
 import { LEVELS } from '../../src/shared/help.ts';
 import { planVoice, stageBank, VOICE_COMMON, type VoiceSheet } from '../../src/audio/voice.ts';
 import { Calls, Welcome } from '../../src/game/rules.ts';
@@ -135,17 +135,21 @@ test('a car stranded just below the ridge gets the same three seconds as one far
 });
 
 test('whoever comes to a stop on the blue ice is over it after one run-up from the snow', () => {
-  expect([5929, 5931, 6014, 6016].map(s => icy(spec, s))).toEqual([false, true, true, false]);
-  expect([5900, 5940, 5995, 6016].map(s => beforeIce(spec, s))).toEqual([5900, 5940, 5960, 6016]); expect(beforeIce(stageById('fjell-1')!, 5995)).toBe(5995);
+  expect([5929, 5931, 6014, 6016, 6018].map(s => stranded(stage, s, { vel: [0, 0, 0] }))).toEqual([false, true, true, true, false]);
+  // R on the move is no way to a faster time. Nor does any other road give one.
+  for (const vel of [[2.1, 0, 0], [0, 0, 2.1], [-2, 1, 2]] as [number, number, number][]) expect(stranded(stage, 5990, { vel })).toBe(false);
+  expect(stranded({ spec: stageById('fjell-1')! }, 5990, { vel: [0, 0, 0] })).toBe(false);
   const dt = 1 / 120;
   for (const id of ['pip', 'conker', 'errand', 'tabby'] as const) {
     const fit = { ...TEAM, ...suits(spec, id) }, v = createVehicle(stage, g, id, fit), c = v.state, bot = createBot(stage, .8, id, fit), rescue = new Rescue();
-    let saves = 0; v.setAids(LEVELS.strong); v.place(5990);
-    for (let i = 0; i < 30 / dt && c.s < 6040; i++) {
-      const hands = bot.control(c, dt); v.step(dt, hands, []);
-      if (rescue.step(c, hands, r, g, dt) !== 'no') { saves++; v.place(beforeIce(spec, c.s), 0, false, 14); rescue.clear(); }
+    for (const from of [5990, 6015.4]) {
+      let saves = 0; v.setAids(LEVELS.strong); v.place(from); rescue.clear();
+      for (let i = 0; i < 30 / dt && c.s < 6040; i++) {
+        const hands = bot.control(c, dt); v.step(dt, hands, []);
+        if (rescue.step(c, hands, r, g, dt) !== 'no') { expect(stranded(stage, c.s, c)).toBe(true); saves++; v.place(RUN_UP, 0, false, 14); rescue.clear(); }
+      }
+      expect([id, from, saves < 2, c.s > 6040]).toEqual([id, from, true, true]); if (from < 6000) expect(saves).toBe(1);
     }
-    expect([id, saves, c.s > 6040]).toEqual([id, 1, true]);
   }
 });
 

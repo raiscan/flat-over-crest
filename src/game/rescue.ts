@@ -1,4 +1,4 @@
-import { Surface, type Controls, type Ground, type GroundHit, type PropPlacement, type RoadData, type StageData, type StageSpec, type VehicleState } from '../contracts.ts';
+import { Surface, type Controls, type Ground, type GroundHit, type PropPlacement, type RoadData, type StageData, type VehicleState } from '../contracts.ts';
 import { ICE } from '../shared/nose.ts';
 import { isShut } from '../stage/circuit.ts';
 
@@ -14,9 +14,9 @@ export const offLimits = (stage: StageData, { s, d }: Pick<VehicleState, 's' | '
 /** A car can come to rest on the face of the ridge well inside the usual twenty metres. */
 export const overEdge = (stage: StageData, car: VehicleState, at: number): boolean => stage.spec.place === 'nose' && car.pos[1] < stage.road.y[at]! - 4 && Math.abs(car.d) > room(stage.road, at, car.d);
 
-/** Half the garage can't move off on the blue ice. Put everybody back on the snow below it, already rolling. */
-export const icy = (spec: StageSpec, s: number): boolean => spec.place === 'nose' && s > ICE[0] - 40 && s < ICE[1];
-export const beforeIce = (spec: StageSpec, s: number): number => icy(spec, s) ? Math.min(s, ICE[0] - 10) : s;
+/** Half the garage can't move off on the blue ice, and the back wheels leave it last. Whoever has come to a stop there gets a run-up from the snow below. */
+export const stranded = ({ spec }: Pick<StageData, 'spec'>, s: number, { vel }: Pick<VehicleState, 'vel'>): boolean => spec.place === 'nose' && s > ICE[0] - 40 && s < ICE[1] + 2 && Math.hypot(vel[0], vel[2]) < 2;
+export const RUN_UP = ICE[0] - 10;
 
 /** seconds until the car is put back, and in a lake */
 const WAIT = 3, SINK = 1.7;

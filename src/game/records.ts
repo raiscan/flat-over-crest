@@ -129,7 +129,7 @@ export class Records {
   private put(key: string, text: string): void {
     try { this.storage().setItem(key, text); }
     catch (full) {
-      if (key.startsWith(ghostKey(MOUNTAIN))) throw full;
+      if (key.startsWith(ghostKey(MOUNTAIN)) || key === recentKey(MOUNTAIN)) throw full;
       this.forget(MOUNTAIN); this.storage().setItem(key, text);
     }
   }
@@ -141,7 +141,7 @@ export class Records {
       const key = storage.key(i);
       if (key?.startsWith(ghostKey(prefix)) && !kept.has(key)) storage.removeItem(key);
     }
-    if (keep.length) storage.setItem(list, JSON.stringify(keep)); else storage.removeItem(list);
+    if (keep.length) this.put(list, JSON.stringify(keep)); else storage.removeItem(list);
   }
 
   private recent(prefix: string, id: string): string[] {
