@@ -11,7 +11,7 @@ export const HIGH = 1.15;
 export type Pitch = { x: number; z: number; yaw: number; cos: number; sin: number };
 const at = (x: number, z: number, yaw: number): Pitch => ({ x, z, yaw, cos: dcos(yaw), sin: dsin(yaw) });
 type Path = (t: number) => [number, number];
-export type Row = { kind: 'row'; count: number; path: Path; loo?: boolean };
+export type Row = { kind: 'row'; count: number; path: Path; loo?: boolean; cover?: boolean };
 export type Car = Pitch & { kind: 'car'; model: CarId; paint: number[] };
 export type Island = Pitch & { kind: 'island'; a: number; b: number; shop: 'china' | 'house' | 'garden' };
 export type ObjectPlan = Row | Car | Island;
@@ -31,7 +31,11 @@ const cars = [
   car(6, 'bogey', 200, 93, 41), car(7, 'errand', 236, 236, 229), car(8, 'chaperone', 184, 50, 42),
 ];
 export const SETS: Record<ArenaMode, readonly ObjectPlan[]> = {
-  survive: [],
+  survive: [
+    { kind: 'row', count: 3, loo: true, cover: true, path: t => [-31 + 4 * t, 11] },
+    { kind: 'row', count: 3, loo: true, cover: true, path: t => [9, -17 + 4 * t] },
+    { kind: 'row', count: 3, loo: true, cover: true, path: t => [26 - 3 * t, 14 + 3 * t] },
+  ],
   drive: [cars[1], cars[3], cars[4], cars[5], cars[7]],
   points: [
     ...cars, { kind: 'row', count: 38, path: arc }, { kind: 'row', count: 33, path: line },

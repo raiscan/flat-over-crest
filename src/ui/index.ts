@@ -377,7 +377,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       }
       if (next === 'loading' && data) { const { spec, against, heat } = data as { spec: StageSpec; against?: string; heat?: boolean }; loading.begin(spec, against, heat); }
       if (next === 'hillScore' && data) hillScore.show(data as HillResult);
-      if (next === 'results' && data) { const d = data as ResultsData; results.show(d); if (!d.ring && host.shed?.pending) uncover = new Uncover(ctx, ['matador', ...d.found ?? []]); else if (d.found?.length) uncover = new Uncover(ctx, d.found); if (d.career) career.show(d, d.career); if (d.privateer) privateer.show(d, d.privateer); }
+      if (next === 'results' && data) { const d = data as ResultsData; results.show(d); if (!d.ring && !d.dodge && host.shed?.pending) uncover = new Uncover(ctx, ['matador', ...d.found ?? []]); else if (d.found?.length) uncover = new Uncover(ctx, d.found); if (d.career) career.show(d, d.career); if (d.privateer) privateer.show(d, d.privateer); }
       if (next === 'two' && screen === 'drive' && host.shed?.pending && host.two?.view().me?.time != null) uncover = new Uncover(ctx, ['matador'], 'two');
       if (next === 'two' && data) (((made.two ??= make('two')!) as TwoScreen).brought = data as Reward);
       show(next);

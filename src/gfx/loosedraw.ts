@@ -80,7 +80,7 @@ export class LooseThings implements Drawable, Hands {
   load(stage: StageData, ground: Ground, site: Site | null) {
     const g = this.r.g; for (const m of this.models.values()) g.freeMesh(m.mesh); this.models.clear(); this.wares = null; this.loose = null; this.site = site; this.forget(); if (!site?.catalog) return;
     const parts = pieceParts(site.catalog);
-    if (ground instanceof ArenaGround && ground.stock.length) {
+    if (ground instanceof ArenaGround && (ground.stock.length || stage.spec.arena === 'survive')) {
       this.wares = new Wares(ground);
       for (const [name, part] of this.wares.parts) parts.set(name, part);
     }

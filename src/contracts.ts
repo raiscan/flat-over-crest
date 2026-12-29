@@ -368,6 +368,7 @@ export const TRICKS = ['fire', 'bounce', 'tip', 'right', 'fall', 'mount', 'mop',
 export type Trick = (typeof TRICKS)[number];
 export type SimEvent =
   | { type: 'impact'; kind: HitKind | -1; speed: number; pos: Vec3; normal: Vec3; /** it was another car: which of them, as in `meet` */ car?: number }
+  | { type: 'pancake'; pop: boolean }
   | { type: 'cheer'; shout: 'ole' | 'ooh' | ''; flowers: number; roses: number }
   | { type: 'smash'; kind: RingHit; target: number; nth: number; rank?: number; speed: number; direct: boolean; pos: Vec3 }
   | { type: 'land'; speed: number }

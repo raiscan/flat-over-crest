@@ -1,16 +1,15 @@
-import { CAR_SPEC, type CarId, type Ground, type RivalFrame, type SimEvent, type StageData, type Vehicle, type VehicleState } from '../contracts.ts';
-import { team } from '../gfx/monsters/rack.ts';
+import { CAR_SPEC, RALLY_CARS, type Aids, type CarId, type Ground, type RivalFrame, type SceneFrame, type SimEvent, type StageData, type Vehicle, type VehicleState } from '../contracts.ts';
 import { START } from '../shared/bullring.ts';
 import { LEVELS } from '../shared/help.ts';
-import { clamp, saturate, smoothstep, wrapPi } from '../shared/mathx.ts';
-import { createVehicle } from '../sim/vehicle.ts';
-import { datan2, dcos, dsin } from '../stage/dmath.ts';
-import { neutral } from './input.ts';
-import { copyCar, interpolateCar, vehicleState } from './pose.ts';
+import { clamp, smoothstep } from '../shared/mathx.ts';
+import { Contact } from '../sim/smash.ts';
+import { dcos, dsin } from '../stage/dmath.ts';
+import { BULLS, Bull, yaw } from './bull.ts';
 import { STEP } from './rules.ts';
 
-export const BULL = { id: 'pogo', livery: { ...team('pogo', 'overbite'), body: 'overbite', number: 12, wrap: 'none' }, metal: 0 } as const;
-const yaw = ({ quat: q }: VehicleState) => datan2(2 * (q[0] * q[2] + q[1] * q[3]), 1 - 2 * (q[0] * q[0] + q[1] * q[1]));
+export const DODGERS: readonly CarId[] = RALLY_CARS.filter(id => !CAR_SPEC[id].up && !CAR_SPEC[id].soon);
+export const SECONDS = 25, TARGETS = [1, 2, 4] as const;
+export type Escape = { count: number; won: boolean; roses: number; best: number; flowers: number };
 
 /** The tread has to be over the car. Leave the mirrors and the corners of the bumpers out of it. */
 export function wheelOn(truck: VehicleState, car: VehicleState, id: CarId) {
@@ -24,136 +23,124 @@ export function wheelOn(truck: VehicleState, car: VehicleState, id: CarId) {
   return false;
 }
 
-const WIND = 1.25;
-export class Bull {
-  readonly truck: Vehicle;
-  private before = vehicleState();
-  private frame: RivalFrame = { ...BULL, car: vehicleState(), lights: { head: false, brake: false, reverse: false }, tyres: 'gravel', ringed: false, horn: false, hornKind: 'own', events: [], jumped: true };
-  private hands = { ...neutral, rear: 0 };
-  private events: SimEvent[] = [];
-  private aim = 0;
-  private hop = false;
-  private stuck = 0;
-  phase: 'paw' | 'go' | 'turn' = 'paw';
-  time = 0;
-  constructor(stage: StageData, ground: Ground, car: VehicleState) {
-    const v = this.truck = createVehicle(stage, ground, BULL.id);
-    v.setAids(LEVELS.medium);
-    v.place(START + 3, -28, true, 0, datan2(3 - car.pos[0], -28 - car.pos[2]));
-    v.setHeld(false); v.state.vel[1] = 0;
-    for (let i = 0; i < 96; i++) v.step(STEP, neutral, this.events);
-    v.setHeld(true); copyCar(this.before, v.state);
-  }
-
-  step(dt: number, car: VehicleState) {
-    const { truck, hands } = this, c = truck.state, p = c.pos;
-    const x = p[0] - car.pos[0], z = p[2] - car.pos[2], distance = Math.sqrt(x * x + z * z), face = yaw(c);
-    copyCar(this.before, c);
-    this.time += dt;
-    hands.throttle = hands.steer = hands.brake = hands.rear = 0;
-    if (this.phase === 'paw') {
-      hands.throttle = .24 + .68 * this.time / WIND;
-      if (this.time >= WIND) {
-        // Lead once. A driver who changes their mind now should get away.
-        this.aim = datan2(x - car.vel[0] * 1.1, z - car.vel[2] * 1.1);
-        this.phase = 'go'; this.time = 0; this.hop = false; truck.setHeld(false);
-      }
-    } else if (this.phase === 'go') {
-      hands.throttle = 1;
-      hands.steer = clamp(wrapPi(face - this.aim) * 1.9 + c.angVel[1] * .4, -.21, .21);
-      const ahead = x * dsin(face) + z * dcos(face);
-      if (!this.hop && !c.airTime && ahead > 0 && ahead < 2.6 + c.speed * .48 && distance < 14) {
-        c.vel[1] = 4.5; this.hop = true;
-      }
-      if ((this.time > 1 && ahead < -11) || this.time > 4.5) { this.phase = 'turn'; this.time = 0; }
+/** All around the picture, even when looking back. A hidden nose behind a ramp gets the same warning. */
+export class Arrow {
+  x = 0; y = 0; angle = 0; edge = false; show = false;
+  point(camera: SceneFrame['camera'], aspect: number, bull: Bull) {
+    const { pos, right, up, back, fov } = camera, p = bull.frame.car.pos;
+    const x = p[0] - pos[0], y = p[1] + 2 - pos[1], z = p[2] - pos[2];
+    const forward = -x*back[0] - y*back[1] - z*back[2], across = x*right[0] + y*right[1] + z*right[2];
+    const high = x*up[0] + y*up[1] + z*up[2], height = Math.max(.01, forward) * Math.tan(fov * .5);
+    let a = across / (height * aspect), b = -high / height;
+    this.edge = forward <= 0 || Math.abs(a) > .93 || Math.abs(b) > .93;
+    this.show = this.edge || bull.busy && forward > 12;
+    if (!this.show) return;
+    if (this.edge) {
+      // A direction behind us belongs at the bottom, never above the clock.
+      if (forward < 0) { a = across / aspect; b = Math.max(.1, -forward); }
+      this.angle = Math.atan2(a * aspect, -b);
+      const k = 1 / Math.max(.001, Math.abs(a), Math.abs(b));
+      a *= k; b *= k;
     } else {
-      const angle = wrapPi(face - datan2(x, z));
-      hands.steer = clamp(angle * 1.55 + c.angVel[1] * .4, -1, 1);
-      // Opposite lock at the back, to come round in the width of the bank.
-      hands.rear = -hands.steer;
-      hands.throttle = saturate((12 - c.speed) * .45);
-      hands.brake = saturate((c.speed - 13) * .2);
-      const onSand = p[1] < .31 && !c.airTime && !c.upsideDown;
-      if (distance > 16 && distance < 42 && Math.abs(angle) < .23 && onSand) {
-        hands.throttle = 0; hands.brake = 1;
-        if (Math.abs(c.speed) < 2) { truck.setHeld(true); this.phase = 'paw'; this.time = 0; }
-      }
+      this.angle = Math.PI; b -= 3.4 / height;
     }
-    // A tight turn on the back of a jump can leave the wheels in the air.
-    const fallen = c.quat[0] * c.quat[0] + c.quat[2] * c.quat[2] > .29;
-    this.stuck = this.phase === 'turn' && (fallen || c.speed < 1 && hands.throttle > .5) ? this.stuck + dt : 0;
-    if (this.stuck > .72) {
-      truck.place(p[0] + START, p[2], false, 5, datan2(x, z));
-      this.stuck = 0;
-    }
-    this.events.length = 0;
-    truck.step(dt, hands, this.events);
-    if (this.phase === 'paw') {
-      const turn = dt * (5 + 9 * this.stamp());
-      c.wheels[2].spin += turn; c.wheels[3].spin += turn;
-    }
-  }
-
-  get landing() {
-    const c = this.truck.state;
-    return this.phase === 'go' && this.time >= .88 && this.hop && (c.airTime > 0 || c.vel[1] > 1);
-  }
-
-  private stamp() {
-    const beat = this.time * 2 / WIND % 1;
-    return smoothstep(.05, .62, beat) * smoothstep(.99, .63, beat);
-  }
-
-  show(t: number) {
-    const f = this.frame, c = f.car;
-    interpolateCar(c, this.before, this.truck.state, t);
-    f.lights.brake = c.brake > .1; f.lights.head = false;
-    if (this.phase === 'paw') {
-      // Stamp twice on the front springs. Keep the wheel centres on the sand while the nose dips.
-      const press = this.stamp(), pitch = -.126 * press, sn = Math.sin(pitch / 2), cs = Math.cos(pitch / 2);
-      const q = c.quat, [x, y, z, w] = q;
-      q[0] = x * cs + w * sn; q[1] = y * cs + z * sn; q[2] = z * cs - y * sn; q[3] = w * cs - x * sn;
-      f.lights.head = press > .58;
-      c.pos[1] -= .15 * press;
-      for (let i = 0; i < 4; i++) {
-        const tyre = c.wheels[i];
-        tyre.travel += (i < 2 ? .376 : -.076) * press;
-        if (i > 1) {
-          tyre.spinRate = 5 + 9 * press;
-          tyre.slipLong = tyre.spinRate * CAR_SPEC[f.id].radius;
-          tyre.slipLat = (i === 2 ? -3 : 3) * press;
-        }
-      }
-    }
-    f.jumped = this.phase === 'paw' && this.time === 0;
-    return f;
+    this.x = clamp(a, -1, 1); this.y = clamp(b, -1, 1);
   }
 }
 
 export class Survive {
-  readonly bull: Bull;
-  private since = -1;
-  flat = 0;
-  constructor(stage: StageData, ground: Ground, readonly id: CarId, private player: Vehicle) {
+  readonly bulls: Bull[] = [];
+  readonly contacts: Contact[] = [];
+  readonly arrows: Arrow[] = [];
+  readonly others: RivalFrame[] = [];
+  readonly count: number;
+  private left = SECONDS / STEP;
+  private wait = 0; private next = 0;
+  private since = -1; private bounced = false;
+  private help = 2;
+  roses = 0; flat = 0; done = false;
+  shout: 'ole' | '' = '';
+  constructor(stage: StageData, ground: Ground, readonly id: CarId, private player: Vehicle, count = 1, aids: Aids = LEVELS.medium) {
+    this.count = clamp(Math.floor(count), 1, BULLS.length);
+    this.help = aids.jumps;
     player.place(START - 16, -13);
-    this.bull = new Bull(stage, ground, player.state);
+    for (let i = 0; i < BULLS.length; i++) {
+      player.meet(null, undefined, 0, i);
+      if (i >= this.count) continue;
+      const b = new Bull(stage, ground, player.state, i);
+      this.bulls.push(b); this.contacts.push(new Contact(b.frame.id, b.truck.state));
+      if (i) this.others.push(b.frame);
+      this.arrows.push(new Arrow());
+    }
   }
 
-  step(dt: number) {
-    const { bull, player } = this, truck = bull.truck.state;
-    bull.step(dt, player.state);
-    if (this.since < 0) {
-      // Keep the normal shove at the door. Only while the truck is hopping can a tyre land on the car.
-      player.meet(bull.landing ? null : truck, BULL.id);
-      if (bull.landing && wheelOn(truck, player.state, this.id)) {
-        this.since = 0; player.setHeld(true);
-      }
+  get seconds() { return this.left * STEP; }
+  get squashed() { return this.since >= 0 && !this.done; }
+  get won() { return this.done && this.since < 0; }
+  get again() { return Math.min(BULLS.length, this.count + +this.won); }
+  get limit() { return this.help >= 3 || this.count <= 2 ? 1 : 2; }
+
+  /** Give the next idle truck the turn. Stagger the warnings even when two can go at once. */
+  private call(dt: number) {
+    this.wait -= dt;
+    if (this.wait > 0) return;
+    let busy = 0;
+    for (const b of this.bulls) if (b.busy) busy++;
+    if (busy >= this.limit) return;
+    for (let i = 0; i < this.count; i++) {
+      const j = (this.next + i) % this.count, b = this.bulls[j];
+      if (b.phase !== 'wait') continue;
+      b.paw(this.help); this.next = (j + 1) % this.count;
+      this.wait = .98 + .12 * this.help;
       return;
     }
-    this.since += dt;
-    const s = this.since;
-    this.flat = smoothstep(0, .12, s) * smoothstep(1.28, 1.14, s);
-    if (s >= 1.28) { this.since = -1; player.setHeld(false); player.state.vel[1] = 3.1; }
   }
-  get squashed() { return this.since >= 0; }
+
+  drive(dt: number) {
+    if (this.done) return;
+    if (!this.squashed) this.call(dt);
+    const { player, bulls } = this;
+    for (const b of bulls) {
+      for (const o of bulls) if (o !== b) b.truck.meet(o.truck.state, o.frame.id, 0, o.seat);
+      if (b.step(dt, player.state, this.help) && !this.squashed) { this.roses++; this.shout = 'ole'; }
+      player.meet(b.landing || this.squashed ? null : b.truck.state, b.frame.id, 0, b.seat);
+    }
+  }
+
+  /** Resolve collisions after the loos have had their chance to stop a truck. */
+  step(dt: number, events: SimEvent[]) {
+    if (this.done) return;
+    const { player } = this;
+    if (!this.squashed) {
+      for (const b of this.bulls) {
+        if (this.contacts[b.seat].covered) { b.miss(); continue; }
+        if (b.landing && wheelOn(b.truck.state, player.state, this.id)) {
+          this.since = 0; player.setHeld(true);
+          events.push({ type: 'pancake', pop: false }); return;
+        }
+      }
+      if (!--this.left) this.done = true;
+      return;
+    }
+    const old = this.since, s = this.since += dt;
+    // A whole still beat. Two little shivers to say what is coming. Let the springs do the rest.
+    this.flat = smoothstep(0, .12, s) * smoothstep(1.41, 1.26, s);
+    if (s > 1.1 && s < 1.26) this.flat -= .095 * (1 - dcos((s - 1.1) * 25 * Math.PI));
+    if (old < 1.41 && s >= 1.41) {
+      player.setHeld(false); player.state.vel[1] = 3.85;
+      events.push({ type: 'pancake', pop: true });
+    }
+    if (!this.bounced && s > 1.9 && !player.state.airTime) {
+      this.bounced = true; player.state.vel[1] = 1.58;
+    }
+    if (s >= 2.63) this.done = true;
+  }
+
+  show(t: number) {
+    for (const b of this.bulls) b.show(t);
+    return this.bulls[0].frame;
+  }
+  point(camera: SceneFrame['camera'], aspect: number) {
+    for (let i = 0; i < this.count; i++) this.arrows[i].point(camera, aspect, this.bulls[i]);
+  }
 }

@@ -35,6 +35,7 @@
 import type {
   CameraMode, CarId, CoDriverId, GarageBike, HornKind, Livery, PaceNote, PlaceId, Settings, ShedCar, StageData, StageSpec, SurfaceId, UiSound, Vehicle, VehicleState,
 } from '../contracts.ts';
+import type { Escape, Survive } from '../game/survive.ts';
 import type { Tally, Board } from '../game/chain.ts';
 import type { Bike } from '../shared/bikes.ts';
 import type { HillBook, HillResult } from '../game/climb.ts';
@@ -195,6 +196,7 @@ export interface StartOptions {
  */
 export interface HudFrame {
   ring?: Board;
+  dodge?: Survive;
   climb?: Pick<HillBike, 'id' | 'height' | 'time' | 'hill' | 'end' | 'started' | 'down'>;
   climbTry?: number;
   /** m/s along the car's nose (the interface converts to the chosen units) */
@@ -289,6 +291,7 @@ export interface CarMedal {
 
 export interface ResultsData {
   ring?: Tally & { best: number };
+  dodge?: Escape;
   /** the first medal here has opened the other way */ opened?: StageSpec;
   /** The shed keeps its own figures. Anybody out for a drive can find a new machine. */
   shed?: { car: ShedCar; jet?: true; before: number | null; counts: Record<string, number> };
@@ -460,6 +463,7 @@ export interface UIHost {
   /** Try one in the shed without changing the car for the next race. */
   machine?(id: CarId | null, red?: boolean, borrowed?: Livery): void;
   ringBest?(): number;
+  dodgeBest?(): { trucks: number; roses: number };
   reveal?(id: ShedCar): void;
   revealing?(): boolean;
   revealTime?(): number;

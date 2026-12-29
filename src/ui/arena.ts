@@ -1,7 +1,9 @@
 import { CAR_SPEC, liveryOf, type CarId, type Livery } from '../contracts.ts';
 import { CUPS, ROUND, type Board } from '../game/chain.ts';
 import { bodyFor, rack, team } from '../gfx/monsters/rack.ts';
-import { POINTS } from '../shared/arena-set.ts';
+import { BULLS } from '../game/bull.ts';
+import { DODGERS, SECONDS, TARGETS, type Survive } from '../game/survive.ts';
+import { POINTS, SURVIVE } from '../shared/arena-set.ts';
 import { BULLRING } from '../shared/bullring.ts';
 import { MONSTERS, monster, monsterFrame } from '../shared/monsters.ts';
 import { Prompts, cycle, pageHead, type Ctx, type Screen } from './core.ts';
@@ -12,15 +14,24 @@ import { rose } from './roses.ts';
 import type { NavInput, ResultsData } from './types.ts';
 
 const points = (n: number) => n.toLocaleString('en-GB');
-function cups(n: number, goals = false) {
-  return CUPS.map((goal, i) => h('span', i < n ? 'won' : '', trophy(i < n ? (i + 1) as 1 | 2 | 3 : 0), goals && String(goal)));
+const GAMES = [POINTS, BULLRING, SURVIVE], TITLES = ['For points', 'Just drive', 'Dodge'];
+
+function truck() {
+  return svg('0 0 88 70', 'ring-truck',
+    s('path', { fill: 'currentColor', 'fill-rule': 'evenodd', d: 'M12 28V15l7-10h28l11 13 15 3 5 9-6 2H16zM25 10l-4 9h12v-9zm13 0v9h13l-7-9zM25 31h38v12H25z' }),
+    ...[22, 66].map(cx => s('circle', { cx, cy: 49, r: 13.8, fill: 'none', stroke: 'currentColor', 'stroke-width': 11 })));
+}
+function cups(n: number, goals = false, targets: readonly number[] = CUPS) {
+  return targets.map((goal, i) => h('span', i < n ? 'won' : '', trophy(i < n ? (i + 1) as 1 | 2 | 3 : 0), goals && String(goal)));
 }
 
 /** One door on the shelf. Try any body on a truck here without touching the car left in the garage. */
 export class RingDoor implements Screen {
   readonly el: HTMLElement;
   private prompts: Prompts;
-  private game = true;
+  private game = POINTS;
+  private small: CarId[] = [];
+  private get list() { return this.game === POINTS ? this.trucks : this.game === SURVIVE ? this.small : this.cars; }
   private car: CarId = 'pogo';
   private look!: Livery;
   private line = h('b');
@@ -29,7 +40,7 @@ export class RingDoor implements Screen {
   private modes: HTMLButtonElement[];
   private cars: CarId[] = [];
   private trucks: CarId[] = [];
-  private best = h('div', 'foc-label sig');
+  private best = h('div', 'foc-label sig ring-best');
   private tip = h('div', 'ring-tip');
   constructor(private ctx: Ctx, private close: () => void) {
     this.prompts = new Prompts(ctx);
@@ -38,9 +49,11 @@ export class RingDoor implements Screen {
       arrow.setAttribute('aria-label', (dir === 'left' ? 'Previous' : 'Next') + (key.startsWith('tab') ? ' body' : ' car'));
       arrow.addEventListener('click', () => ctx.press(key)); return arrow;
     };
-    this.modes = ['For points', 'Just drive'].map((name, i) => {
-      const b = h('button', '', i ? icon('play') : rose(), name);
-      b.type = 'button'; b.addEventListener('click', () => { if (this.game === !!i) ctx.press('down'); });
+    this.modes = TITLES.map((name, i) => {
+      const b = h('button', '', i === 2 ? truck() : i ? icon('play') : rose(), name);
+      b.type = 'button'; b.addEventListener('click', () => {
+        if (GAMES[i] !== this.game) ctx.press(GAMES[(i + 2) % 3] === this.game ? 'down' : 'up');
+      });
       return b;
     });
     this.coatRow = h('div', 'ring-pick', change('tabL', 'left'), this.coat, change('tabR', 'right'));
@@ -56,10 +69,16 @@ export class RingDoor implements Screen {
     this.trucks = [...MONSTERS];
     if (this.ctx.host.purse.owns('car:moonster')) this.trucks.push('moonster');
     this.cars = [...this.trucks, ...others];
-    if (car && monsterFrame(car) && this.trucks.includes(car)) this.car = car;
-    if (!(this.game ? this.trucks : this.cars).includes(this.car)) this.car = 'pogo';
-    const n = this.ctx.host.ringBest?.() ?? 0; this.best.textContent = n ? 'Best   ' + points(n) : '';
+    this.small = others.filter(id => DODGERS.includes(id));
+    if (!this.small.length) this.small.push('fubuki');
+    if (car && monsterFrame(car) && this.trucks.includes(car) && this.game !== SURVIVE) this.car = car;
+    this.choose();
     this.show(car ? undefined : this.look?.body);
+  }
+  private choose() {
+    if (this.list.includes(this.car)) return;
+    const car = this.ctx.settings().car;
+    this.car = this.game === SURVIVE ? this.small.includes(car) ? car : this.small[0] : 'pogo';
   }
   private show(body?: string) {
     const id = this.car, s = this.ctx.settings();
@@ -72,29 +91,35 @@ export class RingDoor implements Screen {
     }
     this.coatRow.hidden = !monster(id);
     this.line.textContent = CAR_SPEC[id].name;
-    this.modes.forEach((b, i) => { toggle(b, 'is-focus', this.game !== !!i); b.setAttribute('aria-pressed', String(this.game !== !!i)); });
-    if (this.game) this.tip.replaceChildren(h('div', '', ROUND + ' seconds', h('small', '', 'Jump, slide and knock things over.')), h('div', 'ring-cups', ...cups(3, true)));
+    this.modes.forEach((b, i) => { toggle(b, 'is-focus', this.game === GAMES[i]); b.setAttribute('aria-pressed', String(this.game === GAMES[i])); });
+    const n = this.ctx.host.ringBest?.() ?? 0;
+    this.best.textContent = this.game === POINTS && n ? 'Best   ' + points(n) : '';
+    if (this.game === SURVIVE) {
+      const best = this.ctx.host.dodgeBest?.();
+      if (best && (best.trucks || best.roses)) this.best.replaceChildren('Best', truck(), String(best.trucks), rose(), String(best.roses));
+      this.tip.replaceChildren(h('div', '', SECONDS + ' seconds', h('small', '', 'Stay clear of the tyres.')), h('div', 'ring-cups', ...cups(3, true, TARGETS)));
+    } else if (this.game === POINTS) this.tip.replaceChildren(h('div', '', ROUND + ' seconds', h('small', '', 'Jump, slide and knock things over.')), h('div', 'ring-cups', ...cups(3, true)));
     else this.tip.replaceChildren(h('div', '', 'No clock', h('small', '', 'Try any car. All the time you like.')));
     this.ctx.host.machine?.(id, false, this.look);
     this.refresh();
   }
   refresh() {
-    this.prompts.set([{ nav: 'up', label: 'Game' }, { nav: 'left', label: this.game ? 'Truck' : 'Car' },
+    this.prompts.set([{ nav: 'up', label: 'Game' }, { nav: 'left', label: this.game === POINTS ? 'Truck' : 'Car' },
       ...(monster(this.car) ? [{ nav: 'tabR' as const, label: 'Body' }] : []), { nav: 'ok', label: 'Go!' }, { nav: 'back', label: 'Back' }]);
   }
-  says() { return [this.game ? 'For points' : 'Just drive', CAR_SPEC[this.car].name, 'Drive it!']; }
+  says() { return [TITLES[GAMES.indexOf(this.game)], CAR_SPEC[this.car].name, 'Drive it!']; }
   nav(input: NavInput) {
     const { host } = this.ctx;
     if (input === 'back') { host.sound('back'); this.close(); return; }
     if (input === 'ok' || input === 'start') {
-      host.sound('select'); host.startStage(this.game ? POINTS : BULLRING, { ghost: false, arena: this.car, arenaLook: this.look }); return;
+      host.sound('select'); host.startStage(this.game, { ghost: false, arena: this.car, arenaLook: this.look }); return;
     }
     let body: string | undefined;
     if (input === 'up' || input === 'down') {
-      this.game = !this.game;
-      if (this.game && !monsterFrame(this.car)) this.car = 'pogo'; else body = this.look.body;
+      this.game = cycle(GAMES, this.game, input === 'up' ? -1 : 1);
+      const before = this.car; this.choose(); if (before === this.car) body = this.look.body;
     } else if (input === 'left' || input === 'right') {
-      this.car = cycle(this.game ? this.trucks : this.cars, this.car, input === 'left' ? -1 : 1);
+      this.car = cycle(this.list, this.car, input === 'left' ? -1 : 1);
     } else if (monster(this.car)) {
       const list = rack(this.car).filter(b => b.id !== 'matador' || this.trucks.includes('moonster'));
       body = cycle(list, bodyFor(this.car, this.look.body)!, input === 'tabL' ? -1 : 1).id;
@@ -105,33 +130,41 @@ export class RingDoor implements Screen {
 
 
 /** The rings and the bar are painted only when their length changes by a pixel. */
+class Clock {
+  private clock = h('b');
+  private stroke = s('circle', { cx: 50, cy: 50, r: 44, pathLength: 360, fill: 'none', 'stroke-linecap': 'round', stroke: 'currentColor', 'stroke-width': 8, 'stroke-dasharray': 360 });
+  readonly el = h('div', 'ring-time', svg('0 0 100 100', '', s('circle', { cx: 50, cy: 50, r: 44, stroke: '#ffffff33', 'stroke-width': 8, fill: 'none' }), this.stroke), this.clock);
+  private time = -1;
+  frame(seconds: number, round: number) {
+    const time = Math.ceil(360 * seconds / round);
+    if (this.time !== time) {
+      this.time = time;
+      this.stroke.setAttribute('stroke-dashoffset', String(360 - time));
+      setText(this.clock, time ? String(Math.ceil(seconds)) : round === ROUND ? '+' : '0');
+      toggle(this.el, 'soon', !!time && seconds <= 10);
+      toggle(this.el, 'extra', !time);
+    }
+  }
+}
+
 export class RingHUD {
   private count = h('b');
   private small = h('small');
   private club = h('div', 'ring-cups');
-  private clock = h('b');
-  private stroke = s('circle', { cx: 50, cy: 50, r: 44, pathLength: 360, fill: 'none', 'stroke-linecap': 'round', stroke: 'currentColor', 'stroke-width': 8, 'stroke-dasharray': 360 });
-  private timer = h('div', 'ring-time', svg('0 0 100 100', '', s('circle', { cx: 50, cy: 50, r: 44, stroke: '#ffffff33', 'stroke-width': 8, fill: 'none' }), this.stroke), this.clock);
+  private timer = new Clock();
   private bar = h('div', '');
   private link = h('b');
   private gain = h('small');
   private chain = h('div', 'ring-chain', this.gain, this.link, h('div', 'ring-track', this.bar));
-  readonly el = h('div', 'ring-hud', h('div', 'ring-roses', h('span', '', rose(), this.count), this.small), this.timer, this.club, this.chain);
-  private last = -1; private lit = -1; private time = -1; private left = -1; private links = -1; private gainWas = -1;
+  readonly el = h('div', 'ring-hud', h('div', 'ring-roses', h('span', '', rose(), this.count), this.small), this.timer.el, this.club, this.chain);
+  private last = -1; private lit = -1; private left = -1; private links = -1; private gainWas = -1;
   constructor() { this.el.hidden = true; }
   frame(b: Board) {
     if (this.last !== b.score) {
       this.last = b.score; setText(this.small, points(b.score)); setText(this.count, String(b.roses));
     }
     if (this.lit !== b.cups) { this.lit = b.cups; this.club.replaceChildren(...cups(b.cups)); }
-    const time = Math.ceil(360 * b.seconds / ROUND);
-    if (this.time !== time) {
-      this.time = time;
-      this.stroke.setAttribute('stroke-dashoffset', String(360 - time));
-      setText(this.clock, time ? String(Math.ceil(b.seconds)) : '+');
-      toggle(this.timer, 'soon', !!time && b.seconds <= 10);
-      toggle(this.timer, 'extra', !time);
-    }
+    this.timer.frame(b.seconds, ROUND);
     if (b.chain !== this.links) {
       this.links = b.chain; this.chain.hidden = !b.chain; setText(this.link, '×' + b.chain);
     }
@@ -144,6 +177,67 @@ export class RingHUD {
   }
 }
 
+export class DodgeHUD {
+  private timer = new Clock();
+  private count = h('b');
+  private signs = BULLS.map(b => {
+    const top = h('span', '', truck());
+    const head = svg('0 0 52 52', 'dodge-pointer', s('path', { d: 'M6 22 26 4l20 18-20-7z', fill: 'currentColor', stroke: '#16151b', 'stroke-width': 4, 'stroke-linejoin': 'round' }));
+    const marker = h('div', 'dodge-arrow', head, truck());
+    top.style.color = marker.style.color = b.livery.primary;
+    return { top, marker, head, x: 0, y: 0 };
+  });
+  readonly el = h('div', 'ring-hud dodge-hud', h('div', 'dodge-trucks', ...this.signs.map(s => s.top)), this.timer.el,
+    h('div', 'ring-roses', h('span', '', rose(), this.count)), h('div', 'dodge-directions', ...this.signs.map(s => s.marker)));
+  constructor() { this.el.hidden = true; }
+  frame(game: Survive, touch: boolean) {
+    this.timer.frame(game.seconds, SECONDS);
+    setText(this.count, String(game.roses));
+    for (let i = 0; i < this.signs.length; i++) {
+      const sign = this.signs[i], { top, marker, head } = sign, b = game.bulls[i], a = game.arrows[i];
+      top.hidden = !b; marker.hidden = !b || !a.show || game.squashed;
+      if (!b) continue;
+      toggle(top, 'busy', b.busy);
+      if (marker.hidden) continue;
+      toggle(marker, 'edge', a.edge); toggle(marker, 'quiet', !b.busy);
+      // Leave the corners to the controls. If two trucks line up, slide the second arrow along the rim.
+      const side = Math.abs(a.x) > .999, lo = side ? touch && a.x > 0 ? -.40 : -.6 : touch ? -.36 : -.82;
+      const hi = side ? touch ? .31 : .88 : touch ? .26 : .82;
+      let x = a.x, y = a.y;
+      if (a.edge) {
+        const wanted = Math.max(lo, Math.min(hi, side ? y : x));
+        for (let step = 0; step < 2 * this.signs.length; step++) {
+          const at = wanted + Math.ceil(step / 2) * (side ? .176 : .14) * (step % 2 ? -1 : 1);
+          if (at < lo || at > hi) continue;
+          if (side) y = at; else x = at;
+          let free = true;
+          for (let j = 0; j < i; j++) {
+            const other = this.signs[j];
+            if (!other.marker.hidden && Math.abs(other.x - x) < .138 && Math.abs(other.y - y) < .175) free = false;
+          }
+          if (free) break;
+        }
+      }
+      sign.x = x; sign.y = y;
+      marker.style.left = (50 + x * (a.edge ? 47 : 53)) + '%'; marker.style.top = (50 + y * (a.edge ? 46 : 54)) + '%';
+      marker.style.transform = 'translate(-50%,-50%) scale(' + (b.busy ? 1 + b.stamp * .45 : .72) + ')';
+      head.style.transform = 'rotate(' + a.angle + 'rad)';
+    }
+  }
+}
+
+export function dodgeResult(d: Pick<ResultsData, 'time' | 'dodge' | 'record'>) {
+  const { won, count, roses, best, flowers } = d.dodge!;
+  return h('div', 'ring-result dodge-result rise',
+    h('div', 'dodge-line', ...BULLS.slice(0, count).map(b => { const t = truck(); t.style.color = b.livery.primary; return t; })),
+    h('b', '', won ? 'Made it!' : 'Squashed!'),
+    h('div', 'ring-cups', ...cups(TARGETS.filter(n => n <= best).length, true, TARGETS)),
+    h('div', 'ring-totals',
+      h('span', '', 'Time', h('b', '', (won ? String(SECONDS) : d.time.toFixed(1)) + ' s')),
+      h('span', '', 'Roses', h('b', '', rose(), String(roses))),
+      h('span', d.record ? 'high' : '', d.record ? 'New best!' : 'Best', h('b', '', truck(), String(best), rose(), String(flowers)))));
+}
+
 export function ringResult(d: Pick<ResultsData, 'record' | 'ring'>) {
   const { roses, score, cups: won, highest, best } = d.ring!;
   return h('div', 'ring-result rise', h('div', 'ring-roses', rose(), h('b', '', String(roses))),
@@ -153,13 +247,16 @@ export function ringResult(d: Pick<ResultsData, 'record' | 'ring'>) {
 }
 
 export const ARENA_CSS = css`
-.foc-shed.choosing-ring > .foc-safe:not(.foc-ring-pick), .foc-shed:not(.choosing-ring) > .foc-ring-pick, .foc-ring-pick [hidden] { display: none; }
-.foc-ring-pick .ring-panel { position: absolute; left: 0; top: 133u; width: 580u; font: 700 51u/1 'FOC Cond', sans-serif; }
+.foc-shed.choosing-ring > .foc-safe:not(.foc-ring-pick), .foc-shed:not(.choosing-ring) > .foc-ring-pick, .foc-ring-pick .ring-pick[hidden] { display: none; }
+.foc-ring-pick .ring-panel { position: absolute; left: 0; top: 133u; width: 642u; font: 700 51u/1 'FOC Cond', sans-serif; }
 .foc-ring-pick .ring-modes, .foc-ring-pick .ring-pick { display: flex; gap: 9u; align-items: center; }
 .foc-ring-pick .ring-modes button, .foc-ring-pick .ring-pick { background: #0d1012e8; border-radius: 10u; min-height: 96u; }
-.foc-ring-pick .ring-modes button { display: flex; align-items: center; justify-content: center; gap: 8u; font: inherit; text-transform: uppercase; font-size: 42u; flex: 1; }
+.foc-ring-pick .ring-modes button { display: flex; align-items: center; justify-content: center; gap: 8u; font: inherit; text-transform: uppercase; font-size: 35u; flex: auto; white-space: nowrap; }
 .foc-ring-pick .ring-modes .is-focus { background: var(--sig); color: var(--night); }
-.foc-ring-pick .ring-modes .foc-rose { width: 72u; transform: rotate(-53deg); margin-left: -16u; }
+.foc-ring-pick .ring-modes .ring-truck { width: 44u; }
+.foc-ring-pick .ring-best { display: flex; align-items: center; gap: 14u; }
+.foc-ring-pick .ring-best svg { width: 1.5em; }
+.foc-ring-pick .ring-modes .foc-rose { width: 59u; transform: rotate(-53deg); margin-left: -16u; }
 .foc-ring-pick .foc-ico { width: 38u; height: 38u; }
 .foc-ring-pick .ring-tip { display: flex; align-items: center; justify-content: space-between; gap: 20u; min-height: 166u; padding: 23u 22u; font-size: 45u; text-shadow: 0 3u 6u #000; }
 .foc-ring-pick .ring-tip small { display: block; margin-top: 12u; font-size: 30u; font-weight: 500; line-height: 1.13; }
@@ -199,11 +296,37 @@ export const ARENA_CSS = css`
 .ring-result .ring-totals { display: flex; gap: 54u; font: 600 32u/1.1 'FOC Cond', sans-serif; text-transform: uppercase; }
 .ring-result .ring-totals b { display: block; font-size: 73u; }
 .ring-result .high { color: var(--sig); }
+.dodge-hud .dodge-trucks { display: flex; gap: 12u; background: #0d1119ae; padding: 21u; border-radius: 16u; }
+.dodge-trucks span { align-items: center; }
+.dodge-trucks .ring-truck { width: 84u; display: block; opacity: .73; }
+.dodge-trucks .busy .ring-truck { opacity: 1; filter: drop-shadow(0 0 9u currentColor); }
+.dodge-hud .ring-roses { left: auto; right: 0; font-size: 84u; }
+.dodge-hud .dodge-directions { inset: 0; pointer-events: none; }
+.dodge-arrow { position: absolute; width: 83u; height: 83u; display: grid; place-items: center; }
+.dodge-arrow.edge { background: #14141bd4; border-radius: 50%; }
+.dodge-arrow svg { position: absolute; }
+.dodge-arrow .dodge-pointer { width: 100%; }
+.dodge-arrow .ring-truck { width: 52%; display: none; }
+.dodge-arrow.edge .ring-truck { display: block; }
+.dodge-arrow.edge .dodge-pointer { width: 144%; }
+.dodge-arrow.quiet { opacity: .84; }
+.dodge-hud [hidden] { display: none; }
+.dodge-result { gap: 23u; }
+.dodge-result > b { font: 700 132u/.93 'FOC Cond', sans-serif; text-transform: uppercase; }
+.dodge-result .dodge-line { display: flex; gap: 25u; }
+.dodge-result .dodge-line .ring-truck { width: 110u; filter: drop-shadow(0 5u 5u #180f07c0); }
+.dodge-result .ring-totals b { display: flex; align-items: center; }
+.dodge-result .ring-totals svg { width: 1.1em; margin-right: .13em; }
+.dodge-result .ring-totals .foc-rose { transform: rotate(-64deg); }
 .foc.compact .ring-panel { top: 70u; transform-origin: top left; scale: .72; }
 .foc.compact .ring-result { top: 64u; transform-origin: top left; scale: .62; }
 .foc.compact .ring-hud > div { scale: .73; }
 .foc.compact .ring-hud .ring-roses { transform-origin: top left; }
 .foc.compact .ring-hud .ring-time { transform-origin: top left; }
+.foc.compact .dodge-hud .dodge-trucks { transform-origin: top left; }
+.foc.compact .dodge-hud .dodge-directions { scale: 1; }
+.foc.compact .dodge-hud .dodge-arrow { width: 64u; height: 64u; }
+.foc.compact .dodge-hud .ring-roses { transform-origin: top right; }
 .foc.compact .ring-hud .ring-cups { transform-origin: top right; }
 .foc.compact .ring-hud .ring-chain { transform-origin: bottom right; }
 .foc.compact .foc-hud.for-points .foc-trick-seat { bottom: 155u; }

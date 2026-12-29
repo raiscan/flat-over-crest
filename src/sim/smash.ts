@@ -15,12 +15,14 @@ export class Contact {
   private sin = 0; private cos = 1;
   private readonly width: number; private readonly length: number;
   speed = 0;
+  covered = false;
   yaw = 0;
   constructor(id: CarId, readonly car: VehicleState) {
     const s = CAR_SPEC[id].size;
     this.width = s[0] / 2; this.length = s[2] / 2;
   }
   update() {
+    this.covered = false;
     const { quat: q, vel: v } = this.car;
     this.yaw = datan2(2 * (q[0] * q[2] + q[1] * q[3]), 1 - 2 * (q[0] * q[0] + q[1] * q[1]));
     this.sin = dsin(this.yaw); this.cos = dcos(this.yaw);
@@ -105,7 +107,7 @@ export class Smash {
   private row(row: Line, events: SimEvent[]) {
     const tiles = row.tiles, n = tiles.length;
     if (row.last > 0 && this.time > row.till + .05) {
-      if (this.time < row.till + 7) return;
+      if (row.cover || this.time < row.till + 7) return;
       let unseen = true;
       for (let i = 0; i < n && unseen; i++) unseen = this.away(tiles[i].x, tiles[i].z, 3);
       if (!unseen) return;
@@ -118,6 +120,7 @@ export class Smash {
         const t = tiles[i];
         if (t.direct || this.time - t.start > FALL || !driver.near(t.x, t.z, row.loo ? .64 : .49)) continue;
         if (c.pos[1] > this.floor.targets[t.hit].pos[1] + (row.loo ? 2.4 : 2.5)) continue;
+        if (row.cover && row.last < 0) driver.covered = true;
         this.strike(row, i, speed, -(c.vel[0] * t.sin + c.vel[2] * t.cos) >= 0);
       }
     }

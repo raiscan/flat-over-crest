@@ -560,6 +560,8 @@ export class Car implements Drawable {
     this.seen[kind === 'main' ? 0 : kind === 'shadow' ? 1 + index : 8 + index] = visible;
     if (kind === 'main') { const d = distance * this.r.view.fov; this.lodMain = this.inside || d < 16 ? 0 : d < 48 ? 1 : 2; }
   }
+  /** Show just the ghost outline across the lens, keeping the real shadow on the sand. */
+  obstructs = false;
   private bindBody(p: Program, m: CarModel, rig: Rig, eye: ArrayLike<number>, ghost: boolean) {
     const round = !ghost && this.tyres[0] === 1 && CAR_SPEC[m.id].bike && !quad(m.id);
     const plain = ghost || m.springs || m.truckWheels || quad(m.id) || m.shaped && (!!CAR_SPEC[m.id].rear || this.tyres[0] !== m.fitted); // the tread and ring are in the mesh
@@ -569,7 +571,7 @@ export class Car implements Drawable {
     p.v('uRed', this.red).v('uTripAt', this.trip.at).v('uTripInk', this.trip.ink).t('uLivery', m.livery).t('uFine', m.paintBumps ?? m.livery).t('uCols', m.colors).t('uBumps', m.bumps).v('uDots', m.dots).i('uDotN', ghost || !CAR_SPEC[m.id].dots ? 0 : Math.min(MOST_DOTS, this.dots)).f('uLook', ghost ? this.ghostLook() : 0, m.paintBumps ? 1 : 0, ghost ? 0 : this.snow);
   }
   /** how much of the ghost one sees: less and less when it is right beside or inside one's own car */
-  private ghostLook() { const a = (this.mine ?? this).rig.pos, b = (this.mine ? this.rig : this.ghostRig).pos, d = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); return 0.10 + 0.80 * Math.min(1, Math.max(0, (d - 2.5) / 9)); }
+  private ghostLook() { if (this.obstructs) return .23; const a = (this.mine ?? this).rig.pos, b = (this.mine ? this.rig : this.ghostRig).pos, d = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); return 0.10 + 0.80 * Math.min(1, Math.max(0, (d - 2.5) / 9)); }
   private drawSolid(p: Program, m: CarModel, rig: Rig, lod: number, dark = false) {
     // Every piece from the truck kit is closed, even a tuft of hair. Leave the inside unpainted.
     // The fine tread is smaller than a texel in its shadow.
@@ -583,7 +585,7 @@ export class Car implements Drawable {
   }
   draw(pass: 'g' | 'shadow' | 'probe', index: number) {
     if (this.absent(pass, index)) return; const g = this.r.g, m = this.model, p = this.prog[pass]; g.cull('none');
-    if (m && this.shown && this.seen[pass === 'g' ? 0 : pass === 'shadow' ? 1 + index : 8 + index]) { this.bindBody(p.use(), m, this.rig, this.eye(pass, index), this.faint); if (pass === 'probe') bindShadow(g, p, this.r.shadows.target.depth); this.drawSolid(p, m, this.rig, pass === 'g' ? this.lodMain : pass === 'probe' || index === LAMP_VIEW ? index === REAR_VIEW ? 1 : 2 : index === 0 ? Math.min(1, this.lodMain) : index === 1 ? 1 : 2, pass === 'shadow'); }
+    if (m && this.shown && this.seen[pass === 'g' ? 0 : pass === 'shadow' ? 1 + index : 8 + index]) { this.bindBody(p.use(), m, this.rig, this.eye(pass, index), this.faint || this.obstructs && pass === 'g'); if (pass === 'probe') bindShadow(g, p, this.r.shadows.target.depth); this.drawSolid(p, m, this.rig, pass === 'g' ? this.lodMain : pass === 'probe' || index === LAMP_VIEW ? index === REAR_VIEW ? 1 : 2 : index === 0 ? Math.min(1, this.lodMain) : index === 1 ? 1 : 2, pass === 'shadow'); }
     if (pass === 'g' && this.ghostOn) { this.bindBody(p.use(), this.ghostOn, this.ghostRig, this.eye(pass, 0), true); this.drawSolid(p, this.ghostOn, this.ghostRig, 1); }
   }
   private pane(p: Program, m: CarModel) {
@@ -597,7 +599,7 @@ export class Car implements Drawable {
     const l = m.lods[this.lodMain]; bind(paint.use()); paint.f('uBlur', 0, 1, 0, 0); g.draw(l.solid, 1, 0, l.wheels[0]);
   }
   private drawGlass(c: VeilContext) {
-    const m = this.model; if (!m || !this.shown || !this.seen[0] || this.faint) return; const p = this.glassP.use(), g = c.g; c.bind(p); this.r.probe.bind(p, this.r.view.pos); p.t('uSky', this.r.sky.tex).f('uSkyTurn', this.r.sky.turn);
+    const m = this.model; if (!m || !this.shown || !this.seen[0] || this.faint || this.obstructs) return; const p = this.glassP.use(), g = c.g; c.bind(p); this.r.probe.bind(p, this.r.view.pos); p.t('uSky', this.r.sky.tex).f('uSkyTurn', this.r.sky.turn);
     this.bindBody(p, m, this.rig, this.r.view.pos, false); this.pane(p, m); g.draw(m.lods[Math.min(1, this.lodMain)].glass);
   }
   private moveDrops(c: VeilContext) {

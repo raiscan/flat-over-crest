@@ -1,6 +1,7 @@
 /** Loading, results, the replay bar and photo mode. */
 
-import { ringResult } from './arena.ts';
+import { BULLS } from '../game/bull.ts';
+import { dodgeResult, ringResult } from './arena.ts';
 import { inShed } from '../shared/shed.ts';
 import { CAR_SPEC, type StageSpec } from '../contracts.ts';
 import { PHOTO_FILTERS, type NavInput, type PhotoFilter, type PhotoParams, type ReplayFrame, type ResultsData, type StagePreview } from './types.ts';
@@ -243,10 +244,11 @@ export class ResultsScreen implements Screen {
     this.data = d;
     const units = this.ctx.settings().units;
     clear(this.safe); toggle(this.el, 'for-fun', !!d.shed); toggle(this.el, 'journey', !!d.dust);
-    if (d.ring) {
+    if (d.ring || d.dodge) {
       this.road = null; this.earned.clear();
-      this.bar.set([{ label: 'Again', act: this.on.retry }, { label: 'Change truck', act: () => this.ctx.host.quit('shed') }, { label: 'Menu', act: this.on.quit }]);
-      this.safe.append(pageHead(d.spec.name), ringResult(d), this.bar.el, this.prompts.el); this.refresh(); return;
+      const again = d.dodge?.won && d.dodge.count < BULLS.length ? (d.dodge.count + 1) + ' trucks' : 'Again';
+      this.bar.set([{ label: again, act: this.on.retry }, { label: d.dodge ? 'Change car' : 'Change truck', act: () => this.ctx.host.quit('shed') }, { label: 'Menu', act: this.on.quit }]);
+      this.safe.append(pageHead(d.spec.name), d.dodge ? dodgeResult(d) : ringResult(d), this.bar.el, this.prompts.el); this.refresh(); return;
     }
     if (d.shed) {
       this.road = null;
@@ -339,9 +341,9 @@ export class ResultsScreen implements Screen {
     if (d.reward && !this.paid) { this.paid = true; this.earned.pay(d.reward); }
   }
   leave(): void { this.earned.clear(); }
-  says(): string[] { const medal = this.road, rival = this.data?.rival; return [...(rival ? [rival.won ? `You beat ${rival.name}!` : `${rival.name} was quicker`] : []), ...(medal ? [medalWord(medal)] : rival ? [] : ['Well done!']), ...pointed(this.el)]; }
+  says(): string[] { if (this.data?.dodge) return [this.data.dodge.won ? 'Made it!' : 'Squashed!', ...pointed(this.el)]; const medal = this.road, rival = this.data?.rival; return [...(rival ? [rival.won ? `You beat ${rival.name}!` : `${rival.name} was quicker`] : []), ...(medal ? [medalWord(medal)] : rival ? [] : ['Well done!']), ...pointed(this.el)]; }
   nav(input: NavInput): void {
-    if (this.data?.ring) { if (input === 'back') this.ctx.host.quit('shed'); else this.bar.nav(input === 'start' ? 'ok' : input); return; }
+    if (this.data?.ring || this.data?.dodge) { if (input === 'back') this.ctx.host.quit('shed'); else this.bar.nav(input === 'start' ? 'ok' : input); return; }
     if (performance.now() - this.since < 1100) return; // the fingers are still driving
     if (input === 'tabL' && this.data && !this.data.shed) this.setup.open(this.data.spec); else if (this.data?.shed && input === 'back') this.on.quit(); else this.bar.nav(input);
   }

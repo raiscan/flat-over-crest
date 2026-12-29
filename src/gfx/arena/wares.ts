@@ -107,7 +107,7 @@ export class Wares {
         return partAt(this.parts.get(name)!, p.x, p.y, p.z, p.w, p.h, p.d, p.yaw);
       })));
     }
-    if (floor.stock.length) this.parts.set('rose', flower());
+    this.parts.set('rose', flower());
     for (let i = 0; i < 4; i++) this.parts.set(key('chip', i), china('chip', i));
   }
 

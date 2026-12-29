@@ -1,5 +1,5 @@
-import type { CarId, Controls, Ground, SimEvent, StageData, Vehicle } from '../contracts.ts';
-import { BULL, Survive } from './survive.ts';
+import type { Aids, CarId, Controls, Ground, SimEvent, StageData, Vehicle } from '../contracts.ts';
+import { Survive } from './survive.ts';
 import { Chain } from './chain.ts';
 import { START } from '../shared/bullring.ts';
 import { Contact, Smash, type Look } from '../sim/smash.ts';
@@ -10,13 +10,13 @@ export class ArenaRun {
   readonly smash: Smash;
   readonly chain?: Chain;
   readonly survive?: Survive;
-  constructor(ground: Ground, id: CarId, private readonly vehicle: Vehicle, stage?: StageData) {
+  constructor(ground: Ground, id: CarId, private readonly vehicle: Vehicle, stage?: StageData, trucks?: number, aids?: Aids) {
     if (stage?.spec.arena === 'points') this.chain = new Chain();
     if (!(ground instanceof ArenaGround)) throw new Error('The ring needs its floor');
     ground.reset(); this.smash = new Smash(ground, [new Contact(id, vehicle.state)]);
     if (stage?.spec.arena === 'survive') {
-      this.survive = new Survive(stage, ground, id, vehicle);
-      this.smash.drivers.push(new Contact(BULL.id, this.survive.bull.truck.state));
+      this.survive = new Survive(stage, ground, id, vehicle, trucks, aids);
+      this.smash.drivers.push(...this.survive.contacts);
     }
   }
   private down = 0;
@@ -31,9 +31,10 @@ export class ArenaRun {
         if (e.type !== 'impact' && e.type !== 'backfire') events[keep++] = e;
       }
       events.length = keep;
-      this.survive.step(dt);
+      this.survive.drive(dt);
     }
     this.smash.step(dt, events, look);
+    this.survive?.step(dt, events);
     if (this.survive?.squashed) return;
     this.chain?.step(vehicle.state, events, from, this.smash.falling);
     const { quat: q, vel } = vehicle.state;

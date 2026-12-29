@@ -87,6 +87,8 @@ export const SHED_CSS = css`
 .foc-shed .doors { display: flex; gap: 44u; align-items: center; }
 .foc-ring-door { display: flex; align-items: center; gap: 15u; padding: 8u 20u; background: var(--sig); color: #121414; border-radius: 7u; text-transform: uppercase; letter-spacing: .06em; font: 700 32u/1 'FOC Cond', sans-serif; }
 .foc-ring-door[hidden] { display: none; }
+/* The key hint can change during the first press. Keep that press on the button. */
+.foc-ring-door > * { pointer-events: none; }
 .foc-shed .shelf { position: absolute; left: 0; top: 100u; bottom: 108u; width: 792u; display: grid; grid-template-columns: repeat(${ACROSS}, 1fr); grid-auto-rows: minmax(0, 1fr); gap: 13u; }
 .foc-shed .tile { position: relative; background: rgba(10,12,13,.84); border: var(--hairline) solid var(--hair); border-radius: 10u; display: flex; flex-direction: column; justify-content: center; align-items: center; transition: transform .2s var(--ease), background .15s; }
 .foc-shed .picture { position: absolute; inset: 0 0 38u; background: center / contain no-repeat; display: grid; place-items: center; }

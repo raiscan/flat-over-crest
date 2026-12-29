@@ -5,7 +5,7 @@
  */
 
 import { RUNNERS } from '../shared/cheese.ts';
-import { RingHUD } from './arena.ts';
+import { DodgeHUD, RingHUD } from './arena.ts';
 import { hillTarget } from '../shared/climb.ts';
 import { inShed } from '../shared/shed.ts';
 import { CAR_SPEC, type CarId, type PaceNote, type Settings } from '../contracts.ts';
@@ -51,7 +51,6 @@ export const HUD_CSS = PEDAL_CSS + MAP_CSS + FACE_CSS + SIGNAL_CSS + css`
 .foc.compact .foc-climb-goal .goal svg { width: 35u; height: 35u; }
 
 /* ---- clock */
-.foc-hud.survive { display: none; }
 .foc-hud.arena :is(.foc-clock, .foc-prog, .foc-lights) { display: none; }
 .foc-clock { position: absolute; left: 0; top: 0; width: 350u; height: 122u; border-left: 7u solid var(--sig); padding: 15u 0 0 22u; }
 .foc-clock .foc-label { font-size: 19u; }
@@ -285,6 +284,7 @@ export class Hud {
   private noteIdx = -1;
   // dash
   private ring = new RingHUD();
+  private dodge = new DodgeHUD();
   private dash = h('div', 'foc-dash');
   private face?: Instruments | Pedals;
   // the fans
@@ -324,7 +324,7 @@ export class Hud {
     this.lights.appendChild(lamps); this.lights.appendChild(word);
     const big = (label: Text, now: Text, all: Text) => { const b = h('b', ''), small = h('small', ''), above = h('span', 'foc-label'); above.appendChild(label); b.appendChild(now); small.appendChild(all); b.appendChild(small); return h('div', '', above, b); }, face = h('span', ''); face.appendChild(this.cardText); this.card.appendChild(face); this.field.append(big(document.createTextNode('Place'), this.placeText, this.ofText), big(this.lapLabel, this.lapText, this.lapsText), this.card);
     this.el = h('div', 'foc-hud',
-      h('div', 'safe', this.ring.el, h('div', 'foc-rise foc-plate-d', this.hillWord, this.rise), this.gate,
+      h('div', 'safe', this.ring.el, this.dodge.el, h('div', 'foc-rise foc-plate-d', this.hillWord, this.rise), this.gate,
         h('div', 'foc-plate-d foc-climb-goal', this.tryWord, this.goal, this.personal), this.field, clock, this.split, this.pen, this.mount, prog, this.notesEl, this.dash, this.signals.el, this.fan, this.trickSeat, this.hint, this.wrong, this.reset, this.lights));
     this.reset.addEventListener('click', () => this.ctx.host.resetCar());
     this.signals.begin(false); this.drawPrompts();
@@ -398,7 +398,8 @@ export class Hud {
     toggle(this.el, 'hill', !!info.spec.hill); this.high = this.target = -1;
     this.dials = info.dials; this.fit(); if (info.spec.hill) this.drawPrompts(); this.signals.begin(!!info.dials?.blown);
     toggle(this.el, 'arena', !!info.spec.arena); toggle(this.el, 'survive', info.spec.arena === 'survive');
-    this.ring.el.hidden = info.spec.arena !== 'points'; toggle(this.el, 'for-points', !this.ring.el.hidden);
+    this.ring.el.hidden = info.spec.arena !== 'points'; this.dodge.el.hidden = info.spec.arena !== 'survive';
+    toggle(this.el, 'for-points', !this.ring.el.hidden || !this.dodge.el.hidden);
     this.roads = info.spec.arena ? undefined : info.roads; this.silver = info.preview.medals.silver; this.navigate();
     this.tripText.data = '';
     this.splits = info.preview.splits; this.lTrip = this.lNext = this.lAt = -1;
@@ -461,6 +462,7 @@ export class Hud {
 
   frame(f: HudFrame): void {
     if (f.ring) { this.ring.frame(f.ring); return; }
+    if (f.dodge) { this.dodge.frame(f.dodge, this.ctx.device === 'touch'); return; }
     if (f.climb?.down) {
       const { started, id, down } = f.climb, code = -10 - down.place - Number(started) * 16;
       if (code !== this.high) {

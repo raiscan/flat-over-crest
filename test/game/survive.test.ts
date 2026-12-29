@@ -4,7 +4,9 @@ import { ArenaRun } from '../../src/game/arena.ts';
 import { neutral } from '../../src/game/input.ts';
 import { STEP } from '../../src/game/rules.ts';
 import { vehicleState } from '../../src/game/pose.ts';
-import { wheelOn } from '../../src/game/survive.ts';
+import { BULLS } from '../../src/game/bull.ts';
+import { newCamera } from '../../src/game/camera.ts';
+import { DODGERS, SECONDS, wheelOn } from '../../src/game/survive.ts';
 import { SURVIVE } from '../../src/shared/arena-set.ts';
 import { START } from '../../src/shared/bullring.ts';
 import { LEVELS } from '../../src/shared/help.ts';
@@ -13,14 +15,22 @@ import { bullring } from '../../src/stage/bullring.ts';
 import { createGround } from '../../src/stage/ground.ts';
 
 const stage = bullring(SURVIVE), floor = createGround(stage);
-function tryIt() {
-  const car = createVehicle(stage, floor, 'fubuki'), run = new ArenaRun(floor, 'fubuki', car, stage);
-  const game = run.survive!, { bull } = game, events: SimEvent[] = [];
-  car.setAids(LEVELS.medium); car.setHeld(false);
+function tryIt(n = 1, aids = LEVELS.medium) {
+  const car = createVehicle(stage, floor, 'fubuki'), run = new ArenaRun(floor, 'fubuki', car, stage, n, aids);
+  const game = run.survive!, bull = game.bulls[0], events: SimEvent[] = [];
+  car.setAids(aids); car.setHeld(false);
   const hands = { ...neutral };
   const step = () => { events.length = 0; car.step(STEP, hands, events); run.step(STEP, hands, events); };
-  return { player: car, car: car.state, bull, run, game, step, hands };
+  return { player: car, car: car.state, bull, run, game, step, hands, events };
 }
+
+test('a rally car with a roof faces a different body in every colour', () => {
+  expect(DODGERS).toContain('vesper');
+  expect(DODGERS).not.toContain('potato');
+  expect(new Set(BULLS.map(b => b.id)).size).toBe(3);
+  expect(new Set(BULLS.map(b => b.livery.body)).size).toBe(BULLS.length);
+  expect(new Set(BULLS.map(b => b.livery.primary)).size).toBe(BULLS.length);
+});
 
 test('a wheel on the car counts, a nudge at the door or a jump clean over it does not', () => {
   const truck = vehicleState(), car = vehicleState();
@@ -37,12 +47,14 @@ test('a wheel on the car counts, a nudge at the door or a jump clean over it doe
 });
 
 test('two flashes and a rev, a run up, a hop, a flat car and a pop', () => {
-  const { car, game, run, bull, step } = tryIt();
+  const { car, game, run, bull, step, events } = tryIt();
+  const pops: boolean[] = [];
   expect(run.smash.drivers).toHaveLength(2);
   const initial = bull.truck.state.rpm;
   let lit = false, lamps = 0, paw = 0, sand = 0, revs = 0, dip = 0, runUp = 0, high = 0, popped = 0, flat = 0;
-  for (let i = 0; i < 6 / STEP; i++) {
+  for (let i = 0; i < 7 / STEP; i++) {
     step();
+    for (const e of events) if (e.type === 'pancake') pops.push(e.pop);
     if (bull.phase === 'paw') {
       const f = bull.show(1);
       if (f.lights.head && !lit) lamps++;
@@ -60,11 +72,13 @@ test('two flashes and a rev, a run up, a hop, a flat car and a pop', () => {
     }
     if (flat) popped = Math.max(popped, car.pos[1]);
   }
+  expect(pops).toEqual([false, true]);
+  expect(game.again).toBe(1);
   expect(paw).toBeCloseTo(1.25, 1); expect(lamps).toBe(2);
   expect(sand).toBeGreaterThan(4); expect(revs).toBeGreaterThan(initial * 2); expect(dip).toBeGreaterThan(.23);
   expect(runUp).toBeGreaterThan(.88); expect(high).toBeGreaterThan(.4);
   expect(flat).toBeGreaterThan(.85); expect(popped).toBeGreaterThan(.3);
-  expect(game.squashed).toBeFalse(); expect(game.flat).toBe(0);
+  expect(game.done).toBeTrue(); expect(game.won).toBeFalse(); expect(game.flat).toBe(0);
 });
 
 test('there is time to wait for the charge and then turn clear', () => {
@@ -98,4 +112,51 @@ test('running alongside the truck brushes the car away even during a charge', ()
   for (let i = 0; i < 30; i++) step();
   expect(game.squashed).toBeFalse();
   expect(Math.hypot(car.pos[0] - x, car.pos[2] - z)).toBeGreaterThan(.1);
+});
+
+test('a whole 25 seconds adds one truck, up to the last one. A squash keeps the same round', () => {
+  for (let n = 1; n <= BULLS.length; n++) {
+    const { game } = tryIt(n);
+    for (let i = 1; i < SECONDS / STEP; i++) game.step(STEP, []);
+    expect(game.done).toBeFalse(); expect(game.seconds).toBe(STEP);
+    game.step(STEP, []);
+    expect(game.done).toBeTrue(); expect(game.seconds).toBe(0);
+    expect(game.won).toBeTrue(); expect(game.again).toBe(Math.min(BULLS.length, n + 1));
+  }
+  const { game, step } = tryIt(3);
+  for (let i = 0; i < 8 / STEP; i++) step();
+  expect(game.won).toBeFalse(); expect(game.done).toBeTrue(); expect(game.again).toBe(3);
+});
+
+test('anything out of sight gets an arrow, even when looking back', () => {
+  const { game, bull } = tryIt(), camera = newCamera(), arrow = game.arrows[0];
+  const p = bull.frame.car.pos;
+  for (let deg = -180; deg <= 180; deg++) {
+    const a = deg * Math.PI / 180;
+    p[0] = 38 * Math.sin(a); p[1] = -2; p[2] = -38 * Math.cos(a);
+    game.point(camera, 16 / 9);
+    if (Math.abs(deg) >= 49) {
+      expect(arrow.show && arrow.edge).toBeTrue();
+      expect(Math.max(Math.abs(arrow.x), Math.abs(arrow.y))).toBeCloseTo(1);
+      if (Math.abs(deg) > 90) expect(arrow.y).toBeGreaterThan(0);
+    }
+  }
+  camera.back[2] = -1; camera.right[0] = -1; game.point(camera, 16 / 9);
+  expect(arrow.show).toBeFalse();
+  bull.paw(2); game.point(camera, 16 / 9);
+  expect(arrow.show).toBeTrue(); expect(arrow.edge).toBeFalse();
+});
+
+test('strong help warns longer and leaves only one set of wheels coming our way', () => {
+  for (const help of [LEVELS.off, LEVELS.strong]) {
+    const { game, step, hands, bull } = tryIt(4, help);
+    let paw = 0, together = 0;
+    hands.throttle = 1;
+    for (let i = 0; i < SECONDS / STEP && !game.done; i++) {
+      step(); if (!bull.launches) paw += STEP;
+      together = Math.max(together, game.bulls.filter(b => b.busy).length);
+    }
+    expect(paw).toBeCloseTo(help.jumps ? 1.44 : .87, 1);
+    expect(together).toBe(help.jumps ? 1 : 2);
+  }
 });

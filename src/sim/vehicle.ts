@@ -24,7 +24,7 @@ const wheel = (): WheelState => ({
   wet:0, load:0, slipLong:0, slipLat:0, px:0, py:0, pz:0,
 });
 
-export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'vesper', fit?: Fit | Tuning, jet = false): Vehicle {
+export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'vesper', fit?: Fit | Tuning, jet = false, bull?: { turn: number }): Vehicle {
   const arena = stage.spec.arena, tuning = arena ? arenaTuning(id,tuningOf(id,fit)) : tuningOf(id,fit);
   const bank = arena ? new Bank(Math.min(3.65, tuning.crash.radius + tuning.crash.end + .2), ground, id) : null;
   const { chassis: b, drive, steering, tyres, surfaces } = tuning;
@@ -319,7 +319,10 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     if (motors) gauges.kw = motors.kw;
     gauges.abs = gauges.tc = gauges.stability = false;
     shift = 0;
-    if (held) { car.handwheel = steer*steering.ratio; return; }
+    if (held) {
+      if (bull && bull.turn) { yaw += bull.turn*dt; axes(); suspension(true); publish(); }
+      car.handwheel = steer*steering.ratio; return;
+    }
     splash -= dt; scrape -= dt;
     const forward = -vel[0]*sy-vel[2]*dy;
     const magnitude = Math.sqrt(forward*forward+side*side);
@@ -417,6 +420,8 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
       lend(); frame.grounded = grounded; frame.ahead = forward; frame.aside = side; frame.push = longitudinal; frame.shove = lateral; frame.lift = vertical; frame.turn = turn; frame.nose = nose; frame.lean = lean;
       antics.push(frame,events); take(); ({ push:longitudinal, shove:lateral, lift:vertical, turn, nose, lean } = frame);
     }
+    // The rear wheels can swing the truck round on the loose sand. No change of line in the air.
+    if (bull && grounded) turn += b.yawInertia*clamp(16*(bull.turn-yawRate),-16,16);
     yawRate = clamp(yawRate+turn*dt/b.yawInertia,-b.maxYawRate,b.maxYawRate);
     pitchRate = clamp(pitchRate+nose*dt/b.pitchInertia,-b.maxTiltRate,b.maxTiltRate);
     rollRate = clamp(rollRate+lean*dt/b.rollInertia,-b.maxTiltRate,b.maxTiltRate);

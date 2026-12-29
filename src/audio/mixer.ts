@@ -14,6 +14,8 @@ import { Radio } from './radio';
 import { SHED_SOUNDS } from './shed';
 import { special } from '../shared/shed';
 import { bodyFor } from '../gfx/monsters/rack.ts';
+import type { Steps } from '../shared/monster-sound.ts';
+import { bodyNoise } from './monster.ts';
 import { ShedSound } from './tricks';
 import type { VoicePiece } from './voice';
 
@@ -490,6 +492,12 @@ export class RallyAudio {
     if (this.paused || this.hidden) return;
     this.shed?.event(event, this.now());
     if (event.type === 'trick' || event.type === 'cheer') return;
+    if (event.type === 'pancake') {
+      const source = this.ctx.createBufferSource();
+      source.buffer = bodyNoise(this.ctx, event.pop ? SPRING : SQUEEZE);
+      source.connect(this.buses.effects); source.onended = () => source.disconnect();
+      source.start(this.now()); return;
+    }
     this.randomState = Math.imul(this.randomState, 1664525) + 1013904223 | 0;
     const pitch = 0.9 + (this.randomState >>> 0) / 4294967296 * 0.21;
     const camera = this.camera;
@@ -756,3 +764,9 @@ export class RallyAudio {
     if (!this.voiceLevel) this.cancelVoice(time);
   }
 }
+
+/** A squeaky toy giving up its air. Then the spring under the roof unwinds. */
+const SQUEEZE: Steps = [[0, .19, 180, 64, .39, 'thump'], [.018, .12, 380, 768, .27, 'whine'],
+  [.12, .34, 760, 129, .36, 'horn'], [.37, .15, 247, 90, .18, 'sine']];
+const SPRING: Steps = [[0, .16, 112, 480, .48, 'whine'], [.13, .088, 482, 294, .31, 'sine'],
+  [.214, .09, 296, 424, .26, 'sine'], [.3, .08, 423, 365, .18, 'sine'], [.38, .25, 371, 388, .1, 'ring']];

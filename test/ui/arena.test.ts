@@ -68,3 +68,18 @@ test('the door lends an available truck when the last vehicle has gone', () => {
   cars.pop(); door.open(); door.nav('ok');
   expect(starts[1].arena).toBe('pogo');
 });
+
+test('Dodge borrows only closed cars and comes back to the same one', () => {
+  const starts: [StageSpec, StartOptions][] = [];
+  const ctx = { host: { purse: { owns: () => false }, sound() {}, startStage(spec: StageSpec, o: StartOptions) { starts.push([spec, o]); } },
+    device: 'touch', signs: 'letters', settings: () => DEFAULTS, cars: () => ['vesper', 'pogo', 'potato', 'tarn'],
+    press: (nav: NavInput) => door.nav(nav) } as unknown as Ctx;
+  const door = new RingDoor(ctx, () => {}); door.open();
+  const modes = door.el.querySelectorAll<HTMLButtonElement>('.ring-modes button');
+  modes[2].click(); expect(door.says()[0]).toBe('Dodge'); expect(door.el.textContent).toContain('25 seconds');
+  for (let i = 0; i < 3; i++) { door.nav('ok'); door.nav('right'); }
+  expect(starts.every(([spec]) => spec.arena === 'survive')).toBeTrue();
+  expect(starts.map(([,o]) => o.arena)).toEqual(['vesper', 'tarn', 'vesper']);
+  door.open(); door.nav('ok'); expect(starts[3][1].arena).toBe('tarn');
+  modes[0].click(); door.nav('ok'); expect(starts[4][1].arena).toBe('pogo');
+});
