@@ -1320,9 +1320,9 @@ class Rally {
     this.audio.update(dt, audio);
     if (!paused && this.greeting.length) { if (this.phase === 'intro' || this.phase === 'countdown') this.tell(this.greeting, true); this.greeting = []; }
     if (!paused) { for (let i = 0; i < this.events.length; i++) this.audio.event(this.events[i]); for (const t of this.world!.thuds) this.audio.thud(t); }
-    // what is heard is seen: only for the picture, after the film and the other player have got theirs. Pipes that point at the sky light up by themselves
-    if (this.audio.bang() > 0.25 && !paused && !CAR_SPEC[this.activeCar].up) this.events.push(FLAME);
-    if (this.audio.bang(true) > 0.25 && this.scene.rival && !paused && !CAR_SPEC[this.scene.rival.id].up) this.duel?.rival.events.push(FLAME);
+    // what is heard is seen: only for the picture, after the film and the other player have got theirs. The tractor has its own time for it
+    if (this.audio.bang() > 0.25 && !paused && (!CAR_SPEC[this.activeCar].up || monster(this.activeCar))) this.events.push(FLAME);
+    if (this.audio.bang(true) > 0.25 && this.scene.rival && !paused && (!CAR_SPEC[this.scene.rival.id].up || monster(this.scene.rival.id))) this.duel?.rival.events.push(FLAME);
     if (this.phase !== 'running' || paused || !this.settings.rumble || this.clock < this.rumbleAt) return;
     let slip = 0, rough = 0;
     for (let i = 0; i < 4; i++) {

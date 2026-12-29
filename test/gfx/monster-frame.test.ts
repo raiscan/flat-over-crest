@@ -1,11 +1,17 @@
-import { expect, test } from 'bun:test';
-import { CAR_SPEC, type Vec3 } from '../../src/contracts.ts';
+import { expect, spyOn, test } from 'bun:test';
+import { CAR_SPEC, Surface, type SceneFrame, type Vec3 } from '../../src/contracts.ts';
 import { vehicleState } from '../../src/game/pose.ts';
 import { MONSTERS, TRAVEL } from '../../src/shared/monsters.ts';
 import { qturn } from '../../src/gfx/car.ts';
 import type { Moment, Place } from '../../src/gfx/shed/index.ts';
 import { act, axleZ, corners, joints } from '../../src/gfx/monsters/rig.ts';
 import { frame } from '../../src/gfx/monsters/frame.ts';
+import { fixture } from '../sim/fixture.ts';
+import { newCamera } from '../../src/game/camera.ts';
+import { Renderer } from '../../src/gfx/renderer.ts';
+import { createEffects } from '../../src/gfx/fx/index.ts';
+import { SPECK, type Specks } from '../../src/gfx/fx/specks.ts';
+import { plugIn, unplug } from './fakecard.ts';
 import { Kit } from '../../src/gfx/monsters/kit.ts';
 
 const car = vehicleState(), moment: Moment = { car, events: [], push: [0, 0, 0], parked: false, inside: false, time: 1, dt: .016 };
@@ -68,3 +74,27 @@ for (const id of MONSTERS) {
     }
   });
 }
+
+test('each rear tyre on a walking beam throws mud from the bars, only a bang lights the two pipes', () => {
+  const canvas = plugIn();
+  try {
+    const fx = createEffects(new Renderer(canvas)), spray = spyOn((fx as unknown as { specks: Specks }).specks, 'add');
+    const car = fixture(Surface.Mud).vehicle('sixpence').state;
+    const scene: SceneFrame = { dt: 1 / 60, camera: newCamera(), car, ghost: null, lights: { head: false, brake: false, reverse: false },
+      horn: false, events: [], lens: null, exposure: 0, filter: 'none', doors: false, tyres: 'gravel', ringed: false };
+    fx.car = CAR_SPEC.sixpence;
+    car.rpm = 6300; car.throttle = 1; car.vel[2] = -18;
+    for (let i = 0; i < 4; i++) {
+      const w = car.wheels[i]; w.contact = i === 2; w.surface = Surface.Mud; w.spinRate = 27;
+    }
+    fx.update(scene);
+    const clods = spray.mock.calls.filter(c => c[1] === SPECK.Clod && c[9] > .025);
+    expect(clods).toHaveLength(2); expect(Math.abs(clods[0][4] - clods[1][4])).toBeGreaterThan(1.25);
+    expect(spray.mock.calls.some(c => c[1] === SPECK.Flame)).toBeFalse();
+    spray.mockClear(); car.wheels[2].contact = false; scene.events = [{ type: 'backfire' }]; fx.update(scene);
+    const fire = spray.mock.calls.filter(c => c[1] === SPECK.Flame);
+    expect(fire).toHaveLength(28); expect(fire[0][2]).toBeCloseTo(-.73); expect(fire[14][2]).toBeCloseTo(.73);
+    expect(spray.mock.calls.some(c => c[1] === SPECK.Clod)).toBeFalse();
+    spray.mockRestore();
+  } finally { unplug(); }
+});

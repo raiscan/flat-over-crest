@@ -6,6 +6,8 @@ import { PAN, SPIT, STEAM as FULL, WHISTLE } from '../../shared/bikes.ts';
 import { AGAIN } from '../../shared/dressed.ts';
 import { CAR_SPEC, Hit, Surface, type CarSpec, type Ground, type GroundHit, type RivalFrame, type SceneFrame, type SimEvent, type StageData, type Vec3, type VehicleState } from '../../contracts.ts';
 import { height as muzzleHeight } from '../../shared/fishtank.ts';
+import { MONSTERS, TRAVEL } from '../../shared/monsters.ts';
+import { cleats } from '../monsters/wheel.ts';
 import { paired, Tread } from './tyres.ts';
 import { PLACE, type OldPlace } from '../../stage/places.ts';
 import { lateLook } from '../place/index.ts';
@@ -50,8 +52,9 @@ export interface Effects {
 
 type RGB = [number, number, number];
 type Load = Tow['marks'];
+const bars = new Map(MONSTERS.map(id => [CAR_SPEC[id], { n: cleats[id], beam: TRAVEL[id].beam }]));
 /** whatever stirs up the ground: a car on its wheels, a horse on its rockers */
-interface Roller { quat: ArrayLike<number>; vel: ArrayLike<number>; wheels: readonly Pick<VehicleState['wheels'][number], 'contact' | 'surface' | 'wet' | 'px' | 'py' | 'pz' | 'slipLong' | 'slipLat' | 'load'>[] }
+type Roller = VehicleState | Load;
 /** seconds after the foot has come off: flames in step with the bangs of the tractor (src/audio/mixer.ts) */
 const BANGS = [0.02, 0.1, 0.21, 0.34, 0.47, 0.63];
 /** what the ground of a place looks like once it is in the air */
@@ -141,7 +144,7 @@ class Fx implements Effects {
     if (dt > 0) {
       if (car && this.show.wheels) { this.wheels(car, dt, now); if (this.towed) this.drag(this.towed, 128, dt, now); this.marks(car, now, other); }
       const smoke = OILY.get(this.car), pot = BOIL.get(this.car); if (car && smoke) this.oil(car, dt, now, smoke); if (car?.shed && pot) this.boil(car, dt, now, pot);
-      if (car && this.car.up) this.stacks(car, dt, now); if (car && this.car.soot) this.soot(car, dt, now);
+      if (car && this.car.up && !bars.has(this.car)) this.stacks(car, dt, now); if (car && this.car.soot) this.soot(car, dt, now);
       if (car && scene.fumes && !this.car.electric) this.fumes(car, scene.fumes, dt, now);
       for (const e of scene.events) this.event(e, car, now);
       if (other) this.guest(other, scene.camera.pos, dt, now); if (scene.others) for (let i = 0; i < scene.others.length; i++) this.guest(scene.others[i]!, scene.camera.pos, dt, now, 296 + i * 64);
@@ -171,7 +174,7 @@ class Fx implements Effects {
   private guest(o: RivalFrame, eye: Vec3, dt: number, now: number, desk = 64) {
     if (o.ghost || Math.hypot(o.car.pos[0] - eye[0], o.car.pos[2] - eye[2]) > 260) return; const { car, hitWater, hitMud } = this;
     this.desk = desk; this.car = CAR_SPEC[o.id]; if (this.show.wheels) { this.wheels(o.car, dt, now); if (this.guestTowed && desk === 64) this.drag(this.guestTowed, 192, dt, now); }
-    if (this.car.brawn) { this.stacks(o.car, dt, now); this.soot(o.car, dt, now); }
+    if (this.car.brawn && !bars.has(this.car)) { this.stacks(o.car, dt, now); this.soot(o.car, dt, now); }
     const smoke = OILY.get(this.car), pot = BOIL.get(this.car); if (smoke) this.oil(o.car, dt, now, smoke); if (o.car.shed && pot) this.boil(o.car, dt, now, pot);
     for (const e of o.events) this.event(e, o.car, now);
     this.desk = 0; this.car = car; this.hitWater = hitWater; this.hitMud = hitMud;
@@ -190,6 +193,7 @@ class Fx implements Effects {
     const fx = -2 * (qx * qz + qw * qy), fy = -2 * (qy * qz - qw * qx), fz = -(1 - 2 * (qx * qx + qy * qy));
     const rx = 1 - 2 * (qy * qy + qz * qz), ry = 2 * (qx * qy + qw * qz), rz = 2 * (qx * qz - qw * qy);
     const vx = car.vel[0], vy = car.vel[1], vz = car.vel[2], speed = Math.hypot(vx, vy, vz), k = this.k; k.dt = dt; k.now = now; k.vx = vx; k.vz = vz; k.speed = speed;
+    const lug = this.car.shed ? bars.get(this.car) : undefined;
     const { brawn = 0 } = this.car, big = 1 + 0.7 * brawn, single = this.car === CAR_SPEC.piggyback ? this.tread.under(car.wheels) : null;
     for (let i = 0; i < (single ? 1 : car.wheels.length); i++) {
       const w = single ?? car.wheels[i], shared = !single && (this.car.shed || this.car.bike) && paired(car.wheels, i); if (!w.contact || shared && (i & 1)) continue;
@@ -199,6 +203,23 @@ class Fx implements Effects {
       // what the tread flings: backwards when it spins, sideways when it slides
       const tx = -fx * w.slipLong + rx * w.slipLat, ty = -fy * w.slipLong + ry * w.slipLat, tz = -fz * w.slipLong + rz * w.slipLat;
       const px = w.px, py = w.py, pz = w.pz, late = Math.min(1, speed / 6) * (rear ? 0.55 : 0.2) / Math.max(speed, 1), bx = px - vx * late, bz = pz - vz * late, /* clouds form a little behind the tyre: one sees it stand on the road */ work = (speed * 0.035 + slip * 0.16) * load, o = i * 8; k.px = px; k.py = py; k.pz = pz; k.tx = tx; k.tz = tz; k.slip = slip;
+      // What sticks to a bar leaves as it turns up the back of the tyre. On the walking beam both tyres throw it.
+      if (lug && 'rpm' in car && m.mud + m.grit + m.snow + m.dust > .18) {
+        const t = car.wheels[i], speed = t.spinRate * this.car.radius, dir = Math.sign(speed), rate = lug.n / (2 * Math.PI);
+        const at = (t.spin + Math.PI - .79 * dir) * rate, went = Math.abs(Math.floor(at) - Math.floor(at - t.spinRate * dt * rate));
+        const count = Math.min(2, went), beam = rear ? lug.beam : 0;
+        for (let j = 0; j < (beam ? 2 : 1); j++) for (let n = 0; n < count; n++) {
+          const a = (n + this.rnd()) * dt / count, side = this.sym() * this.car.tyre * .86, lift = .25 + .28 * this.rnd();
+          const s = Math.sin(t.steer), c = Math.cos(t.steer), back = .72 * this.car.radius * dir, reach = (j ? beam : -beam) - back * c;
+          const offset = side * c + back * s, colour = m.snow ? SNOW : pal.clod, mist = Math.min(1, m.mud + m.snow);
+          const x = px - vx * a + fx * reach + rx * offset, y = py + this.car.radius * .295, z = pz - vz * a + fz * reach + rz * offset;
+          const throwX = vx * .49 - (fx * c - rx * s) * speed * .58, throwZ = vz * .49 - (fz * c - rz * s) * speed * .58;
+          const size = (.021 + .026 * this.rnd()) * (.67 + mist * .93), up = Math.min(9, .66 + Math.abs(speed) * lift);
+          this.specks.add(now - a, SPECK.Clod, x, y, z, throwX + rx * side * 5, up, throwZ + rz * side * 5, py, size,
+            .8 + this.rnd(), .67, 1, .33, 1, colour[0], colour[1], colour[2], this.rnd());
+          if (m.dust > .24 && !n) this.puff(now - a, x, y, z, throwX, up * .45, throwZ, py, pal.dust, .087, .42, .39, .43, 0, 2, -.24);
+        }
+      }
       // ---- dust: a tight jet at the tyre, then billows that hang
       if (m.dust > 0.02) {
         const k = m.dust * (rear ? 1 : 0.55);
