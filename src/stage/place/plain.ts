@@ -13,7 +13,7 @@ const MOUNTAIN: Record<string, number> = { 'savanna-1': -0.80, 'savanna-2': 0.36
 export function plainLand(spec: StageSpec, N: Noise2, M: Noise2): (u: number, v: number) => number {
   const rng = new Rng(spec.seed, 616), L = spec.length;
   // the mountain stands ahead, a little to one side, so that the first view has it; the table land runs along the other side
-  const chance = rng.chance(0.5) ? 1 : -1, way = MOUNTAIN[spec.id] ?? chance * (0.26 + 0.12 * rng.next()), side = way < 0 ? -1 : 1, off = 8000 + 700 * rng.next(), mu = off * dcos(way), mv = off * dsin(way), tall = 960 + 140 * rng.next(), brow = 0.30 * L;
+  const chance = rng.chance(0.5) ? 1 : -1, way = MOUNTAIN[spec.back ? spec.id.slice(0, -5) : spec.id] ?? chance * (0.26 + 0.12 * rng.next()), side = way < 0 ? -1 : 1, off = 8000 + 700 * rng.next(), mu = off * dcos(way), mv = off * dsin(way), tall = 960 + 140 * rng.next(), brow = 0.30 * L;
   return (u, v) => {
     const w = u + 0.30 * v + 90 * N.at(u / 1100, v / 1100), t = v - 0.30 * u;
     let h = 5.2 * N.at(w / 390, t / 900) + 2.4 * M.at(w / 176, t / 420) + 7 * N.fbm(u / 2300, v / 2300, 2) + 0.8 * M.fbm(u / 95, v / 95, 2);

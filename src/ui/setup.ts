@@ -1,12 +1,13 @@
 /** Tyres, springs and gears: three rows of pictures with one word each. A thumbs-up shows what the next road likes. */
 
-import { CAR_SPEC, TYRES, type Fit, type Settings, type StageSpec, type TyreId } from '../contracts.ts';
+import { CAR_SPEC, isTruck, TYRES, type CarId, type Fit, type Settings, type StageSpec, type TyreId } from '../contracts.ts';
+import { quad } from '../shared/quads.ts';
 import { suits, type Want } from '../shared/fit.ts';
 import type { NavInput } from './types.ts';
 import { Prompts, pageHead, type Ctx, type Screen } from './core.ts';
 import { css } from './css.ts';
 import { clear, h, s, svg, toggle } from './dom.ts';
-import { whereabouts } from './format.ts';
+import { machineWord, whereabouts } from './format.ts';
 import { INK, SIGNAL, thumb } from './glyphs.ts';
 
 export const SETUP_CSS = css`
@@ -58,9 +59,10 @@ export const path = (d: string, fill: string, extra: Record<string, string | num
 export const stroke = (d: string, tone: string, width: number, extra: Record<string, string | number> = {}) => s('path', { d, fill: 'none', stroke: tone, 'stroke-width': width, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', ...extra });
 
 /** a wheel seen from the front quarter, standing on its own kind of road */
-export function tyrePic(kind: TyreId): SVGSVGElement {
+export function tyrePic(kind: TyreId, car?: CarId): SVGSVGElement {
+  const truck = car && (isTruck(car) || car === 'moonster'), wide = car && quad(car), bike = car && CAR_SPEC[car].bike && !wide, farm = car === 'bull', chains = kind === 'snow' && (truck || farm);
   // the side of the tyre is an ellipse, the tread a band of the same ellipse moved to the right
-  const X = 78, Y = 50, RX = 27, RY = 47, W = 44, at = (u: number, a: number): [number, number] => [X + u * W + RX * Math.cos(a), Y + RY * Math.sin(a)], q = Math.PI / 180;
+  const W = wide ? 70 : truck || farm ? 54 : bike ? 30 : 44, rows = wide ? 2 : 3, X = 100 - W / 2, Y = 50, RX = 27, RY = 47, at = (u: number, a: number): [number, number] => [X + u * W + RX * Math.cos(a), Y + RY * Math.sin(a)], q = Math.PI / 180;
   const g = s('g');
   if (kind === 'gravel') { g.append(path('M12 96C40 90 70 93 103 92S170 91 194 97V112H12Z', '#8a5a34'));
     for (const [x, y, r] of [[26, 98, 5], [44, 104, 4], [58, 97, 3.5], [140, 97, 5.5], [158, 104, 4.5], [176, 99, 4], [122, 106, 3.5], [88, 107, 4], [188, 106, 3]]) g.append(s('ellipse', { cx: x, cy: y, rx: r * 1.35, ry: r, fill: '#c69c6d' })); }
@@ -68,11 +70,25 @@ export function tyrePic(kind: TyreId): SVGSVGElement {
   else { g.append(path('M12 98C34 88 56 95 84 93S146 86 194 96V112H12Z', '#dfeefa')); for (const [x, y] of [[26, 20], [40, 48], [24, 72], [170, 18], [184, 44], [166, 68]]) g.append(stroke(`M${x - 6} ${y}H${x + 6}M${x - 3} ${y - 5.2}L${x + 3} ${y + 5.2}M${x + 3} ${y - 5.2}L${x - 3} ${y + 5.2}`, '#dfeefa', 2.2)); }
   const band: [number, number][] = []; for (let a = -90; a <= 90; a += 10) band.push(at(1, a * q)); for (let a = 90; a >= -90; a -= 10) band.push(at(0, a * q));
   g.append(path(poly(band), kind === 'road' ? '#34383b' : '#1b1d1f'), s('ellipse', { cx: X, cy: Y, rx: RX, ry: RY, fill: '#26292b' }));
-  if (kind === 'road') for (const u of [0.24, 0.5, 0.76]) { let d = ''; for (let a = -88; a <= 88; a += 11) { const p = at(u, a * q); d += (d ? 'L' : 'M') + n1(p[0]) + ' ' + n1(p[1]); } g.append(stroke(d, '#0f1112', 3.4, { 'stroke-linecap': 'butt' })); }
-  else for (let r = 0; r < 12; r++) for (let c = 0; c < 3; c++) { const a0 = -90 + r * 15 + (c % 2 ? 7.5 : 0) + 2, a1 = Math.min(89, a0 + 10.5), u0 = c / 3 + 0.035, u1 = (c + 1) / 3 - 0.03; if (a0 > 84) continue;
+  if (kind === 'road' && bike) {
+    for (let a = -72; a <= 72; a += 24) for (const u of [.05, .95]) {
+      const [x, y] = at(u, (a - 8) * q), [b, c] = at(u < .5 ? .42 : .58, a * q);
+      g.append(stroke(`M${x} ${y}L${b} ${c}`, '#0f1112', 2.6));
+    }
+  } else if (kind === 'road') for (const u of truck ? [.19, .395, .605, .81] : [0.24, 0.5, 0.76]) { let d = ''; for (let a = -88; a <= 88; a += 11) { const p = at(u, a * q); d += (d ? 'L' : 'M') + n1(p[0]) + ' ' + n1(p[1]); } g.append(stroke(d, '#0f1112', 3.4, { 'stroke-linecap': 'butt' })); }
+  else if (farm || car === 'moonster' && kind === 'gravel') {
+    for (let a = -74; a <= 74; a += 24) for (const u of [0, 1]) g.append(path(poly([at(u, (a - 12) * q), at(.5, a * q), at(.5, (a + 9) * q), at(u, (a - 3) * q)]), '#60666a'));
+  } else for (let r = 0; r < 12; r++) for (let c = 0; c < rows; c++) { const a0 = -90 + r * 15 + (c % 2 ? 7.5 : 0) + 2, a1 = Math.min(89, a0 + 10.5), u0 = c / rows + 0.035, u1 = (c + 1) / rows - 0.03; if (a0 > 84) continue;
     g.append(path(poly([at(u0, a0 * q), at(u1, a0 * q), at(u1, a1 * q), at(u0, a1 * q)]), kind === 'gravel' ? '#5b6165' : '#4b5257'));
-    if (kind === 'snow') { const p = at((u0 + u1) / 2, (a0 + a1) / 2 * q); g.append(s('circle', { cx: n1(p[0]), cy: n1(p[1]), r: 2.5, fill: '#ffffff' })); } }
+    if (kind === 'snow' && !chains) for (const t of wide ? [.25, .75] : [.5]) { const p = at(u0 + t * (u1 - u0), (a0 + a1) / 2 * q); g.append(s('circle', { cx: n1(p[0]), cy: n1(p[1]), r: 2.5, fill: '#ffffff' })); } }
   g.append(s('ellipse', { cx: X, cy: Y, rx: RX * 0.84, ry: RY * 0.84, fill: 'none', stroke: TYRE_TONE[kind], 'stroke-width': 3.6 }), s('ellipse', { cx: X, cy: Y, rx: RX * 0.64, ry: RY * 0.64, fill: '#d9d5ca' }));
+  if (chains) {
+    g.append(s('ellipse', { cx: X, cy: Y, rx: RX * .94, ry: RY * .94, fill: 'none', stroke: '#dae0e5', 'stroke-width': 3, 'stroke-dasharray': '5 2' }));
+    for (const a of [-70, -36, 0, 36, 70]) {
+      const [x, y] = at(0, a * q);
+      for (let i = 0; i < 7; i++) g.append(s('ellipse', { cx: n1(x + (i + .3) * W / 7), cy: n1(y), rx: 4.8, ry: i % 2 ? 1 : 2.6, stroke: '#f5f7fa', fill: 'none', 'stroke-width': 2 }));
+    }
+  }
   for (let i = 0; i < 5; i++) { const a = (i * 72 - 90 + 36) * q; g.append(s('ellipse', { cx: n1(X + Math.cos(a) * RX * 0.4), cy: n1(Y + Math.sin(a) * RY * 0.4), rx: 3.6, ry: 6.4, fill: '#26292b' })); }
   return svg('0 0 206 118', 'pic', g);
 }
@@ -111,7 +127,7 @@ function gearPic(k: -1 | 0 | 1): SVGSVGElement {
 
 // ------------------------------------------------------------------------------------------------ the page
 
-interface Choice { word: string; note: string; /** the same for a tractor */ farm?: string; pic: () => SVGSVGElement }
+interface Choice { word: string; note: string; farm?: string; truck?: string; wide?: string; pic: () => SVGSVGElement }
 /** what is chosen here: the engine comes from the shop */
 type Chosen = Omit<Fit, 'engine'>;
 interface Kit { part: 'tyres' | 'springs' | 'gears'; what: string; all: Choice[]; get: (f: Chosen) => number; set: (f: Fit, i: number) => void; best: (want: Want) => number }
@@ -119,9 +135,9 @@ const three = (part: 'springs' | 'gears', what: string, all: Choice[]): Kit => (
 const KITS: Kit[] = [
   { part: 'tyres', what: 'Tyres', all: [
     { word: 'Team', note: 'The team picks the tyres for you.', pic: teamPic },
-    { word: 'Gravel', note: 'Big blocks. They bite into stones and dirt.', pic: () => tyrePic('gravel') },
-    { word: 'Road', note: 'Smooth. They stick to a hard road, even in the rain.', pic: () => tyrePic('road') },
-    { word: 'Snow', note: 'Little steel spikes. They hold on to snow and ice.', farm: 'Steel chains. They hold on to snow and ice.', pic: () => tyrePic('snow') },
+    { word: 'Gravel', note: 'Big blocks. They bite into stones and dirt.', farm: 'Big bars. They dig into soft ground.', wide: 'Soft, fat tyres. The blocks dig into the dirt.', pic: () => tyrePic('gravel') },
+    { word: 'Road', note: 'Smooth. They stick to a hard road, even in the rain.', truck: 'Smooth ribs. The grooves let the rain out.', wide: 'Flat tread. Three grooves let the water out.', pic: () => tyrePic('road') },
+    { word: 'Snow', note: 'Little steel spikes. They hold on to snow and ice.', farm: 'Steel chains. They hold on to snow and ice.', truck: 'Steel chains on every wheel for snow and ice.', wide: 'Two steel studs in each block. They grip the ice.', pic: () => tyrePic('snow') },
   ], get: f => (f.tyres === 'team' ? 0 : TYRES.indexOf(f.tyres) + 1), set: (f, i) => { f.tyres = i ? TYRES[i - 1]! : 'team'; }, best: w => TYRES.indexOf(w.tyres) + 1 },
   three('springs', 'Springs', [
     { word: 'Soft', note: 'The car can bounce. Good on a bumpy road.', pic: () => springPic(-1) },
@@ -177,6 +193,9 @@ export class SetupScreen implements Screen {
   private fit(): Fit { const x = this.ctx.settings(); return x.cars[x.car].fit; }
   refresh(): void { this.prompts.set([{ nav: 'left', label: 'Change' }, { nav: 'ok', label: 'Done' }]); }
   enter(): void {
+    const car = this.ctx.settings().car;
+    this.el.querySelector('.title')!.textContent = this.el.querySelector('.where b')!.textContent = 'Set up the ' + machineWord(car).toLowerCase();
+    TYRES.forEach((kind, i) => this.rows[0].tiles[i + 1].firstElementChild!.replaceWith(tyrePic(kind, car)));
     const spec = this.ctx.mind(); this.ctx.consider(spec); this.want = suits(spec, this.ctx.settings().car, this.ctx.settings().real); clear(this.next); // the car in the hall wears the team's tyres for this road
     this.next.append(this.got, h('span', '', 'for'), h('b', '', spec.name), h('span', '', whereabouts(spec)));
     this.focus(this.index, false);
@@ -204,7 +223,7 @@ export class SetupScreen implements Screen {
     });
     const kit = KITS[this.index]!; this.note.textContent = this.word(kit.all[kit.get(f)]!);
   }
-  private word({ note, farm }: Choice): string { return farm && (CAR_SPEC[this.ctx.settings().car].rear?.[0] ?? 0) > 0.5 ? farm : note; }
+  private word({ note, farm, truck, wide }: Choice): string { const car = this.ctx.settings().car; return wide && quad(car) ? wide : car === 'moonster' ? truck ?? farm ?? note : car === 'bull' && farm ? farm : truck && isTruck(car) ? truck : note; }
   says(): string[] { const kit = KITS[this.index]!, now = kit.all[kit.get(this.fit())]!; return [kit.what, now.word, this.word(now)]; }
   nav(input: NavInput): void {
     const now = KITS[this.index]!.get(this.fit());

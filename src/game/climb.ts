@@ -3,7 +3,7 @@ import { DownBook, type DownResult } from './downhill.ts';
 import type { AudioFrame, HelpLevel, VehicleState } from '../contracts.ts';
 import { clamp, smoothstep } from '../shared/mathx.ts';
 import type { Bike } from '../shared/bikes.ts';
-import { HILLS, type Hill } from '../shared/climb.ts';
+import { HILLS, solo, type Hill } from '../shared/climb.ts';
 import { inGarage } from '../shared/shed.ts';
 import type { End, HillBike } from '../sim/climb.ts';
 import type { Medal } from '../ui/types.ts';
@@ -27,7 +27,7 @@ export const ribbon = (hill: Hill, m: Mark): Medal | null => m.time !== null ? '
 
 /** Distance along one line can be much longer than up the middle. Only compare the height under the back tyre. */
 function valid(hill: Hill, m?: Best): m is Best {
-  return !!m && inGarage(m.bike) && Number.isFinite(m.x) && Math.abs(m.x) <= hill.width + 1 && Number.isFinite(m.s) && m.s >= 0 && m.s <= hill.length + 1 &&
+  return !!m && inGarage(m.bike) && solo(m.bike) && Number.isFinite(m.x) && Math.abs(m.x) <= hill.width + 1 && Number.isFinite(m.s) && m.s >= 0 && m.s <= hill.length + 1 &&
     Number.isFinite(m.height) && m.height > 0 && m.height <= hill.rise &&
     (m.time === null || Number.isFinite(m.time) && m.time > 0 && m.time < 66 && m.height === hill.rise);
 }

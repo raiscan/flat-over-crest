@@ -6,9 +6,13 @@ import { ONESIE } from '../../src/shared/onesies.ts';
 import { Purse } from '../../src/game/purse.ts';
 import { DEFAULTS, Records } from '../../src/game/records.ts';
 import { Shed } from '../../src/game/shed.ts';
-import { frameOf } from '../../src/shared/bikes.ts';
+import { monster } from '../../src/shared/monsters.ts';
+import { rack } from '../../src/gfx/monsters/rack.ts';
+import { stickers } from '../../src/shared/shed.ts';
 import { STAGES, TRACKS } from '../../src/stage/index.ts';
-import { TrickSign } from '../../src/ui/shed.ts';
+import { RearSign } from '../../src/ui/rear.ts';
+import type { TouchPad } from '../../src/ui/touch.ts';
+import { TrickSign, trickPic } from '../../src/ui/shed.ts';
 import type { Ctx } from '../../src/ui/core.ts';
 import type { HudFrame, TwoHost } from '../../src/ui/types.ts';
 import { createUI, type NavInput, type UIHost } from '../../src/ui/index.ts';
@@ -150,14 +154,24 @@ test('button or directions for all of them, also when sitting on a paint row', (
   }
 });
 
+test('one step to the right takes you from the push bike to the Sole Trader', () => {
+  const { ui, root, press } = game(); ui.go('shed');
+  const bike = SHED.indexOf('secondwind');
+  expect(bike % 4).toBeLessThan(3);
+  root.querySelectorAll('.shelf .tile')[bike]!.click(); press('right');
+  expect(root.querySelector('.shelf .is-focus')!.dataset.car).toBe('soletrader');
+  press('left'); expect(root.querySelector('.shelf .is-focus')!.dataset.car).toBe('secondwind');
+  ui.dispose();
+});
+
 test('the last tile takes them all, then up and down stay in their column', () => {
   const { ui, root, shed, press } = game(); ui.go('shed');
-  const focus = () => root.querySelector('.shelf .is-focus')!, across = 3, lowest = (column: number) => SHED.findLast((_, i) => i % across === column)!;
+  const focus = () => root.querySelector('.shelf .is-focus')!, across = 4, lowest = (column: number) => SHED.findLast((_, i) => i % across === column)!;
   press('left'); expect(focus().textContent).toContain('Cheat: all of them'); press('left'); expect(focus().dataset.car).toBe(SHED.at(-1)!);
-  press('right', 'right'); expect(focus().dataset.car).toBe('runnerbean'); press('right', 'right', 'up'); expect(focus().textContent).toContain('Cheat: all of them');
-  press('up'); expect(focus().dataset.car).toBe(lowest(2)); press('down', 'down'); expect(focus().dataset.car).toBe('potato');
+  press('right', 'right'); expect(focus().dataset.car).toBe('runnerbean'); press('right', 'right', 'right', 'up'); expect(focus().textContent).toContain('Cheat: all of them');
+  press('up'); expect(focus().dataset.car).toBe(lowest(3)); press('down', 'down'); expect(focus().dataset.car).toBe('fishtank');
   press('up', 'ok'); expect(SHED.every(id => shed.has(id))).toBe(true); expect(focus().dataset.car).toBe('royal');
-  for (const column of [1, 2, 0]) {
+  for (const column of [1, 2, 3, 0]) {
     while (SHED.indexOf(focus().dataset.car as never) !== column) press('right');
     press('up'); expect(focus().dataset.car).toBe(lowest(column)); press('down'); expect(focus().dataset.car).toBe(SHED[column]!);
     for (let i = column; i < SHED.length; i += across) { expect(focus().dataset.car).toBe(SHED[i]!); press('down'); }
@@ -166,11 +180,187 @@ test('the last tile takes them all, then up and down stay in their column', () =
   ui.dispose();
 });
 
-test('the solo bikes and board have numbers and paint, and no stickers', () => {
+test('the solo bikes, quads and board have numbers and paint, and no stickers', () => {
   const { root, ui, shed } = game(); shed.open('all'); ui.go('garage');
   for (const [i, dot] of root.querySelectorAll('.foc-mark').slice(-SHED.length).entries()) {
     dot.click(); const rows = root.querySelectorAll('.foc-row').filter(r => r.style.display !== 'none').map(r => r.querySelector('.k')!.textContent);
-    expect(rows.includes('Stickers')).toBe(!frameOf(SHED[i]!) && SHED[i] !== 'piggyback'); expect(rows).toContain('Start number'); expect(rows).toContain('Paint');
+    expect(rows.includes('Stickers')).toBe(stickers(SHED[i]!)); expect(rows).toContain('Start number'); expect(rows).toContain('Paint');
   }
   ui.dispose();
+});
+
+test('the Sole Trader can change who writes on the slate and keep both runners when the voice is off', () => {
+  const { root, ui, shed, press, settings } = game();
+  shed.open('soletrader'); ui.go('garage');
+  root.querySelectorAll('.foc-mark').slice(-SHED.length)[SHED.indexOf('soletrader')]!.click(); press('down');
+  const prompt = () => root.querySelector('.foc-garage .foc-prompts')!.textContent;
+  expect(prompt()).toContain('Run!');
+  const name = () => root.querySelectorAll('.foc-row').find(r => r.style.display !== 'none' && r.querySelector('.k')?.textContent === 'Co-driver')!.querySelector('.txt')!.textContent;
+  for (const who of CO_DRIVERS) { expect(settings().coDriver).toBe(who); expect(name()).toBe(CO_DRIVER[who].name); press('right'); }
+  expect(settings().coDriver).toBe('off'); expect(name()).toBe('Quiet');
+  press('up', 'left'); expect(prompt()).toContain('Rev it!'); ui.dispose();
+});
+
+test('the rear steering sign points with both axles and doubles as a switch on a phone', () => {
+  const seat = new El('div'), el = new El('div'), state = { rearTap: false, active: false };
+  const sign = new RearSign(seat as unknown as HTMLElement, { el, state } as unknown as TouchPad);
+  sign.device(false);
+  const icon = seat.querySelector('.foc-rear')!;
+  expect(icon.classList.contains('working')).toBeFalse();
+  sign.frame({ rear: true, pose: { wheels: [{ steer: .52 }, {}, { steer: -.19 }] } } as unknown as HudFrame);
+  expect(icon.classList.contains('working')).toBeTrue();
+  expect(icon.querySelector('.front')!.firstElementChild!.attrs.get('transform')).toBe('rotate(-30)');
+  expect(icon.querySelector('.back')!.firstElementChild!.attrs.get('transform')).toBe('rotate(22)');
+  sign.device(true); expect(el.querySelector('.foc-rear')).toBe(icon); expect(seat.kids).toHaveLength(0);
+  el.querySelector('.rear')!.fire('pointerdown'); expect(state).toEqual({ rearTap: true, active: true });
+  sign.frame({ rear: false } as HudFrame); expect(icon.classList.contains('working')).toBeFalse();
+  sign.remove(); expect(el.kids).toHaveLength(0);
+});
+
+test('the pickup comes first, the new body brings its colours and it leaves a home paint job alone', () => {
+  const { root, ui, shed, settings, press } = game(undefined, 'pogo'); shed.open('all'); ui.go('garage');
+  const truck = () => settings().cars.pogo, rows = () => root.querySelectorAll('.foc-row').filter(r => r.style.display !== 'none');
+  const row = (name: string) => rows().find(r => r.querySelector('.k')?.textContent === name)!;
+  expect(row('Body').textContent).toContain('Pickup'); expect(row('Colour')).toBeDefined();
+  press('down', 'right');
+  expect(row('Body').textContent).toContain('TWICE A DAY'); expect(root.textContent).toContain('wobbly since Tuesday');
+  expect(truck().body).toBe('overbite'); expect(truck().paint.primary).toBe('#ef4e80');
+  press('left'); expect(truck().body).toBe('pickup'); expect(truck().paint).toEqual(DEFAULTS.cars.pogo.paint);
+  truck().paint.primary = '#fefefd'; press('right'); expect(truck().body).toBe('overbite'); expect(truck().paint.primary).toBe('#fefefd');
+  press('up', 'left'); expect(row('Body').textContent).toContain('Pickup');
+  press('down', 'right'); expect(row('Body').textContent).toContain('TRUCK & SON & SON');
+  press('up', 'right'); expect(row('Body').textContent).toContain('TWICE A DAY'); expect(settings().cars.stilts.body).toBe('triple');
+  ui.dispose();
+});
+
+test('all the coats on a rack can be tried on in turn and the pickup comes round again', () => {
+  for (const [id, extra] of [['stilts', 'triple'], ['pogo', 'lamb'], ['sixpence', 'ducks']] as const) {
+    const { root, ui, shed, purse, settings, press } = game(undefined, id); shed.open('all'); purse.give('moonster'); ui.go('garage');
+    const list = rack(id);
+    expect(list.map(b => b.id)).toContain(extra);
+    press('down');
+    for (const body of [...list.slice(1), list[0]]) {
+      press('right');
+      expect(settings().cars[id].body).toBe(body.id);
+      expect(root.textContent).toContain(body.name);
+      expect(settings().cars[id].paint.primary).toBe(body.paint?.[0] ?? DEFAULTS.cars[id].paint.primary);
+    }
+    ui.dispose();
+  }
+});
+
+test('nothing on the rack gives the surprise away before the first rose', () => {
+  const { root, ui, shed, settings, press } = game(undefined, 'stilts');
+  shed.open('all'); ui.go('garage');
+  press('down', 'left');
+  expect(settings().cars.stilts.body).toBe('nobumping');
+  expect(root.textContent).not.toMatch(/under cover|rose|matador/i);
+  press('right'); expect(settings().cars.stilts.body).toBe('pickup');
+  shed.catchRose('pogo', 'pickup'); press('left');
+  expect(root.querySelectorAll('.foc-stems .bloom')).toHaveLength(1);
+  expect(root.querySelectorAll('.foc-stems .bud')).toHaveLength(2);
+  expect(root.textContent).not.toMatch(/matador|honk in|different truck|try another body/i);
+  expect(settings().cars.stilts.body).toBe('pickup');
+  press('left'); expect(settings().cars.stilts.body).toBe('nobumping');
+  expect(root.textContent).toContain('Try another body.');
+  shed.catchRose('sixpence', 'pickup'); press('right');
+  expect(root.querySelectorAll('.foc-stems .bloom')).toHaveLength(2);
+  expect(root.querySelectorAll('.foc-stems .bud')).toHaveLength(1);
+  press('right'); expect(settings().cars.stilts.body).toBe('pickup');
+  press('left', 'back'); expect(settings().cars.stilts.body).toBe('pickup');
+  ui.dispose();
+});
+
+test('a coat that is still under a sheet cannot slip in through an old selection', () => {
+  const { ui, settings, purse } = game(undefined, 'stilts');
+  const old = settings(); old.cars.stilts.body = 'matador';
+  expect(purse.allowed(old).cars.stilts.body).toBe('pickup');
+  expect(old.cars.stilts.body).toBe('matador');
+  purse.give('moonster'); expect(purse.allowed(old).cars.stilts.body).toBe('matador');
+  ui.dispose();
+});
+
+test('the red sheet has its own Cheat only after a rose, including in a full shed', () => {
+  for (const all of [false, true]) {
+    const { root, ui, shed, purse, press, car } = game();
+    if (all) shed.open('all');
+    ui.go('shed'); expect(root.textContent).not.toMatch(/under cover|roses|matador/i);
+    shed.catchRose('sixpence', 'pickup'); ui.shedChanged!();
+    press('left'); if (!all) press('left');
+    expect(root.querySelector('.shelf .is-focus')?.textContent).toBe('Under cover');
+    expect(root.querySelectorAll('.foc-machine .bloom')).toHaveLength(1);
+    expect(root.querySelectorAll('.foc-machine .bud')).toHaveLength(2);
+    expect(root.textContent).not.toMatch(/honk in|different truck/i);
+    expect(root.querySelector('.foc-take')?.textContent).toBe('Cheat');
+    expect(car()).toBe('vesper'); expect(purse.owns('car:moonster')).toBeFalse();
+    press('ok'); expect(purse.owns('car:moonster')).toBeTrue();
+    expect(root.querySelector('.foc-uncover')).toBeTruthy();
+    press('ok'); expect(shed.pending).toBeFalse(); expect(ui.screen).toBe('shed');
+    expect(car()).toBe('vesper'); expect(shed.has('stilts')).toBeTrue();
+    ui.dispose();
+  }
+});
+
+test('all of them includes a red sheet only once somebody has found it', () => {
+  for (const earned of [false, true]) {
+    const { root, ui, shed, purse, press } = game();
+    if (earned) shed.catchRose('pogo', 'pickup');
+    ui.go('shed'); root.querySelector('.all')!.click();
+    expect(purse.owns('car:moonster')).toBe(earned); expect(SHED.every(id => shed.has(id))).toBeTrue();
+    if (earned) press('back');
+    expect(shed.pending).toBeFalse(); ui.dispose();
+  }
+});
+
+test('the stage and ready pages show the trick of the body fitted to Stilts', () => {
+  const { root, ui, shed, settings, purse, press } = game(undefined, 'stilts');
+  purse.give('moonster'); shed.open('stilts');
+  const face = (svg: El) => JSON.stringify(svg.kids.map(e => [...e.attrs]));
+  for (const body of ['matador', 'pickup']) {
+    settings().cars.stilts.body = body;
+    const sign = face(trickPic(body === 'matador' ? 'jet' : 'stilts') as unknown as El);
+    ui.go('stages'); press('down');
+    const stages = face(root.querySelector('.foc-stages .foc-trick-pic')!);
+    ui.go('ready');
+    const ready = face(root.querySelectorAll('.foc-card4')[2]!.querySelector('.foc-trick-pic')!);
+    expect([stages, ready]).toEqual([sign, sign]);
+  }
+  ui.dispose();
+});
+
+test('the horn on Stilts shows what that body will do, including on the touch button', () => {
+  const settings = structuredClone(DEFAULTS);
+  function finger(body: string) {
+    settings.cars.stilts.body = body;
+    const seat = new El('div'), horn = new El('button');
+    const ctx = { settings: () => settings, host: {}, device: 'keyboard' } as Ctx;
+    const sign = new TrickSign(ctx, 'stilts', seat as unknown as HTMLElement, horn as unknown as HTMLElement);
+    const face = (where: El) => JSON.stringify(where.querySelector('.foc-trick-pic')!.kids.map(e => [...e.attrs]));
+    const pic = face(seat);
+    expect(seat.textContent).toContain(body === 'matador' ? 'Hold for jet' : 'Hop');
+    ctx.device = 'touch'; sign.device(); expect(face(horn)).toBe(pic); sign.remove();
+    return pic;
+  }
+  expect(finger('matador')).not.toBe(finger('pickup'));
+});
+
+test('the Matador in the garage wears its own body and paint, and the horn is for a single shot', () => {
+  const { root, ui, purse, settings, car } = game(undefined, 'moonster');
+  purse.give('moonster'); settings().cars.moonster.wrap = 'stars';
+  ui.go('garage');
+  expect(car()).toBe('moonster'); expect(root.textContent).toContain('Matador');
+  const rows = root.querySelectorAll('.foc-row').filter(r => r.style.display !== 'none').map(r => r.querySelector('.k')!.textContent);
+  expect(rows).toContain('Paint'); expect(rows).toContain('Start number');
+  expect(rows.indexOf('Body')).toBe(rows.indexOf('Paint') + 1); expect(rows).not.toContain('Stickers');
+  expect(settings().cars.moonster.wrap).toBe('stars');
+  const seat = new El('div'), horn = new El('button'), ctx = { settings, host: {}, device: 'keyboard' } as Ctx;
+  const sign = new TrickSign(ctx, 'moonster', seat as unknown as HTMLElement, horn as unknown as HTMLElement);
+  expect(seat.textContent).toContain('Jet'); expect(seat.textContent).not.toContain('Hold');
+  ctx.device = 'touch'; sign.device(); expect(horn.querySelector('.foc-trick-pic')).toBeTruthy();
+  const face = horn.querySelector('.face')!;
+  for (const charge of [1, .04, .99, 1]) {
+    sign.frame({ pose: { shed: [charge, 0, 0, 1 - charge] } } as HudFrame);
+    expect(face.classList.contains('ready')).toBe(charge === 1);
+  }
+  sign.remove(); ui.dispose();
 });

@@ -38,7 +38,7 @@ import type {
 import type { Bike } from '../shared/bikes.ts';
 import type { HillBook, HillResult } from '../game/climb.ts';
 import type { HillBike } from '../sim/climb.ts';
-import type { Shed } from '../game/shed.ts';
+import type { Rose, Shed } from '../game/shed.ts';
 import type { Kind, Privateer, PrivateerResults } from '../game/privateer.ts';
 import type { CareerResults, Level, Run } from '../shared/career.ts';
 import type { Motor } from '../shared/privateer/motor.ts';
@@ -50,7 +50,7 @@ import type { Bench, Strain } from '../sim/workshop.ts';
 
 // ---------------------------------------------------------------------------------------------- input
 
-export type NavInput = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'start' | 'tabL' | 'tabR';
+export type NavInput = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'start' | 'tabL' | 'tabR' | 'way';
 
 /** Which device the player used last. Button prompts follow it. Mouse and touch are noticed by the interface itself. */
 export type InputDevice = 'keyboard' | 'gamepad' | 'mouse' | 'touch';
@@ -144,7 +144,7 @@ export interface RaceInfo {
 
 /** one of the two players, for the page they meet on */
 export interface TwoSide {
-  car: CarId;
+  car: CarId; body?: string;
   /** false while the line to them is broken */ here: boolean;
   ready: boolean;
   /** seconds, in the race before */ time: number | null;
@@ -152,6 +152,7 @@ export interface TwoSide {
   wins: number;
 }
 export interface TwoView {
+  /** somebody came with an older copy */ old?: boolean;
   /** the line to the table; 'full': two others are sitting there */ line: 'off' | 'calling' | 'on' | 'full';
   /** what to type on the other computer */ addresses: string[];
   me: TwoSide | null; other: TwoSide | null;
@@ -211,6 +212,7 @@ export interface HudFrame {
   /** Metres actually travelled, including reversing, excluding any recovery back to the road. */
   trip?: number;
   /** References are borrowed for this frame. No poses are copied for a map or a warning light. */
+  /** The switch for steering at the back is on. */ rear?: boolean;
   /** Number of presses of the trick button on this run. */ presses?: number; /** Who rides on the board on this run. */ mate?: CoDriverId;
   pose?: VehicleState; aids?: Vehicle['gauges']; strain?: Strain; lamps?: boolean;
   others?: readonly { readonly car: VehicleState }[];
@@ -267,7 +269,7 @@ export interface TouchControls {
   brake: number;
   handbrake: number;
   horn: boolean;
-  hornTap?: boolean;
+  hornTap?: boolean; rearTap?: boolean;
 }
 
 // ---------------------------------------------------------------------------------------------- results, replay, photo
@@ -282,10 +284,12 @@ export interface CarMedal {
 }
 
 export interface ResultsData {
+  /** the first medal here has opened the other way */ opened?: StageSpec;
   /** The shed keeps its own figures. Anybody out for a drive can find a new machine. */
-  shed?: { car: ShedCar; before: number | null; counts: Record<string, number> };
+  shed?: { car: ShedCar; jet?: true; before: number | null; counts: Record<string, number> };
   /** a motorbike: its own best time so far and what its horn did, beside the medal */ bike?: { car: ShedCar | GarageBike; before: number | null; counts: Record<string, number> };
   found?: ShedCar[];
+  rose?: Rose;
   spec: StageSpec;
   /** final time in seconds, penalties included */
   time: number;
@@ -372,6 +376,7 @@ export interface PurseView {
   /** cars that were won and that nobody has unwrapped yet */
   readonly fresh: readonly CarId[];
   unwrapped(car: CarId): void;
+  roses?(): void;
   /** coins in a box, once at Christmas; 0: there is none */ gift?(): number;
   /** opens it and answers with what was in it */ unwrapGift?(): number;
   /** a hundred coins for the asking: only on the page where new things are tried first */ readonly lend?: (() => void) | undefined;
@@ -439,16 +444,19 @@ export interface UIHost {
   randomStage(seedText: string, place?: PlaceId, length?: number, difficulty?: number): StageSpec;
   /** Route and profile of a stage, for the stage choice and the loading screen. May take a moment; may reject. */
   preview(spec: StageSpec): Promise<StagePreview>;
+  /** the other way if a medal has opened it */ otherWay?(spec: StageSpec): StageSpec | null;
+  /** a machine or journey medal when there is no stage medal */ otherMedal?(stageId: string): Medal | null;
   record(stageId: string): StageRecord | null;
   /** the cars' own medals: how many a car has, and whether it has earned the golden sticker */
   medals?: { count(car: CarId): [gold: number, silver: number, bronze: number]; golden(car: CarId): boolean };
   readonly hillBook?: Pick<HillBook, 'best' | 'help' | 'down'>;
   readonly purse: PurseView;
-  readonly shed?: Pick<Shed, 'has' | 'open' | 'last' | 'remember' | 'knocks' | 'splashes' | 'best' | 'tried'>;
+  readonly shed?: Pick<Shed, 'has' | 'open' | 'last' | 'remember' | 'knocks' | 'splashes' | 'best' | 'tried' | 'rose' | 'roses' | 'pending' | 'cheatRose' | 'uncover'>;
   /** Try one in the shed without changing the car for the next race. */
-  machine?(id: ShedCar | null): void;
+  machine?(id: ShedCar | null, red?: boolean): void;
   reveal?(id: ShedCar): void;
   revealing?(): boolean;
+  revealTime?(): number;
   readonly career: CareerView;
   readonly privateer: PrivateerView;
   readonly rwc: RwcView; readonly rxwc: RwcView; readonly dust: DustView;
@@ -564,6 +572,7 @@ export interface GameUI {
   /** a small passing message at the bottom, for example 'Picture saved' */
   /** A key arrived or went away in another window. */ shedChanged?(): void;
   found?(id: ShedCar): void;
+  ole?(): void;
   toast(text: string): void;
 
   dispose(): void;

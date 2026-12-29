@@ -53,3 +53,14 @@ test('electric motors need no starter: they whirr up at once, stay at the top wi
     engine.update(1 / 60, 0, 'vesper', car); expect(car.power).toBeUndefined(); // the next car on the same spot burns petrol
   }
 });
+
+test('revving the Plinth works up from a walk to a wheel of feet with the rollers still', () => {
+  const { car, engine, hold, seen } = stand('soletrader');
+  hold(1, .2);
+  expect(car.shed![3]).toBeWithin(.2, .5);
+  hold(1, .6);
+  expect([seen.starts, car.rpm, car.speed]).toEqual([0, 0, 0]);
+  expect(car.shed![3]).toBe(1); expect(car.shed![1]).toBeGreaterThan(5);
+  hold(0, .7); expect(engine.running).toBe(false); expect(car.shed![3]).toBe(0);
+  hold(0, .1, 'vesper'); expect(car.shed).toBeUndefined();
+});

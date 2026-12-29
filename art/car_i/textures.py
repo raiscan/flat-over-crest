@@ -272,10 +272,13 @@ def tyre():
         strip = Image.new('L', (W, int(H * 0.2)), 0)
         x = 60
         for rep in range(2):
-            for txt, fnt, hh in (('TARN', BK if os.path.exists(FD + BK) else XBI, 70), ('GRAVEL', XBI, 52), ('205/65 R15  94Q', CB, 34), ('MADE FOR MUD', CB, 26)):
+            for txt, fnt, hh in (('TARN', BK if os.path.exists(FD + BK) else XBI, 70), ('ALLSORTS', XBI, 52), ('205/65 R15  94Q', CB, 34), ('MADE TO FIT', CB, 26)):
                 t = letters(txt, hh, fnt)
+                if txt == 'ALLSORTS':  # keep the size and the maker in their old places
+                    mark = t.resize((210, 46)); t = Image.new('RGBA', (236, hh)); t.paste(mark, ((t.width - mark.width) // 2, 3))
+                if txt == 'MADE TO FIT': t = t.resize((208, hh))
                 strip.paste(255, (x, (strip.height - t.height) // 2), t.split()[3])
-                x += t.width + (150 if txt != 'MADE FOR MUD' else 190)
+                x += t.width + (150 if txt != 'MADE TO FIT' else 190)
         if rot:
             strip = strip.rotate(180)
         y0 = int(H * (0.745 if half == 0 else 0.055))

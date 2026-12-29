@@ -223,13 +223,16 @@ export class Hall implements Drawable {
   /** Never put the last delivery under a new ticket, or show a machine before the sheet is ready. */
   park(scene: SceneFrame, low: boolean) {
     const { shed, car, dealer } = scene, id = this.car.model?.id, sheets = this.room?.sheets;
-    const here = shed && shed.id === id && (!this.room || this.room.guest);
-    const covered = shed && shed.pull !== undefined && shed.pull <= 0;
-    const fit = here && car && covered && sheets && !sheets.has(shed.id);
-    if (dealer && dealer !== id || shed && (!here || covered && !fit)) scene.car = null;
+    // The two sheets on Stilts belong to different bodies. Neither may start on the one that is leaving.
+    const bull = this.car.model?.shell?.id === 'matador', leaving = bull && !this.car.chosen();
+    const ticket = shed?.red ? 'matador' : shed?.id;
+    const here = shed && shed.id === id && !leaving && (!shed.red || bull) && (!this.room || this.room.guest);
+    const covered = shed && shed.pull !== undefined && shed.pull <= (shed.red ? .64 : 0);
+    const fit = here && car && covered && ticket && sheets && !sheets.has(ticket);
+    if (leaving || dealer && dealer !== id || shed && (!here || covered && !fit)) scene.car = null;
     try { this.car.update(scene); } finally { scene.car = car; }
     if (!shed) return;
-    if (fit) sheets.fit(shed.id,this.car,low);
+    if (fit) sheets.fit(ticket,this.car,low);
     const ready = !sheets || sheets.stand(shed,scene.camera.cut);
     if (here && ready) shed.shown();
   }

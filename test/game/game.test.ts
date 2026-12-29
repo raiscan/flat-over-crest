@@ -7,7 +7,7 @@ import { DEFAULTS, Ghost, kept, packGhost, Records } from '../../src/game/record
 import { Rescue } from '../../src/game/rescue.ts';
 import { awardMedal, Calls, lineTime, medalTimes, STEP, Welcome } from '../../src/game/rules.ts';
 import { MOTORBIKES } from '../../src/shared/shed.ts';
-import { STAGES } from '../../src/stage/index.ts';
+import { STAGES, otherWay } from '../../src/stage/index.ts';
 
 function flatStage(): StageData {
   const count = 122, s0 = -10, f = () => new Float32Array(count);
@@ -127,6 +127,9 @@ test('ghost packs pose tightly, interpolates finite values through counter wrap 
   const packed = packGhost(tape, road, spec, 'dorata')!;
   expect(packed.length).toBeLessThan(1150);
   expect(Ghost.open(packed, road, { ...spec, seed: spec.seed + 1 })).toBeNull();
+  const back = otherWay(spec), home = packGhost(tape, road, back, 'dorata')!;
+  expect(Ghost.open(packed, road, back)).toBeNull(); expect(Ghost.open(home, road, spec)).toBeNull();
+  expect(Ghost.open(home, road, back)!.sample(0).car).toBe('dorata');
   const ghost = Ghost.open(packed, road, spec)!;
   const pose = ghost.sample(0.05);
   expect(pose.car).toBe('dorata');
@@ -390,4 +393,25 @@ test('a graphics card that gives up twice in a short time is remembered, once is
   expect(records.graphicsLost(t + 60 * minute)).toBe(false);
   const blocked = new Records(() => { throw new Error('blocked'); });
   expect(blocked.graphicsLost(t)).toBe(false); expect(blocked.graphicsShaky(t)).toBe(false);
+});
+
+test('the jet opens the view for an instant, unless the driver turned camera shake off', () => {
+  const stage = flatStage();
+  for (const id of ['stilts', 'moonster'] as const) for (const mode of ['chase', 'cockpit', 'bonnet', 'photo'] as const) for (const shake of [0, 1]) {
+    const car = vehicleState(), rig = new CameraRig(stage, { height: () => 0, sample: (_x, _z, out) => out }, newCamera());
+    rig.setCar(id);
+    rig.update(car, mode, false, shake, 1 / 60);
+    const plain = rig.view.fov;
+    for (let i = 1; i <= 10; i++) {
+      car.shed = [1 - i / 240, i / 60, 1, i / 240];
+      rig.update(car, mode, false, shake, 1 / 60);
+    }
+    if (mode === 'photo' || !shake) expect(rig.view.fov).toBe(plain);
+    else expect(rig.view.fov - plain).toBeGreaterThan(.025);
+    for (let i = 11; i <= 122; i++) {
+      car.shed = [1 - i / 240, i / 60, 1, i / 240];
+      rig.update(car, mode, false, shake, 1 / 60);
+    }
+    expect(rig.view.fov).toBeCloseTo(plain, 4);
+  }
 });

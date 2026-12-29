@@ -160,6 +160,16 @@ test('an evening on the three-hill page cannot wipe out a flag or film on Hard C
   back.reset(); expect(disk.size).toBe(0);
 });
 
+test('a quad cannot set a ghost or open the way down on Hard Cheese', () => {
+  const hill = HILLS.find(h => h.hill === 'cheese')!, disk = new Map<string, string>();
+  disk.set('foc.v1.climb.cheese', JSON.stringify({ ...top, bike: 'bog', height: hill.rise, s: hill.length }));
+  const store = () => ({ getItem: (k: string) => disk.get(k) ?? null, setItem: (k: string, v: string) => { disk.set(k, v); }, removeItem: (k: string) => { disk.delete(k); } });
+  const book = new HillBook(store);
+  expect(book.best(hill)).toBeNull(); expect(book.down.open).toBeFalse();
+  disk.set('foc.v1.cheese', JSON.stringify({ open: true, place: 2, fastest: { bike: 'candles', time: 5, ghost: 'quad' } }));
+  expect(new HillBook(store).down.fastest).toBeNull();
+});
+
 test('a full fourth book drops the film without disturbing the three other hills', () => {
   const cheese = HILLS.find(h => h.hill === 'cheese')!, disk = new Map<string, string>();
   const store = () => ({

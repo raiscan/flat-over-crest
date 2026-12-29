@@ -1,16 +1,18 @@
 /** Two players in one house: the page they meet on, before a race and after it. One of them is just learning to read. */
 
-import { CAR_SPEC } from '../contracts.ts';
+import { bodyFor } from '../gfx/monsters/rack.ts';
+import { CAR_SPEC, type StageSpec } from '../contracts.ts';
 import type { Reward } from '../shared/prizes.ts';
 import type { NavInput, TwoSide, TwoView } from './types.ts';
 import { BigList, Prompts, pageHead, type Ctx, type Screen } from './core.ts';
 import { shedDoor, showDoor } from './shed.ts';
+import { roseLine } from './roses.ts';
 import { css } from './css.ts';
 import { Payout, PurseTag } from './cups.ts';
 import { add, h, setText, toggle } from './dom.ts';
 import { PLACE_NAME, stageTime } from './format.ts';
 import { icon } from './glyphs.ts';
-import { Shots } from './stages.ts';
+import { Shots, Way } from './stages.ts';
 
 export const TWO_CSS = css`
 .foc-two .body { position: absolute; left: 0; bottom: 96u; width: 620u; }
@@ -28,6 +30,10 @@ export const TWO_CSS = css`
 .foc-two .seat.is-ready { border-bottom-color: var(--good); }
 .foc-two .seat .who { font: 600 34u/1 'FOC Cond', sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--sig); }
 .foc-two .seat .car { font: 600 76u/1 'FOC Cond', sans-serif; text-transform: uppercase; margin-top: 14u; white-space: nowrap; }
+.foc-two .seat.truck .car { font-size: 53u; margin-top: 8u; }
+.foc-two .seat .shell { font: 600 32u/1 'FOC Cond', sans-serif; margin-top: 3u; white-space: nowrap; }
+.foc.compact .foc-two .seat.truck .car { font-size: 37u; margin-top: 5u; }
+.foc.compact .foc-two .seat .shell { font-size: 24u; }
 .foc-two .seat .car.gold { background: linear-gradient(100deg, #b97a1b, #f3c64f 34%, #fff8d2 52%, #e2a53a 78%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .foc-two .seat .time { position: absolute; left: 28u; bottom: 22u; font: 600 60u/1 'FOC Cond', sans-serif; }
 .foc-two .seat .wins { position: absolute; right: 26u; top: 16u; font: 700 104u/1 'FOC Cond', sans-serif; }
@@ -39,9 +45,10 @@ export const TWO_CSS = css`
 .foc-two .road.dim { opacity: .45; }
 .foc-two .road .name { position: absolute; left: 0; right: 0; bottom: 0; padding: 90u 28u 22u; background: linear-gradient(0deg, rgba(5,7,8,.86), rgba(5,7,8,0)); font: 600 72u/1 'FOC Cond', sans-serif; text-transform: uppercase; }
 .foc-two .road .name small { display: block; font: 500 28u/1 'FOC Cond', sans-serif; letter-spacing: .16em; margin-bottom: 10u; color: var(--sig); }
-.foc-two .road button { position: absolute; top: 0; bottom: 0; width: 130u; display: flex; align-items: center; justify-content: center; }
-.foc-two .road button:first-of-type { left: 0; } .foc-two .road button:last-of-type { right: 0; }
-.foc-two .road button .foc-ico { width: 78u; height: 78u; filter: drop-shadow(0 0 8u #000); opacity: .8; }
+.foc-two .road .foc-direction { top: 16u; left: 50%; transform: translateX(-50%); }
+.foc-two .road > button:not(.foc-direction) { position: absolute; top: 0; bottom: 0; width: 130u; display: flex; align-items: center; justify-content: center; }
+.foc-two .road > button:first-of-type { left: 0; } .foc-two .road > button:nth-of-type(2) { right: 0; }
+.foc-two .road > button:not(.foc-direction) .foc-ico { width: 78u; height: 78u; filter: drop-shadow(0 0 8u #000); opacity: .8; }
 .foc-two .road.is-focus { outline: 7u solid var(--sig); outline-offset: -7u; }
 .foc-two .call { position: absolute; right: 0; top: 400u; bottom: 0; width: 900u; background: rgba(8,10,11,.88); display: flex; flex-direction: column; justify-content: center; padding: 0 44u; }
 .foc-two .call p { font: 500 48u/1.15 'FOC Cond', sans-serif; }
@@ -61,13 +68,15 @@ export const TWO_CSS = css`
 
 class SeatCard {
   readonly el: HTMLElement;
-  private car = h('div', 'car');
+  private car = h('div', 'car'); private shell = h('div', 'shell');
   private time = h('div', 'time');
   private wins = h('div', 'wins');
-  constructor(private who: string) { this.el = h('div', 'seat', h('div', 'who', who), this.car, this.time, this.wins, h('div', 'stamp', 'Ready!')); }
+  constructor(private who: string) { this.el = h('div', 'seat', h('div', 'who', who), this.car, this.shell, this.time, this.wins, h('div', 'stamp', 'Ready!')); }
   show(s: TwoSide | null, time: number | null, score: boolean): void {
     toggle(this.el, 'empty', !s); toggle(this.el, 'is-ready', !!s?.ready);
     setText(this.car, !s ? this.who === 'You' ? '' : 'Nobody yet' : s.here ? CAR_SPEC[s.car].name : 'Line broken');
+    const body = s?.here && s.car !== 'moonster' ? bodyFor(s.car, s.body) : undefined;
+    toggle(this.el, 'truck', !!body); setText(this.shell, body?.name ?? '');
     toggle(this.car, 'gold', !!s && s.here && CAR_SPEC[s.car].paint !== 'colours');
     setText(this.time, s && !s.ready && time !== null ? stageTime(time) : ''); setText(this.wins, s && score ? String(s.wins) : '');
   }
@@ -97,6 +106,9 @@ export class TwoScreen implements Screen {
   /** the stage as we have just chosen it: the answer of the table takes a moment, and a quick thumb does not wait */
   private asked = 0; private answer = 0;
   private stageAt = 0;
+  private home: StageSpec | null = null;
+  private way: Way;
+  private get chosen() { return this.home ?? this.ctx.host.stages[this.stageAt]!; }
 
   constructor(private ctx: Ctx) {
     this.host = ctx.host.two!; this.door = shedDoor(ctx);
@@ -108,7 +120,12 @@ export class TwoScreen implements Screen {
     ]);
     this.rows = [...this.list.el.querySelectorAll<HTMLElement>('.foc-item')];
     const arrow = (dir: -1 | 1) => { const b = h('button', '', icon(dir < 0 ? 'left' : 'right')); b.type = 'button'; b.addEventListener('click', () => { this.list.focus(1, false); this.turn(dir); }); return b; };
-    this.road = h('div', 'road rise', ...this.shots.els, h('div', 'name', this.roadPlace, this.roadName), arrow(-1), arrow(1));
+    this.way = new Way(ctx, s => {
+      if (!this.lobby()) return;
+      if (s && this.host.view().old) { this.ctx.toast('Update the game on the other computer first'); return; }
+      this.home = s; this.pick();
+    });
+    this.road = h('div', 'road rise', ...this.shots.els, h('div', 'name', this.roadPlace, this.roadName), arrow(-1), arrow(1), this.way.el);
     this.prompts = new Prompts(ctx); this.purse = new PurseTag(ctx); this.earned = new Payout(ctx, this.purse);
     add(this.head, [this.title, this.under]);
     this.el = h('div', 'foc-screen foc-two', h('div', 'foc-shade left'),
@@ -135,7 +152,12 @@ export class TwoScreen implements Screen {
     else if (home) { title = 'You are home!'; under = !other || other.out ? 'Player 2 stopped.' : ''; }
     else if (won === 'other') title = 'Player 2 wins!';
     else if (other) under = me.ready ? other.ready ? '' : 'Waiting for player 2 \u2026' : other.ready ? 'Player 2 is ready!' : '';
+    if (v.stage?.back && v.old) under = 'Update the game on the other computer first';
     setText(this.title, title); setText(this.under, under); toggle(this.head, 'won', won === 'me' && mine !== null);
+
+    const flower = this.head.querySelector('.foc-rose-line'), rose = home && this.ctx.host.shed?.rose;
+    if (rose && !flower) this.head.appendChild(roseLine(rose));
+    if (!rose) flower?.remove();
 
     const score = !!me && !!other && me.wins + other.wins > 0;
     this.me.show(me, mine, score); this.other.show(other, theirs, score);
@@ -149,21 +171,25 @@ export class TwoScreen implements Screen {
       const [first, ...more] = v.addresses.map(a => a.replace(/^http:\/\//, ''));
       add(this.call, [h('p', '', 'On the other computer, open'), h('b', '', first ?? location.host), ...more.map(a => h('b', 'more', 'or ' + a)), h('p', '', 'and choose \u201cTwo players\u201d.')]);
     }
-    if (v.stage && performance.now() > this.asked + 600) { const i = this.ctx.host.stages.findIndex(s => s.id === v.stage!.id); if (i >= 0) this.stageAt = i; }
+    if (v.stage && performance.now() > this.asked + 600) { const i = this.ctx.host.stages.findIndex(s => s.id === v.stage!.id.replace(/-back$/, '')); if (i >= 0) { this.stageAt = i; this.home = v.stage.back ? v.stage : null; } }
     this.showStage();
   }
-  private showStage(): void { const s = this.ctx.host.stages[this.stageAt]; this.ctx.consider(s); this.shots.show(s.id); this.roadName.data = s.name; setText(this.roadPlace, PLACE_NAME[s.place] + (this.was?.real ? '  \u00b7  Real cars' : '')); }
+  private showStage(): void { const s = this.chosen; this.way.show(s); this.ctx.consider(s); this.shots.show(s.id); this.roadName.data = s.name; setText(this.roadPlace, PLACE_NAME[s.place] + (this.was?.real ? '  \u00b7  Real cars' : '')); }
 
   private lobby(): boolean { const v = this.host.view(); if (v.line !== 'on') return false; if (v.phase === 'lobby') return true; this.ctx.toast('Player 2 is still driving'); return false; }
-  private ready(): void { const v = this.host.view(); if (!v.other) { this.ctx.toast('First the other computer has to come'); return; } if (!this.lobby()) return; if (!v.me?.ready) this.ctx.suit(this.ctx.host.stages[this.stageAt]); this.host.ready(!v.me?.ready); }
+  private ready(): void { const v = this.host.view(); if (!v.other) { this.ctx.toast('First the other computer has to come'); return; } if (!this.lobby()) return; if (this.home && v.old) { this.ctx.toast('Update the game on the other computer first'); return; } if (!v.me?.ready) this.ctx.suit(this.chosen); this.host.ready(!v.me?.ready); }
   private turn(dir: -1 | 1): void {
     if (!this.lobby()) return; const all = this.ctx.host.stages;
-    this.stageAt = (this.stageAt + dir + all.length) % all.length; this.asked = performance.now(); this.host.pick(all[this.stageAt]); this.showStage();
+    this.stageAt = (this.stageAt + dir + all.length) % all.length; this.home = null; this.pick();
+  }
+  private pick(): void {
+    this.asked = performance.now(); this.host.pick(this.chosen); this.showStage();
     clearTimeout(this.answer); this.answer = window.setTimeout(() => this.update(true), 620); // the other one may have chosen in the same moment, and the table took theirs
   }
   private toGarage(): void { this.host.ready(false); this.host.rest(); this.ctx.open('garage', true); }
   private back(): void { this.host.rest(); this.host.leave(); this.was = null; this.ctx.open('race'); }
   nav(input: NavInput): void {
+    if (input === 'way') { this.way.turn(); return; }
     if (input === 'tabL' && this.ctx.host.shed) { this.host.ready(false); this.host.rest(); this.ctx.open('shed', true); return; }
     if (input === 'left' || input === 'right') { this.ctx.host.sound('move'); this.list.focus(1, false); this.turn(input === 'left' ? -1 : 1); }
     else if (!this.list.nav(input) && input === 'back') { this.ctx.host.sound('back'); this.back(); }

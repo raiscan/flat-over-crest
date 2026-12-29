@@ -1,7 +1,7 @@
 /** Short events of their own. None belongs to a rally, a season or a journey. */
 import { clamp, lerp, smoothstep } from './mathx.ts';
 import { FRAME, type Bike } from './bikes.ts';
-import type { GarageBike, StageSpec } from '../contracts.ts';
+import { BIKES, type GarageBike, type StageSpec } from '../contracts.ts';
 
 export interface Hill extends StageSpec {
   hill: NonNullable<StageSpec['hill']>;
@@ -12,7 +12,7 @@ export interface Hill extends StageSpec {
   going: string;
   hint: string;
   /** metres for bronze and silver, seconds for an extra challenge after gold */
-  bronze: number; silver: number; beat: Record<GarageBike, number>;
+  bronze: number; silver: number; beat: Record<GarageBike & Bike, number>;
 }
 
 /** A little slower than a good line in tools/climb.ts. Even the bike on loan can beat the clock. */
@@ -32,6 +32,8 @@ export const HILLS: readonly Hill[] = [
 ];
 
 export const solo = (id: string): id is Bike => Object.hasOwn(FRAME, id);
+/** What a garage can send up a hill. Four wheels stay at home. */
+export const CLIMBERS = BIKES.filter((id): id is GarageBike & Bike => solo(id));
 export const hillById = (id: string) => HILLS.find(h => h.id === id);
 
 /** Keep the fraction on a fixed mark. At 52 whole feet the back tyre may still be inches short of bronze. */

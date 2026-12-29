@@ -6,8 +6,11 @@ import { CHEESES, GAP, HEDGE, RACK } from '../../shared/cheese.ts';
 import { PAN, SPIT, STEAM as FULL, WHISTLE } from '../../shared/bikes.ts';
 import { pedalState, seam, width } from '../../shared/secondwind.ts';
 import { AGAIN } from '../../shared/dressed.ts';
-import { CAR_SPEC, Hit, Surface, type CarSpec, type Ground, type GroundHit, type RivalFrame, type SceneFrame, type SimEvent, type StageData, type Vec3, type VehicleState } from '../../contracts.ts';
+import { CAR_SPEC, Hit, Surface, type CarPose, type CarSpec, type Ground, type GroundHit, type RivalFrame, type SceneFrame, type SimEvent, type StageData, type Vec3, type VehicleState } from '../../contracts.ts';
 import { height as muzzleHeight } from '../../shared/fishtank.ts';
+import { MONSTERS, TRAVEL, prizeScale } from '../../shared/monsters.ts';
+import { cleats } from '../monsters/wheel.ts';
+import { bodyFor } from '../monsters/rack.ts';
 import { paired, Tread } from './tyres.ts';
 import { PLACE, type OldPlace } from '../../stage/places.ts';
 import { lateLook } from '../place/index.ts';
@@ -17,6 +20,8 @@ import type { Rear } from '../rear.ts';
 import type { Renderer } from '../renderer.ts';
 import { Puffs, type PuffSpec } from './puffs.ts';
 import { SPECK, Specks } from './specks.ts';
+import { Burner } from './burner.ts';
+import type { Place } from '../shed/index.ts';
 import { Stones } from './stones.ts';
 import { AuroraLayer } from './aurora.ts';
 import { Lens } from './lens.ts';
@@ -35,6 +40,8 @@ export interface Effects {
   reset(): void;
   /** once per frame before r.render: emit from the car and events, move what lives on the CPU, send buffers */
   update(scene: SceneFrame): void;
+  /** The burner alone also works indoors, without bringing in the weather. */
+  inShed(scene: SceneFrame): Specks | null;
   /** n small bits from something light that has been knocked over (src/gfx/loose.ts), or the dust where it lands; now = the clock of the particles */
   shed(now: number, what: 'straw' | 'litter' | 'wood' | 'snow' | 'dust', x: number, y: number, z: number, vx: number, vy: number, vz: number, n: number): void;
   /** the tyre-mark map: tracks.bind(program) for a shader that includes TRACK_GLSL; set tracks.asDecal = false once the ground reads it */
@@ -46,15 +53,19 @@ export interface Effects {
   readonly dust: { bind(p: Program): void; behind(rear: Rear): void; mirror: number };
   /** northern lights drawn over the sky; set aurora.strength = 0 if the sky shader calls aurora() itself */
   readonly aurora: AuroraLayer;
-  /** the player's car: flames and steam come out of its pipes, its tyres leave tracks as wide as they are */ car: CarSpec;
+  /** the player's car: flames and steam come out of its pipes, its tyres leave tracks as wide as they are */ car: CarSpec; noPipes?: boolean;
+  /** The actual moving turbine. Zero is our own, −1 our ghost, then the rest of the field from 1. */
+  turbine?: (seat: number) => Place | null | undefined;
   /** what it drags along on a rope, and what the other player's car does */ towed: Load | null; guestTowed: Load | null;
 }
 
 type RGB = [number, number, number];
 const PAPER: RGB[] = [[.98, .025, .06], [.05, .5, 1], [1, .75, .015], [.055, .85, .41], [1, .91, .7], [1, .08, .52]];
 type Load = Tow['marks'];
+const bars = new Map(MONSTERS.map(id => [CAR_SPEC[id], { n: cleats[id], beam: TRAVEL[id].beam }]));
+bars.set(CAR_SPEC.moonster, { n: cleats.stilts, beam: 0 });
 /** whatever stirs up the ground: a car on its wheels, a horse on its rockers */
-interface Roller { quat: ArrayLike<number>; vel: ArrayLike<number>; wheels: readonly Pick<VehicleState['wheels'][number], 'contact' | 'surface' | 'wet' | 'px' | 'py' | 'pz' | 'slipLong' | 'slipLat' | 'load'>[] }
+type Roller = VehicleState | Load;
 /** seconds after the foot has come off: flames in step with the bangs of the tractor (src/audio/mixer.ts) */
 const BANGS = [0.02, 0.1, 0.21, 0.34, 0.47, 0.63];
 /** what the ground of a place looks like once it is in the air */
@@ -102,6 +113,8 @@ export interface Tools {
 export interface OwnAir { update(o: Tools, scene: SceneFrame, dt: number, now: number, wind: number): void; /** true: this splash was his, the usual one stays away */ splash?(o: Tools, x: number, z: number, vx: number, vz: number, size: number, now: number): boolean }
 
 class Fx implements Effects {
+  turbine?: Effects['turbine'];
+  private burners = new Map<Place, Burner>();
   own: OwnAir | null = null; private lent: Tools;
   private puffs: Puffs; private specks: Specks; private weather: Weather; private stones: Stones; readonly tracks: Tracks; readonly lens: Lens; readonly aurora: AuroraLayer; get dust() { return this.puffs; } private hitWater = 0; private hitMud = 0;
   private place: OldPlace = 'glen'; private air: AirLook = AIRS.glen_mist; private pal: Palette = PALETTES.glen; private veils = 1; private ground: Ground | null = null;
@@ -111,7 +124,7 @@ class Fx implements Effects {
   /** tops of the chimneys where somebody has the stove on */ private chimneys: Vec3[] = [];
   /** switches for looking at one thing at a time */
   readonly show = { wheels: true, weather: true };
-  car: CarSpec = CAR_SPEC.vesper; towed: Load | null = null; guestTowed: Load | null = null; /** when the foot came off, and how many of the bangs are over */ private readonly lifts: Record<number, { was: number; at: number; done: number }> = {};
+  noPipes = false; car: CarSpec = CAR_SPEC.vesper; towed: Load | null = null; guestTowed: Load | null = null; /** when the foot came off, and how many of the bangs are over */ private readonly lifts: Record<number, { was: number; at: number; done: number }> = {};
   /** the wheel being worked on, for throwN */
   private k = { dt: 0, now: 0, px: 0, py: 0, pz: 0, vx: 0, vz: 0, tx: 0, tz: 0, slip: 0, speed: 0 }; private spot: [number, number] = [0, 0]; private view: SceneFrame['camera'] | null = null;
 
@@ -119,7 +132,7 @@ class Fx implements Effects {
 
   async load(stage: StageData, ground: Ground) {
     this.tracks.stage(stage.spec.hill ? stage.spec.length : 0);
-    this.finish = stage.spec.id === 'medina-1' ? stage.props.find(p => p.type === 'finish') : undefined;
+    this.finish = stage.spec.place === 'medina' ? stage.props.find(p => p.type === 'finish') : undefined;
     this.place = PLACE[stage.spec.place].like; this.air = AIRS[stage.spec.look]; this.pal = lateLook(stage.spec.place)?.palette ?? PALETTES[this.place]; this.veils = lateLook(stage.spec.place)?.veils ?? 1; this.ground = ground;
     this.weather.rain = this.air.rain; this.weather.snow = this.air.snow; this.weather.motes = ({ jarvi_evening: 0.7, jarvi_day: 0.3, terra_low: 0.45, terra_noon: 0.2, glen_break: 0.35 } as Record<string, number>)[stage.spec.look] ?? this.air.motes ?? 0;
     // houses as in art/props/dressing.py: the chimney stands to one side of the ridge
@@ -132,7 +145,7 @@ class Fx implements Effects {
     if (!this.r.things.includes(this.stones)) this.r.things.push(this.stones); // the renderer empties its list on every load
     this.reset();
   }
-  reset() { this.ringAt = -1; this.puffs.pool.clear(); this.specks.pool.clear(); this.stones.pool.clear(); this.tracks.clear(); this.lens.reset(); this.owe.fill(0); }
+  reset() { this.burners.clear(); this.ringAt = -1; this.puffs.pool.clear(); this.specks.pool.clear(); this.stones.pool.clear(); this.tracks.clear(); this.lens.reset(); this.owe.fill(0); }
 
   /** 0..1, the same on every machine for the same sequence of calls */
   private rnd() { let s = this.seed; s ^= s << 13; s ^= s >>> 17; s ^= s << 5; this.seed = s; return (s >>> 0) / 4294967296; }
@@ -143,15 +156,21 @@ class Fx implements Effects {
   update(scene: SceneFrame) {
     const dt = scene.dt, now = this.r.time + dt, car = scene.car, other = scene.rival?.ghost ? null : scene.rival ?? null; // a ghost raises no dust and leaves no marks
     // jumped about in the replay: what hung in the air there does not hang in the air here
-    const reel = scene.reel ? scene.reel.time : -1; if (reel >= 0 && (reel < this.reel - 0.02 || reel > this.reel + 1)) for (const p of [this.puffs.pool, this.specks.pool, this.stones.pool]) if (p.aliveUntil > now) p.clear(); this.reel = reel;
+    const reel = scene.reel ? scene.reel.time : -1; if (reel >= 0 && (reel < this.reel - 0.02 || reel > this.reel + 1)) {
+      this.burners.clear();
+      for (const p of [this.puffs.pool, this.specks.pool, this.stones.pool]) if (p.aliveUntil > now) p.clear();
+    }
+    this.reel = reel;
     if (dt > 0) {
       if (car && this.show.wheels) { this.wheels(car, dt, now); if (this.towed) this.drag(this.towed, 128, dt, now); this.marks(car, now, other, scene.cheese); }
       const smoke = OILY.get(this.car), pot = BOIL.get(this.car); if (car && smoke) this.oil(car, dt, now, smoke); if (car?.shed && pot) this.boil(car, dt, now, pot);
       if (this.car === CAR_SPEC.secondwind && car && pedalState(car.shed, scene.hill)?.[3]) this.breath(car, dt, now);
-      if (car && this.car.up) this.stacks(car, dt, now); if (car && this.car.soot) this.soot(car, dt, now);
+      if (car && this.car.up && !bars.has(this.car)) this.stacks(car, dt, now); if (car && this.car.soot) this.soot(car, dt, now);
       if (car && scene.fumes && !this.car.electric) this.fumes(car, scene.fumes, dt, now);
       for (const e of scene.events) this.event(e, car, now);
-      if (other) this.guest(other, scene.camera.pos, dt, now); if (scene.others) for (let i = 0; i < scene.others.length; i++) this.guest(scene.others[i]!, scene.camera.pos, dt, now, 296 + i * 64);
+      if (car && (this.car === CAR_SPEC.stilts || this.car === CAR_SPEC.moonster)) this.jet(0, car, scene.camera.pos, dt, now, false, this.car === CAR_SPEC.moonster);
+      if (scene.ghost?.shed) this.jet(-1, scene.ghost, scene.camera.pos, dt, now, true, scene.ghost.car === 'moonster');
+      if (scene.rival) this.guest(scene.rival, scene.camera.pos, dt, now); if (scene.others) for (let i = 0; i < scene.others.length; i++) this.guest(scene.others[i]!, scene.camera.pos, dt, now, 296 + i * 64, i + 2);
       if (this.show.weather) this.fall(scene, dt, now);
       if (scene.salute && this.finish) this.celebrate(now, dt, scene.salute, this.finish);
       this.own?.update(this.lent, scene, dt, now, this.air.wind * 5);
@@ -176,13 +195,16 @@ class Fx implements Effects {
   }
 
   /** the other player's car raises dust like ours, as long as anybody can see it; what it splashes does not reach our lens */
-  private guest(o: RivalFrame, eye: Vec3, dt: number, now: number, desk = 64) {
-    if (o.ghost || Math.hypot(o.car.pos[0] - eye[0], o.car.pos[2] - eye[2]) > 260) return; const { car, hitWater, hitMud } = this;
+  private guest(o: RivalFrame, eye: Vec3, dt: number, now: number, desk = 64, seat = 1) {
+    if (Math.hypot(o.car.pos[0] - eye[0], o.car.pos[2] - eye[2]) > 260) return;
+    if (o.id === 'stilts' || o.id === 'moonster') this.jet(seat, o.car, eye, dt, now, o.ghost, o.id === 'moonster');
+    if (o.ghost) return;
+    const { car, hitWater, hitMud } = this;
     this.desk = desk; this.car = CAR_SPEC[o.id]; if (this.show.wheels) { this.wheels(o.car, dt, now); if (this.guestTowed && desk === 64) this.drag(this.guestTowed, 192, dt, now); }
-    if (this.car.brawn) { this.stacks(o.car, dt, now); this.soot(o.car, dt, now); }
+    if (this.car.brawn && !bars.has(this.car)) { this.stacks(o.car, dt, now); this.soot(o.car, dt, now); }
     const smoke = OILY.get(this.car), pot = BOIL.get(this.car); if (smoke) this.oil(o.car, dt, now, smoke); if (o.car.shed && pot) this.boil(o.car, dt, now, pot);
     if (this.car === CAR_SPEC.secondwind && o.car.shed?.[3]) this.breath(o.car, dt, now);
-    for (const e of o.events) this.event(e, o.car, now);
+    for (const e of o.events) this.event(e, o.car, now, o);
     this.desk = 0; this.car = car; this.hitWater = hitWater; this.hitMud = hitMud;
   }
 
@@ -216,6 +238,7 @@ class Fx implements Effects {
     const fx = -2 * (qx * qz + qw * qy), fy = -2 * (qy * qz - qw * qx), fz = -(1 - 2 * (qx * qx + qy * qy));
     const rx = 1 - 2 * (qy * qy + qz * qz), ry = 2 * (qx * qy + qw * qz), rz = 2 * (qx * qz - qw * qy);
     const vx = car.vel[0], vy = car.vel[1], vz = car.vel[2], speed = Math.hypot(vx, vy, vz), k = this.k; k.dt = dt; k.now = now; k.vx = vx; k.vz = vz; k.speed = speed;
+    const lug = this.car.shed ? bars.get(this.car) : undefined;
     const { brawn = 0 } = this.car, big = 1 + 0.7 * brawn, single = this.car === CAR_SPEC.piggyback ? this.tread.under(car.wheels) : null;
     for (let i = 0; i < (single ? 1 : car.wheels.length); i++) {
       const w = single ?? car.wheels[i], shared = !single && (this.car.shed || this.car.bike) && paired(car.wheels, i); if (!w.contact || shared && (i & 1)) continue;
@@ -235,6 +258,23 @@ class Fx implements Effects {
           this.specks.add(now - a, SPECK.Clod, px - vx * a + this.sym() * .07, py + .085, pz - vz * a + this.sym() * .07,
             -fx * back + rx * side, high * (2.6 + dig) - fy * back * .29, -fz * back + rz * side, py - Math.max(0, fy * 5),
             (sand ? .008 : .014) * (.6 + this.rnd()), .52 + high * .55, .54, 1, .47, .95, colour[0] * light, colour[1] * light, colour[2] * light, this.rnd());
+        }
+      }
+      // What sticks to a bar leaves as it turns up the back of the tyre. On the walking beam both tyres throw it.
+      if (lug && 'rpm' in car && m.mud + m.grit + m.snow + m.dust > .18) {
+        const t = car.wheels[i], speed = t.spinRate * this.car.radius, dir = Math.sign(speed), rate = lug.n / (2 * Math.PI);
+        const at = (t.spin + Math.PI - .79 * dir) * rate, went = Math.abs(Math.floor(at) - Math.floor(at - t.spinRate * dt * rate));
+        const count = Math.min(2, went), beam = rear ? lug.beam : 0;
+        for (let j = 0; j < (beam ? 2 : 1); j++) for (let n = 0; n < count; n++) {
+          const a = (n + this.rnd()) * dt / count, side = this.sym() * this.car.tyre * .86, lift = .25 + .28 * this.rnd();
+          const s = Math.sin(t.steer), c = Math.cos(t.steer), back = .72 * this.car.radius * dir, reach = (j ? beam : -beam) - back * c;
+          const offset = side * c + back * s, colour = m.snow ? SNOW : pal.clod, mist = Math.min(1, m.mud + m.snow);
+          const x = px - vx * a + fx * reach + rx * offset, y = py + this.car.radius * .295, z = pz - vz * a + fz * reach + rz * offset;
+          const throwX = vx * .49 - (fx * c - rx * s) * speed * .58, throwZ = vz * .49 - (fz * c - rz * s) * speed * .58;
+          const size = (.021 + .026 * this.rnd()) * (.67 + mist * .93), up = Math.min(9, .66 + Math.abs(speed) * lift);
+          this.specks.add(now - a, SPECK.Clod, x, y, z, throwX + rx * side * 5, up, throwZ + rz * side * 5, py, size,
+            .8 + this.rnd(), .67, 1, .33, 1, colour[0], colour[1], colour[2], this.rnd());
+          if (m.dust > .24 && !n) this.puff(now - a, x, y, z, throwX, up * .45, throwZ, py, pal.dust, .087, .42, .39, .43, 0, 2, -.24);
         }
       }
       // ---- dust: a tight jet at the tyre, then billows that hang
@@ -304,6 +344,14 @@ class Fx implements Effects {
     const was = this.desk, v = m.vel, speed = Math.hypot(v[0], v[2]); this.desk = desk; this.wheels(m, dt, now);
     m.wheels.forEach((w, i) => {
       if (!w.contact) return; const what = material(w.surface, Math.max(w.wet, this.air.wet * 0.9)), stone = w.surface === Surface.Tarmac || w.surface === Surface.WetTarmac || w.surface === Surface.Rock;
+      if (this.car === CAR_SPEC.soletrader) {
+        // Bare heels smoke on a dry road. Save the sparks for metal.
+        if (stone && w.wet < .36 && this.air.wet < .36 && (w.slipLong < 0 || speed < 1)) {
+          for (let n = this.due(40 + i, Math.abs(w.slipLong) * 4, dt, 4); n > 0; n--)
+            this.puff(now, w.px, w.py + .075, w.pz, .5 * v[0] + this.sym(), .55 + this.rnd(), .5 * v[2] + this.sym(), w.py, STEAM, .095, .78, .64, 1.36, 0, 2, .5);
+        }
+        return;
+      }
       if (stone) for (let n = this.due(40 + i, speed * 2.4, dt, 8); n > 0; n--) this.specks.add(now - this.rnd() * dt, SPECK.Spark, w.px + this.sym() * 0.03, w.py + 0.02, w.pz + this.sym() * 0.03, v[0] * 0.7 + this.sym() * 1.4, 0.4 + 1.8 * this.rnd(), v[2] * 0.7 + this.sym() * 1.4, w.py, 0.005 * (0.5 + this.rnd()), 0.2 + 0.4 * this.rnd(), 1.5, 0.6, 1, 1, 1, 1, 1, this.rnd());
       const k = Math.min(1.6, m.knock / 4); if (k > 0.4) for (let n = 0; n < 5 * k; n++) { const a = this.rnd() * 6.2832, s = (1 + 2 * this.rnd()) * k; this.puff(now, w.px, w.py + 0.12, w.pz, v[0] * 0.4 + Math.cos(a) * s, 0.4 + this.rnd(), v[2] * 0.4 + Math.sin(a) * s, w.py, what.mist > what.dust + what.snow ? this.pal.mist : this.pal.dust, 0.25, 1.5 + this.rnd(), 2 + 2 * this.rnd(), Math.min(2.4, (what.dust + what.snow + what.mist * 0.4) * 1.5 * k), 2, 1.8, 0.1); }
     }); this.desk = was;
@@ -345,6 +393,27 @@ class Fx implements Effects {
     const [x, y, z, w] = car.quat, fx = -2 * (x * z + w * y), fz = -(1 - 2 * (x * x + y * y)), [vx, vy, vz] = car.vel, half = this.car.size[2] / 2, at = car.pos;
     for (let n = this.due(56, smoke * (5 + car.rpm / 500), dt, 4); n > 0; n--) { const a = this.rnd() * dt; this.puff(now - a, at[0] - fx * half - vx * a + this.sym() * 0.05, at[1] + 0.3, at[2] - fz * half - vz * a + this.sym() * 0.05, vx * 0.55 - fx * 1.4 + this.sym() * 0.3, vy * 0.2 + 0.25 + 0.3 * this.rnd(), vz * 0.55 - fz * 1.4 + this.sym() * 0.3, at[1], [0.36, 0.41, 0.5], 0.12, 1.5 + this.rnd(), 1.6 + 1.4 * this.rnd(), 0.35 + 1.1 * smoke, 0, 1.6, 0.35); }
     for (let n = this.due(57, steam * 26, dt, 4); n > 0; n--) { const a = this.rnd() * dt; this.puff(now - a, at[0] + fx * (half - 0.25) - vx * a + this.sym() * 0.45, at[1] + 0.85, at[2] + fz * (half - 0.25) - vz * a + this.sym() * 0.45, vx * 0.85 + this.sym() * 0.4, vy * 0.3 + 1.2 + this.rnd(), vz * 0.85 + this.sym() * 0.4, at[1], [0.86, 0.88, 0.9], 0.2, 1.6 + this.rnd(), 1.1 + this.rnd(), 0.25 + 0.75 * steam, 0, 1.4, 0.8); }
+  }
+
+  inShed({ car, camera, dt }: SceneFrame) {
+    if (!car?.shed?.[2] || !this.turbine?.(0)) return null;
+    if (dt > 0) {
+      this.jet(0, car, camera.pos, dt, this.r.time + dt);
+      this.specks.pool.send();
+    }
+    this.specks.cabin = null;
+    return this.specks;
+  }
+  private jet(seat: number, car: CarPose, eye: Vec3, dt: number, now: number, faint = false, prize = false) {
+    const mount = this.turbine?.(seat);
+    if (!mount) return;
+    let fire = this.burners.get(mount);
+    if (!fire) {
+      if (!car.shed?.[2]) return;
+      this.burners.set(mount, fire = new Burner(prize ? prizeScale : 1));
+    }
+    const tail = fire.draw(this.specks, car, mount, eye, now, dt, faint, this.lent.rnd, !!this.air.stars || !!this.air.aurora);
+    if (tail) this.puff(now, tail.x, tail.y, tail.z, tail.vx, tail.vy, tail.vz, tail.y - 3, GREY, .32, .83, .47, .37, 0, 3, .4);
   }
 
   /** two pipes that point at the sky: small flames as long as it bellows, and one with every bang when the foot comes off */
@@ -397,7 +466,7 @@ class Fx implements Effects {
   private marks(car: VehicleState, now: number, them: RivalFrame | null, race?: SceneFrame['cheese']) {
     const other = them?.car; this.tracks.begin(car.pos[0], car.pos[2], now); this.press(car, 0, this.car); this.furrow(this.towed, 8);
     // the picture of the ground reaches 24 m each way and then begins again: marks from further off would lie in the wrong place
-    if (other && Math.max(Math.abs(other.pos[0] - car.pos[0]), Math.abs(other.pos[2] - car.pos[2])) < 21) { this.press(other, 4, CAR_SPEC[them!.id]); this.furrow(this.guestTowed, 10); } else for (const i of [4, 5, 6, 7, 10, 11]) this.tracks.lift(i);
+    if (other && Math.max(Math.abs(other.pos[0] - car.pos[0]), Math.abs(other.pos[2] - car.pos[2])) < 21) { this.press(other, 4, CAR_SPEC[them!.id]); this.furrow(this.guestTowed, 10, CAR_SPEC[them!.id]); } else for (const i of [4, 5, 6, 7, 10, 11]) this.tracks.lift(i);
     if (race) {
       const tyre = car.wheels[0];
       this.scatter(RACK, now, tyre.px, tyre.py, tyre.pz, car.vel[2]);
@@ -414,8 +483,13 @@ class Fx implements Effects {
     this.tracks.end();
   }
   /** two narrow furrows where something is dragged along */
-  private furrow(m: Load | null, first: number) {
-    for (const k of [0, 1]) { const w = m?.wheels[k]; if (!w?.contact || w.surface === Surface.Tarmac || w.surface === Surface.WetTarmac) this.tracks.lift(first + k); else this.tracks.mark(first + k, w.px, w.pz, m!.way, 0.034, w.surface === Surface.Ice ? 0.15 : 0.75, 0.4, 0.6, 0.35); }
+  private furrow(m: Load | null, first: number, spec = this.car) {
+    const heels = spec === CAR_SPEC.soletrader;
+    for (let k = 0; k < 2; k++) {
+      const w = m?.wheels[k];
+      if (!w?.contact || heels && w.slipLong >= 0 || w.surface === Surface.Tarmac || w.surface === Surface.WetTarmac) this.tracks.lift(first + k);
+      else this.tracks.mark(first + k, w.px, w.pz, m!.way, heels ? .069 : .034, w.surface === Surface.Ice ? .15 : .75, .4, .6, .35);
+    }
   }
   private press(car: VehicleState, first: number, spec: CarSpec) {
     const t = this.tracks, single = spec === CAR_SPEC.piggyback ? this.tread.under(car.wheels) : null;
@@ -462,7 +536,7 @@ class Fx implements Effects {
       this.specks.add(now, SPECK.Stalk, x0, y + this.sym() * 0.25, z0, u, vy * pull + upMin + (upMax - upMin) * this.rnd(), w, this.ground ? this.ground.height(x0 + u * out, z0 + w * out) : y - 0.3, long * (0.5 + this.rnd()), life * (0.5 + this.rnd()), k, weight, wide * (0.7 + 0.6 * this.rnd()), 1, m[0] * l, m[1] * l, m[2] * l, this.rnd());
     }
   }
-  private event(e: SimEvent, car: VehicleState | null, now: number) {
+  private event(e: SimEvent, car: VehicleState | null, now: number, guest?: RivalFrame) {
     const pal = this.pal, cv = car?.vel ?? [0, 0, 0];
     if (e.type === 'splash') {
       if (this.own?.splash?.(this.lent, e.pos[0], e.pos[2], cv[0], cv[2], e.size, now)) return;
@@ -535,6 +609,7 @@ class Fx implements Effects {
         if (m.grit + m.dust + m.mud + m.snow > .02) this.burst(now, SPECK.Clod, 22, w.px, w.py + .09, w.pz, cv[0] * .52 + 6 * dx, 0, cv[2] * .52 + 6 * dz, 4, 1, 4.5, m.snow ? SNOW : pal.clod, .019, .84, 1, 1, .69);
       }
     } else if (e.type === 'backfire' && car) {
+      if (guest ? bodyFor(guest.id, guest.livery.body)?.engine === 'hum' : this.noPipes) return;
       this.flare(car, now, this.car.up ? 1.3 : 1, this.car.up ? 14 : 8);
     }
   }
@@ -587,7 +662,7 @@ class Fx implements Effects {
       this.puff(now, q[0] + this.sym() * 0.08, q[1], q[2] + this.sym() * 0.08, wx * 0.3, 0.8 + 0.4 * this.rnd(), wz * 0.3, q[1] - 6, SMOKE, 0.17, 2.2 + 1.4 * this.rnd(), 9 + 5 * this.rnd(), 0.8, 1, 0.5, 0.5); });
     // standing in the cold, the exhaust steams
     const idle = scene.car, still = idle ? Math.min(1, Math.max(0, (5 - Math.abs(idle.speed)) / 4)) : 0; // gone by walking pace, or the last breath would be left standing alone
-    if (idle && this.car.pipes.length && (place === 'fjell' || place === 'glen') && still > 0) for (let n = this.due(46, (9 + idle.throttle * 14) * still, dt, 2); n > 0; n--) {
+    if (idle && !this.noPipes && this.car.pipes.length && (place === 'fjell' || place === 'glen') && still > 0) for (let n = this.due(46, (9 + idle.throttle * 14) * still, dt, 2); n > 0; n--) {
       const q = idle.quat, { pipes, up } = this.car, ex = pipes[Math.floor(this.rnd() * pipes.length)], p = turn(q, ex[0], ex[1], ex[2] + (up ? 0 : 0.05)), x = idle.pos[0] + p[0], y = idle.pos[1] + p[1], z = idle.pos[2] + p[2], b = up ? turn(q, 0, 1, 0) : turn(q, 0, 0, 1), s = 0.8 + idle.throttle * 3;
       this.puff(now, x, y, z, b[0] * s + this.sym() * 0.15, b[1] * s + 0.25 + 0.2 * this.rnd(), b[2] * s + this.sym() * 0.15, idle.pos[1], STEAM, 0.08, 0.6 + 0.3 * this.rnd(), 1.6 + 1.2 * this.rnd(), (place === 'fjell' ? 0.6 : 0.13) * still, 1, 1.6, 0.5);
     }

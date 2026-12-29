@@ -7,6 +7,8 @@
  * Curvature k: positive for a LEFT turn (psi increases with s).  Bank: rise per metre towards the right.
  */
 
+import { MATADOR, MONSTERS, MONSTER_SPEC } from './shared/monsters.ts';
+
 export type Vec3 = [number, number, number];
 export type Quat = [number, number, number, number]; // x y z w
 
@@ -48,7 +50,9 @@ export type LookId = (typeof LOOKS)[number];
 export interface StageSpec {
   /** A short motorcycle hill climb. The finish is the lip, and the score is height. */
   hill?: 'sand' | 'grass' | 'rock' | 'cheese';
-  /** 'glen-1', or 'random-<place>-<seed>' */
+  /** A fixed road driven from its finish, with a record of its own */
+  back?: true;
+  /** 'glen-1', 'glen-1-back', or 'random-<place>-<seed>' */
   id: string;
   name: string;
   place: PlaceId;
@@ -221,6 +225,8 @@ export interface PaceNote {
 }
 
 export interface StageData {
+  /** Keep the original view for the herds, whose grazing places are chosen by sight */
+  grazing?: { road: RoadData; props: PropPlacement[] };
   spec: StageSpec;
   road: RoadData;
   /** a circuit: its road once, for whoever draws it; and the road of somebody who takes the longer way in every lap, metre for metre beside the other (there a metre is a little more than a metre). In open country `joker` alone: the other way of a fork, which nobody has to take */
@@ -265,6 +271,7 @@ export interface Ground {
 // ------------------------------------------------------------------------------------------------ driving
 
 export interface Controls {
+  /** Big tyres. Missing means the switch is off. Zero for automatic, −1 left to +1 right on the other stick. */ rear?: number;
   /** -1 full left .. +1 full right */
   steer: number;
   throttle: number;
@@ -352,7 +359,8 @@ export interface VehicleState {
 }
 
 /** the tricks of the shed, by the word that physics, picture and sound know them by (src/sim/shed/) */
-export const TRICKS = ['fire', 'bounce', 'tip', 'right', 'fall', 'mount', 'mop', 'twang', 'lean', 'tipped', 'wheelie', 'thump', 'bravo', 'pizza', 'delivered', 'push', 'page', 'fly', 'grunt', 'notch', 'sizzle', 'spin', 'whistle', 'toss', 'cap', 'wave', 'dinner', 'steam', 'parp', 'creak'] as const;
+export const TRICKS = ['fire', 'bounce', 'tip', 'right', 'fall', 'mount', 'mop', 'twang', 'lean', 'tipped', 'wheelie', 'thump', 'bravo', 'pizza', 'delivered', 'push', 'page', 'fly', 'grunt', 'notch', 'sizzle', 'spin', 'whistle', 'toss', 'cap', 'wave', 'dinner', 'steam', 'parp', 'creak',
+  'dash', 'fetch', 'hare', 'jack', 'rearup', 'crab'] as const;
 export type Trick = (typeof TRICKS)[number];
 export type SimEvent =
   | { type: 'impact'; kind: HitKind | -1; speed: number; pos: Vec3; normal: Vec3; /** it was another car: which of them, as in `meet` */ car?: number }
@@ -429,7 +437,7 @@ export interface GameAudio {
   prepare(place: PlaceId, stage?: string): Promise<void>;
   /** which car's engine is running, `real`: with "Real cars" on, which counts for all engines that are heard; cheap, may be called again at any time.
    *  `own`: a car of the career for grown-ups, whose engine is what its owner has made of it */
-  setCar(car: CarId, real?: boolean, own?: OwnEngine | null): void;
+  setCar(car: CarId, real?: boolean, own?: OwnEngine | null, body?: string): void;
   setHorn(kind: HornKind): void;
   /** whose onesie grunts, moos or clucks on our own Piggyback */
   setMate(id: CoDriverId): void;
@@ -469,27 +477,30 @@ export const DEALER_ONLY = [
   'rattlebag', 'givre', 'sbuffo', 'bousculade', 'highc', 'pietrisco',
   'curvy', 'passe', 'blur', 'chaperone', 'cattlegrid', 'shortcrust', 'tentpeg', 'luggage', 'boxroom', 'treeline',  'knucklebone', 'brolly', 'hedgefund', 'halfstep', 'soprabito', 'foldaway', 'dressrehearsal', 'snowbun', 'quickmarch', 'feedbag',
 ] as const;
-/** Out of the shed behind the garage (src/shared/shed.ts): things with an engine that nobody asked for. They go on every road and round every circuit, and nothing they do counts: no time, no medal, no coin, no cup, no career */
-export const SHED = ['runnerbean', 'royal', 'potato', 'fishtank', 'puddle', 'margherita', 'longweekend', 'fullenglish', 'boilwash', 'kettle', 'sidekick', 'piggyback', 'dafter', 'marketday', 'greatgrandad', 'centopiedi', 'soupkitchen', 'secondwind'] as const;
+/** Out of the shed behind the garage (src/shared/shed.ts): machines nobody asked for. They go on every road and round every circuit, and nothing they do counts: no time, no medal, no coin, no cup, no career */
+const FIRST_SHED = ['runnerbean', 'royal', 'potato', 'fishtank', 'puddle', 'margherita', 'longweekend', 'fullenglish', 'boilwash', 'kettle', 'sidekick', 'piggyback', 'dafter', 'marketday', 'greatgrandad', 'centopiedi', 'soupkitchen', 'secondwind'] as const;
+// Keep every old machine in its place in both complete lists, including the bikes and the desert trucks.
+const MORE_SHED = ['soletrader', 'collie', 'buspass', ...MONSTERS] as const;
+export const SHED = [...FIRST_SHED, ...MORE_SHED] as const;
 export type ShedCar = (typeof SHED)[number];
 /** Motorbikes that stand in the garage and are bought with coins like a car. They win what a car wins, on every road and every circuit. Neither career and neither championship has a class for them, so they are no CARS */
-export const BIKES = ['billycan', 'conker', 'mousetrap', 'lighthouse', 'elbows', 'carryon', 'organetto', 'teaspoon', 'toaster', 'settee', 'tembo', 'tabby', 'carousel'] as const;
+export const BIKES = ['billycan', 'conker', 'mousetrap', 'lighthouse', 'elbows', 'carryon', 'organetto', 'teaspoon', 'toaster', 'settee', 'tembo', 'tabby', 'carousel', 'candles', 'bog', 'six'] as const;
 export type GarageBike = (typeof BIKES)[number];
 /** Trucks for the desert (art/trucks/README.md). They come with their class or are bought once it is open (src/shared/prizes.ts), and are never lent; careers, medals, prices and ghosts, which go by CARS, know nothing of them. */
 export const TRUCKS = ['daft', 'leek', 'grandad', 'millepiedi', 'kitchensink'] as const;
 export const isTruck = (id: string): id is (typeof TRUCKS)[number] => (TRUCKS as readonly string[]).includes(id);
-export const ALL_CARS = [...NORMAL, ...DEALER_ONLY, ...SHED, ...BIKES, ...TRUCKS] as const;
+export const ALL_CARS = [...NORMAL, ...DEALER_ONLY, ...FIRST_SHED, ...BIKES, ...TRUCKS, ...MORE_SHED] as const;
 export type CarId = (typeof ALL_CARS)[number];
 export const CARS: readonly CarId[] = NORMAL;
 /** whatever can stand in the garage of the normal game and wears the player's colours. Prizes, prices and careers go by CARS; so do medals and ghosts, and there the MOTORBIKES of src/shared/shed.ts join in */
-export const HOUSE_CARS: readonly CarId[] = [...NORMAL, ...BIKES, ...SHED, ...TRUCKS];
+export const HOUSE_CARS: readonly CarId[] = [...NORMAL, ...BIKES, ...FIRST_SHED, ...TRUCKS, ...MORE_SHED];
 
 /** the three colours of a painted car, as #rrggbb */
 export interface Paint { primary: string; secondary: string; accent: string }
 /** What is stuck on over the paint, in the order of the page they are chosen on. */
 export const WRAPS = ['none', 'stripes', 'bands', 'flag', 'tartan', 'flames', 'stars', 'bananas', 'poo', 'dinos', 'shark', 'zebra', 'rainbow', 'football', 'eyes', 'gold', 'dust'] as const;
 export type WrapId = (typeof WRAPS)[number];
-export interface Livery extends Paint { /** the start number on the doors */ number: number; wrap: WrapId; /** a car like any other: no number, no sponsors, no stickers */ plain?: boolean }
+export interface Livery extends Paint { /** the shell on a monster truck */ body?: string; /** the start number on the doors */ number: number; wrap: WrapId; /** a car like any other: no number, no sponsors, no stickers */ plain?: boolean }
 
 export const TYRES = ['gravel', 'road', 'snow'] as const;
 export type TyreId = (typeof TYRES)[number];
@@ -513,7 +524,7 @@ export type CoDriverId = (typeof CO_DRIVERS)[number];
 export const HORN_KINDS = ['own', 'duck', 'cow', 'train', 'bells', 'whoopee'] as const;
 export type HornKind = (typeof HORN_KINDS)[number];
 /** one car the way its owner likes it */
-export interface OwnCar { paint: Paint; /** the last body colour that was no metal: what is under the gold */ plain: string; /** the stickers on it */ wrap: WrapId; fit: Fit }
+export interface OwnCar { body?: string; paint: Paint; /** the last body colour that was no metal: what is under the gold */ plain: string; /** the stickers on it */ wrap: WrapId; fit: Fit }
 
 export interface CarSpec {
   maker: string; name: string; /** one line for the garage */ line: string;
@@ -599,7 +610,7 @@ export const CAR_SPEC: Record<CarId, CarSpec> = {
   turnip: { maker: 'Kitami', name: 'Turnip', line: 'The smallest truck there is, on its way to market. Mind the turnips!', wheelbase: 1.9, track: 1.224, radius: 0.285, tyre: 0.089, size: [1.45, 1.74, 3.28], top: 1.86, eye: [0.3, 1.36, -0.72], pipes: [[0.73, 0.4, 0.6]], paint: 'colours', limit: 9000, cross: true, works: { primary: '#fdfdfb', secondary: '#5aa0c8', accent: '#a64b8f' } },
   ladybird: { maker: 'Folk', name: 'Ladybird', line: 'Round, red and always in a good mood. Its engine sits at the back.', wheelbase: 2.4, track: 1.34, radius: 0.322, tyre: 0.0975, rear: [0.322, 0.1175], size: [1.74, 1.42, 4.01], eye: [0.33, 1.12, 0.16], pipes: [[-0.092, 0.346, 2.26], [0.092, 0.346, 2.26]], paint: 'colours', limit: 7000, cross: true, dots: true, works: { primary: '#d42a22', secondary: '#1c1a20', accent: '#fff3b0' } },
   cabbage: { maker: 'Wade', name: 'Cabbage', line: 'A big round taxi. It turns on a dinner plate.', wheelbase: 2.85, track: 1.45, radius: 0.33, tyre: 0.1025, size: [1.72, 1.71, 4.55], top: 1.8, eye: [0.38, 1.36, 0.02], pipes: [[0.42, 0.27, 2.35]], paint: 'colours', limit: 4200, cross: true, works: { primary: '#3f8f46', secondary: '#2f7236', accent: '#ffb01f' } },
-  moonster: { maker: 'Lambkin', name: 'Moonster', line: 'A monster truck with spots, horns and a V8. It spits fire!', wheelbase: 3.0, track: 2.28, radius: 0.725, tyre: 0.3, size: [2.89, 2.57, 4.57], eye: [0.36, 2.29, 0.06], lid: [2.3, 1.62], pipes: [[-0.66, 2.565, -1.254], [-0.66, 2.565, -1.024], [-0.66, 2.565, -0.794], [-0.66, 2.565, -0.564], [0.66, 2.565, -1.254], [0.66, 2.565, -1.024], [0.66, 2.565, -0.794], [0.66, 2.565, -0.564]], up: true, paint: 'colours', limit: 6000, cross: true, works: { primary: '#fbf8f0', secondary: '#1c1a20', accent: '#f2b51d' } },
+  moonster: MATADOR,
   // a truck
   daft: { maker: 'Plinth', name: 'Daft', line: 'It moves sofas. It is also overtaking you.', wheelbase: 4.1, track: 2.04, radius: 0.76, tyre: 0.25, size: [2.54, 4.74, 6.9], top: 5.14, eye: [0.52, 2.77, -2.04], gaze: 2, lid: [2.32, 3.2], behind: [10.4, 6.8], pipes: [[-1.41, 5.12, 0.24], [1.41, 5.12, 0.24]], up: true, soot: true, brawn: 1, lamps: 1.8, paint: 'colours', limit: 2400, works: { primary: '#f2e8d0', secondary: '#2f7d5b', accent: '#e2a72e' } },
   leek: { maker: 'Kitami', name: 'Leek', line: 'Straight from the field. Then across the next one.', wheelbase: 3.4, track: 1.86, radius: 0.6, tyre: 0.18, size: [2.12, 2.97, 5.5], top: 3.27, eye: [0.47, 2.44, -1.5], gaze: 2, lid: [2.12, 2.7], behind: [8.8, 5.1], pipes: [[1.1, 0.9, -0.06]], soot: true, lamps: 1.7, paint: 'colours', limit: 2800, works: { primary: '#2f6b3c', secondary: '#f1efe2', accent: '#a3c65c' } },
@@ -626,6 +637,11 @@ export const CAR_SPEC: Record<CarId, CarSpec> = {
   tembo: { maker: 'Honcho', name: 'Tembo Twin', line: 'It goes anywhere, and it never forgets the way.', wheelbase: 1.57, track: 0.18, radius: 0.3475, tyre: 0.046, rear: [0.334, 0.075], size: [0.92, 1.48, 2.29], top: 2.02, eye: [0, 1.6, 0.13], gaze: 2.9, lid: [1.36, 0.78], pipes: [[0.195, 0.76, 0.79]], paint: 'colours', limit: 8200, works: { primary: '#7e868b', secondary: '#f1ede2', accent: '#c3221d' }, bike: true },
   tabby: { maker: 'Wade', name: 'Tabby', line: 'It purrs, then it sings. It does not like dirty paws.', wheelbase: 1.47, track: 0.18, radius: 0.3, tyre: 0.06, rear: [0.316, 0.091], size: [0.82, 1.29, 2.09], top: 1.92, eye: [0, 1.5, 0.2], gaze: 2.9, lid: [1.2, 0.78], pipes: [[0.182, 0.426, 0.573]], paint: 'colours', limit: 11500, works: { primary: '#cf7a2c', secondary: '#f3e9d6', accent: '#93461a' }, bike: true },
   carousel: { maker: 'Grumbold', name: 'Carousel', line: 'Round and round, and always sideways. There is no brake in front.', wheelbase: 1.42, track: 0.18, radius: 0.343, tyre: 0.064, rear: [0.343, 0.07], size: [0.93, 1.06, 2.1], top: 1.88, eye: [0, 1.42, 0.25], gaze: 2.9, lid: [1.16, 0.62], pipes: [[0.174, 0.625, 0.73], [0.174, 0.728, 0.72]], paint: 'colours', limit: 9200, works: { primary: '#4d1b45', secondary: '#efe4c8', accent: '#e0a63a' }, bike: true },
+  buspass: { maker: 'Tuppence', name: 'Bus Pass', line: 'Gran has never missed the bus. She overtakes it.', wheelbase: 1.208, track: .81, radius: .199, tyre: .083, size: [1.02, 1.46, 1.893], top: 1.697, eye: [0, 1.269, .15], gaze: 3.2, lid: [1.026, .77], pipes: [[.21, .36, .898]], paint: 'colours', limit: 10800, works: { primary: '#58839a', secondary: '#fae7bd', accent: '#ae3039' }, shed: true },
+  collie: { maker: 'Wade', name: 'That’ll Do', line: 'The dog knows the way. The lamb has the notes.', wheelbase: 1.45, track: 1.028, radius: .304, tyre: .132, size: [1.39, 1.64, 2.25], top: 1.89, eye: [0, 1.446, .209], gaze: 3, lid: [1.2, .811], pipes: [[.277, .711, 1.079]], paint: 'colours', limit: 7300, works: { primary: '#962e1b', secondary: '#d5c9a2', accent: '#e09b2e' }, shed: true },
+  bog: { maker: 'Honcho', name: 'Bog Standard', line: 'A litre of V-twin. A winch in case the bog wins.', wheelbase: 1.518, track: 1.048, radius: .353, tyre: .151, size: [1.39, 1.415, 2.39], top: 1.996, eye: [0, 1.532, .279], gaze: 3.25, lid: [1.27, .86], pipes: [[.277, .711, 1.079]], paint: 'colours', limit: 8200, works: { primary: '#305352', secondary: '#dddfca', accent: '#ed6427' }, bike: true },
+  six: { maker: 'Saetta', name: 'Hit for Six', line: 'Six wheels. A 1.4 litre straight six. Hold on to 14,000.', wheelbase: 1.98, track: 1.212, radius: .328, tyre: .136, rear: [.328, .159], size: [1.53, 1.276, 3.39], top: 1.99, eye: [0, 1.497, .28], gaze: 3.3, lid: [1.25, .79], pipes: [[-.307, .858, 1.624]], paint: 'colours', limit: 14000, works: { primary: '#ad1627', secondary: '#f9ebcb', accent: '#ed9e20' }, bike: true },
+  candles: { maker: 'Kitami', name: 'Four Candles', line: 'One big cylinder. Steer with your thumb.', wheelbase: 1.31, track: .964, radius: .274, tyre: .112, size: [1.21, 1.12, 1.94], top: 1.85, eye: [0, 1.395, .252], gaze: 3.2, lid: [1.14, .64], pipes: [[.245, .61, .909]], paint: 'colours', limit: 10500, works: { primary: '#f7a80d', secondary: '#fff5cd', accent: '#224665' }, bike: true },
   longweekend: { maker: 'Grumbold', name: 'Long Weekend', line: 'The front wheel arrives on Friday. You arrive on Monday.', wheelbase: 2.34, track: 0.18, radius: 0.345, tyre: 0.038, rear: [0.33, 0.075], size: [0.84, 1.5, 3.19], top: 1.76, eye: [0, 1.34, 0.76], gaze: 2.9, lid: [1.45, 0.5], pipes: [[0.18, 0.81, 1.68], [0.18, 0.89, 1.68]], paint: 'colours', limit: 5700, works: { primary: '#63b7d2', secondary: '#f6e7c1', accent: '#d9472b' }, shed: true },
   fullenglish: { maker: 'Wade', name: 'Full English', line: 'Two eggs, three sausages, 2.3 litres. Don’t ride it on an empty stomach.', wheelbase: 1.695, track: 0.18, radius: 0.336, tyre: 0.075, rear: [0.323, 0.12], size: [0.99, 1.3, 2.41], top: 1.86, eye: [0, 1.47, 0.2], gaze: 2.9, lid: [1.24, 0.76], pipes: [[0.262, 0.26, 1.0], [0.27, 0.43, 0.95], [0.262, 0.6, 0.89]], paint: 'colours', limit: 6500, works: { primary: '#2f6b4a', secondary: '#f4ead2', accent: '#e8a21c' }, shed: true },
   boilwash: { maker: 'Norrbo', name: 'Boil Wash', line: 'No pistons. Just a very fast spin. Mind your socks.', wheelbase: 1.4, track: 0.18, radius: 0.3, tyre: 0.06, rear: [0.318, 0.091], size: [0.55, 1.12, 2.04], top: 1.6, eye: [0, 1.32, 0.0], gaze: 2.9, lid: [1.18, 0.86], pipes: [[-0.14, 0.93, 1.03], [0.14, 0.93, 1.03]], paint: 'colours', limit: 12500, works: { primary: '#eef1f2', secondary: '#3f7fb0', accent: '#d23a2e' }, shed: true },
@@ -639,6 +655,8 @@ export const CAR_SPEC: Record<CarId, CarSpec> = {
   centopiedi: { maker: 'Brenta', name: 'Centopiedi', line: 'A hundred feet. It wears six of them on the road.', wheelbase: 3.6, track: 2, radius: 0.63, tyre: 0.2, size: [2.42, 2.76, 6.7], top: 3.48, eye: [0.47, 2.34, -1.95], gaze: 2, lid: [1.9, 3.12], behind: [10, 5.2], pipes: [[-1.32, 3.06, -0.95], [1.32, 3.06, -0.95]], up: true, soot: true, lamps: 1.8, paint: 'colours', limit: 2500, works: { primary: '#8fb339', secondary: '#4c6b1f', accent: '#e8622c' }, shed: true },
   secondwind: { maker: 'Tuppence', name: 'Second Wind', line: 'Left, right, nice and slow. Hold the horn for a second wind.', wheelbase: 1.18, track: .18, radius: .35, tyre: .024, size: [.73, 1.22, 2.1], top: 1.92, eye: [0, 1.65, .06], gaze: 3.3, lid: [1.22, .79], pipes: [], paint: 'colours', limit: 6000, works: { primary: '#242321', secondary: '#f2d798', accent: '#b1482a' }, shed: true },
   soupkitchen: { maker: 'Norrbo', name: 'Soup Kitchen', line: 'Today: soup. Tomorrow: soup. Mind the pans.', wheelbase: 3.9, track: 2, radius: 0.63, tyre: 0.19, size: [2.48, 3.54, 6.5], top: 4.37, eye: [0.5, 2.6, -1.75], gaze: 2, lid: [2.02, 3.04], behind: [10.6, 6.3], pipes: [[-1.24, 0.72, 0.16], [1.24, 0.72, 0.16]], soot: true, lamps: 1.8, paint: 'colours', limit: 2300, works: { primary: '#e9e4d6', secondary: '#2b6a8c', accent: '#e6b422' }, shed: true },
+  soletrader: { maker: 'Plinth', name: 'Sole Trader', line: 'Four feet as standard. The floor was extra.', wheelbase: 2.53, track: 1.66, radius: .387, tyre: .158, size: [2.05, 2.03, 3.35], top: 2.06, eye: [.36, 1.519, -.111], gaze: 3.4, lid: [.94, .74], behind: [5.92, 2.54], pipes: [], paint: 'colours', limit: 6500, works: { primary: '#157978', secondary: '#ffd169', accent: '#fff0c6' }, shed: true },
+  ...MONSTER_SPEC,
 };
 /** an engine that is not the one CAR_SPEC speaks of: rpm where it stops, and whether it is a diesel */
 export interface OwnEngine { limit: number; diesel: boolean; note?: number }
@@ -697,7 +715,9 @@ export interface Settings {
 export function liveryOf(s: Settings, car: CarId = s.car): Livery {
   // A dealer's car can still be standing there when the settings of the normal game are back.
   const own = s.cars[car];
-  return { ...(own?.paint ?? CAR_SPEC[car].works), number: s.number, wrap: own?.wrap ?? 'none' };
+  const look: Livery = { ...(own?.paint ?? CAR_SPEC[car].works), number: s.number, wrap: own?.wrap ?? 'none' };
+  if (own?.body) look.body = own.body;
+  return look;
 }
 
 // ------------------------------------------------------------------------------------------------ the picture
@@ -710,7 +730,7 @@ export interface RivalFrame {
   /** The workshop trim of a private entry, also in the replay. */ engine?: OwnEngine; bare?: readonly string[];
   car: VehicleState; id: CarId; livery: Livery; metal: Settings['metal']; tyres: TyreId; /** picked by hand: they wear their ring */ ringed: boolean;
   lights: SceneFrame['lights']; horn: boolean; hornKind: HornKind;
-  /** whose onesie it is, when it is a machine with somebody on the driver's shoulders (src/shared/onesies.ts) */ mate?: CoDriverId;
+  /** whose onesie on the Piggyback, whose face in the Sole Trader */ mate?: CoDriverId;
   /** what happened to it since the last picture */ events: readonly SimEvent[];
   /** it was put somewhere else since the last picture */ jumped: boolean;
   /** something huge: its horn is heard from so many times as loud, and the rest of it nearly twice */ huge?: number;
@@ -722,7 +742,7 @@ export interface SceneFrame {
   /** In a maker’s window. Omitted everywhere else, including the normal garage. */
   dealer?: CarId;
   /** The shed. No sheet unless pull is set. Negative keeps it on, 0 waits for the first picture, then seconds since the tug. */
-  shed?: { id: CarId; pull?: number; standing?: boolean; /** how much larger than usual the room is drawn */ big?: number; shown(): void };
+  shed?: { id: CarId; pull?: number; red?: boolean; /** the flying cover has reached its hook */ caught?: boolean; standing?: boolean; /** how much larger than usual the room is drawn */ big?: number; shown(): void };
   /** spots on the car, when it is one that has them: finals won in it */ dots?: number;
   /** seconds since the last picture; 0 while time stands still (the picture still settles and sharpens) */
   dt: number;
@@ -754,6 +774,7 @@ export interface SceneFrame {
   cheering?: boolean;
   /** the horn is sounding: spectators wave and jump */
   horn: boolean;
+  /** seconds since a flower was thrown to this driver */ rose?: number;
   /** what happened since the last picture: dust, splashes, sparks, loosened panels */
   events: readonly SimEvent[];
   /** photo mode and replays: focus distance in metres and f-number; null = everything sharp */
@@ -781,6 +802,8 @@ export interface Reel {
   /** The other driver in this race, never a personal ghost. */
   rival?: { sampleCar(time: number, out: VehicleState): CarId | null } | null;
   time: number; readonly duration: number; sample(time: number, out: VehicleState): unknown;
+  /** Back on the road repairs the car. The first event after each repair, in tape order. */
+  readonly repairs?: readonly { time: number; first: number }[];
   /** To put what has already landed back in its place after winding through a throw. */
   readonly events?: readonly { time: number; event: SimEvent }[];
 }
@@ -821,7 +844,7 @@ export interface WorldView {
   /** that car can be drawn. When it could not be fetched it is asked for again now and then */
   readonly company: boolean;
   /** the car on the road when it is another than the one chosen in the settings (that one waits for the next start); null = the chosen one */
-  drive(car: CarId | null, shelf?: boolean): void;
+  drive(car: CarId | null, shelf?: boolean, race?: Livery): void;
   /** size of the canvas in real pixels */
   resize(width: number, height: number): void;
   /** instead of `frame` while the page runs but nothing is drawn: shows how fast the screen itself is */

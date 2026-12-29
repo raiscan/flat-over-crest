@@ -14,7 +14,7 @@ export class ShelfPage implements Page {
   readonly el = h('div', 'pv-page pv-shelfpage');
   constructor(private sh: Shell) {}
   enter(): void {
-    const { book, ctx } = this.sh, { units } = ctx.settings(), far = (miles: number) => distance(miles * MILE, units), all = Object.keys(LINES).filter(id => forSale().includes(id as PrivateCar) || book.album[id as PrivateCar] !== undefined) as PrivateCar[], had = all.filter(id => book.album[id] !== undefined).length;
+    const { book, ctx } = this.sh, { units } = ctx.settings(), far = (miles: number) => distance(miles * MILE, units), all = Object.keys(LINES).filter(id => book.album[id as PrivateCar] !== undefined || book.offered(id as PrivateCar) && forSale().includes(id as PrivateCar)) as PrivateCar[], had = all.filter(id => book.album[id] !== undefined).length;
     const how = (c: (typeof CLASSES)[number]) => { const best = book.best[c.id], won = book.won[c.id] ?? 0; return won > 1 ? `Won ${many(won, 'time').replace('two times', 'twice')}` : won ? 'Won' : best ? `Best place: ${placeWord(best)}` : CLASSES.indexOf(c) < book.open ? 'Still to be won' : `After ${finished(CLASSES[CLASSES.indexOf(c) - 1]!)}`; };
     clear(this.el); add(this.el, [
       h('div', 'pv-shelf', ...CLASSES.map(c => { const best = book.best[c.id] ?? 9; return h('div', '', trophy(best < 4 ? ((4 - best) as 1 | 2 | 3) : 0)); })),

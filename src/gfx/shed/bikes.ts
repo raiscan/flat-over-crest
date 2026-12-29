@@ -318,7 +318,7 @@ export function act(id: CarId): Act {
       const { car } = m, f = car.wheels[0], b = car.wheels[2], q = car.quat, state = car.shed;
       lunch?.update(m);
       parked = m.parked; inside = m.inside; rpm = car.rpm; speed = Math.abs(car.speed);
-      const steer = parked ? .43 : f.steer, travel = parked ? 0 : f.travel;
+      const steer = parked ? bike === 'teaspoon' ? .12 /* the tyre stays inside the fairing */ : .43 : f.steer, travel = parked ? 0 : f.travel;
       const lean = atan2(2 * (q[0] * q[1] + q[2] * q[3]), 1 - 2 * (q[0] * q[0] + q[2] * q[2]));
       const sinceMark = m.hill ? state?.[1] ?? 0 : 0, won = smoothstep(0, .53, -sinceMark);
       away = !!m.ground && sinceMark > 0;

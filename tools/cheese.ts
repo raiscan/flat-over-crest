@@ -2,14 +2,14 @@
  * bun tools/cheese.ts [--shed] [--bike conker] [--check]
  * The rider can see a wheel only in the chase camera, over the ground in front.
  * It takes forty steps for the rider to answer a change (a third of a second). */
-import { BIKES, type Controls, type Ground, type SimEvent, type StageData, type VehicleState } from '../src/contracts.ts';
+import type { Controls, Ground, SimEvent, StageData, VehicleState } from '../src/contracts.ts';
 import { CameraRig, newCamera } from '../src/game/camera.ts';
 import { neutral } from '../src/game/input.ts';
 import { FRAME, type Bike } from '../src/shared/bikes.ts';
 import { CHEESES, FLAG, type Wheel } from '../src/shared/cheese.ts';
 import { inGarage } from '../src/shared/shed.ts';
 import { ride } from './climb.ts';
-import { HILLS, solo } from '../src/shared/climb.ts';
+import { CLIMBERS, HILLS, solo } from '../src/shared/climb.ts';
 import { LEVELS } from '../src/shared/help.ts';
 import { clamp } from '../src/shared/mathx.ts';
 import { HillBike } from '../src/sim/climb.ts';
@@ -107,7 +107,7 @@ export function race(stage: StageData, ground: Ground, id: Bike) {
 
 if (import.meta.main) {
   const hill = HILLS.find(h => h.hill === 'cheese')!, stage = await generateStage(hill), ground = createGround(stage);
-  const args = process.argv.slice(2), bikes = (args.includes('--shed') ? Object.keys(FRAME).filter(solo) : BIKES).filter(id => !args.includes('--bike') || id === args[args.indexOf('--bike') + 1]);
+  const args = process.argv.slice(2), bikes = (args.includes('--shed') ? Object.keys(FRAME).filter(solo) : CLIMBERS).filter(id => !args.includes('--bike') || id === args[args.indexOf('--bike') + 1]);
   if (!bikes.length) throw new Error('No such bike');
   let eyes = 0, straight = 0, over = 0;
   const totals: Record<string, number> = {};

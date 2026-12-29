@@ -1,5 +1,6 @@
 import { CAR_SPEC, type RivalFrame, type SceneFrame } from '../contracts.ts';
 import { mateOf } from '../shared/onesies.ts';
+import { bodyFor } from './monsters/rack.ts';
 import { Car } from './car.ts';
 import { CarModel } from './carmodel.ts';
 import type { FrameBlock } from './frame.ts';
@@ -29,7 +30,7 @@ export class Guest {
     if (key === this.look && this.here) return;
     this.look = ''; this.car.adopt(null); // first the old one goes: there may not be room for three
     const mate = look.id === 'piggyback' ? mateOf(look.mate) : undefined;
-    const m = own?.id === look.id && own.mate === mate ? own.twin() : await CarModel.load(this.r.g, look.id, true, { look: look.livery }, mate);
+    const m = own?.id === look.id && own.mate === mate && own.shell === bodyFor(look.id, look.livery.body) ? own.twin() : await CarModel.load(this.r.g, look.id, true, { look: look.livery }, mate);
     m.paint(look.livery, look.metal); await m.dry();
     if (turn !== this.turn) { m.dispose(); return; }
     this.car.adopt(m); this.look = key;
@@ -44,12 +45,12 @@ export class Guest {
     this.on = !!o && this.here; this.car.faint = !!o?.ghost; if (o?.jumped) this.car.reset();
     const f = this.scene ??= { ...scene }; Object.assign(f, scene, { car: this.on ? o!.car : null, tyres: o?.tyres ?? 'gravel', ringed: !!o?.ringed, ghost: null, lights: o?.lights ?? scene.lights, events: o?.events ?? [], doors: false });
     if (o?.engine) { f.bare = o.bare; f.limit = o.engine.limit; f.odometer = undefined; }
-    this.car.rain = this.r.air.rain; this.car.update(f);
+    this.car.rain = this.r.air.rain; this.car.update(f, o?.id === 'soletrader' ? mateOf(o.mate) : undefined);
   }
   /** what the ground and the air around it have to know (see RIVAL in glsl.ts) */
   write(b: FrameBlock) {
     const m = this.car.model; if (!this.on || !m || this.car.faint) { b.set4('RivPos', 0, -1e4, 0, 0).set4('RivQuat', 0, 0, 0, 1).set4('RivSize', 0).set4('RivLamp', 0); return; }
     const { pos, quat } = this.car.where, g = this.car.glow, s = CAR_SPEC[m.id].size, power = g[0] > 0 ? this.r.air.lampPower ?? 14 : 0;
-    b.set4('RivPos', pos[0], pos[1], pos[2], 1 + power).set('RivQuat', quat).set4('RivSize', s[0] / 2, s[2] / 2, 0.2, s[1] * 0.85).set4('RivLamp', (g[2] * 0.35 + g[3] * 0.5) * 0.056, g[4] * 0.28, s[2] / 2, s[0] * 0.36);
+    b.set4('RivPos', pos[0], pos[1], pos[2], 1 + power).set('RivQuat', quat).set4('RivSize', s[0] / 2, s[2] / 2, 0.2, s[1] * 0.85).set4('RivLamp', this.car.tailGlow, this.car.backGlow, s[2] / 2, s[0] * 0.36);
   }
 }

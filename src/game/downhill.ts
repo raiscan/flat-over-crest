@@ -1,7 +1,7 @@
 /** The way back is a different event. Only the latch is shared with the climb, even for a bike borrowed from the shed. */
 import type { Bike } from '../shared/bikes.ts';
 import { RUNNERS } from '../shared/cheese.ts';
-import type { Hill } from '../shared/climb.ts';
+import { solo, type Hill } from '../shared/climb.ts';
 import { inGarage } from '../shared/shed.ts';
 import type { Medal } from '../ui/types.ts';
 
@@ -20,7 +20,7 @@ export interface DownResult {
 
 export const rosette = (place: number): Medal => place === 1 ? 'gold' : place <= (RUNNERS.length + 1) / 2 ? 'silver' : 'bronze';
 const valid = (place: number) => Number.isInteger(place) && place >= 1 && place <= RUNNERS.length + 1;
-const clocked = (id: Bike, time: number) => inGarage(id) && Number.isFinite(time) && time > 0 && time < 59;
+const clocked = (id: Bike, time: number) => inGarage(id) && solo(id) && Number.isFinite(time) && time > 0 && time < 59;
 
 export class DownBook {
   open = false;

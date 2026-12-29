@@ -1,3 +1,4 @@
+import { quad } from '../shared/quads.ts';
 import { CAR_SPEC, Hit, type CarId, type CameraMode, type Ground, type SceneFrame, type StageData, type Vec3, type VehicleState } from '../contracts.ts';
 import { landing, slide } from '../shared/climb.ts';
 import { frameOf, type Frame } from '../shared/bikes.ts';
@@ -69,7 +70,7 @@ export class CameraRig {
   private aside = 0; private turning = 0;
   /** pieces of wall that are taller than a car; how far a turned camera may go to the side between them, and to which side it leans */
   private readonly tall: number[] = []; private room = BESIDE; private lean = 0;
-  private car = CAR_SPEC.vesper; private bike?: Frame; private readonly wide?: number;
+  private car = CAR_SPEC.vesper; private bike?: Frame; private quad = false; private readonly wide?: number;
 
   constructor(private readonly stage: StageData, private readonly ground: Ground, readonly view: SceneFrame['camera']) {
     const data = stage.colliders.circles; this.wide = factsOf(stage.spec.place)?.crowns;
@@ -94,7 +95,7 @@ export class CameraRig {
     }
   }
 
-  setCar(id: CarId): void { this.car = CAR_SPEC[id]; this.bike = frameOf(id); this.cut(); }
+  setCar(id: CarId): void { this.car = CAR_SPEC[id]; this.bike = frameOf(id); this.quad = quad(id); this.cut(); }
 
   cut(): void { this.mustCut = true; this.shot = -1; this.recheck = this.shotTime = 0; }
   bump(magnitude: number): void { this.hit = Math.max(this.hit, saturate(magnitude)); }
@@ -334,7 +335,10 @@ export class CameraRig {
     const speedMix = saturate(this.speed / 46), phase = this.time * (35 + speedMix * 20);
     const grains = car.wheels[0].contact || car.wheels[1].contact ? 0.006 + Math.min(0.026, Math.abs(car.wheels[0].travel - car.wheels[1].travel) * 0.5) : 0.002;
     const { brawn = 0 } = this.car, rush = brawn && saturate((this.speed - 12) / 64), shove = brawn * car.throttle * car.boost * (car.airTime > 0 ? 0.3 : 1);
-    const jitter = shake * (speedMix * grains + this.hit * 0.12 + shove * 0.004 + brawn * rush * 0.004), roar = shake * (shove + brawn * rush) * 0.012;
+    // The first kick opens the view. What lasts while the jet burns is a much smaller tremor.
+    const jet = this.car === CAR_SPEC.stilts || this.car === CAR_SPEC.moonster ? car.shed?.[2] ?? 0 : 0;
+    const kick = jet ? saturate(1 - car.shed![1] * 3) : 0;
+    const jitter = shake * (speedMix * grains + this.hit * 0.12 + .04 * kick + .004 * jet + shove * 0.004 + brawn * rush * 0.004), roar = shake * (shove + brawn * rush) * 0.012;
     const bodyHeight = this.car.size[1], bodyLength = this.car.size[2], eye = this.car.eye, lid = this.car.lid, rope = this.car.hook ? 3.6 : 0 /* something bounces along behind it */, { behind } = this.car, long = Math.max(0, bodyLength - 5);
     const roof = this.car === CAR_SPEC.runnerbean, rack = this.car === CAR_SPEC.royal, board = this.car === CAR_SPEC.piggyback;
     head[0] = p[0]; head[1] = p[1] + (roof ? 1.36 : board ? 1.44 : bodyHeight * 0.63); head[2] = p[2];
@@ -356,7 +360,7 @@ export class CameraRig {
       aim[0] = arm[0] - Math.sin(facing) * 20; aim[1] = arm[1] - 20 * zAxis[1] * (lookBack ? -0.45 : 0.75) - (mode === 'cockpit' ? this.car.gaze ?? 1.15 : mode === 'bonnet' ? 0.75 : 0.1);
       aim[2] = arm[2] - Math.cos(facing) * 20;
       fov = mode === 'cockpit' ? (roof ? 70 : 60) + speedMix * 4 : (mode === 'bonnet' ? 54 : 58) + speedMix * 8; bank = clamp(xAxis[1] * 0.55, -0.34, 0.34); fov += rush * 8;
-      if (board || this.bike) {
+      if (board || this.bike || this.quad) {
         // The rider looks through the bend and keeps looking down the road when the front comes up.
         bank = clamp(xAxis[1] * .19, -.13, .13);
         const wheelie = this.bike?.wheelie ? car.shed?.[2] ?? 0 : 0;
@@ -498,6 +502,7 @@ export class CameraRig {
       fov = (far ? 47 : roof || board ? 54 : rack ? 53 : 50) + speedMix * 9 + rush * 7;
     }
 
+    if (isOnboard || mode === 'chase' || mode === 'far') fov += 7 * kick * shake;
     const dx = arm[0] - aim[0], dy = arm[1] - aim[1], dz = arm[2] - aim[2];
     const a = Math.atan2(dx, dz) + round, b = Math.atan2(dy, Math.hypot(dx, dz));
     const panDamp = cut ? 1 : damp(mode === 'menu' || mode === 'replay' ? 10 : 24, dt);

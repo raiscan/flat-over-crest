@@ -46,7 +46,8 @@ test('the power meter crosses zero when the car gives some back, even with the p
 test('every car has an age, a working gear display and room on the dial beyond its limiter', () => {
   const { hud, see } = panel();
   for (const id of ALL_CARS) {
-    expect(yearOf(id)).toBeWithin(1900, 2100);
+    if (id === 'soletrader') expect(yearOf(id)).toBeLessThan(0);
+    else expect(yearOf(id)).toBeWithin(1900, 2100);
     hud.setCar(id);
     if (id === 'secondwind') { see({}); expect((hud.el as unknown as El).querySelector('.foc-pedals')).toBeTruthy(); continue; } // two pedals where others have a dial
     for (const real of [false, true]) {
@@ -56,7 +57,7 @@ test('every car has an age, a working gear display and room on the dial beyond i
       expect(fraction({ low: 0, high, red: limit - 600, step: 1000 }, limit)).toBeLessThan(1);
       const dial = see({ rpm: limit, rpmMax: high, rpmRedline: limit - 600, gear: 2, power: CAR_SPEC[id].electric ? 1 : undefined });
       expect(dial.classList.contains(asBuilt(id))).toBe(true);
-      expect(dial.querySelector('.gear')!.textContent).toBe(CAR_SPEC[id].electric ? 'D' : '2');
+      expect(dial.querySelector('.gear')!.textContent).toBe(id === 'soletrader' ? '' : CAR_SPEC[id].electric ? 'D' : '2');
     }
   }
   expect(asBuilt('biscuit')).toBe('chrome');
@@ -120,4 +121,19 @@ test('all four rivals remain visible on a circuit even if they are level', () =>
   expect(el.querySelector('.next')!.textContent).toStartWith('Line');
   hud.begin(info);
   expect(dots.every(dot => dot.hidden)).toBe(true);
+});
+
+test('the Plinth shows its feet and the breath left in the runners', () => {
+  const { hud, see } = panel(), pose = vehicleState();
+  hud.setCar('soletrader'); pose.shed = [1, .25, 1, 0];
+  const dial = see({ pose }), bars = dial.querySelectorAll('.breath');
+  const lit = () => bars.filter(b => b.getAttribute('opacity') === '1').length;
+  expect(dial.classList.contains('feet')).toBe(true);
+  expect(dial.textContent).not.toMatch(/RPM|1000|kW/);
+  expect(lit()).toBe(10); expect(dial.querySelector('.speed')!.textContent).toBe('45');
+  pose.shed[2] = .25;
+  expect(see({ pose, gear: -1 }).querySelector('.gear')!.textContent).toBe('R');
+  expect(lit()).toBe(3);
+  pose.shed[2] = 0; see({ pose }); expect(lit()).toBe(0);
+  hud.setCar('vesper'); expect(see({}).classList.contains('feet')).toBe(false);
 });

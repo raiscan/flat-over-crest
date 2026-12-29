@@ -33,3 +33,14 @@ test('somebody of the field whose car does not come leaves no gap: the others ke
     const racing = cars.filter((_, i) => there[i]); expect(world.guests.slice(0, racing.length).map(g => g.look)).toEqual(racing); for (const g of world.guests.slice(racing.length)) expect(g.here).toBe(false); // the first of those who race is shown by the first guest, and so on
   }
 });
+
+test('two Sole Traders share the wood and stone and keep their own readers', async () => {
+  const own = model('soletrader'), g = guest(own), other = { ...look, id: 'soletrader', mate: 'gran' };
+  load.mockImplementation(async () => model('soletrader'));
+  await g.load(other);
+  expect(g.car.model.of).toBe(own); expect(load).not.toHaveBeenCalled();
+  let seen = '';
+  g.car.update = (_: unknown, who: string) => { seen = who; };
+  g.update(scene, { ...scene.rival, ...other }); expect(seen).toBe('gran');
+  g.update(scene, { ...scene.rival, ...other, mate: 'declan' }); expect(seen).toBe('declan');
+});

@@ -2,6 +2,8 @@
 
 Shapes and figures to look at and to argue about: seventeen bikes (one of them a secret), four ordinary race trucks and the Daft. No game files in here.
 
+The five [quads](../../docs/SHED.md#the-quads) are drawn directly in [art/range](../range/README.md#quads).
+
 The finished bikes are drawn in TypeScript on top of `cycle()` in `../range/motorcycle.ts`, with what `../range/bodywork.ts` adds: `docs/SHED.md`, "The motorcycles". **The clay here only decides what they look like**, and gives the figures in the terms of those files. Power, torque, gears and top speed in `machines.json` are those of the game: a test in `test/sim/bikes.test.ts` holds the two together.
 
 **Two rules.** What stands in the garage is a motorcycle of its time in real materials, with nothing on it that is only a gag: the joke is a line one notices at the second look. What stands in the shed may be silly. For both, the joke is built into a real part of the machine and not stuck onto it.

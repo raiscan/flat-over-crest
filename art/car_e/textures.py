@@ -186,7 +186,7 @@ def tyre():
     t0, t1 = int(H * .345), int(H * .655); d.rectangle([0, t0, Wd, t1], fill=(33, 31, 29)); ImageDraw.Draw(rg).rectangle([0, t0, Wd, t1], fill=230)
     for v in (.055, .095, .305, .695, .905, .945): dh.line([0, v * H, Wd, v * H], fill=168, width=3)
     for half in (0, 1):
-        st = Image.new('L', (Wd, 100), 0); it = [fit_h(text_img('TARN', 100, W, XB, .16), 58), fit_h(text_img('WIDE GRAVEL', 100, W, CB, .06), 38), fit_h(text_img('225/60 R15', 100, W, CSB, .03), 22)]
+        st = Image.new('L', (Wd, 100), 0); it = [fit_h(text_img('TARN', 100, W, XB, .16), 58), fit_h(text_img('WIDE BOY', 100, W, CB, .06), 38).resize((308, 38)), fit_h(text_img('225/60 R15', 100, W, CSB, .03), 22)]
         gap = (Wd / 2 - sum(t.width for t in it)) / len(it)          # the ring closes: no word is cut at the seam
         for rep in range(2):
             x = rep * Wd / 2 + gap / 2

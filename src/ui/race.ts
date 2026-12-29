@@ -1,6 +1,6 @@
 /** Loading, results, the replay bar and photo mode. */
 
-import { inShed, TRICK } from '../shared/shed.ts';
+import { inShed } from '../shared/shed.ts';
 import { CAR_SPEC, type StageSpec } from '../contracts.ts';
 import { PHOTO_FILTERS, type NavInput, type PhotoFilter, type PhotoParams, type ReplayFrame, type ResultsData, type StagePreview } from './types.ts';
 import { lessonOf } from './career.ts';
@@ -13,7 +13,8 @@ import { clear, h, toggle } from './dom.ts';
 import { LOOK_NAME, QUALIFYING, delta, distance, medalWord, placeWord, speedValue, stageTime, stageTimeWhole, whereabouts } from './format.ts';
 import { standing } from './privateer/journey.ts';
 import { emblem, icon, medalDisc, type Shown } from './glyphs.ts';
-import { bikeRows, shedResult } from './shed.ts';
+import { roseLine } from './roses.ts';
+import { bikeRows, shedResult, trickWord } from './shed.ts';
 import { RouteMap } from './route.ts';
 import { dustLine, dustTable, trucksLine } from './dust.ts';
 import { rwcLine, rxwcLine } from './rwc.ts';
@@ -57,6 +58,10 @@ export const RACE_CSS = css`
 .foc-results .foc-trow .t { width: 170u; text-align: right; }
 .foc-results .foc-trow.me .k, .foc-results .foc-trow.me .t { color: var(--sig); }
 .foc-results .hd { height: 40u; display: flex; align-items: flex-start; border-bottom: var(--hairline) solid var(--hair); }
+.foc-results.opened .foc-actions { gap: 34u; }
+.foc-results.opened .foc-action { font-size: 42u; }
+.foc.compact .foc-results.opened .foc-actions { gap: 18u; }
+.foc.compact .foc-results.opened .foc-action { font-size: 31u; }
 .foc-actions { position: absolute; left: 0; bottom: 78u; display: flex; gap: 56u; }
 .foc-action { font: 600 50u/1 'FOC Cond', sans-serif; letter-spacing: .04em; text-transform: uppercase; opacity: .5; padding: 10u 0 14u; border-bottom: 6u solid transparent; pointer-events: auto; transition: opacity .2s, border-color .2s; white-space: nowrap; }
 .foc-action.is-focus { opacity: 1; border-bottom-color: var(--sig); }
@@ -179,7 +184,7 @@ export class LoadingScreen implements Screen {
     this.facts.textContent = [distance(spec.length, this.ctx.settings().units), LOOK_NAME[spec.look], against && `You against ${against}`].filter(Boolean).join('  \u00b7  ');
     const lesson = lessonOf(spec, heat), club = this.ctx.host.privateer?.driving;
     const car = this.ctx.settings().car, other = this.ctx.host.two?.view().other?.car;
-    this.tip.textContent = raid ? 'Take care of the car. It has to get you home as well.' : inShed(car) ? `Try the horn.  ·  ${TRICK[car].word}` : lesson ?? TIPS[(club ? this.ctx.host.privateer.book.week : this.tipIdx) % TIPS.length];
+    this.tip.textContent = raid ? 'Take care of the car. It has to get you home as well.' : inShed(car) ? `Try the horn.  ·  ${trickWord(this.ctx, car)}` : lesson ?? TIPS[(club ? this.ctx.host.privateer.book.week : this.tipIdx) % TIPS.length];
     if (!inShed(car) && !(other && inShed(other)) && !lesson && !club) { this.tipIdx++; try { localStorage.setItem('foc.ui.tip', String(this.tipIdx % TIPS.length)); } catch { /* fine */ } }
     this.map.clear(); this.hasMap = false;
     const own = this.ctx.host.stages; // a random stage borrows the photograph of the fixed one that looks most like it
@@ -245,7 +250,7 @@ export class ResultsScreen implements Screen {
       if (next && times[next] > 0) el.appendChild(h('small', '', `${delta(d.time - times[next]).replace('+', '')} s from ${next}`)); return el;
     }, { car, platinum } = d, road = platinum && d.time <= platinum.time ? 'platinum' : d.medal; this.road = road;
     const top = h('div', d.dust?.trucks ? 'top trucks' : 'top',
-      h('div', 'foc-label sig rise', `${d.standing ? `${d.cup === 'rxwc' ? 'RXWC' : 'Rallycross'}  \u00b7  ${d.standing.heat ? QUALIFYING : 'Final'}` : d.dust ? `Dust Run  \u00b7  Stage ${d.dust.stage} of 8` : d.rwc ? `RWC  \u00b7  Road ${d.rwc.road} of ${d.rwc.of}` : whereabouts(d.spec)}  \u00b7  ${d.spec.name}`),
+      h('div', 'foc-label sig rise', `${d.standing ? `${d.cup === 'rxwc' ? 'RXWC' : 'Rallycross'}  \u00b7  ${d.standing.heat ? QUALIFYING : 'Final'}` : d.dust ? `Dust Run  \u00b7  Stage ${d.dust.stage} of 8` : d.rwc ? `RWC  \u00b7  Road ${d.rwc.road} of ${d.rwc.of}` : whereabouts(d.spec)}  \u00b7  ${d.spec.name}${d.spec.back ? '  ·  The other way' : ''}`),
       car ? h('div', 'bigtime both rise', h('div', 't', stageTime(d.time)), medalDisc(road, undefined, 'road'), inWords(road, d.medals, 'Road'), medalDisc(car.medal, undefined, d.bike ? 'bike' : 'car'), inWords(car.medal, car.medals, d.bike ? 'Bike' : 'Car'))
         : d.standing ? h('div', 'bigtime rise', h('div', 't', placeWord(d.standing.place)), d.standing.heat ? null : medalDisc(d.medal), h('div', 'medalword', d.standing.heat ? 'That is your place on the grid' : medalWord(d.medal)))
         : h('div', 'bigtime rise', h('div', 't', stageTime(d.time)), medalDisc(road), inWords(road, d.medals)),
@@ -271,6 +276,7 @@ export class ResultsScreen implements Screen {
     });
     if (d.penalty > 0) splits.appendChild(h('div', 'foc-trow', h('span', 'k', 'Penalties'), h('span', 't', ''), h('span', 'd bad', '+' + d.penalty.toFixed(0) + ' s')));
     if (d.bike) splits.append(...bikeRows(d.bike));
+    if (d.rose) splits.append(roseLine(d.rose));
 
     const targets = h('div', 'rise'), { standing } = d; targets.style.setProperty('--i', '8');
     targets.appendChild(h('div', 'hd', h('span', 'foc-label', standing ? standing.heat ? 'The grid' : 'The race' : d.dust ? 'Dust Run' : 'Times to beat')));
@@ -293,11 +299,14 @@ export class ResultsScreen implements Screen {
     if (d.longestJump > 0) small.push(`Longest jump ${units === 'mph' ? Math.round(d.longestJump * 3.28084) + ' ft' : d.longestJump.toFixed(0) + ' m'}`);
     if (small.length) targets.appendChild(h('div', 'foc-label small', small.join('  \u00b7  ')));
 
+    const opened = d.opened, away = opened ? [{ label: 'The other way', act: () => this.on.next(opened) }] : [];
+    toggle(this.el, 'opened', !!opened);
     const prize = d.reward?.cups.some(c => c.car), next = d.next, actions = [{ label: 'Try again', act: this.on.retry }, { label: 'Watch the replay', act: this.on.replay }, { label: 'Menu', act: this.on.quit }];
-    if (d.standing) { const { heat } = d.standing; this.bar.set([...(heat ? [{ label: 'To the final', act: this.on.final }] : d.rxwc?.gold ? [{ label: d.rxwc.next ? 'Next circuit' : 'Your trophy!', act: () => this.on.season('rxwc') }] : prize ? [{ label: 'Your prize!', act: this.on.quit }] : []), { label: heat ? 'Qualify again' : 'Final again', act: this.on.retry }, { label: 'Watch the replay', act: this.on.replay }, { label: d.cup === 'rxwc' ? 'RXWC' : 'Circuits', act: this.on.quit }]); }
-    else if (d.dust) { const { next, over } = d.dust, page = () => this.on.journey('page'); /* a prize waits at the menu's door: here the row is full */ this.bar.set([next ? { label: 'Next stage', act: () => this.on.journey('next') } : { label: over ? 'Your trophy!' : 'The end', act: page }, ...actions.slice(0, 2), ...(next ? [{ label: 'Dust Run', act: page }] : [])]); }
-    else if (d.rwc) { actions[2] = { label: 'RWC', act: this.on.quit }; if (d.rwc.gold) actions.unshift({ label: d.rwc.next ? 'Next road' : 'Your trophy!', act: () => this.on.season('rwc') }); this.bar.set(actions); }
+    if (d.standing) { const { heat } = d.standing; this.bar.set([...(heat ? [{ label: 'To the final', act: this.on.final }] : d.rxwc?.gold ? [{ label: d.rxwc.next ? 'Next circuit' : 'Your trophy!', act: () => this.on.season('rxwc') }] : prize ? [{ label: 'Your prize!', act: this.on.quit }] : []), ...away, { label: heat ? 'Qualify again' : 'Final again', act: this.on.retry }, { label: 'Watch the replay', act: this.on.replay }, { label: d.cup === 'rxwc' ? 'RXWC' : 'Circuits', act: this.on.quit }]); }
+    else if (d.dust) { const { next, over } = d.dust, page = () => this.on.journey('page'); /* a prize waits at the menu's door: here the row is full */ this.bar.set([next ? { label: 'Next stage', act: () => this.on.journey('next') } : { label: over ? 'Your trophy!' : 'The end', act: page }, ...away, ...actions.slice(0, 2), ...(next ? [{ label: 'Dust Run', act: page }] : [])]); }
+    else if (d.rwc) { actions[2] = { label: 'RWC', act: this.on.quit }; actions.unshift(...away); if (d.rwc.gold) actions.unshift({ label: d.rwc.next ? 'Next road' : 'Your trophy!', act: () => this.on.season('rwc') }); this.bar.set(actions); }
     else {
+    actions.unshift(...away);
     if (next) actions.unshift({ label: 'Next stage', act: () => this.on.next(next) });
     if (prize) actions.unshift({ label: 'Your prize!', act: this.on.quit }); // it waits at the menu's door
     // after a medal the natural next step is the next stage; without one it is another go
@@ -305,7 +314,7 @@ export class ResultsScreen implements Screen {
     }
 
     this.bits?.remove(); this.bits = platinum?.first ? this.el.appendChild(confetti(70)) : null;
-    this.safe.append(pageHead(d.standing?.heat ? 'Qualifying complete' : d.dust ? d.dust.over === null ? 'Stage complete' : 'You are there!' : d.rival?.won || d.standing?.place === 1 ? 'You won the race!' : d.standing ? 'Final complete' : 'Stage complete', this.purse.el), top, this.earned.el, h('div', 'tables', splits, h('div', ''), targets), this.bar.el, this.prompts.el);
+    this.safe.append(pageHead(opened ? 'The other way is open!' : d.standing?.heat ? 'Qualifying complete' : d.dust ? d.dust.over === null ? 'Stage complete' : 'You are there!' : d.rival?.won || d.standing?.place === 1 ? 'You won the race!' : d.standing ? 'Final complete' : 'Stage complete', this.purse.el), top, this.earned.el, h('div', 'tables', splits, h('div', ''), targets), this.bar.el, this.prompts.el);
     this.refresh(); this.earned.clear(); this.earned.el.classList.toggle('two', !!car); this.paid = false;
   }
   refresh(): void { this.prompts.set([{ nav: 'ok', label: 'Choose' }, { nav: 'left', label: 'Move' }]); }

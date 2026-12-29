@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { close, open, type El } from './page.ts';
-import { BIKES, type CarId, type StageSpec } from '../../src/contracts.ts';
+import { ALL_CARS, type CarId, type StageSpec } from '../../src/contracts.ts';
 import { DEFAULTS } from '../../src/game/records.ts';
 import { FRAME } from '../../src/shared/bikes.ts';
-import { HILLS, solo } from '../../src/shared/climb.ts';
+import { CLIMBERS, HILLS, solo } from '../../src/shared/climb.ts';
 import { HillBook, Round, type Try } from '../../src/game/climb.ts';
 import { altitude, HillScore, HillsScreen } from '../../src/ui/climb.ts';
 import type { Ctx } from '../../src/ui/core.ts';
@@ -34,12 +34,12 @@ test('a car driver can ride at once and keeps the car', () => {
 });
 
 test('choose any available solo bike, and only those, with the two shoulder buttons', () => {
-  const { page, starts, where, settings } = rider('mousetrap', [...Object.keys(FRAME) as CarId[], 'vesper', 'sidekick', 'piggyback']);
+  const { page, starts, where, settings } = rider('mousetrap', [...ALL_CARS]);
   const bikes = Object.keys(FRAME).filter(solo);
   for (const _ of bikes) { page.nav('start'); page.nav('tabR'); }
   expect(starts[0].bike).toBe('mousetrap');
   expect(starts.map(o => String(o.bike)).sort()).toEqual(bikes.sort());
-  expect(BIKES.every(b => starts.some(x => x.bike === b))).toBe(true);
+  expect(CLIMBERS.every(b => starts.some(x => x.bike === b))).toBe(true);
   page.nav('tabL'); page.nav('left'); page.nav('ok');
   expect(where.at(-1)).toBe(HILLS.at(-1)!.id); expect(settings.car).toBe('mousetrap');
   const one = rider('vesper', ['billycan']);
