@@ -18,6 +18,7 @@ function read(text: string | null): Book | null {
   return null;
 }
 
+const planted = (w: VehicleState['wheels'][number]) => w.contact;
 const grass = (w: VehicleState['wheels'][number]): boolean => w.contact && w.surface === Surface.Grass;
 export class Shed {
   private book = empty();
@@ -58,7 +59,7 @@ export class Shed {
   }
   private still = 0; private rolling = 0;
   private wet = -1;
-  begin(): void { this.counts.clear(); this.fresh.length = 0; this.wet = -1; this.whirl = this.back = this.field = 0; this.moved(); }
+  begin(): void { this.counts.clear(); this.fresh.length = 0; this.wet = -1; this.offAgain = false; this.stops = this.rounding = this.whirl = this.back = this.field = 0; this.moved(); }
   moved(): void { this.still = this.rolling = 0; }
 
   coast(dt: number, rolling: boolean): ShedCar | null {
@@ -78,9 +79,15 @@ export class Shed {
   private whirl = 0;
   turned(angle: number, dt: number): ShedCar | null { this.whirl += angle - this.whirl * .35 * dt; return Math.abs(this.whirl) < 4.6 || this.has('boilwash') ? null : this.deed('whirl'); }
 
-  private back = 0; private field = 0;
-  /** What brings the trucks on the road: flat out for a moment, metres in reverse, seconds with all wheels on the grass. The last two add up over a run. */
+  private offAgain = false; private stops = 0; private rounding = 0; private back = 0; private field = 0;
+  /** For the scooter count stops after moving off. For the farm quad count metres backed up on the grass. */
   drove({ gear, wheels }: VehicleState, speed: number, dt: number): ShedCar | null {
+    if (gear > 0 && speed >= 8) this.offAgain = true;
+    if (this.offAgain && speed < .2 && wheels.every(planted)) {
+      this.offAgain = false;
+      if (++this.stops === 2) return this.deed('stops');
+    }
+    if (gear < 0 && !this.has('collie') && wheels.every(grass) && (this.rounding += speed * dt) >= 5) return this.deed('rounding');
     if (speed > FLAT && !this.has('dafter')) return this.deed('flat');
     if (gear < 0 && !this.has('centopiedi') && (this.back += speed * dt) >= BACKWARDS) return this.deed('backwards');
     return speed > 3 && !this.has('marketday') && wheels.every(grass) && (this.field += dt) >= FIELD ? this.deed('field') : null;

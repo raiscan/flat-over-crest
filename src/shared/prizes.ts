@@ -52,7 +52,7 @@ export const secrets = (stages: readonly { id: string }[], real: (stage: string)
 /** what such a prize is called where it is handed out */
 export const SECRET = 'A secret prize', CROSS = 'Rallycross';
 /** A motorbike costs what it can do, as a car does. The Conker is everybody's: the slowest, the most forgiving, the first bike for anybody */
-const BIKE_PRICE: Partial<Record<GarageBike, number>> = { billycan: 15, mousetrap: 15, lighthouse: 20, elbows: 20, carryon: 30, organetto: 30, teaspoon: 15, settee: 20, tembo: 30, tabby: 35, carousel: 35 };
+const BIKE_PRICE: Partial<Record<GarageBike, number>> = { billycan: 15, mousetrap: 15, lighthouse: 20, elbows: 20, carryon: 30, organetto: 30, teaspoon: 15, settee: 20, tembo: 30, tabby: 35, carousel: 35, candles: 10, six: 45, bog: 25 };
 /** The truck that comes with its class, and what the others cost from then on, by what they can do (`offers` in src/game/purse.ts). Whoever has not got this one sees none of them. The last one has no price: it is a prize */
 export const FIRST_TRUCK = 'grandad' satisfies CarId;
 const TRUCK_PRICE: Partial<Record<CarId, number>> = { leek: 20, millepiedi: 30, kitchensink: 35 };

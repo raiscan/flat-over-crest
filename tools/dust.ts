@@ -20,7 +20,7 @@ const EVERYBODY = ALL_CARS.filter(id => goes(id) && (CARS.includes(id) || motorb
 /** --only conker,leek: just these, the others keep what they have. For new machines */
 const only = process.argv.indexOf('--only'), WHO = only < 0 ? EVERYBODY : EVERYBODY.filter(id => process.argv[only + 1]!.split(',').includes(id));
 /** what the horn is worth on those that have a boost: the computer on the track never touches it (tools/medals.ts). In the storm the search uses the horn itself */
-const HORN: Partial<Record<CarId, number>> = { puddle: 0.97, margherita: 0.9, sidekick: 0.9 };
+const HORN: Partial<Record<CarId, number>> = { buspass: .96, puddle: 0.97, margherita: 0.9, sidekick: 0.9 };
 /**
  * Gold is measured on the quicker of the track and the best line, with the feet of somebody who dares (tools/quickline.ts), for every machine by itself: the computer keeps to the middle of the road, brakes for every crest and never plans for more
  * than 114 mph, and on long straights and in open country all of that costs it up to a fifth. In the storm both the planned line and a driver seeing three lamps try both ways through the fork. A drive outside the lamps does not count. Silver, bronze and pace still go by the computer on the track; the first two of the others also go by gold.

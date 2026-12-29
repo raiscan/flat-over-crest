@@ -1,3 +1,4 @@
+import { quad } from './quads.ts';
 /**
  * The shed behind the garage: things with an engine that nobody asked for. A sofa, a tank, whatever has fewer wheels than a car should have.
  *
@@ -21,16 +22,16 @@ export const special = (id: CarId): id is ShedCar | GarageBike => inShed(id) || 
 export const roomFor = (id: CarId): number => ((CAR_SPEC[id].top ?? 0) > 3.2 ? 1.5 : 1);
 
 /** Motorbikes, in the order in which they came. A ghost knows its bike by the place in this list: put new ones at the end. */
-export const MOTORBIKES: readonly (ShedCar | GarageBike)[] = ['puddle', 'margherita', 'sidekick', 'billycan', 'conker', 'mousetrap', 'lighthouse', 'elbows', 'carryon', 'organetto', 'teaspoon', 'longweekend', 'fullenglish', 'boilwash', 'kettle', 'toaster', 'settee', 'tembo', 'tabby', 'carousel'];
+export const MOTORBIKES: readonly (ShedCar | GarageBike)[] = ['puddle', 'margherita', 'sidekick', 'billycan', 'conker', 'mousetrap', 'lighthouse', 'elbows', 'carryon', 'organetto', 'teaspoon', 'longweekend', 'fullenglish', 'boilwash', 'kettle', 'toaster', 'settee', 'tembo', 'tabby', 'carousel', 'candles', 'bog', 'six', 'collie', 'buspass'];
 export const motorbike = (id: CarId): boolean => (MOTORBIKES as readonly CarId[]).includes(id);
 /** Nobody keeps the score. */
 export const forFun = (id: CarId): boolean => inShed(id) && !motorbike(id);
 
-export const DEEDS = { tipped: 'royal', nap: 'potato', knocks: 'fishtank', splashes: 'puddle', finish: 'margherita', late: 'longweekend', breakfast: 'fullenglish', whirl: 'boilwash', rain: 'kettle', jump: 'sidekick', toots: 'piggyback', flat: 'dafter', field: 'marketday', slow: 'greatgrandad', backwards: 'centopiedi', supper: 'soupkitchen', coast: 'secondwind' } as const;
+export const DEEDS = { tipped: 'royal', nap: 'potato', knocks: 'fishtank', splashes: 'puddle', finish: 'margherita', late: 'longweekend', breakfast: 'fullenglish', whirl: 'boilwash', rain: 'kettle', jump: 'sidekick', toots: 'piggyback', flat: 'dafter', field: 'marketday', slow: 'greatgrandad', backwards: 'centopiedi', supper: 'soupkitchen', coast: 'secondwind', rounding: 'collie', stops: 'buspass' } as const;
 export type Deed = keyof typeof DEEDS;
 export const JUMP = 10, KNOCKS = 30, SPLASHES = 5, TOOTS = 10;
 /** the trucks: so fast, never faster than that (m/s), so many seconds on the grass and metres backwards */ export const FLAT = 50, SLOW = 13.9, FIELD = 10, BACKWARDS = 50;
-export const stickers = (id: CarId) => !frameOf(id) && id !== 'piggyback';
+export const stickers = (id: CarId) => !frameOf(id) && !quad(id) && id !== 'piggyback';
 
 /** A word on the button and the name of the event sent by the machine. A pizza counts only when it gets there. */
 export const TRICK: Record<ShedCar, { word: string; event: string; one: string; plural: string }> = {
@@ -50,6 +51,8 @@ export const TRICK: Record<ShedCar, { word: string; event: string; one: string; 
   marketday: { word: 'Leeks', event: 'toss', one: 'Bunch of leeks', plural: 'Bunches of leeks' },
   greatgrandad: { word: 'Cap', event: 'cap', one: 'Tip of the cap', plural: 'Tips of the cap' },
   centopiedi: { word: 'Wave', event: 'wave', one: 'Wave', plural: 'Waves' },
+  buspass: { word: 'Hare', event: 'hare', one: 'Hare', plural: 'Hares' },
+  collie: { word: 'Fetch', event: 'fetch', one: 'Good dog', plural: 'Good dogs' },
   secondwind: { word: 'Parp', event: 'parp', one: 'Parp', plural: 'Parps' },
   soupkitchen: { word: 'Dinner', event: 'dinner', one: 'Call to dinner', plural: 'Calls to dinner' },
 };

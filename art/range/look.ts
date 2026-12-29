@@ -22,6 +22,9 @@ import { vehicleState } from '../../src/game/pose.ts';
 import { BIKE_PIECE_OF, bikeTyres } from '../../src/gfx/biketyres.ts';
 import { parseGLB, type Node } from '../../src/gfx/glb.ts';
 import { actOf, type Moment } from '../../src/gfx/shed/index.ts';
+import { PIECE_OF } from '../../src/gfx/farmtyres.ts';
+import { quadTyres } from '../../src/gfx/quadtyres.ts';
+import { quad } from '../../src/shared/quads.ts';
 import { frameOf } from '../../src/shared/bikes.ts';
 
 import { dressed } from '../../src/gfx/shed/onesies/index.ts';
@@ -53,7 +56,11 @@ async function load(of: CarId, shape = ''): Promise<{ pieces: Piece[]; paint: V[
   const home = `assets/car/${existsSync(`assets/car/${of}/car.glb`) ? of : CAR_SPEC[of].like ?? of}/`, base = parseGLB(await Bun.file(`${home}car${shape}.glb`).arrayBuffer());
   const suit = of === 'piggyback' && mate !== 'rory' ? 'assets/onesies/' + mate : '';
   let nodes = suit ? dressed(base, parseGLB(await Bun.file(suit + shape + '.glb').arrayBuffer())) : base; const kind = TYRES.indexOf(opt('tyres') as never);
-  if (kind >= 0 && frameOf(of)) { const called = (n: Node) => ({ ...n, name: n.name.slice(0, 8) }), on = (n: Node) => /^wheel_[FR][LR]/.test(n.name), sets = bikeTyres(nodes.filter(on).map(called), CAR_SPEC[of], frameOf(of)!.road ? 1 : 0, Number(opt('lod', '0'))).slice(...BIKE_PIECE_OF[kind]![1]).flat(); nodes = [...nodes.map(n => on(n) ? { ...n, parts: n.parts.filter(p => p.material !== 'tyre') } : n), ...sets]; }
+  if (kind >= 0 && (frameOf(of) || quad(of))) {
+    const on = (n: Node) => /^wheel_[FRM][LR]/.test(n.name), hubs = nodes.filter(on).map(n => ({ ...n, name: n.name.slice(0, 8) })), level = Number(opt('lod', '0'));
+    const sets = quad(of) ? quadTyres(hubs, CAR_SPEC[of], level).slice(...PIECE_OF[kind]![1]) : bikeTyres(hubs, CAR_SPEC[of], frameOf(of)!.road ? 1 : 0, level).slice(...BIKE_PIECE_OF[kind]![1]);
+    nodes = [...nodes.map(n => on(n) ? { ...n, parts: n.parts.filter(p => p.material !== 'tyre') } : n), ...sets.flat()];
+  }
   const table = await Bun.file(home + 'tex/materials.json').json().catch(() => ({})) as Record<string, { base?: V; roughness?: number; metallic?: number; clearcoat?: number; opacity?: number; emissive?: V; textures?: Record<string, string> }>, names = new Set(nodes.flatMap(n => n.parts.map(p => p.material)));
   for (const [name, ...base] of [['slick', 0.017, 0.017, 0.018], ['steel_worn', 0.74, 0.75, 0.77], ['ring_gravel', 0.80, 0.20, 0.012], ['ring_road', 0.74, 0.72, 0.66], ['ring_snow', 0.07, 0.40, 0.92]] as [string, ...V][]) table[name] ??= { base, roughness: 0.6 }; // as in carmodel.ts
   if (suit) Object.assign(table, await Bun.file(suit + '.json').json());

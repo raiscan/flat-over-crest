@@ -11,6 +11,7 @@ import * as bikes from './bikes.ts';
 import * as fishtank from './fishtank.ts';
 import * as piggyback from './piggyback.ts';
 import * as potato from './potato.ts';
+import * as quads from './quads.ts';
 import * as royal from './royal.ts';
 import * as runnerbean from './runnerbean.ts';
 import * as sidekick from './sidekick.ts';
@@ -38,5 +39,5 @@ export interface Act {
   pose(name: string, turn: Quat, at: Vec3): Place | null | undefined;
 }
 
-const ACTS: Record<ShedCar | GarageBike, (id: ShedCar | GarageBike) => Act | null> = { runnerbean: runnerbean.act, royal: royal.act, potato: potato.act, fishtank: fishtank.act, puddle: bikes.act, margherita: bikes.act, billycan: bikes.act, conker: bikes.act, mousetrap: bikes.act, lighthouse: bikes.act, elbows: bikes.act, carryon: bikes.act, organetto: bikes.act, teaspoon: bikes.act, toaster: bikes.act, settee: bikes.act, longweekend: bikes.act, fullenglish: bikes.act, boilwash: bikes.act, kettle: bikes.act, secondwind: bikes.act, sidekick: sidekick.act, tembo: bikes.act, tabby: bikes.act, carousel: bikes.act, piggyback: piggyback.act, dafter: trucks.act, marketday: trucks.act, greatgrandad: trucks.act, centopiedi: trucks.act, soupkitchen: trucks.act };
+const ACTS: Record<ShedCar | GarageBike, (id: ShedCar | GarageBike) => Act | null> = { runnerbean: runnerbean.act, royal: royal.act, potato: potato.act, fishtank: fishtank.act, puddle: bikes.act, margherita: bikes.act, billycan: bikes.act, conker: bikes.act, mousetrap: bikes.act, lighthouse: bikes.act, elbows: bikes.act, carryon: bikes.act, organetto: bikes.act, teaspoon: bikes.act, toaster: bikes.act, settee: bikes.act, longweekend: bikes.act, fullenglish: bikes.act, boilwash: bikes.act, kettle: bikes.act, secondwind: bikes.act, sidekick: sidekick.act, tembo: bikes.act, tabby: bikes.act, carousel: bikes.act, piggyback: piggyback.act, dafter: trucks.act, marketday: trucks.act, greatgrandad: trucks.act, centopiedi: trucks.act, soupkitchen: trucks.act, candles: quads.act, six: quads.act, bog: quads.act, collie: quads.act, buspass: quads.act };
 export const actOf = (id: CarId): Act | null => ACTS[id as ShedCar]?.(id as ShedCar) ?? null;
