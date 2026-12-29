@@ -486,23 +486,85 @@ function gate(k: BodyKit) {
   if (!k.lod) k.box(sill, [0, 2.022, -4.055], [1.994, .084, .32], .014);
 }
 
+// The boards rattle on their bolts as the tyres come down.
+const clatter = [[0, .069, 446, 68, .47, 'clack'], [.037, .091, 228, 109, .31, 'thump'],
+  [.078, .077, 912, 201, .29, 'clack'], [.085, .131, 1667, 1521, .24, 'ring']] as const;
+
+// A slice of the front lawn came with it. Break the edge into sods and leave the roots dangling.
+function turf(k: BodyKit, s: number, x: number) {
+  const soil = '#653725', n = k.pick(13, 8, 5), far = k.lod === 2;
+  const rim = (y: number, r: number, torn = 0) => Array.from({ length: n }, (_, i): V => {
+    const a = i * Math.PI * 2 / n, d = r * (.94 + .09 * Math.sin(5 * a));
+    return [x + .181 * d * Math.sin(a), y + .023 * Math.sin(3 * a) + torn * Math.cos(5 * a), .232 * d * Math.cos(a)];
+  });
+  const hem = rim(.894, .728, .065), top = rim(1.079, 1);
+  k.rail(soil, [rim(.842, .431), hem, top]);
+  k.rail(green, [top, rim(1.142, 1.025)]);
+  if (!far) top.forEach(([u, y, v], i) => {
+    k.tube(i % 2 ? leaf : green, [u, y + .03, v], [u + .014 * s, y + .139 + .043 * Math.sin(i), v - .051], .031, .002, 4);
+    if (!k.lod) {
+      k.tube(leaf, [u, y + .044, v], [u - .014, y + .13, v + .034], .023, .002, 4);
+      const [a, b, c] = hem[i];
+      k.path(i % 3 ? soil : 'wood', [[a, b + .061, c], [a + .024, b - .028, c], [a, b - .098, c + .037]], .013, 4, .003);
+      if (i % 2) k.dark(.78 + .017 * i, () => k.oval(soil, [a, b + .044, c], [.039, .059, .037], 4, 2));
+    }
+  });
+  const bud: V = [1.556 * s, 1.294, -.208];
+  k.path(leaf, [[s * 1.464, 1.115, -.078], [s * 1.516, 1.19, -.172], bud], .015, 5, .009);
+  if (!far) k.tube(green, [s * 1.502, 1.171, -.157], [s * 1.543, 1.195, -.259], .034, .003, 5);
+  if (far) k.oval(paper, bud, [.023, .09, .09], 5, 3);
+  else for (let i = 0; i < 8; i++) {
+    k.rotate(bud, [i * Math.PI / 4, 0, 0], () =>
+      k.oval(paper, [bud[0], bud[1] + .057, bud[2]], [.014, .044, .022], k.lod ? 4 : 6, k.lod ? 2 : 3));
+  }
+  k.oval(brass, [s * 1.567, bud[1], bud[2]], [.031, .037, .037], k.pick(8, 6, 4), 3);
+}
+
+function sale(k: BodyKit, s: number) {
+  const near = !k.lod, far = k.lod === 2, x = 1.387 * s, post = .135;
+  k.rail(paper, [1.083, 2.894].map(y => {
+    const p = (u: number, v: number): V => [x + .068 * u, y + (y > 2 ? v * .048 : 0), post + .068 * v];
+    return [p(-1, -1), p(-1, 1), p(1, 1), p(1, -1)];
+  }));
+  turf(k, s, x);
+  for (const y of [1.315, 2.132]) {
+    k.box(iron, [x, y, post], [.148, .078, .187]);
+    if (!far) k.box('metal_bright', [x, y, post + .094], [.085, .059, .025]);
+  }
+  k.tube(iron, [s * .747, 2.135, post], [x, 1.315, post], .037, .037, 5);
+  // Chips down the edges of the whitewash.
+  if (near) for (const h of [1.143, 1.426, 2.627, 2.738]) {
+    const b = post + (h < 2 ? .045 : -.045);
+    k.tube('wood', [s * 1.454, h, b], [s * 1.455, h + .106, b + .004], .012, .002, 4);
+  }
+
+  // Stop the loose end after 106 mm of travel to keep it within the tyres’ width.
+  const pin: V = [s * 1.465, 2.172, post];
+  k.spring('board' + s, pin, { axis: [0, -s, 0], hz: 4.8, damping: .251, low: -.023, limit: .037,
+    force: [.012 * s, .016, .006], wind: .013, flutter: .016, move: m => .0024 * Math.sin(8 * m.time + s) }, () => {
+    const y = 2.241, z = -1.361;
+    k.rotate([0, y, z], [.049, 0, 0], () => {
+      k.box(paper, [s * 1.485, y, -1.257], [.049, .818, 2.923], near ? .008 : 0);
+      k.name(face(s), [s * 1.514, y, z], [2.68, .78], 'movinghouse', '#17294b');
+      if (!far) for (const h of [1.984, 2.482]) {
+        k.tube(iron, [s * 1.428, h, post], [s * 1.519, h, post], .048, .048, 8);
+        k.tube('metal_bright', [s * 1.511, h, post], [s * 1.549, h, post], .036, .032, 6);
+      }
+      const slip: V = [s * 1.535, 1.674, .062];
+      k.rotate(slip, [-.46, 0, 0], () => {
+        k.box(paper, slip, [.059, .329, .523], near ? .012 : 0);
+        k.number(face(s), [s * 1.57, slip[1], slip[2]], .404);
+        if (!far) k.tube(iron, [s * 1.496, 1.81, .218], [s * 1.582, 1.81, .218], .013, .017, 6);
+      });
+    });
+  });
+}
+
 function road(k: BodyKit) {
   k.box(iron, [0, 2.159, .05], [2.628, .118, 6.998], .025);
   k.both(s => {
     k.box(sill, [s * 1.229, 2.146, .056], [.169, .214, 7.005], .016);
     if (!k.lod) for (let j = 0; j < 4; j++) k.box(iron, [s * .867, 2.062, -2.914 + 1.971 * j], [.483, .068, .124], .014);
-    k.number(face(s), [s * 1.321, 2.159, 3.056], .3);
-    // Hang the estate board ahead of the rear bogie, below the sashes and outboard of the paint pot.
-    const l = 3.316, h = .495, z = -1.193, y = 2.106;
-    k.box(iron, [s * 1.438, y, z], [.053, h + .039, l + .196], k.lod ? 0 : .018);
-    k.words(face(s), [s * 1.469, y, z], [l, h], name, '#183e39', paper);
-    if (k.lod !== 2) for (const t of [-1, 1]) {
-      k.box(sill, [s * 1.466, y + t * (h / 2 + .005), z], [.026, .02, l + .151]);
-      k.box('wood', [s * 1.365, 2.157, z + t * l * .421], [.157, .147, .101]);
-      const end = z + t * (l / 2 + .038);
-      k.box(sill, [s * 1.471, y, end], [.024, h, .073]);
-      k.tube(brass, [s * 1.476, y, end], [s * 1.496, y, end], .027, .024, 8);
-    }
     k.box('lamp_tail', [s * .829, 2.097, 3.582], [.217, .08, .089]);
     k.box('lamp_brake', [s * .829, 2.19, 3.582], [.217, .08, .089]);
     if (k.lod !== 2) {
@@ -528,6 +590,7 @@ export default {
   id: 'movinghouse', name, frames: ['sixpence'],
   line: 'The neighbours come with it.',
   paint: ['#da2119', '#008481', '#eba91f'],
+  landing: v => v >= 3 ? clatter : undefined,
   horn: [[0, .046, 308, 201, .3, 'clack'], [.011, .514, 1374, 1371, .77, 'ring'], [.018, .376, 2196, 2188, .18, 'ring'],
     [.419, .074, 286, 192, .44, 'clack'], [.426, .654, 882, 876, .83, 'ring'],
     [.934, .367, 118, 117, .73, 'horn'], [.951, .37, 187, 167, .27, 'noise'], [1.311, .076, 248, 78, .49, 'clack']],
@@ -536,5 +599,6 @@ export default {
     homes.forEach((_, i) => house(k, i));
     k.both(s => twitch(k, s));
     washing(k); thief(k);
+    k.both(s => sale(k, s));
   },
 } satisfies Body;

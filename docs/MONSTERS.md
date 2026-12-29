@@ -193,6 +193,7 @@ k.reveal('lid', () => k.box('accent', [0, k.floor + .23, k.tail - .8], [.32, .16
 
 - `line` is one short sentence for the garage. `say` is a line kept for later. Nobody speaks it.
 - `paint: ['#692145', '#ffed93', '#d99925']` sets this body's three colours before the player changes them. Omit it to use the frame's.
+- On Stilts `jet: true` replaces the hop. Hold the horn for thrust, up to four seconds. After it cuts out, let it cool and press afresh. Give the initial bark as `horn`. The vehicle sends `m.burn` (how far open) and `m.heat` (how hot), both 0 to 1, to the picture. A spring with `exhaust: m => m.burn` is hidden when cold. Return 0 to hide or up to 1 to show and move by that fraction of `hop`. Only these parts may trail another 4.5 metres behind the jet.
 - `rim: 'accent'` paints the centres and rims of all the wheels together. Use any of the three paint colours, or leave the wheels as they came with the frame.
 - `engine: 'hum'` substitutes a quiet motor and four batteries for the V8 and its pipes. Otherwise leave the field out.
 - `bend(speed)` and `landing(speed)` can pick a sound on a clean turn or a hard landing. Return a list of steps made in advance, or undefined. Speed is m/s along the road for a bend and down on to it for a landing. The picture can pass on four different sounds at once.

@@ -9,8 +9,8 @@ import type { NavInput } from './types.ts';
 import { Prompts, pageHead, type Ctx, type Plan, type Screen } from './core.ts';
 import { css } from './css.ts';
 import { monster } from '../shared/monsters.ts';
-import { inShed, TRICK } from '../shared/shed.ts';
-import { shedDoor, showDoor, trickPic } from './shed.ts';
+import { inShed } from '../shared/shed.ts';
+import { shedDoor, showDoor, trickPic, trickWord } from './shed.ts';
 import { carPhoto } from './cups.ts';
 import { add, clear, h, s, svg, toggle } from './dom.ts';
 import { HELP_LINE, HELP_NAME, machineWord, whereabouts } from './format.ts';
@@ -91,7 +91,7 @@ export class ReadyScreen implements Screen {
       }, () => this.plan().go()),
       card('', '', [this.photo, this.carName], () => CAR_SPEC[ctx.settings().car].name, () => (this.plan().car ? `The ${word()} of your season. It drives on every road.` : `Choose your ${word()}, its paint and its ${inShed(ctx.settings().car) ? 'number' : 'tyres'}.`), () => { if (this.plan().car) ctx.host.sound('penalty'); else page('garage')(); }),
       card('', 'Set up', [this.tyre, h('div', 'v', this.thumbs)], () => inShed(ctx.settings().car) ? 'The shed' : `Set up the ${word()}`, () => {
-        const id = ctx.settings().car; if (inShed(id)) return `Try the horn.  ·  ${TRICK[id].word}`;
+        const id = ctx.settings().car; if (inShed(id)) return `Try the horn.  ·  ${trickWord(ctx, id)}`;
         const f = fit(), { spec } = this.plan(); if (f.tyres !== 'team' && f.tyres !== suits(spec).tyres) return 'These are the wrong tyres for this road!';
         const thumbs = thumbsFor(f, spec, this.ctx.settings()); return thumbs === 3 ? 'Just right for this road.' : fitWords(f) === 'Team' ? 'The team picks the tyres for you.' : thumbs === 2 ? 'Nearly perfect for this road.' : 'Another set-up would suit this road better.';
       }, () => inShed(ctx.settings().car) ? ctx.open('shed', true) : page('setup')()),

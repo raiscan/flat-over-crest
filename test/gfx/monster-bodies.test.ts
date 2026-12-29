@@ -351,3 +351,21 @@ test('a coat can pick out the rims at every distance and leave the axles and the
     expect(painted.find(p => p.name.startsWith('axle_'))).toEqual(plain.find(p => p.name.startsWith('axle_')));
   }
 });
+
+test('the nozzle sees the two readings from the tape. The walking beams never light a flame', () => {
+  const k = new BodyKit('stilts', 1), car = vehicleState();
+  k.spring('flame', [0, 2, 2], { exhaust: m => m.burn, hop: [0, 0, 3] }, () => {});
+  k.spring('hot', [0, 2, 2], { exhaust: m => !m.burn && m.heat > .8 ? m.heat : 0 }, () => {});
+  const s = springs(k.hinges, 'stilts'), beam = springs(k.hinges, 'sixpence');
+  const m: Moment = { car, time: 0, dt: 1 / 60, events: [], push: [0, 0, 0], parked: false, inside: false };
+  car.shed = [1, 0, 0, 0]; s.update(m); expect(s.pose('spring_flame')).toBeNull();
+  car.shed = [.5, 2, .75, .5]; m.time += m.dt; s.update(m); beam.update(m);
+  expect(s.pose('spring_flame')?.at[2]).toBe(4.25); expect(s.pose('spring_hot')).toBeNull();
+  expect(beam.pose('spring_flame')).toBeNull();
+  car.shed = [.01, 4, 0, .99]; m.time += m.dt; s.update(m);
+  expect(s.pose('spring_flame')).toBeNull(); expect(s.pose('spring_hot')).toBeTruthy();
+  const smoke = draw(k => k.spring('smoke', [0, 2.99, 2], { exhaust: m => m.burn }, () => k.box('trim', [0, 2.99, k.tail + 3], [.17, .22, .46])));
+  expect(() => checkShell('stilts', 0, smoke)).toThrow('needs a jet');
+  expect(() => checkShell('stilts', 0, { ...smoke, jet: true })).not.toThrow();
+  expect(() => checkShell('pogo', 0, { ...smoke, jet: true })).toThrow('needs Stilts');
+});

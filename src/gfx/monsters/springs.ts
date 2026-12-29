@@ -90,7 +90,7 @@ export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
       omega: (spec.hz ?? 2.6) * tau, phase: index * 2.4, angle: 0, rate: 0 };
   });
   const bend = new Bend();
-  const motion: Motion = { bend: Infinity, bendSpeed: 0, knock: Infinity, knockSpeed: 0, frontLeft: 0, frontRight: 0, side: 0, pitch: 0, landings: 0, pass: 0, toots: 0, time: 0, rear: 0, horn: 0, spin: 0, speed: 0, rpm: 0, throttle: 0, air: 0, brake: 0 };
+  const motion: Motion = { burn: 0, heat: 0, bend: Infinity, bendSpeed: 0, knock: Infinity, knockSpeed: 0, frontLeft: 0, frontRight: 0, side: 0, pitch: 0, landings: 0, pass: 0, toots: 0, time: 0, rear: 0, horn: 0, spin: 0, speed: 0, rpm: 0, throttle: 0, air: 0, brake: 0 };
   let when = -1, hitAt = -Infinity, cursor = 0, sample: VehicleState | undefined;
   function reset() {
     cursor = motion.landings = motion.toots = 0; when = -1; bend.reset(); hitAt = -Infinity; motion.knockSpeed = 0;
@@ -142,6 +142,8 @@ export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
     motion.side = (1 - 2 * (b * b + c * c)) * car.vel[0] + 2 * ((a * b + w * c) * car.vel[1] + (a * c - w * b) * car.vel[2]);
     motion.frontLeft = car.wheels[0].travel; motion.frontRight = car.wheels[1].travel;
     motion.rear = Math.max(-1, Math.min(1, car.wheels[2].steer / TRAVEL[id].rear)); motion.spin = car.wheels[2].spin;
+    motion.burn = id === 'stilts' ? car.shed?.[2] ?? 0 : 0;
+    motion.heat = id === 'stilts' ? car.shed?.[3] ?? 0 : 0;
     motion.speed = car.speed; motion.rpm = car.rpm; motion.throttle = car.throttle; motion.brake = car.brake; motion.air = car.airTime;
     for (const p of pins) {
       const { name, pin, spec, omega, axis, out } = p;
@@ -157,7 +159,8 @@ export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
       const limit = spec.limit ?? 1, low = spec.low ?? -limit;
       const t = ((car.shed?.[1] ?? 0) - (spec.delay ?? 0)) / (spec.duration ?? duration);
       motion.horn = t > 0 && t < 1 ? t : 0;
-      const up = Math.sin(motion.horn * Math.PI);
+      const up = spec.exhaust ? spec.exhaust(motion) : Math.sin(motion.horn * Math.PI);
+      if (spec.exhaust && (m.parked || !up)) { moving.set(name, null); continue; }
       const target = (spec.throttle ?? 0) * car.throttle + (spec.wind ?? 0) * speed + swing + (spec.rear ?? 0) * motion.rear
         + (spec.horn ?? 0) * up + (spec.move?.(motion) ?? 0)
         + (spec.flutter ?? 0) * speed * (Math.sin(time * omega + p.phase) + .38 * Math.cos(time * omega * 1.63));
