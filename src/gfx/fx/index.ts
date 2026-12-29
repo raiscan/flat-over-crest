@@ -37,6 +37,8 @@ export interface Effects {
   reset(): void;
   /** once per frame before r.render: emit from the car and events, move what lives on the CPU, send buffers */
   update(scene: SceneFrame): void;
+  /** The burner alone also works indoors, without bringing in the weather. */
+  inShed(scene: SceneFrame): Specks | null;
   /** n small bits from something light that has been knocked over (src/gfx/loose.ts), or the dust where it lands; now = the clock of the particles */
   shed(now: number, what: 'straw' | 'litter' | 'wood' | 'snow' | 'dust', x: number, y: number, z: number, vx: number, vy: number, vz: number, n: number): void;
   /** the tyre-mark map: tracks.bind(program) for a shader that includes TRACK_GLSL; set tracks.asDecal = false once the ground reads it */
@@ -336,6 +338,15 @@ class Fx implements Effects {
     for (let n = this.due(57, steam * 26, dt, 4); n > 0; n--) { const a = this.rnd() * dt; this.puff(now - a, at[0] + fx * (half - 0.25) - vx * a + this.sym() * 0.45, at[1] + 0.85, at[2] + fz * (half - 0.25) - vz * a + this.sym() * 0.45, vx * 0.85 + this.sym() * 0.4, vy * 0.3 + 1.2 + this.rnd(), vz * 0.85 + this.sym() * 0.4, at[1], [0.86, 0.88, 0.9], 0.2, 1.6 + this.rnd(), 1.1 + this.rnd(), 0.25 + 0.75 * steam, 0, 1.4, 0.8); }
   }
 
+  inShed({ car, camera, dt }: SceneFrame) {
+    if (!car?.shed?.[2] || !this.turbine?.(0)) return null;
+    if (dt > 0) {
+      this.jet(0, car, camera.pos, dt, this.r.time + dt);
+      this.specks.pool.send();
+    }
+    this.specks.cabin = null;
+    return this.specks;
+  }
   private jet(seat: number, car: CarPose, eye: Vec3, dt: number, now: number, faint = false) {
     const mount = this.turbine?.(seat);
     if (!mount) return;

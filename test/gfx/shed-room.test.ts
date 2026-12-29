@@ -1,5 +1,6 @@
 import { expect, spyOn, test } from 'bun:test';
 import { liveryOf } from '../../src/contracts.ts';
+import { Burner } from '../../src/gfx/fx/burner.ts';
 import { Room } from '../../src/gfx/shed/room.ts';
 import { Renderer } from '../../src/gfx/renderer.ts';
 import { DEFAULTS } from '../../src/game/records.ts';
@@ -88,7 +89,7 @@ test('the last choice stays hidden while fitting, a late arrival cannot start th
 }, 15000);
 
 test('the two coats on one frame need separate sheets, and a late delivery cannot give the surprise away', async () => {
-  const world = new World(plugIn()), room = new Showroom(), fit = spyOn(world.car,'underSheet');
+  const world = new World(plugIn()), room = new Showroom(), fit = spyOn(world.car,'underSheet'), fire = spyOn(Burner.prototype,'draw');
   const draw = () => {
     const frame = room.update(1/60, 'stilts', 'round', 16/9, false, DEFAULTS.cars.stilts.fit, 'gravel', 0);
     world.garage(frame); return frame.shed?.pull;
@@ -105,8 +106,15 @@ test('the two coats on one frame need separate sheets, and a late delivery canno
     room.reveal('stilts',true);
     for (let i=0; i<150 && !draw(); i++) await rest(5);
     expect(draw()).toBeGreaterThan(0); expect(world.car.where.on).toBeTrue();
+    expect(fire).not.toHaveBeenCalled();
+    const outside = [...world.r.veils];
+    for (let i = 0; i < 71; i++) draw();
+    expect(fire).toHaveBeenCalled();
+    expect(world.r.veils).toEqual(outside);
+    fire.mockClear();
     world.drive(null); room.shed('stilts',false); draw();
     expect(world.car.where.on).toBeFalse();
     await world.carReady(true); draw(); expect(world.car.where.on).toBeTrue(); expect(card.wrong).toEqual([]);
-  } finally { fit.mockRestore(); unplug(); }
+    expect(fire).not.toHaveBeenCalled();
+  } finally { fire.mockRestore(); fit.mockRestore(); unplug(); }
 }, 15000);
