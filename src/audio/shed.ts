@@ -221,7 +221,7 @@ export const SHED_HORNS: Record<ShedCar | GarageBike, HornSpec> = {
   // The programme is over.
   boilwash: { tune: [[0, 1976, .1], [.17, 1976, .1], [.34, 1976, .1]], chord: [], flare: 4200, ring: 3, soft: 1.9, attack: .003, scoop: 1, least: .03, level: .085 },
   // It is a kettle: first a breath, then a whistle that climbs, and it does not want to stop.
-  secondwind: { tune: [], chord: [1760], flare: 3400, ring: 6, soft: .7, attack: .004, scoop: 1, least: .06, level: .1 },
+  secondwind: { tune: [], chord: [1760], flare: 3400, ring: 6, soft: .7, attack: .004, scoop: 1, least: .06, level: .145 },
   kettle: { tune: [], chord: [], kettle: [1180, 1224], flare: 1700, ring: 1.2, soft: 2.6, attack: .05, scoop: 1, least: .3, level: .14 },
   // It has one because it must.
   toaster: { tune: [], chord: [554], flare: 3100, ring: 3.2, soft: 1.3, attack: .003, scoop: .98, least: .1, level: .155 },
