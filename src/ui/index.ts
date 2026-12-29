@@ -34,6 +34,7 @@ import { SETUP_CSS, SetupScreen } from './setup.ts';
 import { monster } from '../shared/monsters.ts';
 import { RearSign, REAR_CSS } from './rear.ts';
 import { inGarage, inShed } from '../shared/shed.ts';
+import { ole, ROSE_CSS } from './roses.ts';
 import { PASSWORD, SHED_CSS, ShedScreen, TrickSign, Uncover, trickPic } from './shed.ts';
 import { SHOP_CSS, ShopScreen } from './shop.ts';
 import { STICKERS_CSS, StickersScreen } from './stickers.ts';
@@ -70,7 +71,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   if (!style) {
     style = document.createElement('style');
     style.id = STYLE_ID;
-    style.textContent = BASE_CSS + ROUTE_CSS + MENUS_CSS + SETUP_CSS + SHOP_CSS + STICKERS_CSS + CUPS_CSS + PRESENT_CSS + STAGES_CSS + TRACKS_CSS + BACKDROP_CSS + RACE_CSS + CAREER_CSS + HUD_CSS + TOUCH_CSS + TWO_CSS + PAD_CSS + HELP_CSS + READY_CSS + PRIVATEER_CSS + RWC_CSS + DUST_CSS + SHED_CSS + REAR_CSS;
+    style.textContent = BASE_CSS + ROUTE_CSS + MENUS_CSS + SETUP_CSS + SHOP_CSS + STICKERS_CSS + CUPS_CSS + PRESENT_CSS + STAGES_CSS + TRACKS_CSS + BACKDROP_CSS + RACE_CSS + CAREER_CSS + HUD_CSS + TOUCH_CSS + TWO_CSS + PAD_CSS + HELP_CSS + READY_CSS + PRIVATEER_CSS + RWC_CSS + DUST_CSS + SHED_CSS + ROSE_CSS + REAR_CSS;
     document.head.appendChild(style);
   }
   root.classList.add('foc');
@@ -258,6 +259,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     look(true);
     const driving = next === 'drive';
     toggle(hud.el, 'is-in', driving);
+    if (!driving) hud.el.querySelector('.foc-ole')?.remove();
     toggle(root, 'touching', driving && ctx.device === 'touch');
     if (!driving) pad.release();
     if (driving) hud.measure();
@@ -395,6 +397,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     setHudVisible(visible) { hudWanted = visible; toggle(hud.el, 'is-hidden', !hudWanted); },
     twoChanged() { if (made.two instanceof TwoScreen) made.two.update(screen === 'two'); },
     shedChanged() { if (current instanceof ShedScreen) current.update(); else if (current instanceof GarageScreen) current.enter(); },
+    ole() { if (screen === 'drive') ole(hud.el); },
     found(id) { ctx.toast('Yours now  ·  ' + CAR_SPEC[id].name); toastEl.appendChild(trickPic(id)); },
     toast: ctx.toast,
 

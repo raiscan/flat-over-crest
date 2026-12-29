@@ -556,6 +556,7 @@ export interface GameUI {
   /** a small passing message at the bottom, for example 'Picture saved' */
   /** A key arrived or went away in another window. */ shedChanged?(): void;
   found?(id: ShedCar): void;
+  ole?(): void;
   toast(text: string): void;
 
   dispose(): void;

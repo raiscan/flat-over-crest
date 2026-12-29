@@ -1,14 +1,26 @@
-import type { VehicleState } from '../contracts.ts';
+import type { Controls, VehicleState } from '../contracts.ts';
 import { STEP } from './rules.ts';
+
+/** Room for the crowd's shouted word if ever we have it. */
+export function say(_word: 'OLÉ!'): void {}
 
 /** The crowd watches the real trick, not the horn button. */
 export class Flight {
+  private readonly delayed: Controls = { steer: 0, brake: 0, throttle: 0, handbrake: 0, shiftUp: false, shiftDown: false };
   private down = false;
   private held = 0;
   private performed = false;
   private after = 0;
 
   reset(): void { this.down = this.performed = false; this.held = this.after = 0; }
+
+  hands(car: VehicleState, controls: Controls): Controls {
+    const held = this.button(car, !!controls.aero);
+    if (held === !!controls.aero) return controls;
+    Object.assign(this.delayed, controls);
+    this.delayed.rear = controls.rear; this.delayed.aero = held;
+    return this.delayed;
+  }
 
   // If the front axle goes light first, save the tap until the back comes up.
   // Firing the jack straight away could turn a kerb into a jump of its own.

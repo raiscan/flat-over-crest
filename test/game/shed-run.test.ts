@@ -338,3 +338,25 @@ test('hold the horn to burn. The film keeps both readings, the record book stays
     game.finish(); expect(result.shed?.jet).toBeUndefined(); host.quit();
   } finally { hold(false); hand.mockRestore(); }
 });
+
+test('only the driver who just landed gets the flower, never the film or the rescue', async () => {
+  const { cars } = game.settings({});
+  game.shed.open('stilts');
+  game.settings({ car: 'stilts', cars: { ...cars, stilts: { ...cars.stilts, body: 'pickup' } } });
+  const ole = () => root.querySelector('.foc-ole')?.textContent;
+  for (const saved of [true, false]) {
+    await game.start('glen-1'); game.skipCountdown(); game.drive(gas()); pictures(3);
+    const c = game.state.car!;
+    c.vel[1] = 5; c.vel[2] = -28; pictures(2);
+    expect(c.airTime).toBeGreaterThan(0);
+    game.drive({ ...gas(), aero: true }); pictures(1); game.drive(gas());
+    for (let i = 0; i < 24 && c.airTime; i++) pictures(1);
+    expect(c.airTime).toBe(0); pictures(8); expect(ole()).toBeUndefined();
+    if (saved) host.resetCar();
+    pictures(4);
+    if (saved) expect(ole()).toBeUndefined(); else expect(ole()).toBe('OLÉ!');
+    game.finish(); expect(ole()).toBeUndefined();
+    game.replay(); pictures(34); expect(ole()).toBeUndefined();
+    menus.nav('back'); host.quit();
+  }
+});

@@ -1,6 +1,7 @@
 /** The shed keeps its own times and its own keys. Even a full shed must never evict a ghost from the record book. */
 import { CARS, Hit, SHED, Surface, type CarId, type Controls, type GarageBike, type ShedCar, type SimEvent, type VehicleState } from '../contracts.ts';
 import { BACKWARDS, DEEDS, FIELD, FLAT, KNOCKS, SPLASHES, TOOTS, type Deed } from '../shared/shed.ts';
+import { Flight } from './roses.ts';
 
 const KEY = 'foc.v1.shed';
 /** `cars` and `tried` may name machines that are not in the shed (any more): the motorbikes that moved to the garage, or one from a newer version. They stay in the book, and whoever had such a bike still has it. */
@@ -25,6 +26,7 @@ export class Shed {
   /** What happened on this run, for the figures and the pulling off of sheets at the finish. */
   readonly counts = new Map<string, number>();
   readonly fresh: ShedCar[] = [];
+  readonly flight = new Flight();
   constructor(private readonly storage: () => Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> = () => localStorage) { this.look(); }
 
   /** Also before each write, in case somebody has the game open twice. */
@@ -59,7 +61,7 @@ export class Shed {
   private still = 0;
   private wet = -1; private landed = -1;
   begin(): void { this.counts.clear(); this.fresh.length = 0; this.wet = this.landed = -1; this.whirl = this.back = this.field = 0; this.moved(); }
-  moved(): void { this.still = 0; }
+  moved(): void { this.still = 0; this.flight.reset(); }
 
   /** In driving time. A pause, a replay and the wait for the lights cannot help. */
   rest(dt: number, stopped: boolean, hands: Controls): ShedCar | null {
