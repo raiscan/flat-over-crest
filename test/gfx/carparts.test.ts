@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { ALL_CARS, CAR_SPEC, DEALER_ONLY } from '../../src/contracts.ts';
 import { PRIVATE_CARS, lineOf } from '../../src/shared/privateer/cars.ts';
 import { assemble } from '../../src/gfx/monsters/coach.ts';
-import { giveArms } from '../../src/gfx/arms.ts';
+import { undress } from '../../src/gfx/people/omit.ts';
 import { hangs, qturn } from '../../src/gfx/car.ts';
 import { CarModel, doorsOf, lampRows, lidsOf } from '../../src/gfx/carmodel.ts';
 import { Device } from '../../src/gfx/gl.ts';
@@ -124,7 +124,7 @@ test('every part and every window of every car stands where its finest model has
     for (const id of ALL_CARS) {
       if (id !== 'moonster' && !existsSync(`assets/car/${id}/car.glb`)) continue; const m = await CarModel.load(g, id); await m.whole; expect(m.fine).toBe(true);
       const want = new Set<string>(), nodes = id === 'moonster' ? assemble(id, 0).nodes : parseGLB(await Bun.file(`assets/car/${id}/car.glb`).arrayBuffer());
-      if (id !== 'moonster') giveArms(nodes, id);
+      if (id !== 'moonster') undress(nodes, id);
       for (const n of nodes) if (n.parts.length) { const p = m.parts[m.index.get(n.name)!]; expect([id, n.name, ...p.at, ...p.turn]).toEqual([id, n.name, ...n.translation, ...n.rotation]); } // the simpler model comes first, and in two cars its steering wheel sits elsewhere
       for (const n of nodes) if (n.name.startsWith('glass')) for (const p of n.parts) for (let i = 0; i < p.position.length; i += 3) want.add(mm(p.position[i], p.position[i + 1], p.position[i + 2]));
       const { bytes } = m.lods[0].glass as unknown as { bytes: Uint8Array }, v = new DataView(bytes.buffer, bytes.byteOffset), got = new Set<string>(), doors = new Set<string>();

@@ -2,19 +2,22 @@
 import type { Vec3 as V } from '../../contracts.ts';
 import { LOWER, SHIN, THIGH, UPPER } from '../shed/crew.ts';
 
-export const bones = ['chest', 'arm_L', 'sleeve_L', 'thigh_L', 'shin_L', 'boot_L', 'arm_R', 'sleeve_R', 'thigh_R', 'shin_R', 'boot_R', 'scarf'];
+export const bones = ['chest', 'arm_L', 'sleeve_L', 'thigh_L', 'shin_L', 'boot_L', 'arm_R', 'sleeve_R', 'thigh_R', 'shin_R', 'boot_R', 'scarf', 'glove_L', 'glove_R'];
 export const bind: V[] = [[0, 0, 0]];
 for (const s of [-1, 1]) bind.push([s * .19, .45, 0], [s * .19, .45 - UPPER, 0], [s * .092, 0, 0], [s * .092, -THIGH, 0], [s * .092, -THIGH - SHIN, 0]);
 bind.push([0, 0, 0]);
 export const grip = .45 - UPPER - LOWER, sole = -THIGH - SHIN;
+bind.push([-.19, grip, 0], [.19, grip, 0]);
 export const tau = 2 * Math.PI;
 export const stride = 32;
 
-export enum Suit { Wax, Rally, Leather, Jersey, Gown, Chef, Tweed, Hide, Animal }
+export enum Suit { Wax, Rally, Leather, Jersey, Gown, Chef, Tweed, Hide, Animal, Overall, Knit, Plain, Bright, Day }
 export enum Panel {
-  Back, Sleeve, Trouser, Seat, Neck, Facing, Edge, Belt, Buckle, Pocket, Tape, Glove, Palm, Boot, Sole, Heel, Sock, Bib, Eye, Beak, Yoke, Collar, ShirtEdge, Button, Scarf, Knot, Tail, Stripe, Thread, Team, Piping, Pad, Armour, Hump, Lapel, Tie, Skin, Holder, Count,
+  Back, Sleeve, Trouser, Seat, Neck, Facing, Edge, Belt, Buckle, Pocket, Tape, Glove, Palm, Boot, Sole, Heel, Sock, Bib, Eye, Beak, Yoke, Collar, ShirtEdge, Button, Scarf, Knot, Tail, Stripe, Thread, Team, Piping, Pad, Armour, Hump, Lapel, Tie, Skin, Holder, Webbing, Clasp, Driving, Finger, Thumb, Wristband, Count,
 }
-export enum Piece { Arms, Hands, Legs, ShinL, ShinR, Shoes, Upper, Coat, Wax, Riding, Scarf, Tails, Gown, Rabbit, Duck, Rally, Pads, Hump, Armour, Tweed, Chef, LongTails, Runner, Calf, Belly, Hatch, Holder, Count }
+// Adjacent pieces share a draw. Wheel through Shoes is the driver, Harness (or Rally) through
+// Hands the reader. Riders start at Arms and can carry on through Wax and Riding.
+export enum Piece { Wheel, Rally, Harness, Coat, Upper, Arms, Legs, ShinL, ShinR, Shoes, Hands, Wax, Riding, Scarf, Tails, Gown, Rabbit, Duck, Pads, Hump, Armour, Tweed, Chef, LongTails, Runner, Calf, Belly, Hatch, Holder, Count }
 export interface Pattern {
   vertices: Uint8Array; index: Uint16Array;
   /** first index of each piece. A drawing may take just the hands and forearms, e.g. from the saddle. */

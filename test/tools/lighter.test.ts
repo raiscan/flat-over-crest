@@ -3,12 +3,13 @@ import type { Cell } from '../../src/shared/files.ts';
 import type { Node } from '../../src/gfx/glb.ts';
 import { alike, carLayers, enough, fades, fit, fold, lightest, lowest, sheets, sizeOf } from '../../tools/lighter.ts';
 
-test('paint, fabric and the dye on a glove keep their coordinates, bare metal loses only unused data', () => {
+test('paint and printed fabric keep their coordinates, even an unprinted helmet can drop them', () => {
   const part = (material: string) => ({ material, position: new Float32Array(3), normal: Float32Array.of(1, 0, 0), index: Uint32Array.of(0), uv: Float32Array.of(0.5, 0.25), color: Uint8Array.of(115, 72, 65, 255) });
-  const [paint, cloth, metal, glove] = ['paint', 'suit', 'metal', 'leather'].map(part);
+  const [paint, cloth, metal, helmet] = ['paint', 'suit', 'metal', 'helmet'].map(part);
   const node = (name: string, parts: Node['parts']): Node => ({ name, parts, translation: [0, 0, 0], rotation: [0, 0, 0, 1], parent: -1 });
-  carLayers([node('body', [paint, cloth, metal]), node('hands.001', [glove])], ['suit']);
-  expect(paint).toEqual(part('paint')); expect(cloth.uv).toEqual(paint.uv); expect(glove.uv).toEqual(paint.uv);
+  carLayers([node('body', [paint, metal]), node('crew_driver.001', [helmet, cloth])], ['suit']);
+  expect(paint).toEqual(part('paint')); expect(cloth.uv).toEqual(paint.uv); expect(helmet.uv).toBeNull();
+  expect(helmet.color).toEqual(Uint8Array.of(115, 72, 0, 255));
   expect(metal.uv).toBeNull(); expect(metal.color).toEqual(Uint8Array.of(115, 72, 0, 255));
 });
 

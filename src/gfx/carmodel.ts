@@ -14,6 +14,7 @@ import { expect, fetchAhead, fetchImage, fetchJSON, forget, isFine, listing, RAN
 import { dustPlate, isScattered, tones, type Tone } from '../shared/stickers.ts';
 import { dressed } from './shed/onesies/index.ts';
 import { giveArms, type Arms } from './arms.ts';
+import { Cabin } from './people/cabin.ts';
 import { joint, undress } from './people/omit.ts';
 import { roundHelmets } from './people/helmet.ts';
 import { colours, dress, type Outfit } from './people/wardrobe.ts';
@@ -140,12 +141,20 @@ export function enlist(parts: Part[], index: Map<string, number>, nodes: Node[])
 /** Everything hangs where these nodes say. A cabin that was built anew has its wheel and needles elsewhere than the simpler models: whichever of them one sees from close by has the word. */
 export function hangUp(parts: Part[], index: Map<string, number>, nodes: Node[]) {
   for (const n of nodes) { const p = parts[index.get(n.name) ?? -1]; if (p && n.parts.length) { p.at = n.translation; p.turn = n.rotation; p.axis = thin(n); } }
-  const wheel = parts[index.get('steering_wheel') ?? -1], hands = parts[index.get('hands') ?? -1]; if (wheel && hands) hands.axis = wheel.axis;
 }
 
 /** Geometry and pictures of one car design: `assets/car/<id>/`. Everything opaque is one mesh, so a car is two draw calls (body, wheels). */
 export class CarModel {
   crew: Outfit[] = [];
+  cabin?: Cabin;
+  /** The close drawing can move the steering wheel. Keep the paint when it changes the fit. */
+  private seat(nodes: Node[], arms: Arms | null) {
+    this.arms = arms;
+    if (!arms) return;
+    const next = this.cabin = new Cabin(this.id, nodes, this.parts);
+    for (let i = 0; i < this.crew.length; i++) next.crew[i].dyes = this.crew[i].dyes;
+    this.crew = next.crew;
+  }
   lods: Lod[] = []; parts: Part[] = []; index = new Map<string, number>(); /** two rows of four numbers per material: colour + roughness; metalness, lacquer, KIND, picture layer */ private works = new Float32Array(8 * MAX_MATERIALS); names: string[] = [];
   /** Twins share both finishes. The bare car may have steel wheels while the works car wears alloys. */
   private road?: Float32Array;
@@ -171,10 +180,17 @@ export class CarModel {
     this.colors = array('srgb8a', 'car colours'); this.bumps = array('rgba8', 'car bumps'); this.livery = this.canvas(guest);
   }
   private canvas(guest: boolean): Tex { const n = (monsterFrame(this.id) ? 1024 : room.small ? 2048 : 4096) / (guest ? 2 : 1); return this.g.texture({ width: n, height: n, format: 'srgb8a', levels: 0, filter: 'mip', aniso: 8, name: 'livery' }); }
+  /** The close wheel can arrive after a rival has borrowed the car. The wheel and the
+   * sleeves change together, but each entrant keeps their own colours. */
+  borrowCrew() {
+    const m = this.of!;
+    this.cabin = m.cabin; this.arms = m.arms;
+    this.crew = m.crew.map((c,i) => ({ ...c, dyes: this.crew === m.crew ? c.dyes.slice() : this.crew[i].dyes }));
+  }
   /** The same kind of car in other colours. Let go of it before the one it borrows from. */
   twin(): CarModel {
     const t: CarModel = Object.assign(Object.create(CarModel.prototype), this, { of: this, guest: true, supplied: 0, mask: null, decals: null, digits: null, skin: null, sheets: new Map(), fetching: null, letGo: undefined, coat: null });
-    t.crew = this.crew.map(c => ({ ...c, dyes: c.dyes.slice() }));
+    t.borrowCrew();
     t.livery = t.canvas(true); return t;
   }
   /** resolves when the paint is on; what was only needed for painting goes at once */
@@ -249,9 +265,10 @@ export class CarModel {
     check();
     const [b, c, proxy] = await shapes;
     check();
-    m.arms = giveArms(b, id);
+    const arms = giveArms(b, id);
     if (live) { await breathe(); check(); }
-    giveArms(c, id); enlist(m.parts, m.index, b); hangUp(m.parts, m.index, b); m.crew = dress(id, m.index, m.mate, table);
+    enlist(m.parts, m.index, b); hangUp(m.parts, m.index, b);
+    if (arms) m.seat(b, arms); else m.crew = dress(id, m.index, m.mate, table);
     m.doors = doorsOf(b); m.lids = lidsOf(b); m.panes = panesOf(m.doors, m.lids, b);
     for (const nodes of [b, c]) {
       if (live) { await breathe(); check(); }
@@ -284,7 +301,7 @@ export class CarModel {
       arms = giveArms(nodes, this.id); await breathe(); enlist(this.parts, this.index, nodes); aimMirrors(nodes, CAR_SPEC[this.id].eye); await breathe(); soften(nodes); await breathe(); if (this.gone) return; fine = await this.build(nodes, 0);
     }
     const all = !this.gone && await this.pictures(table, true); if (this.gone) { if (fine) { this.g.freeMesh(fine.solid); this.g.freeMesh(fine.glass); } return; }
-    if (fine) { this.lods[0] = fine; this.arms = arms; hangUp(this.parts, this.index, nodes!); this.table(table); this.wipers = []; this.findWipers(nodes!); this.fine = true; if (this.coat && this.coat[0].wrap !== 'none') this.paint(...this.coat); }
+    if (fine) { this.lods[0] = fine; hangUp(this.parts, this.index, nodes!); this.seat(nodes!, arms); this.table(table); this.wipers = []; this.findWipers(nodes!); this.fine = true; if (this.coat && this.coat[0].wrap !== 'none') this.paint(...this.coat); }
     if (!all) throw new Error('some of its bumps are missing');
   }
   dispose() { this.gone = true; const g = this.g; this.strip(); if (this.of) { g.freeTexture(this.livery); return; } for (const l of new Set(this.lods)) { g.freeMesh(l.solid); g.freeMesh(l.glass); } for (const t of [this.colors, this.bumps, this.paintBumps, this.livery]) g.freeTexture(t); }
@@ -292,7 +309,7 @@ export class CarModel {
 
   /** position f32x3, normal s16x4, uv f32x2, colour u8x4, (part, material, and for tyres `outline`: under, lean) u8x4 */
   private async build(nodes: Node[], level: number, live = true): Promise<Lod> {
-    const hats = !level && !room.small && this.crew.length && this.id !== 'soletrader' ? roundHelmets(nodes) : null;
+    const hats = !level && !room.small && !this.cabin && this.crew.length && this.id !== 'soletrader' ? roundHelmets(nodes) : null;
     const wheel = (n: Node) => WHEELS.indexOf(n.name), all = nodes.filter(n => n.parts.length).sort((a, b) => wheel(a) - wheel(b)), ends: number[] = [], sets: number[] = []; let from = 0;
     const truck = this.truckWheels, wheels = this.shaped ? all.filter(n => wheel(n) >= 0) : [], spec = CAR_SPEC[this.id];
     const own = this.id === 'moonster' ? matadorTyres(wheels, level) : truck ? truckTyres(wheels, spec, spec.radius === .6 ? .33 : .35, level)

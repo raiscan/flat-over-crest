@@ -189,16 +189,16 @@ const squeeze = async (b: Uint8Array) => {
 /** the plain text of a pack, squeezed the same way */
 export const lightText = (b: Uint8Array): Promise<Uint8Array> => once(['text', PACKER], [b], () => squeeze(b));
 /** Only paint has chips (the blue channel). A bare material never reads its picture coordinates.
- * Keep those on the driver and the gloves: giveArms chooses the dye of a sleeve by them. */
+ * The gloves have already left their measurements on the wheel. */
 export function carLayers(nodes: ReturnType<typeof parseGLB>, pictures: string[]): void {
   for (const n of nodes) for (const p of n.parts) {
     if (p.material === 'paint') continue;
-    if (!pictures.includes(p.material) && !/^(hands|crew_driver)(\.|$)/.test(n.name)) p.uv = null;
+    if (!pictures.includes(p.material)) p.uv = null;
     if (p.color) for (let i = 2; i < p.color.length; i += 4) p.color[i] = 0;
   }
 }
 
-const CREW = hash('src/gfx/people/omit.ts', 'src/gfx/arms.ts');
+const CREW = hash('src/gfx/people/omit.ts', 'src/gfx/people/seats.ts', 'src/gfx/arms.ts');
 
 /** `smaller`: the smaller shapes of this car. They only say how many triangles each part may have, and come out of the full one (levels.ts) */
 export function lightModel(f: string, raw: Buffer, smaller: Buffer[] = []): Promise<Uint8Array> {

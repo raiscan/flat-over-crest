@@ -4,7 +4,7 @@ import { monsterFrame } from '../shared/monsters.ts';
 import type { Body } from './monsters/body.ts';
 import { bodyFor } from './monsters/rack.ts';
 import { vehicleState } from '../shared/pose.ts';
-import { ARM_PARTS, hold } from './arms.ts';
+import { hold } from './arms.ts';
 import { CarModel, KIND, MAX_MATERIALS, type Part } from './carmodel.ts';
 import { quad } from '../shared/quads.ts';
 import { special } from '../shared/shed.ts';
@@ -33,9 +33,19 @@ import { redPlaces, TRIP_GLSL, TRIPS, tripPlaces, tripRolls, tripSays } from './
 import { FROM_VERTEX, VEIL_GLSL, type Veil, type VeilContext } from './veil.ts';
 
 type V = [number, number, number];
-const qmul = (a: ArrayLike<number>, b: ArrayLike<number>): Quat => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
+const qmul = (a: ArrayLike<number>, b: ArrayLike<number>, q: Quat = [0,0,0,1]): Quat => {
+  q[0] = a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1];
+  q[1] = a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0];
+  q[2] = a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3];
+  q[3] = a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2];
+  return q;
+};
 const qaxis = (x: number, y: number, z: number, a: number): Quat => { const s = Math.sin(a / 2); return [x * s, y * s, z * s, Math.cos(a / 2)]; };
-export const qturn = (q: ArrayLike<number>, v: ArrayLike<number>): V => { const [x, y, z, w] = [q[0], q[1], q[2], q[3]], tx = 2 * (y * v[2] - z * v[1]), ty = 2 * (z * v[0] - x * v[2]), tz = 2 * (x * v[1] - y * v[0]); return [v[0] + w * tx + y * tz - z * ty, v[1] + w * ty + z * tx - x * tz, v[2] + w * tz + x * ty - y * tx]; };
+export const qturn = (q: ArrayLike<number>, v: ArrayLike<number>, out: V = [0,0,0]): V => {
+  const x = q[0], y = q[1], z = q[2], w = q[3], tx = 2 * (y * v[2] - z * v[1]), ty = 2 * (z * v[0] - x * v[2]), tz = 2 * (x * v[1] - y * v[0]);
+  out[0] = v[0] + w * tx + y * tz - z * ty; out[1] = v[1] + w * ty + z * tx - x * tz; out[2] = v[2] + w * tz + x * ty - y * tx;
+  return out;
+};
 
 const ROWS = 64, WHEEL_COPIES = 6;
 /** parts of the car that can come loose, and how they hang: hinge point (car space), axis, how far they swing */
@@ -52,22 +62,27 @@ export function hangs(name: string, turn: ArrayLike<number>, at: V, much: number
 
 /** the moving state of one car on screen: a table of where every part is now and was in the last picture */
 class Rig {
+  private rotation: Quat = [0,0,0,1]; private offset: V = [0,0,0];
   table: Tex; private data = new Float32Array(5 * ROWS * 4); pos: V = [0, 0, 0]; was: V = [0, 0, 0]; quat: Quat = [0, 0, 0, 1]; private fresh = true; blur = [0, 0, 0, 0];
   constructor(private r: Renderer) { this.table = r.g.texture({ width: 5, height: ROWS, format: 'rgba32f', filter: 'nearest', name: 'car parts' }); }
   restart() { this.fresh = true; }
   /** `local` gives each part its own turn and shift in the car's frame, or null to hide it */
-  set(parts: Part[], pos: V, quat: Quat, local: (p: Part, i: number) => { q: Quat; at: V; stretch?: number } | null, prevExtra?: (i: number) => { q: Quat; at: V } | null) {
+  set(parts: Part[], pos: V, quat: Quat, local: (p: Part, i: number) => { q: Quat; at: V; stretch?: number; hidden?: boolean } | null, firstBone = Infinity) {
     if (parts.length > this.table.height) {
       const g = this.r.g;
       g.freeTexture(this.table);
       this.table = g.texture({ width: 5, height: 128, format: 'rgba32f', filter: 'nearest', name: 'car parts' });
       this.data = new Float32Array(5 * this.table.height * 4); this.fresh = true;
     }
-    const d = this.data; void prevExtra; this.was = this.fresh ? [...pos] : this.pos; this.pos = [...pos]; this.quat = quat;
+    const d = this.data; this.was = this.fresh ? [...pos] : this.pos; this.pos = [...pos]; this.quat = quat;
     parts.forEach((p, i) => {
       if (i >= this.table.height) return; const o = i * 20, l = local(p, i); for (let k = 0; k < 8; k++) d[o + 8 + k] = d[o + k];
-      if (!l) d[o + 7] = 0; else { const q = qmul(quat, l.q), a = qturn(quat, l.at); d[o] = q[0]; d[o + 1] = q[1]; d[o + 2] = q[2]; d[o + 3] = q[3]; d[o + 4] = a[0]; d[o + 5] = a[1]; d[o + 6] = a[2]; d[o + 7] = 1; }
-      if (this.fresh || !d[o + 15]) for (let k = 0; k < 8; k++) d[o + 8 + k] = d[o + k]; d[o + 16] = p.at[0]; d[o + 17] = p.at[1]; d[o + 18] = p.at[2]; d[o + 19] = l?.stretch ?? 0;
+      if (!l) d[o + 7] = 0; else { const q = qmul(quat, l.q, this.rotation), a = qturn(quat, l.at, this.offset); d[o] = q[0]; d[o + 1] = q[1]; d[o + 2] = q[2]; d[o + 3] = q[3]; d[o + 4] = a[0]; d[o + 5] = a[1]; d[o + 6] = a[2]; d[o + 7] = l.hidden ? 0 : 1; }
+      const first = this.fresh || !d[o + 15] && (!l?.hidden || !d[o + 19]);
+      if (first) for (let k = 0; k < 8; k++) d[o + 8 + k] = d[o + k];
+      // A drawn part needs its rest position. A bone has no mesh and can keep last frame's length here.
+      d[o + 16] = i < firstBone ? p.at[0] : first ? l?.stretch ?? 1 : d[o + 19];
+      d[o + 17] = p.at[1]; d[o + 18] = p.at[2]; d[o + 19] = l?.stretch ?? 0;
     });
     this.fresh = false;
   }
@@ -89,6 +104,18 @@ class Rig {
     const o = i * 20;
     if (q) this.data.set(q, o + 8);
     else this.data.copyWithin(o + 8, o, o + 4); // The walking beam's other wheel has its own steering angle.
+  }
+  /** Cull a whole limb only when the same edge of the picture excludes both ends and the bend. */
+  outside(joints: Float32Array, radii: number[]) {
+    const v = this.r.view, p = v.planes, x = this.pos[0]-v.pos[0], y = this.pos[1]-v.pos[1], z = this.pos[2]-v.pos[2];
+    edge: for (let i = 0; i < 4 * v.planeCount; i += 4) {
+      for (let j = 0; j < radii.length; j += 2) {
+        const k = 20 * joints[4 * radii[j] + 3] + 4;
+        if (p[i]*(x+this.data[k]) + p[i+1]*(y+this.data[k+1]) + p[i+2]*(z+this.data[k+2]) + p[i+3] >= -radii[j+1]) continue edge;
+      }
+      return true;
+    }
+    return false;
   }
   wind = 0;
   visible(row: number) { return this.data[row * 20 + 7] > 0; }
@@ -332,7 +359,7 @@ export class Car implements Drawable {
   /** the lids on two upright exhausts: how far the gas lifts them, 0..1, a bang that is dying away, and a fan behind the radiator */ private lids = [0, 0]; private bang = 0; private fan = 0; /** the wheels in the mouths of two turbos */ private turbo = 0; /** how fast the fans of a fan car turn just now, 0..1: they follow the button in a quarter of a second */ private blow = 0;
   /** an electric car's paint shines: ribbons.ts */ private ribbons: Ribbons;
   /** the displays beside the wheel: for which model, where, and what they say; metres from start to finish, seconds on the road */ private trip = { of: null as CarModel | null, ...tripPlaces(undefined, -1) }; private long = 0; private clock = 0; /** where the rev counter is red without being painted so */ private red = new Float32Array(8);
-  private people: People; private nearCrew = 0;
+  private people: People; private nearCrew = 0; private behind = false;
   private lodMain = 0; private time = 0; rain = 0; /** 0 gravel, 1 road, 2 snow; wears its ring */ private tyres = [0, 0];
 
   /** `mine`: this is somebody else's car beside our own. Nobody looks out of it, and it is seen where our own is not: in our paint, our mirrors and the light of our lamps */
@@ -491,10 +518,14 @@ export class Car implements Drawable {
 
   private pose(rig: Rig, m: CarModel, pos: V, quat: Quat, wheels: { steer: number; spin: number; travel: number; spinRate?: number }[], car: VehicleState | null, dt: number, ghost: boolean) {
     const t = this.time, order = ['FL', 'FR', 'RL', 'RR', 'ML', 'MR'], big = CAR_SPEC[m.id].rear, slow = (k: number) => (big && k > 1 ? CAR_SPEC[m.id].radius / big[0] : 1) /* bigger wheels turn more slowly */, tow = ghost ? null : this.tow, act = ghost ? (m.id === 'piggyback' ? this.passenger?.act : this.ghostAct) : this.act; let load: Pose[] | null = null;
+    if (m.of && m.of.cabin !== m.cabin) m.borrowCrew();
     const wheel = car?.handwheel ?? wheels[0].steer * 11.5 /* a ghost only says where its front wheels point */, lean = qaxis(0, 0, 1, ghost ? 0 : this.bodyLean[0] * 0.004), arms = m.arms && !this.parked ? hold(m.arms, wheel, lean) : null;
     rig.wind = car && !this.parked ? Math.min(1, Math.abs(car.speed) / 25) : 0;
-    rig.set(m.parts, pos, quat, p => {
-      const n = p.name; let q: Quat = p.turn, at: V = p.at; if (act) { const own = act.pose(n, q, at); if (own !== undefined) return own; } if (n.startsWith('hands')) return arms?.[ARM_PARTS.indexOf(n as typeof ARM_PARTS[number])] ?? null;
+    const cabin = m.cabin;
+    if (arms) cabin?.arrange(m.arms!, arms, lean);
+    rig.set(cabin?.parts ?? m.parts, pos, quat, (p,i) => {
+      if (cabin && i >= cabin.first) return cabin.pose(i, this.parked, this.alone, this.inside && !ghost);
+      const n = p.name; let q: Quat = p.turn, at: V = p.at; if (act) { const own = act.pose(n, q, at); if (own !== undefined) return own; }
       if (n.endsWith('_codriver') && (this.alone || this.parked && n !== 'seat_codriver')) return null;
       if (ghost && /interior|crew|needle/.test(n)) return n === 'interior' || n.startsWith('crew') ? { q, at } : null;
       if (n.startsWith('wheel_') || n.startsWith('caliper_')) { const o = order.indexOf(n.slice(-2)), k = o > 3 ? o - 2 /* a third axle does what the last one does */ : o, w = wheels[k]; at = [at[0], at[1] + w.travel, at[2]]; q = qaxis(0, 1, 0, w.steer); if (n[0] === 'w') q = qmul(q, qaxis(1, 0, 0, -(w.spin * slow(k) % (Math.PI * 2)))); return { q, at }; }
@@ -515,7 +546,7 @@ export class Car implements Drawable {
       const pop = n === m.popup?.node ? m.popup : null; if (pop) { const k = (ghost ? this.ghostPop : this.pop).out; q = qmul(qaxis(1, 0, 0, -pop.tilt * k), q); at = [at[0], at[1] + pop.rise * k, at[2]]; }
       const on = pop ? 'bootlid' : n, loose = car ? this.loose.get(on) : undefined; if (loose) return hangs(on, q, at, loose * (1 + 0.35 * Math.sin(t * 23 + p.at[0] * 9) * Math.min(1, Math.abs(car!.speed) / 12)), m);
       return { q, at };
-    });
+    }, cabin?.first);
     // spinning is blurred by drawing the wheel several times, so for the motion of the picture the wheel only moves with the car
     let fast = 0; wheels.forEach((w, k) => { const i = m.index.get('wheel_' + order[k]); if (i === undefined) return; const rate = (w.spinRate ?? 0) * slow(k), turn = rate * Math.min(0.02, Math.max(dt, 1 / 240)) * 0.6 * (this.r.motionBlur > 0 ? 1 : 0.2); rig.blur[k] = Math.max(-1.3, Math.min(1.3, turn)); fast = Math.max(fast, Math.abs(turn)); if (Math.abs(turn) <= 0.06) return; const was = qmul(quat, qmul(qaxis(0, 1, 0, w.steer), qaxis(1, 0, 0, -(w.spin * slow(k) % (Math.PI * 2))))), twin = k > 1 ? m.index.get('wheel_' + order[k + 2]) : undefined; rig.before(i, was); if (twin !== undefined) rig.before(twin); });
     (rig as Rig & { copies: number }).copies = fast > 0.06 ? WHEEL_COPIES : 1; rig.send();
@@ -546,7 +577,7 @@ export class Car implements Drawable {
   /** passes in which our own car has no business: the pictures taken from its middle, and the light that comes out of it */
   private absent(pass: 'main' | 'g' | 'shadow' | 'probe', i: number): boolean { return this.faint && (pass === 'probe' || pass === 'shadow') || !this.mine && (pass === 'probe' || pass === 'shadow' && i === LAMP_VIEW); }
   private seen: boolean[] = [];
-  private rider: V = [0, 0, 0];
+  private rider: V = [0, 0, 0]; private aft: V = [0, 0, 1];
   collect(kind: 'main' | 'shadow' | 'probe', index: number, v: { planes: Float64Array; planeCount: number; pos: ArrayLike<number> }) {
     if (this.absent(kind, index)) return;
     const p = this.rig.pos, x = p[0] - v.pos[0], y = p[1] + .6 - v.pos[1], z = p[2] - v.pos[2];
@@ -563,7 +594,16 @@ export class Car implements Drawable {
       }
     }
     this.seen[kind === 'main' ? 0 : kind === 'shadow' ? 1 + index : 8 + index] = visible;
-    if (kind === 'main') { const d = distance * this.r.view.fov; this.lodMain = this.inside || d < 16 ? 0 : d < 48 ? 1 : 2; this.nearCrew = this.inside || d < 2.7 ? 0 : d < 12 ? 1 : 2; }
+    if (kind === 'main') {
+      const d = distance * this.r.view.fov;
+      this.lodMain = this.inside || d < 16 ? 0 : d < 48 ? 1 : 2;
+      this.nearCrew = this.inside || d < 2.7 ? 0 : d < 12 ? 1 : 2;
+      this.behind = false;
+      if (this.model?.cabin && this.nearCrew === 1 && d >= 3.8) {
+        const a = qturn(this.rig.quat, this.aft, this.rider);
+        this.behind = x*a[0] + y*a[1] + z*a[2] < -.83 * distance;
+      }
+    }
   }
   private bindBody(p: Program, m: CarModel, rig: Rig, eye: ArrayLike<number>, ghost: boolean) {
     const round = !ghost && this.tyres[0] === 1 && CAR_SPEC[m.id].bike && !quad(m.id);
@@ -592,7 +632,7 @@ export class Car implements Drawable {
   draw(pass: 'g' | 'shadow' | 'probe', index: number) {
     if (this.absent(pass, index)) return; const g = this.r.g, m = this.model, p = this.prog[pass]; g.cull('none');
     if (m && this.shown && this.seen[pass === 'g' ? 0 : pass === 'shadow' ? 1 + index : 8 + index]) { this.bindBody(p.use(), m, this.rig, this.eye(pass, index), this.faint); if (pass === 'probe') bindShadow(g, p, this.r.shadows.target.depth); this.drawSolid(p, m, this.rig, pass === 'g' ? this.lodMain : pass === 'probe' || index === LAMP_VIEW ? index === REAR_VIEW ? 1 : 2 : index === 0 ? Math.min(1, this.lodMain) : index === 1 ? 1 : 2, pass === 'shadow');
-      if (m.crew?.length) this.people.draw(m.crew, this.rig, pass === 'g' ? this.nearCrew : pass === 'shadow' && !index && !this.nearCrew ? 1 : 2, this.eye(pass, index), pass === 'shadow' ? p : null, pass === 'probe', this.faint ? this.ghostLook() : 0, this.dirt, this.dirtColor);
+      if (m.crew?.length) this.people.draw(m.crew, this.rig, pass === 'g' ? this.nearCrew : pass === 'shadow' && !index && !this.nearCrew ? 1 : 2, this.eye(pass, index), pass === 'shadow' ? p : null, pass === 'probe', this.faint ? this.ghostLook() : 0, this.dirt, this.dirtColor, pass === 'g' && this.behind);
     }
     if (pass === 'g' && this.ghostOn) { this.bindBody(p.use(), this.ghostOn, this.ghostRig, this.eye(pass, 0), true); this.drawSolid(p, this.ghostOn, this.ghostRig, 1);
       if (this.ghostOn.crew?.length) this.people.draw(this.ghostOn.crew, this.ghostRig, 1, this.r.view.pos, null, false, this.ghostLook(), this.dirt, this.dirtColor);

@@ -7,13 +7,17 @@ import type { SurfaceDef } from '../surface.ts';
  * A folded sleeve has a little more cloth to spare. Keep both the wind and the folds in the previous picture too. */
 export const BEND = `
 uniform vec4 uBones[${bones.length}], uFit; // pivots and rows, cosine and sine of the arch, build, speed (-1 from the saddle)
-uniform vec3 uEase; // room in the sleeve, a board pinned to the back, short scarf
+uniform vec4 uEase; // room in the sleeve, a board pinned to the back, short scarf, width in a car
+float span(int row, int frame) {
+  vec4 stored = texelFetch(uParts, ivec2(4,row), 0);
+  return frame == 0 ? stored.w : stored.x;
+}
 vec3 bend(int frame, float time, out vec3 normal, out float squeeze) {
   vec4 a = uBones[int(aExtra.x)], b = uBones[int(aExtra.y)];
   int elbow = b.w < 0.0 ? int(-b.w) - 1 : int(b.w);
   vec4 low = texelFetch(uParts, ivec2(frame, elbow), 0), at = texelFetch(uParts, ivec2(frame+1, elbow), 0);
   // From the saddle the upper arm is hidden. Its old turn must not tug the cuff in the next picture.
-  bool lowerOnly = uFit.w < -1.5 || (uFit.w < 0.0 && aExtra.w == ${Panel.Sleeve}u);
+  bool lowerOnly = uEase.w == 0.0 && (uFit.w < -1.5 || (uFit.w < 0.0 && aExtra.w == ${Panel.Sleeve}u));
   vec4 high = aExtra.x == aExtra.y || lowerOnly ? low : texelFetch(uParts, ivec2(frame, int(a.w)), 0);
   if (at.w == 0.0 && a.w >= 0.0) {
     // At a sprint the knees carry the wheel of feet and both shins disappear.
@@ -52,8 +56,36 @@ vec3 bend(int frame, float time, out vec3 normal, out float squeeze) {
     }
     if (uEase.z > .5 && aExtra.w == ${Panel.Tail}u) p = vec3(.9*p.x,p.y+.23*p.z,.68*p.z);
   }
+  vec3 shift = vec3(0);
+  if (uEase.w > 0.0) {
+    // In the cab, bones are measured in that particular car. Scale each half on its own side of
+    // the bend. The cap of a sleeve starts exactly on the armhole, even if the shoulder reaches.
+    float width = uEase.w, lower = span(elbow,frame);
+    float upper = a.w == b.w ? lower : span(int(a.w),frame);
+    float lengthwise = p.y > 0.0 ? upper : lower;
+    if (aExtra.x == 0u && aExtra.y != 0u) {
+      vec3 seat = texelFetch(uParts, ivec2(frame+1, int(a.w)), 0).xyz;
+      shift = (1.0 - weight) * (seat + qrot(high, b.xyz * vec3(width,upper,width)) - at.xyz);
+      lengthwise = mix(upper, lower, weight);
+    }
+    if (aExtra.w >= ${Panel.Driving}u) {
+      p += uBones[11].xyz * weight * vec3(aExtra.x == 12u ? -1.0 : 1.0, 1, 1);
+      lengthwise = width;
+    } else if (aExtra.x >= 12u) {
+      // The reader's gauntlet turns back into the sleeve.
+      int fore = int(aExtra.x == 12u ? uBones[2].w : uBones[7].w);
+      vec4 sleeve = texelFetch(uParts, ivec2(frame, fore), 0);
+      float cuff = smoothstep(.022,.09,p.y);
+      q = normalize(mix(q, dot(q,sleeve)<0.0 ? -sleeve : sleeve, cuff));
+      lengthwise = mix(width, max(width, span(fore,frame)), cuff);
+    }
+    // A close cut through the elbow keeps both sleeves inside the lining at full lock.
+    if (aExtra.x == 1u || aExtra.x == 6u) width *= (1.0 - .25 * weight * (1.0-weight)) * (1.0 - .215 * smoothstep(.135,.272,-p.y));
+    vec3 scale = vec3(width,lengthwise,width);
+    p *= scale; n = normalize(n / scale);
+  }
   normal = qrot(q, n);
-  vec3 pos = at.xyz + qrot(q, p);
+  vec3 pos = at.xyz + qrot(q, p) + shift;
   if (aExtra.w == ${Panel.Sleeve}u) {
     // Gravity projected across the arm. A loose sleeve has two flat sides and a fold at the bottom.
     vec3 axis = qrot(q, vec3(0,1,0)), down = axis * axis.y - vec3(0,1,0);
@@ -92,6 +124,7 @@ const FINISH = `
   float around = coat || strap || piece == ${Panel.Edge} || piece == ${Panel.Seat} || piece == ${Panel.Pocket} || piece == ${Panel.Tape} ? 1.0 :
     arm || piece == ${Panel.Facing} ? .46 : leg || piece == ${Panel.Sock} ? .51 : 1.0;
   vec2 st = vec2(u * around, v);
+  if (piece >= ${Panel.Driving}) st *= leather ? 1.75 : .72;
   if (piece == ${Panel.Pad} || piece == ${Panel.Hump} || piece == ${Panel.Armour}) st *= piece == ${Panel.Hump} ? vec2(.09,.28) : vec2(.104,.097);
   // The shallow undulations have their own, much longer repeat. Both rolls stay with the grain as the cloth turns.
   vec4 roll = texture(uThread, vec3(st / (nap ? .064 : leather ? .082 : tweed ? .097 : .042), dye.w)) - .5;
@@ -134,6 +167,39 @@ const FINISH = `
   } else if (piece == ${Panel.Edge} && suit == ${Suit.Gown}) {
     seam = abs(v-.121);
     thread = cord(v-.129,.0013,px);
+  } else if (piece == ${Panel.Driving} || piece == ${Panel.Thumb}) {
+    // Keep the short stitches on the sleeve side of the knuckles. The seam curves round the ball of the thumb.
+    bool thumb = piece == ${Panel.Thumb};
+    float back = abs(u) - (.023 - .14*v), inside = u + .051 + .007*sin(v * 43.0);
+    float turn = thumb ? abs(u-.003) : min(abs(back),abs(inside));
+    float extent = thumb ? smoothstep(.018,.03,-v)*(1.0-smoothstep(.134,.15,-v)) :
+      smoothstep(.011,.025,v) * (1.0 - smoothstep(.072,.088,v));
+    seam = turn - .003;
+    thread = cord(turn, .00084, px) * extent;
+    float dashed = mix(.57,.14+.86*smoothstep(-.51,-.03,cos(v*1160.0)),1.0-smoothstep(.0009,.0035,px));
+    vec3 cotton = leather ? vec3(.69,.488,.247) : vec3(.87,.863,.801);
+    albedo = mix(albedo, cotton, thread * dashed);
+    relief += .0007 * cord(turn,.003,px) * extent;
+    if (!thumb) {
+      float edge = smoothstep(.076,.083,abs(u));
+      albedo = mix(albedo, uDye[${Panel.Finger}].rgb, max(edge,smoothstep(.104,.118,v)));
+      seam = min(abs(seam),abs(abs(u)-.075));
+    }
+  } else if (piece == ${Panel.Wristband}) {
+    seam = abs(v-.1)-.009;
+    thread = cord(abs(v-.1)-.006,.00085,px);
+    vec2 centre = vec2(u+.033,v-.1);
+    float stud = 1.0 - smoothstep(.0045-px,.0045+px,length(centre));
+    albedo = mix(albedo, uDye[${Panel.Buckle}].rgb, stud);
+    relief += .0027 * stud;
+    seam = min(abs(seam),abs(length(centre)-.0055));
+  } else if (piece == ${Panel.Webbing}) {
+    float edge = abs(u) - .025;
+    seam = edge;
+    thread = max(cord(edge + .0025, .0012, px), .61 * cord(edge + .007, .001, px));
+    float rib = cos(u * 1430.0) * (1.0 - smoothstep(.0008,.003,px));
+    albedo *= 1.0 + .108 * rib;
+    relief += .0017 * cord(edge, .004, px);
   } else if (piece == ${Panel.Holder}) {
     float turn = max(side - .089, abs(y-.315)-.121);
     seam = turn + .013;
@@ -225,6 +291,11 @@ const FINISH = `
     float end = .21 + y;
     seam = abs(welt - .0087) + max(0.0, end - .044);
     thread = cord(end - .048, .0015, px);
+    if (suit == ${Suit.Rally} || suit == ${Suit.Bright}) {
+      float stripe = cord(end - .046, .005, px);
+      albedo = mix(albedo, uDye[${Panel.Piping}].rgb, stripe);
+      relief += .0015 * stripe;
+    }
     relief += cord(welt, .006, px) * .0013 * (1.0-smoothstep(.018,.053,end));
   } else if (piece == ${Panel.Boot}) {
     float welt = y + .935 - .039 - .018*smoothstep(.064,.136,-vRest.z);
@@ -237,6 +308,13 @@ const FINISH = `
   } else if (suit == ${Suit.Chef} && leg) {
     vec2 checks = smoothstep(-.09,.09,sin(st*381.0));
     albedo += (.265 * (checks.x+checks.y) + .165*checks.x*checks.y - .306) * (1.0-smoothstep(.003,.009,px)) + .284;
+  }
+  if (suit == ${Suit.Bright} && (coat || arm || leg)) {
+    float p = coat ? y - .365 + .32 * side : arm ? v - .15 : .51 * (u-.25);
+    float width = leg ? .018 : .048, outside = abs(p)-width;
+    albedo = mix(albedo, uDye[${Panel.Team}].rgb, 1.0-smoothstep(-px,px,outside));
+    albedo = mix(albedo, uDye[${Panel.Piping}].rgb, cord(outside-.011,.0085,px));
+    seam = min(seam, abs(outside-.021));
   }
   if ((suit == ${Suit.Rally} || suit == ${Suit.Leather} || suit == ${Suit.Jersey}) && (coat || arm || leg)) {
     float d = coat ? y - .329 - side*.36 : arm ? v - .174 : (.25 - u)*.51;
