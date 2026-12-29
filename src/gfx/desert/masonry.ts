@@ -1,11 +1,12 @@
 import type { StageData } from '../../contracts.ts';
-import { BANK, PIECE, SHAPES, STUFFS, archOf } from '../../stage/place/masonry.ts';
+import { PIECE, SHAPES, STUFFS, archOf } from '../../stage/place/masonry.ts';
 import { sphereVisible } from '../frame.ts';
 import type { Mesh } from '../gl.ts';
 import { uploadPart, type Part } from '../glb.ts';
 import type { Drawable, Renderer } from '../renderer.ts';
 import { CRAZED } from '../roads.ts';
 import { bindShadow, compileSurface, type SurfaceDef, type SurfacePrograms } from '../surface.ts';
+import { plough } from './plough.ts';
 
 /** Houses, towers, ships and walls made of plain pieces (src/stage/place/masonry.ts): what they are made of is painted by the shader, metre by metre, so nothing has to be downloaded */
 const surface: SurfaceDef = {
@@ -14,9 +15,11 @@ const surface: SurfaceDef = {
   vertex: `rel = uAt.xyz - uCam.xyz + aPosition; prevRel = rel + uCamDelta.xyz; normal = aNormal; vUV = aUv; vWhat = vec4(aExtra); vAt = aPosition + mod(uAt.xyz, 64.0);`,
   surfaceHead: `uniform float uHome; ${CRAZED}
 /* rows of stones or bricks: how far one is from the nearest joint, and a number for each stone */
-vec2 course(vec2 p, vec2 size) { p.y /= size.y; float row = floor(p.y); p.x = p.x / size.x + 0.5 * mod(row, 2.0) + 0.17 * hash21(vec2(row, 3.0)); vec2 f = fract(p); return vec2(min(min(f.x, 1.0 - f.x) * size.x, min(f.y, 1.0 - f.y) * size.y), hash21(vec2(floor(p.x), row))); }`,
+vec2 course(vec2 p, vec2 size) { p.y /= size.y; float row = floor(p.y); p.x = p.x / size.x + 0.5 * mod(row, 2.0) + 0.17 * hash21(vec2(row, 3.0)); vec2 f = fract(p); return vec2(min(min(f.x, 1.0 - f.x) * size.x, min(f.y, 1.0 - f.y) * size.y), hash21(vec2(floor(p.x), row))); }
+/* which way lumps of snow lean */
+vec3 dents(vec3 p) { return vec3(vnoise(p.yz) + 0.5 * vnoise(p.zy * 2.7 + 3.0), vnoise(p.zx + 7.0) + 0.5 * vnoise(p.xz * 2.7 + 5.0), vnoise(p.xy + 13.0) + 0.5 * vnoise(p.yx * 2.7 + 9.0)) - 0.75; }`,
   surface: `
-    if (dot(s.geo, s.rel) > 0.0) s.geo = s.normal = -s.geo; int what = int(vWhat.x + 0.5), win = int(vWhat.y + 0.5); float tone = vWhat.z / 255.0, seed = vWhat.w / 255.0; vec3 N = s.geo, c = vec3(0.5); float r = 0.85, flat_ = smoothstep(0.7, 0.8, abs(N.y));
+    bool heap = vUV.x > 3.0; if (!heap && dot(s.geo, s.rel) > 0.0) s.geo = s.normal = -s.geo; int what = int(vWhat.x + 0.5), win = int(vWhat.y + 0.5); float tone = vWhat.z / 255.0, seed = vWhat.w / 255.0; vec3 N = s.geo, c = vec3(0.5); float r = 0.85, flat_ = smoothstep(0.7, 0.8, abs(N.y));
     vec2 side = normalize(vec2(-N.z, N.x) + 1e-5), p = flat_ > 0.5 ? vAt.xz : vec2(dot(vAt.xz, side), vAt.y); if (abs(N.y) > 0.25 && abs(N.y) < 0.98) p = vec2(dot(vAt.xz, side), vAt.y / sqrt(max(0.05, 1.0 - N.y * N.y))); /* on a roof: along the eaves, and up the slope */
     float dist = length(s.rel), px = max(length(dFdx(p)), length(dFdy(p))), fine = 1.0 - smoothstep(0.02, 0.09, px), n1 = vnoise(p * 1.7 + seed * 40.0), n2 = vnoise(p * 9.0), n3 = vnoise(p * 0.35 + seed * 17.0);
     if (what == 0) { c = mix(mix(vec3(0.60, 0.52, 0.40), vec3(0.52, 0.32, 0.22), smoothstep(0.2, 0.45, tone)), mix(vec3(0.62, 0.60, 0.55), vec3(0.34, 0.42, 0.44), smoothstep(0.7, 0.9, tone)), smoothstep(0.45, 0.65, tone)) * (0.78 + 0.34 * n3 + 0.10 * (n1 - 0.5)); }
@@ -31,6 +34,10 @@ vec2 course(vec2 p, vec2 size) { p.y /= size.y; float row = floor(p.y); p.x = p.
     else if (what == 9) { /* cloth in stripes */ float b = step(0.5, fract((p.x + p.y * 0.0) / 0.9)); vec3 k = tone < 0.25 ? vec3(0.50, 0.045, 0.03) : tone < 0.5 ? vec3(0.05, 0.16, 0.34) : tone < 0.75 ? vec3(0.52, 0.30, 0.03) : vec3(0.06, 0.27, 0.15); c = mix(k, vec3(0.62, 0.59, 0.52), b) * (0.85 + 0.25 * n3); r = 0.9; s.model = MODEL_CLOTH; s.param = 0.2; }
     else if (what == 10) { s.model = MODEL_GLOW; s.albedo = tone < 0.3 ? vec3(1.0, 0.10, 0.04) : tone < 0.6 ? vec3(1.0, 0.62, 0.26) : vec3(1.0, 0.88, 0.66); s.param = min(0.95, max(0.02, uHome * 2.2) / 64.0); return; }
     else if (what == 11) { c = vec3(0.36, 0.35, 0.33) * (0.6 + 0.6 * tone) * (0.85 + 0.3 * n3) * (0.94 + 0.12 * n2); }
+    else if (heap) { /* snow that a plough has pushed aside (plough.ts): lumps, the more it was cut the more layers, one for every storm of the winter, and at its foot the grit of the road */
+      float cut = tone * (1.0 - smoothstep(0.30, 0.75, N.y)), up = vUV.y, bed = vnoise3(vec3(vAt.x * 0.12, up * 6.0, vAt.z * 0.12)) * 0.6 + vnoise3(vec3(vAt.x * 0.6, up * 17.0, vAt.z * 0.6)) * 0.4, grain = vnoise3(vAt * 7.0);
+      c = mix(vec3(0.80, 0.84, 0.90), mix(vec3(0.56, 0.63, 0.74), vec3(0.80, 0.84, 0.90), bed), cut) * (0.93 + 0.12 * grain); float grit = smoothstep(0.50, 0.74, vnoise3(vAt * 2.3) * 0.55 + vnoise3(vAt * 13.0) * 0.45) * (1.0 - smoothstep(0.05, 0.75, up)) * (1.0 - smoothstep(5.3, 6.1, vUV.x)); c = mix(c, vec3(0.25, 0.21, 0.17), 0.5 * grit);
+      s.normal = normalize(N + (dents(vAt * 3.1) * 0.55 + dents(vAt * 11.0) * 0.30) * fine * mix(1.0, 0.45, cut)); r = 0.75; s.model = MODEL_CLOTH; s.param = 0.5; }
     else if (what == 13) { /* snow that a plough has cut: one layer for every storm of the winter */ float bed = vnoise(vec2(p.x * 0.10 + seed * 7.0, p.y * 6.0)) * 0.6 + vnoise(vec2(p.x * 0.5, p.y * 17.0)) * 0.4; c = mix(vec3(0.56, 0.63, 0.74), vec3(0.80, 0.84, 0.90), mix(bed, 1.0, flat_ * 0.8)) * (0.94 + 0.10 * n2); r = 0.75; }
     else { c = mix(vec3(0.075, 0.115, 0.035), vec3(0.12, 0.17, 0.05), n1) * (0.8 + 0.4 * n2); s.model = MODEL_LEAF; s.param = 0.3;
       if (vUV.x < 0.0) { /* the leaf of a palm: a rib (x = -1) and a comb of narrow leaves to both sides (x = -2 at their tips), y metres along it */ float a = -1.0 - vUV.x, comb = abs(fract((vUV.y - 0.62 * a) / 0.115) - 0.5) * 2.0, full = mix(0.98, 0.22, a * a), w = fwidth(vUV.y) / 0.06; if (mix(comb, hash21(gl_FragCoord.xy), smoothstep(0.6, 1.6, w)) > full) discard; c = mix(vec3(0.085, 0.100, 0.034), vec3(0.17, 0.165, 0.060), 0.6 * a + 0.4 * seed) * (0.75 + 0.5 * n1); if (a < 0.07) c = vec3(0.19, 0.15, 0.065); } }
@@ -57,11 +64,6 @@ export class Shell {
   face(q: readonly (readonly number[])[], uv?: readonly (readonly [number, number])[]) {
     const a = q[0]!, b = q[1]!, d = q[3] ?? q[2]!, u = [b[0]! - a[0]!, b[1]! - a[1]!, b[2]! - a[2]!], w = [d[0]! - a[0]!, d[1]! - a[1]!, d[2]! - a[2]!]; let n = [u[1]! * w[2]! - u[2]! * w[1]!, u[2]! * w[0]! - u[0]! * w[2]!, u[0]! * w[1]! - u[1]! * w[0]!], l = Math.hypot(...n); if (l < 1e-6) { const c = q[2]!, v = [c[0]! - a[0]!, c[1]! - a[1]!, c[2]! - a[2]!]; n = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!]; l = Math.hypot(...n) || 1; }
     const o = this.p.length / 3; q.forEach((v, k) => { this.p.push(v[0]!, v[1]!, v[2]!); this.n.push(n[0]! / l, n[1]! / l, n[2]! / l); this.uv.push(...(uv?.[k] ?? [0.5, -1] as const)); this.x.push(...this.what); }); this.i.push(o, o + 1, o + 2); if (q.length > 3) this.i.push(o, o + 2, o + 3);
-  }
-  /** snow that a plough has cut: steep towards the road, a round edge, and behind it down to the ground again */
-  bank(v: readonly number[]) {
-    this.what = [STUFFS.indexOf('snow'), 0, 204, 90]; const cut = (o: number): number[][] => { const [x, z, ox, oz, foot, top, back] = v.slice(o, o + BANK) as [number, number, number, number, number, number, number], q = (a: number, y: number) => [x + ox * a, y, z + oz * a]; return [q(-0.75, foot), q(-0.72, top - 0.42), q(-0.60, top - 0.16), q(-0.34, top - 0.02), q(0.5, top), q(1.9, Math.min(top - 0.3, (top + back) / 2 + 0.2)), q(3.4, Math.min(back, top - 0.3))]; };
-    let was = cut(0); const end = (c: number[][]) => { for (let i = 1; i + 1 < c.length; i++) this.face([c[0]!, c[i]!, c[i + 1]!]); }; end(was); for (let o = BANK; o < v.length; o += BANK) { const now = cut(o); for (let i = 0; i + 1 < now.length; i++) this.face([was[i]!, now[i]!, now[i + 1]!, was[i + 1]!]); was = now; } end(was);
   }
   piece(v: readonly number[], o: number) {
     const shape = SHAPES[v[o]!]!, windows = v[o + 2]!, [x, y, z, yaw, W, H, L] = [v[o + 4]!, v[o + 5]!, v[o + 6]!, v[o + 7]!, v[o + 8]!, v[o + 9]!, v[o + 10]!], c = Math.cos(yaw), s = Math.sin(yaw), w = W / 2, l = L / 2;
@@ -94,7 +96,7 @@ export class Masonry implements Drawable {
   constructor(private r: Renderer) { this.p = compileSurface(r.g, surface); }
   load(stage: StageData): void {
     this.unload(); this.home = this.r.air.windows ?? 0; for (const p of stage.props) if ((p.type === 'blocks' || p.type === 'snowbank') && p.path) {
-      const shell = new Shell(); if (p.type === 'snowbank') shell.bank(p.path); else for (let i = 0; i < p.path.length; i += PIECE) shell.piece(p.path, i); if (shell.empty) continue; const [part, extra] = shell.done(), v = part.position, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < v.length; i++) { lo[i % 3] = Math.min(lo[i % 3]!, v[i]!); hi[i % 3] = Math.max(hi[i % 3]!, v[i]!); }
+      const shell = new Shell(); if (p.type === 'blocks') for (let i = 0; i < p.path.length; i += PIECE) shell.piece(p.path, i); if (shell.empty && p.type === 'blocks') continue; const [part, extra] = p.type === 'snowbank' ? plough(p.path, p.x, p.y, p.z) : shell.done(), v = part.position, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < v.length; i++) { lo[i % 3] = Math.min(lo[i % 3]!, v[i]!); hi[i % 3] = Math.max(hi[i % 3]!, v[i]!); }
       this.blocks.push({ mesh: uploadPart(this.r.g, part, extra), x: p.x, y: p.y, z: p.z, cx: p.x + (lo[0]! + hi[0]!) / 2, cy: p.y + (lo[1]! + hi[1]!) / 2, cz: p.z + (lo[2]! + hi[2]!) / 2, r: Math.hypot(hi[0]! - lo[0]!, hi[1]! - lo[1]!, hi[2]! - lo[2]!) / 2 });
     } this.seen = new Uint8Array(VIEWS * this.blocks.length);
   }

@@ -191,7 +191,7 @@ test('a motorbike on either side is a race like any other: the time counts', asy
 }, 30_000);
 
 test('every car is there to choose at the table, whatever has been won, and nobody takes it home', async () => {
-  await meet(); const car = () => game.settings({}).car, ui = pages.at(-1)!, forSale = () => root.querySelectorAll('.foc-row').some(e => e.textContent.startsWith('Buy this car') && e.style.display !== 'none' && e.parentNode?.parentNode?.parentNode); ui.go('menu'); await nap(20); game.settings({ car: 'tarn' }); ui.go('two'); await until(() => other.view().other?.car === 'tarn');
+  await meet(); const car = () => game.settings({}).car, ui = pages.at(-1)!, forSale = () => root.querySelectorAll('.foc-row').some(e => e.textContent.startsWith('Buy this ') && e.style.display !== 'none' && e.parentNode?.parentNode?.parentNode); ui.go('menu'); await nap(20); game.settings({ car: 'tarn' }); ui.go('two'); await until(() => other.view().other?.car === 'tarn');
   press('Car'); expect(game.state.screen).toBe('garage'); const seen = new Set<string>(); for (let i = 0; i < 60 && !seen.has(car()); i++) { seen.add(car()); expect(forSale()).toBe(false); key('right'); }
   expect([...seen].sort()).toEqual([...CARS, ...BIKES].filter(id => !CAR_SPEC[id].soon && !WON.has(`car:${id}`)).concat(SHED).sort());
   for (let i = 0; i < 60 && car() !== 'lama'; i++) key('right'); key('back'); expect(game.state.screen).toBe('two'); await until(() => other.view().other?.car === 'lama');
@@ -206,7 +206,7 @@ test('the trucks in the garage: unseen, then Grandad and three with padlock and 
   const row = (name: string) => root.querySelectorAll('.is-in .foc-row').find(e => e.style.display !== 'none' && e.textContent.startsWith(name)); own.earn(60); const had = own.coins;
   ui.go('two'); press('Car'); expect(seen()).toEqual([]); key('back'); press('Back'); ui.go('garage'); expect(seen()).toEqual([]);
   own.give('grandad'); own.unwrapped('grandad'); ui.go('menu'); ui.go('garage'); expect(seen()).toEqual(['grandad', 'leek', 'millepiedi', 'kitchensink']);
-  for (let i = 0; i < 90 && car() !== 'leek'; i++) key('right'); expect(row('Buy this car')!.textContent).toContain('20 coins'); expect(row('Set up the car')).toBeUndefined(); row('Buy this car')!.click(); expect(own.owns('car:leek')).toBe(true); expect(own.coins).toBe(had - 20); expect(row('Buy this car')).toBeUndefined();
+  for (let i = 0; i < 90 && car() !== 'leek'; i++) key('right'); expect(row('Buy this truck')!.textContent).toContain('20 coins'); expect(row('Set up the truck')).toBeUndefined(); row('Buy this truck')!.click(); expect(own.owns('car:leek')).toBe(true); expect(own.coins).toBe(had - 20); expect(row('Buy this truck')).toBeUndefined(); expect(row('Set up the truck')).toBeDefined();
   key('right'); expect(car()).toBe('millepiedi'); key('back'); expect(car()).toBe('leek'); // whoever does not buy leaves with the last one of their own
   ui.go('shop'); expect(root.querySelectorAll('.is-in .foc-kit')[0]!.querySelectorAll('.foc-tile').filter(t => t.style.display !== 'none').length).toBe(1); expect(text()).not.toContain('undefined'); // nobody sells an engine for it
   for (const page of ['rwc', 'rxwc'] as const) { ui.go(page); expect(car()).not.toBe('leek'); ui.go('menu'); expect(car()).toBe('leek'); } // it waits outside

@@ -292,9 +292,9 @@ test('the shoulders go along the ten headings, round and round, from every page 
     const at = order.indexOf(on()[0]!), was = [book.money, book.week, book.motors.length];
     if (oks && ['Tuning', 'Dealers', 'Paper'].includes(order[at]!)) { key('ok'); expect(root.querySelectorAll('.foc-priv .foc-prompt').at(-2)!.textContent).toMatch(/List|Makers/); }
     key(hand); expect(on()).toEqual([order[(at + (hand === 'tabR' ? 1 : n - 1)) % n]!]); expect([book.money, book.week, book.motors.length]).toEqual(was);
-    const foot = root.querySelectorAll('.foc-priv .foc-prompt').map(b => b.textContent); expect(foot.at(-1)).toBe('QEPage'); expect(foot.at(-2)).toBe('Esc' + (order[(at + (hand === 'tabR' ? 1 : n - 1)) % n] === 'Map' ? 'Menu' : 'Map'));
+    const foot = root.querySelectorAll('.foc-priv .foc-prompt').map(b => b.textContent); expect(foot.at(-1)).toBe('QEPage'); expect(foot.at(-2)).toBe('Esc' + (order[(at + (hand === 'tabR' ? 1 : n - 1)) % n] === 'Map' ? 'Race' : 'Map'));
   }
-  expect(tab()).toBe('map'); expect(errors).toEqual([]);
+  expect(tab()).toBe('map'); key('back'); expect(screen()).toBe('race'); expect(errors).toEqual([]);
 });
 
 /** what stands at the foot, by the name of the key */
@@ -394,4 +394,30 @@ test('a late job before the final costs a grid place, without a time penalty', (
   expect(text()).toContain('Last row of the grid. Still?'); expect(text()).not.toContain('s on the road. Still?');
   expect(book.grid).toBe(1); key('ok'); expect(book.grid).toBe(5);
   book.drive(); expect(book.finish(road, toll)?.late).toBe(0);
+});
+
+test('the other window finishes a stage while it still loads in this one: it counts once', async () => {
+  switchOn(); press('Career'); const { book } = host.privateer;
+  book.motors = [readMotor({ id: 'pip', parts: { guard: 1 } })!]; (book as any).signed.l = 2; while (!book.raid) book.week++;
+  book.enter('raid', 'c'); host.privateer.drive(); await until(() => screen() === 'loading');
+  const there = new Privateer(() => later.localStorage); there.finish({ time: 200, bumps: 0, jump: 0, speed: 0, flicks: 0 }, { ills: {}, side: 1, metres: 2500, spilt: 0, blame: {} }); elsewhere();
+  await until(() => screen() === 'drive'); game.skipCountdown(); game.finish();
+  expect(screen()).toBe('privateer'); expect(book.event!.times).toEqual([200]); expect(new Privateer(() => later.localStorage).event!.times).toEqual([200]); expect(errors).toEqual([]);
+});
+
+test('Dust Run in the career leaves the ordinary journey and its prizes alone', async () => {
+  switchOn(); press('Career');
+  const { book } = host.privateer, { dust } = host, store = later.localStorage;
+  book.motors = [readMotor({ id: 'pip', parts: { guard: 1 } })!]; (book as any).signed.l = 2;
+  while (!book.raid) book.week++;
+  const outside = () => JSON.parse(others()).filter(([k]: string[]) => k !== 'foc.v1.privateer.raids');
+  const before = outside(), reads = spyOn(store, 'getItem'), writes = spyOn(store, 'setItem');
+  try {
+    book.enter('raid', 'c'); host.privateer.drive(); await until(() => screen() === 'drive'); game.skipCountdown(); game.finish();
+    expect(results.at(-1)).toMatchObject({ medal: null, reward: null, record: false, privateer: { kind: 'raid' } });
+    expect(results.at(-1)!.dust).toBeUndefined();
+    for (const spy of [reads, writes]) expect(spy.mock.calls.map(([key]) => key)).not.toContain('foc.v1.dust');
+    expect(dust.roadsOpen || dust.trucksEarned || dust.arrived.car || dust.marks.car.some(Boolean)).toBeFalsy();
+    expect(outside()).toEqual(before);
+  } finally { reads.mockRestore(); writes.mockRestore(); }
 });
