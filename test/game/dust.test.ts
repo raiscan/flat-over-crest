@@ -43,14 +43,20 @@ const FLAT_OUT = ['gorge-1', 'dunes-1', 'salt-1'];
  * Give the driver a hand holding straight, and leave the actual engine, tyres and gearbox to do the rest. Use the gearing for the salt. A weak engine needs the short set.
  */
 test('gold in open country follows the speed the machine can make on dirt', () => {
-  const salt = roads.find(r => r.id === 'salt-1')!, { vehicle } = fixture(Surface.Dirt, undefined, undefined, 12500), full = gas(), events: SimEvent[] = [], timed = new Map<string, [number, number]>();
+  // The salt has room to reach top speed. In the gorge and dunes use the faster of the two planning speeds in ways() in tools/quickline.ts.
+  const plan = 70;
+  const salt = roads.find(r => r.id === 'salt-1')!, { vehicle } = fixture(Surface.Dirt, undefined, undefined, 12500), full = gas(), events: SimEvent[] = [], timed = new Map<string, [speed: number, lost: number, toPlan: number]>();
   const sprint = (id: CarId, real: boolean) => {
     const fit = tuningFor(id, CAR_SPEC[id].shed ? TEAM : { ...TEAM, ...suits(salt, id, real) }, real), key = id + JSON.stringify(fit);
     if (!timed.has(key)) {
       const v = vehicle(id, fit), seconds = classOf(id) === 'truck' ? 95 : 60;
       v.setAids({ ...LEVELS.light, lane: 4 });
-      for (let n = 0; n < seconds * 60; n++) { events.length = 0; v.step(dt, full, events); }
-      const { speed, s } = v.state; timed.set(key, [speed, seconds - s / speed]);
+      let toPlan: number | undefined;
+      for (let n = 0; n < seconds * 60; n++) {
+        events.length = 0; v.step(dt, full, events);
+        if (v.state.speed >= plan) toPlan ??= (n + 1) * dt - v.state.s / plan;
+      }
+      const { speed, s } = v.state, lost = seconds - s / speed; timed.set(key, [speed, lost, toPlan ?? lost]);
     }
     return timed.get(key)!;
   };
@@ -63,12 +69,13 @@ test('gold in open country follows the speed the machine can make on dirt', () =
   } as const;
   const odd: string[] = [], gaps: number[] = [];
   for (const id of Object.keys(DUST_PACE.off) as CarId[]) for (const real of [false, true]) {
-    const [speed, lost] = sprint(id, real), fan = CAR_SPEC[id].fan, rates = fan ? shares.fan : classOf(id) === 'bike' ? shares.bike : shares.ordinary;
+    const [speed, lost, toPlan] = sprint(id, real), fan = CAR_SPEC[id].fan, rates = fan ? shares.fan : classOf(id) === 'bike' ? shares.bike : shares.ordinary;
     const boost = fan || id === 'margherita' || id === 'sidekick' ? 0.9 : id === 'puddle' ? 0.97 : 1; // same allowance as the computer on the track
     for (const [i, stage] of FLAT_OUT.entries()) {
       const { gold, pace } = dustTimes(stage, id, real)!, [turn, straight] = rates[i]!, length = roads.find(r => r.id === stage)!.length;
       // Two more pulls out of slow bends in the gorge, one in the dunes. A bike can miss a change on the flat, so allow it at least the speed it made on the track.
-      const flat = Math.min((length / speed + (3 - i) * lost) * boost, (pace - 0.5) / 1.055), usual = (pace * turn + flat * straight) * (fan ? 0.95 / boost : 1);
+      const sprintTime = stage === 'salt-1' ? length / speed + lost : length / Math.min(speed, plan) + (3 - i) * toPlan;
+      const flat = Math.min(sprintTime * boost, (pace - 0.5) / 1.055), usual = (pace * turn + flat * straight) * (fan ? 0.95 / boost : 1);
       const gap = gold / usual - 1; gaps.push(Math.abs(gap));
       if (!(Math.abs(gap) <= 0.07)) odd.push(`${id}${real ? ' real' : ''} ${stage}: ${(gap * 100).toFixed(1)} % (${gold.toFixed(2)} s against ${usual.toFixed(2)} s)`);
     }
@@ -168,6 +175,7 @@ test('a break after every stage: it is all there again after the page was closed
 for (const [index, car, then] of [
   [6, 'settee', { gold: 124.22 * 1.362, pace: 154.98 * 1.171, time: 169 }],
   [5, 'settee', { gold: 131.23 * 1.328, pace: 168.35 * 1.101, time: 174 }],
+  [0, 'conker', { gold: 82.93 * 1.421, pace: 92.65 * 1.283, time: 117 }],
   [1, 'conker', { gold: 157.69 * 1.442, pace: 177.88 * 1.308, time: 227 }],
 ] as const) test(`a new time to beat on ${roads[index]!.name} leaves an old gold alone, on the journey and on a single drive`, () => {
   const store = memory(), stage = roads[index]!;
