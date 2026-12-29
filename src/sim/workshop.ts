@@ -4,7 +4,7 @@
  */
 import { Hit, Surface, type Controls, type Fit, type Ground, type SimEvent, type StageData, type SurfaceId, type Vehicle, type VehicleState } from '../contracts';
 import { lineOf, type PrivateCar } from '../shared/privateer/cars';
-import { MET, PER_KM, TROUBLE, canHave, knock, thump, type Blame, type FaultId, type Ills } from '../shared/privateer/faults';
+import { HOT_GRACE, HOT_WEAR, MET, PER_KM, TROUBLE, oilWear, canHave, knock, thump, type Blame, type FaultId, type Ills } from '../shared/privateer/faults';
 import type { Extras, Extra } from '../shared/privateer/specials';
 import { deal, missingKit, modify, risks } from './adjust';
 import { Pressure, pull, type Drive } from './induction';
@@ -161,7 +161,7 @@ export function tuned(m: Build): Tuning {
 export interface Strain {
   /** the faults as they are by now; those of the car itself stay as they were until somebody writes these into it */ ills: Ills; side: -1 | 1;
   metres: number;
-  /** 0 cold, 1 boiling */ heat: number;
+  /** 0 cold, 1 boiling */ heat: number; /** seconds spent boiling on this road */ hot: number;
   /** 0 cold, 1 the pedal goes soft */ discs: number;
   /** smoke from the exhaust and steam from the bonnet, 0..1 */ smoke: number; steam: number;
   /** the hardest knock so far, m/s, and how often something was hit hard */ worst: number; knocks: number;
@@ -178,7 +178,7 @@ export function createOwned(stage: StageData, ground: Ground, m: Build): Owned {
   const car = createVehicle(stage,ground,m.id,live), c = car.state, { ills } = now, wet = /rain|storm|mist|snow|night|dusk/.test(stage.spec.look) ? .3 : 0;
   const k = m.kit ?? {}, wear = risks(m);
   const tough = { guard: !!m.parts.guard, suspension: share(m.parts,'suspension'), cage: !!m.parts.cage }, cool = cooling(m);
-  const strain: Strain = { ills, side: m.side, metres: 0, heat: .45, discs: 0, smoke: 0, steam: 0, worst: 0, knocks: 0, spilt: 0, blame: {}, news: [] };
+  const strain: Strain = { ills, side: m.side, metres: 0, heat: .45, hot: 0, discs: 0, smoke: 0, steam: 0, worst: 0, knocks: 0, spilt: 0, blame: {}, news: [] };
   const hands: Controls = { steer: 0, throttle: 0, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false };
   let walk = least(first), time = 0, damp = wet, stale = false, seen = 0, faded = false, boiled = false, lastX = 0, lastZ = 0, side = 0, calm = 0, by = '';
 
@@ -225,7 +225,10 @@ export function createOwned(stage: StageData, ground: Ground, m: Build): Owned {
       const km = v*dt/1000, slide = Math.min(8,Math.abs(c.wheels[2].slipLat)+Math.abs(c.wheels[2].slipLong)*.5), hard = c.wheels[0].surface === Surface.Tarmac || c.wheels[0].surface === Surface.WetTarmac ? 1.6 : 1;
       strain.metres += v*dt;
       hurt('tyres',PER_KM.tyres*km*(1+slide*.6)*hard*(k.camber ? 1.2 : 1)); hurt('dampers',PER_KM.dampers*km); hurt('synchros',PER_KM.synchros*km*(k.flat ? 1.8 : 1)); hurt('discs',PER_KM.discs*km*(k.pads ? 1.4 : 1)+over(strain.discs-1)*dt*.004);
-      hurt('clutch',PER_KM.clutch*km*wear.clutch+(s('clutch') > .3 ? c.throttle*dt*.00006 : 0)); hurt('engine',PER_KM.engine*km*(1+12*s('sump'))*wear.engine+over(strain.heat-1)*dt*.012);
+      hurt('clutch',PER_KM.clutch*km*wear.clutch+(s('clutch') > .3 ? c.throttle*dt*.00006 : 0));
+      if (strain.heat > 1) strain.hot += dt;
+      const cooking = strain.hot > HOT_GRACE ? saturate((strain.heat-1)*8)*controls.throttle : 0;
+      hurt('engine',PER_KM.engine*km*oilWear(s('sump'))*wear.engine + cooking*dt*HOT_WEAR);
       if (k.anti && c.throttle < .15 && c.boost > .25) hurt('exhaust',.0017*dt);
       const work = live.electric ? .3 : .35+.75*c.throttle*c.rpm/live.drive.limit+wear.heat*c.throttle, air = 1.36*(1-.62*s('radiator'))*(.45+.55*saturate(v/18))*(k.radiator ? 1.26 : 1);
       strain.heat += (work-air*strain.heat)*dt/16; strain.discs += c.brake*v*dt/(185*cool)-strain.discs*dt*(.018+.0016*v);

@@ -449,7 +449,10 @@ test('the jump comes by the start line, and the next attempt is two presses away
 test('the price of new tyres is on the receipt and the job card, even when the tin is empty', async () => {
   switchOn(); press('Career'); buy(); const { book } = host.privateer, m = book.motor!;
   m.ills = { tyres: .35 }; m.known = ['tyres']; book.money = 12;
-  await toTheStart(); game.finish();
+  await toTheStart();
+  const finish = book.finish.bind(book);
+  const timing = spyOn(book,'finish').mockImplementation((d,t) => finish(d,{ ...t, hot:61.2 }));
+  game.finish(); timing.mockRestore(); expect(text()).toContain('Ran hot'); expect(text()).toContain('61 seconds');
   const quote = `New set £${book.price(m,'tyres')} · 4 min`;
   expect(text()).toContain(quote); expect(text()).toContain('less grip'); key('back'); visit('Garage'); key('down');
   expect(text()).toContain(quote); expect(book.money).toBe(0); expect(m.ills.tyres).toBeGreaterThanOrEqual(.35);

@@ -67,7 +67,7 @@ export const FAULT: Record<FaultId, Fault> = {
 /** said in the car at the moment it happens. 'boiling' and 'fading' go away again when the driver lets them */
 export const BREAKS: Record<FaultId | 'boiling' | 'fading', string> = {
   engine: 'The engine sounds tired', clutch: 'The clutch is slipping', synchros: 'The gearbox protests', dampers: 'The dampers have given up', steering: 'The steering is bent', discs: 'The brake pedal shakes', handbrake: 'The handbrake cable is slack',
-  radiator: 'Something is dripping in front', sump: 'It leaves a trail of oil', wiring: 'Something crackles behind the dashboard', tyres: 'The tyres are finished', exhaust: 'That was the exhaust', lamp: 'One lamp is dark', sills: 'Something creaks', body: 'It has looked better',
+  radiator: 'Something is dripping in front', sump: 'Oil leak! Mind the engine', wiring: 'Something crackles behind the dashboard', tyres: 'The tyres are finished', exhaust: 'That was the exhaust', lamp: 'One lamp is dark', sills: 'Something creaks', body: 'It has looked better',
   boiling: 'It boils! Lift off for a while', fading: 'Hot brakes. Give them a rest',
 };
 
@@ -108,7 +108,12 @@ export function knock(kind: HitKind, speed: number, front: number, right: number
 export function thump(speed: number, belly: boolean, tough: Tough, hurt: Hurt): void {
   const x = over(speed - (belly ? 2.5 : 4.8)) / 5; if (!x) return; const bare = tough.guard ? 0.12 : 1;
   hurt('sump', x * (belly ? 0.4 : 0.12) * bare); hurt('exhaust', x * (belly ? 0.22 : 0.06) * (tough.guard ? 0.5 : 1));
-  hurt('dampers', x * (belly ? 0.08 : 0.2) * (1 - 0.6 * tough.suspension)); hurt('steering', over(x - 0.6) * 0.12);
+  hurt('dampers', x * (belly ? 0.04 : 0.09) * (1 - 0.6 * tough.suspension)); hurt('steering', over(x - 0.6) * 0.12);
 }
 /** what a kilometre takes out of it, by itself */
-export const PER_KM = { tyres: 0.0038, dampers: 0.004, discs: 0.002, clutch: 0.003, engine: 0.0012, synchros: 0.0015 } as const;
+export const PER_KM = { tyres: 0.0028, dampers: 0.003, discs: 0.002, clutch: 0.003, engine: 0.00012, synchros: 0.0015 } as const;
+
+/** A seep that nobody could have seen costs no engine. */
+export const oilWear = (leak: number): number => leak < TROUBLE ? 1 : 1 + 2*leak;
+/** The first half minute of boiling on each road costs power alone. */
+export const HOT_GRACE = 30, HOT_WEAR = .000045;

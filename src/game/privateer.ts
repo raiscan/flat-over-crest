@@ -59,7 +59,7 @@ export interface PrivateerResults {
   test: { goal: Goal; value: number; mark: number; passed: boolean; /** all four are done, just now */ licence: boolean; /** and it was a very good one: the mark for that, and whether it was reached */ best: number; fine: boolean; /** pounds from the club, for the fourth of these */ honours: number } | null;
   rally: { cars: PrivateCar[]; road: number; roads: number; rows: Row[]; place: number; over: boolean; prize: number; purist: number; /** rallies of this class finished, when this was the end of one */ signatures: number; /** pounds from the patron of the class, for the first time among the first three */ patron: number } | null;
   round: { arrived: number; dropped: number; melted: number; wage: number } | null;
-  bill: Damage[];
+  bill: Damage[]; hot?: number;
   /** seconds added for being late out of the service park */ late: number;
   /** a class has just opened */ opened: Class | null;
   /** the farmer has just given his tractor away, to the garage of the normal game */ tractor?: boolean;
@@ -69,7 +69,7 @@ export interface PrivateerResults {
 /** how a race on a circuit has ended: everybody, the first one first */
 export interface Finish extends Leaving { table?: readonly { name: string; time: number; you: boolean }[] }
 /** what the drive has done, as src/sim/workshop.ts tells it */
-export interface Toll { ills: Ills; side: -1 | 1; metres: number; seconds?: number; spilt: number; blame: Partial<Record<FaultId, Blame>> }
+export interface Toll { ills: Ills; side: -1 | 1; metres: number; seconds?: number; hot?: number; spilt: number; blame: Partial<Record<FaultId, Blame>> }
 
 /** what the paper says about winning, about trees, and about coming last; never the same two weeks running */
 const CHEERS = ['The marquee was too small for all of the relatives.', 'The cup is in the window of the bakery, behind the buns.', 'The brass band has learned a second song.', 'Hats were thrown. Two are still in the oak.'];
@@ -392,7 +392,7 @@ export class Privateer {
   }
   finish(d: Finish, toll: Toll): PrivateerResults | null {
     const drove = this.event?.motor, e = this.home(); if (!e) return null; const cls = classOf(e.id), level = levelFor(cls), roads = this.roads(e), spec = roads[e.times.length]!, m = e.motor, heat = e.kind === 'cross' && !e.times.length, late = e.kind === 'cross' ? 0 : this.late, name = this.nameOf(e), opened = this.open;
-    const out: PrivateerResults = { kind: e.kind, id: e.id, name, cls, motor: m, test: null, rally: null, round: null, bill: e.kind === 'round' || e.kind === 'trial' ? [] : this.toll(m, toll, drove), late, opened: null, paid: this.fee(e.kind, e.id), earned: 0, before: this.marks[spec.id]?.time ?? null };
+    const out: PrivateerResults = { kind: e.kind, id: e.id, name, cls, motor: m, hot: toll.hot, test: null, rally: null, round: null, bill: e.kind === 'round' || e.kind === 'trial' ? [] : this.toll(m, toll, drove), late, opened: null, paid: this.fee(e.kind, e.id), earned: 0, before: this.marks[spec.id]?.time ?? null };
     if (e.kind === 'trial') { const before = this.money; out.before = null; out.bill = this.handBack(m, toll); out.paid = before - this.money; return out; }
     if (e.kind !== 'round' && !heat && d.time < (out.before ?? Infinity)) this.marks[spec.id] = { time: Math.round(d.time * 100) / 100, id: m.id };
     if (e.kind === 'round') {
@@ -426,7 +426,8 @@ export class Privateer {
     // A job in the other window may have put some of the old wear right.
     this.changed(m); // the caller must not keep yesterday's price through a crash and retirement in service
     const bill: Damage[] = [];
-    for (const f of FAULTS) { const was = ill(m, f), is = Math.min(1, (t.ills[f] ?? 0) + (was - ill(drove, f))); if (is <= was) continue; m.ills[f] = Math.round(is * 1000) / 1000; const blame = t.blame[f];
+    for (const f of FAULTS) { const was = ill(m, f), is = Math.min(1, (t.ills[f] ?? 0) + (was - ill(drove, f))); if (is <= was) continue; m.ills[f] = Math.round(is * 1e6) / 1e6; // a short road takes less than a thousandth of an engine
+      const blame = t.blame[f];
       if (!blame && covered(m, this.week, f, was, is)) {
         this.note(`${nameOf(m.id)}: ${called(m, f).toLowerCase()} put right under guarantee.`); mend(m, f); bill.push({ fault: f, was, is, price: 0, covered: true });
       } else if (blame || (is >= TROUBLE && was < TROUBLE)) bill.push({ fault: f, was, is, ...(blame ? { blame } : {}), price: repairPrice(m.id, f, is) }); }
