@@ -42,7 +42,7 @@ export const FRAME = {
   longweekend: { rake: .89, pivot: [.345, .465], grip: [.33, 1.497, .43], dials: [7000, 180], chain: true, road: true },
   fullenglish: { rake: .559, pivot: [.345, .33], grip: [.425, 1.088, -.159], dials: [7000, 220], road: true },
   boilwash: { rake: .41, pivot: [.4, .21], grip: [.232, .821, -.285], dials: [13000, 320], chain: true, still: true, road: true },
-  secondwind: { rake: .34, pivot: [.32, .09], grip: [.32, 1.18, -.22], dials: [6000, 160], road: true },
+  secondwind: { rake: .34, pivot: [.32, .09], grip: [.32, 1.18, -.22], dials: [6000, 160], road: true, still: true },
   kettle: { rake: .419, pivot: [.355, .4], grip: [.32, 1.09, -.016], dials: [1000, 100], road: true },
 } as const satisfies Record<string, Frame>;
 export type Bike = keyof typeof FRAME;

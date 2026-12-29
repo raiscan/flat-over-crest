@@ -1,6 +1,7 @@
 /** The freewheel lets the bike run ahead of the pedals. Only the back wheel gets the work of the rider;
  * the wind on the other hand goes on pushing over the top of a jump. */
 import type { SimEvent, Trick, VehicleState } from '../../contracts';
+import { EMPTY } from '../../shared/secondwind';
 import { FRAME } from '../../shared/bikes';
 import { saturate } from '../../shared/mathx';
 import type { Changes, Tuning } from '../tuning';
@@ -20,7 +21,7 @@ export const changes: Changes = {
   steering: { ...base.steering, lock: .56 },
 };
 
-const STROKE = .6, PRESS = .28, FILL = .105, EMPTY = 2.8;
+const STROKE = .6, PRESS = .28, FILL = .105;
 function sound(events: SimEvent[], what: Trick, car: VehicleState, size: number) {
   events.push({ type: 'trick', what, pos: [...car.pos], size });
 }
