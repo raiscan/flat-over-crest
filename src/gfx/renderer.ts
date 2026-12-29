@@ -1,3 +1,4 @@
+import { smoothstep } from '../shared/mathx.ts';
 import type { PlaceId, StageData, StageSpec } from '../contracts.ts';
 import { AIR_BLUR_FRAGMENT, AIR_FRAGMENT, AIR_REACH, noise3D } from './air.ts';
 import { BANKS } from './banks.ts';
@@ -155,9 +156,10 @@ export class Renderer {
     const n = (this.frame % 32) + 1, jx = this.taa ? (halton(n, 2) - 0.5) * 2 / this.w : 0, jy = this.taa ? (halton(n, 3) - 0.5) * 2 / this.h : 0;
     view.aspect = this.outW / this.outH; view.update(jx, jy); if (this.reset) view.keep(); view.write(main, this.w, this.h);
     // A clear run-up between the gate and the hill. Once up there, the mist in the valley stretches away behind.
-    const sunny = air.sunGain > 0, s = this.sky, f = air.fog, soil = this.soil, mist = soil === BANKS.grass ? 1 + 3.7 * Math.min(1, Math.max(0, view.pos[1] / 58)) : 1, warm = sunny ? Math.max(0.16, s.sunDir[1]) * soil.open / Math.PI : 0, lum = (c: ArrayLike<number>) => c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722; // ground in the light lights the shade; w: the same between trees
-    main.set4('Time', this.time, dt, this.frame, this.prevTime).set4('Sun', s.sunDir[0], s.sunDir[1], s.sunDir[2], sunny ? SHADOW_RANGE : 0).set4('SunCol', s.sunColor[0], s.sunColor[1], s.sunColor[2], Math.tan(air.sunSize * Math.PI / 180));
-    main.set('SH', s.sh).set4('Bounce', soil.back[0] * (s.ambient[0] + s.sunColor[0] * warm), soil.back[1] * (s.ambient[1] + s.sunColor[1] * warm), soil.back[2] * (s.ambient[2] + s.sunColor[2] * warm), lum(s.ambient) + (sunny ? lum(s.sunColor) * Math.max(0.16, s.sunDir[1]) * 0.3 : 0)).set4('Fog0', f.density * mist, f.falloff, 0, f.haze * mist).set4('Fog1', f.extinction[0], f.extinction[1], f.extinction[2], f.g).set4('Fog2', f.tint[0], f.tint[1], f.tint[2], sunny ? f.sun : 0);
+    const light = air.inversion ? .075 + .925 * smoothstep(air.inversion[1] - 13, air.inversion[1] + 5, view.pos[1]) : 1;
+    const sunny = air.sunGain > 0, s = this.sky, f = air.fog, soil = this.soil, mist = soil === BANKS.grass ? 1 + 3.7 * Math.min(1, Math.max(0, view.pos[1] / 58)) : 1, warm = sunny ? Math.max(0.16, s.sunDir[1]) * soil.open * light / Math.PI : 0, lum = (c: ArrayLike<number>) => c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722; // ground in the light lights the shade; w: the same between trees
+    main.set4('Time', this.time, dt, this.frame, this.prevTime).set4('Sun', s.sunDir[0], s.sunDir[1], s.sunDir[2], sunny ? SHADOW_RANGE : 0).set4('SunCol', s.sunColor[0] * light, s.sunColor[1] * light, s.sunColor[2] * light, Math.tan(air.sunSize * Math.PI / 180));
+    main.set('SH', s.sh).set4('Bounce', soil.back[0] * (s.ambient[0] + s.sunColor[0] * warm), soil.back[1] * (s.ambient[1] + s.sunColor[1] * warm), soil.back[2] * (s.ambient[2] + s.sunColor[2] * warm), lum(s.ambient) + (sunny ? lum(s.sunColor) * light * Math.max(0.16, s.sunDir[1]) * 0.3 : 0)).set4('Fog0', f.density * mist, f.falloff, 0, f.haze * mist).set4('Fog1', f.extinction[0], f.extinction[1], f.extinction[2], f.g).set4('Fog2', f.tint[0], f.tint[1], f.tint[2], sunny ? f.sun : 0);
     main.set4('Fog3', ...(air.clouds ?? NO_CLOUDS)).set4('Wind', this.wind[0], this.wind[1], air.wind, this.time).set4('Weather', air.wet, air.rain, air.snow, air.aurora ?? 0).set4('Map', ...(this.maps?.bounds ?? [0, 0, 0, 0] as const));
     main.set4('Misc3', this.debug, this.snowLine, air.auroraTurn ?? 0, air.stars ?? 0);
     this.onFrame?.(main);
@@ -185,7 +187,7 @@ export class Renderer {
       g.setTarget(rNow); p.reflectBlend.use().t('uG0', G0).t('uG1', G1).t('uDepth', Z).t('uVel', VEL).t('uNow', this.reflRaw.color[0]).t('uHist', rOld.color[0]).f('uTrace', k, 0, 0, 0).f('uReset', this.reset ? 1 : 0); g.full(p.reflectBlend);
     });
     g.time('air', () => {
-      const q = p.air.use().t('uDepth', Z).t('uNoise', this.mist).f('uAir', f.banks * mist * 0.05, AIR_REACH, 0.5, 0); bindShadow(g, q, this.shadows.target.depth, this.lamps.target.depth); this.maps?.bind(q); g.setTarget(this.airA); g.full(q); g.setTarget(this.airB); p.airBlur.use().t('uT', this.airA.color[0]).t('uDepth', Z); g.full(p.airBlur);
+      const q = p.air.use().t('uDepth', Z).t('uNoise', this.mist).f('uLayer', ...(air.inversion ?? NO_CLOUDS)).f('uAir', f.banks * mist * 0.05, AIR_REACH, 0.5, 0); bindShadow(g, q, this.shadows.target.depth, this.lamps.target.depth); this.maps?.bind(q); g.setTarget(this.airA); g.full(q); g.setTarget(this.airB); p.airBlur.use().t('uT', this.airA.color[0]).t('uDepth', Z); g.full(p.airBlur);
     });
     g.time('light', () => {
       g.setTarget(this.hdr); const l = p.light.use().t('uG0', G0).t('uG1', G1).t('uDepth', Z).t('uAO', this.aoB.color[0]).t('uSky', s.tex).f('uSkyTurn', s.turn).t('uRefl', rNow.color[0]).f('uPetal', ...air.petal ?? NO_PETAL); this.probe.bind(l, view.pos);
