@@ -9,7 +9,7 @@ import { RXWC } from '../../src/shared/rwc.ts';
 import { STAGES, TRACKS } from '../../src/stage/stages.ts';
 import { fixture, gas } from '../sim/fixture.ts';
 
-test('a won truck keeps its three colours, number, stickers in the drawer, and the season that won it', () => {
+test('a truck won with the cup keeps its three colours, number, stickers in the drawer, and the season that won it; the cup\'s new prize comes on top', () => {
   const paint = { primary: '#123456', secondary: '#405060', accent: '#789abc' }, last = { car: 'biscuit', time: 403.12 } as const;
   const cups = Object.fromEntries(CUPS.map(id => [id, 0]));
   const saved = new Map([
@@ -26,7 +26,9 @@ test('a won truck keeps its three colours, number, stickers in the drawer, and t
   expect(settings.car).toBe('moonster'); expect(CAR_SPEC[settings.car].cross).toBeTrue();
   expect(liveryOf(settings)).toEqual({ ...paint, number: 17, wrap: 'stars' });
   expect(records.get('glen-1')).toEqual({ best: 126.5, medal: 'gold', platinum: 127, splits: [126.5] });
-  expect(saved).toEqual(before);
+  expect(purse.owns('car:six')).toBeTrue(); expect(purse.fresh).toEqual(['six']); expect(cross.begin('moonster')).toBeFalse();
+  const kept = JSON.parse(saved.get('foc.v1.purse')!); expect(kept.things).toEqual(['car:moonster', 'car:six']); expect(kept.coins).toBe(3390);
+  saved.set('foc.v1.purse', before.get('foc.v1.purse')!); expect(saved).toEqual(before);
 });
 
 test('the old Moonster keeps its stickers through hand-back, a save and a fresh load', () => {

@@ -32,6 +32,8 @@ Those pictures are the game itself, taken with its own photo mode.
 - **Tarrick Island.** Twenty-five kilometres once round, flat out between stone walls, by day, in a golden evening or behind somebody you want to catch.
 - **Rallycross.** Six circuits, five cars at once. One lap to settle who starts where, with the joker crossed out and the way barred.
   Four laps in the final. Now everybody has to take the longer way once. On one circuit it's through a duck pond, on another through the workshop where the toys are made.
+- **[Hill climb](docs/HILL-CLIMB.md).** A dune, a muddy hill and a wall of bare rock, for motorbikes. Pick a line, open the throttle and hope.
+  Three tries, and one press puts you back at the gate. The push bike may have a go as well.
 
 **Dust Run**
 
@@ -55,7 +57,7 @@ Your first trophy opens all eight stages to drive on their own.
   Spend the coins on other cars, stronger engines, gold paint or a horn that goes like a duck.
 - **Two medals to go for** on each of the 22 regular stages. One is for the road, one for the car. Even the ice-cream van can have gold.
 - **The Rally World Cup** takes one car over all 22 stages and round the island. Only gold will do. As many tries as you like.
-  In the **Rallycross World Cup** you have to win every final with the same car.
+  In the **Rallycross World Cup** you have to win every final with the same car. The prize has six wheels.
 - **A career for beginners.** Five licences, each with four short tests and a little rally against seven others. It starts in an old banger.
 - **A career for grown-ups.** Five hundred pounds from a biscuit tin, a village paper full of old cars with things wrong with them, spanners, receipts
   and a model of the whole world on a workbench that says what's on this weekend. Sixteen makers, a tuning shop by the stage,
@@ -169,6 +171,23 @@ The Conker is yours from the start. The others below cost coins. Ride them on ra
 </tr>
 </table>
 
+**The quads** stand among the motorbikes. The rider slides across the seat and leans in, and on tarmac it still isn't always enough.
+
+![Hit for Six throws up gravel, all six wheels driving](docs/pictures/six.webp)
+
+<table>
+<tr>
+  <td width="33%"><img src="assets/ui/cars/candles.webp" alt="Four Candles"></td>
+  <td width="33%"><img src="assets/ui/cars/bog.webp" alt="Bog Standard"></td>
+  <td width="33%"><img src="assets/ui/cars/six.webp" alt="Hit for Six"></td>
+</tr>
+<tr>
+  <td><strong>Four Candles</strong>, one big cylinder, steer with your thumb</td>
+  <td><strong>Bog Standard</strong>, a litre of V-twin, a winch in case the bog wins</td>
+  <td><strong>Hit for Six</strong>, six wheels, six cylinders, 14,000 turns, and only the Rallycross World Cup gives you one</td>
+</tr>
+</table>
+
 **The trucks** come with Dust Run. Win a medal of any colour on all eight stages, all with cars or all with motorbikes.
 Your medals carry over from one journey to the next. You get the Grandad, and three more go on sale in the garage.
 You can take a truck on the rally roads too.
@@ -179,8 +198,9 @@ We lined them up for the photograph. From the left, the Kitchen Sink (35 coins),
 and the Grandad. You may recognise the removal van.
 
 **[The shed](docs/SHED.md)** is at the far end of the row. Press **Q** in the garage or before the start for a shortcut.
-Eighteen machines, each with a trick on the horn button. Five are trucks in fancy dress. The seven motorbikes, including the one with a sidecar,
-win medals. The rest keep their own times. You can race a sofa against a tank without troubling the record book.
+Twenty-four machines, each with a trick on the horn button. Five are trucks in fancy dress and three are monster trucks. The seven motorbikes,
+including the one with a sidecar, and the two quads win medals. The rest keep their own times.
+You can race a sofa against a tank without troubling the record book.
 
 <table>
 <tr>
@@ -213,7 +233,29 @@ win medals. The rest keep their own times. You can race a sofa against a tank wi
   <td colspan="2"><strong>Long Weekend</strong>, the front wheel arrives on Friday<br><strong>Full English</strong>, two eggs, three sausages</td>
   <td colspan="2"><strong>Boil Wash</strong>, mind your socks<br><strong>Kettle</strong>, put the kettle on, wait, hold on</td>
 </tr>
+<tr>
+  <td><img src="assets/ui/cars/soletrader.webp" alt="Sole Trader"></td>
+  <td><img src="assets/ui/cars/collie.webp" alt="That’ll Do"></td>
+  <td><img src="assets/ui/cars/buspass.webp" alt="Bus Pass"></td>
+  <td><img src="assets/ui/cars/marketday.webp" alt="Market Day"></td>
+</tr>
+<tr>
+  <td colspan="2"><strong>Sole Trader</strong>, four feet as standard, the floor was extra<br><strong>That’ll Do</strong>, throw a stick, the dog brings it back</td>
+  <td colspan="2"><strong>Bus Pass</strong>, there's a notch past the hare<br><strong>Market Day</strong>, mind the flying leeks</td>
+</tr>
 </table>
+
+![The Sole Trader at full tilt, legs in a blur](docs/pictures/feet.webp)
+
+**The monster trucks** live in there too. Three frames, each with a rack of bodies to drop on, seventeen of them silly.
+Things fall off and come back at the next start. Click the left stick or press **L** and the back wheels steer as well.
+
+| | |
+|---|---|
+| ![Count Crocula on a forest road, fangs first](docs/pictures/crocula.webp) | ![Hissy Fit loses its temper under the cherry trees](docs/pictures/swan.webp) |
+| ![Forward Chain, three houses and a For Sale sign, on the savanna](docs/pictures/chain.webp) | ![Quackers, a bathtub rowed by rubber ducks](docs/pictures/ducks.webp) |
+
+A crocodile with a cape, a swan in a mood, a row of houses still looking for a buyer and a bath with a crew of its own.
 
 ## Run it
 
@@ -268,6 +310,7 @@ Bring your own truck.
 
 1. [docs/CONVENTIONS.md](docs/CONVENTIONS.md) has the house rules, the axes and the units. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) says how the parts fit together.
 2. Want another car? [docs/CARS.md](docs/CARS.md) goes from an empty folder to a car in the garage.
+   Another body for a monster truck is [one small file](docs/MONSTERS.md).
    The career for grown-ups has its own notes on [the rules](docs/PRIVATEER.md), [the map](docs/ATLAS.md), [the dealers](docs/DEALERS.md), [the tuning shop](docs/TUNING.md), [the instruments](docs/DASH.md), [the opening film](docs/OPENING.md).
 3. Work on a branch and open a pull request. If it changes how something looks, put a picture in it.
 

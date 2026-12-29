@@ -19,8 +19,8 @@ export const PRIZE_CAR: CarId = 'gale';
 /** cars that suck themselves to the road with a fan would make a joke of it */
 export const mayEnter = (car: CarId): car is RallyCar => (RALLY_CARS as readonly CarId[]).includes(car);
 
-/** the car everybody has for the circuits, and the one that comes with the trophy of the RXWC */
-export const FIRST_CROSS: CarId = 'biscuit', CROSS_PRIZE: CarId = 'moonster';
+/** the car everybody has for the circuits, and what comes with the trophy of the RXWC. It used to be the Moonster: whoever won that keeps it and gets this one too */
+export const FIRST_CROSS: CarId = 'biscuit', CROSS_PRIZE: CarId = 'six';
 export const isCircuit = (spec: Pick<StageSpec, 'place'>): boolean => (CIRCUITS as readonly string[]).includes(spec.place);
 /** Gold opens the door both ways: whoever has finished the RXWC may bring the rally cars to the circuits, and whoever has finished the RWC the rallycross cars to the roads. The cars with the fans stay off the circuits for ever */
 export interface Doors { rwc: boolean; rxwc: boolean }
@@ -37,7 +37,7 @@ export const instead = (last: CarId | undefined, spec: Pick<StageSpec, 'place'>,
 export interface Championship { key: string; prize: CarId; may(car: CarId, won?: boolean): boolean; order(roads: readonly StageSpec[]): StageSpec[] }
 export const RWC: Championship = { key: 'foc.v1.rwc', prize: PRIZE_CAR, may: mayEnter, order: season };
 /** The Rallycross World Cup: every circuit with one car. One is done once its final is won, so the winner's time is what gold is on a road */
-export const RXWC: Championship = { key: 'foc.v1.rxwc', prize: CROSS_PRIZE, may: (car, won = false) => (CAR_SPEC[car].cross ? car !== CROSS_PRIZE : mayEnter(car) && (won || !ready())), order: roads => [...roads] };
+export const RXWC: Championship = { key: 'foc.v1.rxwc', prize: CROSS_PRIZE, may: (car, won = false) => (CAR_SPEC[car].cross ? car !== 'moonster' : mayEnter(car) && (won || !ready())), order: roads => [...roads] };
 
 /** how much longer than the gold time each car needs for the lap when it is driven as well as it can be, in thousandths, without and with "Real cars" */
 const LAP: Record<'off' | 'on', Record<RallyCar, number>> = {
