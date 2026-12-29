@@ -749,6 +749,7 @@ export interface SceneFrame {
   /** blue smoke from the exhaust and steam from the bonnet, 0..1 */ fumes?: readonly [number, number];
   /** the horn is sounding: spectators wave and jump */
   horn: boolean;
+  /** seconds since a flower was thrown to this driver */ rose?: number;
   /** what happened since the last picture: dust, splashes, sparks, loosened panels */
   events: readonly SimEvent[];
   /** photo mode and replays: focus distance in metres and f-number; null = everything sharp */

@@ -27,8 +27,8 @@ export const ROSE_CSS = css`
   0%, 8% { opacity: 0; transform: translate(-490u, 110u) rotate(-53deg); }
   18% { opacity: 1; transform: translate(-150u, -55u) rotate(16deg); }
   29% { transform: translate(7u, 3u) rotate(-3deg); }
-  39%, 85% { transform: none; }
-  100% { transform: translate(38u, 46u) rotate(9deg); }
+  37%, 45% { opacity: 1; transform: none; }
+  53%, 100% { opacity: 0; transform: translate(30u, 108u) rotate(15deg) scale(.64); }
 }
 @media (prefers-reduced-motion: reduce) {
   .foc .foc-ole { animation: foc-quiet-ole 1.44s both !important; }

@@ -45,6 +45,10 @@ export function joints(id: Monster) {
 }
 
 const place = (): Place => ({ at: [0, 0, 0], q: [0, 0, 0, 1] });
+function steerAndSpin(q: Place['q'], yaw: number, spin: number) {
+  const a = Math.cos(yaw), b = Math.sin(yaw), c = Math.cos(spin), d = Math.sin(spin);
+  q[0] = a * d; q[1] = b * c; q[2] = -b * d; q[3] = a * c;
+}
 /** Between two points, along local +Y. Spin the splines about that line. */
 function between(p: Place, end: V, rest: number, spin: number) {
   const x = end[0] - p.at[0], y = end[1] - p.at[1], z = end[2] - p.at[2];
@@ -70,6 +74,8 @@ export function act(id: CarId, hinges?: Hinge[]): Act | null {
   const lift = new Float32Array(6), sine = new Float64Array(3), cosine = new Float64Array(3), end: V = [0, 0, 0];
   const crew = place(), head = place(), loose = hinges?.length ? springs(hinges, id) : null;
   const arms = [place(), place()], [, eye, cab] = MONSTER_SPEC[id].eye;
+  const flower = place();
+  let seen = false, caught = false, turnAtCatch = 0;
   const wheel = place(), motor = place(), flap = place(), pulley = place(), rpm = place(), speed = place();
   const centre = crank(id), fence: V = [0, centre[1] + .457, centre[2] - .223];
   const pulleyAt: V = [0, centre[1] + .252, centre[2] - .334];
@@ -94,9 +100,7 @@ export function act(id: CarId, hinges?: Hinge[]): Act | null {
         const z = axleZ(id, i), p = axle[i];
         for (let j = 0; j < 2; j++) {
           const k = 2 * i + j, w = car.wheels[Math.min(i, 1) * 2 + j], { at, q } = wheels[k];
-          const yaw = w.steer * (i === 2 ? .22 : .5), spin = -.5 * w.spin;
-          const a = Math.cos(yaw), b = Math.sin(yaw), c = Math.cos(spin), d = Math.sin(spin);
-          q[0] = a * d; q[1] = b * c; q[2] = -b * d; q[3] = a * c;
+          steerAndSpin(q, w.steer * (i === 2 ? .22 : .5), -.5 * w.spin);
           // A negative stretch packs the extra radius in tenths of mm and the sidewall deflection.
           // Lower the whole axle with the hub. In car.ts the bottom spreads to meet the road.
           const grow = Math.round(Math.min(105, w.spinRate * w.spinRate * .042));
@@ -111,6 +115,17 @@ export function act(id: CarId, hinges?: Hinge[]): Act | null {
         p.at[1] = radius + .5 * (left + right); p.at[2] = z;
         p.q[2] = Math.sin(roll * .5); p.q[3] = Math.cos(roll * .5);
       }
+      // A guest, ghost or parked truck cannot pick up the driver's rose.
+      const since = m.camera && !m.parked ? m.race?.rose ?? 0 : 0;
+      seen = since > .74;
+      if (seen) {
+        const t = Math.min(1, (since - .74) / .58), left = 1 - t, w = car.wheels[2], hub = wheels[2].at;
+        const { at, q } = flower;
+        at[0] = hub[0] - 3.62 * left; at[1] = hub[1] + left * (2.47 + 3.23 * t); at[2] = hub[2] + 1.06 * left;
+        if (t === 1 && !caught) turnAtCatch = w.spin;
+        caught = t === 1;
+        steerAndSpin(q, w.steer * .5 - left * 1.27, caught ? -.5 * (w.spin - turnAtCatch) : left * 2.1);
+      } else caught = false;
       for (let j = 0; j < links.length; j++) {
         const { kind, axle: i, from, pin, foot, length } = links[j], p = bars[j];
         point(p.at, pin, from);
@@ -148,6 +163,7 @@ export function act(id: CarId, hinges?: Hinge[]): Act | null {
       }
     },
     pose(name, q, at) {
+      if (name === 'rose') return seen ? flower : null;
       if (name === 'motor') return motor;
       if (name === 'mouth') return flap;
       if (name === 'belt') return pulley;
