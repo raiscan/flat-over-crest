@@ -148,3 +148,31 @@ test('a held button starts the opening once and the arrow that skips it never mo
   hold(at()); hold(at(13));
   expect(done).toEqual(['down']);
 });
+
+test('L switches the rear wheels, J and K point them, only B does the trick', () => {
+  const { input, key, let: up, ui } = hands('drive'), step = () => input.step(0, 1 / 120, true, true);
+  input.newRun();
+  expect(step().rear).toBeUndefined();
+  key('KeyL'); expect(step()).toMatchObject({ aero: false, rear: 0 });
+  key('KeyL', true); expect(step().rear).toBe(0); up('KeyL');
+  key('KeyJ'); expect(step().rear).toBe(-1); up('KeyJ');
+  key('KeyK'); expect(step().rear).toBe(1); up('KeyK');
+  key('KeyB'); up('KeyB'); expect(step()).toMatchObject({ aero: true, rear: 0 }); expect(step().aero).toBeFalse();
+  key('KeyL'); up('KeyL'); expect(step().rear).toBeUndefined();
+  key('KeyB'); up('KeyB'); expect(step().rear).toBeUndefined();
+  Object.assign(ui.touch, { rearTap: true }); expect(step().rear).toBe(0); expect(step().rear).toBe(0);
+  input.clear(); expect(step().rear).toBe(0); input.newRun(); expect(step().rear).toBeUndefined();
+  key('KeyL'); expect(input.step(0, 1 / 120, true).aero).toBeTrue(); up('KeyL');
+});
+
+test('the other thumb looks round until one click, then steers without moving the camera', () => {
+  const { input, hold } = driver(), step = () => input.step(0, 1 / 120, true, true);
+  hold(right(.66)); const by = input.lookAside; expect(by).toBeGreaterThan(.36);
+  hold(right(.66, 0, [10])); expect(step()).toMatchObject({ aero: false, rear: by }); expect(input.lookAside).toBe(0);
+  hold(right(1, 0, [10]), 12); expect(step().rear).toBe(1); expect(input.lookAside).toBe(0);
+  hold(right(-1)); expect(step().rear).toBe(-1);
+  hold(right(-.15)); expect(step().rear).toBe(0);
+  hold(right(.01, 0, [5])); expect(step()).toMatchObject({ aero: true, rear: 0 });
+  hold(right(.01)); step();
+  hold(right(1, 0, [10])); expect(step().rear).toBeUndefined(); expect(input.lookAside).toBe(1);
+});

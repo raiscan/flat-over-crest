@@ -204,6 +204,7 @@ export interface HudFrame {
   /** Metres actually travelled, including reversing, excluding any recovery back to the road. */
   trip?: number;
   /** References are borrowed for this frame. No poses are copied for a map or a warning light. */
+  /** The switch for steering at the back is on. */ rear?: boolean;
   /** Number of presses of the trick button on this run. */ presses?: number; /** Who rides on the board on this run. */ mate?: CoDriverId;
   pose?: VehicleState; aids?: Vehicle['gauges']; strain?: Strain; lamps?: boolean;
   others?: readonly { readonly car: VehicleState }[];
@@ -260,7 +261,7 @@ export interface TouchControls {
   brake: number;
   handbrake: number;
   horn: boolean;
-  hornTap?: boolean;
+  hornTap?: boolean; rearTap?: boolean;
 }
 
 // ---------------------------------------------------------------------------------------------- results, replay, photo
