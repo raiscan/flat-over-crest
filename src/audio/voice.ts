@@ -19,7 +19,8 @@ const RATE = 24000;
 
 /** the bank with every call of this stage, or the one for stages nobody has seen before */
 export function stageBank(sheet: VoiceSheet, stage: string): string {
-  return sheet[`voice-${stage}`] ? `voice-${stage}` : VOICE_RANDOM;
+  const bank = 'voice-' + stage, there = bank.replace(/-back$/, '');
+  return sheet[bank] ? bank : sheet[there] ? there : VOICE_RANDOM; // the welcome is the same, however one gets there
 }
 
 /** words that belong to the one before: a joint in front of them is heard more than others */
