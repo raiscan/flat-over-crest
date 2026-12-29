@@ -128,7 +128,7 @@ export class HillsScreen implements Screen {
 
   enter() {
     const { car, units } = this.ctx.settings();
-    this.bikes = MOTORBIKES.filter(solo).filter(id => this.ctx.host.purse.has(`car:${id}`));
+    this.bikes = [...MOTORBIKES, 'secondwind'].filter(solo).filter(id => this.ctx.host.purse.has(`car:${id}`));
     if (!this.bikes.some(b => !inShed(b))) this.bikes.unshift('conker');
     if (!this.chosen || !this.bikes.includes(this.bike)) this.bike = solo(car) && this.bikes.includes(car) ? car : this.bikes[0];
     this.el.querySelectorAll<HTMLElement>('.swap').forEach(b => b.style.visibility = this.bikes.length > 1 ? '' : 'hidden');
@@ -145,7 +145,9 @@ export class HillsScreen implements Screen {
     if (!book) return;
     book.help = helpStep(this.help, d);
     this.ctx.host.sound('move');
-    this.how.textContent = 'Hill help · ' + HELP_NAME[book.help]; this.note.textContent = hints[book.help];
+    this.how.textContent = 'Hill help · ' + HELP_NAME[book.help];
+    this.note.textContent = this.bike !== 'secondwind' ? hints[book.help]
+      : book.help === 'full' ? 'Hold Go to pedal. Give the horn a toot on the hill.' : 'Pedal left, right, left. Toot on the hill. Too long and over you go.';
     this.refresh();
   }
   refresh() {
@@ -154,13 +156,17 @@ export class HillsScreen implements Screen {
   private pick(i: number) {
     i = (i + HILLS.length) % HILLS.length;
     if (this.index !== i) this.ctx.host.sound('move');
-    this.index = i; this.how.textContent = 'How high can you get?'; this.note.textContent = HILLS[i].hint;
+    this.index = i;
+    this.how.textContent = this.bike === 'secondwind' ? 'Pedal left, right. Toot on the hill!' : 'How high can you get?';
+    this.note.textContent = HILLS[i].hint;
     this.banks.forEach(({ el }, j) => toggle(el, 'is-focus', i === j));
   }
   private swap(d: number) {
     if (this.bikes.length < 2) return;
     this.chosen = true;
-    this.bike = this.bikes[(this.bikes.indexOf(this.bike) + d + this.bikes.length) % this.bikes.length];
+    const last = this.bike;
+    this.bike = this.bikes[(this.bikes.indexOf(last) + d + this.bikes.length) % this.bikes.length];
+    if (last === 'secondwind' || this.bike === 'secondwind') this.pick(this.index);
     this.ctx.host.sound('move'); this.showBike();
   }
   private showBike() {

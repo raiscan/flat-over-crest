@@ -95,6 +95,20 @@ test('the target becomes a clock after gold and stays visible as a flag goes by'
   expect(up.textContent).toContain('52 ft'); expect(goal.textContent).toContain('0:08.2');
 });
 
+test('the push bike tells you which foot goes first and when to sound the horn', () => {
+  const { page, el, starts } = rider('secondwind', ['conker', 'secondwind']);
+  page.nav('start'); expect(starts[0].bike).toBe('secondwind');
+  expect(el.textContent).toContain('Pedal');
+  page.nav('tabR'); expect(el.textContent).not.toContain('Pedal');
+  const ctx = { device: 'keyboard', signs: 'letters', host: { sound() {}, resetCar() {} } } as unknown as Ctx;
+  const hud = new Hud(ctx), gate = (hud.el as unknown as El).querySelector('.foc-climb-go')!;
+  hud.setCar('secondwind'); hud.drawPrompts();
+  expect(gate.textContent).toContain('Pedal in turn'); expect(gate.textContent).toContain('B');
+  Object.assign(ctx, { device: 'gamepad' }); hud.drawPrompts();
+  expect(gate.textContent).toContain('LT'); expect(gate.textContent).toContain('RT'); expect(gate.textContent).toContain('RB');
+  hud.setCar('conker'); hud.drawPrompts(); expect(gate.textContent).toContain('Go!');
+});
+
 test('a tyre that stops inches short shows the fraction still to go in feet', () => {
   const page = new HillScore({ settings: () => ({ ...DEFAULTS, units: 'mph' }) } as unknown as Ctx);
   const round = new Round(), ride: Try = { bike: 'conker', height: 15.87, x: 0, s: 49, time: null, end: 'stuck' };

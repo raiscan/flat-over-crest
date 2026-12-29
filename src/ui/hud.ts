@@ -333,8 +333,15 @@ export class Hud {
     const word = (t: string, cls = '') => h('span', cls, t);
     for (const part of touch ? [word('Stuck? Tap'), icon('reset')] : [word('Stuck? Press'), pad ? padKey(this.ctx.signs, 'road') : h('span', 'foc-key', 'R'), word('to go back on the road', 'more')]) this.reset.appendChild(part);
     clear(this.gate);
-    if (!touch) this.gate.append(keyGlyph(this.ctx, 'left', 'right'), word('Aim'), pad ? padKey(this.ctx.signs, 'go') : keyGlyph(this.ctx, 'up'), word('Go!'),
-      pad ? padKey(this.ctx.signs, 'road') : h('span', 'foc-key', 'R'), word('Again'));
+    if (!touch) {
+      this.gate.append(keyGlyph(this.ctx, 'left', 'right'), word('Aim'));
+      if ((this.dials?.car ?? this.car) === 'secondwind') {
+        this.gate.append(pad ? padKey(this.ctx.signs, 'brake') : h('span', 'foc-key', 'S'),
+          pad ? padKey(this.ctx.signs, 'go') : keyGlyph(this.ctx, 'up'), word('Pedal in turn'),
+          pad ? padKey(this.ctx.signs, 'horn') : h('span', 'foc-key', 'B'), word('Blow on the hill'));
+      } else this.gate.append(pad ? padKey(this.ctx.signs, 'go') : keyGlyph(this.ctx, 'up'), word('Go!'));
+      this.gate.append(pad ? padKey(this.ctx.signs, 'road') : h('span', 'foc-key', 'R'), word('Again'));
+    }
     this.hint.appendChild(icon('camera'));
     if (!touch) this.hint.appendChild(pad ? keyGlyph(this.ctx, 'up') : h('span', 'foc-key', 'P'));
     this.hint.appendChild(document.createTextNode('Photo'));
@@ -383,7 +390,7 @@ export class Hud {
   begin(info: RaceInfo): void {
     const raid = standing(this.ctx.host.privateer); toggle(this.el, 'raid', !!raid); this.clockLabel.textContent = raid || 'Stage time';
     toggle(this.el, 'hill', !!info.spec.hill); this.high = this.target = -1;
-    this.dials = info.dials; this.fit(); this.signals.begin(!!info.dials?.blown);
+    this.dials = info.dials; this.fit(); if (info.spec.hill) this.drawPrompts(); this.signals.begin(!!info.dials?.blown);
     this.roads = info.roads; this.silver = info.preview.medals.silver; this.navigate();
     this.tripText.data = '';
     this.splits = info.preview.splits; this.lTrip = this.lNext = this.lAt = -1;

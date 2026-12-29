@@ -28,8 +28,7 @@ export const HILLS: readonly Hill[] = [
     going: 'Rock', hint: 'One narrow ledge. Keep the speed up for the steps at the top.' },
 ];
 
-/** The push bike has no drive for a hill yet. */
-export const solo = (id: string): id is Bike => Object.hasOwn(FRAME, id) && id !== 'secondwind';
+export const solo = (id: string): id is Bike => Object.hasOwn(FRAME, id);
 export const hillById = (id: string) => HILLS.find(h => h.id === id);
 
 /** Keep the fraction on a fixed mark. At 52 whole feet the back tyre may still be inches short of bronze. */

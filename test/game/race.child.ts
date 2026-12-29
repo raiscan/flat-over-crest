@@ -27,6 +27,7 @@ mock.module('../../src/gfx/index.ts', () => ({ createWorld: () => new Proxy({ pr
 const base = testStage(); base.notes = []; base.splits = [300];
 (Stages.prototype as any).generate = async function (spec: StageSpec) { const stage = spec.hill || spec.id === 'soggy-1' ? await generateStage(spec) : { ...base, spec }, made = { stage, ground: createGround(stage), preview: makePreview(stage.road, [], stage.medals) }; if (spec.id === 'glen-1') this.glen = made; return made; };
 
+const key = (name: 'keydown' | 'keyup', ...codes: string[]) => codes.forEach(code => ears[name].forEach(f => f({ code, key: code, repeat: false, timeStamp: performance.now(), preventDefault() {}, stopImmediatePropagation() {} })));
 const glen = STAGES[0]!, pictures = (n: number) => { for (let i = 0; i < n; i++) frame(now += 1000 / 60); }, until = (phase: string, most = 60 * 200) => { for (let i = 0; i < most && g.game.state.phase !== phase; i++) pictures(1); expect(g.game.state.phase).toBe(phase); };
 const start = async (against?: string) => { page.startStage(glen, { ghost: false, against }); await rest(60); expect(shown.at(-1)).toBe('drive'); };
 (await import('../../src/game/index.ts')).startGame(); await rest(60);
@@ -119,7 +120,6 @@ test('play the whole fall straight away and take the next run on the same hill',
   expect(state.data).toBe(ground); expect(state.screen).toBe('drive'); expect(state.scene.car.s).toBeCloseTo(0, 2); expect(hud.climbTry).toBe(2);
   pictures(90); expect(state.scene.ghost).not.toBeNull(); expect(state.scene.hillMark.height).toBe(mark.height);
   // Fall with the bars turned, by keyboard. At the next gate they point ahead.
-  const key = (name: 'keydown' | 'keyup', ...codes: string[]) => codes.forEach(code => ears[name].forEach(f => f({ code, key: code, repeat: false, timeStamp: performance.now(), preventDefault() {}, stopImmediatePropagation() {} })));
   g.game.drive(null); key('keydown', 'ArrowUp', 'ArrowLeft'); until('finished'); key('keyup', 'ArrowUp', 'ArrowLeft');
   page.retry(); pictures(60); expect(state.scene.car.s).toBeCloseTo(0, 2); expect(Math.abs(state.scene.car.quat[1])).toBeLessThan(1e-6);
   expect(page.purse.coins).toBe(coins);
@@ -128,4 +128,34 @@ test('play the whole fall straight away and take the next run on the same hill',
   g.game.settings({ help: 'custom' }); page.hillBook.help = 'full'; g.game.settings({ aids: { ...g.game.settings({}).aids }, units: 'kmh' }); expect(page.hillBook.help).toBe('full');
   g.game.settings({ aids: { ...g.game.settings({}).aids, lane: 3 } }); expect(page.hillBook.help).toBeUndefined();
   page.quit(); await rest(); expect(shown.at(-1)).toBe('hills');
+});
+
+test('a fresh pair of pedals at the gate, even with a foot still down', async () => {
+  g.game.shed.open('secondwind'); g.game.settings({ help: 'off', car: 'secondwind' });
+  await g.game.start('climb-sand'); until('running'); pictures(2);
+  const state = g.game.state, before = kept.get('foc.v1.climb');
+  expect(hud.climb.id).toBe('secondwind');
+  key('keydown', 'KeyS'); pictures(12);
+  const first = [...state.car.shed];
+  expect(first[0]).toBeGreaterThan(0); expect(first[2]).toBeGreaterThan(0);
+  pictures(15); page.resetCar(); pictures(12); expect(state.car.shed).toEqual(first);
+  key('keyup', 'KeyS'); page.resetCar(); pictures(12); expect(state.car.shed).toEqual([0, 0, 0, 0]);
+  for (let i = 0; i < 24 && state.phase === 'running'; i++) {
+    const foot = i % 2 ? 'ArrowUp' : 'KeyS';
+    if (i === 10) key('keydown', 'KeyB');
+    key('keydown', foot); pictures(36); key('keyup', foot);
+    if (i === 10) expect(state.car.shed[3]).toBeGreaterThan(.5);
+  }
+  key('keyup', 'KeyB');
+  expect(state.phase).toBe('finished'); expect(state.car.shed[1]).toBeGreaterThan(0);
+  const fall = g.game.now(), point = state.car.shed.slice(2);
+  expect(point[1]).toBeLessThan(-30);
+  page.watchReplay(); page.replay({ type: 'step', seconds: 0 });
+  page.replay({ type: 'seek', time: fall - .001 }); pictures(1);
+  expect(state.scene.car.shed[1]).toBe(0); expect(state.scene.car.shed[3]).toBeGreaterThan(0);
+  page.replay({ type: 'seek', time: fall + .001 }); pictures(1);
+  expect(state.scene.car.shed[2]).toBeCloseTo(point[0], 4); expect(state.scene.car.shed[3]).toBeCloseTo(point[1], 4);
+  page.replay({ type: 'exit' }); page.retry(); pictures(2);
+  expect(state.car.shed).toEqual([0, 0, 0, 0]); expect(state.scene.ghost).toBeNull();
+  expect(kept.get('foc.v1.climb')).toBe(before); page.quit(); await rest();
 });

@@ -10,7 +10,7 @@ import { gas } from '../sim/fixture.ts';
 import { createGround, generateStage } from '../../src/stage/index.ts';
 
 test('one saddle, two wheels', () => {
-  expect(solo('conker')).toBe(true); expect(solo('puddle')).toBe(true);
+  expect(solo('conker')).toBe(true); expect(solo('puddle')).toBe(true); expect(solo('secondwind')).toBe(true);
   expect(solo('vesper')).toBe(false); expect(solo('piggyback')).toBe(false);
   expect(solo('toString')).toBe(false);
 });

@@ -12,6 +12,8 @@ Left and right choose a hill. The shoulders of the controller, or **Q** and **E*
 
 **Up and down** change the help for this visit to the hills. The help on the road stays as you left it. With full help pick a line at the gate and hold the right trigger. On the keyboard hold **↑**. The rider will help you keep to your line and ease off as the front wheel comes up. Without help that bit is yours. Lift too late and you'll be sitting in the sand watching your bike come down. Lift too early and it may never get up there.
 
+On **Second Wind**, squeeze the left trigger, then the right, in a steady rhythm. On the keyboard try **S**, then **↑**. Each push fills the pink bag. Save the wind for the steep bit. Give the horn a short squeeze (**B** on the keyboard), then keep pedalling to fill up again. One long blast can flip you over. With full help, hold Go to pedal.
+
 The rider throws both hands up on the summit. Miss it and you may have time to get up and bow while the bike is still coming down.
 
 **Again** is the first button. Press **A** or **Enter** as soon as a ride ends. **View** or **R** takes you straight back to the gate even halfway up. Watch a replay or go back to **Hills** if you fancy a change.
@@ -28,11 +30,14 @@ The best of three is picked out. The fourth go begins the next three. Your best 
 bun tools/climb.ts --check --lines 25 --map hill-maps
 bun tools/climb.ts --bike conker --hill grass
 bun tools/climb.ts --shed --hill sand
+bun tools/climb.ts --shed --bike secondwind --lines 25 --check
 ```
 
 Each dot in the SVG is where the back tyre set its mark. The JSON alongside it has the bike, line, riding style, speed at the foot in m/s, result, time and position for each ride. T means over the top, B over backwards, S stuck, R a rock and X outside the course. The white rings are ten rides with full help, late steering and the throttle held open. The other riders have the help off. They try flat out, nine tenths, backing off as the front rises, changing up early and a slow start.
 
 `--check` asks that each garage bike tried can beat its time. In ten goes with full help the Conker should get at least bronze nine times and gold once or twice. Try the usual 25 lines before failing a time on the strength of a narrow search.
+
+With Second Wind the five runs on each line try legs alone, an early blast, a single full blast, short toots and a full blast each time the bag fills. The checks look for bronze on legs alone, silver with one good blast and a line over the top with short toots. The clumsy rider holds Go for ten tries with full help.
 
 ## Under the wheels
 
