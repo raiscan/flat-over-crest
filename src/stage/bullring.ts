@@ -3,6 +3,7 @@ import { LEVEL_CELL, Surface, TILE_CELLS, TILE_N, type PropPlacement, type RoadD
 import { fromEdge, HIGH, SETS, type Island } from '../shared/arena-set.ts';
 import { BANK, BULLRING, EAST, FIRST, LOW, outside, RAMPS, RISE, ROWS, SOUTH, START, TREAD } from '../shared/bullring.ts';
 import { clamp, saturate } from '../shared/mathx.ts';
+import { hash01, hash32 } from '../shared/rng.ts';
 import type { RawTile } from './carve.ts';
 import { datan2, dcos, dsin } from './dmath.ts';
 import { assemble } from './tiles.ts';
@@ -16,7 +17,8 @@ function diameter(): RoadData {
 /** Shoulders on the ramps, so there is a way off to either side even at walking pace. */
 function sand(x: number, z: number, islands: Island[]): number {
   const edge = outside(x, z);
-  let y = 2.3 * saturate(edge / BANK) ** 2 * saturate((20 - edge) / 9);
+  const rim = saturate((edge - 3.75) / .84);
+  let y = 2.3 * ((1 - rim) * saturate(edge / BANK) ** 2 + rim) * saturate((20 - edge) / 9);
   for (const p of islands) y = Math.max(y, HIGH * saturate((1.25 - fromEdge(p, x, z)) / 2.36));
   for (const r of RAMPS) {
     const dx = x - r.x, dz = z - r.z, s = dx * r.fx + dz * r.fz;
@@ -33,22 +35,31 @@ function tile(level: number, ix: number, iz: number, islands: Island[]): RawTile
   for (let j = 0, o = 0; j < TILE_N; j++) for (let i = 0; i < TILE_N; i++, o++) {
     const x = (ix * TILE_CELLS + i - 1) * cell, z = (iz * TILE_CELLS + j - 1) * cell;
     s[o] = clamp(x, -96, 96) + START; d[o] = clamp(z, -100, 100);
-    if (Math.abs(x) > 84 || Math.abs(z) > 66) continue;
+    if (Math.abs(x) > 88 || Math.abs(z) > 72) continue;
     const u = (x + 41) / 10.5, v = (z - 14) / 7, mud = saturate((1 - u * u - v * v + .11 * dsin(1.6 * x + z) + .13 * dsin(.83 * z)) * 3);
-    height[o] = sand(x, z, islands) - .12 * mud;
-    mask[4 * o] = 230 * mud;
-    mask[4 * o + 1] = (1 - mud) * (92 + 34 * dsin(.32 * x - .41 * z));
+    let rut = 0;
+    if (mud > 0) {
+      const a = Math.abs(z - 14 - 1.2 * dsin(x * .21) - .41 * u), b = Math.abs(.47 * x + z + 3.5 + .68 * dsin(.36 * z));
+      rut = .084 * saturate(1 - Math.min(Math.abs(a - 1.2), Math.abs(b - 1.1)) * 1.55) + .022 * dsin(1.2 * x - .53 * z);
+    }
+    height[o] = sand(x, z, islands) - (.061 + rut) * mud;
+    mask[4 * o] = 240 * mud;
+    mask[4 * o + 1] = (1 - mud) * (92 + 34 * dsin(.32 * x - .41 * z)) * saturate((25 - outside(x, z)) / 12);
   }
   return { level, ix, iz, height, d, s, mask };
 }
 
 function stands() {
   const props: PropPlacement[] = [], blocks = 48, step = 2 * Math.PI / blocks;
-  for (let row = 0; row < ROWS; row++) for (let i = 0; i < blocks; i++) {
-    const r = FIRST + (row + .46) * TREAD, y = LOW + row * RISE, a = (i + .5) * step;
+  for (let i = 0; i < blocks; i++) for (let row = 0; row < ROWS; row++) {
+    if (row < 7 && (i === 23 || i === 24)) continue; // the way in
+    const seed = hash32(i, row + 261), gap = hash01(i, row, 2), shift = (hash01(i, row, 3) - .5) * .10;
+    const r = FIRST + (row + .49 + .15 * hash01(i, row, 4)) * TREAD, y = LOW + row * RISE, a = (i + .5 + shift) * step;
     const x = (EAST + r) * dcos(a), z = (SOUTH + r) * dsin(a), path: number[] = [];
-    for (let k = -1; k <= 1; k++) path.push((EAST + r) * dcos(a + .44 * k * step), y, (SOUTH + r) * dsin(a + .44 * k * step));
-    props.push({ type: 'crowd', x, y, z, s: x + START, d: z, yaw: datan2(x, z), floor: y, path, n: 6 + (i * 7 + row) % 3 });
+    const span = .32 + .14 * Math.sqrt(gap);
+    for (let k = -1; k <= 1; k++) path.push((EAST + r) * dcos(a + span * k * step), y, (SOUTH + r) * dsin(a + span * k * step));
+    const n = Math.floor(5.46 + gap * 2.7 + 2.1 * hash01(i, row, 5));
+    props.push({ type: 'crowd', seed, x, y, z, s: x + START, d: z, yaw: datan2(x, z), floor: y, path, n });
   }
   return props;
 }

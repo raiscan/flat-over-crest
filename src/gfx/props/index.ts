@@ -74,6 +74,18 @@ interface StageProps {
   folk: Tex | undefined;
   uploadBounds: { height: number };
   site: Site;
+  stands?: ReturnType<typeof seats>;
+}
+
+/** The stands are laid out in seating order. Send one block of bones at a time, often for the neighbours and
+ * less often in the distance. A long step there mustn't smear a raised arm across the next eight pictures. */
+function seats(poses: Float32Array, people: Spectator[]) {
+  const blocks = [];
+  for (let i = 0; i < people.length; i += 64) {
+    const end = Math.min(people.length, i + 64);
+    blocks.push({ y: i, height: end - i, poses: poses.subarray(i * POSE_STRIDE, end * POSE_STRIDE), elapsed: 0 });
+  }
+  return { blocks, frame: 0 };
 }
 
 /** the picture, four shadow maps and the lamps, six sides of the light probe, the rear mirrors */
@@ -205,18 +217,19 @@ function makeStage(g: Device, stage: StageData, ground: Ground, layout: ReturnTy
       const distant = new Map<number, Instance[]>();
       for (const p of spectators) {
         const style = people[p.person].style;
-        const representative = style === 16 || style === 17 ? 16 : 0;
+        const representative = style === 16 || style === 17 ? 16 : stage.spec.arena && SLIGHT.has(style) ? 1 : 0;
         const list = distant.get(representative);
         if (list) list.push(p);
         else distant.set(representative, [p]);
       }
       for (const [style, instances] of distant) {
         const model = catalog.get('person' + style + '/2')!;
-        if (style) batches.push(buildBatch(g, instances, [model], 'far'));
+        if (style || stage.spec.arena) batches.push(buildBatch(g, instances, [model], 'far'));
         else batches.push(buildBatch(g, instances, [{ ...model, parts: [...model.parts, ...catalog.get('person1/2')!.parts] }], 'far',
           model.parts.reduce((n, part) => n + part.position.length / 3, 0)));
       }
     }
+    if (stage.spec.arena) for (const b of batches) if (b.crowdBatch === 'far') b.range = 315;
     // Draw solid roadside furniture first and keep the crowd's triangle budget separate.
     batches.sort((a, b) => Number(a.mode === Motion.Person) - Number(b.mode === Motion.Person));
     atlas = g.texture({ width: bitmap.width, height: bitmap.height, format: 'srgb8a', levels: 6, filter: 'mip', aniso: 4, name: 'props atlas' });
@@ -240,7 +253,7 @@ function makeStage(g: Device, stage: StageData, ground: Ground, layout: ReturnTy
     const site: Site = { props, people, shut: layout.shut, catalog, snowy: PLACE[stage.spec.place].snow, atlas, gone, sway(id, feet) {
       placements.set(feet, id * PROP_RECORD_WIDTH * 4 + 12); row.y = Math.floor(id / PROP_RECORDS_PER_ROW); g.upload(placed, placements.subarray(row.y * PROP_WIDTH * 4, (row.y + 1) * PROP_WIDTH * 4), row);
     } };
-    return { ground, site, snowy: site.snowy, look: stage.spec.look, batches, people, visible, poses, poseTex, placementTex, atlas, own, folk, uploadBounds: { height: people.length } };
+    return { ground, site, stands: stage.spec.arena ? seats(poses, people) : undefined, snowy: site.snowy, look: stage.spec.look, batches, people, visible, poses, poseTex, placementTex, atlas, own, folk, uploadBounds: { height: people.length } };
   } catch (error) {
     for (const batch of batches) for (const mesh of batch.lods) g.freeMesh(mesh);
     g.freeTexture(placementTex); g.freeTexture(poseTex); g.freeTexture(atlas); g.freeTexture(own); g.freeTexture(folk);
@@ -292,6 +305,25 @@ export function createProps(r: Renderer): Props {
       const s = state, eye = r.view.pos;
       if (events?.length) cheer(s.people, events);
       if (other?.events.length) cheer(s.people, other.events);
+      if (s.stands) {
+        const { blocks, frame } = s.stands;
+        for (let j = 0; j < blocks.length; j++) {
+          const b = blocks[j], mid = s.people[b.y + (b.height >> 1)];
+          const d2 = (mid.x - eye[0]) ** 2 + (mid.z - eye[2]) ** 2;
+          const every = d2 < 27 ** 2 ? 1 : d2 < 50 ** 2 ? 4 : 10;
+          b.elapsed += dt;
+          if (frame && !r.reset && (frame + j * 3) % every) continue;
+          for (let i = b.y; i < b.y + b.height; i++) {
+            const p = s.people[i], car = own && other ? nearer(p.x, p.z, own, other.car) : own;
+            updateSpectator(p, s.ground, b.elapsed, car, car === own ? ownHorn : other?.horn);
+            writePose(s.poses, i, p, time, !frame || r.reset || every > 1 || b.elapsed > dt);
+          }
+          b.elapsed = 0;
+          g.upload(s.poseTex, b.poses, b);
+        }
+        s.stands.frame++;
+        return;
+      }
       const poseRange = PEOPLE_RANGE * Math.min(2, r.view.zoom) + 19;
       let upload = false;
       for (let i = 0; i < s.people.length; i++) {
@@ -317,6 +349,7 @@ export function createProps(r: Renderer): Props {
       const slot = viewSlot(kind, index), main = kind === 'main', probe = kind === 'probe';
       const lamps = kind === 'shadow' && index === LAMP_VIEW;
       const cx = view.pos[0], cy = view.pos[1], cz = view.pos[2], eye = r.view.pos, zoom = main ? Math.min(2, r.view.zoom) : 1;
+      const detail = state.stands ? 21 : PEOPLE_FAR;
       let triangles = 0;
       for (const b of state.batches) {
         const human = b.mode === Motion.Person;
@@ -330,10 +363,10 @@ export function createProps(r: Renderer): Props {
           const x = person ? person.x : p.x, y = person ? person.y : p.y, z = person ? person.z : p.z;
           const ex = x - eye[0], ey = y - eye[1], ez = z - eye[2];
           const d2 = ex * ex + ey * ey + ez * ez;
-          if (human && main && ((b.crowdBatch === 'far') !== (d2 >= PEOPLE_FAR * PEOPLE_FAR * zoom * zoom))) continue;
+          if (human && main && ((b.crowdBatch === 'far') !== (d2 >= detail * detail * zoom * zoom))) continue;
           const range = probe ? Math.min(430, b.range) : kind === 'shadow' ? Math.min(b.range, index < 2 || index === 4 ? 115 : 520) : b.range * zoom;
           if (d2 > range * range || !sphereVisible(view.planes, view.planeCount, x - cx, y + p.boundsY - cy, z - cz, p.radius)) continue;
-          const l0 = (human ? 17 : b.big ? 35 : 23) * zoom, l1 = (human ? PEOPLE_FAR : b.big ? 95 : 58) * zoom;
+          const l0 = (human ? state.stands ? 10 : 17 : b.big ? 35 : 23) * zoom, l1 = (human ? detail : b.big ? 95 : 58) * zoom;
           let lod = Math.min(b.lods.length - 1, d2 < l0 * l0 ? 0 : d2 < l1 * l1 ? 1 : 2);
           if (!main) lod = Math.min(b.lods.length - 1, lod + 1);
           if (main && human && triangles + b.lods[lod].triangles > CAP_MAIN_TRIANGLES) lod = b.lods.length - 1;

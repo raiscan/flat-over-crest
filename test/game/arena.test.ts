@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { Surface, type GroundHit, type SimEvent } from '../../src/contracts.ts';
 import { ArenaRun } from '../../src/game/arena.ts';
 import { CameraRig, newCamera } from '../../src/game/camera.ts';
+import { layOut } from '../../src/gfx/props/layout.ts';
 import { neutral } from '../../src/game/input.ts';
 import { STEP } from '../../src/game/rules.ts';
 import { BANK, BULLRING, EAST, FIRST, LOW, outside, RAMPS, RISE, START, TREAD } from '../../src/shared/bullring.ts';
@@ -25,6 +26,21 @@ test('the ring has no stage, split or medal to win', () => {
   expect(ground.height(EAST + BANK, 0)).toBeGreaterThan(2.23);
   expect(ground.height(EAST + BANK + .25, 0)).toBeCloseTo(2.3);
   for (const r of RAMPS) expect(ground.height(r.x + r.fx * r.length, r.z + r.fz * r.length)).toBeCloseTo(r.height, 0);
+});
+
+test('the crowd fits the steps, leaves the arch clear and comes dressed differently in every block', () => {
+  const audience = layOut(stage, ground).people;
+  expect(audience.length).toBeGreaterThan(3000); expect(audience.filter(p => p.sat).length).toBeGreaterThan(500);
+  expect(new Set(stage.props.map(p => p.seed)).size).toBe(stage.props.length);
+  expect(audience.some(p => Math.abs(p.z) < 5 && p.x < -60 && p.y < 7)).toBeFalse();
+  expect(audience.every(p => Math.abs((outside(p.x, p.z) - FIRST) / TREAD - (p.y - LOW) / RISE - .5) < .52)).toBeTrue();
+});
+
+test('a fast wheel in the wet ruts throws a splash', () => {
+  const v = createVehicle(stage, ground, 'pogo'), log: SimEvent[] = [];
+  v.setHeld(false); v.setAids(LEVELS.medium); v.place(START - 41, -1, true, 0, Math.PI);
+  for (let i = 0; i < 440; i++) v.step(STEP, { ...neutral, throttle: 1 }, log);
+  expect(log.some(e => e.type === 'splash' && Math.abs(e.pos[2] - 14) < 7)).toBeTrue();
 });
 
 test('the short gears stay here', () => {

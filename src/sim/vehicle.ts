@@ -340,7 +340,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
         const traction = along*longSlip>0 ? tyres.traction : 1;
         push = u*Math.min(scale*traction, drive.inertia*lng*denom/(dt*b.radius*b.radius));
         grip = -v*scale*(i<2 ? 1 : 1-car.handbrake*(1-tyres.rearHandGrip));
-        if ((w.surface === Surface.Water || w.surface === Surface.DeepWater) && splash<=0 && magnitude>tyres.splashSpeed) {
+        if ((w.surface === Surface.Water || w.surface === Surface.DeepWater || arena && w.surface === Surface.Mud && w.wet > .82) && splash<=0 && magnitude>tyres.splashSpeed) {
           events.push({type:'splash', pos:[w.px,w.py,w.pz],size:saturate(magnitude/tyres.splashFull)});
           splash = tyres.splashDelay;
         }
