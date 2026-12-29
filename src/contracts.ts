@@ -46,7 +46,9 @@ export const LOOKS = [
 export type LookId = (typeof LOOKS)[number];
 
 export interface StageSpec {
-  /** 'glen-1', or 'random-<place>-<seed>' */
+  /** A fixed road driven from its finish, with a record of its own */
+  back?: true;
+  /** 'glen-1', 'glen-1-back', or 'random-<place>-<seed>' */
   id: string;
   name: string;
   place: PlaceId;
@@ -219,6 +221,8 @@ export interface PaceNote {
 }
 
 export interface StageData {
+  /** Keep the original view for the herds, whose grazing places are chosen by sight */
+  grazing?: { road: RoadData; props: PropPlacement[] };
   spec: StageSpec;
   road: RoadData;
   /** a circuit: its road once, for whoever draws it; and the road of somebody who takes the longer way in every lap, metre for metre beside the other (there a metre is a little more than a metre). In open country `joker` alone: the other way of a fork, which nobody has to take */

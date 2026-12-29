@@ -2,7 +2,7 @@ import { dcos, dsin } from './dmath.ts';
 import { Hit, type ColliderData, type NoteMod, type PaceNote, type RoadData } from '../contracts.ts';
 import type { Carver } from './carve.ts';
 import { LATER, type Later } from './places.ts';
-import { RUN_UP } from './route.ts';
+import { naturalSpeed } from './route.ts';
 import { DISTANCES, DISTANCE_WORDS } from './voice.ts';
 
 /** in open country: so many metres before it a sign comes up, seven or eight seconds flat out */
@@ -35,9 +35,13 @@ export function gradeOf(radius: number, angle: number): number {
 
 const WORD = ['', 'one', 'two', 'three', 'four', 'five', 'six'];
 
-export function writeNotes(c: Carver, colliders: ColliderData, bridges: number[]): PaceNote[] {
-  const { road, speed, jumps } = c.plan.track, L = road.length, notes: (PaceNote & { end: number })[] = [], bends = findBends(road).filter(b => b.s0 > 8 && b.s0 < L - 5);
-  const ix = (s: number) => Math.max(1, Math.min(road.count - 2, Math.round(s) + RUN_UP));
+export function writeNotes(c: Carver, colliders: ColliderData, bridges: number[], back?: RoadData): PaceNote[] {
+  const { track, branches, burns } = c.plan, road = back ?? track.road, L = road.length;
+  const speed = back ? naturalSpeed(road.k, road.grade, c.P, Math.round(-road.s0)) : track.speed;
+  const jumps = back ? track.jumps.map(j => ({ ...j, s: L - j.s })).reverse() : track.jumps;
+  const ditchL = back ? c.ditchR.slice().reverse() : c.ditchL, ditchR = back ? c.ditchL.slice().reverse() : c.ditchR;
+  const notes: (PaceNote & { end: number })[] = [], bends = findBends(road).filter(b => b.s0 > 8 && b.s0 < L - 5);
+  const ix = (s: number) => Math.max(1, Math.min(road.count - 2, Math.round(s - road.s0)));
   /** how much of its weight the car loses at s (positive over a crest), as a share of g */
   const lift = (s: number) => { const i = ix(s), v = speed[i]; const a = Math.max(0, i - 4), b = Math.min(road.count - 1, i + 4); return -((road.grade[b] - road.grade[a]) / (b - a)) * v * v / 9.81; };
   const peak = (a: number, b: number, sign: number) => { let m = 0, at = a; for (let s = a; s <= b; s += 2) { const q = lift(s) * sign; if (q > m) { m = q; at = s; } } return { m, at }; };
@@ -72,15 +76,18 @@ export function writeNotes(c: Carver, colliders: ColliderData, bridges: number[]
       if (b.last < b.first * 0.74) mods.push('tightens'); else if (b.last > b.first * 1.4) mods.push('opens');
     }
     const up = peak(b.s0 - 14, b.s0 + 14, 1); if (up.m > 0.32 && !jumps.some(j => Math.abs(j.s - up.at) < 35)) mods.push('overcrest');
-    const inside = b.dir > 0 ? c.ditchL : c.ditchR; let deep = 0, m = 0; for (let s = b.s0 + 3; s < b.s1; s += 3) { deep += inside[ix(s)]; m++; }
+    const inside = b.dir > 0 ? ditchL : ditchR; let deep = 0, m = 0; for (let s = b.s0 + 3; s < b.s1; s += 3) { deep += inside[ix(s)]; m++; }
     if (b.grade <= 5 && (solidInside(b) || (deep / Math.max(1, m) > 0.5 && b.grade >= 2 && b.grade <= 4)) && !lined(b)) { if (quiet >= 2) { mods.push('dontcut'); quiet = -1; } }
     quiet++;
     notes.push({ s: b.s0, apex: b.apex, end: b.s1, kind: 'corner', dir: b.dir > 0 ? 'L' : 'R', grade: open ? lifted(b) : b.grade, mods, gap: 0, into: false, text: '', voice: [] }); void v;
   }
   for (const j of jumps) notes.push({ s: j.s - 4, apex: j.s, end: j.s + 18, kind: 'jump', mods: [], grade: j.size > 1 ? 1 : 0, gap: 0, into: false, text: '', voice: [] });
-  for (const s of bridges) notes.push({ s: s - 6, apex: s, end: s + 6, kind: 'bridge', mods: [], gap: 0, into: false, text: '', voice: [] });
-  for (const b of c.plan.burns) if (b.ford !== undefined) notes.push({ s: b.s - 5, apex: b.s, end: b.s + 5, kind: 'water', mods: [], gap: 0, into: false, text: '', voice: [] });
-  for (const b of c.plan.branches) if (open && b.to !== undefined) notes.push({ s: b.s - 110, apex: b.s, end: b.s - 80, kind: 'fork', dir: b.side < 0 ? 'L' : 'R', mods: [], gap: 0, into: false, text: '', voice: [] });
+  for (const s of back ? bridges.map(s => L - s) : bridges) notes.push({ s: s - 6, apex: s, end: s + 6, kind: 'bridge', mods: [], gap: 0, into: false, text: '', voice: [] });
+  for (const b of burns) if (b.ford !== undefined) { const s = back ? L - b.s : b.s; notes.push({ s: s - 5, apex: s, end: s + 5, kind: 'water', mods: [], gap: 0, into: false, text: '', voice: [] }); }
+  for (const b of branches) if (open && b.to !== undefined) {
+    const s = back ? L - b.to : b.s, side = back ? -b.side : b.side;
+    notes.push({ s: s - 110, apex: s, end: s - 80, kind: 'fork', dir: side < 0 ? 'L' : 'R', mods: [], gap: 0, into: false, text: '', voice: [] });
+  }
   // crests and dips that stand alone
   for (let s = 30; s < L - 40; ) {
     const q = lift(s); let e = s; if (q > 0.4 || q < -0.62) { const sign = q > 0 ? 1 : -1; while (e < L && lift(e) * sign > 0.24) e += 2; const top = peak(s, e, sign);
