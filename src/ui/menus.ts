@@ -8,6 +8,7 @@ import { css } from './css.ts';
 import { PurseTag } from './cups.ts';
 import { add, clear, h, s, svg, toggle, type Child } from './dom.ts';
 import { CUP_NAME, HELP_LINE, HELP_NAME, PLACE_NAME, coins, difficultyWord, distance, helpStep, machineWord } from './format.ts';
+import { stageOf } from './privateer/journey.ts';
 import { room } from '../shared/card.ts';
 import { canFill, isFull, shares, toggleFull } from './fullscreen.ts';
 import { shield, type Series } from './shields.ts';
@@ -164,6 +165,7 @@ export const MENUS_CSS = css`
 .foc.compact .foc-pause .body { top: 62u; }
 .foc.compact .foc-pause .clock { top: 70u; }
 .foc.compact .foc-pause .foc-blurb { display: none; }
+.foc.compact .foc-pause.raid .foc-blurb:not(:empty) { display: block; position: absolute; left: 600u; top: 218u; width: 475u; padding: 16u; background: rgba(8,10,11,.84); color: var(--ink); font-size: 24u; }
 `;
 
 // ------------------------------------------------------------------------------------------------ title
@@ -292,7 +294,7 @@ export class RaceMenu extends Doors {
 /** what it costs to go home in the middle, by the kind of event */
 const LOST = {
   trial: 'The car goes back to the dealer. Any damage is still yours to pay for.',
-  test: 'The examiner keeps his fee, and has seen nothing.', rally: 'No prize. The entry stays with the club, and the dents stay with the car.', sprint: 'No prize. The entry stays with the club, and the dents stay with the car.', cross: 'No prize. The entry stays with the club, and the dents stay with the car.', round: 'The van goes back to Mr Frost. No wages, and some brave children.',
+  raid: 'No prize. The club keeps the entry. You keep the dents.', test: 'The examiner keeps his fee, and has seen nothing.', rally: 'No prize. The entry stays with the club, and the dents stay with the car.', sprint: 'No prize. The entry stays with the club, and the dents stay with the car.', cross: 'No prize. The entry stays with the club, and the dents stay with the car.', round: 'The van goes back to Mr Frost. No wages, and some brave children.',
 } as const;
 export class PauseScreen implements Screen {
   readonly el: HTMLElement;
@@ -319,9 +321,9 @@ export class PauseScreen implements Screen {
         this.prompts.el));
     this.refresh();
   }
-  setInfo(stageName: string, time: string): void { this.where.textContent = stageName; this.time.textContent = time; }
+  setInfo(stageName: string, time: string): void { const e = this.actions.lost && this.ctx.host.privateer.book.event; this.where.textContent = e?.kind === 'raid' ? `${stageOf(e.times.length)} · ${stageName}` : stageName; this.time.textContent = time; }
   refresh(): void { this.prompts.set([{ nav: 'ok', label: 'Choose' }, { nav: 'back', label: 'Carry on' }]); }
-  enter(): void { if (this.actions.lost) { const what = this.actions.lost(); this.home.blurb = what ? LOST[what] : 'Back to the desk. The starter waits for you.'; this.home.sure = what ? 'Really go home?' : undefined; } this.list.focus(0, false); }
+  enter(): void { if (this.actions.lost) { const what = this.actions.lost(); toggle(this.el, 'raid', what === 'raid'); this.home.blurb = what ? LOST[what] : 'Back to the desk. The starter waits for you.'; this.home.sure = what ? 'Really go home?' : undefined; } this.list.focus(0, false); }
   nav(input: NavInput): void {
     if (this.list.nav(input)) return;
     if (input === 'back' || input === 'start') { this.ctx.host.sound('back'); this.list.focus(0, false); this.list.nav('ok'); }
