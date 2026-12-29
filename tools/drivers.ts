@@ -1,7 +1,8 @@
 /** Saturday decisions for --careers. Prices, entries, garage work, bills, scores and prizes
  * go through the player's book. Only the driving and the time spent over tea are estimates. */
 import type { StageSpec } from '../src/contracts.ts';
-import { Privateer, type Kind, type Toll } from '../src/game/privateer.ts';
+import { minutesFor, untilRaid } from '../src/shared/privateer/raid.ts';
+import { Privateer, readMotor, type Kind, type Toll } from '../src/game/privateer.ts';
 import { suits } from '../src/shared/fit.ts';
 import { Rng } from '../src/shared/rng.ts';
 import { forSale, lineOf, type PrivateCar } from '../src/shared/privateer/cars.ts';
@@ -318,4 +319,32 @@ export function careers(d: Driver, count: number, lose: Loss, goal: string, trac
   const cells = Object.values(marks).map(a => (show(median(a.map(x => x[0])), 1) + ' / ' + show(median(a.map(x => x[1])))).padStart(14));
   console.log(d.name.padEnd(20), cells.join(''), '   £' + median(balances));
   console.log('  totals', Object.entries(totals).map(([k, v]) => k + '=' + v).join(' '), '  first club car', [...cars].map(([k, v]) => k + '=' + v).join(' '));
+}
+
+// --raid uses the same book, but drives for real.
+/** One pass down the job card. If neither way fits, take the delay only for a fault one can feel. */
+export function camp(p: Privateer) {
+  const list = p.tasks, e = p.event!, park = e.service!, jobs: string[] = [];
+  let need = 0;
+  for (const t of list) {
+    if (t.job.kind !== 'mend') continue;
+    need += t.minutes;
+    const { fault } = t.job, quick = list.find(q => q.job.kind === 'bodge' && q.job.fault === fault);
+    const left = minutesFor(e) - park.spent, doIt = t.minutes <= left ? t : quick ?? t;
+    if (doIt.minutes > left && ill(e.motor, fault) < TROUBLE) continue;
+    if (p.service(doIt.job)) jobs.push(`${doIt.job.kind} ${fault} ${doIt.minutes}m`);
+  }
+  return `${need}m wanted, ${park.spent}m spent (${jobs.join(', ') || '-'})`;
+}
+
+export function raidEntry(cls: Class, rally = false) {
+  const i = CLASSES.indexOf(cls), level = levelFor(cls), kind = rally ? 'rally' : 'raid', id = rally ? level.rally.id : cls.id;
+  const parts = Object.fromEntries(cls.needs.flatMap(n => NEED[n].part ? [[NEED[n].part, 1]] : []));
+  const car = forSale().sort((a, b) => listPrice(a) - listPrice(b))[0], m = readMotor({ id: car, parts })!;
+  const data = { writer: 'atlas', begun: true, seed: 42, week: 1, money: 30000, motors: [m], done: level.tests.map(t => t.id), signed: Object.fromEntries(CLASSES.slice(0, i).map(c => [c.id, SIGNATURES])) };
+  const kept = new Map([['foc.v1.privateer', JSON.stringify(data)]]);
+  const p = new Privateer(() => ({ getItem: k => kept.get(k) ?? null, setItem: (k, v) => { kept.set(k, v); } }));
+  p.week += rally ? p.until(cls) : untilRaid(p.seed, p.week);
+  if (!p.enter(kind, id) || !p.event) throw Error('Refused at ' + cls.name);
+  return p;
 }

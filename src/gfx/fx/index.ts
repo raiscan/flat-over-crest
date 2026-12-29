@@ -3,6 +3,7 @@
  * See NOTES.txt in this folder for what the rest of the renderer has to call.
  */
 import { PAN, SPIT, STEAM as FULL, WHISTLE } from '../../shared/bikes.ts';
+import { seam, width } from '../../shared/secondwind.ts';
 import { AGAIN } from '../../shared/dressed.ts';
 import { CAR_SPEC, Hit, Surface, type CarPose, type CarSpec, type Ground, type GroundHit, type RivalFrame, type SceneFrame, type SimEvent, type StageData, type Vec3, type VehicleState } from '../../contracts.ts';
 import { height as muzzleHeight } from '../../shared/fishtank.ts';
@@ -157,6 +158,7 @@ class Fx implements Effects {
     if (dt > 0) {
       if (car && this.show.wheels) { this.wheels(car, dt, now); if (this.towed) this.drag(this.towed, 128, dt, now); this.marks(car, now, other); }
       const smoke = OILY.get(this.car), pot = BOIL.get(this.car); if (car && smoke) this.oil(car, dt, now, smoke); if (car?.shed && pot) this.boil(car, dt, now, pot);
+      if (this.car === CAR_SPEC.secondwind && car?.shed?.[3]) this.breath(car, dt, now);
       if (car && this.car.up && !bars.has(this.car)) this.stacks(car, dt, now); if (car && this.car.soot) this.soot(car, dt, now);
       if (car && scene.fumes && !this.car.electric) this.fumes(car, scene.fumes, dt, now);
       for (const e of scene.events) this.event(e, car, now);
@@ -194,6 +196,7 @@ class Fx implements Effects {
     this.desk = desk; this.car = CAR_SPEC[o.id]; if (this.show.wheels) { this.wheels(o.car, dt, now); if (this.guestTowed && desk === 64) this.drag(this.guestTowed, 192, dt, now); }
     if (this.car.brawn && !bars.has(this.car)) { this.stacks(o.car, dt, now); this.soot(o.car, dt, now); }
     const smoke = OILY.get(this.car), pot = BOIL.get(this.car); if (smoke) this.oil(o.car, dt, now, smoke); if (o.car.shed && pot) this.boil(o.car, dt, now, pot);
+    if (this.car === CAR_SPEC.secondwind && o.car.shed?.[3]) this.breath(o.car, dt, now);
     for (const e of o.events) this.event(e, o.car, now);
     this.desk = 0; this.car = car; this.hitWater = hitWater; this.hitMud = hitMud;
   }
@@ -311,6 +314,15 @@ class Fx implements Effects {
   }
 
   private pan = 0;
+  private breath(car: VehicleState, dt: number, now: number) {
+    const air = Math.max(0, Math.min(1, car.shed![0])), v = car.vel, p = turn(car.quat, 0, seam(air), .81 + width(air));
+    const x = car.pos[0] + p[0], y = car.pos[1] + p[1], z = car.pos[2] + p[2], back = turn(car.quat, 0, 0, 3 + air * 4);
+    for (let n = this.due(59, 24 + 43 * air, dt, 5); n > 0; n--) {
+      const a = this.rnd() * dt;
+      this.puff(now - a, x - v[0] * a, y - v[1] * a, z - v[2] * a, back[0] + this.sym(), back[1] + this.sym(), back[2] + this.sym(), car.pos[1], STEAM, .067, .82, .64 + .32 * this.rnd(), .65 + .81 * air);
+    }
+  }
+
   /** White steam from whatever boils or sizzles with the horn. */
   private boil(car: VehicleState, dt: number, now: number, { again, lasts, steady = 0, spots }: Boil) {
     const since = car.shed![0] * again, v = car.vel, on = since < lasts; if (!on && !steady) return;

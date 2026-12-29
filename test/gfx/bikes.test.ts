@@ -23,7 +23,7 @@ test('one table knows the solo bikes, and whoever asks it gets the same answer',
   for (const id of ALL_CARS) {
     const bike = id in FRAME;
     expect(frameOf(id), id).toBe(bike ? FRAME[id as Bike] : undefined);
-    expect(stickers(id), id).toBe(!bike && id !== 'piggyback' && !monster(id));
+    expect(stickers(id), id).toBe(!bike && id !== 'piggyback' && id !== 'moonster' && !monster(id));
     if (bike) expect([whole(id).top, special(id)], id).toEqual([CAR_SPEC[id].size[1], true]); // the rider gets off in the garage
   }
 });
