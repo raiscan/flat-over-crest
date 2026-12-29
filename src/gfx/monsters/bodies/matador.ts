@@ -1,7 +1,7 @@
 /** Wide wings, a low chin and two long, forward-swept horns. */
 import { type Body, type BodyKit, type Pair, type Sign, type V, face } from '../body.ts';
-import { cross, normal, sub, tau } from '../kit.ts';
-import { jet } from '../jet.ts';
+import { type Section, cross, normal, sub, tau } from '../kit.ts';
+import { afterburner, ignition, jet } from '../jet.ts';
 import { cabin } from '../tin.ts';
 
 const milk = 'primary', ink = 'secondary', dark = 'trim', brass = '#d89c31';
@@ -46,12 +46,18 @@ function muzzle(k: BodyKit) {
     k.panel(ink, 'z', -2.666, .136, edge);
     horn(k, s);
   });
-  k.hoop(brass, 'z', [0, 2.201, -2.932], .137, .031, n);
-  // A cowbell under the chin.
-  k.tube(dark, [0, 2.126, -2.553], [0, 1.882, -2.553], .043);
-  k.tube(brass, [0, 1.919, -2.553], [0, 1.682, -2.553], .082, .144, n);
-  k.tube(brass, [0, 1.681, -2.553], [0, 1.626, -2.553], .141, .196, n);
-  k.oval('#50362a', [0, 1.624, -2.553], [.049, .061, .049], 8);
+  k.spring('ring', [0, 2.338, -2.932], {
+    axis: [.47, 0, 1], rear: .24, force: [-.31, 0, .18], hz: 3.5, damping: .24, limit: .57,
+  }, () => k.hoop(brass, 'z', [0, 2.201, -2.932], .137, .031, n));
+  k.spring('bell', [0, 2.126, -2.553], {
+    axis: [-1, 0, .27], wind: .31, rear: -.13, force: [-.11, .23, .58],
+    limit: .68, damping: .18, hz: 2.1, stop: [[0, .35, 593, 521, .096, 'ring']],
+  }, () => {
+    k.tube(dark, [0, 2.126, -2.553], [0, 1.882, -2.553], .043);
+    k.tube(brass, [0, 1.919, -2.553], [0, 1.682, -2.553], .082, .144, n);
+    k.tube(brass, [0, 1.681, -2.553], [0, 1.626, -2.553], .141, .196, n);
+    k.oval('#50362a', [0, 1.624, -2.553], [.049, .061, .049], k.pick(8, 7, 4));
+  });
 }
 
 function patch(p: Sign, x: number, y: number, w: number, h: number, phase = 0) {
@@ -66,20 +72,25 @@ function patch(p: Sign, x: number, y: number, w: number, h: number, phase = 0) {
 function wing(k: BodyKit, s: number, rear: boolean) {
   // z, centre, half width, lower edge, crown
   const stations = rear ? [
-    [.701, .916, .121, 2.061, 2.19], [.923, 1.01, .214, 2.013, 2.381],
-    [1.334, 1.043, .312, 2.158, 2.578], [1.822, 1.051, .362, 2.251, 2.68],
-    [2.194, 1.051, .329, 2.222, 2.631], [2.525, 1.029, .28, 2.106, 2.539], [2.67, .997, .174, 2.094, 2.375],
+    [.446, .851, .096, 2.035, 2.603], [.703, .916, .179, 2.014, 2.668],
+    [1.034, .995, .278, 2.012, 2.762], [1.426, 1.044, .346, 2.073, 2.864],
+    [1.815, 1.059, .38, 2.146, 2.902], [2.138, 1.05, .365, 2.128, 2.859],
+    [2.439, 1.015, .328, 2.058, 2.745], [2.634, .99, .258, 2.061, 2.599],
+    [2.715, .969, .134, 2.159, 2.476],
   ] : [
     [-2.604, .791, .212, 2.254, 2.627], [-2.45, .826, .372, 2.186, 2.716],
     [-2.158, .882, .485, 2.213, 2.778], [-1.803, .916, .493, 2.329, 2.782],
     [-1.439, .925, .426, 2.282, 2.683], [-1.085, .92, .311, 2.062, 2.537],
     [-.831, .902, .201, 1.974, 2.33], [-.674, .894, .134, 1.974, 2.11],
   ];
-  if (k.lod === 2) { stations.splice(-2, 1); stations.splice(1, 1); }
+  if (k.lod === 2) {
+    for (const i of rear ? [7, 5, 3, 1] : [6, 4, 1]) stations.splice(i, 1);
+  }
   const n = k.pick(20, 12, 6);
   const p = ([z, c, w, lo, hi]: number[], j: number, d = 0): V => {
     const a = tau * j / n;
-    return [s * (c + (w + d) * Math.cos(a)), (lo + hi) * .5 + ((hi - lo) * .5 + d) * Math.sin(a), z];
+    const arc = (v: number) => rear ? Math.sign(v) * Math.abs(v) ** .76 : v;
+    return [s * (c + (w + d) * arc(Math.cos(a))), (lo + hi) * .5 + ((hi - lo) * .5 + d) * arc(Math.sin(a)), z];
   };
   k.skin(milk, stations.map(q => Array.from({ length: n }, (_, j) => p(q, s * j))));
   const span = Math.round(3 * n / 4);
@@ -88,22 +99,44 @@ function wing(k: BodyKit, s: number, rear: boolean) {
     return s > 0 ? row.reverse() : row;
   });
   k.drape(rows, [.563, .392], milk, pen => {
-    patch(pen, rear ? 67 : 43, rear ? 45 : 58, 22, 32, s * 1.3);
-    patch(pen, rear ? 18 : 89, rear ? 17 : 82, 17, 23, .56);
+    if (!rear) {
+      if (s > 0) patch(pen, 72, 39, 32, 49, 1.22);
+      else patch(pen, 28, 63, 31, 42, -.54);
+      return;
+    }
+    patch(pen, s > 0 ? 47 : 53, s > 0 ? 46 : 51, 24, 37, 1.27 * s);
+    // Exhaust washes the inside lip and leaves fingers of soot round the tail.
+    const u = (x: number) => s > 0 ? x : 100 - x;
+    for (let i = 0; i < 4; i++) {
+      const edge = Array.from({ length: 48 }, (_, j): Pair => {
+        const v = j * 2, stain = 4 + 35 * Math.exp(-v * .043) + 3 * Math.sin(.26 * v) + 2 * Math.cos(v * 2);
+        return [u((1 - .19 * i) * Math.max(0, stain)), v];
+      });
+      pen.fill(['#8c7c6c', '#625144', '#393033', '#201d22'][i], [u(0), 0], ...edge, [u(0), 94]);
+    }
   });
 }
 
 function cab(k: BodyKit) {
   k.deck(milk, 1.793, false);
-  k.loft(milk, [[-2.742, 2.237, 2.577, .471, .137], [-2.557, 2.187, 2.696, .664, .207],
-    [-2.147, 2.178, 2.755, .723, .248], [-1.464, 2.107, 2.749, .819, .234], [-.751, 2.111, 2.646, .891, .12]], k.pick(6, 3, 2));
-  k.drape([[-2.742, 2.577, .306], [-2.557, 2.696, .442], [-2.147, 2.755, .467],
-    [-1.464, 2.749, .57], [-.751, 2.646, .751]].map(([z, h, w]) =>
-      [[-w, h + .005, z], [w, h + .005, z]]), [.385, .571], milk, p => patch(p, 29, 54, 25, 21, .96));
+  const hood: Section[] = [[-2.742, 2.237, 2.577, .471, .137], [-2.557, 2.187, 2.696, .664, .207],
+    [-2.147, 2.178, 2.755, .723, .248], [-1.464, 2.107, 2.749, .819, .234], [-.751, 2.111, 2.646, .891, .12]];
+  const cuts = k.pick(6, 3, 1);
+  k.loft(milk, hood, cuts);
+  // Continue the patch round the rolled edge of the bonnet, under the root of the horn.
+  k.drape(hood.map(([z, , h, w, r = 0]) => {
+    const edge = w - r;
+    const row = Array.from({ length: 2 * cuts }, (_, j): V => [-edge + edge * j / cuts, h + .005, z]);
+    for (let j = 0; j <= cuts; j++) {
+      const a = tau * j / (4 * cuts);
+      row.push([edge + (r + .005) * Math.sin(a), h - r + (r + .005) * Math.cos(a), z]);
+    }
+    return row;
+  }), [.437, .557], milk, p => patch(p, 67, 45, 53, 25, .91));
   cabin(k, { half: .919, brow: .506, back: .467, roof: milk });
   k.loft(milk, [[-.542, 3.356, 3.402, .686, .022], [-.406, 3.353, 3.494, .811, .069],
     [-.143, 3.351, 3.595, .86, .12], [.203, 3.35, 3.622, .848, .134],
-    [.454, 3.331, 3.547, .812, .101], [.609, 3.315, 3.399, .762, .04]], k.pick(5, 3, 2));
+    [.454, 3.331, 3.547, .812, .101], [.609, 3.315, 3.399, .762, .04]], k.pick(5, 3, 1));
   k.both(s => {
     const x = s * .842;
     k.box(milk, [x, 2.316, -.097], [.167, .707, 1.49], .079);
@@ -112,13 +145,9 @@ function cab(k: BodyKit) {
       k.path(milk, [[.874 * s, 2.662, -.855], [.812 * s, 3.245, -.515], [.785 * s, 3.335, -.418],
         [.786 * s, 3.383, -.291], [.787 * s, 3.39, .293], [.795 * s, 3.312, .449], [.855 * s, 3.046, .511]], .081);
     }
-    const row = (y: number): V[] => [[s * .928, y, -.097 + s * .65], [s * .928, y, -.097 - s * .65]];
-    k.drape([row(2.585), row(2.056)], [.414, .187], milk, pen => patch(pen, s > 0 ? 19 : 81, 41, 16, 37, 1.6));
     k.number(face(s), [s * .931, 2.38, -.257], .378, milk);
     if (k.lod !== 2) k.oval(milk, [s * 1.019, 2.801, -.628], [.12, .126, .04], 10, 5);
     k.box(ink, [s * .895, 2.053, -.096], [.363, .103, 1.93], .046);
-    k.box(milk, [s * .893, 2.386, 1.646], [.119, .584, 2.074], .048);
-    k.box(ink, [s * .901, 2.667, 1.646], [.136, .049, 2.058], .022);
     k.box(dark, [s * .791, 2.395, 2.683], [.341, .306, .108], .051);
     k.box('lamp_tail', [s * .791, 2.343, 2.752], [.248, .074, .058], .02);
     k.box('lamp_brake', [s * .791, 2.452, 2.752], [.248, .104, .058], .027);
@@ -128,30 +157,68 @@ function cab(k: BodyKit) {
 }
 
 function cape(k: BodyKit) {
-  const across = k.pick(20, 12, 6), down = k.pick(10, 7, 3);
-  const rows = Array.from({ length: down + 1 }, (_, j) => {
-    const t = j / down;
-    return Array.from({ length: across + 1 }, (_, i): V => {
-      const u = 2 * i / across - 1, a = 10.5 * u + 1.9 * t;
-      const wave = Math.sin(a) * t;
-      return [.331 - .211 * t + (.058 + 1.038 * t ** .65) * u,
-        2.752 + u * .033 - t * (1.523 - .246 * u - .12 * u * u) + .062 * wave,
-        3.367 - .059 * t - .206 * t * (u + .408) ** 2 + .108 * wave];
+  // Sling the cape under the opening leaves, from the fixed part of the nozzle.
+  const pin: V = [.204, 2.51, 3.336];
+  k.spring('cape', pin, {
+    parent: 'turbine', axis: [-1, 0, 0], wind: .879, flutter: .098, rear: .072,
+    force: [.031, .068, .17], low: 0, limit: 1.615, move: m => 1.58 * m.burn,
+    hz: 2.49, damping: .58,
+  }, () => {
+    const across = k.pick(24, 14, 6), down = k.pick(11, 7, 3);
+    const rows = Array.from({ length: down + 1 }, (_, j) => {
+      const t = j / down;
+      return Array.from({ length: across + 1 }, (_, i): V => {
+        const u = 2 * i / across - 1, wave = Math.sin(12.8 * u + 1.68 * t);
+        const fray = j === down ? .044 * Math.max(0, Math.cos(27 * u + 2)) : 0;
+        return [pin[0] - .136 * t + (.042 + 1.109 * t ** .623) * u,
+          pin[1] + u * .016 - t * (1.442 - .203 * u - .162 * u * u) + t * .037 * wave + fray,
+          pin[2] - .058 * t - .086 * t * (u + .307) ** 2 + (.022 + .096 * t) * wave];
+      });
+    });
+    k.drape(rows, [.638, .533], 'accent', pen => {
+      pen.line('#ffbd39', 3.1, [2, 0], [2, 94], [98, 94], [98, 0]);
+      pen.line('#ffde71', 1.18, [5, 0], [5, 90], [95, 90], [95, 0]);
+      for (let i = 0; i < 3; i++) {
+        const edge = Array.from({ length: 80 }, (_, j): Pair => [j * 1.27,
+          96 + 1.57 * i - Math.max(0, 4.5 * Math.sin(.24 * j) + 3.24 * Math.cos(j * 3))]);
+        pen.fill(['#97271d', '#572019', '#261d1a'][i], [0, 100], ...edge, [100, 100]);
+      }
+    }, .014);
+    if (k.lod !== 2) k.oval('accent', pin, [.069, .063, .052], k.pick(10, 7, 4), 4);
+  });
+  k.spring('tether', pin, { parent: 'turbine' }, () => {
+    k.path(dark, [[.23, 2.582, 2.687], [.235, 2.462, 2.767], [.212, 2.458, 3.252], pin], .023, k.pick(8, 6, 3));
+    if (!k.lod) k.hoop(brass, 'x', [.204, 2.496, 3.295], .059, .014, 14);
+  });
+}
+
+// A single breath on ignition, drifting outwards so the driver can still see the road.
+function snort(k: BodyKit) {
+  k.both(s => {
+    const nose: V = [.312 * s, 2.446, -2.944];
+    k.spring(s < 0 ? 'leftPuff' : 'rightPuff', nose, {
+      exhaust: m => m.burn && m.horn ? m.horn : 0, hop: [.363 * s, .118, -.156],
+    }, () => {
+      const n = k.pick(6, 4, 1);
+      for (let i = 0; i < n; i++) {
+        const r = .044 + .068 * (i + 1) / n, t = (i + 1) / n;
+        k.dark(.97 - .17 * t, () => k.oval('helmet',
+          [s * (.313 + .285 * t), 2.438 + .041 * Math.sin(i * 2.6) + .048 * t, -2.946 - .222 * t],
+          [r, r * .76, r], k.pick(8, 6, 4), k.pick(4, 3, 2)));
+      }
     });
   });
-  k.drape(rows, [.558, .453], 'accent', pen => {
-    pen.line('#ffbd39', 3.1, [2, 0], [2, 96], [98, 96], [98, 0]);
-    pen.line('#ffde71', 1.2, [5, 0], [5, 92], [95, 92], [95, 0]);
-  }, .014);
 }
 
 export default {
-  id: 'matador', name: 'Matador', frames: ['stilts'], rim: 'accent',
+  id: 'matador', name: 'Matador', frames: ['stilts'], rim: 'accent', jet: true, horn: ignition,
   paint: ['#fff9ed', '#19181e', '#f3292c'],
   draw(k) {
     cab(k);
     muzzle(k);
     jet(k);
+    afterburner(k);
     cape(k);
+    snort(k);
   },
 } satisfies Body;
