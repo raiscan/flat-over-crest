@@ -2,7 +2,7 @@ import { makeEngineModel, engineVoices } from '../../src/audio/engine-model';
 import { actOf } from '../../src/gfx/shed';
 import { tuningFor } from '../../src/sim/tuning';
 import { expect, test } from 'bun:test';
-import { Surface, type SimEvent } from '../../src/contracts';
+import { Hit, Surface, type SimEvent } from '../../src/contracts';
 import { LEVELS } from '../../src/shared/help';
 import { QUADS, type Quad } from '../../src/shared/quads';
 import { referenceTime } from '../../src/sim';
@@ -18,6 +18,45 @@ test('a handbrake cannot send drive to the front of a solid rear axle quad', () 
     run(v, 45, gas());
     expect(v.state.speed, id).toBeGreaterThan(1);
   }
+});
+
+test('Fetch takes the outside of the slide, passes the nose and comes back with a stick', () => {
+  const trip = (slide: number, bridge = false, wall = false) => {
+    const f = fixture(bridge ? Surface.Wood : Surface.Gravel);
+    if (wall) f.stage.colliders.segments = new Float32Array([1.7, -20, 1.7, 20, .12, 2, Hit.Wall]);
+    const v = f.vehicle('collie'), car = v.state, a = actOf('collie')!;
+    const pose = (name: string) => a.pose(name, [0, 0, 0, 1], [0, 0, 0]);
+    const look = (time: number, ghost = false) => {
+      a.update({ car, ground: ghost ? null : f.ground, parked: false, inside: false, dt: 0, time, push: [0, 0, 0], events: [] });
+      return [...pose('dog')!.at];
+    };
+    car.vel[0] = slide;
+    const rack = look(0);
+    run(v, 61, { ...gas(0), aero: true });
+    const out = look(1);
+    expect(out[0] * Math.sign(slide)).toBeGreaterThan(1);
+    expect(out[1]).toBeLessThan(.18);
+    expect(look(91, true)[0]).toBe(out[0]);
+    run(v, 60, gas(0));
+    expect(look(2)[2]).toBeLessThan(-1.4);
+    run(v, 60, gas(0));
+    expect(look(3)[0] * Math.sign(slide)).toBeLessThan(-1);
+    const stick = pose('dog_stick')!.at, nose = pose('dog_head')!.at;
+    expect(Math.hypot(stick[0] - nose[0], stick[1] - nose[1], stick[2] - nose[2])).toBeCloseTo(.19, 2);
+    const onTape = structuredClone(car.shed!), legs = structuredClone(pose('dog_front')?.q);
+    expect(legs).toBeTruthy();
+    run(v, 60, gas(0));
+    expect(look(4)).toEqual(rack); expect(pose('dog_stick')!.at[1]).toBeCloseTo(1.028);
+    car.shed = onTape; look(15);
+    expect(pose('dog_front')?.q).toEqual(legs);
+    car.shed![1] = .35; expect(look(16)).toEqual(rack);
+    v.place(0, 0, false); expect(look(17)).toEqual(rack);
+    return Math.abs(out[0]);
+  };
+  const open = trip(1);
+  expect(trip(-1)).toBeCloseTo(open, 3);
+  expect(trip(1, true)).toBeLessThan(open - .25);
+  expect(trip(1, false, true)).toBeLessThan(open - .25);
 });
 
 test('the solid back axle spins both wheels together as the rider hangs off to the inside', () => {

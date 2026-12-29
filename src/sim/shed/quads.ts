@@ -5,7 +5,7 @@ import { TUMBLE } from '../../shared/bikes';
 import { clamp, saturate } from '../../shared/mathx';
 import { dsin } from '../../stage/dmath';
 import type { Changes } from '../tuning';
-import type { Antics, Machine } from './index';
+import type { Antics, Body, Machine } from './index';
 
 const racer: Changes = {
   chassis: {
@@ -34,11 +34,24 @@ function lock(car: VehicleState, i: number) {
   a.spin = b.spin = (a.spin + b.spin) * .5;
 }
 
+/** Keep close on the planks and under walls. The tape needs the answer too, for a ghost has no ground. */
+function room({ car, contacts }: Body) {
+  const [x, y, z] = car.pos, near = contacts.near(x, z);
+  let r = car.wheels[0].surface === Surface.Wood ? 1.29 : 2.08;
+  if (near) for (let i = 0; i < near.length; i++) {
+    const o = near[i];
+    if (o.gone || o.top < y) continue;
+    const dx = x - o.x, dz = z - o.z, t = saturate((dx * o.dx + dz * o.dz) * o.invLengthSq);
+    r = Math.min(r, Math.sqrt((dx - t * o.dx) ** 2 + (dz - t * o.dz) ** 2) - o.r - .38);
+  }
+  return Math.max(1.13, r);
+}
+
 function ride(button?: 'fetch' | 'hare'): Antics {
   let pressed = false;
-  let from = 0, down = 0, falls = 0, safe = 0, air = 0;
+  let reach = 0, loop = 0, from = 0, down = 0, falls = 0, safe = 0, air = 0;
   return {
-    reset(car) { pressed = false; car.shed = [1, 0, 0, 0]; down = falls = safe = air = 0; },
+    reset(car) { pressed = false; car.shed = [1, 0, 0, 0]; reach = loop = down = falls = safe = air = 0; },
     hands({ car, dt, held }, hands, events) {
       from = events.length;
       if (button) {
@@ -58,7 +71,14 @@ function ride(button?: 'fetch' | 'hare'): Antics {
       // [2] to the right and [3] forward, both fractions of the rider's reach. A passenger changes neither.
       const corner = b.shove / (9 * c.mass), want = clamp(corner - help * w[0].steer * Math.min(9, Math.abs(b.ahead) * .6), -1, 1);
       state[2] += (want - state[2]) * dt * (4 + help * 10);
-      state[3] += (clamp(b.push / (9 * c.mass) + b.pitch * 1.5, -1, 1) - state[3]) * dt * 8;
+      reach += (clamp(b.push / (9 * c.mass) + b.pitch * 1.5, -1, 1) - reach) * dt * 8;
+      // For four seconds lend [3] to the dog. The sign remembers which side the tail was sliding to.
+      if (button === 'fetch') {
+        if (!state[0]) loop = b.aside > 0 ? 1 : -1;
+        if (state[0] === 1) loop = 0;
+        if (loop) loop = Math.sign(loop) * Math.min(Math.abs(loop) + 5 * dt, room(b));
+      }
+      state[3] = loop || reach;
       if (!grounded) {
         b.nose += c.pitchInertia * (car.throttle - car.brake) * (1 - .21 * (b.aids?.jumps ?? 2));
         return;
@@ -77,7 +97,7 @@ function ride(button?: 'fetch' | 'hare'): Antics {
         b.push += c.mass * extra; b.nose += c.mass * extra * .21;
       }
       const weight = 81 * c.gravity;
-      b.lean -= weight * .236 * state[2]; b.nose -= weight * .147 * state[3];
+      b.lean -= weight * .236 * state[2]; b.nose -= weight * .147 * reach;
       // A locked axle winds up across the road on dry tar and skips as it releases.
       if (single && w[2].surface === Surface.Tarmac) {
         const scrub = saturate(Math.abs(b.yawRate * b.ahead) / 9) * (1 - saturate(Math.abs(w[2].slipLong) / 3));
@@ -101,7 +121,7 @@ function ride(button?: 'fetch' | 'hare'): Antics {
       const crooked = air > .12 && !car.airTime && Math.abs(b.aside) > 6 + 10 * help;
       air = car.airTime; safe = Math.max(0, safe - dt);
       if (!safe && (Math.abs(b.roll) > 1.04 || hit > 8 + help * 17 || crooked)) {
-        down = dt; state[1] = falls + dt / TUMBLE; signal(car, events, 'fall');
+        loop = 0; state[3] = reach; down = dt; state[1] = falls + dt / TUMBLE; signal(car, events, 'fall');
       }
     },
   };
