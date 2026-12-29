@@ -4,7 +4,7 @@ import { gull } from '../gull.ts';
 import { face } from '../body.ts';
 
 const cream = 'primary', plum = 'secondary', orange = 'accent', bright = 'metal_bright', iron = 'metal_dark', seal = 'trim';
-const name = 'Jeepers Sleepers';
+const name = 'JEEPERS SLEEPERS';
 const linen = '#fff6d6', ink = '#492116', damson = '#591647';
 
 function skirts(k: BodyKit) {

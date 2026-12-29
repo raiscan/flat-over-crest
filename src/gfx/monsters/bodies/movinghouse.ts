@@ -4,7 +4,7 @@ import { face } from '../body.ts';
 import { gull } from '../gull.ts';
 
 const brick = '#b64b2a', slate = '#294763', sill = '#ffedc0', iron = 'trim', brass = '#e3a033';
-const name = 'Forward Chain';
+const name = 'FORWARD CHAIN';
 const homes = [
   { z: -2.23, eaves: 3.14, door: 'primary', pot: 3.852 },
   { z: .058, eaves: 3.164, door: 'secondary', pot: 3.765 },
