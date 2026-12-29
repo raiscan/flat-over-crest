@@ -5,7 +5,7 @@ import { THIGH, UPPER } from '../shed/crew.ts';
 import { Cut, Panel, Piece, hill, samples, stitch, tau, unit, type Stitch } from './cut.ts';
 
 const { sin, cos, abs, PI, max, min } = Math;
-const start = .307, top = .52;
+const start = .321, top = .518;
 const sides = [-1, 1];
 type Section = [number, number, number, number, number?]; // height or distance, breadth, depth, aft, ease
 function section(rows: Section[], h: number) {
@@ -37,7 +37,7 @@ function coat(a: number, h: number, raise = 0): Stitch {
   const shade = .97 - .17 * hill((h - .167) * 32) - .12 * spine * back - .2 * neck + 10 * fold;
   return stitch(P, a / tau, h, 0, 0, 0, shade, .47 * blade + .27 * side, unit(.45 + 39 * fold), hang);
 }
-const hole = (a: number) => PI / 2 - .76 * cos(a);
+const hole = (a: number) => PI / 2 - .853 * cos(a);
 const height = (a: number) => start + (top - start) * (.5 + .5 * sin(a));
 
 function jacket(k: Cut) {
@@ -74,12 +74,12 @@ function sleeve(k: Cut, s: number) {
   const arc = samples(n, -PI / 2, 1.5 * PI);
   const opening = (a: number, t: number) => {
     const front = cos(a), outer = sin(a), h = height(a), seam = coat(s * hole(a), h), P = seam.p;
-    const wide = .085 + .009 * (1 - outer * outer);
-    const x = s * (.191 + wide * outer), y = .347 + .049 * outer, z = -.006 - .081 * front;
+    const wide = .068 + .008 * (1 - outer * outer);
+    const x = s * (.188 + wide * outer), y = .347 + .042 * outer, z = -.006 - .066 * front;
     const w = sin(t * PI), raised = outer * w;
-    P[0] += t * (x - P[0]) + .007 * s * raised;
-    P[1] += t * (y - P[1]) + max(0, outer) * (.094 * (t - t*t*t) - .017 * t*t*t);
-    P[2] += t * (z - P[2]) - .008 * front * w;
+    P[0] += t * (x - P[0]) + .003 * s * raised;
+    P[1] += t * (y - P[1]) + max(0, outer) * (.073 * (t - t*t*t) - .014 * t*t*t);
+    P[2] += t * (z - P[2]) - .004 * front * w;
     const shade = .947 + .26 * min(0, outer) - .115 * hill((t - .16) * 14);
     return stitch(P, a / tau, .074 - .082 * outer - (1 - t) * .108, 0, arm, t * t * .94, shade, .46 + .4 * outer, .44);
   };
@@ -103,8 +103,9 @@ function sleeve(k: Cut, s: number) {
       + .005 * crease((d - .388 + .027 * sin(a + 1)) * 93)
       + .005 * crease((d - .529 + .012 * sin(2 * a)) * 112)
       + .004 * sin(a * 6 + d * 23) * (armpit + bend * .45 + .65 * hill((d - .542) * 12));
-    const D = d - .043 * x * armpit, plump = lift + fold, out = x * (.001 + .005 * armpit);
-    const p: V = [s * (.19 + x * (w + plump) + out), .45 - D, z - f * (r + plump)];
+    const D = d - .036 * x * armpit, plump = lift + fold, taper = unit((d - .323) / .232);
+    const radius = .81 + .19 * taper * taper * (3 - 2 * taper);
+    const p: V = [s * (.19 + x * (w * radius + plump) - .001 * armpit), .45 - D, z - f * (r * radius + plump)];
     const shade = .965 + 13 * fold - .24 * armpit * max(0, -x) - .26 * bend * max(0, f) - .1 * hill((d - .565) * 52);
     return stitch(p, a / tau, D, arm, low, unit((D - UPPER) / .168 + .5), shade, .21 + .51 * bend * (1 - inner), unit(.47 + 38 * fold), .26 * bend);
   };
@@ -211,6 +212,13 @@ function trim(k: Cut) {
     return stitch([(w + .017 * (1 - front)) * sin(a), y, -.013 - d * cos(a) + .032 * max(0, -cos(a))], a * .123, i * .016, 0, 0, 0, i === 0 ? .56 : .92 - .19 * front);
   }, true, false);
   line(Piece.Gown, Panel.Bib, [[.181, -.035, .035], [.26, -.181, .181], [.32, -.284, .284], [.387, -.412, .412], [.412, -.479, .479], [.437, -.532, .532], [.462, -.58, .58], [.485, -.601, .601], [.519, -.612, .612]], .009, 10);
+  // A turned collar over the shirt, and a placket with two pearl buttons between the lapels.
+  for (const s of sides) {
+    const collar = [[.423, .274, .277], [.44, .181, .327], [.469, .027, .427], [.491, .098, .529], [.521, .135, .548], [.531, .126, .522]];
+    line(Piece.Gown, Panel.ShirtEdge, collar.map(([h, a, b]) => [h, s * a, s * b]), .022, 5, .004);
+  }
+  line(Piece.Gown, Panel.ShirtEdge, [[.215, -.046, .073], [.293, -.067, .067], [.38, -.067, .067], [.462, -.082, .082]], .012, 3, .002);
+  for (const h of [.32, .399]) k.oval(Piece.Gown, Panel.Button, 0, coat(0, h, .017).p, [.008, .008, .003], k.pick(10, 6, 5));
   for (const s of sides) line(Piece.Gown, Panel.Belt, [[.024, .124, .264], [.056, .079, .231], [.08, .052, .194], [.117, .089, .223], [.16, .042, .17]].map(([h, a, b]) => [h + (s > 0 ? .021 : 0), s * a, s * b]), .018, 3, .007);
   k.oval(Piece.Gown, Panel.Belt, 0, [.002, .168, -.147], [.051, .032, .026], k.pick(12, 7, 5), .011);
   if (!k.level) for (const y of [.095, .217, .28, .347, .41, .467]) brass(.023, y, .0073);

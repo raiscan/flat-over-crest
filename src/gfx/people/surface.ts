@@ -7,6 +7,7 @@ import type { SurfaceDef } from '../surface.ts';
  * A folded sleeve has a little more cloth to spare. Keep both the wind and the folds in the previous picture too. */
 export const BEND = `
 uniform vec4 uBones[${bones.length}], uFit; // pivots and rows, cosine and sine of the arch, build, speed (-1 from the saddle)
+uniform float uEase;
 vec3 bend(int frame, float time, out vec3 normal, out float squeeze) {
   vec4 a = uBones[int(aExtra.x)], b = uBones[int(aExtra.y)];
   int elbow = b.w < 0.0 ? int(-b.w) - 1 : int(b.w);
@@ -39,7 +40,16 @@ vec3 bend(int frame, float time, out vec3 normal, out float squeeze) {
     float wind = aColor.w * max(0.0, uFit.w) * (.004 * sin(41.0 * aPosition.x + 31.0 * aPosition.y - 14.0 * time) + .003 * sin(55.0 * aPosition.z + time * 19.0));
     p += n * (fold + wind);
   }
-  normal = qrot(q, n); return at.xyz + qrot(q, p);
+  normal = qrot(q, n);
+  vec3 pos = at.xyz + qrot(q, p);
+  if (aExtra.w == ${Panel.Sleeve}u) {
+    // Gravity projected across the arm. A loose sleeve has two flat sides and a fold at the bottom.
+    vec3 axis = qrot(q, vec3(0,1,0)), down = axis * axis.y - vec3(0,1,0);
+    float hang = max(0.0, dot(normal, down));
+    float room = (aExtra.x == 0u ? weight : 1.0) * smoothstep(.0, .15, aUv.y) * (1.0 - smoothstep(.45, .56, aUv.y));
+    pos += uEase * room * (down * (.24 + hang * hang) - normal * .23 * max(0.0, dot(down, down) - hang));
+  }
+  return pos;
 }`;
 
 const CLOTH = `
@@ -56,7 +66,7 @@ float cord(float distance, float radius, float px) {
 const FINISH = `
   int piece = int(vPiece); vec4 dye = uDye[piece]; int cloth = int(dye.w);
   bool coat = piece == ${Panel.Back}, arm = piece == ${Panel.Sleeve}, leg = piece == ${Panel.Trouser}, strap = piece == ${Panel.Belt};
-  bool leather = cloth == ${Cloth.Hide}, nap = cloth == ${Cloth.Towelling}, oil = cloth == ${Cloth.Wax}, silk = cloth == ${Cloth.Silk}, jean = cloth == ${Cloth.Denim};
+  bool leather = cloth == ${Cloth.Hide}, nap = cloth == ${Cloth.Towelling} || cloth == ${Cloth.Knit}, oil = cloth == ${Cloth.Wax}, silk = cloth == ${Cloth.Silk}, jean = cloth == ${Cloth.Denim};
   float wear = vCol.g, shade = vCol.r, side = abs(vRest.x), px = max(length(fwidth(vRest)), .0001);
   vec3 albedo = dye.rgb;
   s.ao = shade;
@@ -96,6 +106,36 @@ const FINISH = `
       float stripe = cord(width, .0027, px) + .6 * cord(width - .005, .0008, px);
       albedo = mix(albedo, uDye[${Panel.Back}].rgb, min(1.0, stripe * 1.3));
     }
+  } else if (piece == ${Panel.Knot}) {
+    float turn = v - .051 + .019 * cos(u * 25.0);
+    seam = abs(turn);
+    albedo = mix(albedo, uDye[${Panel.Stripe}].rgb, .89 * cord(turn - .014, .004, px));
+    albedo = mix(albedo, uDye[${Panel.Thread}].rgb, .93 * cord(turn - .023, .0015, px));
+  } else if (piece == ${Panel.Scarf} || piece == ${Panel.Tail}) {
+    bool ends = piece == ${Panel.Tail};
+    float band = min(abs(v - (ends ? .187 : .042)), abs(v - (ends ? .213 : .098)));
+    float selvedge = ends ? abs(abs(u) - .027) : abs(v - .029);
+    float crosswise = cord(band, ends ? .005 : .007, px);
+    float gold = cord(selvedge, .0015, px) + cord(band - .011, .00135, px);
+    albedo = mix(albedo, uDye[${Panel.Stripe}].rgb, crosswise);
+    albedo = mix(albedo, uDye[${Panel.Thread}].rgb, min(1.0, gold) * .92);
+    relief += .0011 * (crosswise + gold);
+    if (ends) seam = abs(v - .226);
+  } else if (piece == ${Panel.Bib} && silk) {
+    float width = abs(fract(vRest.x / .0464 + .5) - .5) * .0464;
+    float stripe = cord(width, .0027, px) + .6 * cord(width - .005, .0008, px);
+    albedo = mix(albedo, uDye[${Panel.Back}].rgb, min(1.0, stripe * 1.3));
+    seam = abs(side - .012);
+  } else if (piece == ${Panel.ShirtEdge}) {
+    seam = side < .022 ? abs(side - .011) : abs(y + .77 * side - .476);
+    float line = cord(seam - .0028, .0015, px);
+    albedo = mix(albedo, uDye[${Panel.Back}].rgb, .76 * line);
+    relief += .001 * line;
+  } else if (piece == ${Panel.Button}) {
+    vec2 d = vec2(side - .002, y - (y < .36 ? .32 : .399));
+    albedo *= 1.0 - .92 * cord(length(d), .00155, px);
+    float rim = abs(length(vec2(side, d.y)) - .0057);
+    albedo = mix(albedo, uDye[${Panel.Back}].rgb, .65 * cord(rim, .00094, px));
   } else if (piece == ${Panel.Yoke}) {
     seam = v - .389;
     thread = max(cord(v - .393, .00135, px), cord(v - .401, .00125, px));

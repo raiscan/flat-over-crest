@@ -65,7 +65,7 @@ export class People {
           if (probe) bindShadow(g, p, this.r.shadows.target.depth);
         }
       }
-      p.v('uBones', c.joints).f('uFit', Math.cos(c.arch), Math.sin(c.arch), c.build, full ? rig.wind : -1);
+      p.v('uBones', c.joints).f('uFit', Math.cos(c.arch), Math.sin(c.arch), c.build, full ? rig.wind : -1).f('uEase', c.ease);
       if (!shadow) p.v('uDye', c.dyes);
       const list = full ? c.full : c.seated;
       for (let j = 0; j < list.length; j += 2) {

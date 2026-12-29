@@ -10,6 +10,7 @@ import { enlist, type Part } from '../../src/gfx/carmodel.ts';
 import { packNodes, unpackNodes } from '../../src/gfx/geo.ts';
 import { Cloth, width } from '../../src/gfx/people/cloth.ts';
 import { bind, bones, grip, Panel, Piece, sole, stride } from '../../src/gfx/people/cut.ts';
+import { roundHelmets } from '../../src/gfx/people/helmet.ts';
 import { make } from '../../src/gfx/people/make.ts';
 import { joint, undress } from '../../src/gfx/people/omit.ts';
 import { dress } from '../../src/gfx/people/wardrobe.ts';
@@ -87,24 +88,42 @@ for (const id of ['conker', 'settee']) test(id + ' keeps its helmets, joints and
     undress(nodes, id);
     expect(nodes.filter(n => !joint(n.name)).every((n, i) => n.parts === old[i])).toBe(true);
     const faces = () => nodes.filter(n => joint(n.name)).flatMap(n => n.parts).reduce((sum, p) => sum + p.index.length / 3, 0);
-    const left = faces();
-    if (id === 'settee' || lod === '_lod2') expect(left).toBe(0);
-    else {
-      expect(left).toBeGreaterThan(100);
-      for (const n of nodes.filter(n => joint(n.name))) for (const p of n.parts) {
-        expect(n.name.endsWith('_chest')).toBe(true);
-        expect(p.position.every((v, i) => i % 3 !== 1 || v > .45)).toBe(true);
-      }
-    }
-    undress(nodes, id); expect(faces()).toBe(left);
+    expect(faces()).toBe(0);
+    undress(nodes, id); expect(faces()).toBe(0);
     const packed = unpackNodes(packNodes(nodes.filter(n => n.name.startsWith('crew_'))));
     const parts: Part[] = [], index = new Map<string, number>(); enlist(parts, index, packed);
     const crew = dress(id, index); expect(crew.length).toBe(2);
     for (let i = 0; i < crew.length; i++) for (let j = 0; j < bones.length; j++) {
       const row = crew[i].joints[4*j+3];
-      expect(parts[row < 0 ? -row-1 : row].name).toBe((i ? 'crew_mate_' : 'crew_rider_') + bones[j].replace('boot_', 'shin_'));
+      const who = i ? 'crew_mate_' : 'crew_rider_';
+      const which = bones[j] === 'scarf' && !index.has(who + 'scarf') ? 'chest' : bones[j].replace('boot_', 'shin_');
+      expect(parts[row < 0 ? -row-1 : row].name).toBe(who + which);
     }
   }
+});
+
+test('the rubber lip and the two colours above it have exactly the same curve close up', () => {
+  const part = (material: string, s: number) => ({
+    material, position: Float32Array.of(0, 0, .15, .09, 0, .12, 0, s * .03, .15),
+    normal: Float32Array.of(0, s, 0, 0, s, 0, 0, s, 0), index: Uint32Array.of(0, 1, 2),
+    uv: Float32Array.of(0, 0, 1, 0, 0, 1), color: Uint8Array.of(100,0,0,255, 200,0,0,255, 100,0,0,255),
+  });
+  const { near, far, fine, ordinary } = roundHelmets([{ name: 'crew_mate_head', parts: [part('kid', -1), part('paint', 1)],
+    translation: [0,0,0], rotation: [0,0,0,1], parent: -1 }]);
+  expect(ordinary).toBe(6); expect(fine).toBeGreaterThan(18);
+  expect(far[0].parts[0].index.length).toBe(3);
+  const edges = near[0].parts.map(p => {
+    const rim = [];
+    for (let i = 0; i < p.position.length; i += 3) if (!p.position[i+1]) {
+      expect(Math.hypot(p.position[i], p.position[i+2])).toBeCloseTo(.15, 5);
+      rim.push([p.position[i], p.position[i+2]]);
+    }
+    expect(p.index.some(i => 3*i >= p.position.length)).toBe(false);
+    expect(p.normal.length).toBe(p.position.length);
+    expect(p.color![12]).toBe(150); expect(p.uv![6]).toBe(.5);
+    return rim;
+  });
+  expect(edges[0].length).toBeGreaterThan(3); expect(edges[0]).toEqual(edges[1]);
 });
 
 test('a pillion rides on the replay and in the mirror, takes a shadow, and gets off when parked', async () => {

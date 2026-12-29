@@ -580,14 +580,16 @@ export class Car implements Drawable {
       if (dark) lod = Math.min(2, lod + 1);
       this.r.g.cull('back');
     }
-    const l = m.lods[lod], g = this.r.g, copies = (rig as Rig & { copies?: number }).copies ?? 1; p.f('uBlur', 0, 1, 0, 0); g.draw(l.solid, 1, 0, l.wheels[0]); if (dark) g.draw(l.solid, 1, ...l.belly); const last = l.wheels[l.wheels.length - 1]; if (last > l.wheels[0]) { p.f('uBlur', 0, copies, m.index.get('wheel_FL') ?? 0, 1); if (!m.truckWheels) g.draw(l.solid, copies, l.wheels[0], last - l.wheels[0]); }
+    const l = m.lods[lod], g = this.r.g, copies = (rig as Rig & { copies?: number }).copies ?? 1;
+    const begin = l.helmets && this.nearCrew ? l.helmets[0] : 0, end = l.wheels[0] - (l.helmets && !this.nearCrew ? l.helmets[1] : 0);
+    p.f('uBlur', 0, 1, 0, 0); g.draw(l.solid, 1, begin, end-begin); if (dark) g.draw(l.solid, 1, ...l.belly); const last = l.wheels[l.wheels.length - 1]; if (last > l.wheels[0]) { p.f('uBlur', 0, copies, m.index.get('wheel_FL') ?? 0, 1); if (!m.truckWheels) g.draw(l.solid, copies, l.wheels[0], last - l.wheels[0]); }
     if (l.sets.length) { const ghost = rig === this.ghostRig, [a, b] = m.pieces[ghost ? m.fitted : this.tyres[0]]![ghost ? 0 : this.tyres[1]]!; g.draw(l.solid, copies, l.sets[a], l.sets[b] - l.sets[a]); }
     if (m.springs) g.cull('none');
   }
   draw(pass: 'g' | 'shadow' | 'probe', index: number) {
     if (this.absent(pass, index)) return; const g = this.r.g, m = this.model, p = this.prog[pass]; g.cull('none');
     if (m && this.shown && this.seen[pass === 'g' ? 0 : pass === 'shadow' ? 1 + index : 8 + index]) { this.bindBody(p.use(), m, this.rig, this.eye(pass, index), this.faint); if (pass === 'probe') bindShadow(g, p, this.r.shadows.target.depth); this.drawSolid(p, m, this.rig, pass === 'g' ? this.lodMain : pass === 'probe' || index === LAMP_VIEW ? index === REAR_VIEW ? 1 : 2 : index === 0 ? Math.min(1, this.lodMain) : index === 1 ? 1 : 2, pass === 'shadow');
-      if (m.crew?.length) this.people.draw(m.crew, this.rig, pass === 'g' ? this.nearCrew : pass === 'shadow' && !index && this.nearCrew < 2 ? 1 : 2, this.eye(pass, index), pass === 'shadow' ? p : null, pass === 'probe', this.faint ? this.ghostLook() : 0, this.dirt, this.dirtColor);
+      if (m.crew?.length) this.people.draw(m.crew, this.rig, pass === 'g' ? this.nearCrew : pass === 'shadow' && !index && !this.nearCrew ? 1 : 2, this.eye(pass, index), pass === 'shadow' ? p : null, pass === 'probe', this.faint ? this.ghostLook() : 0, this.dirt, this.dirtColor);
     }
     if (pass === 'g' && this.ghostOn) { this.bindBody(p.use(), this.ghostOn, this.ghostRig, this.eye(pass, 0), true); this.drawSolid(p, this.ghostOn, this.ghostRig, 1);
       if (this.ghostOn.crew?.length) this.people.draw(this.ghostOn.crew, this.ghostRig, 1, this.r.view.pos, null, false, this.ghostLook(), this.dirt, this.dirtColor);

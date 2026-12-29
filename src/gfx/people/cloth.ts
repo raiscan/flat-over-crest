@@ -1,7 +1,7 @@
 /** Tangent slopes in red and green, yarn and polish in blue and alpha. Every dye uses the same short roll. */
 import { tau, unit } from './cut.ts';
 
-export enum Cloth { Cotton, Hide, Wax, Towelling, Silk, Denim, Rubber, Metal, Crease, Count }
+export enum Cloth { Cotton, Hide, Wax, Towelling, Silk, Denim, Rubber, Metal, Knit, Crease, Count }
 export const width = 128;
 const { cos, sin, abs, floor } = Math;
 const random = (j: number) => {
@@ -32,6 +32,9 @@ export function swatches() {
       } else if (z === Cloth.Towelling) {
         const loop = cos(tau * (v * 16 + .24 * cos(tau * u * 24))), rib = sin(tau * u * 24);
         h += .18 * loop + .2 * rib + .28 * fuzz; value = .27 + .49 * h + .17 * fuzz;
+      } else if (z === Cloth.Knit) {
+        const stitch = cos(tau * (u * 16 + .39 * cos(tau * 12 * v))), ribs = cos(tau * (v * 12 + .22 * stitch));
+        h += .17 * stitch + .13 * ribs + .083 * fuzz; value = .46 + .15 * stitch + .12 * ribs + .25 * fuzz;
       } else if (z === Cloth.Rubber || z === Cloth.Metal) {
         h += .1 * fuzz; value = .5 + fuzz * .15; polish = .48 + fuzz * .58;
       } else {

@@ -2,17 +2,18 @@
 import type { Vec3 as V } from '../../contracts.ts';
 import { LOWER, SHIN, THIGH, UPPER } from '../shed/crew.ts';
 
-export const bones = ['chest', 'arm_L', 'sleeve_L', 'thigh_L', 'shin_L', 'boot_L', 'arm_R', 'sleeve_R', 'thigh_R', 'shin_R', 'boot_R'];
+export const bones = ['chest', 'arm_L', 'sleeve_L', 'thigh_L', 'shin_L', 'boot_L', 'arm_R', 'sleeve_R', 'thigh_R', 'shin_R', 'boot_R', 'scarf'];
 export const bind: V[] = [[0, 0, 0]];
 for (const s of [-1, 1]) bind.push([s * .19, .45, 0], [s * .19, .45 - UPPER, 0], [s * .092, 0, 0], [s * .092, -THIGH, 0], [s * .092, -THIGH - SHIN, 0]);
+bind.push([0, 0, 0]);
 export const grip = .45 - UPPER - LOWER, sole = -THIGH - SHIN;
 export const tau = 2 * Math.PI;
 export const stride = 32;
 
 export enum Panel {
-  Back, Sleeve, Trouser, Seat, Neck, Facing, Edge, Belt, Buckle, Pocket, Tape, Glove, Palm, Boot, Sole, Heel, Sock, Bib, Eye, Beak, Yoke, Collar, Count,
+  Back, Sleeve, Trouser, Seat, Neck, Facing, Edge, Belt, Buckle, Pocket, Tape, Glove, Palm, Boot, Sole, Heel, Sock, Bib, Eye, Beak, Yoke, Collar, ShirtEdge, Button, Scarf, Knot, Tail, Stripe, Thread, Count,
 }
-export enum Piece { Arms, Hands, Legs, Shoes, Coat, Wax, Riding, Gown, Rabbit, Duck, Count }
+export enum Piece { Arms, Hands, Legs, Shoes, Coat, Wax, Riding, Scarf, Tails, Gown, Rabbit, Duck, Count }
 export interface Pattern {
   vertices: Uint8Array; index: Uint16Array;
   /** first index of each piece. A drawing may take just the hands and forearms, e.g. from the saddle. */

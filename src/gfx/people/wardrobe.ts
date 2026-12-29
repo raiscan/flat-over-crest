@@ -9,7 +9,7 @@ const brass: Finish = [.74, .39, .083, Cloth.Metal], wool: Finish = [.77, .704, 
 const denim: Finish = [.031, .061, .119, Cloth.Denim];
 export interface Outfit {
   joints: Float32Array; dyes: Float32Array; chest: number; wrist: number;
-  arch: number; build: number; full: number[]; seated: number[];
+  arch: number; build: number; ease: number; full: number[]; seated: number[];
 }
 
 /** Contiguous pieces go in one call. From the saddle the torso and upper arms stay behind the camera. */
@@ -27,6 +27,7 @@ function outfit(index: Map<string, number>, cut: NonNullable<typeof clothes[stri
   for (let i = 0; i < bones.length; i++) {
     let row = index.get(who + bones[i]);
     // Some boots turn on their own. The others turn about the end of the shin.
+    if (row === undefined && bones[i] === 'scarf') row = joints[3];
     if (row === undefined && bones[i].startsWith('boot_')) row = -1 - joints[4 * i - 1];
     if (row === undefined) throw Error('Missing ' + who + bones[i]);
     joints.set(bind[i], 4 * i); joints[4 * i + 3] = row;
@@ -40,16 +41,21 @@ function outfit(index: Map<string, number>, cut: NonNullable<typeof clothes[stri
   const pyjamas: Finish = [.734, .694, .61, Cloth.Silk];
   const trousers = gown ? pyjamas : riding ? denim : cloth;
   put(Panel.Trouser, trousers); put(Panel.Seat, trousers);
-  put(Panel.Collar, wool); put(Panel.Bib, ink); put(Panel.Neck, gown ? wool : ink); put(Panel.Facing, riding ? kid : wool);
+  put(Panel.Collar, wool); put(Panel.Bib, gown ? pyjamas : ink); put(Panel.ShirtEdge, pyjamas); put(Panel.Button, [.93, .91, .83, Cloth.Silk]); put(Panel.Neck, gown ? wool : ink); put(Panel.Facing, riding ? kid : wool);
   put(Panel.Belt, gown ? [robe[0] * .7, robe[1] * .7, robe[2] * .7, Cloth.Silk] : riding ? [.153, .064, .021, Cloth.Hide] : kid);
   put(Panel.Buckle, brass); put(Panel.Tape, [.034, .051, .025, Cloth.Wax]);
   put(Panel.Glove, kid); put(Panel.Palm, gown ? ink : welt);
   put(Panel.Boot, gown ? passenger ? [.92, .493, .033, Cloth.Towelling] : wool : kid);
   put(Panel.Sole, sole); put(Panel.Heel, gown ? sole : welt); put(Panel.Sock, gown ? wool : denim);
   put(Panel.Eye, sole); put(Panel.Beak, passenger ? [.85, .17, .019, Cloth.Rubber] : [.7, .211, .16, Cloth.Towelling]);
+  const scarf = index.has(who + 'scarf');
+  const base: Finish = passenger ? [.76, .67, .48, Cloth.Knit] : [.86, .43, .03, Cloth.Knit];
+  put(Panel.Scarf, base); put(Panel.Tail, base); put(Panel.Knot, base);
+  put(Panel.Stripe, passenger ? [.016, .089, .056, Cloth.Knit] : [.02, .042, .13, Cloth.Knit]);
+  put(Panel.Thread, passenger ? [.77, .38, .048, Cloth.Knit] : [.89, .82, .62, Cloth.Knit]);
   const trim = gown ? Piece.Gown : riding ? Piece.Wax : undefined, shoe = gown ? passenger ? Piece.Duck : Piece.Rabbit : riding ? Piece.Riding : undefined;
   return { joints, dyes, chest: joints[3], wrist: joints[11], build: passenger ? -.075 : gown ? .063 : 0,
-    arch: riding ? ARCH : 0, full: ranges(Piece.Wax, trim, shoe), seated: ranges(Piece.Coat, shoe) };
+    arch: riding ? ARCH : 0, ease: gown ? .021 : .009, full: ranges(Piece.Wax, trim, shoe, scarf ? Piece.Scarf : undefined, scarf ? Piece.Tails : undefined), seated: ranges(Piece.Coat, shoe) };
 }
 export function dress(id: string, index: Map<string, number>) {
   return clothes[id]?.map((cut, i) => outfit(index, cut, i > 0)) ?? [];

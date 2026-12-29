@@ -15,6 +15,7 @@ import { dustPlate, isScattered, tones, type Tone } from '../shared/stickers.ts'
 import { dressed } from './shed/onesies/index.ts';
 import { giveArms, type Arms } from './arms.ts';
 import { joint, undress } from './people/omit.ts';
+import { roundHelmets } from './people/helmet.ts';
 import { dress, type Outfit } from './people/wardrobe.ts';
 import { dataTex } from './folded.ts';
 import { MOST_DOTS, dotsOn } from './dots.ts';
@@ -46,7 +47,7 @@ type RGB = [number, number, number];
 interface MaterialEntry { road?: [number, number, number, number, number]; base_color?: number[]; base?: number[]; roughness?: number; metallic?: number; clearcoat?: number; textures?: Record<string, string>; metals?: { gold: RGB; silver: RGB; bronze: RGB } }
 type Table = Record<string, MaterialEntry>;
 export interface Part { name: string; at: RGB; turn: [number, number, number, number]; /** what a steering wheel or needle turns about: the way it is thin */ axis: RGB }
-export interface Lod { solid: Mesh; glass: Mesh; /** where the four wheels (a truck may have six) begin among the solid triangles, and where the last one ends */ wheels: number[]; /** where each piece of the shaped tyres begins */ sets: number[]; /** where the closed belly begins that only shadows are made of, and its length */ belly: [number, number] }
+export interface Lod { solid: Mesh; glass: Mesh; /** how many helmet indices to skip at the front or back of the body */ helmets?: [number, number]; /** where the four wheels (a truck may have six) begin among the solid triangles, and where the last one ends */ wheels: number[]; /** where each piece of the shaped tyres begins */ sets: number[]; /** where the closed belly begins that only shadows are made of, and its length */ belly: [number, number] }
 type NumberPlace = { u: number; v: number; width: number; height: number; angle: number; color: number[] };
 /** the direction a flat round part is thinnest in, of its own y and z (exporters differ) */
 function thin(n: Node): RGB { const lo = [9, 9, 9], hi = [-9, -9, -9]; for (const p of n.parts) for (let i = 0; i < p.position.length; i++) { const k = i % 3, v = p.position[i]; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; } return hi[2] - lo[2] < hi[1] - lo[1] ? [0, 0, 1] : [0, 1, 0]; }
@@ -285,11 +286,13 @@ export class CarModel {
 
   /** position f32x3, normal s16x4, uv f32x2, colour u8x4, (part, material, and for tyres `outline`: under, lean) u8x4 */
   private async build(nodes: Node[], level: number, live = true): Promise<Lod> {
+    const hats = !level && this.crew.length ? roundHelmets(nodes) : null;
     const wheel = (n: Node) => WHEELS.indexOf(n.name), all = nodes.filter(n => n.parts.length).sort((a, b) => wheel(a) - wheel(b)), ends: number[] = [], sets: number[] = []; let from = 0;
     const truck = this.truckWheels, wheels = this.shaped ? all.filter(n => wheel(n) >= 0) : [], spec = CAR_SPEC[this.id];
     const own = this.id === 'moonster' ? matadorTyres(wheels, level) : truck ? truckTyres(wheels, spec, spec.radius === .6 ? .33 : .35, level)
       : quad(this.id) ? quadTyres(wheels, spec, level)
       : frameOf(this.id) ? bikeTyres(wheels, spec, this.fitted, level) : this.shaped ? tyreSets(wheels, level) : [];
+    if (hats?.fine) { const i = all.findIndex(n => wheel(n) >= 0); all.splice(i < 0 ? all.length : i, 0, ...hats.far); all.unshift(...hats.near); }
     const bare = own.length ? all.map(n => wheel(n) < 0 ? n : { ...n, parts: n.parts.filter(p => p.material !== 'tyre') }) : all, first = new Map(own.map((g, i) => [g[0], i])), sorted = [...bare, ...own.flat()];
     const panes = CAR_SPEC[this.id].doors ? [] /* doors that swing up bring their own windows */ : this.panes;
     let since = performance.now();
@@ -318,7 +321,7 @@ export class CarModel {
       for (const b of belly) { for (let i = 0; i < 8; i++) { const o = (v + i) * 36; for (let a = 0; a < 3; a++) f[(o >> 2) + a] = b[a * 2 + (i >> a & 1)]!; s[(o >> 1) + 7] = 32767; u[o + 32] = this.index.get('body') ?? 0; } for (const i of BOX) idx[k++] = v + i; v += 8; }
       return this.g.mesh({ data: [{ bytes: new Uint8Array(bytes), stride: 36, attributes: [{ name: 'position', loc: ATTR.position, size: 3, type: 'f32', offset: 0 }, { name: 'normal', loc: ATTR.normal, size: 3, type: 's16n', offset: 12 }, { name: 'uv', loc: ATTR.uv, size: 2, type: 'f32', offset: 20 }, { name: 'color', loc: ATTR.color, size: 4, type: 'u8n', offset: 28 }, { name: 'extra', loc: ATTR.extra, size: 4, type: 'u8', offset: 32 }] }], index: idx });
     };
-    const solid = await make(false), glass = await make(true); return { solid, glass, wheels: ends.length === 5 || ends.length === 7 ? ends : [from, from, from, from, from], sets, belly: [from, solid.count - from] };
+    const solid = await make(false), glass = await make(true); return { solid, glass, helmets: hats?.fine ? [hats.fine, hats.ordinary] : undefined, wheels: ends.length === 5 || ends.length === 7 ? ends : [from, from, from, from, from], sets, belly: [from, solid.count - from] };
   }
   /** the blades lie on the windscreen: they turn about its normal, upwards */
   private findWipers(nodes: Node[]) {
