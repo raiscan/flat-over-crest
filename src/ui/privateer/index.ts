@@ -95,6 +95,7 @@ export const PRIVATEER_CSS = css`
 .pv-rows::-webkit-scrollbar, .pv-paper::-webkit-scrollbar, .pv-bank::-webkit-scrollbar, .pv-body::-webkit-scrollbar, .pv-receipt::-webkit-scrollbar { display: none; }
 .pv-head { white-space: nowrap; gap: 16u; display: flex; align-items: baseline; justify-content: space-between; padding: 24u 14u 7u; border-bottom: var(--hairline) solid var(--hair); font: 500 21u/1 'FOC Cond', sans-serif; letter-spacing: .15em; text-transform: uppercase; color: var(--gold); }
 .pv-head:first-child { padding-top: 6u; }
+.foc-priv[data-tab=line] .pv-head:first-child { flex-wrap: wrap; row-gap: 4u; }
 .pv-head b { font-weight: 600; color: var(--dim); letter-spacing: .08em; }
 .pv-row { position: relative; display: flex; align-items: center; min-height: 60u; padding: 9u 14u 8u 18u; border-bottom: var(--hairline) solid var(--faint); cursor: pointer; }
 .pv-row .k { flex: 1; min-width: 0; font: 600 31u/1.06 'FOC Cond', sans-serif; letter-spacing: .01em; color: var(--ink); }
@@ -176,7 +177,7 @@ export const PRIVATEER_CSS = css`
 .pv-clock { position: absolute; left: var(--by); right: 0; top: 0; display: flex; align-items: center; gap: 30u; height: 86u; }
 .pv-clock .left { display: flex; align-items: baseline; gap: 12u; } .pv-clock .left b { font: 700 92u/.9 'FOC Cond', sans-serif; min-width: 82u; text-align: right; } .pv-clock .left small { font-size: 24u; color: var(--dim); } .pv-clock .late b, .pv-clock .cost.late { color: var(--bad); }
 .pv-clock .boxes { flex: 1; display: flex; gap: 5u; height: 46u; } .pv-clock .boxes i { flex: 1; border: max(1.5px, 2u) solid rgba(243,240,232,.6); } .pv-clock .boxes i.over { border-color: rgba(255,90,74,.5); } .pv-clock .boxes i.edge { margin-left: 12u; } .pv-clock .boxes i.gone { background: rgba(243,240,232,.62); } .pv-clock .boxes i.over.gone { background: var(--bad); border-color: var(--bad); }
-.pv-clock .boxes i.plan { background: var(--sig); border-color: var(--sig); animation: pv-think 1s ease-in-out infinite alternate; } .pv-clock .boxes i.plan.over { background: #ff7a4a; } @keyframes pv-think { to { opacity: .45; } }
+.pv-clock .boxes i.back { background: #50c593; } .pv-clock .boxes i.plan { background: var(--sig); border-color: var(--sig); animation: pv-think 1s ease-in-out infinite alternate; } .pv-clock .boxes i.plan.over { background: #ff7a4a; } @keyframes pv-think { to { opacity: .45; } }
 .pv-clock .cost { width: 250u; text-align: right; font-size: 23u; color: var(--dim); }
 .pv-next { position: absolute; left: var(--by); right: 0; top: 92u; font-size: 24u; line-height: 1.2; } .pv-next b { font-weight: 500; color: var(--sig); } .pv-next span { color: var(--dim); }
 /* Dust Run, four stages down each side */
@@ -185,7 +186,7 @@ export const PRIVATEER_CSS = css`
 .pv-journey span, .pv-journey small { color: var(--dim); font-size: 21u; }
 .pv-journey b { flex: 1; font-weight: 500; }
 .pv-journey .past { color: var(--dim); } .pv-journey .here, .pv-journey .here span { color: var(--sig); }
-.foc.compact .pv-card:has(.pv-journey), .foc.compact .pv-service.raid .pv-card { width: min(620u, calc(100% - var(--by))); }
+.foc.compact .pv-card:has(.pv-journey), .foc.compact .pv-service .pv-card { width: min(620u, calc(100% - var(--by))); }
 .foc.compact .pv-journey { font-size: 22u; column-gap: 16u; } .foc.compact .pv-journey li { gap: 6u; } .foc.compact .pv-journey small { font-size: 18u; }
 .pv-weeks .sheet:has(.raid) span { font: 600 22u/1 'FOC Cond',sans-serif; flex: 1; }
 .foc.compact .pv-weeks .sheet:has(.raid) span { font-size: 17u; }

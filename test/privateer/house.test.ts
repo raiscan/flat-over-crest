@@ -457,3 +457,21 @@ test('the price of new tyres is on the receipt and the job card, even when the t
   expect(text()).toContain(quote); expect(text()).toContain('less grip'); key('back'); visit('Garage'); key('down');
   expect(text()).toContain(quote); expect(book.money).toBe(0); expect(m.ills.tyres).toBeGreaterThanOrEqual(.35);
 });
+
+test('from qualifying to the final, the job card comes first and the car can be set up without money', () => {
+  const { book } = host.privateer; switchOn(); press('Career'); buy(); soon('x');
+  const m = book.motors[0] = readMotor({ id:'vesper', parts:FULL, fitted:['abs'], year:1993 })!;
+  book.enter('cross','l'); book.drive(); book.finish({ time:45, bumps:0, jump:0, speed:0, flicks:0 }, { ills:{ tyres:.26 }, side:1, metres:600, spilt:0, blame:{} });
+  const park = book.event!.service!, row = () => root.querySelectorAll('.pv-row').find(e => e.classList.contains('is-focus'))!.textContent;
+  const to = (name: string) => { for (let i = 0; i < 24 && !row().startsWith(name); i++) key('down'); expect(row()).toStartWith(name); };
+  book.money = 0; book.save(); key('back'); press('Career');
+  expect(row()).toStartWith('Bald tyres'); expect(text()).toContain('less grip'); expect(text()).not.toContain('Ride height');
+  to('Set-up'); key('ok'); expect(row()).toStartWith('Tyres'); expect(text()).toContain('Ride height');
+  to('Springs'); expect(text()).toContain('5 min'); key('ok'); expect(park.spent).toBe(0); key('ok'); expect(park.spent).toBe(5); expect(m.fit.springs).not.toBe(0);
+  to('Gears'); key('ok','ok'); expect(park.spent).toBe(13);
+  to('Brake balance'); key('ok','ok'); expect(park.spent).toBe(14);
+  to('Ride height'); key('ok','ok'); expect(text()).toContain('Last row of the grid. Still?'); key('back'); expect(park.spent).toBe(14);
+  to('Anti-lock'); const before = m.set.abs; key('right'); expect(m.set.abs).not.toBe(before); expect(park.spent).toBe(14);
+  key('back'); expect(row()).toStartWith('Set-up'); to('Out to'); expect(text()).toContain('set-up, 14 min'); expect(book.money).toBe(0);
+  expect(errors).toEqual([]);
+});

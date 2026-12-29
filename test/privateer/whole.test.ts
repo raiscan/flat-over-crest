@@ -30,10 +30,10 @@ for (const [i, cls] of CLASSES.entries()) test.skipIf(!some.includes(cls.id))(`$
       press('To the service park'); expect(text()).toContain('Out to');
       const tyre = suits(roads[n + 1]!).tyres;
       if (rack && car.fit.tyres !== tyre) {
-        const rows = root.querySelectorAll('.pv-row'), change = rows.find(row => row.textContent.startsWith('TyresTry '));
+        const rows = root.querySelectorAll('.pv-row'), change = rows.find(row => row.textContent.startsWith('Set-up'));
         expect(change).toBeDefined();
         for (let j = 0; j < rows.length && !change!.classList.contains('is-focus'); j++) key('down');
-        key('ok', 'ok'); expect(car.fit.tyres).toBe(tyre); expect(book.late).toBe(0); key('back');
+        key('ok', 'ok', 'ok'); expect(car.fit.tyres).toBe(tyre); expect(book.late).toBe(0); key('back');
       }
     }
   }
