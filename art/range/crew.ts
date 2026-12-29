@@ -1,13 +1,15 @@
 /** The open-air crew. A coat, a helmet and eight sleeves and trouser legs, drawn about their joints. */
+import { helmet, muffled, muffler, type Helmet } from './helmets.ts';
 import type { Cloth } from './onesies/suit.ts';
-import { ARCH, Figure, LOWER, SHIN, THIGH, UPPER } from '../../src/gfx/shed/crew.ts';
+import { KNOT } from '../../src/gfx/shed/bikes.ts';
+import { ARCH, Figure, offset, LOWER, SHIN, THIGH, UPPER } from '../../src/gfx/shed/crew.ts';
 import { type Press, type V, type UV, O, X, Y, Z, mul, plus, steps } from './press.ts';
 
 export type Clothes = 'rally' | 'cross' | 'tweed' | 'gown' | 'wax' | 'chef' | 'onesie';
 interface Outfit {
   cloth?: Cloth; passenger?: boolean; headOnly?: boolean; flatBoots?: boolean; /** boots of their own with an iron sole, of this material */ iron?: string;
-  /** A clear spot in the livery for the stripe on the helmet. */
-  stripe?: [number, number];
+  helmet?: Helmet; /** the two free ends on a moving joint */ tails?: boolean;
+  /** A clear spot in the livery for the stripe on the helmet. */ stripe?: [number, number];
 }
 const dye = (base: V, roughness = .82, clearcoat = 0) => ({ base, roughness, clearcoat });
 export const crewMaterials = {
@@ -38,7 +40,7 @@ function strip(p: Press, name: string, m: string, rows: number[][], face = -1, s
   }, mul(Z, face), undefined, shade);
 }
 
-function helmet(p: Press, name: string, clothes: Clothes, { passenger, stripe, cloth }: Outfit) {
+function hood(p: Press, name: string, clothes: Clothes, { passenger, stripe, cloth }: Outfit) {
   const race = clothes === 'cross', vintage = clothes === 'wax' || clothes === 'tweed', cook = clothes === 'chef';
   const shell = cloth ? cloth.hood : passenger ? 'scarlet' : 'helmet', trim = cloth && !cloth.split ? cloth.trim : passenger ? 'helmet' : race ? 'mustard' : clothes === 'tweed' ? 'tweed' : 'scarlet';
   const n = p.count(24, 12, 8), near = !p.lod;
@@ -124,19 +126,21 @@ function helmet(p: Press, name: string, clothes: Clothes, { passenger, stripe, c
       for (const y of [-.095, -.086]) p.box(name, shell, [0, y, -.184], [.053, .003, .003]);
     }
   }
-  if (cook) {
-    // The crown has eight soft flutes and leans a little to one side.
-    cut(p, name, 'wool', n, [[.092, .124, .146], [.148, .122, .141, .003, -.012]]);
-    const puff = (a: number, v: number): V => {
-      const r = .16 * cos(v) * (1 + .089 * sin(8 * a));
-      return [sin(a) * r - .029, .201 + .081 * sin(v) - .117 * r * sin(a), .012 - cos(a) * r];
-    };
-    p.skin(name, 'wool', steps(p.count(40, 20, 8), -PI, PI), steps(p.count(6, 4, 2), -.925, 1.57), puff,
-      (a, v) => [(sin(a) - .56 * cos(8 * a) * cos(a)) * cos(v), sin(v) * 1.5, -(cos(a) + .56 * cos(8 * a) * sin(a)) * cos(v)], undefined, 1, true);
-  }
 }
 
-function jacket(p: Press, name: string, clothes: Clothes, coat: string, passenger: boolean, suit?: Cloth) {
+function toque(p: Press, name: string, wide: boolean) {
+  const n = p.count(24, 12, 8);
+  // The crown has eight soft flutes and leans a little to one side.
+  cut(p, name, 'wool', n, [wide ? [.091, .146, .165] : [.092, .124, .146], [.148, .122, .141, .003, -.012]]);
+  const puff = (a: number, v: number): V => {
+    const r = .16 * cos(v) * (1 + .089 * sin(8 * a));
+    return [sin(a) * r - .029, .201 + .081 * sin(v) - .117 * r * sin(a), .012 - cos(a) * r];
+  };
+  p.skin(name, 'wool', steps(p.count(40, 20, 8), -PI, PI), steps(p.count(6, 4, 2), -.925, 1.57), puff,
+    (a, v) => [(sin(a) - .56 * cos(8 * a) * cos(a)) * cos(v), sin(v) * 1.5, -(cos(a) + .56 * cos(8 * a) * sin(a)) * cos(v)], undefined, 1, true);
+}
+
+function jacket(p: Press, name: string, clothes: Clothes, coat: string, passenger: boolean, suit?: Cloth, scarf = false) {
   const n = p.count(20, 10, 6), near = !p.lod, racing = clothes === 'cross' || clothes === 'rally', bath = clothes === 'gown', wax = clothes === 'wax';
   const trim = bath ? 'wool' : wax ? 'tweed' : clothes === 'cross' ? 'mustard' : 'scarlet';
   const hem: Ring[] = [[-.089, .04, .062, .014], [-.073, .137, .095, .018], [-.022, .18, .121, .008], [.043, .187, .134]];
@@ -208,7 +212,8 @@ function jacket(p: Press, name: string, clothes: Clothes, coat: string, passenge
     }
   } else if (racing) {
     const armour = clothes === 'cross';
-    collar('serge'); seam('kid', .138, .175, .128, .041);
+    if (!scarf) collar('serge');
+    seam('kid', .138, .175, .128, .041);
     if (armour) for (const face of sides) {
       strip(p, name, 'serge', [[.182, -.086, .086, .138, .12], [.331, -.129, .129, .157, .117], [.418, -.079, .079, .146, .123]], face);
       for (const y of near ? [.208, .255, .302, .349] : [.302]) {
@@ -218,8 +223,10 @@ function jacket(p: Press, name: string, clothes: Clothes, coat: string, passenge
     }
     if (near) p.box(name, 'kid', [0, .151, -.129], [.076, .042, .014]);
   } else {
-    collar(wax ? 'tweed' : 'wool');
-    cut(p, name, passenger ? 'wool' : 'scarlet', n, [[.46, .1, .108], [.486, .127, .125], [.511, .12, .126], [.529, .105, .111]]);
+    if (!scarf) {
+      collar(wax ? 'tweed' : 'wool');
+      cut(p, name, passenger ? 'wool' : 'scarlet', n, [[.46, .1, .108], [.486, .127, .125], [.511, .12, .126], [.529, .105, .111]]);
+    }
     if (wax) seam('tweed', .153, .174, .132, .04, .68);
     else for (const s of sides) patch('scarlet', [[.383 + .031 * s, .043 * s, .065 * s], [.433, .028 * s, .055 * s], [.483, 0, .033 * s]], .014);
     for (const s of sides) {
@@ -380,20 +387,25 @@ export function notes(p: Press, name: string) {
   if (near) for (const s of sides) for (const y of [.422, .208]) p.tube(name, 'mustard', [s * .078, y, z], [s * .078, y, z + .009], .0075, 8, true);
 }
 export function crew(p: Press, prefix: string, clothes: Clothes = 'rally', options: Outfit = {}) {
-  const root = 'crew_' + prefix + '_', passenger = !!options.passenger;
-  helmet(p, root + 'head', clothes, options);
+  const root = 'crew_' + prefix + '_', passenger = !!options.passenger, lid = options.cloth ? undefined : options.helmet;
+  if (lid) helmet(p, root + 'head', lid, passenger, options.stripe);
+  else hood(p, root + 'head', clothes, options);
+  if (clothes === 'chef') toque(p, root + 'head', !!lid);
   if (options.headOnly) return;
   const coat = options.cloth ? options.cloth.coat : clothes === 'tweed' ? 'tweed' : clothes === 'gown' ? passenger ? 'scarlet' : 'sky' : clothes === 'wax' ? passenger ? 'mustard' : 'wax' :
     clothes === 'chef' ? 'wool' : clothes === 'cross' ? 'sky' : 'serge';
-  jacket(p, root + 'chest', clothes, coat, passenger, options.cloth); limbs(p, root, clothes, coat, passenger, options.flatBoots, options.cloth, options.iron);
+  jacket(p, root + 'chest', clothes, coat, passenger, options.cloth, lid && muffled(lid));
+  limbs(p, root, clothes, coat, passenger, options.flatBoots, options.cloth, options.iron);
+  if (lid) muffler(p, root, lid, passenger, !!options.tails);
   // Give the undriven GLB a pose too. Its rest heights are what the dirt and snow go by.
   const figure = new Figure(prefix, !!options.iron);
   if (clothes === 'cross' || clothes === 'wax' && !passenger) figure.pegs(0, .964, .2);
   else figure.seated(0, .762, .15);
   figure.solve();
   for (const node of p.nodes.values()) {
-    const at = figure.pose(node.name); if (!at) continue;
+    const scarf = node.name === root + 'scarf', at = figure.pose(scarf ? root + 'chest' : node.name); if (!at) continue;
     node.translation = at.at; node.rotation = at.q;
+    if (scarf) offset(node.translation = [0, 0, 0], at.at, at.q, ...KNOT);
     for (const part of node.parts) if (part.color) for (let i = 0; i < part.color.length; i += 4) {
       part.color[i + 1] = Math.round(255 * max(.08, 1 - node.translation[1] * .74));
     }

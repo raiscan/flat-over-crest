@@ -4,7 +4,7 @@ import { all, arch, axes, block, c, flank, hull, line, racer, sheet, visor } fro
 import { arm, blue, body, bright, clocks, crosser, cycle, drive, fork, gold, hide, pipe, plate, board, rubber, sides, white, paint, type Make } from './motorcycle.ts';
 
 const { sin, cos, PI } = Math, head: V = c(0, .93, .77), tail: V = c(.03, -.9, .965);
-const make: Make = { ...crosser, rims: [.2159, .2159], wires: false, blocks: [0, 28, .004, .036], cast: [3, .03], discs: { front: .16, rear: .105, two: true }, legs: [.106, .5, .0205, .0275, 'gilt'], top: .86, lead: .02, bend: false, stand: .24, clothes: 'rally', mate: 'gown', block: [.6, .34], rim: { base: [.05, .05, .053], metallic: .6, roughness: .4 }, still: true,
+const make: Make = { ...crosser, helmets: ['race', 'sport'], band: 'secondary', rims: [.2159, .2159], wires: false, blocks: [0, 28, .004, .036], cast: [3, .03], discs: { front: .16, rear: .105, two: true }, legs: [.106, .5, .0205, .0275, 'gilt'], top: .86, lead: .02, bend: false, stand: .24, clothes: 'rally', mate: 'gown', block: [.6, .34], rim: { base: [.05, .05, .053], metallic: .6, roughness: .4 }, still: true,
   own: { alloy: { base: [.58, .58, .57], roughness: .36, metallic: .88 }, gilt: { base: [.68, .44, .11], roughness: .3, metallic: .9 }, soot: { base: [.026, .026, .028], roughness: .45, metallic: .3 }, steel: { base: [.62, .62, .61], roughness: .3, metallic: .95 }, hose: { base: [.33, .34, .35], roughness: .55 }, towel: { base: [.83, .84, .82], roughness: .95 }, brass: { base: [.7, .45, .12], roughness: .3, metallic: .85 } } };
 await cycle('boilwash', make, head, tail, p => {
   const fine = !p.lod, far = p.lod === 2, n = p.count(40, 20, 9);
