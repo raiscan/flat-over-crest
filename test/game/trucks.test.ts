@@ -25,7 +25,7 @@ const tilt = (q: ArrayLike<number>) => Math.asin(2 * (q[0]! * q[1]! + q[3]! * q[
 const store = () => { const kept = new Map<string, string>(); return { kept, getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); } }; };
 
 test('a truck is in no other list: no medal, no ghost number and no career goes by it', () => {
-  const split = SHED.indexOf('soupkitchen') + 1, first = SHED.slice(0, split), later = SHED.slice(split);
+  const split = SHED.indexOf('secondwind') + 1, first = SHED.slice(0, split), later = SHED.slice(split);
   expect(ALL_CARS as readonly CarId[]).toEqual([...CARS, ...DEALER_ONLY, ...first, ...BIKES, ...TRUCKS, ...later]);
   expect(HOUSE_CARS).toEqual([...CARS, ...BIKES, ...first, ...TRUCKS, ...later]);
   for (const id of TRUCKS) {
