@@ -186,3 +186,32 @@ test('the quiet motor leaves the exhaust at home and four separate clinks can be
   for (const n of notes) expect(listen(c)).toBe(n);
   expect(listen(c)).toBeUndefined();
 });
+
+test('a brush follows its own front wheel through the whole stroke and takes the little brush with it', () => {
+  const k = new BodyKit('pogo', 0), car = vehicleState();
+  for (const side of [-1, 1] as const) {
+    k.spring('bar' + side, [side, 2, -1.6], { frontHub: side }, () => k.box('trim', [side, 2, -1.6], [.1, .1, .1]));
+    k.spring('brush' + side, [side, 2.1, -1.6], { parent: 'bar' + side }, () => k.box('trim', [side, 2.1, -1.6], [.08, .08, .08]));
+  }
+  const s = springs(k.hinges), m: Moment = { car, time: 0, dt: 1 / 60, events: [], push: [0, 0, 0], parked: false, inside: false };
+  for (const t of [-.36, 0, .39]) {
+    car.wheels[0].travel = t; car.wheels[1].travel = .03 - t;
+    s.update(m);
+    expect(s.pose('spring_bar-1')!.at[1]).toBeCloseTo(2 + t - .39, 5);
+    expect(s.pose('spring_brush-1')!.at[1]).toBeCloseTo(2.1 + t - .39, 5);
+    expect(s.pose('spring_brush1')!.at[1]).toBeCloseTo(2.1 - t - .36, 5);
+  }
+});
+
+test('a beacon turns at rest, on its roof and in reverse on the film. A sliding truck knows its right from its left', () => {
+  const k = new BodyKit('sixpence', 0), car = vehicleState();
+  let side = 0;
+  k.spring('light', [0, 3, 0], { motor: Math.PI, move(m) { side = m.side; return 0; } }, () => k.box('trim', [0, 3, 0], [.1, .1, .1]));
+  const s = springs(k.hinges, 'sixpence'), m: Moment = { car, time: .5, dt: 1 / 60, events: [], push: [0, 0, 0], parked: true, inside: false };
+  const angle = () => s.pose('spring_light')!.q[0];
+  s.update(m); expect(angle()).toBeCloseTo(Math.SQRT1_2);
+  m.parked = false; car.vel = [3, 1, -4]; car.quat = [0, Math.SQRT1_2, 0, Math.SQRT1_2]; m.time = 1;
+  s.update(m); expect(side).toBeCloseTo(4); expect(angle()).toBeCloseTo(1);
+  car.quat = [0, 0, 1, 0]; m.time = .5;
+  s.update(m); expect(side).toBeCloseTo(-3); expect(angle()).toBeCloseTo(Math.SQRT1_2);
+});

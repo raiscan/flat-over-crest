@@ -8,13 +8,13 @@ import { assemble } from '../src/gfx/monsters/coach.ts';
 import { add, cross, sub } from '../src/gfx/monsters/kit.ts';
 import { axleZ } from '../src/gfx/monsters/rig.ts';
 import type { Node } from '../src/gfx/glb.ts';
-import { monster, MONSTER_SPEC, TRAVEL } from '../src/shared/monsters.ts';
+import { bodyKey, monster, MONSTER_SPEC, TRAVEL } from '../src/shared/monsters.ts';
 
 export const home = 'src/gfx/monsters/bodies/';
 const pathOf = (file: string) => resolve(file.includes('/') ? file : home + file.replace(/\.ts$/, '') + '.ts');
 export async function readBody(file: string) {
   const path = pathOf(file), body = (await import(path)).default as Body;
-  if (!body || typeof body.draw !== 'function' || !/^[a-z][a-z0-9]{1,23}$/.test(body.id) || body.id !== basename(path, '.ts')
+  if (!body || typeof body.draw !== 'function' || !bodyKey(body.id) || body.id !== basename(path, '.ts')
     || !body.name?.trim() || !Array.isArray(body.frames) || !body.frames.length || !body.frames.every(monster)) {
     throw Error('Export one body with id matching the filename, name, frames and draw(k).');
   }
@@ -56,7 +56,7 @@ function wheels(id: Monster) {
     const angles = Array.from({ length: n + 1 }, (_, j) => {
       const a = limit * (2 * j / n - 1); return { a, c: Math.cos(a), s: Math.sin(a) };
     });
-    all.push({ x: track / 2 * s, z: axleZ(id, i), w, lo, hi, radius, angles });
+    all.push({ hub: i === 0 ? s : 0, x: track / 2 * s, z: axleZ(id, i), w, lo, hi, radius, angles });
   }
   return all;
 }
@@ -90,7 +90,7 @@ function sound(steps?: Steps) {
   }
 }
 function turn(t: Tri, { spec, axis, pin }: Hinge, f: number) {
-  const max = spec.limit ?? 1, theta = f < 0 ? (spec.low ?? -max) * -f : max * f;
+  const max = spec.limit ?? 1, theta = spec.motor || spec.spin ? Math.PI * f : f < 0 ? (spec.low ?? -max) * -f : max * f;
   const c = Math.cos(theta), s = Math.sin(theta);
   return t.map(a => {
     const r = sub(a, pin);
@@ -119,6 +119,7 @@ export function checkShell(id: Monster, lod: number, body: Body, sheet?: Signs) 
   if (body.paint && (body.paint.length !== 3 || body.paint.some(c => !/^#[0-9a-f]{6}$/i.test(c)))) fail('The three works colours need six hex digits each.');
   for (const h of hinges) {
     sound(h.spec.stop); sound(h.spec.off);
+    if (h.spec.frontHub !== undefined && (h.spec.parent || Math.abs(h.spec.frontHub) !== 1)) fail('Put frontHub on the outermost hinge. Use -1 or 1.');
     for (const key of [h.spec.parent, h.spec.show]) {
       if (key && !hinges.slice(0, hinges.indexOf(h)).some(p => p.name === 'spring_' + key)) fail(h.name + ' needs ' + key + ' to be drawn first.');
     }
@@ -128,7 +129,7 @@ export function checkShell(id: Monster, lod: number, body: Body, sheet?: Signs) 
     if ((h.spec.hz ?? 2) > 9 || (h.spec.hz ?? 2) <= 0 || (h.spec.damping ?? .3) <= 0 || (h.spec.damping ?? .3) > 1) fail('Keep ' + h.name + ' within 0–9 Hz and 0–1 damping.');
   }
   if (!signs.numbered || !panels.some(n => n.parts.some(p => p.material === 'paint'))) fail('Add a start number with k.number.');
-  function verify(t: Tri, material: string, name: string, home: boolean) {
+  function verify(t: Tri, material: string, name: string, home: boolean, hub?: number) {
     const [a, b, c] = t;
     const minY = Math.min(a[1], b[1], c[1]), minZ = Math.min(a[2], b[2], c[2]), maxZ = Math.max(a[2], b[2], c[2]);
     const at = () => name + '/' + material + ' near ' + a.map(x => x.toFixed(3)).join(', ');
@@ -142,17 +143,20 @@ export function checkShell(id: Monster, lod: number, body: Body, sheet?: Signs) 
       }
       if (material.startsWith('lamp_')) lamps.add(material + (a[0] < 0 ? '-' : '+'));
     }
+    if (hub && t.some(p => hub * p[0] < .45)) fail('Keep the part riding on the hub clear of the seat. ' + at());
     if (minZ < near[2] && maxZ > away[2] && minY < near[1] && inside(t, away, near)) fail('In the driving seat. ' + at());
     if (minZ < eye[2] && material !== 'glass' && minY < eye[1] + .34 && Math.max(a[1], b[1], c[1]) > eye[1] - .4) {
       for (const ray of rays) if (pierce(t, eye, ray) < Infinity) fail('Blocks the road on sight line ' + ray + '. ' + at());
     }
     for (const w of tyres) {
-      if (minY > w.hi + w.radius || minZ > w.z + 1.1 || maxZ < w.z - 1.1) continue;
+      // A brush on a hub sees the same tyre at every height. The other tyres can move independently.
+      const hi = w.hi + (hub && hub !== w.hub ? TRAVEL[id].bump + TRAVEL[id].droop : 0);
+      if (minY > hi + w.radius || minZ > w.z + 1.1 || maxZ < w.z - 1.1) continue;
       if (t.every(p => Math.abs(p[0] - w.x) > 1.05) && (a[0] - w.x) * (b[0] - w.x) >= 0 && (a[0] - w.x) * (c[0] - w.x) >= 0) continue;
       for (const { a: yaw, c: co, s } of w.angles) {
         const p = t.map(([x, y, z]): V => [(x - w.x) * co - (z - w.z) * s, y, (z - w.z) * co + (x - w.x) * s]);
         const clipped = cut(cut(p, 0, w.w, -1), 0, -w.w, 1);
-        if (clipped.length && touches(clipped, w.lo, w.hi, w.radius)) fail('Touches a tyre at z=' + w.z.toFixed(2) + ', lock ' + Math.round(yaw * 57.3) + '°. ' + at());
+        if (clipped.length && touches(clipped, w.lo, hi, w.radius)) fail('Touches a tyre at z=' + w.z.toFixed(2) + ', lock ' + Math.round(yaw * 57.3) + '°. ' + at());
       }
     }
   }
@@ -162,6 +166,7 @@ export function checkShell(id: Monster, lod: number, body: Body, sheet?: Signs) 
       chain.push(h); const key: string | undefined = h.spec.parent;
       h = key ? hinges.find(p => p.name === 'spring_' + key) : undefined;
     }
+    const hub = chain.at(-1)?.spec.frontHub;
     for (const p of node.parts) {
       const N = p.position.length / 3;
       if (!N || !p.index.length || p.index.length % 3 || p.index.some(i => i >= N) || !p.position.every(Number.isFinite)
@@ -179,11 +184,11 @@ export function checkShell(id: Monster, lod: number, body: Body, sheet?: Signs) 
           edges.set(key, (edges.get(key) ?? 0) + (a < b ? 1 : -1));
         }
         const t: Tri = [v[p.index[i]], v[p.index[i + 1]], v[p.index[i + 2]]];
-        verify(t, p.material, node.name, true);
+        verify(t, p.material, node.name, true, hub);
         const sweep = (points: Tri, depth: number) => {
-          if (depth === chain.length) { if (depth) verify(points, p.material, node.name, false); return; }
+          if (depth === chain.length) { if (depth) verify(points, p.material, node.name, false, hub); return; }
           const h = chain[depth], spec = h.spec;
-          if (spec.show || !(spec.force || spec.wind || spec.throttle || spec.move || spec.flutter || spec.hang || spec.rear || spec.horn || spec.spin)) {
+          if (spec.show || !(spec.force || spec.wind || spec.throttle || spec.move || spec.flutter || spec.hang || spec.rear || spec.horn || spec.spin || spec.motor)) {
             sweep(points, depth + 1); return;
           }
           for (const f of (chain.length === 1 ? [-1, -.5, .5, 1] : [-1, 0, 1])) sweep(turn(points, h, f), depth + 1);

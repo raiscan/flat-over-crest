@@ -1,4 +1,4 @@
-import type { Ground, PlaceId, Quality, RivalFrame, SceneFrame, Settings, StageData, StageSpec, Thud, WorldView } from '../contracts.ts';
+import type { Ground, Livery, PlaceId, Quality, RivalFrame, SceneFrame, Settings, StageData, StageSpec, Thud, WorldView } from '../contracts.ts';
 import { CAR_SPEC, GARAGE, liveryOf, type CarId } from '../contracts.ts';
 import { mateOf } from '../shared/onesies.ts';
 import { createAnimals, type Animals } from './animals/index.ts';
@@ -108,8 +108,8 @@ export class World implements WorldView {
   get standing() { return this.car.model?.id ?? null; }
   private inside = false;
   /** the car on the road, when it is another than the one chosen for the next start; null = the chosen one */
-  drive(id: Settings['car'] | null, shelf = false) { this.driven = id; this.shelf = shelf; if (this.settings) this.apply(this.settings); }
-  private driven: Settings['car'] | null = null; private shelf = false;
+  drive(id: Settings['car'] | null, shelf = false, race?: Livery) { this.race = race; this.driven = id; this.shelf = shelf; if (this.settings) this.apply(this.settings); }
+  private race?: Livery; private driven: Settings['car'] | null = null; private shelf = false;
   private wanted: Settings['car'] = 'vesper';
   /** The helmet under the sheet must not suddenly grow antlers. */
   private get reader() { return this.wanted === 'piggyback' ? mateOf(this.shelf ? undefined : this.settings?.coDriver) : undefined; }
@@ -130,7 +130,7 @@ export class World implements WorldView {
   private rich = RICHNESS.high; private pace: Pace | null = null; private backlog: Backlog | null = null; private paceId = ''; private settings: Settings | null = null;
   apply(settings: Settings) {
     const r = this.r, rich = this.rich = RICHNESS[settings.quality] ?? RICHNESS.high; this.settings = settings; r.motionBlur = settings.motionBlur; r.grain = settings.grain; r.rayTracing = settings.rayTracing && rich.trace; r.reflScale = rich.mirror; this.cover.reach = rich.cover; if (r.flora) r.flora.reach = rich.flora;
-    this.resize(this.width, this.height); this.wanted = this.driven ?? settings.car; this.car.look(id => liveryOf(settings, id), settings.metal, this.wanted, mateOf(settings.coDriver)); if (this.car.model) this.car.choose(this.wanted, this.reader).catch(e => console.warn('This car could not be loaded', e));
+    this.resize(this.width, this.height); this.wanted = this.driven ?? settings.car; this.car.look(id => this.race && id === this.driven ? this.race : liveryOf(settings, id), settings.metal, this.wanted, mateOf(settings.coDriver)); if (this.car.model) this.car.choose(this.wanted, this.reader).catch(e => console.warn('This car could not be loaded', e));
   }
   /** a sharpness chosen by hand stays; 0 means we find it ourselves */
   private choose() {
