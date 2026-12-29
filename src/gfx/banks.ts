@@ -25,7 +25,9 @@ void groundPaint(inout vec3 c, inout float r, float d, float e, vec3 world, vec3
   float wind = .34 * p.y + .94 * p.x + 3.0 * n3;
   float ridges = .12 * ripple(wind + 1.5 * bend, 1.64) + .18 * ripple(wind + .4 * bend, .23);
   float swept = .76 + .24 * n1 + .10 * n2;
-  c = mix(c * vec3(.95, .83, .69), vec3(.66, .456, .243) * swept, drift * .85);
+  float face = smoothstep(29., 48., -world.z);
+  c *= mix(vec3(.95, .83, .69), vec3(.61, .41, .26), face);
+  c = mix(c, vec3(.72, .529, .312) * swept, drift * .9);
   c *= (1.0 - ridges * (1.0 - .76 * drift)) * clamp(.96 + .45 * dot(N.xz, uSun.xz), .68, 1.28);
   r = .96;
 }

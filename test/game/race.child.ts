@@ -110,7 +110,7 @@ test('play the whole fall straight away and take the next run on the same hill',
   const saved = new Map(kept);
   g.game.drive({ throttle: 1, brake: 0, steer: 0, handbrake: 0, shiftUp: false, shiftDown: false }); until('finished');
   const time = g.game.now(), mark = JSON.parse(kept.get('foc.v1.climb')!)['climb-sand'];
-  expect(shown.at(-1)).toBe('hillScore'); expect(mark.time).toBeNull(); expect(mark.height).toBeGreaterThan(35);
+  expect(shown.at(-1)).toBe('hillScore'); expect(mark.time).toBeNull(); expect(mark.height).toBeGreaterThan(hud.climb.hill.bronze); expect(mark.height).toBeLessThan(hud.climb.hill.silver);
   page.watchReplay(); pictures(1);
   expect(state.phase).toBe('replay'); expect(state.replay.duration - time).toBeCloseTo(6, 1);
   page.replay({ type: 'seek', time: time + 3 }); pictures(2);
@@ -142,7 +142,9 @@ test('a fresh pair of pedals at the gate, even with a foot still down', async ()
   key('keyup', 'KeyS'); page.resetCar(); pictures(12); expect(state.car.shed).toEqual([0, 0, 0, 0]);
   for (let i = 0; i < 24 && state.phase === 'running'; i++) {
     const foot = i % 2 ? 'ArrowUp' : 'KeyS';
-    if (i === 10) key('keydown', 'KeyB');
+    // Two short bursts leave air in the bag when the lip throws the rider.
+    if (i === 10 || i === 14) key('keydown', 'KeyB');
+    if (i === 12) key('keyup', 'KeyB');
     key('keydown', foot); pictures(36); key('keyup', foot);
     if (i === 10) expect(state.car.shed[3]).toBeGreaterThan(.5);
   }

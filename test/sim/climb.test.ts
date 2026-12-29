@@ -1,11 +1,11 @@
 import { expect, test } from 'bun:test';
-import { Surface, type SimEvent } from '../../src/contracts.ts';
+import { Surface, type GroundHit, type SimEvent } from '../../src/contracts.ts';
 import { CLIMBERS, HILLS, summit } from '../../src/shared/climb.ts';
 import { LEVELS } from '../../src/shared/help.ts';
 import { tuningFor } from '../../src/sim/tuning.ts';
 import { HillBike } from '../../src/sim/climb.ts';
 import { createGround, generateStage, EVERY } from '../../src/stage/index.ts';
-import { ride } from '../../tools/climb.ts';
+import { trial, ride } from '../../tools/climb.ts';
 import { gas } from './fixture.ts';
 
 const hill = HILLS[0], stage = await generateStage(hill), ground = createGround(stage);
@@ -20,11 +20,22 @@ test('the hill is separate, flat for thirty metres, with a real face and a level
     expect(ground.height(x, -s)).toBeCloseTo(hill.rise, 1);
     expect(ground.height(x, -s - 6)).toBeCloseTo(hill.rise);
   }
-  const tyre = { y: 0, nx: 0, ny: 1, nz: 0, s: 0, d: 0, wet: 0, surface: Surface.FirmSand };
+  const tyre: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, s: 0, d: 0, wet: 0, surface: Surface.FirmSand };
   const patches = new Set<number>();
   for (let x = -24; x <= 24; x++) patches.add(ground.sample(x, -64, tyre).surface);
   expect(patches).toEqual(new Set([Surface.FirmSand, Surface.SoftSand]));
   expect(ground.height(0, -96) - ground.height(0, -86)).toBeGreaterThan(10);
+  // Even the quickest straight line needs a long crossing of deep sand.
+  for (let i = -466; i <= 466; i++) {
+    let s = 53, run = 0, longest = 0;
+    const side = i / 1000;
+    for (; s < summit(hill, side * s) && Math.abs(side * s) <= hill.width; s += .25) {
+      ground.sample(side * s, -s, tyre);
+      run = tyre.surface === Surface.SoftSand && tyre.y >= 24 ? run + .25 : 0;
+      longest = Math.max(longest, run);
+    }
+    if (Math.abs(side * s) <= hill.width) expect(longest).toBeGreaterThan(10);
+  }
 });
 
 test('pick a line in your own time, climb, fall once, then ride again from rest', () => {
@@ -36,7 +47,7 @@ test('pick a line in your own time, climb, fall once, then ride again from rest'
   expect(v.state.d).toBeGreaterThan(1);
   v.place(0);
   for (let i = 0; i < 3600 && !v.end; i++) v.step(tick, full, events);
-  expect(v.end).toBe('back'); expect(v.height).toBeGreaterThan(8);
+  expect(v.end).toBe('stuck'); expect(v.height).toBeGreaterThan(hill.bronze);
   const highest = v.height;
   for (let i = 0; i < 480; i++) v.step(tick, full, events);
   expect(events.filter(e => e.type === 'trick' && e.what === 'fall')).toHaveLength(1);
@@ -84,16 +95,23 @@ test('shutting the throttle costs height and full help catches the front', () =>
   expect(v.height).toBeGreaterThan(height + 15); expect(v.end).not.toBe('back');
 });
 
-test('there is a way up for every garage bike, and an unsteady hand can still win bronze', () => {
+test('every bike has a line round the bowls, and opening up on the lip costs the rider the climb', () => {
   for (const id of CLIMBERS) {
-    const bike = new HillBike(stage, ground, id);
-    const up = [-47, -35, 0, 27.4].some(line => ride(bike, line, 'flat out').why === 'top' || ride(bike, line, 'feather').why === 'top');
-    expect(up, id).toBe(true);
+    const v = new HillBike(stage, ground, id);
+    expect(trial(v, 'open', 'medium').why, id).not.toBe('top');
+    for (const help of ['off', 'medium', 'extra'] as const) expect(trial(v, 'wide', help).why, id).toBe('back');
+    const clear = trial(v, 'exact', 'medium');
+    expect(clear.why, id).toBe('top');
+    expect(clear.time, id).toBeLessThan(hill.beat[id]);
   }
-  const loan = new HillBike(stage, ground, 'conker');
-  const rides = Array.from({ length: 10 }, (_, i) => ride(loan, hill.width * (i / 9 - .5) * 1.6, 'child', i));
-  expect(rides.filter(r => r.height >= hill.bronze)).toHaveLength(10);
-  expect(rides.filter(r => r.why === 'top').length).toBeWithin(1, 3);
+});
+
+test('a child can earn bronze on any garage bike and steer for silver', () => {
+  for (const id of CLIMBERS) {
+    const v = new HillBike(stage, ground, id), rides = Array.from({ length: 10 }, (_, i) => trial(v, 'first', 'full', i));
+    expect(rides.filter(r => r.height >= hill.bronze).length, id).toBeGreaterThanOrEqual(9);
+    expect(rides.some(r => r.height >= hill.silver), id).toBeTrue();
+  }
 });
 
 test('a drive can start on either trigger, with no engine or gears', () => {
@@ -145,9 +163,19 @@ test('save the wind for the face and leave some in the bag to fill on the way up
   for (const h of HILLS) {
     const road = h === hill ? stage : await generateStage(h);
     const v = new HillBike(road, createGround(road), 'secondwind');
+    if (h.hill === 'sand') {
+      for (const effort of ['legs', 'too soon'] as const) {
+        const low = trial(v, effort, 'off');
+        expect(low.height).toBeGreaterThan(h.bronze); expect(low.height).toBeLessThan(h.silver);
+      }
+      expect(trial(v, 'one blast', 'off').height).toBeGreaterThan(h.silver);
+      expect(trial(v, 'short toots', 'off').why).toBe('top');
+      expect(trial(v, 'first', 'full').height).toBeGreaterThan(h.bronze);
+      continue;
+    }
     // On the fourth hill the first wheel comes straight down the middle. Take the gap on its left.
     if (h.hill === 'cheese') expect(ride(v, 0, 'one blast').why).toBe('cheese');
-    const line = h.hill === 'sand' ? -47 : h.hill === 'cheese' ? -9 : 0;
+    const line = h.hill === 'cheese' ? -9 : 0;
     const legs = ride(v, line, 'legs'), early = ride(v, line, 'too soon');
     expect(legs.height).toBeGreaterThan(h.bronze); expect(legs.height).toBeLessThan(h.silver);
     expect(early.height).toBeLessThan(h.silver);
@@ -156,6 +184,5 @@ test('save the wind for the face and leave some in the bag to fill on the way up
     const kids = Array.from({ length: 10 }, (_, i) => ride(v, h.width * (i / 9 - .5) * 1.6, 'child', i));
     expect(kids.filter(r => r.height >= h.bronze).length).toBeGreaterThanOrEqual(9);
   }
-  const steep = new HillBike(stage, ground, 'secondwind');
-  expect(ride(steep, 0, 'one blast').why).toBe('back');
+  expect(trial(new HillBike(stage, ground, 'secondwind'), 'hold on', 'off').why).toBe('stuck');
 }, 30000);

@@ -7,13 +7,15 @@
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { Surface, type GroundHit, type SimEvent, type StageData } from '../src/contracts.ts';
+import { Surface, type Controls, type VehicleState, type GroundHit, type SimEvent, type StageData } from '../src/contracts.ts';
 import { neutral, smoothSteering } from '../src/game/input.ts';
 import { FRAME, type Bike } from '../src/shared/bikes.ts';
 import { CLIMBERS, HILLS, room, rut, shelf, solo, type Hill } from '../src/shared/climb.ts';
 import { inGarage } from '../src/shared/shed.ts';
+import { Rng } from '../src/shared/rng.ts';
+import { LIP, spine } from '../src/shared/ascent.ts';
 import { LEVELS } from '../src/shared/help.ts';
-import { clamp } from '../src/shared/mathx.ts';
+import { clamp, smoothstep } from '../src/shared/mathx.ts';
 import { HillBike, type End } from '../src/sim/climb.ts';
 import { createGround, generateStage } from '../src/stage/index.ts';
 
@@ -22,7 +24,74 @@ const pedalling = ['legs', 'too soon', 'one blast', 'short toots', 'hold on'] as
 type Way = typeof ways[number] | typeof pedalling[number] | 'child';
 const code: Record<End, string> = { top: 'T', stuck: 'S', back: 'B', out: 'X', rock: 'R', cheese: 'C', home: 'H' };
 const ink: Record<End, string> = { top: '#ffd04d', back: '#ff8355', stuck: '#73ccff', out: '#9d9e92', rock: '#d798ff', cheese: '#ffc538', home: '#92c47e' };
-export interface Ride { id: Bike; x: number; s: number; time: number; height: number; why: End; way: Way; line: number; speed: number }
+export interface Ride { id: Bike; x: number; s: number; time: number; height: number; why: End; way: Way | Rider; line: number; speed: number }
+
+type Help = keyof typeof LEVELS;
+const still = ['open', 'nine tenths', 'feather'] as const, learnt = ['off', 'light', 'medium'] as const;
+type Rider = typeof still[number] | 'first' | 'knows' | 'exact' | 'wide' | typeof pedalling[number];
+type Trial = Ride & { help: Help; go: number; way: Rider };
+const levels = Object.keys(LEVELS) as Help[];
+
+/** One decision every 50 ms. The response comes three pictures later, five on a familiar
+ * hill, eight on the first evening. Look up the face, never at the result of another try. */
+export function rider(hill: Hill, id: Bike, way: Rider, help: Help, go = 0, aim = 0) {
+  const rng = new Rng(14317 + go, hill.seed), miss = (n: number) => rng.range(-n, n);
+  const straight = way === 'open' || way === 'nine tenths' || way === 'feather';
+  const first = way === 'first', knows = way === 'knows', feet = id === 'secondwind', delay = first ? 8 : knows ? 5 : 3;
+  const error = miss(first ? .07 : knows ? .038 : .005), early = miss(knows ? .20 : .012);
+  const near = first ? .88 : knows ? .72 : .06, a = miss(near), b = miss(near), c = miss(near);
+  // Most take the rib in front. The two slowest motors and the pedals have time to go round the left.
+  const lane = first ? go % 8 === 0 ? -1 : go % 8 === 1 ? 1 : 0 : feet || id === 'kettle' || id === 'conker' ? -1 : id === 'toaster' ? 1 : 0;
+  const want = (s: number) => spine(s, lane) + a + (b - a) * smoothstep(55, 71, s) + (c - b) * smoothstep(78, 94, s);
+  const angle = straight ? aim : Math.atan(want(52) / 52) + error;
+  const gate = { ...neutral, steer: clamp(angle / (.65 - .06 * LEVELS[help].lane), -1, 1) };
+  const hand = { ...neutral, throttle: 1 }, stick = new Float64Array(delay), gas = new Float64Array(delay).fill(1);
+  let i = 0, easing = 0, spent = false;
+  const ride = (car: VehicleState) => {
+    const s = car.s, v = car.speed, forward = -car.vel[2], k = i % delay;
+    if (straight) {
+      if (way === 'feather' && !car.wheels[0].contact && car.angVel[0] > .12) easing = .13;
+      hand.throttle = way === 'nine tenths' ? .9 : easing > 0 ? .48 : 1;
+      easing -= .05;
+    } else {
+      // A beginner looks a second up the hill and uses the keys. An old hand can plan a bend.
+      const ahead = first ? Math.max(3, forward) : Math.max(5.4, forward * (feet ? 1.24 : 1.03) + 1.5);
+      const turn = Math.atan2(want(s + ahead) - car.d, ahead) - Math.atan2(car.vel[0], forward || .001);
+      hand.steer = first ? smoothSteering(hand.steer, stick[k], v, .05) : stick[k];
+      stick[k] = first ? s > 28 && Math.abs(turn) > .10 ? Math.sign(turn) : 0 : clamp(turn * (help === 'full' ? 4.8 : 2.7) + car.angVel[1] * .62, -1, 1);
+      const time = (LIP - s) / Math.max(2.8, forward) - delay * .05 - early;
+      hand.throttle = gas[k];
+      gas[k] = first || way === 'wide' || time > .26 || time < -.10 ? 1 : .18;
+    }
+    if (feet && !first) {
+      const [air, , , open] = car.shed!;
+      hand.brake = Number(i % 24 < 12); hand.throttle = 1 - hand.brake;
+      if (!straight && way !== 'wide' && s > LIP - 2 && s < LIP + .5) hand.brake = hand.throttle = 0;
+      if (way === 'one blast') {
+        hand.aero = !spent && s > LIP && air >= .98 || open > 0 && air > .01;
+        if (hand.aero) spent = true;
+      } else hand.aero = way === 'legs' ? false : way === 'too soon' ? s > 16 && s < 30 :
+        way === 'hold on' || way === 'open' ? air >= .99 || open > 0 && air > .01 : air >= .87 || open > 0 && open < .5 || car.pos[1] > hill.rise - 15;
+    }
+    i++;
+    return hand;
+  };
+  return { gate, ride, angle };
+}
+
+export function trial(v: HillBike, way: Rider, help: Help, go = 0, aim = 0, watch?: (b: HillBike, hands: Controls) => void): Trial {
+  const { id, hill } = v, controls = rider(hill, id, way, help, go, aim), events: SimEvent[] = [];
+  v.setAids(LEVELS[help]); v.setAutoGears(true); v.place(0); v.cheese?.reset(go);
+  v.step(1, controls.gate, events);
+  let speed = 0;
+  for (let i = 0; i < 1320 && !v.end; i++) {
+    const hand = controls.ride(v.state);
+    if (v.state.s < 30) speed = v.state.speed;
+    events.length = 0; v.step(.05, hand, events); watch?.(v, hand);
+  }
+  if (!v.end || !Number.isFinite(v.state.s + v.state.d + v.height + v.time)) throw new Error([hill.name, id, way, help, go].join(' '));
+  return { id, x: v.markX, s: v.markS, time: v.time, height: v.height, why: v.end, way, help, go, line: controls.angle * 180 / Math.PI, speed };
+}
 
 /** Same late yes-or-no steering as the child in clumsy.ts. A grown-up can aim at the gate and follow a strip of firm ground. */
 export function ride(v: HillBike, line: number, way: Way, go = 0): Ride {
@@ -115,9 +184,61 @@ function map(hill: Hill, stage: StageData, rides: Ride[]) {
   svg.push('</g>');
   for (let h = 0; h < hill.rise + 1; h += 10) svg.push(`<text x="38" y="${y(h)}">${h}m</text><path stroke="#bdbdb6" opacity=".36" d="M101 ${y(h)}h910"/>`);
   for (let d = -1; d <= 1; d += .25) svg.push(`<path stroke="#bbb" opacity=".17" d="M${x(d * hill.width)} 104v540"/>`);
-  for (const r of rides) svg.push(`<circle cx="${x(r.x)}" cy="${y(r.height)}" r="${r.way === 'child' ? 7 : 3}" opacity=".75" stroke="${r.way === 'child' ? 'white' : 'none'}" fill="${ink[r.why]}"><title>${r.id}, ${r.way}, line ${r.line.toFixed(1)}, x ${r.x.toFixed(1)}, s ${r.s.toFixed(1)}, ${show(r)}</title></circle>`);
+  for (const r of rides) svg.push(`<circle cx="${x(r.x)}" cy="${y(r.height)}" r="${r.way === 'child' || r.way === 'first' ? 7 : 3}" opacity=".75" stroke="${r.way === 'child' || r.way === 'first' ? 'white' : 'none'}" fill="${ink[r.why]}"><title>${r.id}, ${r.way}, line ${r.line.toFixed(1)}, x ${r.x.toFixed(1)}, s ${r.s.toFixed(1)}, ${show(r)}</title></circle>`);
   Object.entries(ink).forEach(([why, fill], i) => svg.push(`<text x="${65 + i * 150}" y="706" fill="${fill}">● ${why}</text>`));
   return svg.join('\n') + '<text x="896" y="706">◯ child</text></svg>';
+}
+
+/** Cover every ray that could meet the crest. Take the limits of the actual steering help at the gate. */
+export function measure(v: HillBike, lines = 25) {
+  const { hill } = v, rides: Trial[] = [];
+  const reach = Math.atan(hill.width / (hill.hill === 'sand' ? 108 : hill.length));
+  for (const help of levels) {
+    const limit = Math.min(reach, .63 + (Math.atan(hill.width * .96 / hill.length) - .63) * LEVELS[help].lane * .25);
+    for (const way of still) for (let i = 0; i < lines; i++) {
+      const aim = limit * (2 * i / (lines - 1) - 1);
+      for (let row = 0; row < (v.cheese ? 3 : 1); row++) rides.push(trial(v, way, help, row, aim));
+    }
+  }
+  for (let i = 0; i < 40; i++) {
+    rides.push(trial(v, 'first', 'full', i * 2), trial(v, 'first', 'full', i * 2 + 1));
+    for (const help of learnt) rides.push(trial(v, 'knows', help, i));
+    rides.push(trial(v, 'exact', 'medium', i));
+  }
+  return rides;
+}
+
+const total = (r: Trial[], at: 'top' | number = 'top') => r.filter(x => at === 'top' ? x.why === 'top' : x.height >= at).length;
+function table(hill: Hill, bikes: Bike[], rides: Trial[], check: boolean) {
+  const fail = (what: string) => { if (check) { console.error(hill.name, what); process.exitCode = 1; } };
+  console.log('\n' + hill.name, '      still    first of 80    knows of 40   exact    time / beat');
+  console.log('            all helps    B   S   G   off lit med   of 40     seconds');
+  const scores = new Map<Bike, number>();
+  for (const id of bikes) {
+    const gs = rides.filter(x => x.id === id), first = gs.filter(x => x.way === 'first');
+    const fixed = gs.filter(x => x.way === 'open' || x.way === 'nine tenths' || x.way === 'feather');
+    const bronze = total(first, hill.bronze), silver = total(first, hill.silver), gold = total(first);
+    const wins = learnt.map(h => total(gs.filter(x => x.way === 'knows' && x.help === h)));
+    const exact = gs.filter(x => x.way === 'exact' && x.why === 'top').sort(best);
+    const time = exact[Math.floor(exact.length / 2)]?.time ?? Infinity, target = inGarage(id) ? hill.beat[id] : undefined;
+    const numbers = (ns: number[]) => ns.map(x => String(x).padStart(3)).join(' ');
+    console.log(id.padEnd(12), (total(fixed) + '/' + fixed.length).padStart(7), ' ', numbers([bronze, silver, gold]), ' ', numbers(wins), '  ', String(exact.length).padStart(3), '  ', Number.isFinite(time) ? time.toFixed(2) : '–', '/', target ?? '–');
+    const through = fixed.find(x => x.why === 'top');
+    if (through) fail(id + ' straight through, ' + through.way + ', ' + through.help + ', aim ' + through.line.toFixed(3) + '°, row ' + through.go);
+    if (bronze < 72 || gold > 8) fail(id + ' first evening');
+    if (exact.length < 36 || target && (time >= target || time < target * .86)) fail(id + ' check the time on the good line');
+    if (target) {
+      if (Math.min(...wins) < 8) fail(id + ' no reliable way up without help');
+      scores.set(id, wins.reduce((a, b) => a + b, 0));
+    }
+  }
+  const garage = rides.filter(x => inGarage(x.id)), firsts = garage.filter(x => x.way === 'first'), known = garage.filter(x => x.way === 'knows');
+  if (bikes.length > 1 && garage.length) {
+    const silver = total(firsts, hill.silver) / firsts.length, success = total(known) / known.length;
+    if (silver < .3 || silver > .5) fail('silver on the first evening');
+    if (success < .3 || success > .6) fail('knowing the hill');
+  }
+  return scores;
 }
 
 if (import.meta.main) {
@@ -129,6 +250,12 @@ if (import.meta.main) {
   const tops = new Set<Bike>();
   for (const hill of hills) {
     const stage = await generateStage(hill), ground = createGround(stage), rides: Ride[] = [];
+    if (hill.hill === 'sand') {
+      const trials = bikes.flatMap(id => measure(new HillBike(stage, ground, id), check ? Math.max(25, lines) : lines));
+      table(hill, bikes, trials, check);
+      if (folder) { await Bun.write(join(folder, hill.hill + '.svg'), map(hill, stage, trials)); await Bun.write(join(folder, hill.hill + '.json'), JSON.stringify(trials)); }
+      continue;
+    }
     console.log('\n' + hill.name, hill.rise + 'm', lines, 'lines ×', ways.length, 'ways');
     for (const id of bikes) {
       const bike = new HillBike(stage, ground, id), group: Ride[] = [];
@@ -169,5 +296,5 @@ if (import.meta.main) {
     console.log('Child, full help', children.map(show).join(' '));
     if (folder) { await Bun.write(join(folder, hill.hill + '.svg'), map(hill, stage, rides)); await Bun.write(join(folder, hill.hill + '.json'), JSON.stringify(rides)); }
   }
-  console.log(tops.size + '/' + bikes.length, 'up, still trying:', bikes.filter(b => !tops.has(b)).join(' ') || 'none');
+  if (tops.size) console.log(tops.size + '/' + bikes.length, 'up, still trying:', bikes.filter(b => !tops.has(b)).join(' ') || 'none');
 }

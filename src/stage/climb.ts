@@ -1,6 +1,7 @@
 /** A hill has no road to cut into it. The tape runs up -Z and the mark is vertical metres, wherever the rider chooses to go. */
 import { Hit, LEVEL_CELL, Surface, TILE_CELLS, TILE_N, type PropPlacement, type RoadData, type StageData } from '../contracts.ts';
 import { room, rut, shelf, summit, type Hill } from '../shared/climb.ts';
+import { LIP, spine } from '../shared/ascent.ts';
 import { clamp, smoothstep } from '../shared/mathx.ts';
 import type { RawTile } from './carve.ts';
 import { Rng } from '../shared/rng.ts';
@@ -16,18 +17,16 @@ function ramp(s: number, from: number, to: number) {
   return s < from ? 0 : s > to ? s - (from + to) / 2 : (s - from) * (s - from) / (2 * (to - from));
 }
 
-// Wind scours long fingers of hard sand. Two smaller tongues join the main rib on the way up.
+// On the face the tops of three long ribs break to either side. Beyond the tape the wind takes over.
 function rib(x: number, s: number) {
-  const f = x * 100 / (62 + clamp(s, 0, 170) * .49);
-  const comb = .398 * f + .85 * dsin(s * .068 + .083 * f) + .54 * dsin(.15 * s - .043 * f);
-  const waves = .68 * dcos(comb) + .21 * dsin(comb * 1.82 + .067 * s) + .11 * dsin(.23 * x + .17 * s);
-  // On the right the wind has left one narrow spine all the way to the top.
-  const spine = x - .198 * s - 1.78 * dsin(.11 * s);
-  return Math.max(waves, .8 - 1.5 * smoothstep(0, 3.15, Math.abs(spine)));
+  const d = Math.min(Math.abs(x - spine(s)), Math.abs(x - spine(s, 1)), Math.abs(x - spine(s, -1)));
+  const wind = .64 * dsin(.36 * x + .19 * s) + .36 * dsin(.51 * x - .23 * s);
+  const width = 4.3 - 1.1 * smoothstep(54, 82, s) - 1.75 * smoothstep(84, 98, s);
+  return .89 - 1.78 * smoothstep(width - 1.8, width + 1.8, d + .4 * wind) + .16 * wind;
 }
 
 function soft(x: number, s: number) {
-  return smoothstep(26, 41, s) * (.96 - .91 * smoothstep(-.5, .3, rib(x, s)));
+  return smoothstep(26, 43, s) * (.96 - .91 * smoothstep(-.52, .52, rib(x, s)));
 }
 
 function dune(t: number) {
@@ -40,8 +39,8 @@ function sand(hill: Hill, x: number, s: number) {
   const side = smoothstep(52, 135, Math.abs(x)), behind = smoothstep(top + 53, top + 157, s);
   const away = Math.max(smoothstep(51, 112, Math.abs(x)), smoothstep(22, 121, -s), behind);
   // A glassy lip smooths out just as the back wheel goes over. No two lines share a contour.
-  const flutes = 1.53 * rib(x, s) * smoothstep(30, 55, t) * (1 - smoothstep(88, 108, t));
-  const face = hill.rise * dune(t) / dune(108) + flutes;
+  const flutes = .81 * rib(x, s) * smoothstep(30, 55, t) * (1 - smoothstep(95, 108, t));
+  const face = (hill.rise - .78) * dune(t) / dune(108) + flutes + .78 * smoothstep(LIP - .6, LIP + .6, s);
   const wind = x + 45 * dsin(.013 * s), far = 6 * dsin(wind * .033 + .012 * s) + 4 * dsin(.029 * s + .016 * x) + 9 * dsin(.0031 * x - .008 * s);
   return face * (1 - side) * (1 - behind) + away * far;
 }
@@ -211,7 +210,7 @@ function meeting(hill: Hill) {
     }
     if (hill.hill === 'sand') for (let i = 0; i < 3; i++) {
       const s = 37 + 25 * i + side * 4;
-      queue(side, side * (13 + i % 2 * 5), s, 8, 6, false);
+      queue(side, side * (23 + i * 8), s, 8, 6, false);
       queue(side, side * 42, s + 6, 14, 14);
       put('flags', side * 43, s + 4, .24, 2);
     }

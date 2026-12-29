@@ -4,14 +4,16 @@ Pick **Race → Hill climb**. No bike? There's a Conker on loan. You have thirty
 
 | | Bronze | Silver | Gold | From the gate |
 |---|---:|---:|---:|---|
-| Mount Sandwich | 16 m | 46 m | 76 m | Dark sand carries you. Pale sand takes the speed out of you. The long shoulder on the left is kindest. |
+| Mount Sandwich | 16 m | 46 m | 76 m | Take the long shoulder on the left with the Conker. Aim a little right of centre for the quick way up. |
 | Ben Slippy | 18 m | 44 m | 72 m | Follow a rut. It takes hold of both wheels. The gaps between the boulders are just wide enough. |
 | The Cheese Grater | 14 m | 47 m | 79 m | One ledge. It's eight metres wide at the foot and less than three at the head. Keep something in hand for the steps. |
 | Hard Cheese | 12 m | 38 m | 64 m | The village is behind you. The cheese is at the top. It won't stay there. |
 
 Left and right choose a hill. The shoulders of the controller, or **Q** and **E**, change the bike. Solo bikes from the shed can have a go for fun. They get no medals or saved marks. Your car stays in the hall.
 
-**Up and down** change the help for this visit to the hills. The help on the road stays as you left it. With full help pick a line at the gate and hold the right trigger. On the keyboard hold **↑**. The rider will help you keep to your line and ease off as the front wheel comes up. Without help that bit is yours. Lift too late and you'll be sitting in the sand watching your bike come down. Lift too early and it may never get up there.
+**Up and down** change the help for this visit to the hills. The help on the road stays as you left it. With full help, hold the right trigger or **↑** and steer. The rider helps you balance and takes the edge off the kick at a lip. Without help that bit is yours. Lift too late and you'll be sitting in the sand watching your bike come down. Lift too early and it may never get up there.
+
+On **Mount Sandwich**, follow a dark ridge through the blue flags. Start turning left before the first pair. The pale bowls catch a spinning wheel. Ease off just before the yellow boards and get back on the gas as the front wheel comes over the lip. Turn right for the last pair of blue flags. A quick bike needs to start each turn sooner.
 
 On **Second Wind**, squeeze the left trigger, then the right, in a steady rhythm. On the keyboard try **S**, then **↑**. Each push fills the pink bag. Save the wind for the steep bit. Give the horn a short squeeze (**B** on the keyboard), then keep pedalling to fill up again. One long blast can flip you over. With full help, hold Go to pedal.
 
@@ -21,7 +23,7 @@ The rider throws both hands up on the summit. Miss it and you may have time to g
 
 ## What counts
 
-Ride past the flags. The boards show metres if you use km/h, feet if you use mph. The height is the highest point the back tyre reaches, measured straight up from the start. The clock starts when you set off. Only a rider over the lip gets a time and gold. Then try to beat the time for that bike. There's no prize for being quick halfway up.
+Ride past the flags. The boards show metres if you use km/h, feet if you use mph. The height is the highest point the back tyre reaches, measured straight up from the start. The clock starts when you set off. Only a rider over the lip gets a time and gold. Then try to beat the time for that bike. If a hill changes shape you keep the best medal you ever won on it. The flag, clock and ghost start afresh. There's no prize for being quick halfway up.
 
 The best of three is picked out. The fourth go begins the next three. Your best on the hill gets a flag and a ghost. Once over the top, the quickest time wins. The first three hills keep their flags in `foc.v1.climb`. Hard Cheese keeps its own in `foc.v1.climb.cheese`. No hill costs a coin or counts towards a cup. If there's no room to save the film, there's still room for a flag on the hill for this visit.
 
@@ -47,7 +49,9 @@ bun tools/climb.ts --shed --bike secondwind --lines 25 --check
 bun tools/cheese.ts --shed --check
 ```
 
-By default the first tool tries Mount Sandwich, Ben Slippy and The Cheese Grater. Each dot in the SVG is where the back tyre set its mark. The JSON alongside it has the bike, line, riding style, speed at the foot in m/s, result, time and position for each ride. T means over the top, B over backwards, S stuck, R a rock and X outside the course. Add `--hill cheese` to try the first row without dodging. C means knocked off by cheese. The white rings are ten rides with full help, late steering and the throttle held open. The other riders have the help off. They try flat out, nine tenths, backing off as the front rises, changing up early and a slow start.
+On Mount Sandwich the tool takes 25 aims with the bars still after the start, on every help setting, flat out, at nine tenths and easing as the front rises. Then it gives every bike 80 late rides on full help, 40 on a familiar line on each of Off, Light and Medium, and 40 precise rides on Medium. Nobody looks at earlier scores to pick the next line. The clock to beat allows a little over the middle time of the precise rides. White rings mark the first evening.
+
+By default the first tool tries Mount Sandwich, Ben Slippy and The Cheese Grater. Each dot in the SVG is where the back tyre set its mark. The JSON alongside it has the bike, line, riding style, speed at the foot in m/s, result, time and position for each ride. On the other banks T means over the top, B over backwards, S stuck, R a rock and X outside the course. Add `--hill cheese` to try the first row without dodging. C means knocked off by cheese. The white rings are ten rides with full help, late steering and the throttle held open. The other riders have the help off. They try flat out, nine tenths, backing off as the front rises, changing up early and a slow start.
 
 `--check` asks that each garage bike tried can beat its time. In ten goes with full help the Conker should get at least bronze nine times and gold once or twice. Try the usual 25 lines before failing a time on the strength of a narrow search.
 

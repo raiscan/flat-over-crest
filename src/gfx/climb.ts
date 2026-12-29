@@ -1,6 +1,7 @@
 /** A line of upright measuring poles. All the signs on a hill share one sheet and one draw. */
 import type { Ground, SceneFrame, StageData } from '../contracts.ts';
 import { hillById, hillTarget, room, shelf, type Hill } from '../shared/climb.ts';
+import { DUNE_GATES, spine } from '../shared/ascent.ts';
 import { FOES } from '../shared/foes.ts';
 import { ATTR, type Mesh, type Tex } from './gl.ts';
 import type { Extra } from './place/index.ts';
@@ -69,7 +70,7 @@ export class HillPosts implements Extra {
     const { hill, ground, r: { g } } = this, feet = this.feet = this.imperial(), spacing = feet ? 30 * .3048 : 10;
     const page = new OffscreenCanvas(256, 2048), c = page.getContext('2d')!;
     const v: number[] = [], index: number[] = [];
-    const rock = hill.hill === 'rock';
+    const rock = hill.hill === 'rock', sand = hill.hill === 'sand';
     let above = 0;
     const post = (line: number, height: number, row: number, flag = false, at?: number) => {
       const mark = hillPost(hill, ground, line, height, flag, at);
@@ -77,6 +78,7 @@ export class HillPosts implements Extra {
       const { x, y, z, hand } = mark;
       // If the two flags are at the same height, fly ours above the rival's.
       if (rock && flag && at === undefined && this.best && Math.abs(y - this.best.height) < 1.2) above = 1.2 + Math.max(0, y - this.best.height);
+      const warn = !flag && at !== undefined, pennant = flag && row === 9;
       const extra = at === undefined ? 0 : above;
       const centre = flag ? x + 1 : x;
       const quad = () => { const i = v.length / 12; index.push(i, i + 1, i + 2, i, i + 2, i + 3); };
@@ -93,15 +95,15 @@ export class HillPosts implements Extra {
         for (let part = 0; part < 12; part++) {
           quad();
           for (const [k, b] of [[0, -1], [1, -1], [1, 1], [0, 1]]) {
-            const u = (part + k) / 12, reach = .04 + (rock ? 1.6 : 2.3) * u;
-            v.push(x + reach * sz, y + 2.03 + extra + b * .47 - u * .09, z - reach * sx, -1 - u, sx, 0, sz, .01 + u * .98, (row + .5 - b * .48) / 16, centre, y + 1.5, z);
+            const u = (part + k) / 12, reach = .04 + (pennant ? 1.53 : rock ? 1.6 : 2.3) * u;
+            v.push(x + reach * sz, y + 2.03 + extra + b * .47 * (pennant ? 1 - u : 1) - u * .09, z - reach * sx, -1 - u, sx, 0, sz, .01 + u * .98, (row + .5 - b * .48) / 16, centre, y + 1.5, z);
           }
         }
         return;
       }
       quad();
       for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-        const out = .12 * (1 + b), side = a * (rock ? .61 : .72);
+        const out = .12 * (1 + b), side = a * (warn ? 1.1 : rock ? .61 : .72);
         v.push(x + side * sz + out * sx, y + 2.05 + b * .43, z - side * sx + out * sz, 0, sx, -.28, sz, .5 + a * .49, (row + .5 - b * .48) / 16, centre, y + 1.5, z);
       }
     };
@@ -111,7 +113,7 @@ export class HillPosts implements Extra {
       c.fillStyle = '#ffbf00'; c.fillRect(0, y, 18, 128);
       c.fillStyle = '#fff8df'; c.font = '600 120px "FOC Cond", sans-serif'; c.textAlign = 'right'; c.fillText(String(i * (feet ? 30 : 10)), 174, y + 106, 137);
       c.font = '600 64px "FOC Cond", sans-serif'; c.textAlign = 'left'; c.fillText(feet ? 'ft' : 'm', 183, y + 105);
-      post(side * (hill.hill === 'cheese' ? 15 : 5.2), i * spacing, row);
+      post(side * (hill.hill === 'cheese' ? 15 : sand ? 9.3 : 5.2), i * spacing, row);
       if (hill.hill === 'grass') post(-side * 15, i * spacing, row);
       if (hill.width > 27) for (const edge of [-1, 1]) post(edge * 29 + side * 4, i * spacing, row);
     }
@@ -129,8 +131,19 @@ export class HillPosts implements Extra {
     flag(FOES[0].name, '#895326', 11, -3.2, hill.bronze);
     flag(FOES[2].name, '#9d2346', 12, 8 * across, (hill.bronze + hill.silver) / 2);
     flag(FOES[3].name, '#345c81', 13, -10 * across, hill.silver);
-    flag(FOES[6].name, '#005e50', 14, 3, Math.floor(hill.rise * .84));
+    flag(FOES[6].name, '#005e50', 14, sand ? -6.6 : 3, Math.floor(hill.rise * .84));
     if (this.best) flag('Your best', '#bf4214', 15, this.best.x, this.best.height, this.best.s);
+    if (sand) {
+      const y = 8 * 128;
+      c.fillStyle = '#ffb000'; c.fillRect(0, y, 256, 128);
+      c.fillStyle = '#17181b'; c.font = '600 99px "FOC Cond", sans-serif'; c.textAlign = 'center'; c.fillText('EASE', 128, y + 99, 226);
+      for (let i = 0; i < 256; i += 32) for (const dy of [0, 116]) c.fillRect(i, y + dy, 16, 12);
+      c.fillStyle = '#007bbf'; c.fillRect(0, y + 128, 256, 128);
+      c.fillStyle = '#fffbea'; c.fillRect(38, y + 128, 32, 128);
+      DUNE_GATES.forEach(([s, width], i) => {
+        for (const lane of [-1, 0, 1]) for (const side of [-1, 1]) post(spine(s, lane) + side * width, 0, i === 1 ? 8 : 9, i !== 1, s);
+      });
+    }
     if (hill.hill === 'grass') this.tea(c, v, index);
     const image = page.transferToImageBitmap();
     this.words = g.texture({ width: image.width, height: image.height, format: 'srgb8a', filter: 'mip', levels: 0 });

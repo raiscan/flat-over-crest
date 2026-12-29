@@ -6,6 +6,7 @@ import { Ghost, packGhost } from '../../src/game/records.ts';
 import { LEVELS } from '../../src/shared/help.ts';
 import { HILLS, landing, slide, solo } from '../../src/shared/climb.ts';
 import { HillBike } from '../../src/sim/climb.ts';
+import { trial } from '../../tools/climb.ts';
 import { gas } from '../sim/fixture.ts';
 import { createGround, generateStage } from '../../src/stage/index.ts';
 
@@ -42,16 +43,13 @@ test('see the crest from the start and look up the bank from every seat', async 
 test('a replay sees over the last lip and the helicopter follows a wide line', async () => {
   const stage = await generateStage(HILLS[0]), ground = createGround(stage);
   const bike = new HillBike(stage, ground, 'conker'), camera = newCamera(), rig = new CameraRig(stage, ground, camera);
-  rig.setCar(bike.id); bike.setAids(LEVELS.full);
+  rig.setCar(bike.id);
   for (const view of ['replay', 'helicopter'] as const) {
-    const hands = gas(), car = bike.state;
-    bike.place(0); rig.cut();
-    if (view === 'helicopter') {
-      bike.step(1, { ...hands, throttle: 0, steer: -.42 }, []);
-    }
+    rig.cut();
     let least = 100, far = 0;
-    for (let i = 0; i < 40 * 30 && !bike.end; i++) {
-      bike.step(1 / 30, hands, []); rig.update(car, view, false, 0, 1 / 30);
+    trial(bike, 'exact', 'medium', 0, 0, () => {
+      const car = bike.state;
+      rig.update(car, view, false, 0, 1 / 20);
       const [x, y, z] = camera.pos;
       far = Math.max(far, Math.abs(x - car.pos[0]));
       for (let j = 0; j < 48; j++) {
@@ -59,7 +57,8 @@ test('a replay sees over the last lip and the helicopter follows a wide line', a
         const h = ground.height(x + f * (car.pos[0] - x), z + f * (car.pos[2] - z));
         least = Math.min(least, y + f * (car.pos[1] + 1 - y) - h);
       }
-    }
+    });
+    expect(bike.end).toBe('top');
     expect(least, view).toBeGreaterThan(0);
     if (view === 'helicopter') expect(far).toBeLessThan(12);
   }
@@ -69,8 +68,8 @@ test('seeking straight to a tumble keeps both the rider and the bike this side o
   const stage = await generateStage(HILLS[0]), ground = createGround(stage);
   const bike = new HillBike(stage, ground, 'conker'), camera = newCamera(), rig = new CameraRig(stage, ground, camera);
   const car = bike.state, hands = gas();
-  rig.setCar(bike.id); bike.setAids(LEVELS.off);
-  for (let i = 0; i < 1800 && !bike.end; i++) bike.step(1 / 60, hands, []);
+  rig.setCar(bike.id);
+  trial(bike, 'wide', 'off');
   expect(bike.end).toBe('back');
   for (let i = 0; i < 12; i++) {
     bike.step(.1, hands, []); rig.cut(); rig.update(car, 'replay', false, 0, 0);
@@ -118,7 +117,8 @@ test('two windows, a full book, a broken flag and a reset all leave every old sa
   const a = new HillBook(store), b = new HillBook(store);
   expect(a.keep(hill, top, () => 'x'.repeat(400))).toBe(true);
   expect(b.keep(hill, mark, () => { throw new Error('no need to pack'); })).toBe(false);
-  expect(b.best(hill)).toEqual({ ...top, ghost: undefined });
+  expect(b.best(hill)).toMatchObject({ ...top, ghost: undefined });
+  expect(JSON.parse(disk.get('foc.v1.climb')!)[hill.id].face).toBe(2);
   expect(b.keep(hill, { ...top, bike: 'puddle', time: 1 }, () => 'no')).toBe(false);
   expect(b.keep(hill, { ...top, time: 20 }, () => 'film')).toBe(true);
   expect(new HillBook(store).best(hill)?.ghost).toBe('film');
@@ -134,6 +134,27 @@ test('two windows, a full book, a broken flag and a reset all leave every old sa
   b.reset();
   const blocked = new HillBook(() => { throw new Error('blocked'); });
   expect(blocked.keep(hill, mark, () => null)).toBe(true); expect(blocked.best(hill)?.height).toBe(mark.height);
+});
+
+test('a new face keeps every old medal and starts a fresh race against the clock', () => {
+  const key = 'foc.v1.climb', old = { ...top, time: 8, ghost: 'through the sand' };
+  const disk = new Map<string, string>(), store = () => ({
+    getItem: (k: string) => disk.get(k) ?? null, setItem: (k: string, v: string) => { disk.set(k, v); }, removeItem: (k: string) => { disk.delete(k); },
+  });
+  for (const [prize, past] of [['gold', old], ['silver', { ...mark, height: hill.silver }], ['bronze', mark]] as const) {
+    disk.set(key, JSON.stringify({ [hill.id]: past }));
+    const a = new HillBook(store), b = new HillBook(store);
+    expect(a.medal(hill)).toBe(prize); expect(a.best(hill)).toBeNull();
+    a.keep(HILLS[1], { ...mark, height: 21 }, () => null);
+    expect(new HillBook(store).medal(hill)).toBe(prize);
+    expect(b.keep(hill, { ...mark, height: 5 }, () => 'new line')).toBeTrue();
+    const first = new HillBook(store);
+    expect(first.best(hill)?.ghost).toBe('new line'); expect(first.medal(hill)).toBe(prize);
+    expect(a.keep(hill, { ...top, time: 32 }, () => 'over the new lip')).toBeTrue();
+    const again = new HillBook(store);
+    expect(again.best(hill)?.time).toBe(32); expect(again.best(hill)?.ghost).toBe('over the new lip'); expect(again.medal(hill)).toBe('gold');
+    again.reset(); expect(again.medal(hill)).toBeNull();
+  }
 });
 
 test('an evening on the three-hill page cannot wipe out a flag or film on Hard Cheese', () => {
@@ -156,7 +177,7 @@ test('an evening on the three-hill page cannot wipe out a flag or film on Hard C
   expect(JSON.parse(disk.get(own)!)).toEqual({ ...win, time: 21, ghost: 'new film' });
   disk.set(old, JSON.stringify({ [hill.id]: { ...top, time: 19 } }));
   const back = new HillBook(store);
-  expect(back.best(cheese)?.time).toBe(21); expect(back.best(hill)?.time).toBe(19);
+  expect(back.best(cheese)?.time).toBe(21); expect(back.best(hill)).toBeNull(); expect(back.medal(hill)).toBe('gold');
   back.reset(); expect(disk.size).toBe(0);
 });
 
@@ -186,7 +207,7 @@ test('a full fourth book drops the film without disturbing the three other hills
   disk.set('foc.v1.climb', '{');
   expect(new HillBook(store).best(cheese)?.height).toBe(mark.height);
   disk.set('foc.v1.climb', JSON.stringify({ [hill.id]: top })); disk.set('foc.v1.climb.cheese', '{');
-  expect(new HillBook(store).best(hill)?.time).toBe(top.time);
+  expect(new HillBook(store).medal(hill)).toBe('gold'); expect(new HillBook(store).best(hill)).toBeNull();
 });
 
 test('the ghost follows both tyres off centre all the way to the mark', async () => {

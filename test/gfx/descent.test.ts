@@ -5,6 +5,7 @@ import { RunTape } from '../../src/game/pose.ts';
 import { act, KNOT } from '../../src/gfx/shed/bikes.ts';
 import { offset } from '../../src/gfx/shed/crew.ts';
 import type { Moment } from '../../src/gfx/shed/index.ts';
+import { LIP, spine } from '../../src/shared/ascent.ts';
 import { FRAME } from '../../src/shared/bikes.ts';
 import { HILLS } from '../../src/shared/climb.ts';
 import { LEVELS } from '../../src/shared/help.ts';
@@ -43,7 +44,7 @@ function follow(bike: HillBike, bank = stage, floor = ground) {
 test('the rider lands on the face and gets to their feet as the bike goes on down, even after winding the film back', () => {
   const bike = new HillBike(stage, ground, 'conker'), events: SimEvent[] = [], full = gas(), tape = new RunTape();
   const { point, update, camera } = follow(bike);
-  bike.setAids(LEVELS.off);
+  bike.place(LIP - 4, spine(LIP), true, 9); bike.setAids(LEVELS.off);
   for (let i = 0; !bike.end && i < 4000; i++) bike.step(dt, full, events);
   expect(bike.end).toBe('back');
   const chest: Vec3[] = [];
@@ -88,7 +89,7 @@ test('a bike can land on a handlebar or the side of a tyre without burying eithe
     offset(p, car.pos, car.quat, x, y, z);
     return p[1] - ground.height(p[0], p[2]);
   };
-  bike.setAids(LEVELS.off);
+  bike.place(LIP - 4, spine(LIP), true, 9); bike.setAids(LEVELS.off);
   for (let i = 0; !bike.end && i < 4000; i++) bike.step(dt, full, events);
   expect(bike.end).toBe('back');
   let bars = Infinity, tyres = Infinity;
@@ -107,7 +108,7 @@ test('a bike can land on a handlebar or the side of a tyre without burying eithe
 test('the rider throws both hands up on top and has the bars back at the start', () => {
   const bike = new HillBike(stage, ground, 'conker'), full = gas(), events: SimEvent[] = [];
   const { update, point } = follow(bike);
-  bike.place(103, 0, true, 9); bike.setAids(LEVELS.full);
+  bike.place(103, spine(103), true, 9); bike.setAids(LEVELS.full);
   for (let i = 0; i < 360; i++) bike.step(dt, full, events);
   expect(bike.end).toBe('top'); update();
   const head = point('head');

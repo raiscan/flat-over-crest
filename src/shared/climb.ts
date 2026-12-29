@@ -18,8 +18,8 @@ export interface Hill extends StageSpec {
 /** A little slower than a good line in tools/climb.ts. Even the bike on loan can beat the clock. */
 export const HILLS: readonly Hill[] = [
   { id: 'climb-sand', hill: 'sand', name: 'Mount Sandwich', place: 'dunes', look: 'dunes_low', seed: 804, length: 146, rise: 76, width: 50, difficulty: .5, bronze: 16, silver: 46,
-    beat: { billycan: 17, conker: 22, mousetrap: 14, lighthouse: 12, elbows: 16, carryon: 9, organetto: 11, teaspoon: 17, toaster: 14, settee: 12, tembo: 11, tabby: 10, carousel: 10 },
-    going: 'Sand', hint: 'Aim before you go. The dark ridges are firm. The pale sand swallows wheels.' },
+    beat: { billycan: 18, conker: 24, mousetrap: 15, lighthouse: 15, elbows: 17, carryon: 15, organetto: 15, teaspoon: 19, toaster: 15, settee: 15, tembo: 15, tabby: 15, carousel: 14 },
+    going: 'Sand', hint: 'Follow the dark sand through the blue flags. Ease off at the yellow boards.' },
   { id: 'climb-grass', hill: 'grass', name: 'Ben Slippy', place: 'glen', look: 'glen_rain', seed: 807, length: 112, rise: 72, width: 22, difficulty: .68, bronze: 18, silver: 44,
     beat: { billycan: 15, conker: 22, mousetrap: 12, lighthouse: 10, elbows: 14, carryon: 8, organetto: 9, teaspoon: 16, toaster: 8, settee: 10, tembo: 9, tabby: 8, carousel: 8 },
     going: 'Grass, mud and boulders', hint: 'Pick a rut. The wheels will follow it. Watch for the gap in the rocks.' },
