@@ -423,7 +423,7 @@ export interface GameAudio {
   prepare(place: PlaceId, stage?: string): Promise<void>;
   /** which car's engine is running, `real`: with "Real cars" on, which counts for all engines that are heard; cheap, may be called again at any time.
    *  `own`: a car of the career for grown-ups, whose engine is what its owner has made of it */
-  setCar(car: CarId, real?: boolean, own?: OwnEngine | null): void;
+  setCar(car: CarId, real?: boolean, own?: OwnEngine | null, body?: string): void;
   setHorn(kind: HornKind): void;
   /** whose onesie grunts, moos or clucks on our own Piggyback */
   setMate(id: CoDriverId): void;
@@ -484,7 +484,7 @@ export interface Paint { primary: string; secondary: string; accent: string }
 /** What is stuck on over the paint, in the order of the page they are chosen on. */
 export const WRAPS = ['none', 'stripes', 'bands', 'flag', 'tartan', 'flames', 'stars', 'bananas', 'poo', 'dinos', 'shark', 'zebra', 'rainbow', 'football', 'eyes', 'gold', 'dust'] as const;
 export type WrapId = (typeof WRAPS)[number];
-export interface Livery extends Paint { /** the start number on the doors */ number: number; wrap: WrapId; /** a car like any other: no number, no sponsors, no stickers */ plain?: boolean }
+export interface Livery extends Paint { /** the shell on a monster truck */ body?: string; /** the start number on the doors */ number: number; wrap: WrapId; /** a car like any other: no number, no sponsors, no stickers */ plain?: boolean }
 
 export const TYRES = ['gravel', 'road', 'snow'] as const;
 export type TyreId = (typeof TYRES)[number];
@@ -508,7 +508,7 @@ export type CoDriverId = (typeof CO_DRIVERS)[number];
 export const HORN_KINDS = ['own', 'duck', 'cow', 'train', 'bells', 'whoopee'] as const;
 export type HornKind = (typeof HORN_KINDS)[number];
 /** one car the way its owner likes it */
-export interface OwnCar { paint: Paint; /** the last body colour that was no metal: what is under the gold */ plain: string; /** the stickers on it */ wrap: WrapId; fit: Fit }
+export interface OwnCar { body?: string; paint: Paint; /** the last body colour that was no metal: what is under the gold */ plain: string; /** the stickers on it */ wrap: WrapId; fit: Fit }
 
 export interface CarSpec {
   maker: string; name: string; /** one line for the garage */ line: string;
@@ -692,7 +692,9 @@ export interface Settings {
 export function liveryOf(s: Settings, car: CarId = s.car): Livery {
   // A dealer's car can still be standing there when the settings of the normal game are back.
   const own = s.cars[car];
-  return { ...(own?.paint ?? CAR_SPEC[car].works), number: s.number, wrap: own?.wrap ?? 'none' };
+  const look: Livery = { ...(own?.paint ?? CAR_SPEC[car].works), number: s.number, wrap: own?.wrap ?? 'none' };
+  if (own?.body) look.body = own.body;
+  return look;
 }
 
 // ------------------------------------------------------------------------------------------------ the picture
@@ -805,7 +807,7 @@ export interface WorldView {
   /** that car can be drawn. When it could not be fetched it is asked for again now and then */
   readonly company: boolean;
   /** the car on the road when it is another than the one chosen in the settings (that one waits for the next start); null = the chosen one */
-  drive(car: CarId | null, shelf?: boolean): void;
+  drive(car: CarId | null, shelf?: boolean, race?: Livery): void;
   /** size of the canvas in real pixels */
   resize(width: number, height: number): void;
   /** instead of `frame` while the page runs but nothing is drawn: shows how fast the screen itself is */

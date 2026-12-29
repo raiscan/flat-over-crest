@@ -4,6 +4,7 @@ import type { CarSpec } from '../contracts.ts';
 export const MONSTERS = ['stilts', 'pogo', 'sixpence'] as const;
 export type Monster = (typeof MONSTERS)[number];
 export const monster = (id: string): id is Monster => (MONSTERS as readonly string[]).includes(id);
+export const bodyKey = (id: unknown): id is string => typeof id === 'string' && /^[a-z][a-z0-9]{1,23}$/.test(id);
 export const MONSTER_SPEC: Record<Monster, CarSpec> = {
   stilts: {
     maker: 'Wade', name: 'Stilts', line: 'There is a ladder in the back. To get to it you need a ladder.',

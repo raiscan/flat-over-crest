@@ -1,4 +1,4 @@
-import type { Ground, PlaceId, Quality, RivalFrame, SceneFrame, Settings, StageData, StageSpec, Thud, WorldView } from '../contracts.ts';
+import type { Ground, Livery, PlaceId, Quality, RivalFrame, SceneFrame, Settings, StageData, StageSpec, Thud, WorldView } from '../contracts.ts';
 import { CAR_SPEC, GARAGE, liveryOf, type CarId } from '../contracts.ts';
 import { mateOf } from '../shared/onesies.ts';
 import { createAnimals, type Animals } from './animals/index.ts';
@@ -108,8 +108,8 @@ export class World implements WorldView {
   get standing() { return this.car.model?.id ?? null; }
   private inside = false;
   /** the car on the road, when it is another than the one chosen for the next start; null = the chosen one */
-  drive(id: Settings['car'] | null, shelf = false) { this.driven = id; this.shelf = shelf; if (this.settings) this.apply(this.settings); }
-  private driven: Settings['car'] | null = null; private shelf = false;
+  drive(id: Settings['car'] | null, shelf = false, race?: Livery) { this.race = race; this.driven = id; this.shelf = shelf; if (this.settings) this.apply(this.settings); }
+  private race?: Livery; private driven: Settings['car'] | null = null; private shelf = false;
   private wanted: Settings['car'] = 'vesper';
   /** The helmet under the sheet must not suddenly grow antlers. */
   private get reader() { return this.wanted === 'piggyback' ? mateOf(this.shelf ? undefined : this.settings?.coDriver) : undefined; }
@@ -130,7 +130,7 @@ export class World implements WorldView {
   private rich = RICHNESS.high; private pace: Pace | null = null; private backlog: Backlog | null = null; private paceId = ''; private settings: Settings | null = null;
   apply(settings: Settings) {
     const r = this.r, rich = this.rich = RICHNESS[settings.quality] ?? RICHNESS.high; this.settings = settings; r.motionBlur = settings.motionBlur; r.grain = settings.grain; r.rayTracing = settings.rayTracing && rich.trace; r.reflScale = rich.mirror; this.cover.reach = rich.cover; if (r.flora) r.flora.reach = rich.flora;
-    this.resize(this.width, this.height); this.wanted = this.driven ?? settings.car; this.car.look(id => liveryOf(settings, id), settings.metal, this.wanted, mateOf(settings.coDriver)); if (this.car.model) this.car.choose(this.wanted, this.reader).catch(e => console.warn('This car could not be loaded', e));
+    this.resize(this.width, this.height); this.wanted = this.driven ?? settings.car; this.car.look(id => this.race && id === this.driven ? this.race : liveryOf(settings, id), settings.metal, this.wanted, mateOf(settings.coDriver)); if (this.car.model) this.car.choose(this.wanted, this.reader).catch(e => console.warn('This car could not be loaded', e));
   }
   /** a sharpness chosen by hand stays; 0 means we find it ourselves */
   private choose() {
@@ -174,7 +174,7 @@ export class World implements WorldView {
     r.lens = scene.lens; r.stops = scene.exposure; r.film = scene.filter as typeof r.film;
     r.behind = scene.car && c.mode === 'cockpit' ? scene.car : null; r.probeAt = scene.car ? [scene.car.pos[0], scene.car.pos[1] + 0.9, scene.car.pos[2]] : null; this.car.rain = r.air.rain; this.car.update(scene); let by = scene.rival, least = 1e18; for (let i = 0; i < this.guests.length; i++) { const o = i ? scene.others?.[i - 1] : scene.rival; this.guests[i]!.update(scene, o ?? null); if (!o) continue; const far = (o.car.pos[0] - c.pos[0]) ** 2 + (o.car.pos[2] - c.pos[2]) ** 2; if (far < least) { least = far; by = o; this.nearest = i; } }
     if (this.visible || scene.parked) { this.van?.update(scene, scene.parked ?? null); this.visible = !!scene.parked && !!this.van?.here; }
-    this.props.tall = Math.max(roomOver(this.car.model?.id), roomOver(by?.id)); this.props.update(scene.dt, r.time, scene.car, scene.horn, by, scene.events); this.animals.update(scene.dt, r.time, scene.car, scene.horn, by); this.loose.update(scene, this.car.model?.id, r.time + scene.dt); this.clonk(); for (const a of this.animals.all) if (a.shut) { a.shut = false; this.loose.thud('board', 16, a.x, a.y + 0.3, a.z); } for (const x of this.extras) x.update?.(scene, r.time); if (this.car.model) this.fx.car = CAR_SPEC[this.car.model.id]; this.fx.towed = this.car.towed; this.fx.guestTowed = this.guests[0]!.car.towed; this.fx.update(scene); r.render(scene.dt); if (this.pace) this.backlog!.mark();
+    this.props.tall = Math.max(roomOver(this.car.model?.id), roomOver(by?.id)); this.props.update(scene.dt, r.time, scene.car, scene.horn, by, scene.events); this.animals.update(scene.dt, r.time, scene.car, scene.horn, by); this.loose.update(scene, this.car.model?.id, r.time + scene.dt); this.clonk(); for (const a of this.animals.all) if (a.shut) { a.shut = false; this.loose.thud('board', 16, a.x, a.y + 0.3, a.z); } for (const x of this.extras) x.update?.(scene, r.time); if (this.car.model) { this.fx.car = CAR_SPEC[this.car.model.id]; this.fx.noPipes = this.car.model.shell?.engine === 'hum'; } this.fx.towed = this.car.towed; this.fx.guestTowed = this.guests[0]!.car.towed; this.fx.update(scene); r.render(scene.dt); if (this.pace) this.backlog!.mark();
     if (scene.dt > 0) this.stats.fps += (1 / scene.dt - this.stats.fps) * 0.05;
   }
   /** the browser empties the canvas after showing it, so the picture is drawn once more before it is kept */

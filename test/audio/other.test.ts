@@ -6,6 +6,9 @@ import { RallyAudio, type CarSound } from '../../src/audio/mixer';
 import { costume } from '../../src/audio/onesies';
 import { OtherCar } from '../../src/audio/other';
 import { Horn } from '../../src/audio/horn';
+import { knock, type Steps } from '../../src/shared/monster-sound.ts';
+import { bodyFor } from '../../src/gfx/monsters/rack.ts';
+import { bodyNoise } from '../../src/audio/monster.ts';
 import { ShedSound } from '../../src/audio/tricks';
 import { vehicleState } from '../../src/game/pose';
 
@@ -259,4 +262,37 @@ test('two engines need the worklet only once, and one that is switched off is si
   let Engine: any; new Function('AudioWorkletProcessor', 'registerProcessor', 'sampleRate', text)(class { port = { postMessage() {} }; }, (_: string, c: any) => { Engine = c; }, 48000);
   const engine = new Engine(), run = (rpm: number) => { const out = [[new Float32Array(128)], [new Float32Array(128)]]; let sum = 0; for (let i = 0; i < 40; i++) { for (const [o] of out) o.fill(0); expect(engine.process([], out, { rpm: [rpm], throttle: [1], boost: [0.5], gearHz: [200], limiter: [0], doppler: [1], shift: [0], note: [0], car: [1] })).toBe(true); for (const x of out[0][0]) sum += Math.abs(x); } return sum; };
   expect(run(5000)).toBeGreaterThan(1); expect(run(0)).toBe(0);
+});
+
+test('on the same Pogo the new horn is heard in the garage, on film and on the other side of the table', async () => {
+  const { ctx, nodes, library, frame, other, rival, events } = await scene();
+  const mixer = new RallyAudio(ctx, library, () => 1);
+  const horn = bodyNoise(ctx, bodyFor('pogo', 'overbite')!.horn!), played = () => nodes.BufferSource.filter(p => p.buffer === horn);
+  mixer.setCar('pogo'); mixer.honk('own'); expect(played()).toHaveLength(0);
+  mixer.setCar('pogo', false, null, 'overbite'); mixer.honk('own'); expect(played()).toHaveLength(1);
+  rival.id = 'pogo'; rival.livery.body = 'overbite'; rival.horn = true;
+  other.update(rival, frame, 2); expect(played()).toHaveLength(2);
+  events.push({ type: 'trick', what: 'rearup', size: 1, pos: [0, 0, 0] });
+  other.update(rival, frame, 2.02); expect(played()).toHaveLength(2);
+  rival.horn = false; other.update(rival, frame, 5); expect(played()).toHaveLength(3);
+  rival.livery.body = 'pickup'; other.update(rival, frame, 8); expect(played()).toHaveLength(3);
+});
+
+test('a moving ram, one sound per bend, two loose clips and a heavy landing on the milk round', async () => {
+  const { ctx, nodes, library, frame } = await scene(), car = frame.car, horn = new Horn(ctx, {} as AudioNode);
+  const ring: Steps = [[0, .1, 2333, 2300, .5, 'ring']], thump: Steps = [[0, .2, 185, 42, .5, 'thump']];
+  const heard = (sound: Steps) => nodes.BufferSource.filter(p => p.buffer === bodyNoise(ctx, sound));
+  const shed = new ShedSound('sixpence', ctx, horn, library, horn, 'rory', {
+    engine: 'hum', bend: speed => speed >= 5 ? ring : undefined, landing: speed => speed > 5 ? thump : undefined,
+  });
+  const pump = nodes.BufferSource.at(-1);
+  const at = (t: number) => shed.update(car, frame, t, 1, 1, 0, false, 'own');
+  car.speed = 13; at(1); expect(pump.to.gain.value).toBe(0);
+  car.wheels[2].steer = .05; car.angVel[1] = .4; at(1.05); expect(pump.to.gain.value).toBeGreaterThan(0);
+  for (let i = 1; i <= 20; i++) at(1.05 + i * .05);
+  expect(heard(ring)).toHaveLength(1); expect(pump.to.gain.value).toBe(0);
+  car.angVel[1] = -.35; at(2.1); expect(heard(ring)).toHaveLength(2);
+  shed.event({ type: 'land', speed: 4 }, 2.15); shed.event({ type: 'land', speed: 6 }, 3); expect(heard(thump)).toHaveLength(1);
+  knock(car, ring); knock(car, ring); knock(car, thump); at(3.05); at(3.1);
+  expect(heard(ring)).toHaveLength(3); expect(heard(thump)).toHaveLength(2);
 });
