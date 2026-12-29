@@ -54,20 +54,24 @@ export class People {
     let p: Program | undefined;
     for (let i = 0; i < crew.length; i++) {
       const c = crew[i], full = rig.visible(c.chest);
-      if (!full && !rig.visible(c.wrist)) continue;
+      // Looking over the animal's shoulders sometimes leaves only the two shins in view.
+      const shin = c.joints[4*4+3];
+      const notes = full && c.holder && rig.visible(c.holder.page);
+      const list = notes ? c.holder!.pieces : full ? c.sprint && !rig.visible(shin) ? c.sprint : c.full :
+        rig.visible(c.wrist) ? c.seated : c.shins && rig.visible(shin) ? c.shins : undefined;
+      if (!list?.length) continue;
       if (!p) {
         if (shadow) p = shadow.f('uBlur', 0, 1, 0, -1);
         else {
           p = (probe ? this.programs.probe : this.programs.g).use();
           const at = rig.pos, was = rig.was, prev = this.r.view.prevPos;
           p.t('uParts', rig.table).t('uThread', this.cloth).t('uFolds', this.relief).f('uAt', at[0]-eye[0], at[1]-eye[1], at[2]-eye[2], 0).f('uWas', was[0]-prev[0], was[1]-prev[1], was[2]-prev[2], 0);
-          p.f('uLook', ghost, 0, 0).v('uDirt', dirt).f('uDirtCol', soil[0], soil[1], soil[2], ghost ? .18 / this.r.air.exposure : 0);
+          p.v('uDirt', dirt).f('uDirtCol', soil[0], soil[1], soil[2], ghost ? .18 / this.r.air.exposure : 0);
           if (probe) bindShadow(g, p, this.r.shadows.target.depth);
         }
       }
-      p.v('uBones', c.joints).f('uFit', Math.cos(c.arch), Math.sin(c.arch), c.build, full ? rig.wind : -1).f('uEase', c.ease);
-      if (!shadow) p.v('uDye', c.dyes);
-      const list = full ? c.full : c.seated;
+      p.v('uBones', c.joints).f('uFit', Math.cos(c.arch), Math.sin(c.arch), c.build, full ? rig.wind : rig.visible(c.joints[4*3+3]) ? -1 : -2).f('uEase', c.ease, notes ? 1 : 0, c.shortScarf ? 1 : 0);
+      if (!shadow) p.v('uDye', c.dyes).f('uLook', ghost, c.suit, c.glints ? 1 : 0);
       for (let j = 0; j < list.length; j += 2) {
         const a = end[list[j]], b = end[list[j + 1]];
         if (b > a) g.draw(mesh, 1, a, b-a);

@@ -1,16 +1,82 @@
-import type { Node } from '../glb.ts';
+import { take } from '../arms.ts';
+import type { Node, Part } from '../glb.ts';
 
-type Clothes = 'wax' | 'rally' | 'gown';
-export const clothes: Partial<Record<string, [Clothes, Clothes]>> = {
-  conker: ['wax', 'rally'],
-  settee: ['gown', 'gown'],
+type Kit = 'wax' | 'rally' | 'leather' | 'jersey' | 'gown' | 'chef' | 'tweed' | 'hide' | 'animal';
+type Check = 'gold' | 'green' | 'cream' | 'navy' | 'sand';
+type Pair = [Kit, Kit, Check?, Check?, [string, string]?];
+/** Driver first. A check means a muffler round the neck. A named scarf joint gives it flying ends too. */
+export const clothes: Partial<Record<string, Pair | ['hatch', null, Check]>> = {
+  conker: ['wax', 'rally', 'gold', 'cream'],  settee: ['gown', 'gown'],
+  billycan: ['jersey', 'wax', 'sand'],        boilwash: ['leather', 'gown'],
+  carousel: ['jersey', 'wax'],                carryon: ['leather', 'jersey'],
+  elbows: ['wax', 'jersey', 'sand', 'cream'], fullenglish: ['chef', 'gown'],
+  kettle: ['tweed', 'wax', 'green', 'cream'], lighthouse: ['jersey', 'wax', 'sand'],
+  longweekend: ['wax', 'tweed', 'gold'],      margherita: ['chef', 'rally'],
+  mousetrap: ['jersey', 'rally'],             organetto: ['wax', 'rally', undefined, 'cream'],
+  puddle: ['jersey', 'rally'],                secondwind: ['tweed', 'wax', 'green', 'navy'],
+  tabby: ['leather', 'jersey'],               teaspoon: ['leather', 'rally', 'navy', 'cream'],
+  tembo: ['leather', 'wax', undefined, 'gold'], toaster: ['leather', 'gown'],
+  bog: ['wax', 'rally', 'navy', 'navy'],      buspass: ['tweed', 'rally', 'gold', 'cream'],
+  candles: ['jersey', 'rally'],               collie: ['wax', 'rally', 'green', 'cream'],
+  six: ['jersey', 'rally'],
+  sidekick: ['wax', 'wax', 'green', 'cream', ['rider', 'reader']],
+  runnerbean: ['tweed', 'rally', undefined, undefined, ['roof', 'reader']],
+  royal: ['rally', 'wax', undefined, undefined, ['wheel', 'mate']],
+  potato: ['gown', 'gown', undefined, undefined, ['cook', 'guest']],
+  soletrader: ['hide', 'hide', undefined, undefined, ['pilot', 'scribe']],
+  piggyback: ['rally', 'animal', undefined, undefined, ['driver', 'pig']],
+  fishtank: ['hatch', null, 'navy'],
 };
 
 /** The names and pivots stay with the machine. They feed the same pose table as the head, bars and pegs. */
-export const joint = (name: string) => /^crew_(rider|mate)_(chest|scarf|(arm|sleeve|thigh|shin|boot)_[LR])$/.test(name);
+export const joint = (name: string) => name === 'silk' || name === 'woolly' || /^crew_[a-z]+_(chest|scarf|(arm|sleeve|thigh|shin|boot)_[LR])$/.test(name);
+
+/** The Piggyback's animal parts use the very same materials as the cloth underneath,
+ * sometimes in a single primitive. Press appends complete panels. The first vertex of
+ * the next one follows the highest number used so far. Identify only the common cuts
+ * from art/range/crew.ts by the two ends of each panel in millimetres, at all three levels. */
+function animal(name: string, p: Part) {
+  const index = p.index, v = p.position, chest = name === 'crew_pig_chest';
+  const removed = new Set<number>();
+  for (let i = 0; i < index.length;) {
+    let lo = Infinity, hi = -Infinity, front = Infinity, edge = index[i];
+    const start = i;
+    do {
+      for (let j = 0; j < 3; j++) {
+        const k = index[i++];
+        edge = Math.max(edge, k); lo = Math.min(lo, v[3*k+1]); hi = Math.max(hi, v[3*k+1]);
+        front = Math.min(front, v[3*k+2]);
+      }
+    } while (i < index.length && index[i] <= edge);
+    const a = Math.round(lo * 1000), b = Math.round(hi * 1000);
+    const omit = chest ?
+      (a === -89 || a === -73) && b === 43 || a === 43 && b === 514 || a === 491 && b === 563 ||
+      a === 466 && b === 535 || a === 66 && b === 470 || a === 65 && b === 487 ||
+      p.material === 'metal_bright' && (a === 394 || a === 434) && (b === 394 || b === 434) :
+      a === -376 && b === 78 || a === -312 && b === 62 || a === -509 && b === 95 || a === -443 && b === 73;
+    if (omit) for (let j = start; j < i; j += 3) removed.add(index[j]);
+    else if (chest && front > .12 && a >= 156 && b <= 428 && (p.material === 'wool' || p.material === 'paint')) {
+      // Allow space for the shoulder blades behind the number board.
+      for (const j of new Set(index.subarray(start, i))) v[3*j+2] += .023;
+    }
+  }
+  return removed.size ? take(p, i => !removed.has(i)) : p;
+}
 
 export function undress(nodes: Node[], id: string) {
   if (!clothes[id]) return nodes;
-  for (const n of nodes) if (joint(n.name)) n.parts = [];
+  // The old neck lining is absent on the packed page. Never sort the already packed and reordered triangles again.
+  const raw = id === 'piggyback' && nodes.some(n => n.name === 'crew_pig_chest' && n.parts.some(p => p.material === 'kid'));
+  for (const n of nodes) {
+    if (!joint(n.name)) continue;
+    if (n.name.startsWith('crew_pig_')) {
+      if (raw) n.parts = n.parts.map(p => animal(n.name, p)).filter(p => p.index.length);
+      continue;
+    }
+    if (id === 'soletrader' && n.name.includes('_boot_')) continue; // the feet have their own turns and leave extra exposures
+    // The speedway shoe carries a steel plate and a strap on its own pivot.
+    if (id === 'carousel' && n.name.startsWith('crew_rider_boot_')) n.parts = n.parts.filter(p => p.material !== 'kid');
+    else n.parts = [];
+  }
   return nodes;
 }

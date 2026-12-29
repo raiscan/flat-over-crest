@@ -48,7 +48,7 @@ export function roundHelmets(nodes: Node[]) {
   const near: Node[] = [], far: Node[] = [];
   let fine = 0, ordinary = 0;
   for (const n of nodes) {
-    if (!/^crew_\w+_head$/.test(n.name)) continue;
+    if (n.name !== 'crew_track' && !/^crew_\w+_head$/.test(n.name) || n.name === 'crew_pig_head') continue;
     const extra: Part[] = [], old: Part[] = [], keep: Part[] = [];
     for (const p of n.parts) {
       const next = round(round(p));

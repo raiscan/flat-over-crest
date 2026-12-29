@@ -91,7 +91,7 @@ function pieces(p: Part): { list: number[][]; tag: Int32Array } {
 const corner = (p: Part, i: number): V => [p.position[i * 3], p.position[i * 3 + 1], p.position[i * 3 + 2]];
 const middle = (p: Part, of: number[]): V => { const m: V = [0, 0, 0]; for (const i of of) for (let k = 0; k < 3; k++) m[k] += p.position[i * 3 + k] / of.length; return m; };
 /** the triangles of `p` that are wanted, with corners and normals moved */
-function take(p: Part, want: (a: number, b: number, c: number) => boolean, place?: (v: V) => V, turn?: (v: V) => V): Part {
+export function take(p: Part, want: (a: number, b: number, c: number) => boolean, place?: (v: V) => V, turn?: (v: V) => V): Part {
   const to = new Map<number, number>(), from: number[] = [], index: number[] = []; for (let t = 0; t < p.index.length; t += 3) { const c = [p.index[t], p.index[t + 1], p.index[t + 2]]; if (want(c[0], c[1], c[2])) for (const i of c) { let k = to.get(i); if (k === undefined) { to.set(i, k = from.length); from.push(i); } index.push(k); } }
   const n = from.length, q: Part = { material: p.material, position: new Float32Array(n * 3), normal: new Float32Array(n * 3), uv: p.uv && new Float32Array(n * 2), color: p.color && new Uint8Array(n * 4), index: Uint32Array.from(index) };
   from.forEach((i, k) => { const v = corner(p, i), m: V = [p.normal[i * 3], p.normal[i * 3 + 1], p.normal[i * 3 + 2]]; q.position.set(place ? place(v) : v, k * 3); q.normal.set(turn ? turn(m) : m, k * 3); if (p.uv) { q.uv![k * 2] = p.uv[i * 2]; q.uv![k * 2 + 1] = p.uv[i * 2 + 1]; } if (p.color) for (let c = 0; c < 4; c++) q.color![k * 4 + c] = p.color[i * 4 + c]; }); return q;

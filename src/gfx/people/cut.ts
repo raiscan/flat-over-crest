@@ -10,10 +10,11 @@ export const grip = .45 - UPPER - LOWER, sole = -THIGH - SHIN;
 export const tau = 2 * Math.PI;
 export const stride = 32;
 
+export enum Suit { Wax, Rally, Leather, Jersey, Gown, Chef, Tweed, Hide, Animal }
 export enum Panel {
-  Back, Sleeve, Trouser, Seat, Neck, Facing, Edge, Belt, Buckle, Pocket, Tape, Glove, Palm, Boot, Sole, Heel, Sock, Bib, Eye, Beak, Yoke, Collar, ShirtEdge, Button, Scarf, Knot, Tail, Stripe, Thread, Count,
+  Back, Sleeve, Trouser, Seat, Neck, Facing, Edge, Belt, Buckle, Pocket, Tape, Glove, Palm, Boot, Sole, Heel, Sock, Bib, Eye, Beak, Yoke, Collar, ShirtEdge, Button, Scarf, Knot, Tail, Stripe, Thread, Team, Piping, Pad, Armour, Hump, Lapel, Tie, Skin, Holder, Count,
 }
-export enum Piece { Arms, Hands, Legs, Shoes, Coat, Wax, Riding, Scarf, Tails, Gown, Rabbit, Duck, Count }
+export enum Piece { Arms, Hands, Legs, ShinL, ShinR, Shoes, Upper, Coat, Wax, Riding, Scarf, Tails, Gown, Rabbit, Duck, Rally, Pads, Hump, Armour, Tweed, Chef, LongTails, Runner, Calf, Belly, Hatch, Holder, Count }
 export interface Pattern {
   vertices: Uint8Array; index: Uint16Array;
   /** first index of each piece. A drawing may take just the hands and forearms, e.g. from the saddle. */
@@ -37,9 +38,18 @@ export class Cut {
   constructor(readonly level: number) {}
   pick(near: number, middle: number, far: number) { return this.level === 0 ? near : this.level === 1 ? middle : far; }
   /** Join the rows across a panel. At the join of a rolled piece keep two sets of coordinates but one normal. */
-  sew(piece: Piece, panel: Panel, across: number[], along: number[], point: (u: number, v: number) => Stitch, reverse = false, round = true) {
-    const w = across.length, h = along.length, base = this.count, list = this.pieces[piece];
+  sew(piece: Piece | ((end: number) => Piece), panel: Panel, across: number[], along: number[], point: (u: number, v: number) => Stitch, reverse = false, round = true) {
+    const w = across.length, h = along.length, base = this.count;
     const cloth = along.flatMap(v => across.map(u => point(u, v)));
+    if (panel === Panel.Sleeve && cloth[0].a === 0) {
+      // Measure the grain up to the armhole over the actual curve of the shoulder.
+      // A linear ordinate crowds the quilting above the deltoid.
+      const edge = along.findIndex((_v, i) => cloth[w*i].a !== 0);
+      for (let j = w*edge-1; j >= 0; j--) {
+        const p = cloth[j], next = cloth[j+w], q = next.p;
+        p.v = next.v - Math.hypot(q[0]-p.p[0], q[1]-p.p[1], q[2]-p.p[2]);
+      }
+    }
     if (this.count + cloth.length > this.bytes.length / stride) {
       const larger = new Uint8Array(this.bytes.length * 2); larger.set(this.bytes); this.bytes = larger;
     }
@@ -58,6 +68,7 @@ export class Cut {
       bytes[o + 24] = value(shade); bytes[o + 25] = value(wear); bytes[o + 26] = value(wrinkle); bytes[o + 27] = value(wind);
       bytes[o + 28] = a; bytes[o + 29] = b; bytes[o + 30] = value(weight); bytes[o + 31] = panel;
       if (!i || !j) continue;
+      const list = this.pieces[typeof piece === 'number' ? piece : piece(along[i])];
       const c = base + k, left = c - 1, below = c - w, first = below - 1;
       if (reverse) list.push(first, left, below, left, c, below);
       else list.push(first, below, left, left, below, c);

@@ -21,7 +21,7 @@ const trunk: Section[] = [
 ];
 /** A ridge and its shadow. The crease runs out to nothing instead of going round the body. */
 function crease(x: number) { return hill(x) - .75 * hill((x + 1.05) * 1.46); }
-function coat(a: number, h: number, raise = 0): Stitch {
+export function coat(a: number, h: number, raise = 0): Stitch {
   const [wide, deep, aft] = section(trunk, h), x = sin(a), z = -cos(a), side = abs(x), back = max(0, z);
   const hang = unit((.155 - h) * 9), neck = unit((h - .423) * 10), waist = hill((h - .246) * 12);
   const blade = hill((side - .57) * 4) * hill((h - .394 + .028 * side) * 14);
@@ -109,9 +109,14 @@ function sleeve(k: Cut, s: number) {
     const shade = .965 + 13 * fold - .24 * armpit * max(0, -x) - .26 * bend * max(0, f) - .1 * hill((d - .565) * 52);
     return stitch(p, a / tau, D, arm, low, unit((D - UPPER) / .168 + .5), shade, .21 + .51 * bend * (1 - inner), unit(.47 + 38 * fold), .26 * bend);
   };
-  k.sew(Piece.Coat, Panel.Sleeve, arc, [...armhole, ...upper], cloth, s < 0);
+  // Keep the cap on the jacket when changing to a short sleeve. It shares a row, including normals, with the long sleeve.
+  k.sew(d => d <= upper[0] ? Piece.Coat : Piece.Upper, Panel.Sleeve, arc, [...armhole, ...upper], cloth, s < 0);
   k.sew(Piece.Arms, Panel.Sleeve, arc, lower, cloth, s < 0);
   if (k.level < 2) {
+    const band = k.level ? [[.118, .005], [.164, .006]] : [[.113, -.004], [.119, .006], [.128, .009], [.155, .008], [.162, .003], [.165, -.016]];
+    k.sew(Piece.Runner, Panel.Piping, arc, band.map((_, i) => i), (a, i) => cloth(a, band[i][0], band[i][1]), s < 0);
+    pad(k, s, cloth, .5*PI, 1.25, .177, .062);
+    pad(k, s, cloth, .884*PI, 1.19, .316, .08);
     const edge = k.level ? [[.549, .005], [.59, .008]] : [[.544, -.003], [.545, .006], [.552, .009], [.581, .011], [.588, .009], [.591, -.004]];
     k.sew(Piece.Arms, Panel.Facing, arc, edge.map((_, i) => i), (a, i) => cloth(a, edge[i][0], edge[i][1]), s < 0);
   }
@@ -145,10 +150,23 @@ function trousers(k: Cut, s: number) {
   const ds = k.level === 2 ? [-.07, .04, .2, .355, THIGH, .5, .59, .823] : k.level === 1 ?
     [-.085, -.032, .036, .097, .147, .226, .298, .343, .381, .41, THIGH, .47, .503, .577, .665, .762, .839] :
     [-.088, -.069, -.043, -.014, .018, .045, .068, .084, .102, .122, .144, .165, .186, .209, .253, .287, .303, .319, .334, .352, .369, .381, .396, .412, .426, THIGH, .457, .472, .49, .51, .54, .575, .614, .662, .7, .728, .748, .766, .782, .799, .822, .84, .853];
-  k.sew(Piece.Legs, Panel.Trouser, arc, ds, leg, s < 0);
+  const calf = s < 0 ? Piece.ShinL : Piece.ShinR;
+  k.sew(d => d > THIGH ? calf : Piece.Legs, Panel.Trouser, arc, ds, leg, s < 0);
+  // The loose skirts of a gown lap over the thigh as the knee comes up. Turn the towelling under at the edge.
+  const cuff = k.level === 2 ? [[-.077, .004], [.035, .01], [.141, .008]] : k.level ?
+    [[-.074, .002], [-.023, .009], [.056, .009], [.107, .008], [.13, .013], [.143, .008], [.146, -.005]] :
+    [[-.081, .001], [-.054, .007], [-.014, .01], [.029, .011], [.066, .008], [.093, .007], [.112, .011],
+      [.121, .009], [.125, .014], [.139, .014], [.144, .009], [.146, -.004]];
+  k.sew(Piece.Gown, Panel.Edge, arc, cuff.map((_, i) => i), (a, i) => {
+    const [d, lift] = cuff[i], end = d + unit((d-.02)*10) * (.019*sin(a+.6) - .014*cos(2*a+.5));
+    const p = leg(a, end, lift + .003 * sin(8*a + d*14));
+    p.v = d; p.shade += .13 - .25 * hill((d-.12)*151); p.wear = .14 + .35 * hill((d-.134)*125);
+    return p;
+  }, s < 0);
   if (k.level < 2) {
+    pad(k, s, leg, .17, 1.32, THIGH, .103);
     const end = k.level ? [[.77, .013], [.814, .015]] : [[.764, 0], [.769, .009], [.773, .011], [.808, .015], [.814, .015], [.817, -.003]];
-    k.sew(Piece.Legs, Panel.Sock, arc, end.map((_, i) => i), (a, i) => leg(a, end[i][0], end[i][1]), s < 0);
+    k.sew(calf, Panel.Sock, arc, end.map((_, i) => i), (a, i) => leg(a, end[i][0], end[i][1]), s < 0);
   }
 }
 
@@ -163,14 +181,41 @@ function seat(k: Cut) {
 
 /** Cut the pocket flaps, fly, lapels, piping and belt from the same surface, a few millimetres out.
  * Tuck the bottom edge in. The outside edge of a lapel rolls away from the lining. */
-function trim(k: Cut) {
-  if (k.level === 2) return;
-  const line = (piece: Piece, panel: Panel, rows: number[][], thick: number, sections: number, roll = 0) =>
+export function facing(k: Cut) {
+  return (piece: Piece, panel: Panel, rows: number[][], thick: number, sections: number, roll = 0) =>
     k.sew(piece, panel, samples(sections), rows.map((_, i) => i), (u, i) => {
       const [y, left, right, on = 1] = rows[i], a = left + (right - left) * u;
       const p = coat(a, y, thick * on + roll * sin(u * PI));
       p.shade = .73 + .26 * on; p.wear = .71 * (1 - sin(PI * u)); return p;
     }, rows[0][1] < rows[0][2], false);
+}
+
+/** A moulded pad bends with the sleeve or trousers and rolls down at its stitched edge. */
+function pad(k: Cut, s: number, point: (a: number, d: number, lift: number) => Stitch, a: number, width: number, d: number, height: number) {
+  const across = samples(k.level ? 6 : 12, -1, 1), along = samples(k.level ? 6 : 10, -1, 1);
+  k.sew(Piece.Pads, Panel.Pad, across, along, (u,v) => {
+    const thick = Math.sqrt(max(0, (1 - u*u) * (1 - v*v)));
+    const p = point(a + u * width * (1 - .243 * v**4), d + height * v * (1 - .19 * u**4), .006 + .012 * thick);
+    p.shade = .64 + .34*thick; p.wear = .14 + .67*thick;
+    p.u = u; p.v = v; return p;
+  }, s < 0, false);
+}
+
+function trim(k: Cut) {
+  // A dressing gown sits under its owner. Let the back fall over the seat, with the two sides swept up by the thighs.
+  const fall = k.level === 2 ? [1, .46, 0] : k.level ? [1, .95, .67, .33, 0] : [1, .983, .922, .86, .77, .61, .48, .32, .14, 0];
+  k.sew(Piece.Gown, Panel.Edge, samples(k.pick(32, 20, 10), .81, tau-.81), fall, (a, t) => {
+    const rear = -cos(a), x = sin(a), side = unit((rear+.677)*1.46), hem = hill((t-.952)*24);
+    const p = coat(a, .047 - .026*t), drop = t * side * (.074 + .066 * max(0,rear) + .011*sin(5*a));
+    const pleat = .007 * sin(a*11 + 1.8*t) + .004*sin(a*17 - .9*t) + .004*hem;
+    p.p[0] += side*x*(.008 + t*pleat - .042*t**4);
+    p.p[1] -= drop;
+    p.p[2] += side*rear*(.009 + t*pleat - .059*t**5);
+    p.shade = .94 + t*(pleat*12 - .15) - .21*t**8; p.v -= drop; p.wear = .15 + hem*.62;
+    return p;
+  }, true, false);
+  if (k.level === 2) return;
+  const line = facing(k);
   const zip = samples(k.pick(24, 11, 4), .038, .483).map(h => [h, -.084, .084]);
   line(Piece.Wax, Panel.Tape, zip, .006, 3, .002);
   const brass = (a: number, h: number, size: number) => {
@@ -206,9 +251,9 @@ function trim(k: Cut) {
     p.v = h; p.shade = i === 0 ? .5 : .965; p.wear = i === 1 ? .83 : .28;
     return p;
   }, true, false);
-  const shawl = [[.467, .128, .096], [.465, .14, .125], [.479, .149, .136], [.495, .15, .136], [.522, .136, .119], [.539, .11, .105], [.546, .093, .094], [.535, .077, .084]];
+  const shawl = [[.467, .128, .096], [.465, .14, .125], [.479, .149, .136], [.495, .15, .136], [.522, .136, .119], [.542, .12, .115], [.556, .109, .105], [.569, .092, .094], [.555, .067, .073]];
   k.sew(Piece.Gown, Panel.Collar, samples(k.level ? 16 : 32, .59, tau - .59), shawl.map((_, i) => i), (a, i) => {
-    const [h, w, d] = shawl[i], front = max(0, cos(a)), y = h - .04 * front + .006 * sin(3*a + .24) + .004 * cos(2*a);
+    const [h, w, d] = shawl[i], front = max(0, cos(a)), y = h - (.04 - .022 * unit((h-.525)*35)) * front + .006 * sin(3*a + .24) + .004 * cos(2*a);
     return stitch([(w + .017 * (1 - front)) * sin(a), y, -.013 - d * cos(a) + .032 * max(0, -cos(a))], a * .123, i * .016, 0, 0, 0, i === 0 ? .56 : .92 - .19 * front);
   }, true, false);
   line(Piece.Gown, Panel.Bib, [[.181, -.035, .035], [.26, -.181, .181], [.32, -.284, .284], [.387, -.412, .412], [.412, -.479, .479], [.437, -.532, .532], [.462, -.58, .58], [.485, -.601, .601], [.519, -.612, .612]], .009, 10);

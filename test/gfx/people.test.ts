@@ -1,10 +1,12 @@
 import { expect, spyOn, test } from 'bun:test';
-import { CAR_SPEC, type SceneFrame } from '../../src/contracts.ts';
+import { CAR_SPEC, CO_DRIVERS, type SceneFrame } from '../../src/contracts.ts';
 import { newCamera } from '../../src/game/camera.ts';
 import { vehicleState } from '../../src/game/pose.ts';
 import { Car } from '../../src/gfx/car.ts';
 import { Renderer } from '../../src/gfx/renderer.ts';
 import { plugIn, unplug } from './fakecard.ts';
+import { complexion } from '../../src/gfx/shed/soletrader.ts';
+import { dressed } from '../../src/gfx/shed/onesies/index.ts';
 import { parseGLB } from '../../src/gfx/glb.ts';
 import { enlist, type Part } from '../../src/gfx/carmodel.ts';
 import { packNodes, unpackNodes } from '../../src/gfx/geo.ts';
@@ -12,8 +14,8 @@ import { Cloth, width } from '../../src/gfx/people/cloth.ts';
 import { bind, bones, grip, Panel, Piece, sole, stride } from '../../src/gfx/people/cut.ts';
 import { roundHelmets } from '../../src/gfx/people/helmet.ts';
 import { make } from '../../src/gfx/people/make.ts';
-import { joint, undress } from '../../src/gfx/people/omit.ts';
-import { dress } from '../../src/gfx/people/wardrobe.ts';
+import { clothes, joint, undress } from '../../src/gfx/people/omit.ts';
+import { colours, dress } from '../../src/gfx/people/wardrobe.ts';
 import { LOWER, SHIN, THIGH, UPPER } from '../../src/gfx/shed/crew.ts';
 
 const { levels, tiles, relief } = make();
@@ -81,25 +83,77 @@ test('the three shared cuts and all rolls of cloth fit together on the card', ()
   for (let i = 1; i < levels.length; i++) expect(levels[i].index.length).toBeLessThan(levels[i-1].index.length * .6);
 });
 
-for (const id of ['conker', 'settee']) test(id + ' keeps its helmets, joints and loose pieces, with no second body on the page', async () => {
-  for (const lod of ['', '_lod1', '_lod2']) {
+test('the helmets, joints and loose pieces survive packing, with no second body on the page', async () => {
+  for (const id of Object.keys(clothes)) for (const lod of ['', '_lod1', '_lod2']) {
     const nodes = parseGLB(await Bun.file('assets/car/' + id + '/car' + lod + '.glb').arrayBuffer());
     const old = nodes.filter(n => !joint(n.name)).map(n => n.parts);
     undress(nodes, id);
     expect(nodes.filter(n => !joint(n.name)).every((n, i) => n.parts === old[i])).toBe(true);
-    const faces = () => nodes.filter(n => joint(n.name)).flatMap(n => n.parts).reduce((sum, p) => sum + p.index.length / 3, 0);
-    expect(faces()).toBe(0);
-    undress(nodes, id); expect(faces()).toBe(0);
-    const packed = unpackNodes(packNodes(nodes.filter(n => n.name.startsWith('crew_'))));
+    const rest = () => nodes.filter(n => joint(n.name) && !n.name.startsWith('crew_pig_') && !(id === 'soletrader' && n.name.includes('_boot_'))).flatMap(n => n.parts.map(p => p.material));
+    if (id === 'soletrader') expect(nodes.filter(n => n.name.includes('_boot_') && n.parts.length).length).toBe(4);
+    const plate = id === 'carousel' && lod !== '_lod2';
+    if (plate) expect(rest()).toContain('steel');
+    expect(rest().some(m => id !== 'carousel' || (m !== 'steel' && m !== 'serge'))).toBe(false);
+    const kept = rest(); undress(nodes, id); expect(rest()).toEqual(kept);
+    // Runner Bean's reader appears only as a head at the far distance. The live rig comes from the middle model.
+    if (id === 'runnerbean' && lod === '_lod2') continue;
+    const packed = unpackNodes(packNodes(nodes.filter(n => n.name.startsWith('crew_') || joint(n.name))));
     const parts: Part[] = [], index = new Map<string, number>(); enlist(parts, index, packed);
-    const crew = dress(id, index); expect(crew.length).toBe(2);
+    const crew = dress(id, index);
+    if (id === 'fishtank') {
+      expect(crew.length).toBe(1); expect(parts[crew[0].chest].name).toBe('crew_track'); continue;
+    }
+    expect(crew.length).toBe(2);
+    for (const c of crew) {
+      for (const ranges of [c.full, c.seated]) {
+        expect(ranges.length % 2).toBe(0);
+        expect(ranges.every((v,i) => v >= 0 && v <= Piece.Count && (!i || v > ranges[i-1]))).toBe(true);
+      }
+      expect(c.dyes.every(Number.isFinite)).toBe(true);
+      for (let p = 3; p < c.dyes.length; p += 4) expect(c.dyes[p] >= 0 && c.dyes[p] < Cloth.Count).toBe(true);
+    }
     for (let i = 0; i < crew.length; i++) for (let j = 0; j < bones.length; j++) {
       const row = crew[i].joints[4*j+3];
-      const who = i ? 'crew_mate_' : 'crew_rider_';
-      const which = bones[j] === 'scarf' && !index.has(who + 'scarf') ? 'chest' : bones[j].replace('boot_', 'shin_');
+      const team = clothes[id]!;
+      const who = 'crew_' + (team[0] !== 'hatch' && team[4] ? team[4][i] : i ? 'mate' : 'rider') + '_';
+      if (id === 'sidekick' && bones[j] === 'scarf') {
+        expect(parts[row].name).toBe(i ? 'woolly' : 'silk'); continue;
+      }
+      const which = index.has(who + bones[j]) ? bones[j] : bones[j] === 'scarf' ? 'chest' : bones[j].replace('boot_', 'shin_');
       expect(parts[row < 0 ? -row-1 : row].name).toBe(who + which);
     }
   }
+});
+
+test('all fourteen animals lose just the common fabric, keeping their paws, trimmings and the plate on their back', async () => {
+  const plain = await Bun.file('assets/car/piggyback/tex/materials.json').json();
+  const load = async (file: string) => parseGLB(await Bun.file('assets/' + file + '.glb').arrayBuffer());
+  const backs = new Set<string>();
+  for (const [i, lod] of ['', '_lod1', '_lod2'].entries()) {
+    const base = await load('car/piggyback/car' + lod);
+    for (const who of CO_DRIVERS) {
+      const file = 'onesies/' + who;
+      const raw = who === 'rory' ? base : dressed(base, await load(file + lod));
+      const crew = raw.filter(n => n.name.startsWith('crew_')), suit = crew.filter(n => n.name.startsWith('crew_pig_'));
+      const count = () => suit.flatMap(n => n.parts).reduce((x,p) => x + p.index.length/3, 0);
+      const before = count(), head = suit.find(n => n.name === 'crew_pig_head')!.parts;
+      undress(crew, 'piggyback');
+      expect(before - count()).toBe([3472, 932, 310][i]);
+      expect(suit.find(n => n.name === 'crew_pig_head')!.parts).toBe(head);
+      const plate = suit.find(n => n.name === 'crew_pig_chest')!.parts.find(p => p.material === 'paint')!;
+      expect(plate.position[2]).toBeCloseTo(.159, 5);
+      const packed = unpackNodes(packNodes(crew));
+      const index = new Map(packed.map((n,j) => [n.name,j]));
+      const paint = who === 'rory' ? plain : { ...await Bun.file('assets/' + file + '.json').json(), ...plain };
+      expect(undress(packed, 'piggyback').filter(n => n.name.startsWith('crew_pig_')).flatMap(n => n.parts).reduce((s,p) => s + p.index.length/3, 0)).toBe(count());
+      const [driver, animal] = dress('piggyback', index, who, paint);
+      expect(animal.glints).toBe(who === 'fabian');
+      expect(animal.shins).toEqual([Piece.ShinL, Piece.ShinR+1]);
+      expect(driver.seated).toContain(Piece.ShinL);
+      backs.add(animal.dyes.slice(4*Panel.Back, 4*Panel.Back+4).join(','));
+    }
+  }
+  expect(backs.size).toBe(CO_DRIVERS.length);
 });
 
 test('the rubber lip and the two colours above it have exactly the same curve close up', () => {
@@ -124,6 +178,34 @@ test('the rubber lip and the two colours above it have exactly the same curve cl
     return rim;
   });
   expect(edges[0].length).toBeGreaterThan(3); expect(edges[0]).toEqual(edges[1]);
+});
+
+test('the running pair change feet at speed and take their reader’s skin colour from the car', async () => {
+  const canvas = plugIn();
+  try {
+    const r = new Renderer(canvas), car = new Car(r), draw = spyOn(r.g, 'draw');
+    car.look(id => ({ ...CAR_SPEC[id].works, number: 1, wrap: 'none' }), 0);
+    await car.choose('soletrader'); await car.ready(true);
+    const v = vehicleState(), scene: SceneFrame = { dt: 1/60, camera: newCamera(), car: v, ghost: null, lights: { head: false, brake: false, reverse: false },
+      horn: false, events: [], lens: null, exposure: 0, filter: 'none', doors: false, tyres: 'gravel', ringed: false };
+    v.shed = [0,0,1,0]; scene.camera.mode = 'chase';
+    const count = (speed: number, mate: 'rory' | 'monty') => {
+      v.speed = speed; draw.mockClear();
+      car.update(scene, mate); car.collect('main', 0, { pos: [0, 1.5, 4], planes: new Float64Array(), planeCount: 0 });
+      car.draw('g', 0);
+      return draw.mock.calls.filter(c => c[0].index === 2).reduce((s, c) => s + (c[3] ?? c[0].count)/3, 0);
+    };
+    const run = count(14, 'monty');
+    const [pilot, reader] = car.model!.crew, before = pilot.dyes.slice();
+    for (const panel of [Panel.Glove, Panel.Skin, Panel.Palm, Panel.Neck])
+      expect(reader.dyes.slice(4*panel, 4*panel+3)).toEqual(Float32Array.from(complexion.monty));
+    expect(count(22, 'rory')).toBe(run);
+    expect(reader.dyes.slice(4*Panel.Skin, 4*Panel.Skin+3)).toEqual(Float32Array.from(complexion.rory));
+    expect(pilot.dyes).toEqual(before);
+    const sprint = count(25, 'rory'), calf = levels[1].starts[Piece.Calf+1] - levels[1].starts[Piece.Calf];
+    expect(sprint).toBeGreaterThan(500); expect(run - sprint).toBe(2*calf/3);
+    draw.mockRestore(); car.adopt(null);
+  } finally { unplug(); }
 });
 
 test('a pillion rides on the replay and in the mirror, takes a shadow, and gets off when parked', async () => {
@@ -158,6 +240,13 @@ test('a pillion rides on the replay and in the mirror, takes a shadow, and gets 
     view.pos[2] = 43; const far = count(player, 'g');
     expect(close).toBeGreaterThan(solo); expect(solo).toBeGreaterThan(far); expect(far).toBeGreaterThan(0);
     guest.adopt(null);
+    await player.choose('puddle'); await player.ready(true);
+    const owner = player.model!.crew[0].dyes.slice(), loan = player.model!.twin();
+    colours(loan.crew, [.79,.04,.009], [.61,.59,.53], [.18,.51,.11]);
+    expect(loan.crew[0].dyes).not.toEqual(owner);
+    expect(player.model!.crew[0].dyes).toEqual(owner);
+    expect(loan.crew[0].joints).toBe(player.model!.crew[0].joints);
+    loan.dispose();
     await player.choose('conker'); await player.ready(true);
     view.pos[2] = 4; expect(count(player, 'g')).toBeGreaterThan(800);
     await player.choose('settee'); await player.ready(true);

@@ -2,7 +2,7 @@
  * Directions follow the cloth, in turns round a piece and metres along it. Red is height and green the light left in a tuck. */
 import { hill, unit } from './cut.ts';
 
-export const across = 512, along = 384;
+export const across = 384, along = 320;
 export const rolls = [[1, 0, .58], [.46, -.14, .76], [.51, -.09, .96]];
 export function folds() {
   const size = across * along, height = new Float32Array(size), shade = new Float32Array(size);

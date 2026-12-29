@@ -14,6 +14,11 @@ export function scarf(k: Cut) {
     const y = .473 + .113 * v - .017 * sin(2 * a) + .021 * front * v + .005 * sin(3 * a + 9 * v);
     return stitch([r * sin(a), y, -.009 - (r + .017 * front) * cos(a)], .125 * u, .154 * v, 0, 0, 0, .64 + .34 * dip, .26 * dip);
   }, true);
+  const hood = [[.462,.205,.18], [.502,.199,.174], [.531,.176,.151], [.538,.145,.136], [.532,.124,.115], [.517,.093,.09]];
+  k.sew(Piece.Hatch, Panel.Facing, meridians, hood.map((_,i) => i), (a,i) => {
+    const [h, w, d] = hood[i], crease = .008 * sin(6*a + .69*i);
+    return stitch([w*sin(a), h + crease - .027*cos(a)**2, -d*cos(a)], a*.14, h, 0, 0, 0, .74 + 13*crease, i === 2 ? .81 : .12);
+  }, true);
   // One end doubles over the other at the shoulder. Pull the two sides of the knot into the crease.
   k.sew(Piece.Tails, Panel.Knot, samples(k.pick(16, 9, 5), 0, tau), samples(k.pick(12, 7, 3)), (a, v) => {
     const l = .086 * (v - .5), fold = hill(12 * (v - .5 + .176 * cos(a)));
@@ -33,6 +38,14 @@ export function scarf(k: Cut) {
       const y = (.011 + s * .018) * v + .018 * sin(v * 7 + s) * v + w * u * sin(twist) - .005 * u * u + .005 * sin(6 * u + 4 * v);
       const z = (.155 + .035 * s) * v + .004 * sin(u * 4.8) * v;
       return stitch([x, y, z], .032 * u, .23 * v, bone, bone, 0, .88 + .09 * cos(u * 7), .23, .44, v);
+    }, true, false);
+    // The sidecar has two much longer scarves, anchored in the middle of each back.
+    k.sew(Piece.LongTails, Panel.Tail, across, samples(k.level ? 11 : 26), (u, v) => {
+      const w = s < 0 ? .038 : .031, turn = v * 1.43 - .78 * cos(9*v + s);
+      const x = u * w * cos(turn) + (s < 0 ? .069 * sin(v*6) : .098) * v;
+      const y = .038*sin(9*v) - (s < 0 ? .035 : .092)*v + w * u * sin(turn) - .005*u*u + .004*sin(6*u+11*v);
+      const z = (s < 0 ? .58 - .032*u*u : .384) * v;
+      return stitch([x, y, z], .032*u, .23*v, bone, bone, 0, .88 + .1*cos(u*7), .23, .44, v);
     }, true, false);
   }
 }

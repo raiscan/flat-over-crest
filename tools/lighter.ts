@@ -205,7 +205,7 @@ export function lightModel(f: string, raw: Buffer, smaller: Buffer[] = []): Prom
   const pictures = f.startsWith('car/') ? Object.entries(JSON.parse(readFileSync(join(ROOT, 'assets', dirname(f), 'tex/materials.json'), 'utf8')) as Record<string, { textures?: object }>)
     .filter(([, m]) => Object.keys(m.textures ?? {}).length).map(([name]) => name) : null;
   const pairs = f.endsWith('/car.glb') || /^(props|animals|plants|rocks)\//.test(f);
-  const car = /^car\/([^/]+)\/car(?:_lod[12])?\.glb$/.exec(f)?.[1];
+  const car = /^car\/([^/]+)\/car(?:_lod[12])?\.glb$/.exec(f)?.[1] ?? (f.startsWith('onesies/') ? 'piggyback' : undefined);
   return once(['model', fineness(f), PACKER, pictures, pairs, ...car ? [CREW] : [], ...smaller.length ? [SMALLER] : []], [raw, ...smaller], async () => {
     const parse = (b: Buffer) => {
       const ns = parseGLB(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer);

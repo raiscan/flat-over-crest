@@ -16,7 +16,7 @@ import { dressed } from './shed/onesies/index.ts';
 import { giveArms, type Arms } from './arms.ts';
 import { joint, undress } from './people/omit.ts';
 import { roundHelmets } from './people/helmet.ts';
-import { dress, type Outfit } from './people/wardrobe.ts';
+import { colours, dress, type Outfit } from './people/wardrobe.ts';
 import { dataTex } from './folded.ts';
 import { MOST_DOTS, dotsOn } from './dots.ts';
 import { ATTR, type Device, type Mesh, type Program, type Tex } from './gl.ts';
@@ -174,6 +174,7 @@ export class CarModel {
   /** The same kind of car in other colours. Let go of it before the one it borrows from. */
   twin(): CarModel {
     const t: CarModel = Object.assign(Object.create(CarModel.prototype), this, { of: this, guest: true, supplied: 0, mask: null, decals: null, digits: null, skin: null, sheets: new Map(), fetching: null, letGo: undefined, coat: null });
+    t.crew = this.crew.map(c => ({ ...c, dyes: c.dyes.slice() }));
     t.livery = t.canvas(true); return t;
   }
   /** resolves when the paint is on; what was only needed for painting goes at once */
@@ -198,7 +199,7 @@ export class CarModel {
   private get suit() { return this.id === 'piggyback' && this.mate && this.mate !== 'rory' ? 'onesies/' + this.mate : ''; }
   private nodes(dir: string, end: string) {
     const base = carNodes(dir + 'car' + end).then(nodes => undress(nodes, this.id));
-    return this.suit ? Promise.all([base, carNodes(this.suit + end)]).then(([board, reader]) => dressed(board, reader)) : base;
+    return this.suit ? Promise.all([base, carNodes(this.suit + end)]).then(([board, reader]) => dressed(board, undress(reader, this.id))) : base;
   }
   private async bring(choice?: Choice): Promise<CarModel> {
     const m = this, { id, guest } = this, dir = homeOf(id);
@@ -245,7 +246,7 @@ export class CarModel {
     check();
     m.arms = giveArms(b, id);
     if (live) { await breathe(); check(); }
-    giveArms(c, id); enlist(m.parts, m.index, b); hangUp(m.parts, m.index, b); m.crew = dress(id, m.index);
+    giveArms(c, id); enlist(m.parts, m.index, b); hangUp(m.parts, m.index, b); m.crew = dress(id, m.index, m.mate, table);
     m.doors = doorsOf(b); m.lids = lidsOf(b); m.panes = panesOf(m.doors, m.lids, b);
     for (const nodes of [b, c]) {
       if (live) { await breathe(); check(); }
@@ -286,7 +287,7 @@ export class CarModel {
 
   /** position f32x3, normal s16x4, uv f32x2, colour u8x4, (part, material, and for tyres `outline`: under, lean) u8x4 */
   private async build(nodes: Node[], level: number, live = true): Promise<Lod> {
-    const hats = !level && this.crew.length ? roundHelmets(nodes) : null;
+    const hats = !level && this.crew.length && this.id !== 'soletrader' ? roundHelmets(nodes) : null;
     const wheel = (n: Node) => WHEELS.indexOf(n.name), all = nodes.filter(n => n.parts.length).sort((a, b) => wheel(a) - wheel(b)), ends: number[] = [], sets: number[] = []; let from = 0;
     const truck = this.truckWheels, wheels = this.shaped ? all.filter(n => wheel(n) >= 0) : [], spec = CAR_SPEC[this.id];
     const own = this.id === 'moonster' ? matadorTyres(wheels, level) : truck ? truckTyres(wheels, spec, spec.radius === .6 ? .33 : .35, level)
@@ -442,6 +443,7 @@ void main() { a = uHas.x > 0.5 ? texture(uCol, vUV) : vec4(1.0); b = vec4(0.5, 0
     const lin = (h: string): RGB => { const n = parseInt(h.replace('#', ''), 16) || 0; return [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }) as RGB; };
     const kind = CAR_SPEC[this.id].paint, m = this.metals, order = [m.gold, m.silver, m.bronze], zones = [l.primary, l.secondary, l.accent].map(c => (METAL_PAINT as readonly string[]).indexOf(c)), own = kind === 'colours';
     const [A, B, C] = own ? [l.primary, l.secondary, l.accent].map((c, i) => order[zones[i]] ?? lin(c)) : kind === 'gold' ? [m.gold, m.gold.map((v, i) => v * [0.72, 0.62, 0.5][i]) as RGB, m.gold.map((v, i) => Math.min(0.97, v * [1.08, 1.25, 1.9][i])) as RGB] : [order[metal % 3], order[(metal + 1) % 3], order[(metal + 2) % 3]];
+    colours(this.crew, A, B, C);
     const tone = (rgb: RGB, i: number): Tone => ({ rgb, shine: own && zones[i] < 0 ? 0 : 1 }), skin = l.plain || monsterFrame(this.id) ? null : this.stick(l.wrap, [tone(A, 0), kind === 'gold' ? { rgb: lin(l.secondary), shine: 0 } : tone(B, 1), tone(C, 2)]);
     const t = g.target([this.livery], null), p = paintProgram(g).use(), P = new Float32Array(32), K = new Float32Array(32); g.setTarget(t); g.blend('none');
     this.places.slice(0, 8).forEach((q, i) => { P.set([q.u, q.v, q.width, q.height], i * 4); K.set([q.color[0], q.color[1], q.color[2], q.angle], i * 4); }); const off = skin && this.body && (isScattered(l.wrap) || l.wrap === 'shark') ? this.body.places(l.wrap).off.slice(0, 12) : [], any = this.mask ?? this.decals ?? this.digits ?? this.paintBumps ?? skin;

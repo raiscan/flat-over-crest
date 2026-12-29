@@ -21,6 +21,7 @@ import type { Drawable, Renderer } from './renderer.ts';
 import { SKY_GLSL } from './sky.ts';
 import { sphereVisible } from './frame.ts';
 import { RIBBON_FRAGMENT, RIBBON_LIGHT, Ribbons } from './ribbons.ts';
+import { skin } from './people/wardrobe.ts';
 import { People } from './people/index.ts';
 import { BEND } from './people/surface.ts';
 import { bindShadow, compileSurface, type SurfacePrograms } from './surface.ts';
@@ -567,6 +568,7 @@ export class Car implements Drawable {
     const round = !ghost && this.tyres[0] === 1 && CAR_SPEC[m.id].bike && !quad(m.id);
     const plain = ghost || m.springs || m.truckWheels || quad(m.id) || m.shaped && (!!CAR_SPEC[m.id].rear || this.tyres[0] !== m.fitted); // the tread and ring are in the mesh
     const materials = (ghost ? this.ghostAct : this.act)?.materials?.(m.names, m.materials) ?? m.materials;
+    if (m.id === 'soletrader' && m.crew?.length) skin(m.crew[1], materials, m.names.indexOf('nut'));
     const at = rig.pos, was = rig.was, pe = this.r.view.prevPos; p.t('uParts', rig.table).f('uAt', at[0] - eye[0], at[1] - eye[1], at[2] - eye[2], this.scraped && !ghost ? 1 : 0).f('uWas', was[0] - pe[0], was[1] - pe[1], was[2] - pe[2], 0).f('uBodyQuat', ...rig.quat).v('uMat', materials).f('uDirt', ...(ghost ? [0, 0, 0, 0] : this.dirt) as [number, number, number, number]).f('uDirtCol', ...this.dirtColor, ghost ? 0.18 / this.r.air.exposure : 0).v('uDent', ghost ? NONE : this.dents).f('uTyre', round ? (m.fitted ? 3 : 4) : plain ? 0 : this.tyres[0], m.tread[0], m.tread[1], m.springs ? 2 : plain ? 0 : this.tyres[1]).f('uTyreBack', m.tread[2], m.tread[3]);
     if (!ghost) { this.lampGlow.set(rig.blur, 8); p.v('uGlow', this.lampGlow); } else { GHOST_GLOW.set(rig.blur, 8); p.v('uGlow', GHOST_GLOW); }
     p.v('uRed', this.red).v('uTripAt', this.trip.at).v('uTripInk', this.trip.ink).t('uLivery', m.livery).t('uFine', m.paintBumps ?? m.livery).t('uCols', m.colors).t('uBumps', m.bumps).v('uDots', m.dots).i('uDotN', ghost || !CAR_SPEC[m.id].dots ? 0 : Math.min(MOST_DOTS, this.dots)).f('uLook', ghost ? this.ghostLook() : 0, m.paintBumps ? 1 : 0, ghost ? 0 : this.snow);

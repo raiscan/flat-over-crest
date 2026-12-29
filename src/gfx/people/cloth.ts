@@ -1,7 +1,7 @@
 /** Tangent slopes in red and green, yarn and polish in blue and alpha. Every dye uses the same short roll. */
 import { tau, unit } from './cut.ts';
 
-export enum Cloth { Cotton, Hide, Wax, Towelling, Silk, Denim, Rubber, Metal, Knit, Crease, Count }
+export enum Cloth { Cotton, Hide, Wax, Towelling, Silk, Denim, Rubber, Metal, Knit, Tweed, Nylon, HidePile, Skin, Crease, Count }
 export const width = 128;
 const { cos, sin, abs, floor } = Math;
 const random = (j: number) => {
@@ -32,6 +32,24 @@ export function swatches() {
       } else if (z === Cloth.Towelling) {
         const loop = cos(tau * (v * 16 + .24 * cos(tau * u * 24))), rib = sin(tau * u * 24);
         h += .18 * loop + .2 * rib + .28 * fuzz; value = .27 + .49 * h + .17 * fuzz;
+      } else if (z === Cloth.Tweed) {
+        // Alternate the slope every eight threads. Odd lengths of both yarns show on the surface.
+        const angle = .5 * (1 - cos(tau * u * 4));
+        const bone = cos(tau * (v * 16 + 1.6 * angle)), fleck = noise(u, v, 64, 32) - .5;
+        const check = .5 * (cos(tau * u * 2) + cos(tau * v * 2));
+        h += .14 * bone + .06 * warp + .075 * weft + .14 * fleck;
+        value = .5 + .12 * bone + .51 * fleck + .08 * check + .24 * fuzz;
+      } else if (z === Cloth.Nylon) {
+        const grid = Math.max(cos(tau * u * 8), cos(tau * v * 8)), cord = grid > .94 ? 1 : 0;
+        h = .47 + .05 * warp + .037 * weft + .09 * cord + .04 * fuzz;
+        value = .42 + .12 * cord + .045 * slant + .11 * fuzz; polish = .58 + .22 * warp - .25 * cord;
+      } else if (z === Cloth.HidePile) {
+        const lay = noise(u, v, 8, 8), fibre = noise(u + lay * .1, v, 64, 16) - .5;
+        h += .4 * fibre + .36 * (lay - .5);
+        value = .52 + fibre * .44 + (lay - .5) * .31 + .34 * fuzz;
+      } else if (z === Cloth.Skin) {
+        const pore = noise(u, v, 32, 32), vein = noise(u, v, 4, 4);
+        h = .5 + .075 * (pore - .5) + .025 * fuzz; value = .51 + .09 * (vein - .5) + .04 * fuzz; polish = .45 + pore * .12;
       } else if (z === Cloth.Knit) {
         const stitch = cos(tau * (u * 16 + .39 * cos(tau * 12 * v))), ribs = cos(tau * (v * 12 + .22 * stitch));
         h += .17 * stitch + .13 * ribs + .083 * fuzz; value = .46 + .15 * stitch + .12 * ribs + .25 * fuzz;
