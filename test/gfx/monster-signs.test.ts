@@ -129,6 +129,9 @@ test('a wash of paint stops at the same edge as the outline, including past the 
       } else {
         p.fill('accent', [-5, -10], [105, -10], [105, 115], [75, 115], [75, 25], [25, 25], [25, 115], [-5, 115]);
       }
+      // Reuse the same rows for a new colour in the gap, drawn the other way round.
+      if (box) p.box('#d8b647', 40, 40, 20, 30);
+      else p.fill('#d8b647', [40, 40], [40, 70], [60, 70], [60, 40]);
     });
     return sheet.print();
   }

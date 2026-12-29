@@ -150,6 +150,8 @@ export class Signs {
       const end = Math.ceil((m + 1) * paper / 3);
       colour(paints[m]); wash(x, paper - 32, end - x, 32); x = end;
     }
+    // A sheet can have hundreds of little discs. Reuse the same rows for all their edges.
+    const runs: number[][] = [];
     let last: Image | undefined;
     for (const job of this.jobs.values()) {
       const { x, y, w, h, back, art } = job;
@@ -172,21 +174,22 @@ export class Signs {
           const top = Math.max(y, Math.ceil(Math.min(b, v) - .5)), bottom = Math.min(y + h, Math.ceil(Math.max(b, v) - .5));
           wash(left, top, right - left, bottom - top);
         } else if (size === 0) {
-          // Visit only the rows an edge crosses. A disc has two crossings per row, however many sides.
-          const runs: number[][] = [];
+          let top = y + h, bottom = y;
           for (let p = 0; p < pts.length; p++) {
             const [a, b] = pts[p], [u, v] = pts[(p + 1) % pts.length];
             const low = Math.max(y, Math.ceil(Math.min(b, v) - .5)), high = Math.min(y + h, Math.ceil(Math.max(b, v) - .5));
-            for (let j = low; j < high; j++) (runs[j - y] ??= []).push(Math.round(a + (j + .5 - b) * (u - a) / (v - b)));
+            top = Math.min(top, low); bottom = Math.max(bottom, high);
+            for (let j = low; j < high; j++) (runs[j] ??= []).push(Math.round(a + (j + .5 - b) * (u - a) / (v - b)));
           }
-          for (let j = 0; j < runs.length; j++) {
+          for (let j = top; j < bottom; j++) {
             const edges = runs[j];
             if (!edges) continue;
-            edges.sort((a, b) => a - b);
+            if (edges.length > 2 || edges[0] > edges[1]) edges.sort((a, b) => a - b);
             for (let p = 0; p + 1 < edges.length; p += 2) {
               const start = Math.max(x, edges[p]), end = Math.min(x + w, edges[p + 1]);
-              if (end > start) wash(start, y + j, end - start, 1);
+              if (end > start) wash(start, j, end - start, 1);
             }
+            edges.length = 0;
           }
         } else {
           const radius = Math.max(.7, (size < 0 ? Math.min(-size * w, h * 17) : size * h) / 200);
