@@ -90,7 +90,7 @@ export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
       omega: (spec.hz ?? 2.6) * tau, phase: index * 2.4, angle: 0, rate: 0 };
   });
   const bend = new Bend();
-  const motion: Motion = { bend: Infinity, bendSpeed: 0, knock: Infinity, knockSpeed: 0, frontLeft: 0, frontRight: 0, side: 0, pitch: 0, landings: 0, pass: 0, toots: 0, time: 0, rear: 0, horn: 0, spin: 0, speed: 0, throttle: 0, air: 0, brake: 0 };
+  const motion: Motion = { bend: Infinity, bendSpeed: 0, knock: Infinity, knockSpeed: 0, frontLeft: 0, frontRight: 0, side: 0, pitch: 0, landings: 0, pass: 0, toots: 0, time: 0, rear: 0, horn: 0, spin: 0, speed: 0, rpm: 0, throttle: 0, air: 0, brake: 0 };
   let when = -1, hitAt = -Infinity, cursor = 0, sample: VehicleState | undefined;
   function reset() {
     cursor = motion.landings = motion.toots = 0; when = -1; bend.reset(); hitAt = -Infinity; motion.knockSpeed = 0;
@@ -142,7 +142,7 @@ export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
     motion.side = (1 - 2 * (b * b + c * c)) * car.vel[0] + 2 * ((a * b + w * c) * car.vel[1] + (a * c - w * b) * car.vel[2]);
     motion.frontLeft = car.wheels[0].travel; motion.frontRight = car.wheels[1].travel;
     motion.rear = Math.max(-1, Math.min(1, car.wheels[2].steer / TRAVEL[id].rear)); motion.spin = car.wheels[2].spin;
-    motion.speed = car.speed; motion.throttle = car.throttle; motion.brake = car.brake; motion.air = car.airTime;
+    motion.speed = car.speed; motion.rpm = car.rpm; motion.throttle = car.throttle; motion.brake = car.brake; motion.air = car.airTime;
     for (const p of pins) {
       const { name, pin, spec, omega, axis, out } = p;
       if (p.gone <= time) {
