@@ -11,11 +11,12 @@ export class Burner {
   private last = -1;
   private credit = 12;
   private angle = 0;
+  private core = false;
   private prev: Vec3 = [0, 0, 0];
   private velocity: Vec3 = [0, 0, 0];
   private ray: Vec3 = [0, 0, 0];
 
-  draw(specks: Specks, car: CarPose & { vel?: Vec3 }, mount: Place, eye: Vec3, now: number, dt: number, ghost: boolean, rnd: () => number) {
+  draw(specks: Specks, car: CarPose & { vel?: Vec3 }, mount: Place, eye: Vec3, now: number, dt: number, ghost: boolean, rnd: () => number, night = false) {
     const burn = car.shed?.[2] ?? 0, p = car.pos, v = car.vel;
     const next = Math.abs(now - dt - this.last) < .01;
     if (!next) { this.flame = this.owing = this.angle = 0; this.credit = 12; }
@@ -40,16 +41,22 @@ export class Burner {
     const x = p[0] + at[0] + lip * axis[0], y = p[1] + at[1] + lip * axis[1], z = p[2] + at[2] + lip * axis[2];
     const dx = eye[0] - x, dy = eye[1] - y, dz = eye[2] - z;
     const along = (dx * axis[0] + dy * axis[1] + dz * axis[2]) / Math.max(1, Math.hypot(dx, dy, dz));
-    // From the driving view one sees through the middle of a ring of fire.
-    const strength = (ghost ? .26 : 1) * Math.min(1, Math.max(.16, 4.7 - along * 4.84));
-    for (let i = 0; i < n; i++) {
-      const a = this.angle += 2.4, r = outlet.radius * (.48 + .24 * rnd()), ray = this.ray;
+    // Two interleaved streams, close enough to read as one even looking straight down the nozzle.
+    // The short one tints the hottest part of the existing exhaust flame white-blue.
+    const strength = (ghost ? .22 : 1) * Math.min(1, Math.max(.32, 4.7 - along * 4.48));
+    const closing = !burn && !ghost;
+    for (let i = 0; i < n - Number(closing); i++) {
+      const core = this.core = !this.core, a = this.angle += 2.4, r = outlet.radius * (.026 + .071 * rnd()), ray = this.ray;
       ray[0] = Math.cos(a); ray[1] = Math.sin(a); ray[2] = 0; rotate(q, ray, ray);
-      const age = (i + rnd()) / n * Math.min(.035, dt), speed = 56 + 13 * rnd(), drift = .85 - 4 * rnd();
-      const size = outlet.radius * (.37 + .22 * rnd()), life = (.057 + .009 * rnd()) * (.57 + .43 * power);
+      const age = (i + .25 + .5 * rnd()) / n * Math.min(.035, dt), speed = 50 + 5 * rnd(), drift = (core ? .3 : 1.5) * (rnd() - .28);
+      const size = outlet.radius * (core ? .43 : .98) * (.91 + .18 * rnd());
+      const life = (core ? .034 : .072) * (.96 + .08 * rnd()) * (burst === 8 ? 1.19 : .59 + .41 * power);
+      const light = strength * power * (core ? 1.69 : night ? .18 : .28);
       specks.add(now - age, SPECK.Flame, x + r * ray[0] - age * vel[0], y + r * ray[1] - age * vel[1], z + r * ray[2] - age * vel[2],
         vel[0] + speed * axis[0] + drift * ray[0], vel[1] + speed * axis[1] + drift * ray[1], vel[2] + speed * axis[2] + drift * ray[2],
-        y - 4, size, life, .23, -.3, 1.62, strength * power, 1, 1, 1, rnd());
+        y - 4, size, life, .23, -.3, core ? 1.48 : 1.19, light, core ? .105 : 1, core ? .32 : .85, 1, rnd());
     }
+    // One last puff takes the place of a tongue when the fuel cuts out.
+    if (closing) return { x, y, z, vx: vel[0] + axis[0] * 12, vy: vel[1] + axis[1] * 12, vz: vel[2] + axis[2] * 12 };
   }
 }

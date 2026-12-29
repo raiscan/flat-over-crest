@@ -59,11 +59,19 @@ Choose **Co-driver** just below **Car** in the Piggyback garage. It’s the same
 
 ## Monster trucks
 
-Start with a pickup. Choose **Body** in the garage to see what else fits. Everything on that row comes with the truck. Each body brings its own horns and signwriting. Leave **Paint** on **Team** to get its colours too. Paint it yourself and the colours stay on the truck when you change bodies. Each truck remembers its own choice.
+Start with a pickup. Choose **Body** in the garage to see what else fits. Each body brings its own horns and signwriting. Leave **Paint** on **Team** to get its colours too. Paint it yourself and the colours stay on the truck when you change bodies. Each truck remembers its own choice.
 
 * **Stilts** goes up all at once. Let it land and count the bounces. It has the most weight up high. If a wheel comes off the road, steer towards the side it's falling on and give it some power.
 * **Pogo** stands on its back wheels. Without jump help you can stand it on the front ones too. Get moving, then hold the brake and the handbrake together. Let go before the nose meets the road.
 * **Sixpence** takes a step to the right on four back wheels. Steer left when you toot to go the other way. Each pair of back wheels can rock like a seesaw.
+
+| Truck | Bodies after Pickup, in garage order |
+|---|---|
+| Stilts | Truck & Son & Son · Wobbler · Full Fat · Jeepers Sleepers · Spooky Graham · Home Time · Slight Bump · Matador |
+| Pogo | Twice a Day · Big Snooze · Hissy Fit · Little Lamb · Brushweiler |
+| Sixpence | Rallysaurus · Forward Chain · Slipper · Quackers · Count Crocula |
+
+Try **Count Crocula** at dusk. Turn the front wheels to see where he's looking, then play the organ and watch the red lining of his cape.
 
 Fit **Matador** to **Stilts** and the horn lights the afterburner. Tap it for a nudge or hold it for up to four seconds, even with your foot off the pedal. When the nozzle glows red, let it cool for four seconds and press again. Both **R1** and **R3** work, as do **B** on the keyboard and the horn on the screen.
 

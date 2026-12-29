@@ -153,3 +153,27 @@ test('the reflection has a tyre on the road under every hub, including the middl
     }
   }
 });
+
+test('a close truck casts the next smaller silhouette and draws its closed surfaces only once', async () => {
+  const canvas = plugIn();
+  try {
+    const r = new Renderer(canvas), car = new Car(r);
+    car.look(() => ({ ...CAR_SPEC.pogo.works, number: 1, wrap: 'none', body: 'paws' }), 0);
+    await car.choose('pogo'); await car.ready(true);
+    const scene: SceneFrame = { dt: 1 / 60, camera: newCamera(), car: vehicleState(), ghost: null,
+      lights: { head: false, brake: false, reverse: false }, horn: false, events: [], lens: null,
+      exposure: 0, filter: 'none', doors: false, tyres: 'gravel', ringed: false };
+    car.update(scene);
+    const view = { pos: [0, 2, 2], planes: new Float64Array(), planeCount: 0 };
+    const draw = spyOn(r.g, 'draw'), cull = spyOn(r.g, 'cull');
+    for (const [pass, index, detail] of [['g', 0, 0], ['shadow', 0, 1], ['shadow', 1, 2], ['shadow', 2, 2]] as const) {
+      draw.mockClear(); cull.mockClear();
+      car.collect(pass === 'g' ? 'main' : pass, index, view);
+      car.draw(pass, index);
+      expect(draw.mock.calls[0]?.[0] === car.model!.lods[detail].solid).toBeTrue();
+      expect(cull).toHaveBeenCalledWith('back');
+      expect(cull.mock.calls.at(-1)?.[0]).toBe('none');
+    }
+    car.adopt(null);
+  } finally { unplug(); }
+});

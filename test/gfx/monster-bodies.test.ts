@@ -348,7 +348,7 @@ test('one eye can follow the front wheels even as the back points the other way'
 });
 
 test('the intricate shapes must still pack small', () => {
-  for (const [id, bytes] of [['paws', 14000], ['numbernine', 20000], ['crocula', 20000], ['blower', 16000], ['matador', 16000], ['other', 30000]] as const) {
+  for (const [id, bytes] of [['paws', 14000], ['numbernine', 20000], ['crocula', 20000], ['matador', 16000], ['other', 30000]] as const) {
     expect(() => checkBody({ ...pickup, id }, bytes + 1)).toThrow('Limit is ' + bytes);
   }
 });

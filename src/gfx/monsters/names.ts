@@ -399,22 +399,6 @@ function matador(p: Press) {
   p.print(0xffc442);
 }
 
-// A shop sign in navy and warm ivory, with a single coach line drawn out from the B.
-function blower(p: Press) {
-  const navy = 0x102d4a;
-  p.bend = (x, y) => [x + (97 - y) * .069, y];
-  p.add('3 1 60 1C96 1 98 37 73 47C105 55 101 99 59 99 1 99 1 91Q13 91 13 84 13 16Q13 9 3 9/38 11 38 43 49 43C70 43 70 11 51 11/38 53 38 88C81 97 81 47 38 53');
-  p.add('102 47C102 24 161 15 161 47 161 82Q161 91 170 86 172 93Q159 108 142 95C98 121 72 59 140 55 140 46Q139 30 119 40C139 56 102 67 102 47/140 65Q116 67 121 84Q127 94 140 85');
-  p.add('173 33 204 26 204 44C216 18 241 24 240 41C239 57 218 58 218 43Q206 47 206 64 206 85Q206 91 219 92 219 99 173 99 173 92Q184 91 184 85 184 48Q184 40 173 41');
-  p.add('239 4 272 -2 272 36C299 8 332 47 316 80Q305 108 270 99 252 100 251 19Q251 10 239 11/272 48 272 88C303 106 307 21 272 48');
-  p.add('347 66C350 94 373 93 386 76 392 82C373 118 323 103 324 65C326 17 391 12 390 65/347 55 369 54C368 29 347 28 347 55');
-  p.add('458 48C458 65 429 60 440 40C415 24 408 102 442 86 455 75 462 82C445 116 394 104 395 67C396 20 458 16 458 48');
-  p.add('462 31 494 28 494 76Q494 98 514 82 514 45Q514 39 504 39 504 31 536 28 536 83Q536 91 546 90 546 97 516 101 515 91Q504 102 492 101Q471 100 471 81 471 45Q471 39 462 39');
-  p.add('569 65C571 93 592 96 609 75 616 81C595 119 544 100 547 61C551 16 615 12 613 65/570 55 592 55C591 27 571 29 570 55');
-  p.print((x, y, d, l) => bevel(mix(0x204b64, navy, y / 89), d, l, 2.4), 2.7, ivory, 1, navy, 2, 4, 0x7d351f);
-  p.add('5 112Q168 111 614 112 611 115Q148 117 1 119'); p.print(0xb53521, 1.4, ivory);
-}
-
 // His two long teeth are the serifs of the Cs.
 function crocula(p: Press) {
   const plum = 0x1d0a22, wine = 0xce1a39;
@@ -442,7 +426,7 @@ function crocula(p: Press) {
 }
 
 export const marks = {
-  blower: [5.4, blower], matador: [5.1, matador], crocula: [3.25, crocula],
+  matador: [5.1, matador], crocula: [3.25, crocula],
   nobumping: [6.2, nobumping], movinghouse: [3.44, movinghouse], slipper: [4.6, slipper], ducks: [7.8, ducks],
   snooze: [5.05, snooze], lamb: [3.75, lamb], paws: [8.2, paws],
   numbernine: [5.3, numbernine], hometime: [6.25, hometime],
