@@ -34,6 +34,8 @@ export interface Motion {
   time: number; horn: number; spin: number; rpm: number; throttle: number; speed: number; air: number; brake: number;
 }
 export type Spring = {
+  /** Move this part and its children in the driving view, metres to the right, up and back. */ seatOffset?: V;
+  /** Leave this part out when looking through the windscreen. */ outside?: boolean;
   /** Axis of the hinge. Default is X, like the jaw of a puppet. */ axis?: V;
   /** Radians at full throttle, 25 m/s and 1 g (forces in body coordinates). */
   throttle?: number; wind?: number; force?: V;
@@ -67,7 +69,6 @@ const silver = 'metal_bright', black = 'trim';
 export class BodyKit extends Kit {
   constructor(id: Monster, lod: number, readonly signs = new Signs(), spec?: Kit['spec']) { super(id, lod, spec); }
   readonly hinges: Hinge[] = [];
-  private onPin = false;
   private labels: ReturnType<Signs['reserve']>[] = [];
   get roof() { return this.floor + 1.22; }
   get belt() { return this.floor + .419; }
@@ -179,9 +180,10 @@ export class BodyKit extends Kit {
     const name = 'spring_' + key;
     if (this.hinges.some(h => h.name === name)) throw Error('Name each hinge once. Found ' + key + ' twice.');
     if (this.onPin) throw Error('A hinge goes on the frame. Put ' + key + ' beside the first hinge.');
+    if (this.onOutside) spec = { ...spec, outside: true };
     pin = this.point(pin);
     this.hinges.push({ name, pin, spec, axis: normal(this.direction(spec.axis ?? [1, 0, 0])) });
-    this.onPin = true; this.part(name, pin, draw); this.onPin = false;
+    this.part(name, pin, draw);
   }
   /** Sheet cut to a silhouette. The first path is the outline and any further paths are holes.
    * Slice at each corner. The pairs of intersections leave the holes empty. Each slice has its own two ends. */
