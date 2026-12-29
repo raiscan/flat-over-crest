@@ -16,5 +16,7 @@ test('the finger that has just pulled the handbrake does not turn the page with 
   const ctx = { device: 'gamepad', signs: 'letters', settings: () => structuredClone(DEFAULTS), consider: (s: { name: string }) => did.push(s.name), open: (page: string) => did.push(page), host: { sound() {}, purse, career: Object.assign(career, { start: (id: string) => did.push(id) }) } } as unknown as Ctx;
   career.enter('vesper'); purse.unwrapped('pip'); const done = career.finish('l1', { time: 30, bumps: 0, jump: 0, speed: 0, flicks: 0 }, 'pip');
   const page = new CareerResultsScreen(ctx, { next: road => did.push(`ready ${road.spec.id}`), replay() {}, retry() {}, quit: () => did.push('quit') }), el = page.el as unknown as El; page.show({ time: 30 } as ResultsData, done); page.enter();
-  expect(el.textContent).toContain('Passed'); for (now = 5100; now < 6000; now += 100) { page.nav('ok'); page.nav('back'); } expect(did).toEqual([]); now = 6200; page.nav('tabL'); expect(did.splice(0)).toEqual(['Stop!', 'setup']); page.nav('ok'); expect(did).toEqual(['l2']); page.nav('back'); expect(did).toEqual(['l2', 'quit']); page.leave();
+  expect(el.textContent).toContain('Passed'); for (now = 5100; now < 6000; now += 100) { page.nav('ok'); page.nav('back'); } expect(did).toEqual([]); now = 6200; page.nav('tabL'); expect(did.splice(0)).toEqual(['Stop!', 'setup']);
+  page.nav('right'); page.nav('tabL'); expect(did.splice(0)).toEqual(['Go!', 'setup']);
+  page.nav('left'); page.nav('ok'); expect(did).toEqual(['l2']); page.nav('back'); expect(did).toEqual(['l2', 'quit']); page.leave();
 });

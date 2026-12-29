@@ -221,6 +221,7 @@ export class ActionBar {
   private items: { act: () => void; el: HTMLElement }[] = [];
   private index = 0;
   constructor(private ctx: Ctx) {}
+  get selected(): (() => void) | undefined { return this.items[this.index]?.act; }
   set(actions: { label: string; act: () => void }[], focus = 0): void {
     clear(this.el);
     this.items = actions.map(({ label, act }, i) => {
