@@ -109,6 +109,7 @@ type Drive = number | { visible: number };
 // A known exception has to match the drive we watched even when it comes back inside the usual spread. The same time stands for both settings unless the second is given.
 const UNUSUAL: Record<string, [why: string, off?: Drive, on?: Drive]> = {
   'moonster pass-1': ['on the tar of the pass the computer wins by keeping to the track in 162.33 s, on the gravel of the château the best line saves a tenth of the time', 162.33],
+  'moonster chateau-1': ['on the gravel of the château its best line saves five and a half seconds on the computer keeping to the track, on the tar of the pass nothing', 77.09653],
   'daft ferry-1': ['measured before and after the new city with the same result; what is usual for it moved, for it gains more between wide walls than between containers'],
   'longweekend storm-1': ['on the same rough fork the driver following the lamps beats the planned line by over fifteen seconds', 175.07379],
   'boilwash storm-1': ['the driver following the rough fork by sight saves only six tenths on the planned line and gains barely a tenth with help', 145.07797],
@@ -119,6 +120,7 @@ const UNUSUAL: Record<string, [why: string, off?: Drive, on?: Drive]> = {
   'tabby storm-1': ['the smooth way by sight beats the rough dirt line by nearly nine seconds with light help', 138.23847],
   'carousel storm-1': ['on the smooth way by sight it gains over ten seconds on the dirt line, nearly three of those from light help', 130.4464],
   'teatime storm-1': ['with Real cars the rough way takes 133.36 s on the planned line but 146.62 s following the lamps with light help', 137.1988, { visible: 146.62499 }],
+  'settee storm-1': ['with light help the driver following the smooth way by sight saves over four seconds on the planned line', 144.10204],
   'elbows storm-1': ['the two drivers are only four hundredths apart on the rough way with long gears', 146.79127],
   'lighthouse storm-1': ['with the long gears it reaches 166 km/h against 154 and gains nearly six seconds in the fork alone', 142.05158],
   'flatpack storm-1': ['with or without Real cars, its best unaided run by sight holds 34 m/s on the rough way', { visible: 149.75213 }, { visible: 150.84383 }],
