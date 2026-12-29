@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { CIRCUITS, DUST, OPEN, RANDOM, Surface, type GroundHit } from '../../src/contracts.ts';
+import { overEdge, Rescue } from '../../src/game/rescue.ts';
 import { suits } from '../../src/shared/fit.ts';
 import { TEAM } from '../../src/sim/tuning.ts';
 import { createBot, createVehicle } from '../../src/sim/index.ts';
@@ -67,6 +68,23 @@ test('the campers stand clear of the road, and all five bends have a crowd behin
     }
   }
   expect(gap).toBeGreaterThan(5);
+});
+
+test('a car stranded just below the ridge gets the same three seconds as one far off the road', () => {
+  const v = createVehicle(stage, g, 'vesper', { ...TEAM, ...suits(spec, 'vesper') }), c = v.state, dt = 1 / 60;
+  const rescue = new Rescue(), wait = { steer: 0, brake: 0, handbrake: 0, throttle: 0, shiftDown: false, shiftUp: false };
+  const at = 5225 + b, psi = r.psi[at]!;
+  v.place(5225, 2.7, true, 18);
+  c.vel[0] = 4 * Math.cos(psi) - 18 * Math.sin(psi); c.vel[2] = -4 * Math.sin(psi) - 18 * Math.cos(psi);
+  let fallen = 0, caught = 0;
+  for (let i = 1; i <= 360; i++) {
+    v.step(dt, wait, []);
+    const below = overEdge(stage, c, Math.round(c.s) + b);
+    if (below && !fallen) fallen = i;
+    if (rescue.step(c, wait, r, g, dt, below) !== 'no') { caught = i; break; }
+  }
+  expect(fallen).toBeGreaterThan(0); expect((caught - fallen) * dt).toBeWithin(2.95, 3.1);
+  expect(c.d).toBeWithin(5, 19.99);
 });
 
 test('a car, a motorbike and a truck reach the observatory without help', () => {

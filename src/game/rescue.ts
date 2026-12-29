@@ -10,6 +10,9 @@ export const arrived = (road: RoadData, { s, d }: Pick<VehicleState, 's' | 'd'>)
 const ASIDE = 9;
 export const offLimits = (stage: StageData, { s, d }: Pick<VehicleState, 's' | 'd'>): boolean => { const { shut } = stage, q = s % stage.road.lap!; return isShut(stage) && (shut!.side ? d * shut!.side : Math.abs(d)) > ASIDE && q > shut!.from && q < shut!.to; };
 
+/** A car can come to rest on the face of the ridge well inside the usual twenty metres. */
+export const overEdge = (stage: StageData, car: VehicleState, at: number): boolean => stage.spec.place === 'nose' && car.pos[1] < stage.road.y[at]! - 4 && Math.abs(car.d) > room(stage.road, at, car.d);
+
 /** seconds until the car is put back, and in a lake */
 const WAIT = 3, SINK = 1.7;
 /** by the sea: so many metres under the road and over the water, and somebody is caught in the air; so many seconds later he stands on the road again */
