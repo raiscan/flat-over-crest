@@ -36,16 +36,28 @@ export const PRACTICE_CSS = css`
 .foc.compact .mile-note { max-width: 506u; padding: 10u 16u; }
 .foc.compact .mile-note .answer { font-size: 35u; }
 .foc.compact .mile-note .words { font-size: 24u; }
+/* Thumbs need the bottom half. The dials and pause button sit just below these boards. */
+.foc.touching .mile-clock { gap: 10u; padding: 8u 12u; }
+.foc.touching .mile-clock svg { width: 84u; height: 96u; }
+.foc.touching .mile-clock > div { display: grid; column-gap: 18u; align-items: center; }
+.foc.touching .mile-clock .now { font-size: 46u; margin: 0; }
+.foc.touching .mile-clock .pair { grid-area: 1 / 2 / 3 / 3; display: grid; gap: 4u; }
+.foc.touching .mile-clock .pair > div { display: flex; gap: 10u; align-items: baseline; justify-content: space-between; }
+.foc.touching .mile-note { padding: 6u 14u; max-width: 540u; }
+.foc.touching .mile-note .target { font-size: 24u; }
+.foc.touching .mile-note .answer { font-size: 32u; margin: 1u 0; }
+.foc.touching .mile-note .words { font-size: 23u; line-height: 1.1; }
 `;
 
 type Units = 'mph' | 'kmh';
 const unitsOf = (units: Units) => units === 'mph' ? ' mph' : ' km/h';
-const angle = (a: number) => Math.round(180 * a / Math.PI) + '°';
+const full = Math.ceil(180 * steering.flickAngle / Math.PI);
 const term = (p: Practice) => p.result === 'fine' ? 'With distinction' : p.result === 'pass' ? 'That would pass' : 'Have another go';
 
 function flick(p: Practice, units: Units): [string, string] {
   const speed = (units === 'mph' ? '31–37' : '50–60') + unitsOf(units);
-  const round = ' · ' + angle(p.angle) + ' of ' + angle(steering.flickAngle);
+  const degrees = 180 * p.angle / Math.PI, nearest = Math.round(degrees);
+  const round = ' · ' + (nearest === full ? degrees.toFixed(1) : nearest) + '° of ' + full + '°';
   switch (p.reason) {
     case 'slow': return ['Too slow · ' + speedValue(p.speed, units) + unitsOf(units), 'Try ' + speed + ' before you lift off.'];
     case 'power': return ['Still on the power', 'Lift off before you steer across.'];
