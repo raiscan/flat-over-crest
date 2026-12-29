@@ -1,5 +1,5 @@
 import {
-  CAR_SPEC, Hit, Surface, limitOf, liveryOf, type Aids, type AudioFrame, type CarId, type CameraMode, type Controls, type Fit, type Ground, type GroundHit, type Reel, type RivalFrame, type SceneFrame,
+  AIDS, CAR_SPEC, Hit, Surface, limitOf, liveryOf, type Aids, type AudioFrame, type CarId, type CameraMode, type Controls, type Fit, type Ground, type GroundHit, type Reel, type RivalFrame, type SceneFrame,
   type Settings, type ShedCar, type SimEvent, type StageData, type StageSpec, type Vehicle, type VehicleState, type WorldView,
 } from '../contracts.ts';
 import { createAudio } from '../audio/index.ts';
@@ -472,7 +472,7 @@ class Rally {
   private applySettings(value: Settings): void {
     const previous = this.settings;
     this.settings = value;
-    if (value.help !== previous.help || value.help === 'custom' && value.aids !== previous.aids) this.hillBook.help = undefined;
+    if (value.help !== previous.help || value.help === 'custom' && AIDS.some(id => value.aids[id] !== previous.aids[id])) this.hillBook.help = undefined;
     if (value.camera !== previous.camera && DRIVE_CAMERAS.includes(value.camera)) {
       this.mode = value.camera;
       this.rig?.cut();
@@ -953,7 +953,7 @@ class Rally {
   /** No loading, countdown, road penalties or change of car between tries. */
   private climb(bike: HillBike): void {
     this.clock = this.ticks = this.trip = this.rumbleAt = this.rumbleHit = this.rumbleLight = 0;
-    this.tape.prepare(72); this.phase = 'running'; this.round.next();
+    this.tape.prepare(72); this.phase = 'running'; this.round.next(); this.input.straighten();
     const best = this.hillBook.best(bike.hill), film = best?.ghost ?? null;
     this.scene.hillMark = best; this.scene.hill = bike.hill.hill;
     this.ghost = this.requested?.options.ghost && !inShed(bike.id) && best && Ghost.carOf(film) === best.bike

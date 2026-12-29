@@ -10,7 +10,7 @@ import { carPhoto } from './cups.ts';
 import { css } from './css.ts';
 import { clear, h, toggle } from './dom.ts';
 import { icon, medalDisc } from './glyphs.ts';
-import { Shots } from './stages.ts';
+import { ghostOn, Shots } from './stages.ts';
 import type { NavInput } from './types.ts';
 
 export const CLIMB_CSS = css`
@@ -173,7 +173,7 @@ export class HillsScreen implements Screen {
   }
   private go() {
     const hill = HILLS[this.index];
-    this.ctx.host.sound('select'); this.ctx.host.startStage(hill, { ghost: true, bike: this.bike });
+    this.ctx.host.sound('select'); this.ctx.host.startStage(hill, { ghost: ghostOn(), bike: this.bike });
   }
   place() { return HILLS[this.index].place; }
   says() { return [HILLS[this.index].name, CAR_SPEC[this.bike].name, 'Driving help', HELP_NAME[this.help], this.note.textContent!]; }

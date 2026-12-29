@@ -126,6 +126,12 @@ test('two windows, a full book, a broken flag and a reset all leave every old sa
     disk.set('foc.v1.climb', saved); expect(new HillBook(store).best(hill)).toBeNull();
   }
   b.reset(); expect([...disk]).toEqual(old); expect(b.best(hill)).toBeNull();
+  // Two films that don't fit. Both flags do.
+  const c = new HillBook(store), film = () => 'x'.repeat(401);
+  c.keep(hill, mark, film); c.keep(HILLS[1], { ...mark, height: 20 }, film);
+  expect(c.best(hill)?.ghost).toHaveLength(401);
+  const again = new HillBook(store); expect(again.best(hill)?.height).toBe(mark.height); expect(again.best(HILLS[1])?.height).toBe(20);
+  b.reset();
   const blocked = new HillBook(() => { throw new Error('blocked'); });
   expect(blocked.keep(hill, mark, () => null)).toBe(true); expect(blocked.best(hill)?.height).toBe(mark.height);
 });
@@ -136,7 +142,7 @@ test('the ghost follows both tyres off centre all the way to the mark', async ()
   for (let i = 1; i <= 120 * 66 && !bike.end; i++) {
     bike.step(dt, full, []); if (!(i % 2) || bike.end) tape.push(bike.state, i * dt);
   }
-  expect(bike.end).not.toBeNull();
+  expect(bike.end).not.toBeNull(); expect(bike.time).toBe(Math.round(bike.time * 120) / 120);
   const ghost = Ghost.open(packGhost(tape, stage.road, hill, bike.id), stage.road, hill)!;
   const last = ghost.sample(ghost.duration);
   for (let i = 0; i < 3; i++) expect(Math.abs(last.pos[i] - bike.state.pos[i])).toBeLessThan(.01);

@@ -9,6 +9,7 @@ import { altitude, HillScore, HillsScreen } from '../../src/ui/climb.ts';
 import type { Ctx } from '../../src/ui/core.ts';
 import { PauseScreen } from '../../src/ui/menus.ts';
 import { Hud } from '../../src/ui/hud.ts';
+import { wantGhost } from '../../src/ui/stages.ts';
 import type { HudFrame, StartOptions } from '../../src/ui/types.ts';
 
 beforeAll(open); afterAll(close);
@@ -28,6 +29,8 @@ test('a car driver can ride at once and keeps the car', () => {
   page.nav('ok'); page.nav('back');
   expect(starts).toEqual([{ bike: 'conker', ghost: true }]); expect(where).toEqual([HILLS[0].id, 'race']);
   expect(settings.car).toBe('vesper');
+  wantGhost(false); page.nav('ok'); wantGhost(true);
+  expect(starts[1].ghost).toBe(false);
 });
 
 test('choose any available solo bike, and only those, with the two shoulder buttons', () => {

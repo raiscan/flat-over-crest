@@ -85,6 +85,7 @@ export class HillBike implements Vehicle {
   markS = 0;
   time = 0;
   after = 0;
+  private ticks = 0;
 
   constructor(readonly stage: StageData, private readonly ground: Ground, readonly id: Bike, tuning = tuningFor(id), drive?: HillDrive) {
     this.hill = hillById(stage.spec.id)!;
@@ -108,7 +109,7 @@ export class HillBike implements Vehicle {
     car.vel.fill(0); car.angVel.fill(0); this.rates.fill(0);
     for (const w of car.wheels) { w.steer = w.travel = w.spin = w.spinRate = w.slipLat = w.slipLong = 0; }
     this.end = null; this.started = fast > 0 || s > 0; car.speed = fast;
-    this.request = this.accumulator = this.time = this.after = this.lost = this.bounce = this.rise = this.lift = this.tip = this.yaw = this.aimed = this.roll = this.spin = 0;
+    this.ticks = this.request = this.accumulator = this.time = this.after = this.lost = this.bounce = this.rise = this.lift = this.tip = this.yaw = this.aimed = this.roll = this.spin = 0;
     this.markS = this.markX = this.height = 0;
     this.drive.reset(car);
     this.x = x; this.s = s - b.wheelbase / 2;
@@ -170,7 +171,7 @@ export class HillBike implements Vehicle {
       this.aimed = this.yaw; // the rider chose the line, even with all the steering help on
       this.started = true;
     }
-    this.time += dt;
+    this.time = ++this.ticks / HZ; // a tie with the clock is a tie
     const h = this.ground.sample(this.x, -this.s, this.tyre), v = car.speed, g = c.gravity, a = this.slope(), normal = g * dcos(a);
     const surface = surfaces[h.surface], help = this.aids.slides * .25, line = this.aids.lane * .25;
     const grass = this.hill.hill === 'grass', rock = this.hill.hill === 'rock';
