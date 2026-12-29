@@ -1,5 +1,5 @@
 import { Bend, listen, type BodySound, type Steps } from '../shared/monster-sound.ts';
-import { bodyNoise } from './monster.ts';
+import { bodyNoise, hornGain } from './monster.ts';
 import { knockSpeed } from '../shared/monster-impact.ts';
 import { monster } from '../shared/monsters.ts';
 import type { AudioFrame, CoDriverId, GarageBike, HornKind, ShedCar, SimEvent, Trick, Vec3, VehicleState } from '../contracts';
@@ -44,6 +44,7 @@ export class ShedSound {
   private readonly passenger?: Passenger;
   private readonly takes = new Map<Noise | 'call' | 'crowd', number>();
   private nextCall = 0;
+  private hornLevel?: number;
   private readonly live = new Set<AudioBufferSourceNode>();
   private frame?: AudioFrame;
   private last = -1;
@@ -221,6 +222,7 @@ export class ShedSound {
     const own = typeof name !== 'string', take = own ? 0 : this.takes.get(name) ?? 0;
     const buffer = own ? bodyNoise(ctx, name) : crowd ? this.library.get('crowd') : this.noise(name, take);
     if (!buffer) return;
+    if (own && name === this.shell?.horn) amount *= this.hornLevel ??= hornGain(buffer.getChannelData(0));
     if (!own) this.takes.set(name, (take + 1) % 4);
     const player = ctx.createBufferSource(), volume = ctx.createGain();
     player.buffer = buffer;

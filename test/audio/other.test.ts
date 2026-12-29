@@ -8,7 +8,7 @@ import { OtherCar } from '../../src/audio/other';
 import { Horn } from '../../src/audio/horn';
 import { knock, type Steps } from '../../src/shared/monster-sound.ts';
 import { bodyFor } from '../../src/gfx/monsters/rack.ts';
-import { bodyNoise } from '../../src/audio/monster.ts';
+import { bodyNoise, hornGain } from '../../src/audio/monster.ts';
 import { ShedSound } from '../../src/audio/tricks';
 import { vehicleState } from '../../src/game/pose';
 
@@ -270,6 +270,7 @@ test('on the same Pogo the new horn is heard in the garage, on film and on the o
   const horn = bodyNoise(ctx, bodyFor('pogo', 'overbite')!.horn!), played = () => nodes.BufferSource.filter(p => p.buffer === horn);
   mixer.setCar('pogo'); mixer.honk('own'); expect(played()).toHaveLength(0);
   mixer.setCar('pogo', false, null, 'overbite'); mixer.honk('own'); expect(played()).toHaveLength(1);
+  expect(played()[0].to.gain.value).toBeCloseTo(hornGain(horn.getChannelData(0)), 5);
   rival.id = 'pogo'; rival.livery.body = 'overbite'; rival.horn = true;
   other.update(rival, frame, 2); expect(played()).toHaveLength(2);
   events.push({ type: 'trick', what: 'rearup', size: 1, pos: [0, 0, 0] });
@@ -295,4 +296,13 @@ test('a moving ram, one sound per bend, two loose clips and a heavy landing on t
   shed.event({ type: 'land', speed: 4 }, 2.15); shed.event({ type: 'land', speed: 6 }, 3); expect(heard(thump)).toHaveLength(1);
   knock(car, ring); knock(car, ring); knock(car, thump); at(3.05); at(3.1);
   expect(heard(ring)).toHaveLength(3); expect(heard(thump)).toHaveLength(2);
+});
+
+test('a chorus stays as loud as one trumpet, without turning up the quiet parts', () => {
+  const call = new Float32Array(12000);
+  expect(hornGain(call)).toBe(1);
+  call.fill(.08); expect(hornGain(call)).toBe(1);
+  call.fill(.64, 4321, 4321 + 3600);
+  expect(hornGain(call)).toBeCloseTo(.14 / .64, 5);
+  expect(hornGain(new Float32Array(2200).fill(.5))).toBeCloseTo(.28, 5);
 });

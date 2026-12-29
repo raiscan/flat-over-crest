@@ -146,10 +146,10 @@ test('a hinge follows a turned panel, and folded beams and curved pipes meet at 
   })).triangles).toBeGreaterThan(1000);
 });
 
-test('a level head, the car going by and a blind that slips one place on a hard landing, even on film', () => {
+test('pitch, passing cars, tricks and hard landings carry through to the replay', () => {
   const k = new BodyKit('sixpence', 0);
   let pitch = 0, pass = 0, landings = 0, toots = 0;
-  k.spring('blind', [0, 2, 0], { move(m) { ({ pitch, pass, landings, toots } = m); return 0; } }, () => {});
+  k.spring('motion', [0, 2, 0], { move(m) { ({ pitch, pass, landings, toots } = m); return 0; } }, () => {});
   const s = springs(k.hinges), car = vehicleState(), host = vehicleState();
   car.quat = [Math.sin(.3), 0, 0, Math.cos(.3)]; host.pos[0] = -3.1; host.vel[2] = -4;
   const m: Moment = { car, time: 0, dt: 1 / 60, events: [], push: [0, 0, 0], parked: false, inside: false, race: {} as Moment['race'], host };
@@ -273,4 +273,13 @@ test('a bumper takes the hardest knock in a picture, including on a seek', () =>
   s.update(m); expect(age).toBeCloseTo(.2); expect(speed).toBe(3);
   m.reel.time = 2.4; s.update(m); expect(age).toBeCloseTo(.4); expect(speed).toBe(14);
   m.reel.time = 1; s.update(m); expect(age).toBe(Infinity); expect(speed).toBe(0);
+});
+
+test('a coloured bulb can face the crowd on either side without adding lamps to the nose', () => {
+  const lamp = (finish: string) => draw(k => k.both(s => k.oval(finish, [s, 2.8, 0], [.03, .03, .03])));
+  const { table } = assemble('stilts', 0, lamp('bulb_ffda83'));
+  expect(table.bulb_ffda83.base[0]).toBe(1);
+  expect(table.bulb_ffda83.base[1]).toBeCloseTo(.701, 2);
+  expect(table.bulb_ffda83.base[2]).toBeCloseTo(.227, 2);
+  expect(() => assemble('stilts', 0, lamp('bulb_badhex'))).toThrow('Unknown finish');
 });
