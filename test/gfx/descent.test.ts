@@ -1,10 +1,11 @@
 import { expect, test } from 'bun:test';
-import type { SimEvent, Vec3 } from '../../src/contracts.ts';
+import { CAR_SPEC, type SimEvent, type Vec3 } from '../../src/contracts.ts';
 import { CameraRig, newCamera } from '../../src/game/camera.ts';
 import { RunTape } from '../../src/game/pose.ts';
 import { act } from '../../src/gfx/shed/bikes.ts';
 import { offset } from '../../src/gfx/shed/crew.ts';
 import type { Moment } from '../../src/gfx/shed/index.ts';
+import { FRAME } from '../../src/shared/bikes.ts';
 import { HILLS } from '../../src/shared/climb.ts';
 import { LEVELS } from '../../src/shared/help.ts';
 import { vehicleState } from '../../src/shared/pose.ts';
@@ -13,6 +14,12 @@ import { createGround, generateStage } from '../../src/stage/index.ts';
 import { gas } from '../sim/fixture.ts';
 
 const dt = 1 / 120, hill = HILLS[0], stage = await generateStage(hill), ground = createGround(stage);
+
+// Include the first turn in the air. When a biker meets a rock the bike can be several metres lower already.
+function pictureHeight(camera: ReturnType<typeof newCamera>, p: Vec3) {
+  const axis = (v: Vec3) => v.reduce((a, b, j) => a + (p[j] - camera.pos[j]) * b, 0);
+  return axis(camera.up) / (-axis(camera.back) * Math.tan(camera.fov / 2));
+}
 
 function follow(bike: HillBike, bank = stage, floor = ground) {
   const who = act(bike.id);
@@ -24,7 +31,7 @@ function follow(bike: HillBike, bank = stage, floor = ground) {
     rig.update(car, 'chase', false, 0, dt);
   };
   const point = (part: string) => {
-    const { car } = m, p = who.pose('crew_rider_' + part, [0, 0, 0, 1], [0, 0, 0])!;
+    const { car } = m, p = who.pose(part === 'wheel_FL' ? part : 'crew_rider_' + part, [0, 0, 0, 1], [0, 0, 0])!;
     const out: Vec3 = [0, 0, 0];
     offset(out, car.pos, car.quat, p.at[0], p.at[1], p.at[2]);
     expect(Math.hypot(...p.q)).toBeCloseTo(1, 4);
@@ -45,12 +52,16 @@ test('the rider lands on the face and gets to their feet as the bike goes on dow
     update();
     if (i % 2) continue;
     tape.push(bike.state, i * dt);
+    if (i <= 126) {
+      expect(Math.abs(pictureHeight(camera, bike.state.pos))).toBeLessThan(.91);
+      const [x, y, z] = point('head'), tyre = point('wheel_FL');
+      expect(Math.hypot(x - tyre[0], y - tyre[1], z - tyre[2])).toBeGreaterThan(CAR_SPEC.conker.radius);
+    }
     const hip = point('chest'), [x, y, z] = hip;
     chest.push(hip);
     expect(y).toBeGreaterThan(ground.height(x, z) + .1);
     if (i > 155) {
-      const axis = (v: Vec3) => v.reduce((a, b, j) => a + (hip[j] - camera.pos[j]) * b, 0);
-      expect(Math.abs(Math.atan2(axis(camera.up), -axis(camera.back)))).toBeLessThan(camera.fov * .47);
+      expect(Math.abs(pictureHeight(camera, hip))).toBeLessThan(.94);
     }
   }
   const [x, y, z] = chest[360], atRest = chest[158];
@@ -65,6 +76,30 @@ test('the rider lands on the face and gets to their feet as the bike goes on dow
   }
   bike.place(0); update();
   expect(point('chest')[1]).toBeLessThan(1.25);
+});
+
+test('a bike can land on a handlebar or the side of a tyre without burying either in the dune', () => {
+  const bike = new HillBike(stage, ground, 'conker'), car = bike.state, events: SimEvent[] = [], full = gas();
+  const [width, height, fore] = FRAME.conker.grip, half = bike.tuning.chassis.wheelbase / 2;
+  const p: Vec3 = [0, 0, 0];
+  const space = (x: number, y: number, z: number) => {
+    offset(p, car.pos, car.quat, x, y, z);
+    return p[1] - ground.height(p[0], p[2]);
+  };
+  bike.setAids(LEVELS.off);
+  for (let i = 0; !bike.end && i < 4000; i++) bike.step(dt, full, events);
+  expect(bike.end).toBe('back');
+  let bars = Infinity, tyres = Infinity;
+  for (let i = 0; i < 216; i++) {
+    bike.step(dt, full, events);
+    for (const side of [-1, 1]) {
+      bars = Math.min(bars, space(width * side, height, fore));
+      const radius = side < 0 ? CAR_SPEC.conker.radius : CAR_SPEC.conker.rear?.[0] ?? CAR_SPEC.conker.radius;
+      tyres = Math.min(tyres, space(0, radius, (half + radius) * side));
+    }
+  }
+  expect(bars).toBeWithin(-.01, .03);
+  expect(tyres).toBeWithin(-.08, .1);
 });
 
 test('the rider throws both hands up on top and has the bars back at the start', () => {
@@ -112,6 +147,7 @@ test('the camera looks over the boulders to see the rider get up', async () => {
     bike.step(dt, full, events); update();
     if (i < 48 || i % 6) continue;
     const head = point('head'), p = camera.pos;
+    expect(Math.abs(pictureHeight(camera, head))).toBeLessThan(.84);
     let hit = false;
     for (let j = 1; j < 12; j++) {
       const t = j / 12, x = p[0] + (head[0] - p[0]) * t, y = p[1] + (head[1] - p[1]) * t, z = p[2] + (head[2] - p[2]) * t;

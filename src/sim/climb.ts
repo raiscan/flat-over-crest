@@ -1,6 +1,6 @@
 /** The tyres of a hill bike work along the slope. The wheelbase, not a metre of road in the middle of the hill, says how steep it is. */
 import { Surface, type Aids, type Controls, type Ground, type GroundHit, type SimEvent, type StageData, type Vehicle, type VehicleState } from '../contracts.ts';
-import { LID, type Bike } from '../shared/bikes.ts';
+import { FRAME, LID, type Bike } from '../shared/bikes.ts';
 import { hillById, room, rut, shelf, summit, type Hill } from '../shared/climb.ts';
 import { LEVELS } from '../shared/help.ts';
 import { clamp, lerp, saturate, smoothstep } from '../shared/mathx.ts';
@@ -79,6 +79,7 @@ export class HillBike implements Vehicle {
   private lost = 0;
   private bounce = 0;
   private rise = 0;
+  private side = 1;
   started = false;
   end: End | null = null;
   height = 0;
@@ -146,6 +147,10 @@ export class HillBike implements Vehicle {
         car.shed![0] = 0;
         events.push({ type: 'trick', what: 'pizza', pos: [x, this.ground.height(x, z) + .045, z], size: .65 });
       }
+      // The rider gets off on the left. Tip right, unless a bank or a boulder sends it the other way.
+      const dx = .72 * dcos(this.yaw), dz = -.72 * dsin(this.yaw);
+      const bank = this.ground.height(this.x + dx, -this.s + dz) - this.ground.height(this.x - dx, -this.s - dz);
+      this.side = end === 'back' || bank < (end === 'stuck' ? .68 : 0) ? -1 : 1;
       if (end === 'back') this.rise = 2.2;
       if (end === 'cheese') { this.rise = 3.5; car.speed = -2; }
       if (end === 'rock') {
@@ -267,7 +272,7 @@ export class HillBike implements Vehicle {
     else {
       if (this.id === 'margherita') car.shed![0] = Math.min(1, t / LID);
       car.shed![1] = t;
-      this.roll = lerp(this.roll, 1.32 + .14 * dsin(t * 14) * (1 - smoothstep(1, 2, t)), dt * 5);
+      this.roll = lerp(this.roll, 1.32 * this.side + .14 * dsin(t * 14) * (1 - smoothstep(1, 2, t)), dt * 5);
       // The bars dig in. Be at rest before the tape runs out or the wheels keep throwing dirt for ever.
       const free = 1 - smoothstep(4.32, 5.9, t);
       car.speed = free ? clamp(was - dt * (g * dsin(slope) + clamp(was * 3, -1, 1) * 2.8), -13 * free, 36 * free) : 0;
@@ -288,6 +293,19 @@ export class HillBike implements Vehicle {
     this.publish();
   }
 
+  /** A fallen bike may be sliding on its bars or on the side of a tyre. How far is that point under the ground? */
+  private under(x: number, y: number, z: number, radius = 0) {
+    const { pos: p, quat: q } = this.state;
+    const a = 2 * (q[1] * z - q[2] * y), b = 2 * (q[2] * x - q[0] * z), c = 2 * (q[0] * y - q[1] * x);
+    const px = p[0] + x + q[3] * a + q[1] * c - q[2] * b, py = p[1] + y + q[3] * b + q[2] * a - q[0] * c, pz = p[2] + z + q[3] * c + q[0] * b - q[1] * a;
+    if (!radius) return this.ground.height(px, pz) - py;
+    const h = this.ground.sample(px, pz, this.tyre);
+    // Project the circular rim onto the ground normal, then measure along the vertical.
+    const nx = 1 - 2 * (q[1] * q[1] + q[2] * q[2]), ny = 2 * (q[0] * q[1] + q[2] * q[3]), nz = 2 * (q[0] * q[2] - q[1] * q[3]);
+    const lean = nx * h.nx + ny * h.ny + nz * h.nz;
+    return h.y - py + radius * Math.sqrt(Math.max(0, 1 - lean * lean)) / Math.max(.42, h.ny);
+  }
+
   private publish() {
     const car = this.state, { x, s, yaw, pitch, roll, ground } = this, c = this.tuning.chassis;
     const fork = car.wheels[0].travel, back = car.wheels[2].travel, body = pitch + datan((back - fork) / c.wheelbase);
@@ -301,6 +319,13 @@ export class HillBike implements Vehicle {
     car.pos[0] -= dsin(yaw) * dsin(pitch) * drop;
     car.pos[1] -= dcos(pitch) * drop;
     car.pos[2] -= dcos(yaw) * dsin(pitch) * drop;
+    if (this.after && this.end !== 'top') {
+      const grip = FRAME[this.id].grip, half = c.wheelbase * .5;
+      const bars = Math.max(this.under(-grip[0], grip[1], grip[2]), this.under(grip[0], grip[1], grip[2]));
+      const rims = Math.max(this.under(0, c.radius + fork, -half, c.radius), this.under(0, c.radius + back, half, c.radius));
+      const saddle = Math.max(this.under(-.19, .69, .24), this.under(.19, .69, .24));
+      car.pos[1] += smoothstep(0, .18, this.after) * clamp(Math.max(bars, rims, saddle), 0, 2.7);
+    }
     for (let i = 0; i < 4; i++) {
       const front = i < 2, w = car.wheels[i], h = ground.sample(x + (front ? dx : 0), -s + (front ? dz : 0), this.tyre);
       w.px = x + (front ? dx : 0); w.pz = -s + (front ? dz : 0); w.py = y + (front ? dy : 0);
