@@ -19,7 +19,7 @@ import { createProps, type Props } from './props/index.ts';
 import { crowdWardrobe } from './props/layout.ts';
 import { frameYield, shownOn } from '../shared/card.ts';
 import { expect, fetchAhead, forget, listing, Overtaken, overtake, plenty, room } from '../shared/files.ts';
-import { kindsOf } from '../stage/species.ts';
+import { kindsOf, woodOf, type Wood } from '../stage/species.ts';
 import { groundFiles } from './ground.ts';
 import { lateLook, type Extra, type LaterLook } from './place/index.ts';
 import { CANNON } from '../shared/privateer/track.ts';
@@ -52,7 +52,7 @@ const RICHNESS: Record<Quality, { cover: number; flora: number; mirror: number; 
 const roomOver = (id: CarId | undefined): number => { const { size, top = size[1] } = CAR_SPEC[id ?? 'vesper']; return top > 3.4 ? top - 3.15 : 0; };
 const ownThings = (t: LaterLook['things']) => (t ? [t.models, ...[t.also ?? []].flat()].map(f => `props/${f}.glb`).concat(`props/${t.picture}.webp`) : []);
 /** what a stage is made of, as far as its place and its weather say so: all but a few hundred kilobytes */
-const stageFiles = (s: StageSpec): string[] => ['plants/plants.json', 'rocks/rocks.json', ...listing('plants/').filter(f => /^plants\/models\./.test(f) || /^plants\/[\w-]+\.txt$/.test(f) && f.slice(7, -4).split('-').includes(s.place)), ...(s.practice ? ['props/practice.glb'] : []), ...new Set((s.practice ? PRACTICE : GROUNDS[s.place]).layers.flatMap(l => groundFiles(l.name))), 'ground/ground.json', 'sky/sky.json', ...listing(`sky/${AIRS[s.look].sky}_`), 'props/surfaces.webp', 'props/people.webp', 'props/dressing.glb', `props/crowd-${crowdWardrobe(s.place)}.glb`, ...ownThings(lateLook(s.place)?.things), ...(s.place === 'medina' ? listing('props/medina') : [])].filter(f => listing(f).length);
+const stageFiles = (s: StageSpec): string[] => ['plants/plants.json', 'rocks/rocks.json', ...listing('plants/').filter(f => /^plants\/models\./.test(f) || /^plants\/[\w-]+\.txt$/.test(f) && f.slice(7, -4).split('-').some(p => s.practice ? p === 'jarvi' || p === 'fjell' : p === s.place)), ...(s.practice ? ['props/practice.glb'] : []), ...new Set((s.practice ? PRACTICE : GROUNDS[s.place]).layers.flatMap(l => groundFiles(l.name))), 'ground/ground.json', 'sky/sky.json', ...listing(`sky/${AIRS[s.look].sky}_`), 'props/surfaces.webp', 'props/people.webp', 'props/dressing.glb', `props/crowd-${crowdWardrobe(s.place)}.glb`, ...ownThings(lateLook(s.place)?.things), ...(s.place === 'medina' ? listing('props/medina') : [])].filter(f => listing(f).length);
 
 export class World implements WorldView {
   readonly r: Renderer; readonly car: Car; readonly cover: Cover; readonly fx: Effects; readonly props: Props; readonly loose: LooseThings; readonly animals: Animals; private hall: Hall; private joined: ReturnType<typeof addCar>; readonly stats = { fps: 0, scale: 1 }; private width = 0; private height = 0; private scale = 1;
@@ -69,24 +69,24 @@ export class World implements WorldView {
     if (instead) { this.turn++; overtake(spec ? stageFiles(spec) : []); } else if (spec) expect(stageFiles(spec)); if (!spec) return; if (!this.r.g.gl.isContextLost()) this.r.foresee(spec.place, spec.hill); const turn = this.turn;
     // plants unpack and decode while the road is being made; a moment later, so that whatever was given up has let go of them
     setTimeout(() => {
-      if (turn !== this.turn) return; const mayCome = !room.small || !this.road || this.road === spec.place; if (mayCome && this.hall.ready) { this.plant(spec.place); return; }
-      this.r.library.files(kindsOf(spec.place)).then(f => { if (turn === this.turn) expect(f); }).catch(() => {}); // on a small card those of the stage on the screen have to go first
-      if (mayCome) void this.seen.then(() => { if (turn === this.turn) this.plant(spec.place); }); // the very first car would otherwise stand in line behind them for the graphics card
+      if (turn !== this.turn) return; const wood = woodOf(spec), mayCome = !room.small || !this.road || this.road === wood; if (mayCome && this.hall.ready) { this.plant(wood); return; }
+      this.r.library.files(kindsOf(wood)).then(f => { if (turn === this.turn) expect(f); }).catch(() => {}); // on a small card those of the stage on the screen have to go first
+      if (mayCome) void this.seen.then(() => { if (turn === this.turn) this.plant(wood); }); // the very first car would otherwise stand in line behind them for the graphics card
     }, 0);
   }
-  /** the places of the stage loaded last and of the one before it */ private road: PlaceId | null = null; private before: PlaceId | null = null;
+  /** the places of the stage loaded last and of the one before it */ private road: Wood | null = null; private before: Wood | null = null;
   /**
    * Brings the plants of a place. They weigh up to 530 MB, those of all five places 1000, so beside them only one more place keeps its own:
    * the one on the road, or the one before it. On a small card none does. Called behind the loading page, never while driving.
    */
-  private plant(place: PlaceId) {
+  private plant(place: Wood) {
     const other = place === this.road ? this.before : this.road, names = kindsOf(place), lib = this.r.library;
     lib.keep(other && !room.small ? [...names, ...kindsOf(other)] : names); for (const k of names) lib.get(k).catch(() => {});
   }
   private nearing = '';
   fetchNext(specs: StageSpec[]) {
     const id = specs.map(s => s.id).join(); if (id === this.nearing) return; this.nearing = id;
-    void (async () => { if (await plenty()) for (const s of specs) for (const f of [...stageFiles(s), ...await this.r.library.files(kindsOf(s.place))]) { if (id !== this.nearing) return; await fetchAhead(f); } })().catch(() => { if (id === this.nearing) this.nearing = ''; });
+    void (async () => { if (await plenty()) for (const s of specs) for (const f of [...stageFiles(s), ...await this.r.library.files(kindsOf(woodOf(s)))]) { if (id !== this.nearing) return; await fetchAhead(f); } })().catch(() => { if (id === this.nearing) this.nearing = ''; });
   }
   /** the car in the garage, with or without a stage outside; false while there is no car yet */
   private atlas?: Atlas | null; private noMap(e: unknown) { this.atlas?.drop(); this.atlas = null; console.warn('Cannot show the map', e); }
@@ -121,7 +121,7 @@ export class World implements WorldView {
     if (stage.once) stage = { ...stage, road: stage.once }; // however often it is driven, a circuit is built once
     const turn = this.turn, r = this.r, wanted = () => { if (turn !== this.turn) throw new Overtaken(stage.spec.id); };
     for (const x of this.extras) { for (const v of x.veils ?? []) r.veils.splice(r.veils.indexOf(v) >>> 0, 1); x.unload(); } this.extras.length = 0;
-    const place = stage.spec.place; this.plant(place); if (place !== this.road) { this.before = this.road; this.road = place; } // nothing of the stage before is drawn any more; and even if this one is given up, it may still be at work with its plants
+    const place = stage.spec.place, wood = woodOf(stage.spec); this.plant(wood); if (wood !== this.road) { this.before = this.road; this.road = wood; } // nothing of the stage before is drawn any more; and even if this one is given up, it may still be at work with its plants
     // While the ground is painted, the helpers can already round the corners of the houses.
     if (place === 'medina' && !this.made.has(place)) this.made.set(place, lateLook(place)!.extras!(r));
     const city = this.made.get(place)?.find(x => x instanceof City);

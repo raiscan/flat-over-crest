@@ -7,6 +7,7 @@ import { newFit } from '../../src/shared/privateer/motor.ts';
 import { ARCH, LINE, LOOPS, PITS, RAMP, SPARE_MILE, loopAt, pit } from '../../src/shared/privateer/track.ts';
 import { createOwned } from '../../src/sim/workshop.ts';
 import { EVERY, createGround, generateStage } from '../../src/stage/index.ts';
+import { kindsOf, woodOf } from '../../src/stage/species.ts';
 import { checkTiles } from './checks.ts';
 
 const hit = {} as GroundHit;
@@ -15,6 +16,7 @@ beforeAll(async () => { stage = await generateStage(SPARE_MILE); ground = create
 
 test('all three clocks belong to one place, outside the calendar', () => {
   expect(checkTiles(stage)).toEqual([]);
+  expect(stage.scatter.map(group => group.kind).sort()).toEqual(kindsOf(woodOf(stage.spec)).sort());
   expect(EVERY.some(s => s.id === SPARE_MILE.id)).toBe(false);
   const r = stage.road;
   const preview = makePreview(r); expect(preview.xz.every(Number.isFinite) && preview.y.every(Number.isFinite)).toBe(true);
@@ -42,6 +44,7 @@ test('there is a level way across the pits and room beyond each hairpin', () => 
   for (let x = LOOPS[1].x as number; x <= LOOPS[2].x; x++) {
     ground.sample(x, LINE + PITS, hit);
     expect(hit.ny).toBeGreaterThan(.99);
+    expect(Math.abs(hit.d)).toBeLessThan(75); // within reach of the marshals on either side
     expect(LOOPS.some(l => l.surface === hit.surface)).toBe(true);
   }
   const c = stage.colliders.circles;
