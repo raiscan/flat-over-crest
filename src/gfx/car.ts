@@ -305,7 +305,7 @@ export class Car implements Drawable {
     this.loading = this.bring();
     try { await this.loading; } finally { this.loading = null; }
   }
-  private chosen() { return this.model?.id === this.want && this.model.mate === this.reader && this.model.shell === this.shell; }
+  chosen() { return this.model?.id === this.want && this.model.mate === this.reader && this.model.shell === this.shell; }
   private async bring() {
     while (!this.chosen()) {
       const id = this.want, mate = this.reader, shell = this.shell, current = () => this.want === id && this.reader === mate && this.shell === shell;

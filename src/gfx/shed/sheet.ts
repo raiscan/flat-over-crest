@@ -174,16 +174,17 @@ const LINEN = {
 };
 
 type Cover = { mesh: Mesh; size: Float32Array };
+type Ticket = CarId | 'matador';
 
 /** One fitting per machine. A late delivery goes on its own shelf, never onto the next machine. */
 export class Sheets implements Drawable {
   private prog: SurfacePrograms;
-  private shelf = new Map<CarId, Cover | null | undefined>();
+  private shelf = new Map<Ticket, Cover | null | undefined>();
   private now?: Cover;
   private pull = new Float32Array(4);
   constructor(private g: Device) { this.prog = compileSurface(g,LINEN); }
-  has(id: CarId) { return this.shelf.has(id); }
-  fit(id: CarId, car: Car, low: boolean) {
+  has(id: Ticket) { return this.shelf.has(id); }
+  fit(id: Ticket, car: Car, low: boolean) {
     this.shelf.set(id,null);
     void drape(car.underSheet(),low).then(({ vertices, index, size }) => {
       const mesh = this.g.mesh({ data: [{ bytes: vertices, stride: 32, attributes: [
@@ -195,10 +196,11 @@ export class Sheets implements Drawable {
     }).catch(e => { console.warn('Cannot fit the sheet',e); this.shelf.set(id,undefined); });
   }
   stand(shed: NonNullable<SceneFrame['shed']>, cut: boolean) {
-    const next = shed.pull === undefined ? undefined : this.shelf.get(shed.id) ?? undefined;
+    const id = shed.red ? 'matador' : shed.id;
+    const next = shed.pull === undefined ? undefined : this.shelf.get(id) ?? undefined;
     const t = Math.max(0,shed.pull ?? 0);
     this.pull[1] = cut || next !== this.now ? t : this.pull[0]; this.pull[0] = t;
-    this.now = next; return shed.pull === undefined || this.has(shed.id) && this.shelf.get(shed.id) !== null;
+    this.now = next; return shed.pull === undefined || this.has(id) && this.shelf.get(id) !== null;
   }
   draw(pass: 'g' | 'shadow' | 'probe', index: number) {
     if (!this.now || pass === 'probe' || index>1) return;
