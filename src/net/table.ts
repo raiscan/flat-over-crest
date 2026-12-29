@@ -10,7 +10,7 @@
 import type { CarId, CoDriverId, Fit, HornKind, Livery, Settings, SimEvent, StageSpec } from '../contracts.ts';
 
 /** what the other computer needs to show somebody's car */
-export interface Entry { car: CarId; livery: Livery; metal: Settings['metal']; tyres: Fit['tyres']; horn: HornKind; /** the option "Real cars"; a page from before it says nothing */ real?: boolean; /** the co-driver, for a machine on which one sees them; the same goes for this */ mate?: CoDriverId }
+export interface Entry { /** can turn a stage round */ ways?: true; car: CarId; livery: Livery; metal: Settings['metal']; tyres: Fit['tyres']; horn: HornKind; /** the option "Real cars"; a page from before it says nothing */ real?: boolean; /** the co-driver, for a machine on which one sees them; the same goes for this */ mate?: CoDriverId }
 export interface Seat {
   entry: Entry;
   /** false while the line is broken; the seat is kept for a while */
@@ -147,6 +147,7 @@ export class TableHost {
   private settle(): void {
     const t = this.table, [a, b] = t.seats;
     if (t.phase === 'lobby' && a?.ready && b?.ready && t.stage) {
+      if (t.stage.back && (!a.entry.ways || !b.entry.ways)) { a.ready = b.ready = false; return; }
       t.phase = 'loading'; t.race++; t.go = this.waiting = 0; t.cars = [a.entry, b.entry];
       for (const s of [a, b]) { s.ready = s.loaded = s.out = false; s.time = null; }
     }
