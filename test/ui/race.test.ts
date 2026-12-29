@@ -110,3 +110,13 @@ test('a tap can choose the other way on a second circuit without starting on the
   page.enter(); const second = page.el.querySelectorAll<HTMLButtonElement>('.foc-track')[1]!;
   second.click(); expect(trips).toHaveLength(0); page.nav('way'); second.click(); expect(trips).toEqual([otherWay(TRACKS[1]!).id]);
 });
+
+test('the first silver leaves a season and a lost race on Try again', () => {
+  const page = new ResultsScreen(ctx, { next() {}, final() {}, season() {}, journey() {}, replay() {}, retry() {}, quit() {} });
+  const spec = STAGES[0]!, next = STAGES[1]!, run: ResultsData = { spec, medal: 'silver', opened: otherWay(spec), time: 100, splits: [], medals: { gold: 88, silver: 102, bronze: 150 }, topSpeed: 0, longestJump: 0, against: 'none', previousBest: null, record: true, penalty: 0, next, reward: null };
+  const rwc = { road: 1, of: 10, gold: false, short: 12, next }, focus = () => page.el.querySelector('.is-focus')!.textContent;
+  page.show({ ...run, rwc }); expect(focus()).toBe('Try again'); expect(told(page)).toContain('The other way');
+  page.show({ ...run, medal: 'gold', rwc: { ...rwc, gold: true, short: 0 } }); expect(focus()).toBe('Next road');
+  page.show({ ...run, cup: 'rxwc', standing: { heat: false, place: 2, table: [{ name: 'Dusty Road', time: 99, you: false }, { name: 'You', time: 100, you: true }] }, rxwc: rwc }); expect(focus()).toBe('Final again');
+  for (const road of [next, null]) { page.show({ ...run, next: road, rival: { name: 'Dusty Road', won: false, by: 1 } }); expect(focus()).toBe('Try again'); }
+});
