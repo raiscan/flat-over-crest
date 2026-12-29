@@ -37,6 +37,7 @@ export function colours(nodes: Node[]) {
     const name = p.material;
     if (table[name]) continue;
     if (finishes[name]) table[name] = finishes[name];
+    else if (/^bristle_[0-9a-fA-F]{6}$/.test(name)) table[name] = { base: colour('#' + name.slice(8)), roughness: .969 };
     else if (/^bulb_[0-9a-fA-F]{6}$/.test(name)) table[name] = { base: colour('#' + name.slice(5)), roughness: .19 };
     else if (/^#[0-9a-f]{6}$/i.test(name)) table[name] = { base: colour(name), roughness: .5 };
     else throw Error('Unknown finish ' + name);
