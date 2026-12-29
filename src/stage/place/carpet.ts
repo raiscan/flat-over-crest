@@ -19,12 +19,12 @@ const CELL = 8, REACH = 190, WIDE = 128, HALF = 13312;
  * `high` says how high the road lies, metre by metre, and `more` whatever the stage wants to know beside it (how wide a gorge is, how steep a hillside). Between two parts of a road that
  * comes back above itself the land goes softly from the one to the other, so hairpins lie on one hillside.
  */
-export function carpet(points: readonly (readonly [x: number, n: number, radius: number])[], length: number, high: (s: number) => number, more: readonly ((s: number) => number)[] = []): () => Carpet {
+export function carpet(points: readonly (readonly [x: number, n: number, radius: number])[], length: number, high: (s: number) => number, more: readonly ((s: number, x: number, n: number) => number)[] = []): () => Carpet {
   let made: Carpet | null = null;
   return () => {
     if (made) return made; const { route } = way(points.map(([x, n, r]): Point => [x, -n, r]), length), line = traceRoute(route), k = 3 + more.length, step = 6, m = Math.floor((line.count - 1) / step) + 1;
     const px = new Float32Array(m), pz = new Float32Array(m), cs = new Float32Array(m), sn = new Float32Array(m), val = new Float32Array(m * k); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
-    for (let i = 0; i < m; i++) { const q = i * step, s = q - RUN_UP; px[i] = line.x[q]!; pz[i] = line.z[q]!; cs[i] = dcos(line.psi[q]!); sn[i] = dsin(line.psi[q]!); val[i * k] = high(s); more.forEach((f, j) => { val[i * k + 3 + j] = f(s); }); x0 = Math.min(x0, px[i]!); x1 = Math.max(x1, px[i]!); z0 = Math.min(z0, pz[i]!); z1 = Math.max(z1, pz[i]!); }
+    for (let i = 0; i < m; i++) { const q = i * step, s = q - RUN_UP; px[i] = line.x[q]!; pz[i] = line.z[q]!; cs[i] = dcos(line.psi[q]!); sn[i] = dsin(line.psi[q]!); val[i * k] = high(s); more.forEach((f, j) => { val[i * k + 3 + j] = f(s, px[i]!, -pz[i]!); }); x0 = Math.min(x0, px[i]!); x1 = Math.max(x1, px[i]!); z0 = Math.min(z0, pz[i]!); z1 = Math.max(z1, pz[i]!); }
     // near the road: squares of eight metres, each of which asks everything within REACH
     const gx = Math.floor(x0 - REACH - 24), gz = Math.floor(z0 - REACH - 24), nx = Math.ceil((x1 - x0 + 2 * REACH + 48) / CELL) + 3, nz = Math.ceil((z1 - z0 + 2 * REACH + 48) / CELL) + 3, near = new Float32Array(nx * nz * k), sum = new Float32Array(nx * nz), best = new Float32Array(nx * nz).fill(1e9), at = new Float32Array(nx * nz);
     for (let i = 0; i < m; i++) {

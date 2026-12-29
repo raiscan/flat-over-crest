@@ -1,0 +1,59 @@
+import { expect, test } from 'bun:test';
+import { CIRCUITS, DUST, OPEN, RANDOM, Surface, type GroundHit } from '../../src/contracts.ts';
+import { suits } from '../../src/shared/fit.ts';
+import { TEAM } from '../../src/sim/tuning.ts';
+import { createBot, createVehicle } from '../../src/sim/index.ts';
+import { createGround, generateStage, stageById } from '../../src/stage/index.ts';
+import { makePlan } from '../../src/stage/plan.ts';
+import { checkNotes, checkRoad, checkThings, checkTiles } from './checks.ts';
+
+const spec = stageById('nose-1')!, stage = await generateStage(spec), g = createGround(stage), r = stage.road, b = -r.s0;
+const pins = [4075, 4270, 4465, 4660, 4830];
+const point = (s: number, d = 0, up = 0) => {
+  const i = s + b, x = r.x[i]! + d * Math.cos(r.psi[i]!), z = r.z[i]! - d * Math.sin(r.psi[i]!);
+  return [x, g.height(x, z) + up, z] as const;
+};
+
+test('one hill, separate from every series, and nine splits', () => {
+  for (const list of [OPEN, RANDOM, CIRCUITS, DUST]) expect(list).not.toContain(spec.place);
+  expect(stage.splits).toEqual([470, 1300, 1880, 2625, 3100, 3910, 4940, 5640, 6350]);
+  const cameras = stage.cameras.filter(c => c.kind !== 'heli');
+  for (const s of [2200, 2800, 3650, 4500, 5150, 5860, 6660]) expect(cameras.some(c => Math.abs(c.s - s) < 95)).toBe(true);
+  expect(checkRoad(makePlan(spec))).toEqual([]); expect(checkTiles(stage)).toEqual([]); expect(checkThings(stage)).toEqual([]); expect(checkNotes(stage)).toEqual([]);
+  expect(r.length).toBe(6727); expect(r.y[b + r.length]! - r.y[b]!).toBeCloseTo(706.2, 1);
+}, 60000);
+
+test('a long straight wall, five different hairpins and one in five above the snow', () => {
+  expect(r.k.slice(b + 2623, b + 3024).every(v => Math.abs(v) < .00001)).toBe(true);
+  expect(pins.map(s => Math.round(1 / r.k[b + s]!))).toEqual([-22, 17, -15, 24, -18]);
+  expect(r.bank[b + pins[3]!]!).toBeGreaterThan(.09);
+  expect(Math.min(...r.grade.slice(b + 6500, b + 6660))).toBeGreaterThan(.19);
+  const hit = {} as GroundHit, wrong: number[] = [];
+  for (let s = 0; s <= r.length; s++) if (g.sample(r.x[b + s]!, r.z[b + s]!, hit).surface !== r.surface[b + s]) wrong.push(s);
+  expect(wrong).toEqual([]);
+  expect([0, 1540, 2820, 3360, 4465, 5820, 6000, 6510].map(s => r.surface[b + s])).toEqual([
+    Surface.Tarmac, Surface.WetTarmac, Surface.Tarmac, Surface.Gravel, Surface.Tarmac, Surface.Snow, Surface.Ice, Surface.Gravel,
+  ]);
+});
+
+test('the driver sees five flags across the hollow, the dam from the ladder and the steeple from the dam', () => {
+  const sees = ([x, y, z]: ReturnType<typeof point>, [X, Y, Z]: ReturnType<typeof point>) => {
+    const n = Math.ceil(Math.hypot(X - x, Z - z));
+    for (let i = 1; i < n; i++) if (g.height(x + (X - x) * i / n, z + (Z - z) * i / n) >= y + (Y - y) * i / n) return false;
+    return true;
+  };
+  expect(pins.map(s => sees(point(3700, 0, 2), point(s, 0, 3)))).toEqual([true, true, true, true, true]);
+  for (const s of [4075, 4465, 5100]) expect(sees(point(s, 0, 3), point(2840, 0, 3))).toBe(true);
+  expect(sees(point(2820, 2.9, 2.7), [-32, 39, -147])).toBe(true);
+  expect(point(2030)[1] - point(2030, 80)[1]).toBeGreaterThan(100);
+  for (const s of [5010, 5200, 5350, 5480]) for (const d of [-18, 18]) expect(point(s)[1] - point(s, d)[1]).toBeGreaterThan(20);
+});
+
+test('a car, a motorbike and a truck reach the observatory without help', () => {
+  for (const id of ['vesper', 'conker', 'daft'] as const) {
+    const fit = { ...TEAM, ...suits(spec, id) }, v = createVehicle(stage, g, id, fit), c = v.state, bot = createBot(stage, 1, id, fit), dt = 1 / 60;
+    let hop = 0, wide = 0, n = 0; for (; n < 60 * 520 && c.s < r.length; n++) { v.step(dt, bot.control(c, dt), []); if (c.s < 320) hop = Math.max(hop, c.airTime); wide = Math.max(wide, Math.abs(c.d)); }
+    if (id === 'vesper') expect(hop).toBeWithin(.15, .58);
+    expect([id, c.s >= r.length, wide < 4]).toEqual([id, true, true]);
+  }
+}, 60000);

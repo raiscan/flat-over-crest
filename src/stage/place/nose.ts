@@ -1,0 +1,156 @@
+/** One road from the lake to the observatory. Coordinates here are east and north, the third number the radius of the bend. */
+import { Surface, type StageSpec } from '../../contracts.ts';
+import { lerp, saturate, smoothstep } from '../../shared/mathx.ts';
+import type { Noise2 } from '../../shared/noise.ts';
+import { dsin } from '../dmath.ts';
+import type { Later } from '../places.ts';
+import type { Kit } from '../props.ts';
+import { carpet, course, slope } from './carpet.ts';
+import { Mason } from './masonry.ts';
+import { pass } from './pass.ts';
+
+const LONG = 6727, DAM = 264;
+/** The flooded valley behind the dam. Its straight edge is the only straight shore in the hills. */
+const reservoir = [
+  [-365, 2196, 15], [-293, 2146, 39], [-256, 2056, 51], [-165, 2008, 86], [-72, 1930, 105],
+  [43, 1957, 127], [128, 1927, 107], [209, 1951, 99], [272, 1888, 73], [349, 1903, 43], [418, 1970, 16],
+  [314, 1889, 53], [250, 1849, 40], [-81, 1849, 40],
+];
+const level = slope([[-90, 3.7], [194, 3.7], [295, 9.5], [360, 11], [570, 37], [760, 54], [1040, 87], [1250, 105],
+  [1420, 130], [1520, 137], [1568, 134], [1670, 149], [1830, 162], [1960, 179], [2240, 216], [2420, 242], [2575, DAM],
+  [3070, DAM], [3210, 283], [3430, 321], [3520, 333], [3670, 358], [3770, 359], [3900, 368], [4100, 389], [4360, 421], [4600, 453], [4790, 486], [4940, 512],
+  [5150, 540], [5220, 536], [5360, 557], [5440, 550], [5630, 579], [5800, 602], [5940, 607], [6140, 631], [6290, 648],
+  [6440, 664], [6475, 666], [6685, 708], [LONG, 710], [LONG + 200, 711]]);
+const road = carpet([
+  // The quay
+  [0, 0, 0], [0, 103, 23], [-89, 103, 18], [-89, 194, 24], [-20, 247, 39], [-53, 327, 42],
+  // The vines
+  [-242, 343, 26], [-237, 451, 30], [-372, 481, 48], [-427, 611, 70], [-370, 690, 52], [-277, 688, 36], [-245, 649, 23], [-186, 674, 27],
+  // Beech Wood
+  [-182, 817, 124], [-246, 953, 101], [-213, 1072, 100], [-280, 1199, 115],
+  // The gallery
+  [-257, 1304, 51], [-143, 1360, 54], [-155, 1438, 39], [-219, 1500, 34], [-195, 1557, 32], [-99, 1569, 28], [-105, 1641, 28], [-177, 1692, 39],
+  // The dam
+  [-158, 1800, 43], [325, 1800, 25],
+  // High Pasture
+  [333, 1692, 59], [450, 1644, 72], [602, 1708, 91], [653, 1842, 102], [565, 1974, 76], [622, 2112, 43],
+  // The ladder
+  [332, 2174, 22], [621, 2260, 17], [341, 2314, 15], [611, 2397, 24], [358, 2481, 18],
+  // Knife Edge
+  [590, 2515, 116], [726, 2588, 156], [806, 2719, 141], [936, 2761, 97], [1026, 2861, 87],
+  // The tarn
+  [986, 2980, 70], [863, 3049, 51], [880, 3141, 45], [1039, 3175, 52], [1063, 3278, 42], [998, 3355, 46],
+  // Last pitch
+  [768, 3362, 19], [978, 3465, 65], [1039, 3552, 0],
+], LONG, level, [s => s, (_, _x, n) => n]);
+
+const width = course([[0, 4.4], [320, 3.8], [1400, 4.2], [1950, 3.7], [2480, 3.7], [2600, 4.55], [3040, 4.55], [3180, 4.1],
+  [3880, 3.85], [4130, 4.25], [4470, 4.05], [4670, 4.35], [4930, 3.8], [5300, 3.65], [5650, 4.1], [6130, 3.75], [6420, 4.35], [6600, 4], [LONG, 5]]);
+function surface(s: number) {
+  if (s < 1280) return Surface.Tarmac;
+  if (s < 2520) return Surface.WetTarmac;
+  if (s < 3120 || s >= 4420 && s <= 4510) return Surface.Tarmac;
+  if (s >= 5580 && s < 6430) return s > 5970 && s < 6015 ? Surface.Ice : Surface.Snow;
+  return Surface.Gravel;
+}
+const parts: [number, string][] = [[0, 'The quay'], [470, 'The vines'], [1300, 'Beech Wood'], [1880, 'The gallery'], [2625, 'The dam'],
+  [3100, 'High Pasture'], [3910, 'The ladder'], [4940, 'Knife Edge'], [5640, 'The tarn'], [6350, 'Last pitch']];
+
+/** Beyond the far bank the rock stands up in broken teeth. Leave a clear view down the valley to the quay. */
+function land(_: StageSpec, N: Noise2, M: Noise2) {
+  return (x: number, z: number) => {
+    const n = -z, q = road().read(x, z), { far, side, high } = q, s = q.more[0]!;
+    const rough = M.at(x / 74, n / 74) + .42 * N.at(x / 21, n / 21), ravine = smoothstep(340, 1650, n);
+    // The lake and the stream at the foot of the dam. The gallery runs high on its left bank.
+    const gorge = smoothstep(1110, 1430, n), centre = 105 + 43 * dsin(.005 * n);
+    const across = Math.abs(x - centre + 14 * rough * ravine), edge = Math.max(0, across - 32 - 96 * (1 - ravine));
+    const floor = -.42 + 97 * ravine + Math.min(326, (.4 + .84 * gorge) * edge) + (9 + 22 * gorge) * rough * smoothstep(8, 96, edge);
+    const beyond = Math.max(0, Math.abs(x - 180) - 470, -780 - n, n - 4080);
+    let h = floor;
+    if (n > 1780) {
+      // A flat sheet of water behind the wall. Above it a steep open face, the five bends and a spur over empty air.
+      const wall = smoothstep(1790, 1802, n), basin = Math.max(0, n - 1980, (x - 280) * .8, (-x - 180) * .7);
+      const back = 259 + Math.min(190, .43 * basin) + 36 * rough * smoothstep(40, 240, basin);
+      const island = 182 + 78 * N.at(x / 390, n / 390) + 50 * rough;
+      h = lerp(h, lerp(back, island, smoothstep(2140, 2530, n)), wall);
+    }
+    if (beyond > 0) {
+      const ridge = 1 - saturate(2.5 * Math.abs(N.fbm(x / 620, n / 530, 4)));
+      const peak = 190 + 480 * smoothstep(520, 2500, n) + 750 * ridge * (.58 + .47 * M.at(x / 1320, n / 1410)) + rough * 85;
+      h = lerp(h, peak, smoothstep(0, 770, beyond));
+    }
+    if (far < 305) {
+      const foot = Math.max(0, far - 6), hill = smoothstep(0, 20, foot), gallery = smoothstep(1830, 1960, s) * smoothstep(2580, 2480, s);
+      let near = high + hill * (1.8 * rough - .14 * side * far);
+      // The wet wall of the gorge to the left. A drop of more than a hundred metres on the other side.
+      if (gallery > 0) near = lerp(near, high - side * (Math.min(180, 2.1 * foot) + 8 * hill * rough), gallery);
+      const opening = smoothstep(2540, 2670, s) * smoothstep(3090, 2980, s);
+      if (opening > 0) near = lerp(near, n < 1800 ? Math.max(floor, DAM - Math.max(0, 1795 - n) * 16) : Math.max(259, DAM - Math.max(0, n - 1805)), opening);
+      const ladder = smoothstep(3670, 3850, s) * smoothstep(5020, 4910, s);
+      if (ladder > 0) {
+        const verge = smoothstep(4170, 4230, s) * smoothstep(4420, 4370, s); // room to cut the tight left
+        const fall = Math.min(0, n - q.more[1]! + 5.6 * verge);
+        near = lerp(near, high + 1.8 * rough * hill + .58 * fall, ladder);
+      }
+      const blade = smoothstep(4830, 5010, s) * smoothstep(5670, 5540, s);
+      if (blade > 0) near = lerp(near, high - Math.min(310, 2.22 * Math.max(0, far - 4.2)) * (.96 + .19 * rough), blade);
+      if (s > 5580) near += smoothstep(5580, 5780, s) * hill * (6.8 * rough + Math.min(100, .54 * foot) * lerp(-side, .4, smoothstep(6280, 6420, s)));
+      const span = 118 + 94 * Math.max(gallery, ladder, blade, smoothstep(5540, 6040, s));
+      h = lerp(near, h, smoothstep(12 + 44 * Math.max(gallery, ladder), span, far));
+    }
+    if (n < 550 && n > -970 && x > -160 && x < 540) {
+      const beach = Math.min(x - 8 + .078 * Math.max(0, n - 135) + 20 * smoothstep(108, 265, n) * rough,
+        407 - x + 105 * rough, 448 - n + 55 * rough, n + 832 + 90 * rough);
+      h = lerp(h, -.4, smoothstep(-4, 2, beach));
+    }
+    return h;
+  };
+}
+
+/** The silhouettes that ought to tell you where you have come from, even from a kilometre away. */
+function dress(k: Kit, when: 'first' | 'last') {
+  if (when === 'last') return;
+  const m = new Mason(k), plain = { stuff: 'concrete', tone: .58, solid: false, level: true } as const;
+  // The quay and the bell tower above it.
+  for (const [x, n] of [[-22, 36], [-31, 79], [-62, 71], [-66, 129], [-108, 85], [-132, 119], [-116, 167], [-173, 186]] as const) {
+    m.house(x, n, 0, 13, 8, 18, { stuff: 'plaster', windows: 'tall', tone: .74 }, { shape: 'hip', stuff: 'tile', high: 4 });
+  }
+  const y = m.put(-32, 147, 0, 9, 26, 9, { stuff: 'stone', windows: 'tall' });
+  m.put(-32, 147, 0, 11, 14, 11, { ...plain, stuff: 'slate', up: y + 26, shape: 'cone' });
+  // The dam. Lamps and handrails can come later, but it needs to be a wall already.
+  m.put(84, 1793, 0, 444, 203.8, 25, { ...plain, up: 60 });
+  for (let x = -101; x <= 277; x += 42) m.put(x, 1779, 0, 9, 197, 27, { ...plain, up: 60, shape: 'wedge' });
+  for (const side of [-1, 1]) {
+    m.put(84, 1800 + side * 5.34, 0, 400, 1.06, .56, { ...plain, up: DAM - .35, solid: true });
+    k.take(2610, 3040, side);
+  }
+  // The dome at the end of the road.
+  const top = k.at(LONG + 66, -24);
+  m.put(top.x, -top.z, 0, 32, 19, 32, { ...plain, up: 704, shape: 'round' });
+  m.put(top.x, -top.z, 0, 33, 16.5, 33, { ...plain, up: 723, shape: 'dome', stuff: 'paint', tone: .95 });
+  // The ridge is unguarded. On the ladder keep the inside free for someone cutting a corner.
+  for (const side of [-1, 1]) k.take(4930, 5600, side);
+  for (const [s, side] of [[4075, 1], [4270, -1], [4465, 1], [4660, -1], [4830, 1]] as const) k.take(s - 43, s + 43, side);
+  m.done(true);
+}
+
+export const nose: Later = {
+  params: { ...pass.params, half: [4.4, 3.65], maxGrade: .218, topSpeed: 58, grip: 7.1, cutSlope: 2.1, fillSlope: 16, ditch: .05,
+    treeline: () => 335, density: .026, homes: 0, bluff: 0, stones: .28, skirts: .26, onward: .62 },
+  species: pass.species,
+  roads: [{ id: 'nose-1', name: 'The Nosebleed', look: 'nose_cloud', seed: 923, length: LONG, difficulty: .76 }],
+  looks: ['nose_cloud'], names: [['The'], ['Nosebleed']], gap: ' ', sheer: 'exact', sea: 0, land,
+  wood: (N, x, z) => smoothstep(-540, -600, z) * smoothstep(-1510, -1210, z) * smoothstep(30, -180, x) * saturate(.72 + N.at(x / 124, z / 111)),
+  water: () => [{ s: 2820, side: -1, ford: false, y: DAM - 3.5, count: reservoir.length,
+    x: Float32Array.from(reservoir, q => q[0]!), z: Float32Array.from(reservoir, q => -q[1]!), half: Float32Array.from(reservoir, q => q[2]!), box: [-440, -2230, 440, -1809] }],
+  drawn: { leads: true, route: () => road().route, half: width, height: level, surface, bank: (s, b) => b * (1 + .84 * smoothstep(4580, 4630, s) * smoothstep(4750, 4700, s)),
+    bridge: () => 295, crests: () => [[295, 18, .58], [1670, 36, .8], [5112, 48, 1.08], [5345, 56, 1.26], [5504, 42, .72]],
+    splits: () => parts.slice(1).map(([s]) => s), names: () => parts, track: () => false, park: () => false },
+  dress,
+  // Otherwise all the cameras stand in the village and in the vines. Measure their height from the road, even on the drop side.
+  film: ({ at }) => [
+    [6650, -9, 3, 6560], [5158, -14, 5, 5075], [4470, -14, 7, 4420], [3705, 9, 3, 3660], [2775, 7, 4, 2635],
+    [2220, 11, 6, 2180], [5860, -10, 6, 5810], [4652, 16, 8, 4600], [3390, -8, 1.2, 3350], [1560, 9, 1.4, 1504],
+    [1082, -9, 5.2, 1015], [5404, 14, 4, 5358], [3020, 7, 4, 2910], [2470, 9, 7, 2420], [4090, -11, 6, 4030],
+  ].map(([s, d, h, look]) => ({ s, d, up: Math.max(1.3, at(s, 0).y - at(s, d).y + h), look })),
+};
