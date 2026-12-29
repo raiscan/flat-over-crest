@@ -232,6 +232,13 @@ function numbernine(p: Press) {
 
 // A hot iron blackens the grain. The ends of the bristles are cut a little unevenly.
 function paws(p: Press) {
+  for (let j = 0; j < 2; j++) {
+    for (let i = 0; i < 48; i++) {
+      const x = (i * 233 + j * 327) % 882, y = (i * 71 + j * 11) % 116;
+      p.add('0 1 53 -1 100 1 55 0 22 2', 0, x, y, 1.25 - i % 4 * .27, 1.37);
+    }
+    p.print(j ? 0xd3954b : 0xf6bf77);
+  }
   const char = 0x260f0b;
   p.bend = (x, y) => [x + .73 * Math.sin(y * .17 + x * .13), y + 1.3 * Math.sin(x * .044) + .53 * Math.cos(x * .26)];
   p.add('0 2Q6 0 17 0 56 0Q83 0 83 24Q83 42 70 46Q87 50 87 71Q87 100 59 100 0 100/29 21 29 39 46 39Q57 39 57 29Q57 20 46 20/29 60 29 80 47 80Q59 80 59 70Q59 60 48 60');
@@ -252,10 +259,10 @@ function paws(p: Press) {
     }
   }
   p.print((x, y, d, l) => {
-    const wood = Math.sin(y * 2.2 + 2 * Math.sin(x / 47) + .032 * x + 2 * noise(x / 80 | 0, y | 0)) + noise(x, y) * .52;
-    const heat = .66 + .15 * Math.sin(x * .019) + .18 * wood;
-    return mix(mix(0x4b1809, 0xb85d23, l * .69 + .28), mix(0x6d300d, char, heat), d / (3 + 4 * heat));
-  }, 1.4, 0x8d4114, 1.3, 0xda9452, 0, 2.3, 0xffdb9a);
+    const wood = Math.sin(y * 1.64 + 2 * Math.sin(x / 47 + y / 17) + .032 * x + 1.4 * noise(x / 63 | 0, y | 0));
+    const heat = .7 + .11 * Math.sin(x * .033) + .17 * wood + .18 * noise(x, y);
+    return mix(mix(0x160c08, 0xb9601e, .3 - l * .6 + wood * .11), mix(0x843908, char, heat), d / (3 + 4 * heat));
+  }, 1.15, 0x873a12, 1.65, 0xcd8040, -.53, -1.41, 0x9c4815);
 }
 
 // Chase the bulbs round the centre of each stroke.

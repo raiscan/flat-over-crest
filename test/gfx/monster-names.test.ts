@@ -7,7 +7,7 @@ import { readBody } from '../../tools/monster-check.ts';
 const names = {
   triple: 'Truck & Son & Son', wobbly: 'Wobbler', fullfat: 'Full Fat', unhitched: 'Jeepers Sleepers',
   graham: 'Spooky Graham', hometime: 'Home Time', nobumping: 'Slight Bump',
-  overbite: 'Twice a Day', snooze: 'Big Snooze', lamb: 'Little Lamb',
+  overbite: 'Twice a Day', snooze: 'Big Snooze', lamb: 'Little Lamb', paws: 'Brushweiler',
   hedge: 'Rallysaurus', movinghouse: 'Forward Chain', slipper: 'Slipper', ducks: 'Quackers',
 } satisfies Partial<Record<Name, string>>;
 
