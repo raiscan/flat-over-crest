@@ -301,13 +301,27 @@ export function bumpLights() {
 }
 
 function movinghouse(p: Press) {
+  // A vermilion strip, two little windows under the eaves and the chimney cut into the rule.
+  p.add('-25 -68 934 -68 934 -14 -25 -14'); p.print(0xcb3728);
+  p.add('-25 -15 934 -15 934 -12 -25 -12'); p.print(ivory);
+  p.add('12 -27 187 -27 233 -56 255 -43 255 -57 263 -57 263 -38 282 -27 298 -27|623 -27 897 -27', 2.8);
+  p.add('220 -37 230 -37 230 -27 220 -27|236 -37 246 -37 246 -27 236 -27');
+  p.print(ivory);
+  p.bend = (x, y) => [317 + x * 1.2, y - 58];
+  p.add('0 34 0 0 23 0 23 7 8 7 8 14 21 14 21 21 8 21 8 34');
+  p.add('30 11Q30 -1 44 -1Q58 -1 58 11 58 23Q58 35 44 35Q30 35 30 23/38 11 38 23Q38 28 44 28Q50 28 50 23 50 11Q50 6 44 6Q38 6 38 11');
+  p.add('66 34 66 0 82 0C97 0 96 17 87 21 95 34 85 34 79 22 74 22 74 34/74 7 74 15 81 15C87 15 87 7 81 7');
+  p.add('114 31 117 24C137 34 136 22 125 21C105 17 115 -9 139 2 136 9C117 2 120 12 131 14C151 18 137 44 114 31');
+  p.add('145 34 157 0 167 0 178 34 169 34 167 27 156 27 154 34/158 20 165 20 162 8');
+  p.add('185 0 193 0 193 27 209 27 209 34 185 34|217 0 241 0 241 7 225 7 225 14 239 14 239 20 225 20 225 27 242 27 242 34 217 34');
+  p.print(0xffffff);
   const slate = 0x0e2430;
   const steel = (x: number, y: number, d: number, l: number) => bevel(mix(0x6a818e, 0xe0faff, .68 + .34 * Math.cos((y - 94) * .32)), d, l, 4);
-  for (let i = 0; i < 10; i++) p.add('0 89 44 89C61 89 61 112 44 112 0 112C-17 112 -17 89 0 89', 4.2, i * 95 + 10);
+  for (let i = 0; i < 10; i++) p.add('0 89 44 89C61 89 61 112 44 112 0 112C-17 112 -17 89 0 89', 4.2, i * 95 + 10, 53, 1, 1.06);
   p.print(steel, 2, slate, .7, ivory, 0, 3);
-  for (let i = 0; i < 9; i++) p.add('0 100 55 100', 5, i * 95 + 52);
+  for (let i = 0; i < 9; i++) p.add('0 100 55 100', 5, i * 95 + 52, 59);
   p.print(steel, 2, slate, .7, ivory, 0, 3);
-  p.bend = (x, y) => [x - y * .105, y * 1.13];
+  p.bend = (x, y) => [x - y * .105, 8 + y * 1.69];
   p.add('0 0 56 0 56 17 21 17 21 31 52 31 52 49 21 49 21 78 0 78');
   p.add('65 28Q65 -1 93 -1 103 -1Q130 -1 130 26 130 51Q130 78 105 78 92 78Q65 78 65 52/87 27 87 50Q87 62 99 62Q110 62 110 50 110 27Q110 15 98 15Q87 15 87 27');
   p.add('141 0 178 0Q204 0 204 23Q204 40 191 46 208 78 183 78 170 50 162 50 162 78 141 78/162 16 162 34 175 34C187 34 186 16 175 16');
@@ -316,7 +330,7 @@ function movinghouse(p: Press) {
   p.add('384 0 420 0Q446 0 446 24Q446 39 432 46 451 78 427 78 410 50 406 50 406 78 384 78/406 16 406 34 417 34Q426 34 426 25Q426 16 417 16');
   p.add('457 0 492 0Q524 0 524 32 524 49Q524 78 493 78 457 78/479 17 479 61 491 61Q502 61 502 47 502 33Q502 17 491 17');
   p.print(0xfff6d9,3,slate,1.4,0xffc31e,4,4);
-  p.bend = (x, y) => [x - y * .105 + 43, y * 1.13];
+  p.bend = (x, y) => [x - y * .105 + 43, 8 + y * 1.69];
   p.add('607 27C607 -10 542 -13 542 24 542 52C542 90 607 87 607 51 587 51C587 67 562 65 562 51 562 26C562 12 587 13 587 27');
   p.add('617 0 639 0 639 29 662 29 662 0 684 0 684 78 662 78 662 49 639 49 639 78 617 78');
   p.add('691 78 717 0 744 0 766 78 744 78 741 64 717 64 713 78/721 48 738 48 730 17');
@@ -357,7 +371,7 @@ function ducks(p: Press) {
 
 // Natural width in heights for a new board. A signwriter can stretch a drawing to an existing one.
 export const marks = {
-  nobumping: [6.2, nobumping], movinghouse: [7.6, movinghouse], slipper: [4.6, slipper], ducks: [7.8, ducks],
+  nobumping: [6.2, nobumping], movinghouse: [3.44, movinghouse], slipper: [4.6, slipper], ducks: [7.8, ducks],
   snooze: [5.05, snooze], lamb: [3.75, lamb], paws: [8.2, paws],
   numbernine: [5.3, numbernine], hometime: [6.25, hometime],
   fullfat: [4.7, fullfat], unhitched: [3.25, unhitched], graham: [3.15, graham],

@@ -31,7 +31,9 @@ test('each drawing leaves a different readable silhouette and fits on the sheet'
     for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 127) filled++;
     expect(filled * 4 / pixels.length).toBeGreaterThan(.25);
     expect(filled * 4 / pixels.length).toBeLessThan(.95);
-    prints.add(Bun.hash.crc32(pixels));
+    const small = p.run(60, Math.round(60 / ratio)), alpha = small.filter((_, i) => i % 4 === 3);
+    prints.add(Bun.hash.crc32(alpha));
+    expect(brotliCompressSync(draw.toString()).length).toBeLessThan(1500);
   }
   expect(prints.size).toBe(Object.keys(marks).length);
   const bytes = (file: string) => brotliCompressSync(readFileSync('src/gfx/monsters/' + file + '.ts')).length;
@@ -187,5 +189,24 @@ test('round strokes keep their caps and the full width of a stripe at every angl
       return Math.hypot(u - f * l, v - f * t) <= width * h / 200;
     });
     if (hit !== !!decals[((y + j) * paper + x + i) * 4 + 3]) throw Error('Missed a stroke at ' + i + ', ' + j);
+  }
+});
+
+test('the estate board has one print with a vermilion strip above the name', () => {
+  const k = new BodyKit('sixpence', 1);
+  k.both(s => k.name(face(s), [1.42 * s, 2.36, .71], [2.68, .78], 'movinghouse', '#17294b'));
+  const { x, y, w, h } = k.signs.reserve('#17294b', [2.68, .78], p => p.name('movinghouse', 0, 0, 100, 100));
+  const { decals } = k.signs.print();
+  for (const p of k.finish()[0].parts) {
+    expect(p.uv![41] * paper).toBe(y + h);
+    expect(p.uv![44] * paper).toBe(x + w);
+  }
+  const rgb = (u: number, v: number) => {
+    const i = (paper * (y + Math.round(h * v)) + x + Math.round(w * u)) * 4;
+    return Array.from(decals.subarray(i, i + 3));
+  };
+  for (const u of [.01, .99]) {
+    expect(rgb(u, .18)).toEqual([203, 55, 40]);
+    expect(rgb(u, .24)).toEqual([23, 41, 75]);
   }
 });
