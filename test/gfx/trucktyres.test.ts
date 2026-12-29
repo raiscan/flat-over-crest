@@ -5,7 +5,7 @@ import { Car } from '../../src/gfx/car.ts';
 import { CarModel, MAX_MATERIALS } from '../../src/gfx/carmodel.ts';
 import { Device } from '../../src/gfx/gl.ts';
 import { parseGLB, type Part } from '../../src/gfx/glb.ts';
-import { truckTyres } from '../../src/gfx/trucktyres.ts';
+import { truckPatterns, truckTyres } from '../../src/gfx/trucktyres.ts';
 import { plugIn, unplug } from './fakecard.ts';
 
 // A sharp edge or the seam in the picture has two sets of corners. Match by place, to a micron.
@@ -60,8 +60,12 @@ for (const id of TRUCKS) test(id + ' carries three closed sets at the rolling ra
 
 test('the same mould takes a wide tyre on a smaller rim', () => {
   for (let level = 0; level < 3; level++) {
-    const sets = truckTyres([{ name: 'wheel_FL', parts: [], translation: [0, 0, 0], rotation: [0, 0, 0, 1], parent: -1 }], { radius: .725, tyre: .303 }, .30, level);
-    for (const g of sets) for (const p of g[0].parts) closed(p);
+    for (const group of truckPatterns(.725, .303, .30, level)) for (const part of group) {
+      closed(part);
+      const p = part.position; let far = 0;
+      for (let i = 1; i < p.length; i += 3) far = Math.max(far, Math.hypot(p[i], p[i + 1]));
+      if (!part.material.startsWith('ring_')) expect(far).toBeCloseTo(.725, 6);
+    }
   }
 });
 
