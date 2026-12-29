@@ -9,12 +9,14 @@ import { CalendarPage } from '../../src/ui/privateer/calendar.ts';
 import { Rows, type Shell } from '../../src/ui/privateer/kit.ts';
 import { PaperPage } from '../../src/ui/privateer/paper.ts';
 import { responsible } from '../../src/ui/privateer/programme.ts';
+import { ServicePage } from '../../src/ui/privateer/service.ts';
+import { untilRaid } from '../../src/shared/privateer/raid.ts';
 import { LinePage } from '../../src/ui/privateer/line.ts';
 
 beforeAll(open); afterAll(close);
 
-function visit() {
-  const text = JSON.stringify({ on: true, begun: true, seed: 7, week: 1, money: 34000, motors: [{ id: 'pip' }] });
+function visit(signed = {}) {
+  const text = JSON.stringify({ on: true, begun: true, seed: 7, week: 1, signed, money: 34000, motors: [{ id: 'pip' }] });
   const book = new Privateer(() => ({ getItem: () => text, setItem() {} })), visits: string[] = [];
   const shell = { book, changed() {}, show() {}, go(t: string) { visits.push(t); }, line() { visits.push('line'); },
     ctx: { settings: () => ({ units: 'mph' }), host: { sound() {}, privateer: { bench } } } } as unknown as Shell;
@@ -48,6 +50,24 @@ test('the d-pad can read a long calendar card even when the event is closed', ()
   calendar.nav('back'); calendar.enter('sprint');
   calendar.nav('ok'); expect(visits).toHaveLength(0);
   calendar.nav('ok'); expect(visits).toEqual(['line']);
+});
+
+test('the same weekend opens to a Club car, waits for payment and shows the next stage in camp', () => {
+  const novice = visit(), { shell, book, calendar, el } = visit({ l: 2 }), line = new LinePage(shell), camp = new ServicePage(shell);
+  const driven: string[] = []; shell.ctx.host.privateer.drive = () => { driven.push(book.drive()!.id); };
+  book.week += untilRaid(book.seed, book.week); novice.book.week = book.week; novice.calendar.enter('raid'); novice.calendar.nav('ok');
+  expect(novice.visits).toHaveLength(0); expect(novice.book.event).toBeNull();
+  book.motors[0] = readMotor({ id: 'vesper', parts: { guard: 1 } })!;
+  calendar.enter('raid'); const roads = book.roads({ kind: 'raid', id: 'c' });
+  expect(el.querySelectorAll('.pv-journey li b').map(b => b.textContent)).toEqual(roads.map(r => r.name));
+  line.on = { kind: 'raid', id: 'c' }; line.enter('go');
+  const cash = book.money; line.nav('ok'); expect(book.money).toBe(cash); expect(driven).toHaveLength(0);
+  line.nav('back'); const pay = (line.el as unknown as El).querySelector('.pv-press')!; pay.click(); expect(driven).toHaveLength(0); pay.click(); expect(driven).toEqual([roads[0]!.id]); expect(book.money).toBe(cash - book.raid!.entry);
+  book.event!.times.push(130, 145); book.event!.service = { spent: 14, done: [] };
+  calendar.enter('on'); expect(el.querySelectorAll('.pv-journey .past')).toHaveLength(2);
+  expect(el.querySelector('.pv-journey .here b')!.textContent).toBe(roads[2]!.name);
+  camp.enter(); camp.nav('up'); camp.nav('ok'); camp.nav('ok'); camp.nav('back'); expect(book.late).toBe(0);
+  camp.nav('down'); camp.nav('ok'); expect(driven).toHaveLength(1); camp.nav('ok'); expect(driven[1]).toBe(roads[2]!.id);
 });
 
 test('the bill names the car if the other party was in one', () => {

@@ -292,9 +292,9 @@ test('the shoulders go along the ten headings, round and round, from every page 
     const at = order.indexOf(on()[0]!), was = [book.money, book.week, book.motors.length];
     if (oks && ['Tuning', 'Dealers', 'Paper'].includes(order[at]!)) { key('ok'); expect(root.querySelectorAll('.foc-priv .foc-prompt').at(-2)!.textContent).toMatch(/List|Makers/); }
     key(hand); expect(on()).toEqual([order[(at + (hand === 'tabR' ? 1 : n - 1)) % n]!]); expect([book.money, book.week, book.motors.length]).toEqual(was);
-    const foot = root.querySelectorAll('.foc-priv .foc-prompt').map(b => b.textContent); expect(foot.at(-1)).toBe('QEPage'); expect(foot.at(-2)).toBe('Esc' + (order[(at + (hand === 'tabR' ? 1 : n - 1)) % n] === 'Map' ? 'Menu' : 'Map'));
+    const foot = root.querySelectorAll('.foc-priv .foc-prompt').map(b => b.textContent); expect(foot.at(-1)).toBe('QEPage'); expect(foot.at(-2)).toBe('Esc' + (order[(at + (hand === 'tabR' ? 1 : n - 1)) % n] === 'Map' ? 'Race' : 'Map'));
   }
-  expect(tab()).toBe('map'); expect(errors).toEqual([]);
+  expect(tab()).toBe('map'); key('back'); expect(screen()).toBe('race'); expect(errors).toEqual([]);
 });
 
 /** what stands at the foot, by the name of the key */

@@ -29,7 +29,7 @@ export const finished = (below: Class): string => { const { name } = levelFor(be
 export const listed = (all: readonly string[]): string => (all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`);
 export const capital = (t: string): string => t.slice(0, 1).toUpperCase() + t.slice(1);
 /** what is under the wheels there */
-export const groundOf = (r: StageSpec): string => ({ gravel: 'gravel', road: 'tarmac', snow: 'snow' })[suits(r).tyres];
+export const groundOf = (r: StageSpec): string => r.place === 'dunes' || r.place === 'storm' ? 'sand' : r.place === 'salt' ? 'salt' : r.place === 'medina' ? 'hard earth' : ({ gravel: 'gravel', road: 'tarmac', snow: 'snow' })[suits(r).tyres];
 export const roadLine = (r: StageSpec, units: 'mph' | 'kmh'): string => `${distance(r.length, units)} of ${groundOf(r)}, ${LOOK_NAME[r.look].toLowerCase()}`;
 export { placeWord };
 
@@ -83,15 +83,15 @@ export class Rows {
   }
 }
 
-export interface Press { label: string; act: () => void; /** asked before it is done */ sure?: string; /** grey, with the reason in the label */ off?: boolean; /** minutes it takes */ plan?: number; cls?: string }
+export interface Press { label: string; /** light up before spending money or time */ step?: boolean; act: () => void; /** asked before it is done */ sure?: string; /** grey, with the reason in the label */ off?: boolean; /** minutes it takes */ plan?: number; cls?: string }
 export class Buttons {
   readonly el = h('div', 'pv-buttons'); private items: Press[] = []; private els: HTMLButtonElement[] = []; private index = 0; private armed = -1; live = false;
   /** the button that would be pressed now */ on: ((b: Press | undefined) => void) | null = null;
-  constructor(private ctx: Ctx) {}
+  constructor(private ctx: Ctx, private chosen?: () => void) {}
   get count(): number { return this.items.length; }
   /** nothing would happen if it were pressed now */ get dead(): boolean { return !!this.items[this.index]?.off; }
-  /** it asks once more */ get asks(): boolean { return !!this.items[this.index]?.sure; }
-  set(items: Press[] = []): void { clear(this.el); this.items = items; this.armed = -1; this.index = Math.max(0, items.findIndex(b => !b.off)); this.els = items.map((b, i) => { const el = h('button', 'pv-press' + (b.off ? ' off' : '') + (b.cls ? ' ' + b.cls : ''), b.label); el.type = 'button'; el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') this.on?.(b); }); el.addEventListener('click', e => { e.stopPropagation(); if (this.index !== i) { this.calm(); this.index = i; } this.press(); }); this.el.appendChild(el); return el; }); this.draw(); }
+  /** it asks once more */ get asks(): boolean { const b = this.items[this.index]; return !!(b?.sure || b?.step); }
+  set(items: Press[] = []): void { clear(this.el); this.items = items; this.armed = -1; this.index = Math.max(0, items.findIndex(b => !b.off)); this.els = items.map((b, i) => { const el = h('button', 'pv-press' + (b.off ? ' off' : '') + (b.cls ? ' ' + b.cls : ''), b.label); el.type = 'button'; el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') this.on?.(b); }); el.addEventListener('click', e => { e.stopPropagation(); const lit = this.live && this.index === i; if (this.index !== i) { this.calm(); this.index = i; } if (b.step && !lit) { this.focus(true); this.chosen?.(); } else this.press(); }); this.el.appendChild(el); return el; }); this.draw(); }
   focus(on: boolean): void { this.live = on; if (!on) this.calm(); this.draw(); }
   private calm(): void { if (this.armed >= 0) { this.els[this.armed]!.textContent = this.items[this.armed]!.label; toggle(this.els[this.armed]!, 'armed', false); this.armed = -1; } }
   private draw(): void { this.els.forEach((e, i) => toggle(e, 'is-focus', this.live && i === this.index)); this.on?.(this.items[this.index]); }
@@ -116,14 +116,14 @@ export class Card {
   readonly el = h('div', 'pv-card'); readonly body = h('div', 'pv-body'); readonly buttons: Buttons;
   /** Something has just been done here. Until the marker is moved, the next OK in the list goes to the button and does not press it: a second press would buy something */ private done = false;
   /** `step`: OK in the list always goes to the buttons first, even to a single one */
-  constructor(private sh: Pick<Shell, 'ctx' | 'changed'>, private step = false) { this.buttons = new Buttons(sh.ctx); this.el.append(this.body, this.buttons.el); }
+  constructor(private sh: Pick<Shell, 'ctx' | 'changed'>, private step = false) { this.buttons = new Buttons(sh.ctx, () => { this.hint(); sh.changed(); }); this.el.append(this.body, this.buttons.el); }
   get live(): boolean { return this.buttons.live; }
   get long(): boolean { return long(this.body); }
   /** a hand that has moved knows where it is */ calm(): void { this.done = false; this.hint(); }
   /** OK in the list presses the button from there. Never one that asks once more: a car is bought, sold or given up on a button that has lit up first */
   private get direct(): boolean { return this.buttons.count === 1 && !this.buttons.asks && !this.step && !this.done && !this.long; }
   /** and that can be seen on the button */ private hint(): void { toggle(this.el, 'direct', this.direct && !this.buttons.dead && !this.live); }
-  fill(c?: Sheet): void { this.buttons.focus(false); clear(this.body); toggle(this.el, 'empty', !c); if (c) add(this.body, c.body); this.buttons.set(c?.buttons); this.body.scrollTop = 0; toggle(this.el, 'long', this.long); this.hint(); }
+  fill(c?: Sheet): void { this.buttons.focus(false); toggle(this.el, 'long', false); clear(this.body); toggle(this.el, 'empty', !c); if (c) add(this.body, c.body); this.buttons.set(c?.buttons); this.body.scrollTop = 0; toggle(this.el, 'long', this.long); this.hint(); }
   go(on: boolean): void { this.buttons.focus(on); this.hint(); this.sh.ctx.host.sound(on ? 'move' : 'back'); this.sh.changed(); }
   /** OK in the list. A single button is pressed from there, unless there is more to read first */
   into(): boolean {
