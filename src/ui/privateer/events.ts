@@ -9,12 +9,13 @@ import { add, clear, h, toggle, type Child } from '../dom.ts';
 import { distance, placeWord, speedValue, stageTime } from '../format.ts';
 import { icon } from '../glyphs.ts';
 import { Split, accounts, finished, many, pounds, roadLine, say, signed, star, tick, title, type Line, type Press, type Row, type Shell } from './kit.ts';
+import { itinerary, stageOf } from './journey.ts';
 import { programme } from './programme.ts';
 
 export const WHY = { graphics: 'Reload before driving', busy: 'One thing at a time', closed: 'Not open yet', licence: 'Needs all four tests', date: 'Not this weekend', car: 'Needs a car', only: 'Not this kind of car', scrutineer: 'Not with this car', money: 'Not enough money' } as const;
 /** what the scrutineer lets through and what not, and what he says about the first thing that is missing */
 export function scrutineer(cls: Class, m: Motor | null | undefined): Child[] {
-  if (!m || !cls.needs.length) return [say('No scrutineer. They look at the car, and then at the sky.', 'dim')]; const all = checks(cls, m), first = all.find(c => !c.ok && !c.unsure);
+  if (!cls.needs.length) return [say('No scrutineer. They look at the car, and then at the sky.', 'dim')]; if (!m) return [say('The scrutineer would like to see a car.', 'dim')]; const all = checks(cls, m), first = all.find(c => !c.ok && !c.unsure);
   return [h('ul', 'pv-checks', ...all.map(c => { const seen = c.id === 'sills' || c.id === 'exhaust', ok = c.ok || c.unsure; return h('li', ok ? '' : 'no', tick(ok), needOf(c.id, m.id).name, seen && ok && c.id === 'sills' ? h('small', '', 'as far as you know') : null); })), first ? h('p', 'quote', `\u201c${needOf(first.id, m.id).no}\u201d`) : null];
 }
 /** and the way from his "no" to where it can be put right */
@@ -59,7 +60,11 @@ export abstract class Offers extends Split {
   protected terms(cls: Class, rest: Child[]): Child[] { const m = this.sh.book.motor, look = scrutineer(cls, m); return m && checks(cls, m).some(c => !c.ok && !c.unsure) ? [...look, ...rest] : [...rest, ...look]; }
   protected extra(): Child { const m = this.sh.book.motor; return m && purist(m) ? say(`Nothing on this car helps: ${Math.round(PURIST * 100)}% more prize money.`, 'dim') : null; }
   protected price(first: number, entry: number): Child { return h('span', '', h('i', '', `first ${pounds(first)}`), ` ${pounds(entry)}`); }
-  protected underWay(): Row { const { sh, sh: { book } } = this; return { id: 'on', cls: 'big', k: book.nameOf(book.event!), note: 'Under way', card: () => ({ body: [title(book.nameOf(book.event!), 'Under way'), book.event?.kind === 'cross' ? programme(book, classOf(book.event.id)) : null, say('The others are waiting, and drinking your tea.')], buttons: [{ label: 'Go on', act: () => sh.go('service') }] }) }; }
+  protected underWay(): Row {
+    const { sh, sh: { book } } = this, e = book.event!;
+    if (e.kind === 'raid') return { id: 'on', cls: 'big', k: book.nameOf(e), note: stageOf(e.times.length), card: () => ({ body: [title(book.road!.name, stageOf(e.times.length)), itinerary(sh, true)], buttons: [{ label: e.service ? 'Back to the camp' : 'To the start', act: () => sh.go('service') }] }) };
+    return { id: 'on', cls: 'big', k: book.nameOf(e), note: 'Under way', card: () => ({ body: [title(book.nameOf(e), 'Under way'), e.kind === 'cross' ? programme(book, classOf(e.id)) : null, say('The others are waiting, and drinking your tea.')], buttons: [{ label: 'Go on', act: () => sh.go('service') }] }) };
+  }
   protected sprint(): Row {
     const { book } = this.sh, { club, sprint: w } = book;
     const cup = club ? SILVER[club][0] + ' · Round ' + (nextRound(book.cabinet[club]) + 1) : '';

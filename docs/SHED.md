@@ -27,6 +27,7 @@ You can also type a word in the garage or the shed. No need to press Enter. On a
 | Wade Great-Grandad | Finish a road without going over 50 km/h | `ahem` | Cap |
 | Brenta Centopiedi | Drive fifty metres backwards | `wave` | Wave |
 | Norrbo Soup Kitchen | Finish a road at night | `soup` | Dinner |
+| Tuppence Second Wind | Roll for ten seconds in one go without touching go | `parp` | Parp |
 | Wade That’ll Do | Back up five metres with all four wheels on the grass | `woof` | Fetch |
 | Tuppence Bus Pass | Make two stops in one run. Get up to 30 km/h before each one | `hare` | Hare |
 
@@ -43,6 +44,16 @@ On the Piggyback, tap to hop or hold to glide. You can steer a little in the air
 To earn the board, use **B**, the horn button on a controller or the horn on the touch screen. Holding it down counts once. A retry starts the count again.
 
 The clock for a nap starts after the lights. Pauses and replays don't count. Fences, posts, bales, poles and bushes add up over as many runs as you like. Drive through without stopping and a ford counts once, however much water comes up. A little picture tells you when you've got something. The sheets come off at the finish, one after another. Press **Next** to hurry things along or **Back** to skip them. The keys are yours even if you leave the road early.
+
+## Second Wind
+
+Start with the high shoe. Squeeze the left trigger, then the right, and let each foot come up again. On a keyboard try **S** and **↑**, one hand each. On a phone press the yellow shoe. Both feet together are the back-pedal brake. The handbrake is the brake lever.
+
+Take it easy. A half turn takes six tenths of a second in every gear. The first part of the squeeze does the work. Hold on for a little over a quarter of a second for a good push, then rest. Above the speed of the pedals the rear wheel runs free. With medium help or more, hold go and the rider will take turns for you. Doing it yourself is quicker.
+
+Each push blows a little more air into the pink cushion. Hold the horn to spend it and let go to save some for the hill. A full one lasts nearly three seconds. If the cushion starts to shake and squeal, it only takes one more push to set it off sideways. The rider on help knows when to stop pumping. An empty one leaves you with the bell.
+
+The push bike borrows the balance and the falls of the solo motorcycles. It belongs to the shed and rides for fun. The four numbers on the tape are the air left, falls, half turns of the crank and seconds with the valve open. The [feet](../src/sim/shed/secondwind.ts) turn the [cranks and boots](../src/gfx/shed/secondwind.ts) together. The [rubber lips](../src/audio/secondwind.ts), their picture and the controller all follow the same [beat](../src/shared/secondwind.ts). On a rally the co-driver reads in the basket. On a circuit you take it round alone.
 
 ## The onesies
 
@@ -70,7 +81,7 @@ The shed keeps a best time for each machine on each road. A heat and a final hav
 
 Two things are different. A platinum medal won on a motorbike counts, but the island still asks for one from an ordinary car without fans: some of their horns push. And a bike has no room for the golden sticker.
 
-**Everything else in the shed is just for fun.** A run with the sofa, the tank, the pig or a car on three wheels, even a race of two where just one driver took one, earns no coins, cups, medals, prizes or dots. It writes no official time or ghost, and teaches the other drivers nothing about your pace. You can still watch the replay.
+**Everything else in the shed is just for fun.** A run with the push bike, the sofa, the tank, the pig or a car on three wheels, even a race of two where just one driver took one, earns no coins, cups, medals, prizes or dots. It writes no official time or ghost, and teaches the other drivers nothing about your pace. You can still watch the replay.
 
 How quick they are, with a very good driver, in seconds:
 

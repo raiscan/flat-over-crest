@@ -80,7 +80,7 @@ describe('the save', () => {
     const key = 'foc.v1.privateer', copy = key + '.before-atlas', s = store({ [key]: old });
     const p = new Privateer(() => s);
     expect([p.money, p.motor!.miles]).toEqual([295, 117300]); expect(s.all.size).toBe(1);
-    p.toggle(false); expect(s.getItem(copy)).toBe(old); expect(JSON.parse(s.getItem(key)!).writer).toBe('atlas');
+    p.toggle(false); expect(s.getItem(copy)).toBe(old); expect(JSON.parse(s.getItem(key)!).writer).toBe('dust');
     const q = new Privateer(() => s); q.toggle(true); expect(q.motor).toEqual(p.motor);
     s.setItem(key, old.replace('295', '185')); new Privateer(() => s).save();
     expect(s.getItem(copy)).toBe(old);

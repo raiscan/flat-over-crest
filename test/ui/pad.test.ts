@@ -57,3 +57,20 @@ test('a lesson goes on when only the window changes, and a controller that is pu
   page.enter(); page.nav('down'); page.nav('ok'); expect(did).toEqual(['teach true']); page.enter(); expect(did).toEqual(['teach true']); expect(el.classList.contains('teaching')).toBe(true);
   asks = null; state = 'none'; frame(); expect(said).not.toContain('medal'); expect(el.classList.contains('empty')).toBe(true); page.leave(); expect(again).toBeNull();
 });
+
+test('the same controls page follows the rider onto a push bike and back into a car', () => {
+  let car = 'vesper';
+  const page = new HowToScreen({ device: 'gamepad', signs: 'letters', host: { sound() {} }, settings: () => ({ car }), press() {}, back() {} } as unknown as Ctx);
+  page.nav('right');
+  const text = () => (page.el as unknown as El).querySelector('.cols')!.textContent;
+  expect(text()).toContain('Z down');
+  car = 'secondwind'; page.refresh();
+  expect(text()).toContain('Pedal in turnLTthenRTS then Up arrowLeft shoe then right');
+  expect(text()).toContain('BrakeBoth triggersBoth keysBoth shoes');
+  expect(text()).toContain('Brake leverASpaceBrake button');
+  expect(text()).toContain('GearsAutomaticAutomaticAutomatic');
+  expect(text()).toContain('CushionHoldRBHold B or LHold the horn');
+  expect(text()).not.toContain('Z down');
+  car = 'teatime'; page.refresh();
+  expect(text()).toContain('Z down'); expect(text()).toContain('Spoiler'); expect(text()).not.toContain('Cushion');
+});

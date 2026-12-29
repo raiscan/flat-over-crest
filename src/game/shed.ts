@@ -11,7 +11,7 @@ const name = (c: unknown) => typeof c === 'string' && /^[a-z]{2,24}$/.test(c);
 function read(text: string | null): Book | null {
   if (text) try {
     const b: Book = JSON.parse(text);
-    if (b?.v === 1 && (b.last === undefined || CARS.includes(b.last)) && Array.isArray(b.cars) && b.cars.every(name) &&
+    if (b?.v === 1 && (b.last === undefined || CARS.includes(b.last) || name(b.last)) && Array.isArray(b.cars) && b.cars.every(name) &&
       (!('tried' in b) || Array.isArray(b.tried) && b.tried.every(name)) && whole(b.knocks, KNOCKS) && whole(b.splashes, SPLASHES) &&
       b.times && typeof b.times === 'object' && !Array.isArray(b.times) && Object.values(b.times).every(t => t > 0 && Number.isFinite(t))) return b;
   } catch { /* Start again. */ }
@@ -57,10 +57,16 @@ export class Shed {
     this.book = empty(); this.begin();
     try { this.storage().removeItem(KEY); this.known = null; } catch { /* as above */ }
   }
-  private still = 0;
+  private still = 0; private rolling = 0;
   private wet = -1;
-  begin(): void { this.counts.clear(); this.fresh.length = 0; this.wet = -1; this.rolling = false; this.stops = this.rounding = this.whirl = this.back = this.field = 0; this.moved(); }
-  moved(): void { this.still = 0; }
+  begin(): void { this.counts.clear(); this.fresh.length = 0; this.wet = -1; this.offAgain = false; this.stops = this.rounding = this.whirl = this.back = this.field = 0; this.moved(); }
+  moved(): void { this.still = this.rolling = 0; }
+
+  coast(dt: number, rolling: boolean): ShedCar | null {
+    if (this.has('secondwind')) return null;
+    this.rolling = rolling ? this.rolling + dt : 0;
+    return this.rolling >= 10 - 1e-8 ? this.deed('coast') : null;
+  }
 
   /** In driving time. A pause, a replay and the wait for the lights cannot help. */
   rest(dt: number, stopped: boolean, hands: Controls): ShedCar | null {
@@ -73,12 +79,12 @@ export class Shed {
   private whirl = 0;
   turned(angle: number, dt: number): ShedCar | null { this.whirl += angle - this.whirl * .35 * dt; return Math.abs(this.whirl) < 4.6 || this.has('boilwash') ? null : this.deed('whirl'); }
 
-  private rolling = false; private stops = 0; private rounding = 0; private back = 0; private field = 0;
+  private offAgain = false; private stops = 0; private rounding = 0; private back = 0; private field = 0;
   /** For the scooter count stops after moving off. For the farm quad count metres backed up on the grass. */
   drove({ gear, wheels }: VehicleState, speed: number, dt: number): ShedCar | null {
-    if (gear > 0 && speed >= 8) this.rolling = true;
-    if (this.rolling && speed < .2 && wheels.every(planted)) {
-      this.rolling = false;
+    if (gear > 0 && speed >= 8) this.offAgain = true;
+    if (this.offAgain && speed < .2 && wheels.every(planted)) {
+      this.offAgain = false;
       if (++this.stops === 2) return this.deed('stops');
     }
     if (gear < 0 && !this.has('collie') && wheels.every(grass) && (this.rounding += speed * dt) >= 5) return this.deed('rounding');
@@ -113,7 +119,7 @@ export class Shed {
     (this.book.tried ??= []).push(id); this.save();
   }
   /** Leave an ordinary car by the door for places the machines cannot go, even after closing the game. */
-  get last(): CarId { return this.book.last ?? 'vesper'; }
+  get last(): CarId { const id = this.book.last; return id && CARS.includes(id) ? id : 'vesper'; }
   remember(id: CarId): void {
     if (!CARS.includes(id)) return;
     this.look(); if (id !== this.last) { this.book.last = id; this.save(); }

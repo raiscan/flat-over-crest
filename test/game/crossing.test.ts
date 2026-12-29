@@ -7,7 +7,7 @@ import { fork, Laps } from '../../src/game/laps.ts';
 import { Rescue } from '../../src/game/rescue.ts';
 import { FOES } from '../../src/shared/foes.ts';
 import { LEVELS } from '../../src/shared/help.ts';
-import { createBot, createVehicle } from '../../src/sim/index.ts';
+import { createBot, createVehicle, homeward } from '../../src/sim/index.ts';
 import { createGround, generateStage, stageById } from '../../src/stage/index.ts';
 
 const STEP = 1 / 120, still: Controls = { steer: 0, throttle: 0, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false }, go: Controls = { ...still, throttle: 1 };
@@ -75,3 +75,21 @@ test('five cars get round with a crossing in the way: everybody takes the joker 
     for (const f of field.drivers) { expect(f.time).not.toBeNull(); expect(f.laps.jokers).toBe(1); expect(Math.abs(f.time! - home)).toBeLessThan(30); }
   }
 }, 120000);
+
+test('the crossing guard pulls the lever and leaves both feet off the pedals', () => {
+  const x = stage.crossing!, bike = createVehicle(stage, ground, 'secondwind'), me = bike.state;
+  const field = new Field(FOES.slice(0, 1), stage, ground, { pace: .7, wait: .6, spurt: .9, back: 0, grip: 1 });
+  const other = field.drivers[0]!.car;
+  other.s = x.road - 15; other.speed = 10;
+  me.joker = true; bike.setAids(LEVELS.full); bike.place(x.lane - 15, 0, true, 10);
+  expect(homeward({ ...still, brake: 1, handbrake: .7 }, true)).toEqual({ ...still, handbrake: .7 });
+  const hands = { ...go, aero: true };
+  for (let i = 0; i < 30; i++) {
+    const c = field.care(STEP, me, hands, true);
+    expect(c.brake + c.throttle).toBe(0); expect(c.handbrake).toBeGreaterThan(.5);
+    bike.step(STEP, c, []);
+  }
+  expect(me.speed).toBeLessThan(10); expect(me.shed).toEqual([0, 0, 0, 0]);
+  other.s = x.road + 16;
+  expect(field.care(STEP, me, go, true)).toEqual(go); expect(hands.throttle).toBe(1);
+});
