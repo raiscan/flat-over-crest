@@ -351,6 +351,7 @@ class Rally {
       reveal: id => this.showroom.reveal(id, this.redSheet), revealing: () => this.showroom.revealing, revealTime: () => this.showroom.scene.shed?.pull ?? 0,
       rev: on => { this.press = { on, until: on ? performance.now() + 280 : this.press.until }; },
       hello: who => this.audio.hello(who),
+      sharpness: () => this.world?.stats.scale ?? 0,
       read: texts => { if (this.settings.aloud || !texts.length) this.audio.read(texts); },
       standing: () => this.world?.standing ?? null,
       sound: sound => { try { this.audio.ui(sound); } catch (error) { console.warn('No sound', error); } }, // a silent button still has to work
@@ -1677,7 +1678,7 @@ class Rally {
     if (!live && !foreground && !document.hidden && this.skipped++ % 4) { this.world?.idle(); return; } // somebody is using another window: fewer pictures are enough
     if (foreground) this.skipped = 0;
     this.rev(dt, stamp, foreground); if (this.showHome(dt)) return;
-    if (!this.vehicle || this.worldBusy || !this.current || !this.rig || this.held && this.phase === 'menu' || this.screen === 'loading' && this.stages.busy) { this.world?.idle(); return; } // nobody sees through the loading page, and the road is made sooner
+    if (!this.vehicle || this.worldBusy || !this.current || !this.rig || this.held && this.phase === 'menu' || this.screen === 'loading' && this.stages.busy) { this.world?.idle(true); return; } // nobody sees through the loading page, and the road is made sooner
     this.events.length = 0;
     const replay = this.phase === 'replay';
     const activeScreen = this.phase === 'menu' ? this.screen !== 'loading'

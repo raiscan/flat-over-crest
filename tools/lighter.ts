@@ -11,6 +11,7 @@ import { constants as Z, deflateRawSync } from 'node:zlib';
 import { MeshoptEncoder } from 'meshoptimizer';
 import { packNodes, unpackNodes } from '../src/gfx/geo.ts';
 import { parseGLB } from '../src/gfx/glb.ts';
+import { undress } from '../src/gfx/people/omit.ts';
 import { GROUND_POINTS } from '../src/gfx/roads.ts';
 import { sizeOfWebP } from '../src/shared/book.ts';
 import { sizesOf } from '../src/shared/lzma.ts';
@@ -197,13 +198,19 @@ export function carLayers(nodes: ReturnType<typeof parseGLB>, pictures: string[]
   }
 }
 
+const CREW = hash('src/gfx/people/omit.ts', 'src/gfx/arms.ts');
+
 /** `smaller`: the smaller shapes of this car. They only say how many triangles each part may have, and come out of the full one (levels.ts) */
 export function lightModel(f: string, raw: Buffer, smaller: Buffer[] = []): Promise<Uint8Array> {
   const pictures = f.startsWith('car/') ? Object.entries(JSON.parse(readFileSync(join(ROOT, 'assets', dirname(f), 'tex/materials.json'), 'utf8')) as Record<string, { textures?: object }>)
     .filter(([, m]) => Object.keys(m.textures ?? {}).length).map(([name]) => name) : null;
   const pairs = f.endsWith('/car.glb') || /^(props|animals|plants|rocks)\//.test(f);
-  return once(['model', fineness(f), PACKER, pictures, pairs, ...smaller.length ? [SMALLER] : []], [raw, ...smaller], async () => {
-    const parse = (b: Buffer) => parseGLB(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer), nodes = parse(raw);
+  const car = /^car\/([^/]+)\/car(?:_lod[12])?\.glb$/.exec(f)?.[1] ?? (f.startsWith('onesies/') ? 'piggyback' : undefined);
+  return once(['model', fineness(f), PACKER, pictures, pairs, ...car ? [CREW, car] : [], ...smaller.length ? [SMALLER] : []], [raw, ...smaller], async () => {
+    const parse = (b: Buffer) => {
+      const ns = parseGLB(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer);
+      return car ? undress(ns, car) : ns;
+    }, nodes = parse(raw);
     if (pictures) carLayers(nodes, pictures);
     const pack = (mirror: boolean) => packNodes(nodes, i => MeshoptEncoder.reorderMesh(i, true, true), ...fineness(f), mirror);
     const shape = pack(false);

@@ -509,6 +509,8 @@ export interface UIHost {
   rev?(on: boolean): void;
   /** options: a co-driver says who they are */
   hello?(who: CoDriverId): void;
+  /** the share of the screen's dots, each way, that is being drawn right now */
+  sharpness?(): number;
   /** read these texts out to somebody who is still learning to read, as far as there are recordings; none: be quiet */
   read?(texts: string[]): void;
   /** interface sounds; the host passes them to the audio part */
