@@ -1,6 +1,7 @@
 import type { StageData, StageSpec } from '../contracts.ts';
 import { spawnWorker } from '../shared/files.ts';
 import { hillById } from '../shared/climb.ts';
+import { makeTrack } from './practice.ts';
 import { makeHill } from './climb.ts';
 import { Built } from './built.ts';
 import { Carver, type Plan, type RawTile } from './carve.ts';
@@ -20,6 +21,7 @@ export const LABELS = { land: 'Raising the hills', route: 'Finding a good road',
 
 /** messages to and from src/stage/worker.ts */
 export type Job =
+  | { id: number; type: 'practice' }
   | { id: number; type: 'land'; spec: StageSpec; /** and send it here */ copy: boolean }
   | { id: number; type: 'route'; spec: StageSpec; run: number }
   /** the road somebody has drawn, with everything that belongs to it */ | { id: number; type: 'lay'; spec: StageSpec }
@@ -44,8 +46,13 @@ const breathe = () => new Promise<void>(r => setTimeout(r, 0));
 /** Same seed, same stage: with workers or without them. `stop`: nobody wants it any more. `wanted`: it is only foreseen; what would hold up the page waits until somebody has really asked for it */
 export async function generateStage(spec: StageSpec, onProgress: Progress = () => {}, stop?: AbortSignal, wanted?: Promise<void>): Promise<StageData> {
   if (spec.hill) return makeHill(hillById(spec.id)!);
-  const cores = typeof navigator !== 'undefined' && navigator.hardwareConcurrency ? navigator.hardwareConcurrency : 4, crew = helpers(Math.max(2, Math.min(8, cores - 1))); // more of them only get in each other's way
+  const cores = typeof navigator !== 'undefined' && navigator.hardwareConcurrency ? navigator.hardwareConcurrency : 4, crew = helpers(spec.practice ? 1 : Math.max(2, Math.min(8, cores - 1))); // more of them only get in each other's way
   stop?.addEventListener('abort', () => { for (const h of crew) h.stop(); }); const say: Progress = (done, label) => { if (stop?.aborted) throw new Error('stopped'); onProgress(done, label); };
+  if (spec.practice) {
+    try { await wanted; say(.12, 'Clearing the snow'); return crew.length ? await crew[0].send({ type: 'practice' }) : makeTrack(); }
+    catch (error) { if (stop?.aborted || !crew.length) throw error; return makeTrack(); }
+    finally { crew[0]?.stop(); }
+  }
   try { if (crew.length >= 2) return await withCrew(spec, crew, say, wanted); await wanted; return await alone(spec, say); }
   catch (problem) { await wanted; if (!crew.length || stop?.aborted) throw problem; console.warn('stage workers failed, carrying on without them', problem); return await alone(spec, say); }
   finally { for (const h of crew) h.stop(); }

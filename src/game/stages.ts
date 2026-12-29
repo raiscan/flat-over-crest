@@ -67,7 +67,7 @@ export class Stages {
     const ground = createGround(stage);
     report(0.64, 'Checking the road');
     await task();
-    if (!spec.hill) stage.medals = knownMedals(spec) ?? await this.driveForMedals(stage, ground, report);
+    if (!spec.hill && !spec.practice) stage.medals = knownMedals(spec) ?? await this.driveForMedals(stage, ground, report);
     const loaded = { stage, ground, preview: makePreview(stage.road, stage.splits, stage.medals) };
     if (spec.id === 'glen-1') this.glen = loaded;
     report(0.73, 'Setting the gold time');

@@ -104,6 +104,8 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   // it stands on it and has cut no more than a corner.
   function follow() {
     ground.sample(pos[0],pos[2],centre);
+    // In the pits any of the three circuits is ours to take. There is no prescribed route or shortcut.
+    if (stage.spec.practice) { car.s = centre.s; car.d = centre.d; along = clamp(Math.round(car.s-road.s0),0,road.count-1); return; }
     if (lap) centre.s += lap*Math.round((road.s0+along-centre.s)/lap); // the ground knows one lap, the car how many it has driven
     // Across the inside of a bend the road goes by faster than the car, but not any faster than this.
     reach = Math.min(8,reach+3*dt*Math.sqrt(vel[0]*vel[0]+vel[2]*vel[2]));
