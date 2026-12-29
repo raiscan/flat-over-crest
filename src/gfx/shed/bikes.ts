@@ -362,6 +362,8 @@ export function act(id: CarId): Act {
         hop += (jolt - hop) * (jolt > hop ? 1 : late); sway += (hang * (1 - iron) - sway) * (m.dt ? late : 1);
         mate.seated(.05 * sway, seat.hip[0] + (front ? .07 : .15) * hop + .1 * standing * +!front, seat.hip[1] + .075 * up + .02 * Math.abs(sway) + (hinge ? .5 * laid : 0));
         mate.lean = front ? .06 + .05 * rough : .13 + .1 * fast - .04 * up - .1 * hop; mate.bank = (front ? -.12 : -.19) * sway; mate.twist = -.05 * sway;
+        // Give the rider room to throw both hands up over a crest.
+        mate.lean -= .19 * wave;
         // Down at the page, and up again when it jumps about.
         mate.nod = front ? .16 : .34 - .5 * hop - .1 * up; mate.look = .3 * lean + .05 * sin(1.3 * m.time);
         for (let s = -1; s <= 1; s += 2) {

@@ -1,10 +1,15 @@
 import { expect, test } from 'bun:test';
+import { crew } from '../../art/range/crew.ts';
+import { Press } from '../../art/range/press.ts';
+import { Surface, type SimEvent } from '../../src/contracts.ts';
+import { LEVELS } from '../../src/shared/help.ts';
 import { FRAME } from '../../src/shared/bikes.ts';
 import { vehicleState } from '../../src/game/pose.ts';
-import { parseGLB } from '../../src/gfx/glb.ts';
+import { parseGLB, type Node } from '../../src/gfx/glb.ts';
 import { add, length, rotate, sub } from '../../src/gfx/mat.ts';
 import { KNOT } from '../../src/gfx/shed/bikes.ts';
-import { actOf, type Moment } from '../../src/gfx/shed/index.ts';
+import { actOf, type Act, type Moment } from '../../src/gfx/shed/index.ts';
+import { dt, fixture, gas } from '../sim/fixture.ts';
 
 const picture = (): Moment => ({ car: vehicleState(), dt: 1 / 60, events: [], push: [0, 0, 0], time: 0, inside: false, parked: false, pillion: true });
 
@@ -31,9 +36,8 @@ test('both scarves lift in the wind, stay tied to the coat in a fall and leave w
   act.update({ ...m, pillion: false }); expect(at('crew_mate_scarf')).toBeNull(); expect(at('crew_rider_scarf')).toBeTruthy();
 });
 
-test('the short peak clears the rider when the reader looks down at the notes', async () => {
-  const act = actOf('puddle')!, m = picture(), { car } = m;
-  const nodes = parseGLB(await Bun.file('assets/car/puddle/car.glb').arrayBuffer());
+// A gap along the bike proves that no point on one helmet can touch the other.
+function headGap(act: Act, nodes: Node[]) {
   const extent = (name: string, sign: number) => {
     const node = nodes.find(n => n.name === name)!, { at, q } = act.pose(name, node.rotation, node.translation)!;
     let end = -Infinity;
@@ -43,10 +47,41 @@ test('the short peak clears the rider when the reader looks down at the notes', 
     }
     return end * sign;
   };
+  return () => extent('crew_mate_head', -1) - extent('crew_rider_head', 1);
+}
+
+test('the short peak clears the rider when the reader looks down at the notes', async () => {
+  const act = actOf('puddle')!, m = picture(), { car } = m;
+  const nodes = parseGLB(await Bun.file('assets/car/puddle/car.glb').arrayBuffer());
+  const gap = headGap(act, nodes);
   for (const [speed, brake, up] of [[0, 0, 0], [14, 0, 0], [14, 1, 0], [28, 0, 1]]) {
     car.speed = speed; car.brake = brake; car.shed = [1, 0, up, 0]; act.update(m);
-    expect(extent('crew_mate_head', -1) - extent('crew_rider_head', 1)).toBeGreaterThan(.005);
+    expect(gap()).toBeGreaterThan(.005);
   }
+});
+
+test('the passenger keeps clear for the whole hands-off jump on either pair of helmets', async () => {
+  const act = actOf('puddle')!, m = picture(), events: SimEvent[] = [];
+  const gap = headGap(act, parseGLB(await Bun.file('assets/car/puddle/car.glb').arrayBuffer()));
+  const old = new Press(0);
+  crew(old, 'rider', 'cross', { headOnly: true });
+  crew(old, 'mate', 'rally', { headOnly: true, passenger: true });
+  const oldGap = headGap(act, [...old.nodes.values()]);
+
+  // The crest and the 25 ticks on the button from the riding test.
+  const ramp = (s: number) => Math.max(0, Math.min((s - 18) * .23, (37 - s) * 1.61 / 12));
+  const v = fixture(Surface.Gravel, ramp).vehicle('puddle');
+  v.setAids(LEVELS.strong); v.place(0, 0, true, 21);
+  let wave = 0, overlaps = 0, oldOverlaps = 0;
+  for (let tick = 0; tick < 180; tick++) {
+    v.step(dt, { ...gas(), aero: tick >= 80 && tick < 105 }, events);
+    m.car = v.state; m.time += dt; act.update(m);
+    wave = Math.max(wave, m.car.shed![3]);
+    if (gap() <= 0) overlaps++;
+    if (oldGap() <= 0) oldOverlaps++;
+  }
+  expect(wave).toBeGreaterThan(.99);
+  expect({ overlaps, oldOverlaps }).toEqual({ overlaps: 0, oldOverlaps: 0 });
 });
 
 test('both helmets wear the paint of the bike and keep an opening at every distance', async () => {
