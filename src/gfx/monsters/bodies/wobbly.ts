@@ -109,14 +109,6 @@ function bullnose(k: BodyKit) {
     k.box(tin, [x, 2.23, -3.079], [.029, .679 - x * x * .479, .034], near ? .011 : 0);
   }
   k.box(tin, [0, 1.826, -3.105], [2.246, .145, .165], .047);
-  for (const [face, z] of [['front', -3.196], ['back', 3.372]] as const) {
-    // The load board fits both halves of the instruction.
-    k.box(black, [0, 1.867, z - .021 * Math.sign(z)], [.805, .192, .035], .014);
-    k.sign(face, [0, 1.867, z], [.774, .171], '#ffda74', p => {
-      p.line('#10293e', 4, [1, 5], [99, 5], [99, 95], [1, 95], [1, 5]);
-      p.text('#10293e', 'KEEP FL4T', 6, 21, 88, 58, 0, 1.55);
-    });
-  }
   k.both(s => {
     const x = s * .807;
     k.loft(ink, [[-2.83, 1.931, 2.237, .159, .132, s * .791], [-2.61, 1.865, 2.39, .329, .2, s * .811],
@@ -161,7 +153,11 @@ function tray(k: BodyKit) {
   k.box(ink, [0, 1.922, 3.21], [2.805, .198, .199], .023);
   k.box(tin, [0, 1.821, 3.304], [2.9, .093, .113], .027);
   k.box(tin, [0, 2.444, 3.269], [3.049, .058, .167], .025);
-  k.words('back', [0, 2.232, 3.337], [2.504, .338], 'WIDE LOAD. MAY WOBBLE.', '#fff0c9', '#182e40');
+  // Five pressed ribs stiffen the plain tailgate between the two catches.
+  if (!far) for (let i = -2; i <= 2; i++) {
+    k.box(blue, [i * .535, 2.223, 3.339], [.094, .394, .041], near ? .016 : 0);
+    if (near) k.bolt([i * .535, 2.361, 3.36], [0, 0, 1], .019);
+  }
   k.both(s => {
     k.box('metal_dark', [s * .462, 2.041, 1.892], [.181, .169, 2.778]);
     const n = k.pick(16, 10, 5), rows: Section[] = [];
@@ -204,12 +200,12 @@ function tray(k: BodyKit) {
     });
     function side() {
       const p = (y: number, dx = 0, z = centre): V => [s * (1.466 + dx), y, z];
-      k.box(blue, p(2.21), [.115, .445, 2.652], .033);
-      k.box(tin, p(2.446), [.162, .062, 2.663], .02);
-      k.words(face(s), p(2.226, .063), [2.381, .317], s < 0 ? 'STRUCTURAL JELLY' : 'ALLOW 4 HRS TO SET', '#154369', '#fff7d5');
+      k.box(blue, p(2.258), [.115, .628, 2.652], .033);
+      k.box(tin, p(2.575), [.162, .062, 2.663], .02);
+      k.words(face(s), p(2.255, .063), [2.41, .552], 'WOBBLER', '#154369', '#fff7d5');
       if (!far) for (const t of [-1, 1]) {
-        k.box(tin, p(2.217, .065, centre + t * 1.249), [.042, .446, .086], .012);
-        if (near) for (const y of [2.086, 2.354]) k.bolt(p(y, .086, centre + t * 1.249), [s, 0, 0], .025);
+        k.box(tin, p(2.251, .065, centre + t * 1.26), [.042, .608, .084], .012);
+        if (near) for (const y of [2.041, 2.461]) k.bolt(p(y, .086, centre + t * 1.249), [s, 0, 0], .025);
       }
     }
     if (s < 0) side();
@@ -230,9 +226,9 @@ function tray(k: BodyKit) {
 }
 
 export default {
-  id: 'wobbly', name: 'Wobbly Load', frames: ['stilts'],
+  id: 'wobbly', name: 'Wobbler', frames: ['stilts'],
   paint: ['#53b9df', '#fff1d3', '#155276'],
-  line: 'You can drive off straight away. Give the top a moment to catch up.',
+  line: 'Give the top a moment to catch up.',
   horn: [[0, .439, 238, 952, .43, 'whine'], [.322, .149, 1002, 316, .269, 'noise'],
     [.469, .138, 437, 53, .74, 'thump'], [.479, .108, 81, 401, .57, 'sine'],
     [.557, .274, 95, 49, .51, 'sine'], [.809, .226, 49, 112, .38, 'sine'],
