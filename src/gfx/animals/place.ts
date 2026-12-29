@@ -66,6 +66,7 @@ function solids({ colliders: { circles: c } }: StageData, ground: Ground): Thing
 
 /** The animals of a stage: decided by the stage alone, so that it always has the same ones. */
 export function settle(stage: StageData, ground: Ground, known: (name: string) => boolean = () => true): Placed {
+  if (stage.spec.practice) return { animals: [], groups: [], roosts: [], hides: () => 0 };
   const { road, spec } = stage, rng = new Rng(spec.seed, 5150), animals: Animal[] = [], groups: Group[] = [], herds = herdsOf(spec.place).map(h => ({ ...h, who: h.who.filter(w => known(w[0])) })).filter(h => h.who.length), things = new Things(), mask = masks(stage), m = [0, 0, 0, 0];
   for (const g of stage.scatter) { const [r, top, crown, foot] = bulk(g.kind); if (r) for (let i = 0; i < g.count; i++) { const o = i * 8, k = g.data[o + 4], y = g.data[o + 1]; things.add(g.data[o], g.data[o + 2], r * k, y + top * k, crown * k, y + foot * k); } }
   const tame = stage.props.filter(p => p.type in SPECIES && known(p.type)); // a thing called like an animal is one: it stands where the stage has put it

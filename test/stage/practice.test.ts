@@ -1,5 +1,6 @@
 import { beforeAll, expect, test } from 'bun:test';
 import { Surface, type Ground, type GroundHit, type SimEvent, type StageData } from '../../src/contracts.ts';
+import { makePreview } from '../../src/game/rules.ts';
 import { testOf } from '../../src/shared/career.ts';
 import { classOf, passMark } from '../../src/shared/privateer/events.ts';
 import { newFit } from '../../src/shared/privateer/motor.ts';
@@ -16,6 +17,7 @@ test('all three clocks belong to one place, outside the calendar', () => {
   expect(checkTiles(stage)).toEqual([]);
   expect(EVERY.some(s => s.id === SPARE_MILE.id)).toBe(false);
   const r = stage.road;
+  const preview = makePreview(r); expect(preview.xz.every(Number.isFinite) && preview.y.every(Number.isFinite)).toBe(true);
   expect(r.length).toBe(LOOPS.reduce((a, l) => a + l.length, 0));
   for (const loop of LOOPS) {
     let miss = 0, wrong = 0, left = 0, right = 0, straight = 0;

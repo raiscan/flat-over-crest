@@ -21,11 +21,11 @@ const CORNERS: Record<Loop['name'], Point[]> = {
 };
 const YARD = LINE + PITS;
 const lane = (x: number, z: number) => Math.max(-156 - x, x - 227, Math.abs(z - YARD) - 8 - 10 * smoothstep(36, 18, Math.abs(x + 32)));
-const snow = (x: number, z: number) => smoothstep(167, 192, x + 10 * dsin(z / 29));
+const snow = (x: number, z: number) => smoothstep(150, 208, x + 17 * dsin(z / 29));
 
 export function practiceRoad(): RoadData {
-  const count = SPARE_MILE.length, f = () => new Float32Array(count);
-  const road: RoadData = { s0: 0, length: count, count, x: f(), y: f(), z: f(), psi: f(), k: f(), grade: f(), bank: f(), halfL: f(), halfR: f(), surface: new Uint8Array(count), wide: [f().fill(96), f().fill(96)] };
+  const count = SPARE_MILE.length + 1, f = () => new Float32Array(count);
+  const road: RoadData = { s0: 0, length: SPARE_MILE.length, count, x: f(), y: f(), z: f(), psi: f(), k: f(), grade: f(), bank: f(), halfL: f(), halfR: f(), surface: new Uint8Array(count), wide: [f().fill(96), f().fill(96)] };
   for (const l of LOOPS) {
     const { route, k } = ring(CORNERS[l.name], [0, LINE], l.length); route.x += l.x; route.z += LINE * (1 - k);
     const line = traceRoute(route);
@@ -33,6 +33,8 @@ export function practiceRoad(): RoadData {
     for (const side of [road.halfL, road.halfR]) side.fill(l.half, l.base, l.base + l.length);
     road.surface.fill(l.surface, l.base, l.base + l.length);
   }
+  // The profile includes the far end of its last lap.
+  for (const a of [road.x, road.z, road.psi, road.k, road.halfL, road.halfR, road.surface]) a[road.length] = a[LOOPS[2].base];
   return road;
 }
 
@@ -40,7 +42,7 @@ export function practiceRoad(): RoadData {
 function survey(road: RoadData) {
   const size = 321, mid = (size - 1) / 2, best = new Float32Array(size * size).fill(115 * 115), where = new Int16Array(best.length).fill(-1);
   const cos = road.psi.map(dcos), sin = road.psi.map(dsin);
-  for (let i = 0; i < road.count; i += 3) {
+  for (let i = 0; i < road.length; i += 3) {
     const a = road.x[i], b = road.z[i], u = Math.round(a / 4), v = Math.round(b / 4);
     for (let j = v - 29; j <= v + 29; j++) for (let k = u - 29; k <= u + 29; k++) {
       const q = mid + k + (mid + j) * size, r = (4 * k - a) ** 2 + (4 * j - b) ** 2;
@@ -87,12 +89,12 @@ function cut(road: RoadData, noise: Noise2, near: ReturnType<typeof survey>) {
       y += drift * (.28 + .14 * patch + .07 * grit);
       height[o] = y;
       // Packed under the wheels, still white where the plough has tipped it out. The snow keeps on the far side of the ridge.
-      const ice = Math.max(winter ? smoothstep(18, 9, edge) : 0, snow(x + 12 * patch + 5 * grit, z)) * Math.max(smoothstep(188, 207, x + 4 * grit), smoothstep(-2, 4, yard));
+      const ice = Math.max(winter ? smoothstep(18, 9, edge) : 0, snow(x + 32 * noise.at(x / 53, z / 40) + 17 * patch + 4 * grit, z) * smoothstep(2, 9, edge)) * Math.max(smoothstep(188, 207, x + 4 * grit), smoothstep(-2, 4, yard));
       const pressed = winter ? smoothstep(1.2, -.55, edge + .32 * grit) : 0;
       const gravel = Math.max(loose ? smoothstep(1.1, -.2, edge + .3 * grit) : 0, smoothstep(1, -.4, yard + .6 * grit) * smoothstep(-1, .2, edge));
       mask[4 * o + 1] = 255 * ice;
       mask[4 * o + 2] = Math.max(83 * gravel, 255 * pressed);
-      mask[4 * o + 3] = 230 * smoothstep(.3, 2.1, verge) * (1 - ice) * (.69 + .26 * patch);
+      mask[4 * o + 3] = 230 * smoothstep(-.5, .24, verge) * (1 - ice) * (.69 + .26 * patch);
     }
     return { level, ix, iz, height, d, s, mask };
   };
@@ -163,6 +165,7 @@ export function makeTrack(): StageData {
   const { height } = createGround(stage);
   for (let i = 0; i < road.count; i++) road.y[i] = height(road.x[i], road.z[i]);
   for (const { base, length } of LOOPS) for (let i = 0; i < length; i++) road.grade[base + i] = .5 * (road.y[base + (i + 1) % length] - road.y[base + (i + length - 1) % length]);
+  road.grade[road.length] = road.grade[LOOPS[2].base];
   wood(out, height, noise, near);
   stage.scatter = out.groups(); stage.props = kit(road, out, height);
   stage.colliders = { circles: new Float32Array(out.circles), segments: new Float32Array(out.segments) };
