@@ -178,6 +178,20 @@ test('the board trades the scrape of its tail for the flapping of the onesie, ev
   expect(sound.every(g => g.value === 0)).toBe(true);
 });
 
+test('the garage lets go of the patter when the Sole Trader falls quiet or another car arrives', async () => {
+  const { ctx, nodes, library } = await scene(), car = vehicleState();
+  let time = 1;
+  const mixer = new RallyAudio(ctx, library, () => time);
+  for (const next of ['vesper', null] as const) {
+    mixer.rev('soletrader', car);
+    const loop = nodes.BufferSource.at(-1);
+    expect(loop.loop).toBe(true); expect(loop.stopped).toBeUndefined();
+    time += .2; mixer.rev('soletrader', car, .3); expect(nodes.BufferSource.at(-1)).toBe(loop);
+    time += .2; mixer.rev(next, car);
+    expect(loop.to.gain.value).toBe(0); expect(loop.stopped).toBeGreaterThan(time); expect(loop.stopped).toBeLessThan(time + .2);
+  }
+});
+
 test('changing passenger can be heard at once on the same board in the garage', async () => {
   const { ctx, nodes, library } = await scene();
   let time = 1;
@@ -312,6 +326,24 @@ test('read the push bike out with a word already in the book until its name is r
   expect(book.find('Second Wind')).toEqual(book.find('Whoopee'));
   words['second-wind'] = [1, 2];
   expect(book.find('Second Wind')?.seconds).toBe(2);
+});
+
+test('the point where the rider got off cannot pump or open the valve', async () => {
+  const { ctx, library, nodes, frame } = await scene();
+  const shed = new ShedSound('secondwind', ctx, new Horn(ctx, {} as AudioNode), library);
+  const before = nodes.BufferSource.length;
+  frame.hill = 'sand';
+  let time = 1;
+  const hear = (mark: number) => {
+    frame.car.shed = [.5, mark, mark ? 1 : 0, mark ? .23 : 0];
+    shed.update(frame.car, frame, time += .02, 1, 1, 0, false, 'own');
+  };
+  hear(0); hear(.01); hear(0); hear(-.01);
+  expect(nodes.BufferSource.length).toBe(before);
+  frame.hill = undefined;
+  hear(.01);
+  expect(nodes.BufferSource.length).toBeGreaterThan(before);
+  shed.retire(time);
 });
 
 test('on the same Pogo the new horn is heard in the garage, on film and on the other side of the table', async () => {

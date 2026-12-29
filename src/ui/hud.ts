@@ -5,6 +5,8 @@
  */
 
 import { RingHUD } from './arena.ts';
+import { hillTarget } from '../shared/climb.ts';
+import { inShed } from '../shared/shed.ts';
 import { CAR_SPEC, type CarId, type PaceNote, type Settings } from '../contracts.ts';
 import type { HudFrame, RaceInfo, SplitEvent } from './types.ts';
 import { keyGlyph, padKey, type Ctx } from './core.ts';
@@ -12,7 +14,7 @@ import { css } from './css.ts';
 import { clear, h, toggle } from './dom.ts';
 import { placeWord, delta as fmtDelta, stageTime } from './format.ts';
 import { standing } from './privateer/journey.ts';
-import { noteSign, noteTone, noteWords, icon, fanBlades } from './glyphs.ts';
+import { medalDisc, noteSign, noteTone, noteWords, icon, fanBlades } from './glyphs.ts';
 import { MILE } from '../shared/privateer/motor.ts';
 import { MAP_CSS, Navigation } from './hud/navigation.ts';
 import { Signals, SIGNAL_CSS } from './hud/signals.ts';
@@ -27,6 +29,25 @@ export const HUD_CSS = PEDAL_CSS + MAP_CSS + FACE_CSS + SIGNAL_CSS + css`
 .foc-hud.is-hidden { opacity: 0 !important; }
 .foc-hud .safe { position: absolute; inset: max(40u, env(safe-area-inset-top)) max(52u, env(safe-area-inset-right)) max(40u, env(safe-area-inset-bottom)) max(52u, env(safe-area-inset-left)); }
 .foc-plate-d { background: rgba(8,10,11,.8); contain: layout paint style; }
+
+.foc-hud.hill .foc-prog, .foc-hud.hill .foc-clock, .foc-hud:not(.hill) .foc-rise { display: none; }
+.foc-rise { position: absolute; top: 0; left: 0; min-width: 240u; border-left: 7u solid var(--sig); padding: 14u 24u 10u; }
+.foc-rise b { display: block; font: 600 86u/1 'FOC Cond', sans-serif; }
+.foc-rise .foc-label, .foc-climb-goal .foc-label { font-size: 22u; }
+.foc-climb-goal { position: absolute; right: 0; top: 0; padding: 14u 22u; min-width: 205u; text-align: right; }
+.foc-climb-goal .goal { display: flex; align-items: center; justify-content: end; gap: 12u; margin-top: 5u; font: 600 50u/1 'FOC Cond', sans-serif; }
+.foc-climb-goal .goal svg { width: 48u; height: 48u; }
+.foc-climb-goal .personal { font-size: 26u; margin-top: 4u; color: var(--sig); }
+.foc-climb-goal .personal:empty { display: none; }
+.foc-climb-go { position: absolute; bottom: 0; left: 0; display: flex; align-items: center; gap: 14u; padding: 18u 24u; font-size: 32u; }
+.foc-climb-go .foc-key { margin-left: 15u; }
+.foc-climb-go .foc-key:first-child { margin-left: 0; }
+.foc-hud:not(.hill) .foc-climb-goal, .foc-hud:not(.hill) .foc-climb-go, .foc-climb-go.away, .foc.touching .foc-climb-go { display: none; }
+.foc.compact .foc-climb-go { font-size: 24u; padding: 11u 16u; gap: 9u; }
+.foc.compact .foc-rise b { font-size: 65u; }
+.foc.compact .foc-rise, .foc.compact .foc-climb-goal { padding: 10u 17u; min-width: 165u; }
+.foc.compact .foc-climb-goal .goal { font-size: 39u; }
+.foc.compact .foc-climb-goal .goal svg { width: 35u; height: 35u; }
 
 /* ---- clock */
 .foc-hud.arena :is(.foc-clock, .foc-prog, .foc-lights) { display: none; }
@@ -211,6 +232,12 @@ export class Hud {
   private cabin = false;
   private choice: Choice = 'car';
   // clock
+  private rise = h('b', ''); private hillWord = h('div', 'foc-label'); private high = -1;
+  private gate = h('div', 'foc-plate-d foc-climb-go');
+  private tryWord = h('div', 'foc-label');
+  private goal = h('div', 'goal');
+  private personal = h('div', 'personal');
+  private target = -1;
   private tMain = document.createTextNode('0:00');
   private tTenth = document.createTextNode('.0');
   private gap = h('div', 'gap');
@@ -294,7 +321,8 @@ export class Hud {
     this.lights.appendChild(lamps); this.lights.appendChild(word);
     const big = (label: Text, now: Text, all: Text) => { const b = h('b', ''), small = h('small', ''), above = h('span', 'foc-label'); above.appendChild(label); b.appendChild(now); small.appendChild(all); b.appendChild(small); return h('div', '', above, b); }, face = h('span', ''); face.appendChild(this.cardText); this.card.appendChild(face); this.field.append(big(document.createTextNode('Place'), this.placeText, this.ofText), big(this.lapLabel, this.lapText, this.lapsText), this.card);
     this.el = h('div', 'foc-hud',
-      h('div', 'safe', this.ring.el, this.field, clock, this.split, this.pen, this.mount, prog, this.notesEl, this.dash, this.signals.el, this.fan, this.trickSeat, this.hint, this.wrong, this.reset, this.lights));
+      h('div', 'safe', this.ring.el, h('div', 'foc-rise foc-plate-d', this.hillWord, this.rise), this.gate,
+        h('div', 'foc-plate-d foc-climb-goal', this.tryWord, this.goal, this.personal), this.field, clock, this.split, this.pen, this.mount, prog, this.notesEl, this.dash, this.signals.el, this.fan, this.trickSeat, this.hint, this.wrong, this.reset, this.lights));
     this.reset.addEventListener('click', () => this.ctx.host.resetCar());
     this.signals.begin(false); this.drawPrompts();
   }
@@ -307,6 +335,16 @@ export class Hud {
     this.fanKey.textContent = pad ? 'L3' : 'L'; this.fanKey.style.display = touch || pad && this.ctx.signs === 'plain' ? 'none' : '';
     const word = (t: string, cls = '') => h('span', cls, t);
     for (const part of touch ? [word('Stuck? Tap'), icon('reset')] : [word('Stuck? Press'), pad ? padKey(this.ctx.signs, 'road') : h('span', 'foc-key', 'R'), word('to go back on the road', 'more')]) this.reset.appendChild(part);
+    clear(this.gate);
+    if (!touch) {
+      this.gate.append(keyGlyph(this.ctx, 'left', 'right'), word('Aim'));
+      if ((this.dials?.car ?? this.car) === 'secondwind') {
+        this.gate.append(pad ? padKey(this.ctx.signs, 'brake') : h('span', 'foc-key', 'S'),
+          pad ? padKey(this.ctx.signs, 'go') : keyGlyph(this.ctx, 'up'), word('Pedal in turn'),
+          pad ? padKey(this.ctx.signs, 'horn') : h('span', 'foc-key', 'B'), word('Blow on the hill'));
+      } else this.gate.append(pad ? padKey(this.ctx.signs, 'go') : keyGlyph(this.ctx, 'up'), word('Go!'));
+      this.gate.append(pad ? padKey(this.ctx.signs, 'road') : h('span', 'foc-key', 'R'), word('Again'));
+    }
     this.hint.appendChild(icon('camera'));
     if (!touch) this.hint.appendChild(pad ? keyGlyph(this.ctx, 'up') : h('span', 'foc-key', 'P'));
     this.hint.appendChild(document.createTextNode('Photo'));
@@ -345,8 +383,8 @@ export class Hud {
       this.dash.replaceChildren(pedals.el); this.signals.el.dataset.face = 'pedals';
       return this.face = pedals;
     }
-    const scale = spec.electric ? powerScale(d?.out ?? 350, d?.back ?? 180) : revScale(d?.high || max || topOf(spec.limit), d?.red || red || redOf(spec.limit));
-    const face = new Instruments({ face: chosen(id, this.choice), scale, mph: this.units === 'mph', top: d?.top ?? 220, night: !!d?.night, counter: d?.odometer !== undefined ? 'ODO' : id === 'bull' ? 'HOURS' : 'TRIP' });
+    const scale = spec.electric ? powerScale(d?.out ?? 350, d?.back ?? 180) : revScale(d?.high || max || topOf(spec.limit, id), d?.red || red || redOf(spec.limit));
+    const face = new Instruments({ feet: id === 'soletrader', face: chosen(id, this.choice), scale, mph: this.units === 'mph', top: d?.top ?? 220, night: !!d?.night, counter: d?.odometer !== undefined ? 'ODO' : id === 'bull' ? 'HOURS' : 'TRIP' });
     this.dash.replaceChildren(face.el); this.signals.el.dataset.face = face.spec.face;
     return this.face = face;
   }
@@ -354,7 +392,8 @@ export class Hud {
   /** a new run: notes, profile, everything back to nought */
   begin(info: RaceInfo): void {
     const raid = standing(this.ctx.host.privateer); toggle(this.el, 'raid', !!raid); this.clockLabel.textContent = raid || 'Stage time';
-    this.dials = info.dials; this.fit(); this.signals.begin(!!info.dials?.blown);
+    toggle(this.el, 'hill', !!info.spec.hill); this.high = this.target = -1;
+    this.dials = info.dials; this.fit(); if (info.spec.hill) this.drawPrompts(); this.signals.begin(!!info.dials?.blown);
     toggle(this.el, 'arena', !!info.spec.arena);
     this.ring.el.hidden = info.spec.arena !== 'points'; toggle(this.el, 'for-points', !this.ring.el.hidden);
     this.roads = info.spec.arena ? undefined : info.roads; this.silver = info.preview.medals.silver; this.navigate();
@@ -419,6 +458,30 @@ export class Hud {
 
   frame(f: HudFrame): void {
     if (f.ring) { this.ring.frame(f.ring); return; }
+    if (f.climb) {
+      const { height, hill, started, id } = f.climb, feet = this.units === 'mph', unit = feet ? .3048 : 1, suffix = feet ? ' ft' : ' m';
+      const now = Math.floor(height / unit), code = now * 4 + Number(feet) + (started ? 2 : 0);
+      const best = this.ctx.host.hillBook?.best(hill), fun = inShed(id), timed = !fun && best?.time != null;
+      const which = fun || timed ? 0 : height < hill.bronze ? 1 : height < hill.silver ? 2 : 3;
+      const target = (f.climbTry ?? 1) * 16 + which * 4 + Number(feet) + (timed ? 2 : 0);
+      if (this.target !== target) {
+        this.target = target;
+        this.tryWord.textContent = 'Try ' + (f.climbTry ?? 1) + ' of 3';
+        this.personal.textContent = fun ? 'Just for fun' : best ? 'Best ' + (best.time === null ? Math.floor(best.height / unit) + suffix : stageTime(best.time)) : '';
+        clear(this.goal);
+        if (timed) this.goal.append(icon('clock'), h('span', '', stageTime(f.time).slice(0, -1)));
+        else {
+          const next = which === 1 ? hill.bronze : which === 2 ? hill.silver : hill.rise;
+          this.goal.append(fun ? icon('flag') : medalDisc(which === 1 ? 'bronze' : which === 2 ? 'silver' : 'gold', undefined, 'bike'), h('span', '', hillTarget(next, feet)));
+        }
+      }
+      if (timed && Math.floor(f.time * 10) !== 10 * this.lSec + this.lTenth) this.goal.lastChild!.textContent = stageTime(f.time).slice(0, -1);
+      if (code !== this.high) {
+        this.high = code; this.rise.textContent = now + suffix;
+        this.hillWord.textContent = hill.name;
+        toggle(this.gate, 'away', started);
+      }
+    }
     // ---- clock: whole seconds and tenths are separate text nodes; hundredths only matter at a split
     const t = f.time > 0 ? f.time : 0;
     const sec = Math.floor(t), tenth = Math.floor((t - sec) * 10);
@@ -444,7 +507,7 @@ export class Hud {
     else {
       const hours = ((this.dials?.running ?? 0) + t) / 3600;
       const reading = face.spec.counter === 'HOURS' ? hours : ((this.dials?.odometer ?? 0) + (f.trip ?? Math.max(0, f.s))) / (this.units === 'mph' ? MILE : 1000);
-      face.show(f.speed, f.gear, f.kw ?? (f.power === undefined ? f.rpm : f.power * (f.power < 0 ? -face.spec.scale.low : face.spec.scale.high)), f.shiftLight, t, reading, hours);
+      face.show(f.speed, f.gear, f.kw ?? (f.power === undefined ? f.rpm : f.power * (f.power < 0 ? -face.spec.scale.low : face.spec.scale.high)), f.shiftLight, t, reading, hours, f.pose?.shed?.[1], f.pose?.shed?.[2]);
     }
     if (this.cabin !== !!f.cockpit) { this.cabin = !!f.cockpit; toggle(this.el, 'cabin', this.cabin); }
     this.signals.show(f);

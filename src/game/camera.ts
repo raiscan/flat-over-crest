@@ -1,5 +1,7 @@
+import { quad } from '../shared/quads.ts';
 import { CAR_SPEC, Hit, type CarId, type CameraMode, type Ground, type SceneFrame, type StageData, type Vec3, type VehicleState } from '../contracts.ts';
 import { FIRST, LOW, outside, RISE, TREAD } from '../shared/bullring.ts';
+import { landing, slide } from '../shared/climb.ts';
 import { frameOf, type Frame } from '../shared/bikes.ts';
 import { clamp, damp, lerp, saturate, smoothstep, wrapPi } from '../shared/mathx.ts';
 import { factsOf } from '../shared/places.ts';
@@ -67,7 +69,7 @@ export class CameraRig {
   private aside = 0; private turning = 0;
   /** pieces of wall that are taller than a car; how far a turned camera may go to the side between them, and to which side it leans */
   private readonly tall: number[] = []; private room = BESIDE; private lean = 0;
-  private car = CAR_SPEC.vesper; private bike?: Frame; private readonly wide?: number;
+  private car = CAR_SPEC.vesper; private bike?: Frame; private quad = false; private readonly wide?: number;
 
   constructor(private readonly stage: StageData, private readonly ground: Ground, readonly view: SceneFrame['camera']) {
     const data = stage.colliders.circles; this.wide = factsOf(stage.spec.place)?.crowns;
@@ -92,7 +94,7 @@ export class CameraRig {
     }
   }
 
-  setCar(id: CarId): void { this.car = CAR_SPEC[id]; this.bike = frameOf(id); this.cut(); }
+  setCar(id: CarId): void { this.car = CAR_SPEC[id]; this.bike = frameOf(id); this.quad = quad(id); this.cut(); }
 
   cut(): void { this.mustCut = true; this.shot = -1; this.recheck = this.shotTime = 0; }
   bump(magnitude: number): void { this.hit = Math.max(this.hit, saturate(magnitude)); }
@@ -233,15 +235,37 @@ export class CameraRig {
     return false;
   }
 
+  /** Meet the near edge of a boulder on the way up. Ease down more slowly so we can still see the rider. */
+  private overStone = 0;
+  private aboveRocks(x: number, y: number, z: number, dt: number, cut: boolean) {
+    const arm = this.arm, dx = arm[0] - x, dz = arm[2] - z, inv = 1 / Math.max(.1, dx * dx + dz * dz);
+    const rocks = this.stage.colliders.circles, start = arm[1];
+    for (let i = 0; i < rocks.length; i += 5) {
+      const top = rocks[i + 3] + .33;
+      if (top < Math.min(start, y)) continue;
+      const u = rocks[i] - x, v = rocks[i + 1] - z, r = rocks[i + 2];
+      const fraction = clamp((u * dx + v * dz) * inv, .19, 1);
+      const a = u - dx * fraction, b = v - dz * fraction, limit = r + 1.54;
+      if (a * a + b * b > limit * limit) continue;
+      const clear = smoothstep(.24, 1.54, Math.sqrt(a * a + b * b) - r);
+      const entry = fraction - Math.sqrt(Math.max(0, (r + .12) * (r + .12) - a * a - b * b) * inv);
+      const above = y + (top - y) / Math.max(.19, entry);
+      arm[1] = Math.max(arm[1], lerp(Math.min(start + 5.2, above), start, clear));
+    }
+    const want = arm[1] - start;
+    this.overStone = cut ? want : this.overStone + clamp((want - this.overStone) * damp(want > this.overStone ? 19 : 6, dt), -7 * dt, 12 * dt);
+    arm[1] = start + this.overStone;
+  }
+
   private trackside(car: VehicleState, dt: number): boolean {
-    const list = this.stage.cameras, fast = Math.max(0, car.speed);
+    const list = this.stage.cameras, fast = Math.max(0, car.speed), hill = this.stage.spec.hill;
     this.shotTime += dt;
     this.recheck -= dt;
     if (this.recheck <= 0) {
-      this.recheck = 0.18;
+      this.recheck = hill ? 0 : 0.18;
       const current = list[this.shot], reach = Math.max(115, fast * 2.4); // a tree that hides the car for a moment ends no shot
       this.blind = current && !this.lineClear(current.x, current.y, current.z) ? this.blind + 1 : 0;
-      if (!current ? this.shotTime > 2 || this.mustCut : this.shotTime > 0.75 && (car.s > current.s + 28 || car.s < current.s - reach - 20) || this.blind > 3) {
+      if (!current ? this.shotTime > 2 || this.mustCut : this.shotTime > 0.75 && (car.s > current.s + 28 || car.s < current.s - reach - 20) || this.blind > (hill ? 0 : 3)) {
         let chosen = -1, score = Infinity;
         for (let i = 0; i < list.length; i++) {
           const q = list[i], ahead = q.s - car.s;
@@ -275,7 +299,8 @@ export class CameraRig {
     const arena = !!this.stage.spec.arena, nose = Math.atan2(zAxis[0], zAxis[2]);
     if (arena) shake = 0;
     const drift = car.speed > 1 ? clamp(wrapPi(Math.atan2(-v[0], -v[2]) - nose), -0.95, 0.95) * 0.78 * saturate((speed - 2) / 9) : 0;
-    const travel = nose + drift;
+    const hill = this.stage.spec.hill;
+    const travel = hill && car.shed?.[1] ? this.heading : nose + drift;
     const isOnboard = mode === 'bonnet' || mode === 'cockpit' || mode === 'bumper';
     const changed = this.mode !== mode;
     if (changed) {
@@ -314,7 +339,7 @@ export class CameraRig {
     let fov = 50, bank = 0, near = 0.075, round = 0;
     view.mode = mode === 'intro' ? 'menu' : mode === 'helicopter' || mode === 'photo' ? 'replay' : mode;
 
-    if (isOnboard) {
+    if (isOnboard && !(hill && car.shed?.[1])) {
       const chair = roof ? car.shed : undefined, van = rack ? car.shed : undefined;
       // Follow the armchair. In the van move enough with the driver to keep the other helmet out of the way.
       const lean = van ? van[1] * .223 + van[2] * .138 : 0;
@@ -329,7 +354,7 @@ export class CameraRig {
       aim[0] = arm[0] - Math.sin(facing) * 20; aim[1] = arm[1] - 20 * zAxis[1] * (lookBack ? -0.45 : 0.75) - (mode === 'cockpit' ? this.car.gaze ?? 1.15 : mode === 'bonnet' ? 0.75 : 0.1);
       aim[2] = arm[2] - Math.cos(facing) * 20;
       fov = mode === 'cockpit' ? (roof ? 70 : 60) + speedMix * 4 : (mode === 'bonnet' ? 54 : 58) + speedMix * 8; bank = clamp(xAxis[1] * 0.55, -0.34, 0.34); fov += rush * 8;
-      if (board || this.bike) {
+      if (board || this.bike || this.quad) {
         // The rider looks through the bend and keeps looking down the road when the front comes up.
         bank = clamp(xAxis[1] * .19, -.13, .13);
         const wheelie = this.bike?.wheelie ? car.shed?.[2] ?? 0 : 0;
@@ -359,6 +384,13 @@ export class CameraRig {
           if (out > .45) view.mode = 'chase';
         }
       }
+      if (hill) {
+        const along = this.heading + (lookBack ? Math.PI : 0), sx = Math.sin(along), sz = Math.cos(along);
+        const slope = (this.ground.height(p[0] - 8 * sx, p[2] - 8 * sz) - p[1]) / 8;
+        aim[0] = arm[0] - sx * 8; aim[2] = arm[2] - sz * 8;
+        aim[1] = arm[1] + 8 * (slope + (lookBack ? -.15 : .16 - .26 * smoothstep(12, 45, car.s)));
+        fov = 70;
+      }
       near = 0.07;
     } else if (mode === 'photo' || mode === 'intro') {
       const angle = mode === 'intro' ? this.introHeading + lerp(1.12, 0.16, intro) : this.heading + this.pan;
@@ -368,10 +400,32 @@ export class CameraRig {
       aim[0] = p[0]; aim[1] = p[1] + 0.78 + long * 0.55; aim[2] = p[2];
       fov = mode === 'photo' ? 2 * Math.atan(12 / focal) / RAD : 56;
       bank = mode === 'photo' ? this.roll : 0;
+    } else if (hill && (mode === 'replay' || mode === 'helicopter') && car.shed && car.shed[1] > 0) {
+      // At the fall take one shot from the side of the bank. Hold both of them, then pan down after the bike.
+      const [, t, x, z] = car.shed, rx = landing(hill, x, z, t), rz = slide(z, t), ry = this.ground.height(rx, rz) + .94;
+      const pair = 1 - smoothstep(1.28, 2.72, t), gap = Math.hypot(rx - p[0], ry - p[1], rz - p[2]), spread = pair * Math.max(0, gap - 2);
+      aim[0] = lerp(p[0], rx, .57 * pair); aim[1] = lerp(p[1] + .42, ry, .57 * pair); aim[2] = lerp(p[2], rz, .57 * pair);
+      if (mode === 'helicopter') {
+        const ease = cut ? 1 : damp(4, dt);
+        arm[0] = lerp(arm[0], aim[0] + 7 + spread * .44, ease); arm[2] = lerp(arm[2], aim[2] + 12 + spread * .37, ease);
+        arm[1] = Math.max(lerp(arm[1], aim[1] + 10 + spread, ease), this.ground.height(arm[0], arm[2]) + 3);
+        fov = 45 + Math.min(22, 3 * spread);
+      } else {
+        if (this.shot !== -2) { this.shot = -2; cut = true; }
+        arm[0] = x + (hill === 'sand' ? -12 : 12); arm[2] = z + 9.6;
+        arm[1] = Math.max(this.ground.height(x, z) + 9, this.ground.height(arm[0], arm[2]) + 2.8);
+        const d = Math.hypot(arm[0] - aim[0], arm[1] - aim[1], arm[2] - aim[2]);
+        fov = clamp(2 * Math.atan((2.8 + .87 * gap * pair) / Math.max(3, d)) / RAD, 12, 74);
+      }
     } else if (mode === 'menu' || mode === 'replay' || mode === 'helicopter') {
       const fixed = mode !== 'helicopter' && this.trackside(car, dt);
       cut ||= this.mustCut;
-      if (!fixed) this.fly(car, dt, cut);
+      if (hill && !fixed) {
+        // Follow the chosen line. On the dune it can be fifty metres from the middle.
+        const ease = cut ? 1 : damp(4, dt);
+        arm[0] = lerp(arm[0], p[0] + 7, ease); arm[2] = lerp(arm[2], p[2] + 12, ease);
+        arm[1] = Math.max(lerp(arm[1], p[1] + 10, ease), this.ground.height(arm[0], arm[2]) + 3);
+      } else if (!fixed) this.fly(car, dt, cut);
       aim[0] = head[0] + v[0] * 0.09; aim[1] = head[1]; aim[2] = head[2] + v[2] * 0.09;
       const d = Math.hypot(arm[0] - aim[0], arm[1] - aim[1], arm[2] - aim[2]);
       fov = fixed ? clamp(2 * Math.atan((4.4 + long * 1.3) / Math.max(3, d)) / RAD, 15, 58) : 45;
@@ -384,6 +438,46 @@ export class CameraRig {
       arm[1] = Math.max(this.rideY + (far ? 8.2 : 6.3), LOW + 3.2 + row * RISE);
       aim[0] = p[0] - sx * 5; aim[1] = this.rideY + Math.max(.9, bodyHeight * .4); aim[2] = p[2] - sz * 5;
       fov = far ? 52 : 54;
+    } else if (hill) {
+      if (isOnboard) view.mode = 'chase';
+      // Stand off one footrest as the ground comes up. Keep the horizon level so both wheels and the drop are in view.
+      const far = mode === 'far', high = smoothstep(16, 58, car.s);
+      const t = car.shed?.[1] ?? 0, fall = Math.max(0, t), win = smoothstep(.03, 2, -t);
+      const down = lookBack ? 1 : smoothstep(.07, 1.44, fall);
+      // For a moment we see both of them. Then the camera stays with the rider, watching the bike go on down.
+      const near = smoothstep(.03, .43, fall) * (1 - smoothstep(.72, 1.18, fall));
+      const hold = smoothstep(0, .2, fall), wide = smoothstep(2.12, 4.76, fall);
+      const side = hill === 'rock' ? 1 : -1;
+      const angle = lerp(this.heading * (1 - .38 * high) + side * (.055 + (far ? .33 : .63) * high + 1.03 * win), side * (2.14 + .44 * wide), down);
+      const dx = Math.sin(angle), dz = Math.cos(angle), past = -side * high * (1 - down) * .37;
+      const distance = lerp((far ? 8.3 : 4.95 + .27 * high) + .45 * speedMix, 3.94 + 1.83 * wide, down) + near * (1.64 * smoothstep(.13, .54, fall) - .8);
+      let x = p[0], y = p[1], z = p[2], px = x, py = y, pz = z;
+      if (hold && car.shed) {
+        px = landing(hill, car.shed[2], car.shed[3], fall); pz = slide(car.shed[3], fall);
+        py = this.ground.height(px, pz);
+        // Give the bike at most a metre of the shot once the rider has let go.
+        const gap = Math.hypot(px - x, py - y, pz - z);
+        const follow = hold * (1 - (1 - smoothstep(.65, 1.34, fall)) / Math.max(2.5, gap));
+        x = lerp(x, px, follow); y = lerp(y, py, follow); z = lerp(z, pz, follow);
+      }
+      arm[0] = x + dx * distance; arm[2] = z + dz * distance;
+      const lift = lerp((far ? 2 : .9) - .66 * high + .62 * win, 3.42 + 4.54 * wide, down) + near * .27;
+      arm[1] = Math.max(this.ground.height(arm[0], arm[2]) + .46, y + lift + jitter * Math.sin(phase));
+      aim[0] = x + past * dz; aim[2] = z - past * dx + down * (.68 + .96 * wide);
+      const edge = hill === 'rock' ? (1 - high) * (1 - down) : 0;
+      aim[1] = y + lerp(far ? 3.75 - 1.2 * high : 1.81 - .87 * high, .43 + .41 * smoothstep(1.3, 2.1, t) - .7 * wide, down) + (.43 - .71 * smoothstep(.42, .84, fall)) * near + edge * .31;
+      if (hold) aim[1] += near * clamp((p[1] - py - 1.1) * .36, 0, .68); // room for the bike above the rider's head
+      fov = lerp((far ? 54 : 56) + high + speedMix * 4, 58, down) + edge * 3;
+      if (hill === 'grass' && (car.s > 48 || fall)) {
+        this.aboveRocks(px, py + .97 - .23 * smoothstep(.25, .81, fall), pz, dt, cut);
+      } else this.overStone = 0;
+      if (hill === 'sand') {
+        const above = y + .83 * (1 - wide);
+        for (let i = 1; i < 6; i++) {
+          const k = i / 6, sand = this.ground.height(lerp(x, arm[0], k), lerp(z, arm[2], k));
+          arm[1] = Math.max(arm[1], above + (sand + .38 - above) / k);
+        }
+      }
     } else {
       const far = mode === 'far', side = lookBack ? -1 : 1, lag = clamp((speed - this.speed) * (0.10 + 0.4 * brawn), -0.7, 0.9 + brawn); // it runs away from the camera
       // Leave sky above the reader even when he stands up on the driver's shoulders.

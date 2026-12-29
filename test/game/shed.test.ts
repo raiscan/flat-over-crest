@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { vehicleState } from '../../src/game/pose.ts';
 import { MONSTERS } from '../../src/shared/monsters.ts';
-import { ALL_CARS, BIKES, CARS, DEALER_ONLY, HOUSE_CARS, Hit, SHED, TRUCKS, liveryOf, type ShedCar, type SimEvent } from '../../src/contracts.ts';
+import { ALL_CARS, BIKES, CARS, DEALER_ONLY, HOUSE_CARS, Hit, SHED, Surface, TRUCKS, liveryOf, type ShedCar, type SimEvent } from '../../src/contracts.ts';
 import { Purse } from '../../src/game/purse.ts';
 import { DEFAULTS, Records } from '../../src/game/records.ts';
 import { neutral } from '../../src/game/input.ts';
@@ -9,9 +9,9 @@ import { Shed } from '../../src/game/shed.ts';
 import { STAGES } from '../../src/stage/index.ts';
 
 test('the original house and full lists still come first, with Second Wind in its place', () => {
-  const old = ['runnerbean', 'royal', 'potato', 'fishtank', 'puddle', 'margherita', 'longweekend', 'fullenglish', 'boilwash', 'kettle', 'sidekick', 'piggyback', 'dafter', 'marketday', 'greatgrandad', 'centopiedi', 'soupkitchen', 'secondwind'] as const;
-  expect(Array.from(ALL_CARS)).toEqual([...CARS, ...DEALER_ONLY, ...old, ...BIKES, ...TRUCKS, ...MONSTERS]);
-  expect(HOUSE_CARS).toEqual([...CARS, ...BIKES, ...old, ...TRUCKS, ...MONSTERS]);
+  const old = ['runnerbean', 'royal', 'potato', 'fishtank', 'puddle', 'margherita', 'longweekend', 'fullenglish', 'boilwash', 'kettle', 'sidekick', 'piggyback', 'dafter', 'marketday', 'greatgrandad', 'centopiedi', 'soupkitchen', 'secondwind'] as const, later = ['soletrader', 'collie', 'buspass'] as const;
+  expect(Array.from(ALL_CARS)).toEqual([...CARS, ...DEALER_ONLY, ...old, ...BIKES, ...TRUCKS, ...later, ...MONSTERS]);
+  expect(HOUSE_CARS).toEqual([...CARS, ...BIKES, ...old, ...TRUCKS, ...later, ...MONSTERS]);
 });
 
 function shelf() {
@@ -154,6 +154,35 @@ test('ten seconds rolling in one go opens the push bike without losing a newer k
   expect(map.get(key)).toBe(before); expect(s.coast(1 / 60, true)).toBe('secondwind');
   expect(s.coast(10, true)).toBeNull();
   expect(JSON.parse(map.get(key)!)).toEqual({ ...JSON.parse(before), cars: ['future', 'royal', 'secondwind'] });
+  expect(s.deed('both')).toBe('soletrader');
+  expect(JSON.parse(map.get(key)!)).toEqual({ ...JSON.parse(before), cars: ['future', 'royal', 'secondwind', 'soletrader'] });
+});
+
+test('the dog comes after five metres backwards, with every wheel on the grass in the same run', () => {
+  const s = new Shed(shelf().store), car = vehicleState();
+  for (const w of car.wheels) { w.contact = true; w.surface = Surface.Grass; }
+  car.gear = 1; expect(s.drove(car, 5, 1)).toBeNull();
+  car.gear = -1; car.wheels[0].contact = false; expect(s.drove(car, 5, 1)).toBeNull();
+  car.wheels[0].contact = true; expect(s.drove(car, 4, 1)).toBeNull();
+  s.begin(); expect(s.drove(car, 2, 1)).toBeNull(); expect(s.drove(car, 3, 1)).toBe('collie');
+});
+
+test('being put back on the road is not a bus stop', () => {
+  const s = new Shed(shelf().store), car = vehicleState(), step = (speed: number) => s.drove(car, speed, 1 / 60);
+  for (const w of car.wheels) w.contact = true;
+  car.gear = 1;
+  step(10); step(0); step(10); s.moved(); expect(step(0)).toBeNull();
+  step(10); expect(step(0)).toBe('buspass');
+});
+
+test('two bus stops in a run with a proper drive in between', () => {
+  const s = new Shed(shelf().store), car = vehicleState(), step = (speed: number) => s.drove(car, speed, 1 / 60);
+  for (const w of car.wheels) w.contact = true;
+  car.gear = 1;
+  step(10); step(0); s.begin();
+  step(10); expect(step(0)).toBeNull();
+  step(1); expect(step(0)).toBeNull(); expect(step(0)).toBeNull();
+  step(10); expect(step(0)).toBe('buspass');
 });
 
 test('each truck has a deed. A bale can give two keys at once and a bouncy landing still counts once', () => {

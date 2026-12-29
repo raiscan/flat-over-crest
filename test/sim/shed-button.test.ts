@@ -4,7 +4,7 @@ import { fixture, gas, run } from './fixture';
 
 /** what says that a press has been taken */
 const taken: Record<ShedCar, Trick> = { runnerbean: 'mop', royal: 'lean', potato: 'bounce', fishtank: 'fire', puddle: 'wheelie', margherita: 'pizza', longweekend: 'notch', fullenglish: 'sizzle', boilwash: 'spin', kettle: 'whistle', sidekick: 'push', piggyback: 'fly', dafter: 'steam', marketday: 'toss', greatgrandad: 'cap', centopiedi: 'wave', soupkitchen: 'dinner', secondwind: 'parp',
-  stilts: 'jack', pogo: 'rearup', sixpence: 'crab' };
+  soletrader: 'dash', collie: 'fetch', buspass: 'hare', stilts: 'jack', pogo: 'rearup', sixpence: 'crab' };
 
 for (const id of SHED) test(`${id}: a button that is still down after being put back is no new press`, () => {
   const v = fixture().vehicle(id), down = { ...gas(.2), aero: true }, events: SimEvent[] = [];

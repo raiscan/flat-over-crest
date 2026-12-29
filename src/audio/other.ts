@@ -105,7 +105,7 @@ export class OtherCar {
     const pan = panAt(car.pos, camera, distance) * 0.9;
     steer(this.pan.pan, pan, time); steer(this.side.pan, pan, time);
     const speed = Math.abs(car.speed);
-    tyreNoise(car, this.bed, id === 'fishtank');
+    tyreNoise(car, this.bed, id === 'fishtank' || id === 'soletrader');
     for (let i = 0; i < this.beds.length; i++) {
       steer(this.beds[i].rate, clamp(0.7 + speed / 72 + this.bed[i] * 0.15, 0.64, 1.65) * doppler, time);
       steer(this.beds[i].level, this.bed[i] * 0.45, time);

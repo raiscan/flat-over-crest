@@ -11,11 +11,19 @@ function hands(screen: string) {
   const done: string[] = [], orbit: number[][] = [], ui = { screen, typing: false, touch: { active: false }, nav: (way: string) => done.push(way), setDevice() {} }, kept = new Map<string, string>();
   const heard: Record<string, (e: unknown) => void> = {}; let held: unknown = null, now = 0; put({ navigator: { getGamepads: () => [held] }, addEventListener: (name: string, f: (e: unknown) => void) => { heard[name] ??= f; } });
   let skipping: (() => void) | undefined;
-  const input = new GameInput(ui as unknown as GameUI, { get skipOpening() { return skipping; }, camera() {}, reset() {}, hud() {}, photo() {}, fullscreen() {}, disconnected: () => done.push('gone'), wake: () => done.push('wake'), stranger: () => done.push('new here'), skipIntro: () => false, photoOrbit: (...by) => orbit.push(by) }, new PadBook({ getItem: k => kept.get(k) ?? null, setItem: (k, v) => { kept.set(k, v); } }));
+  const input = new GameInput(ui as unknown as GameUI, { get skipOpening() { return skipping; }, camera() {}, reset() { done.push('gate'); }, hud() {}, photo() {}, fullscreen() {}, disconnected: () => done.push('gone'), wake: () => done.push('wake'), stranger: () => done.push('new here'), skipIntro: () => false, photoOrbit: (...by) => orbit.push(by) }, new PadBook({ getItem: k => kept.get(k) ?? null, setItem: (k, v) => { kept.set(k, v); } }));
   return { input, done, orbit, kept, ui, opening(skip?: () => void) { skipping = skip; }, hold(p: unknown, frames = 1) { held = p; for (let i = 0; i < frames; i++) input.poll(now += 1 / 60, 1 / 60, true); },
     /** the picture stands still for so long; at most a tenth of a second of it is counted as time */ stall(seconds: number) { input.poll(now += seconds, Math.min(seconds, 0.1), true); },
     key(code: string, repeat = false, late = 0) { heard.keydown!({ code, key: code, repeat, timeStamp: performance.now() - late, preventDefault() {}, stopImmediatePropagation() {} }); }, let(code: string) { heard.keyup!({ code }); } };
 }
+
+test('the hill takes one press to start again, even while the bike is still coming down', () => {
+  const { key, let: up, hold, done } = hands('hillScore');
+  const at = (...buttons: number[]) => pad('Xbox', 'standard', [0, 0, 0, 0], buttons);
+  key('KeyR'); up('KeyR');
+  hold(at(), 2); hold(at(8), 60); hold(at()); hold(at(0), 20);
+  expect(done).toEqual(['gate', 'gate', 'ok']);
+});
 
 test('a cross that is held down for a moment is one step, also where the step changes the controller itself', () => {
   const { input, done, hold } = hands('pad'), at = (...down: number[]) => pad('Xbox', 'standard', [0, 0, 0, 0], down); hold(at(), 2);
@@ -176,6 +184,15 @@ test('the other thumb looks round until one click, then steers without moving th
   hold(right(.01, 0, [5])); expect(step()).toMatchObject({ aero: true, rear: 0 });
   hold(right(.01)); step();
   hold(right(1, 0, [10])); expect(step().rear).toBeUndefined(); expect(input.lookAside).toBe(1);
+});
+
+for (const end of [-1, 1]) test(`a pedal resting at ${end} leaves the rear wheels on automatic until the stick has rested in the middle`, () => {
+  const { input, hold } = hands('drive'), step = () => input.step(0, 1 / 60, true);
+  input.newRun(true);
+  hold(right(end), 60); hold(right(end, 0, [10])); expect(step().rear).toBe(0);
+  hold(right(0), 12); hold(right(end), 60); expect(step().rear).toBe(0);
+  hold(right(0), 16); hold(right(end)); expect(step().rear).toBe(end);
+  hold(null); input.newRun(true); hold(right(end)); hold(right(end, 0, [10])); expect(step().rear).toBe(0);
 });
 
 test('the camera gives up after four seconds but a truck holds rear lock for five', () => {

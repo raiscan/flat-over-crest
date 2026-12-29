@@ -51,3 +51,15 @@ test('changing vehicles changes the snow picture and the spoken note together', 
     }
   } finally { close(); }
 });
+
+test('a set of wide tyres for the quad, then the usual ones when the driver changes back', () => {
+  open();
+  try {
+    const settings = structuredClone(DEFAULTS), page = new SetupScreen({ device: 'keyboard', signs: 'letters', host: { sound() {} }, bound: () => null, settings: () => settings, change: (edit: (x: typeof settings) => void) => edit(settings), mind: () => STAGES[0], consider() {}, insist() {} } as unknown as Ctx);
+    const blocks = () => page.el.querySelectorAll('.foc-tile')[3]!.querySelectorAll('.pic circle').length;
+    settings.car = 'vesper'; page.enter(); const before = blocks(); page.leave();
+    settings.car = 'six'; page.enter(); expect(page.el.querySelector('.title')!.textContent).toBe('Set up the bike'); expect(blocks()).toBeGreaterThan(before);
+    for (const what of ['blocks', 'grooves', 'studs']) { page.nav('right'); expect(page.says()[2]).toContain(what); }
+    page.leave(); settings.car = 'vesper'; page.enter(); expect(blocks()).toBe(before); expect(page.el.querySelector('.where b')!.textContent).toBe('Set up the car');
+  } finally { close(); }
+});

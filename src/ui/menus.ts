@@ -93,6 +93,7 @@ export const MENUS_CSS = css`
 .foc-garage .show.flowers { display: flex; flex-direction: column; align-items: flex-end; }
 .foc-garage .show .maker { color: var(--ink); font-size: 28u; text-shadow: 0 0 10u rgba(0,0,0,.8), 0 1u 3u rgba(0,0,0,.7); }
 .foc-garage .show .name { font: 700 156u/.92 'FOC Cond', sans-serif; text-transform: uppercase; letter-spacing: .01em; margin: 8u 0 0 -5u; text-shadow: 0 3u 26u rgba(0,0,0,.5); white-space: nowrap; }
+.foc-garage .show .name.long { font-size: 128u; }
 .foc-garage .show .rule { width: 130u; height: 7u; background: var(--sig); margin: 18u 0 18u; transform-origin: 0 50%; animation: foc-widen .55s var(--ease) both .2s; }
 .foc-garage .show .line { font: 400 31u/1.3 'FOC Text', sans-serif; max-width: 720u; margin: 0; text-wrap: balance; text-shadow: 0 1u 12u rgba(0,0,0,.7); }
 .foc-garage .show .get { display: inline-flex; align-items: center; gap: 16u; margin-top: 26u; padding: 12u 24u 12u 16u; background: rgba(8,10,11,.78); border-radius: 8u; font: 600 40u/1 'FOC Cond', sans-serif; letter-spacing: .04em; text-transform: uppercase; }
@@ -118,6 +119,7 @@ export const MENUS_CSS = css`
 .foc.compact .foc-garage .foc-swatches:not(.metal) .foc-swatch.on::after { inset: -6u; }
 .foc.compact .foc-garage .foc-swatches.many:not(.metal) { gap: 4u; } .foc.compact .foc-garage .foc-swatches.many:not(.metal) .foc-swatch { width: 23u; height: 23u; } .foc.compact .foc-garage .foc-swatches.many:not(.metal) .foc-swatch.on::after { inset: -4u; }
 .foc.compact .foc-garage .show .name { font-size: 104u; }
+.foc.compact .foc-garage .show .name.long { font-size: 86u; }
 .foc.compact .foc-garage .show .line { font-size: 27u; max-width: 560u; }
 .foc.compact .foc-garage .show .rule { margin: 14u 0; } .foc.compact .foc-garage .show .get { font-size: 27u; margin-top: 12u; padding: 7u 14u 7u 10u; gap: 10u; } .foc.compact .foc-garage .show .get .foc-cup { width: 40u; height: 40u; } .foc.compact .foc-garage .show .get .foc-coin { width: 30u; height: 30u; }
 .foc-random .side .name { font: 600 64u/1 'FOC Cond', sans-serif; text-transform: uppercase; letter-spacing: .02em; margin: 12u 0 8u; }
@@ -291,6 +293,7 @@ export class RaceMenu extends Doors {
       ...(CAR_SPEC.pip.soon ? [] : [{ name: 'Career', blurb: ctx.host.privateer.on ? 'Your own car, your own money, your own fault.' : 'Start with an old banger and work your way up to the World Cup.', act: () => ctx.open(ctx.host.privateer.on ? 'privateer' : 'career') }]), // it begins with that car
       { name: 'Cups', blurb: 'Win cups, and get new cars.', shields: ctx.host.rxwc.roads.length ? ['rwc', 'rxwc'] : ['rwc'], act: () => ctx.open('cups', true) },
       ...(ctx.host.two ? [{ name: 'Two players', blurb: 'Two computers, one road. Race each other.', act: () => ctx.open('two') }] : []),
+      { name: 'Hill climb', blurb: 'Take a motorbike up a hill. We can lend you one.', act: () => ctx.open('hills') },
       { name: 'Random stage', blurb: 'A brand-new road from a few words. Give the code to a friend and race the same one.', act: () => ctx.open('random', true) },
     ], [pageHead('Main menu / Race')], 'menu', 'Main menu');
   }
@@ -310,11 +313,11 @@ export class PauseScreen implements Screen {
   private where = h('div', 'foc-label where');
   private time = h('div', 't');
   private home: BigItem;
-  constructor(private ctx: Ctx, private actions: { resume: () => void; /** missing in a race of two, which cannot be stopped, and in the career for grown-ups, where a road is driven once */ retry?: () => void; photo?: () => void; quit: () => void; /** the career for grown-ups: what is lost when somebody leaves now; null: nothing yet */ lost?: () => keyof typeof LOST | null }) {
-    this.home = { name: actions.lost ? 'Go home' : 'Leave the stage', blurb: actions.retry ? 'Back to the menu. This run will not count.' : 'Give up. The other player drives on.', act: actions.quit };
+  constructor(private ctx: Ctx, private actions: { hill?: boolean; resume: () => void; /** missing in a race of two, which cannot be stopped, and in the career for grown-ups, where a road is driven once */ retry?: () => void; photo?: () => void; quit: () => void; /** the career for grown-ups: what is lost when somebody leaves now; null: nothing yet */ lost?: () => keyof typeof LOST | null }) {
+    this.home = actions.hill ? { name: 'Leave the hill', blurb: 'Choose another hill or bike. This try will not count.', act: actions.quit } : { name: actions.lost ? 'Go home' : 'Leave the stage', blurb: actions.retry ? 'Back to the menu. This run will not count.' : 'Give up. The other player drives on.', act: actions.quit };
     this.list = new BigList(ctx, [
       { name: 'Carry on', blurb: '', act: actions.resume },
-      ...(actions.retry ? [{ name: 'Start again', blurb: 'Back to the start line. The clock starts from nought.', act: actions.retry }] : []),
+      ...(actions.retry ? [{ name: 'Start again', blurb: actions.hill ? 'Back to the gate. Pick a line and give it the beans.' : 'Back to the start line. The clock starts from nought.', act: actions.retry }] : []),
       ...(actions.photo ? [{ name: 'Photo mode', blurb: 'Stop time and take a picture.', act: actions.photo }] : []),
       { name: 'Options', blurb: '', act: () => ctx.open('options', true) },
       { name: 'How to drive', blurb: '', act: () => ctx.open('howto', true) },
@@ -654,9 +657,13 @@ export class GarageScreen implements Screen {
       { get label() { return machineWord(ctx.settings().car); }, help: 'Take the one you like best.',
         marks: { cls: cars.map(id => (this.mine(id) ? CAR_SPEC[id].paint === 'colours' ? 'dot' : 'star gold' : 'lock') + (inShed(id) ? ' shed' : '')), current: () => cars.indexOf(ctx.settings().car), pick: i => this.take(cars[i]!) },
         step: d => this.take(cycle(cars, ctx.settings().car, d)) },
-      { label: 'Co-driver', hidden: () => ctx.settings().car !== 'piggyback' || locked(), help: 'The same person calls the corners in your other cars.',
-        value: () => { const who = ctx.settings().coDriver; return who === 'off' ? 'Nobody' : CO_DRIVER[who].name + ', ' + ONESIE[who].animal; },
-        step: d => { changeReader(ctx, d); this.dress(); } },
+      { label: 'Co-driver', hidden: () => ctx.settings().car !== 'piggyback' && ctx.settings().car !== 'soletrader' || locked(), help: 'The same person calls the corners in your other cars.',
+        value: () => {
+          const { coDriver: who, car } = ctx.settings();
+          if (car === 'soletrader') return who === 'off' ? 'Quiet' : CO_DRIVER[who].name;
+          return who === 'off' ? 'Nobody' : CO_DRIVER[who].name + ', ' + ONESIE[who].animal;
+        },
+        step: d => { changeReader(ctx, d); if (ctx.settings().car === 'piggyback') this.dress(); } },
       { label: 'Body', hidden: () => !monster(ctx.settings().car) || locked(), get help() { return self.covered ? '' : 'Try another body.'; },
         value: () => this.covered ? 'Under cover' : bodyFor(ctx.settings().car, own(ctx.settings()).body)?.name ?? '',
         step: d => {
@@ -687,7 +694,7 @@ export class GarageScreen implements Screen {
           pick: c => ctx.change(x => { x.metal = Math.max(0, METALS.indexOf(c)) as 0 | 1 | 2; }) } },
       { label: 'Paint', gap: true, hidden: not('gold'), help: 'Gold all over. There is nothing to paint on this one.', value: () => 'Solid gold' },
       { label: 'Doors', hidden: () => !spec().doors, help: 'Up, of course. They close before you drive.', value: () => (this.open ? 'Up' : 'Down'), step: () => this.doors(!this.open) },
-      { label: 'Start number', gap: true, hidden: () => locked() || this.covered, get help() { return ctx.settings().car === 'piggyback' ? 'On the co-driver’s back.' : motorbike(ctx.settings().car) ? 'On both sides.' : word() === 'car' ? 'Painted on the doors and the roof.' : 'Pick a number from 1 to 99.'; }, value: () => String(L().number),
+      { label: 'Start number', gap: true, hidden: () => locked() || this.covered, get help() { return ctx.settings().car === 'soletrader' ? 'Chiselled into the slab at the back.' : ctx.settings().car === 'piggyback' ? 'On the co-driver’s back.' : motorbike(ctx.settings().car) ? 'On both sides.' : word() === 'car' ? 'Painted on the doors and the roof.' : 'Pick a number from 1 to 99.'; }, value: () => String(L().number),
         step: d => ctx.change(x => { x.number = ((x.number - 1 + d + 99) % 99) + 1; }) },
     ]);
     clear(this.col); add(this.col, [h('div', 'foc-h2 title rise', 'Garage'), this.form.el, this.form.note]); this.form.focus(at, false);
@@ -709,12 +716,12 @@ export class GarageScreen implements Screen {
       return;
     }
     if (board) this.dress();
-    toggle(this.el, 'full', board || !!body || mine && !!CAR_SPEC[id].doors && CAR_SPEC[id].paint === 'colours'); const won = mine && !forFun(id) ? this.ctx.host.medals?.count(id) ?? [0, 0, 0] : [0, 0, 0], key = id + mine + won + (body ? body.id : '');
+    toggle(this.el, 'full', board || !!body || mine && (id === 'soletrader' || !!CAR_SPEC[id].doors && CAR_SPEC[id].paint === 'colours')); const won = mine && !forFun(id) ? this.ctx.host.medals?.count(id) ?? [0, 0, 0] : [0, 0, 0], key = id + mine + won + (body ? body.id : '');
     if (key === this.shown) return;
-    this.shown = key;
+    this.shown = key; this.refresh();
     const sp = CAR_SPEC[id] ?? CAR_SPEC.vesper, gold = sp.paint !== 'colours', where = this.where(id);
     const el = h('div', 'show rise' + (gold ? ' gold' : board ? ' fun reader' : inShed(id) ? ' fun' : ''),
-      h('div', 'who', h('div', 'foc-label foc-shadow maker', sp.maker), gold && h('div', 'tag', icon('star'), 'Golden supercar')), h('div', 'name', sp.name), board ? this.face : h('div', 'rule'), board ? this.line : h('p', 'line', body && body.line || sp.line),
+      h('div', 'who', h('div', 'foc-label foc-shadow maker', sp.maker), gold && h('div', 'tag', icon('star'), 'Golden supercar')), h('div', id === 'candles' || id === 'bog' ? 'name long' : 'name', sp.name), board ? this.face : h('div', 'rule'), board ? this.line : h('p', 'line', body && body.line || sp.line),
       won.some(Boolean) && h('div', 'won', ...(['gold', 'silver', 'bronze'] as const).flatMap((m, i) => won[i] ? [medalDisc(m, undefined, motorbike(id) ? 'bike' : 'car') as unknown as HTMLElement, h('span', '', String(won[i]))] : [])),
       !mine && inShed(id) && h('div', 'get', icon('lock'), deed(id, this.ctx.host.shed!)),
       !mine && where && h('div', 'get', trophy(0), `Win the ${where}`, h('i', '', 'or'), coin(), String(PRICE.get(`car:${id}`))));
@@ -722,7 +729,7 @@ export class GarageScreen implements Screen {
     this.side.appendChild(el);
   }
   private doors(open: boolean): void { this.open = open; this.ctx.host.doors?.(open); }
-  refresh(): void { showDoor(this.ctx, this.door); this.prompts.set([{ nav: 'left', label: 'Change' }, { nav: 'ok', label: 'Rev it!', hold: { key: 'R', button: 'go', press: on => this.ctx.host.rev?.(on) } }, { nav: 'tabR', label: 'Horn' }, { nav: 'back', label: 'Done' }]); }
+  refresh(): void { showDoor(this.ctx, this.door); this.prompts.set([{ nav: 'left', label: 'Change' }, { nav: 'ok', label: this.ctx.settings().car === 'soletrader' ? 'Run!' : 'Rev it!', hold: { key: 'R', button: 'go', press: on => this.ctx.host.rev?.(on) } }, { nav: 'tabR', label: 'Horn' }, { nav: 'back', label: 'Done' }]); }
   enter(): void { this.cover(); const { car, taken } = this.ctx.settings(), bound = this.ctx.bound(), was = (kind: RaceKind) => taken[kind] === car && this.ctx.cars(kind).includes(car); this.kind = bound && bound !== 'any' ? bound : /* what it was taken for last, if it may go there; when that says nothing, or both, what it was made for */ was('cross') !== was('rally') ? was('cross') ? 'cross' : 'rally' : CAR_SPEC[car].cross ? 'cross' : 'rally'; if (this.mine()) this.last = car; else if (isTruck(car)) this.last = FIRST_TRUCK; /* it was picked on the page of Dust Run */ this.doors(!!CAR_SPEC[this.ctx.settings().car]?.doors); this.purse.update(); this.fill(); this.showCar(); }
   leave(): void { this.cover(); if (!this.mine()) this.ctx.change(x => { x.car = this.last; }); }
   /** in the row of dots nothing is written: the car is what it is about */
@@ -774,7 +781,7 @@ export class HowToScreen implements Screen {
   private tabEls: HTMLElement[] = [];
   private pages: HTMLElement[];
   private cols = h('div', 'cols rise');
-  constructor(private ctx: Ctx) {
+  constructor(private ctx: Ctx, private riding?: () => CarId | undefined) {
     const signs = h('div', 'signs');
     const one = (n: PaceNote, name: string, text: string) => signs.appendChild(h('div', 'sign', noteSign(n), h('b', '', name), h('span', '', text)));
     one(sample('corner', 'R', 6), '6', 'Flat out');
@@ -821,7 +828,7 @@ export class HowToScreen implements Screen {
   }
   refresh(): void {
     this.prompts.set([{ nav: 'tabL', label: 'Page' }, { nav: 'tabR', label: 'Page' }, { nav: 'back', label: 'Back' }]);
-    const { cols, ctx } = this, { car } = ctx.settings(), { pops, fan } = CAR_SPEC[car];
+    const { cols, ctx } = this, car = this.riding?.() ?? ctx.settings().car, { pops, fan } = CAR_SPEC[car];
     const truck = monsterFrame(car), word = inShed(car) || car === 'moonster' ? trickWord(ctx, car) : '';
     const horn: (typeof CONTROLS)[number] | null = word ? [word, k => [padKey(k, 'horn')], truck ? 'B' : 'B · L', word] : DIAL.includes(car) ? FAN : pops && !fan ? SPOILER : null;
     clear(cols); toggle(cols, 'pedals', car === 'secondwind'); toggle(cols, 'truck', truck);

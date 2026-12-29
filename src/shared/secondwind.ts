@@ -1,3 +1,9 @@
+import type { StageSpec, VehicleState } from '../contracts.ts';
+
+/** On a hill the last two numbers become a place at the first tick of a fall or a win.
+ * On the road the fall counter shares the tape with the pedals all the way home. */
+export const pedalState = (state: VehicleState['shed'], hill?: StageSpec['hill']) => hill && state?.[1] ? undefined : state;
+
 /** Metres, measured to the middle of a pedal. The ball of the foot is ahead of the ankle. */
 export const PEDAL = { radius: .16, y: .32, z: .09, x: .155, heel: .068 };
 /** The two halves of the rubber bag are joined along this seam. */

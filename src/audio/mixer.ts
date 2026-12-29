@@ -4,6 +4,7 @@ import { factsOf } from '../shared/places';
 import { createEngine, voiceOf, type Engine } from './engine';
 import type { EngineId } from './engine-model';
 import { Horn } from './horn';
+import { sound } from './foley';
 import { AudioLibrary, roadBeds } from './library';
 import type { Slice } from './library';
 import { clamp, engineInput, filter, gain, level, panAt, readEngine, steer, tyreNoise, type Loop } from './nodes';
@@ -99,6 +100,7 @@ export class RallyAudio {
   /** the way out for an engine in the garage, while the world is silent */
   private readonly stand: GainNode;
   private standing: CarId | null = null;
+  private jogging?: Loop & { source: AudioBufferSourceNode };
   private stoodAt = 0;
   /** the last bang in the exhaust that nobody has asked about yet */
   private fire = 0;
@@ -269,7 +271,7 @@ export class RallyAudio {
 
   private readonly automate = steer;
 
-  startLoop(buffer: AudioBuffer, target: AudioNode, begin = 0, end = buffer.duration): Loop {
+  startLoop(buffer: AudioBuffer, target: AudioNode, begin = 0, end = buffer.duration) {
     const source = this.ctx.createBufferSource();
     const output = gain(this.ctx, target);
     source.buffer = buffer;
@@ -278,7 +280,7 @@ export class RallyAudio {
     source.loopEnd = end;
     source.connect(output);
     source.start(this.now(), begin);
-    return { rate: source.playbackRate, level: output.gain };
+    return { source, rate: source.playbackRate, level: output.gain };
   }
 
   setHidden(hidden: boolean): void {
@@ -338,7 +340,7 @@ export class RallyAudio {
     this.servo(frame.servo ?? 0, near * (cockpit ? 0.7 : 1), time);
     this.blow(car.fan ?? 1, near * (cockpit ? 1 : 0.8), doppler, time);
     const speedWeight = Math.sqrt(clamp(speed / 40)) * clamp(speed / 3);
-    const loose = tyreNoise(car, this.wheelBed, this.carId === 'fishtank');
+    const loose = tyreNoise(car, this.wheelBed, this.carId === 'fishtank' || this.carId === 'soletrader');
     const { ground = 1 } = acoustics, { brawn = 0 } = CAR_SPEC[this.carId]; // a wall of five metres by two and a half: up there the wind goes on rising where others have long had all of it
     const groundNear = (trackside ? near : 1) * ground;
     this.automate(this.tyreFilter.frequency, cockpit ? 1850 : Math.max(950, 8000 / (1 + distance * 0.045)),
@@ -386,7 +388,7 @@ export class RallyAudio {
       if (i < field && this.deckReady) this.others(i).update(i < first ? frame.rival! : frame.others![i - first]!, frame, time, this.real);
       else this.rivals[i]?.hush(time);
     }
-    if (this.previousMode === 'menu' && speed < 2 && car.rpm < (this.shed ? 1800 : 1500) && !this.electric) this.cueFlags |= 1;
+    if (this.previousMode === 'menu' && speed < 2 && car.rpm < (this.shed ? 1800 : 1500) && this.carId !== 'soletrader' && !this.electric) this.cueFlags |= 1;
     if (car.handbrake > 0.48 && this.previousBrakeLever < 0.35) this.cueFlags |= 2;
     this.previousMode = mode;
     this.previousBrakeLever = car.handbrake;
@@ -649,6 +651,14 @@ export class RallyAudio {
   /** The garage: the engine of the car on show, running on the spot. `loud`: 0 to 1. null: it is off, or nobody looks any more. */
   rev(id: CarId | null, car?: VehicleState, loud = 1, servo = 0, own?: OwnEngine): void {
     const time = this.now(), { engine, engineInput: input } = this;
+    if (id === 'soletrader' && car && loud) {
+      const loop = this.jogging ??= this.startLoop(sound(this.ctx, 'patter', 0), this.interfaceBus);
+      this.automate(loop.level, loud * .48, time); this.automate(loop.rate, .39 + loud * 1.43, time);
+    } else if (this.jogging) {
+      this.automate(this.jogging.level, 0, time, .009);
+      this.jogging.source.stop(time + .07);
+      this.jogging = undefined;
+    }
     if (!id || !car) {
       if (!this.standing) return;
       this.automate(this.stand.gain, 0, time, 0.05); this.servo(0, 0, time);

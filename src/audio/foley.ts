@@ -1,5 +1,6 @@
 /** Small things in the shed that make a noise. A handful of rings, puffs of air and moving notes, made only the first time somebody needs one. */
 import { SPIN, SPIT, WHISTLE } from '../shared/bikes.ts';
+import { FOOT, isStep, revolving, soles } from './footsteps.ts';
 export const RATE = 24000;
 const seconds = {
   fire: .94, slap: .42, slosh: .52, blub: .24, mop: .85, twang: .67, lean: .35, tip: .68, wheel: 1.52, right: .51,
@@ -11,7 +12,8 @@ const seconds = {
   spin: SPIN + .5,
   whistle: WHISTLE + .2, match: .7,
   burner: 1, jack: .79, rearup: .59, crab: .49, wallop: .57,
-  toss: 1.3, cap: .62, wave: .95, dinner: 1.62, steam: 1.75,
+  hare: 1.4, fetch: 1.1, toss: 1.3, cap: .62, wave: .95, dinner: 1.62, steam: 1.75,
+  ...FOOT,
 };
 export type Noise = keyof typeof seconds;
 
@@ -78,10 +80,12 @@ export function parts(duration: number, take: number) {
 
 /** One of four takes. A row of impacts rings across the join, so allow a little extra and fold the tail back in. */
 export function strike(what: Noise, take: number): Float32Array {
-  const loop = what === 'flap' || what === 'tread' || what === 'scrape' || what === 'track' || what === 'crawl' || what === 'chain' || what === 'door' || what === 'burner';
-  const { out, rand, k, ring, air, tin, bump, spring, drops } = parts(seconds[what] + (loop ? .4 : 0), take);
+  const loop = what === 'flap' || what === 'tread' || what === 'scrape' || what === 'track' || what === 'crawl' || what === 'chain' || what === 'door' || what === 'burner' || revolving(what);
+  const p = parts(seconds[what] + (loop ? .4 : 0), take);
+  const { out, rand, k, ring, air, tin, bump, spring, drops } = p;
   const tau = 2 * Math.PI;
-  switch (what) {
+  if (isStep(what)) soles(what, p, RATE);
+  else switch (what) {
     case 'pump':
       air(.01, 570, 4880, .077, .48, .036); ring(.085, 844 * k, .032, .24, 401 * k, .055);
       tin(.21, 1570 * k, .17);
@@ -308,6 +312,17 @@ export function strike(what: Noise, take: number): Float32Array {
       // The lid dances on the steam below the whistle of the horn: tin on copper, faster and faster, and a long breath.
       air(.02, 700, 7600, .7, .26, .5); air(.3, 1800, 9400, .6, .16, .4);
       for (let t = .16, gap = .15; t < WHISTLE - .1; t += gap, gap = Math.max(.045, gap * .93)) { tin(t, (690 + 60 * rand()) * k, .05 + .05 * rand()); }
+      break;
+    case 'hare':
+      for (const t of [0, .16]) { ring(t, 1210, .15, .21); ring(t, 2984, .077, .114); }
+      air(.09, 352, 3400, .51, .34, .13); break;
+    case 'fetch':
+      // A short rising whistle, then two barks from the rack.
+      ring(0, 1970 * k, .067, .26, 1180, .063);
+      for (const t of [.32, .61]) {
+        air(t, 510, 1940, .057, .34, .019);
+        for (let i = 1; i <= 7; i++) ring(t, 241 * k * i, .044, .39 / (1 + Math.abs(i - 3)), 513 * k * i, .047);
+      }
       break;
     case 'toss':
       // Leaves through the air, one bunch after the other. The first of them are down before the last sets off.

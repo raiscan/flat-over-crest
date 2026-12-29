@@ -1,6 +1,7 @@
 import { CAR_SPEC, Surface, type CarId, type Controls, type Fit, type Ground, type GroundHit,
   type ShedCar, type SimEvent, type StageData, type Vehicle, type VehicleState, type WheelState } from '../contracts';
 import { clamp, lerp, saturate, wrapPi } from '../shared/mathx';
+import { ROCKER, TANDEM } from '../shared/quads';
 import { factsOf } from '../shared/places';
 import { dsin, dcos, datan, datan2, dexp } from '../stage/dmath';
 import { Aero } from './aero';
@@ -8,6 +9,7 @@ import { Band } from './band';
 import { Contacts, type Moving } from './collisions';
 import { createBot, steerLock } from './driver';
 import { Motors } from './motors';
+import { Feet } from './shed/soletrader';
 import { Powertrain } from './powertrain';
 import { matador } from './shed/monsters';
 import { MACHINES, type Body } from './shed';
@@ -26,6 +28,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   const bank = arena ? new Bank(Math.min(3.65, tuning.crash.radius + tuning.crash.end + .2), ground, id) : null;
   const { chassis: b, drive, steering, tyres, surfaces } = tuning;
   const dt = 1/b.hz, half = b.wheelbase/2, track = b.track/2, weight = b.gravity*b.mass/4, high = b.cg+b.lift;
+  const tandem = id === 'six' ? hit() : null;
   const inLine = b.feet?.every(x => x === 0);
   const leftRight = b.feet ?? [-track,track,-track,track], foreAft = [half,half,-half+b.lead,-half];
   // On an outfit the rider holds against the tug at the bars. A little of it still gets through.
@@ -44,7 +47,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   /** what it does that no car does; a car: null, and nothing below is any different */ const antics = id === 'moonster' ? matador() : (CAR_SPEC[id].shed || CAR_SPEC[id].bike) && MACHINES[id as ShedCar].antics?.(tuning,stage,jet) || null;
   const lean = MACHINES[id as ShedCar]?.lean?.(tuning);
   const contacts = new Contacts(stage.colliders,tuning,factsOf(stage.spec.place)?.lap?.scrape);
-  const motors = tuning.electric ? new Motors(tuning,tuning.electric) : null, engine = motors ?? new Powertrain(tuning);
+  const motors = tuning.electric ? new Motors(tuning,tuning.electric) : null, engine = motors ?? (id === 'soletrader' ? new Feet(tuning) : new Powertrain(tuning));
   const gauges = { kw: 0, abs: false, tc: false, stability: false };
   const aero = tuning.aero ? new Aero(tuning,tuning.aero) : null, lift = tuning.aero?.at ?? 0, swift = !!CAR_SPEC[id].fan;
   const coach = createBot(stage,steering.easySkill,id,tuning);
@@ -148,7 +151,16 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     for (let i=0; i<4; i++) {
       const w = wheels[i], h = groundHits[i], x = leftRight[i], f = foreAft[i];
       w.px = pos[0]+rx*x+fx*f; w.pz = pos[2]+rz*x+fz*f;
-      ground.sample(w.px,w.pz,h);
+      if (tandem && i >= 2) {
+        // Rocker bogie. One driven shaft per side, two contact patches. The pivot sees their mean
+        // height until it hits a stop, then rides up with the higher one. Take grip from the loaded end.
+        ground.sample(w.px+fx*TANDEM,w.pz+fz*TANDEM,h);
+        ground.sample(w.px-fx*TANDEM,w.pz-fz*TANDEM,tandem);
+        const tilt = clamp(.5*(h.y-tandem.y)-fy*TANDEM,-ROCKER,ROCKER);
+        h.y = Math.max(h.y-fy*TANDEM-tilt,tandem.y+fy*TANDEM+tilt);
+        h.nx = .5*(h.nx+tandem.nx); h.ny = .5*(h.ny+tandem.ny); h.nz = .5*(h.nz+tandem.nz);
+        if (tilt < 0) { h.surface = tandem.surface; h.wet = tandem.wet; }
+      } else ground.sample(w.px,w.pz,h);
       w.surface = h.surface; w.wet = h.wet;
       if (b.beam && i >= 2) {
         // The walking beam puts half the load at each end. Remember its tilt for the picture and the film.

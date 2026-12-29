@@ -453,6 +453,7 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
  * `extras` leaves the engine out and gives only what comes on top of it: surge, dump valve and bangs.
  */
 export function makeEngineModel(rate: number, voice: EngineVoice, extras = false) {
+  if (!voice.cylinders) return { bangs: { strength: 0 }, render(out: Float32Array, inside: Float32Array) { out.fill(0); inside.fill(0); } };
   const length = 4096;
   const mask = length - 1;
   const exhaustLine = new Float32Array(length);

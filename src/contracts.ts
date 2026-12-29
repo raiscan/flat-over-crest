@@ -48,7 +48,11 @@ export const LOOKS = [
 export type LookId = (typeof LOOKS)[number];
 
 export interface StageSpec {
-  /** 'glen-1', or 'random-<place>-<seed>' */
+  /** A short motorcycle hill climb. The finish is the lip, and the score is height. */
+  hill?: 'sand' | 'grass' | 'rock';
+  /** A fixed road driven from its finish, with a record of its own */
+  back?: true;
+  /** 'glen-1', 'glen-1-back', or 'random-<place>-<seed>' */
   id: string;
   name: string;
   place: PlaceId;
@@ -225,6 +229,8 @@ export interface PaceNote {
 }
 
 export interface StageData {
+  /** Keep the original view for the herds, whose grazing places are chosen by sight */
+  grazing?: { road: RoadData; props: PropPlacement[] };
   spec: StageSpec;
   road: RoadData;
   /** a circuit: its road once, for whoever draws it; and the road of somebody who takes the longer way in every lap, metre for metre beside the other (there a metre is a little more than a metre). In open country `joker` alone: the other way of a fork, which nobody has to take */
@@ -357,7 +363,8 @@ export interface VehicleState {
 }
 
 /** the tricks of the shed, by the word that physics, picture and sound know them by (src/sim/shed/) */
-export const TRICKS = ['fire', 'bounce', 'tip', 'right', 'fall', 'mount', 'mop', 'twang', 'lean', 'tipped', 'wheelie', 'thump', 'bravo', 'pizza', 'delivered', 'push', 'page', 'fly', 'grunt', 'notch', 'sizzle', 'spin', 'whistle', 'toss', 'cap', 'wave', 'dinner', 'steam', 'parp', 'creak', 'jack', 'rearup', 'crab'] as const;
+export const TRICKS = ['fire', 'bounce', 'tip', 'right', 'fall', 'mount', 'mop', 'twang', 'lean', 'tipped', 'wheelie', 'thump', 'bravo', 'pizza', 'delivered', 'push', 'page', 'fly', 'grunt', 'notch', 'sizzle', 'spin', 'whistle', 'toss', 'cap', 'wave', 'dinner', 'steam', 'parp', 'creak',
+  'dash', 'fetch', 'hare', 'jack', 'rearup', 'crab'] as const;
 export type Trick = (typeof TRICKS)[number];
 export type SimEvent =
   | { type: 'impact'; kind: HitKind | -1; speed: number; pos: Vec3; normal: Vec3; /** it was another car: which of them, as in `meet` */ car?: number }
@@ -397,6 +404,7 @@ export interface Vehicle {
 export type CameraMode = 'chase' | 'far' | 'bonnet' | 'bumper' | 'cockpit' | 'replay' | 'menu';
 
 export interface AudioFrame {
+  hill?: StageSpec['hill'];
   car: VehicleState;
   camera: { pos: Vec3; forward: Vec3; up: Vec3; vel: Vec3; mode: CameraMode };
   place: PlaceId;
@@ -474,14 +482,14 @@ export const DEALER_ONLY = [
   'rattlebag', 'givre', 'sbuffo', 'bousculade', 'highc', 'pietrisco',
   'curvy', 'passe', 'blur', 'chaperone', 'cattlegrid', 'shortcrust', 'tentpeg', 'luggage', 'boxroom', 'treeline',  'knucklebone', 'brolly', 'hedgefund', 'halfstep', 'soprabito', 'foldaway', 'dressrehearsal', 'snowbun', 'quickmarch', 'feedbag',
 ] as const;
-/** Out of the shed behind the garage (src/shared/shed.ts): things with an engine that nobody asked for. They go on every road and round every circuit, and nothing they do counts: no time, no medal, no coin, no cup, no career */
+/** Out of the shed behind the garage (src/shared/shed.ts): machines nobody asked for. They go on every road and round every circuit, and nothing they do counts: no time, no medal, no coin, no cup, no career */
 const FIRST_SHED = ['runnerbean', 'royal', 'potato', 'fishtank', 'puddle', 'margherita', 'longweekend', 'fullenglish', 'boilwash', 'kettle', 'sidekick', 'piggyback', 'dafter', 'marketday', 'greatgrandad', 'centopiedi', 'soupkitchen', 'secondwind'] as const;
 // Keep every old machine in its place in both complete lists, including the bikes and the desert trucks.
-const MORE_SHED = MONSTERS;
+const MORE_SHED = ['soletrader', 'collie', 'buspass', ...MONSTERS] as const;
 export const SHED = [...FIRST_SHED, ...MORE_SHED] as const;
 export type ShedCar = (typeof SHED)[number];
 /** Motorbikes that stand in the garage and are bought with coins like a car. They win what a car wins, on every road and every circuit. Neither career and neither championship has a class for them, so they are no CARS */
-export const BIKES = ['billycan', 'conker', 'mousetrap', 'lighthouse', 'elbows', 'carryon', 'organetto', 'teaspoon', 'toaster', 'settee', 'tembo', 'tabby', 'carousel'] as const;
+export const BIKES = ['billycan', 'conker', 'mousetrap', 'lighthouse', 'elbows', 'carryon', 'organetto', 'teaspoon', 'toaster', 'settee', 'tembo', 'tabby', 'carousel', 'candles', 'bog', 'six'] as const;
 export type GarageBike = (typeof BIKES)[number];
 /** Trucks for the desert (art/trucks/README.md). They come with their class or are bought once it is open (src/shared/prizes.ts), and are never lent; careers, medals, prices and ghosts, which go by CARS, know nothing of them. */
 export const TRUCKS = ['daft', 'leek', 'grandad', 'millepiedi', 'kitchensink'] as const;
@@ -634,6 +642,11 @@ export const CAR_SPEC: Record<CarId, CarSpec> = {
   tembo: { maker: 'Honcho', name: 'Tembo Twin', line: 'It goes anywhere, and it never forgets the way.', wheelbase: 1.57, track: 0.18, radius: 0.3475, tyre: 0.046, rear: [0.334, 0.075], size: [0.92, 1.48, 2.29], top: 2.02, eye: [0, 1.6, 0.13], gaze: 2.9, lid: [1.36, 0.78], pipes: [[0.195, 0.76, 0.79]], paint: 'colours', limit: 8200, works: { primary: '#7e868b', secondary: '#f1ede2', accent: '#c3221d' }, bike: true },
   tabby: { maker: 'Wade', name: 'Tabby', line: 'It purrs, then it sings. It does not like dirty paws.', wheelbase: 1.47, track: 0.18, radius: 0.3, tyre: 0.06, rear: [0.316, 0.091], size: [0.82, 1.29, 2.09], top: 1.92, eye: [0, 1.5, 0.2], gaze: 2.9, lid: [1.2, 0.78], pipes: [[0.182, 0.426, 0.573]], paint: 'colours', limit: 11500, works: { primary: '#cf7a2c', secondary: '#f3e9d6', accent: '#93461a' }, bike: true },
   carousel: { maker: 'Grumbold', name: 'Carousel', line: 'Round and round, and always sideways. There is no brake in front.', wheelbase: 1.42, track: 0.18, radius: 0.343, tyre: 0.064, rear: [0.343, 0.07], size: [0.93, 1.06, 2.1], top: 1.88, eye: [0, 1.42, 0.25], gaze: 2.9, lid: [1.16, 0.62], pipes: [[0.174, 0.625, 0.73], [0.174, 0.728, 0.72]], paint: 'colours', limit: 9200, works: { primary: '#4d1b45', secondary: '#efe4c8', accent: '#e0a63a' }, bike: true },
+  buspass: { maker: 'Tuppence', name: 'Bus Pass', line: 'Gran has never missed the bus. She overtakes it.', wheelbase: 1.208, track: .81, radius: .199, tyre: .083, size: [1.02, 1.46, 1.893], top: 1.697, eye: [0, 1.269, .15], gaze: 3.2, lid: [1.026, .77], pipes: [[.21, .36, .898]], paint: 'colours', limit: 10800, works: { primary: '#58839a', secondary: '#fae7bd', accent: '#ae3039' }, shed: true },
+  collie: { maker: 'Wade', name: 'That’ll Do', line: 'The dog knows the way. The lamb has the notes.', wheelbase: 1.45, track: 1.028, radius: .304, tyre: .132, size: [1.39, 1.64, 2.25], top: 1.89, eye: [0, 1.446, .209], gaze: 3, lid: [1.2, .811], pipes: [[.277, .711, 1.079]], paint: 'colours', limit: 7300, works: { primary: '#962e1b', secondary: '#d5c9a2', accent: '#e09b2e' }, shed: true },
+  bog: { maker: 'Honcho', name: 'Bog Standard', line: 'A litre of V-twin. A winch in case the bog wins.', wheelbase: 1.518, track: 1.048, radius: .353, tyre: .151, size: [1.39, 1.415, 2.39], top: 1.996, eye: [0, 1.532, .279], gaze: 3.25, lid: [1.27, .86], pipes: [[.277, .711, 1.079]], paint: 'colours', limit: 8200, works: { primary: '#305352', secondary: '#dddfca', accent: '#ed6427' }, bike: true },
+  six: { maker: 'Saetta', name: 'Hit for Six', line: 'Six wheels. A 1.4 litre straight six. Hold on to 14,000.', wheelbase: 1.98, track: 1.212, radius: .328, tyre: .136, rear: [.328, .159], size: [1.53, 1.276, 3.39], top: 1.99, eye: [0, 1.497, .28], gaze: 3.3, lid: [1.25, .79], pipes: [[-.307, .858, 1.624]], paint: 'colours', limit: 14000, works: { primary: '#ad1627', secondary: '#f9ebcb', accent: '#ed9e20' }, bike: true },
+  candles: { maker: 'Kitami', name: 'Four Candles', line: 'One big cylinder. Steer with your thumb.', wheelbase: 1.31, track: .964, radius: .274, tyre: .112, size: [1.21, 1.12, 1.94], top: 1.85, eye: [0, 1.395, .252], gaze: 3.2, lid: [1.14, .64], pipes: [[.245, .61, .909]], paint: 'colours', limit: 10500, works: { primary: '#f7a80d', secondary: '#fff5cd', accent: '#224665' }, bike: true },
   longweekend: { maker: 'Grumbold', name: 'Long Weekend', line: 'The front wheel arrives on Friday. You arrive on Monday.', wheelbase: 2.34, track: 0.18, radius: 0.345, tyre: 0.038, rear: [0.33, 0.075], size: [0.84, 1.5, 3.19], top: 1.76, eye: [0, 1.34, 0.76], gaze: 2.9, lid: [1.45, 0.5], pipes: [[0.18, 0.81, 1.68], [0.18, 0.89, 1.68]], paint: 'colours', limit: 5700, works: { primary: '#63b7d2', secondary: '#f6e7c1', accent: '#d9472b' }, shed: true },
   fullenglish: { maker: 'Wade', name: 'Full English', line: 'Two eggs, three sausages, 2.3 litres. Don’t ride it on an empty stomach.', wheelbase: 1.695, track: 0.18, radius: 0.336, tyre: 0.075, rear: [0.323, 0.12], size: [0.99, 1.3, 2.41], top: 1.86, eye: [0, 1.47, 0.2], gaze: 2.9, lid: [1.24, 0.76], pipes: [[0.262, 0.26, 1.0], [0.27, 0.43, 0.95], [0.262, 0.6, 0.89]], paint: 'colours', limit: 6500, works: { primary: '#2f6b4a', secondary: '#f4ead2', accent: '#e8a21c' }, shed: true },
   boilwash: { maker: 'Norrbo', name: 'Boil Wash', line: 'No pistons. Just a very fast spin. Mind your socks.', wheelbase: 1.4, track: 0.18, radius: 0.3, tyre: 0.06, rear: [0.318, 0.091], size: [0.55, 1.12, 2.04], top: 1.6, eye: [0, 1.32, 0.0], gaze: 2.9, lid: [1.18, 0.86], pipes: [[-0.14, 0.93, 1.03], [0.14, 0.93, 1.03]], paint: 'colours', limit: 12500, works: { primary: '#eef1f2', secondary: '#3f7fb0', accent: '#d23a2e' }, shed: true },
@@ -647,6 +660,7 @@ export const CAR_SPEC: Record<CarId, CarSpec> = {
   centopiedi: { maker: 'Brenta', name: 'Centopiedi', line: 'A hundred feet. It wears six of them on the road.', wheelbase: 3.6, track: 2, radius: 0.63, tyre: 0.2, size: [2.42, 2.76, 6.7], top: 3.48, eye: [0.47, 2.34, -1.95], gaze: 2, lid: [1.9, 3.12], behind: [10, 5.2], pipes: [[-1.32, 3.06, -0.95], [1.32, 3.06, -0.95]], up: true, soot: true, lamps: 1.8, paint: 'colours', limit: 2500, works: { primary: '#8fb339', secondary: '#4c6b1f', accent: '#e8622c' }, shed: true },
   secondwind: { maker: 'Tuppence', name: 'Second Wind', line: 'Left, right, nice and slow. Hold the horn for a second wind.', wheelbase: 1.18, track: .18, radius: .35, tyre: .024, size: [.73, 1.22, 2.1], top: 1.92, eye: [0, 1.65, .06], gaze: 3.3, lid: [1.22, .79], pipes: [], paint: 'colours', limit: 6000, works: { primary: '#242321', secondary: '#f2d798', accent: '#b1482a' }, shed: true },
   soupkitchen: { maker: 'Norrbo', name: 'Soup Kitchen', line: 'Today: soup. Tomorrow: soup. Mind the pans.', wheelbase: 3.9, track: 2, radius: 0.63, tyre: 0.19, size: [2.48, 3.54, 6.5], top: 4.37, eye: [0.5, 2.6, -1.75], gaze: 2, lid: [2.02, 3.04], behind: [10.6, 6.3], pipes: [[-1.24, 0.72, 0.16], [1.24, 0.72, 0.16]], soot: true, lamps: 1.8, paint: 'colours', limit: 2300, works: { primary: '#e9e4d6', secondary: '#2b6a8c', accent: '#e6b422' }, shed: true },
+  soletrader: { maker: 'Plinth', name: 'Sole Trader', line: 'Four feet as standard. The floor was extra.', wheelbase: 2.53, track: 1.66, radius: .387, tyre: .158, size: [2.05, 2.03, 3.35], top: 2.06, eye: [.36, 1.519, -.111], gaze: 3.4, lid: [.94, .74], behind: [5.92, 2.54], pipes: [], paint: 'colours', limit: 6500, works: { primary: '#157978', secondary: '#ffd169', accent: '#fff0c6' }, shed: true },
   ...MONSTER_SPEC,
 };
 /** an engine that is not the one CAR_SPEC speaks of: rpm where it stops, and whether it is a diesel */
@@ -721,7 +735,7 @@ export interface RivalFrame {
   /** The workshop trim of a private entry, also in the replay. */ engine?: OwnEngine; bare?: readonly string[];
   car: VehicleState; id: CarId; livery: Livery; metal: Settings['metal']; tyres: TyreId; /** picked by hand: they wear their ring */ ringed: boolean;
   lights: SceneFrame['lights']; horn: boolean; hornKind: HornKind;
-  /** whose onesie it is, when it is a machine with somebody on the driver's shoulders (src/shared/onesies.ts) */ mate?: CoDriverId;
+  /** whose onesie on the Piggyback, whose face in the Sole Trader */ mate?: CoDriverId;
   /** what happened to it since the last picture */ events: readonly SimEvent[];
   /** it was put somewhere else since the last picture */ jumped: boolean;
   /** something huge: its horn is heard from so many times as loud, and the rest of it nearly twice */ huge?: number;
@@ -746,6 +760,10 @@ export interface SceneFrame {
   car: VehicleState | null;
   /** best run so far, drawn as a see-through car; null = none */
   ghost: CarPose | null;
+  /** The rider stays at the point of the fall while the bike goes back down. */
+  hill?: StageSpec['hill'];
+  /** Where the back tyre got to on the best climb to date. Stable for the whole run. */
+  hillMark?: { x: number; s: number; height: number } | null;
   /** the other player's car, solid and real */
   rival?: RivalFrame | null;
   /** a van on the verge, neither a competitor nor a source of race sounds */ parked?: RivalFrame | null;
@@ -755,6 +773,8 @@ export interface SceneFrame {
   /** what this car does not have, by the beginning of its name in the model: 'wing', 'lamps', 'flap' */ bare?: readonly string[];
   /** old bruises nobody has paid for: 0 none .. 1 a wreck; below zero they are on its left */ battered?: number;
   /** blue smoke from the exhaust and steam from the bonnet, 0..1 */ fumes?: readonly [number, number];
+  /** A front wheel at the lip or a fall brings the people on a bank to their feet. */
+  cheering?: boolean;
   /** the horn is sounding: spectators wave and jump */
   horn: boolean;
   /** seconds since a flower was thrown to this driver */ rose?: number;

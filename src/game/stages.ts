@@ -1,8 +1,11 @@
 import type { Ground, StageData, StageSpec } from '../contracts.ts';
+import { hillById } from '../shared/climb.ts';
+import { hillRoad } from '../stage/climb.ts';
 import { referenceTime } from '../sim/index.ts';
 import { spawnWorker } from '../shared/files.ts';
 import { createGround, generateStage } from '../stage/index.ts';
 import { bullring } from '../stage/bullring.ts';
+import { turnedRoad } from '../stage/turn.ts';
 import { makePlan } from '../stage/plan.ts';
 import type { StagePreview } from '../ui/types.ts';
 import { knownMedals } from './medals.ts';
@@ -70,7 +73,7 @@ export class Stages {
     const ground = createGround(stage);
     report(0.64, 'Checking the road');
     await task();
-    stage.medals = knownMedals(spec) ?? await this.driveForMedals(stage, ground, report);
+    if (!spec.hill) stage.medals = knownMedals(spec) ?? await this.driveForMedals(stage, ground, report);
     const loaded = { stage, ground, preview: makePreview(stage.road, stage.splits, stage.medals) };
     if (spec.id === 'glen-1') this.glen = loaded;
     report(0.73, 'Setting the gold time');
@@ -102,10 +105,11 @@ export class Stages {
   }
 
   private async previewRoad(spec: StageSpec): Promise<StagePreview> {
+    if (spec.hill) return makePreview(hillRoad(hillById(spec.id)!), []);
     const worker = spawnWorker('game');
     if (!worker) {
       await task();
-      return makePreview(makePlan(spec).track.road, [], knownMedals(spec) ?? undefined);
+      const { road } = makePlan(spec).track; return makePreview(spec.back ? turnedRoad(road) : road, [], knownMedals(spec) ?? undefined);
     }
     return new Promise((resolve, reject) => {
       worker.onmessage = (message: MessageEvent<{ preview?: StagePreview; error?: string }>) => {

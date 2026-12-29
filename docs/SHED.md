@@ -28,6 +28,9 @@ You can also type a word in the garage or the shed. No need to press Enter. On a
 | Brenta Centopiedi | Drive fifty metres backwards | `wave` | Wave |
 | Norrbo Soup Kitchen | Finish a road at night | `soup` | Dinner |
 | Tuppence Second Wind | Roll for ten seconds in one go without touching go | `parp` | Parp |
+| Plinth Sole Trader | Press Go and Brake together after the lights | `toes` | Dash |
+| Wade That’ll Do | Back up five metres with all four wheels on the grass | `woof` | Fetch |
+| Tuppence Bus Pass | Make two stops in one run. Get up to 30 km/h before each one | `hare` | Hare |
 | Wade Stilts | Knock over a bale of hay | `loft` | Hop |
 | Plinth Pogo | Land three jumps in one run | `whee` | Rear up |
 | Dependable Sixpence | Get into sixth gear | `snip` | Crab |
@@ -37,6 +40,8 @@ The horn does the trick. Press **B**, use the controller's horn button or tap th
 The deckchair on the Long Weekend goes back a notch, then another, then up again. The sausages on the Full English spit for two seconds with everything the engine has. The drum of the Boil Wash screams up, and flames come out of both hoses. The Kettle whistles, the lid dances, and all the steam goes to the back wheel.
 
 The five from the Dafter to the Soup Kitchen are trucks in fancy dress. Their tricks push nothing: irons steam, leeks fly, a cap is tipped, a ripple runs from head to tail, pans clang. The metres backwards and the seconds on the grass add up over one run.
+
+On That’ll Do, whistle when the back starts to come round. The dog will bring it in. On the Bus Pass, hold the throttle and ring the bell. Gran has found a notch past the hare.
 
 On the Piggyback, tap to hop or hold to glide. You can steer a little in the air. Let go to come down. Try it just as you leave a crest. The co-driver will find the page again.
 
@@ -53,6 +58,14 @@ Take it easy. A half turn takes six tenths of a second in every gear. The first 
 Each push blows a little more air into the pink cushion. Hold the horn to spend it and let go to save some for the hill. A full one lasts nearly three seconds. If the cushion starts to shake and squeal, it only takes one more push to set it off sideways. The rider on help knows when to stop pumping. An empty one leaves you with the bell.
 
 The push bike borrows the balance and the falls of the solo motorcycles. It belongs to the shed and rides for fun. The four numbers on the tape are the air left, falls, half turns of the crank and seconds with the valve open. The [feet](../src/sim/shed/secondwind.ts) turn the [cranks and boots](../src/gfx/shed/secondwind.ts) together. The [rubber lips](../src/audio/secondwind.ts), their picture and the controller all follow the same [beat](../src/shared/secondwind.ts). On a rally the co-driver reads in the basket. On a circuit you take it round alone.
+
+## The Sole Trader
+
+The floor cost extra. Both of you have to run. In the garage, pick whoever is to read the slab and hold **R** to see if they can keep up. **Quiet** gives them the day off from calling the corners. They still have to run.
+
+Squeeze Go gently to walk. Floor it from a standstill and the feet have half a second's head start. At just over 50 km/h there are six of them. At 83, look under the seats. The stone rollers slide wide in a bend. Dig in your heels to stop, or hold Brake to tiptoe backwards.
+
+The little bars above the footprints show how much breath is left. On the flat the pair can manage 110 km/h for a bit, then about 95. Lift for two seconds and they're good as new. Tap the horn for **Dash**. One finger is enough for three seconds of quite unreasonable speed. Either brake gives you back the pedals. You can do it again twelve seconds after the first shout.
 
 ## The onesies
 
@@ -106,7 +119,7 @@ The shed keeps a best time for each machine on each road. A heat and a final hav
 
 Two things are different. A platinum medal won on a motorbike counts, but the island still asks for one from an ordinary car without fans: some of their horns push. And a bike has no room for the golden sticker.
 
-**Everything else in the shed is just for fun.** A run with the push bike, the sofa, the tank, the pig or a car on three wheels, even a race of two where just one driver took one, earns no coins, cups, medals, prizes or dots. It writes no official time or ghost, and teaches the other drivers nothing about your pace. You can still watch the replay.
+**Everything else in the shed is just for fun.** A run with the push bike, the Sole Trader, the sofa, the tank, the pig or a car on three wheels, even a race of two where just one driver took one, earns no coins, cups, medals, prizes or dots. It writes no official time or ghost, and teaches the other drivers nothing about your pace. You can still watch the replay.
 
 How quick they are, with a very good driver, in seconds:
 
@@ -131,11 +144,21 @@ Without the horn the Boil Wash and the Full English win gold, the Kettle bronze,
 3. Put the trick event in `TRICKS`. Choose a word and a figure for the finish in [shared/shed.ts](../src/shared/shed.ts). The driver's own trick events count automatically by `what`. For anything else call `this.shed.count(word)` while driving. Draw its sign, choose the typing word and add the deed text in [ui/shed.ts](../src/ui/shed.ts). Make room on the shelf for the new tile.
 4. Add the deed to `DEEDS` and call `this.shed.deed(name)` in the game when it happens. [game/shed.ts](../src/game/shed.ts) keeps keys, totals, first tries and times in `foc.v1.shed`. It reads again before writing and reconciles keys from other windows. Wiping progress clears it. Leave the finish gate (`forFun`) in front of all competitive scoring.
 5. A motorbike that is to win medals goes to the end of `MOTORBIKES`. Then `bun tools/medals.ts --bikes` works out the times for its own medals; say there under `HORN` how much its trick is worth, if it has one.
-6. Check [the complete run](../test/game/shed-run.test.ts), [the garage](../test/ui/shed.test.ts) and [two drivers](../test/game/two.test.ts). With `bun tools/dev.ts --port 5305` running, use `bun tools/check-shed.ts --port 5305` for a silent browser run with a fresh save. It drives the Fish Tank by default. Use `--piggyback` to fly the board or `--onesies` to try all fourteen readers in the garage and change again on the road. `tools/two.ts` with `--cars piggyback,piggyback --mates gran,hamish` puts two boards at the table of two and checks that each player sees the other's onesie. Add `--out shots/shed --card` for pictures on a graphics card.
+6. Check [the complete run](../test/game/shed-run.test.ts), [the garage](../test/ui/shed.test.ts) and [two drivers](../test/game/two.test.ts). With `bun tools/dev.ts --port 5305` running, use `bun tools/check-shed.ts --port 5305` for a silent browser run with a fresh save. It drives the Fish Tank by default. Use `--soletrader` to change readers, run on the spot and dash, `--piggyback` to fly the board or `--onesies` to try all fourteen readers in the garage and change again on the road. `tools/two.ts` with `--cars piggyback,piggyback --mates gran,hamish` puts two boards at the table of two and checks that each player sees the other's onesie. Add `--out shots/shed --card` for pictures on a graphics card.
+
+### Four feet and no engine
+
+The [simulation](../src/sim/shed/soletrader.ts) leaves all four rollers free. The push goes into the frame between the axles. The four numbers in `car.shed` are readiness, the number of strides, the breath left and how hard they're spinning on the spot (positive) or digging their heels in (negative). A stride is one full turn of both legs. The count keeps going past one so a replay can interpolate right through a footfall.
+
+The [runners](../src/gfx/shed/soletrader.ts) remember the place and angle of a planted foot in the world. As the car moves, the leg has to reach back to that same spot. The [sound](../src/audio/footsteps.ts) takes its half steps from the [same count](../src/shared/soletrader.ts), then gives way to a roll and a whirr. The zero in the cylinder column means silence.
+
+All fourteen readers travel in one model. Only the chosen face follows the head. Its colour belongs to the crew and goes on the hands, legs and spinning feet as well. Two players can share the timber and have different readers.
+
+Run `bun art/range/soletrader.ts` to make all three shapes and the pictures on the hide. To see the wheels of feet from both ends, try `bun art/range/look.ts soletrader --views side,rear --mate gran --speed 30 --shed '1,.12,1,0;1,.34,1,0'`.
 
 ## The motorcycles
 
-They stand in two places. Those in `SHED` are machines of the shed, each with a trick on the horn button, and they may look as silly as they like. Those in `BIKES` ([contracts.ts](../src/contracts.ts)) are in the garage, right behind the cars one can buy, slowest first like everything there: the Conker, the Billycan, the Settee, the Teaspoon, the Elbows, the Mousetrap, the Lighthouse, the Organetto, the Tembo Twin, the Carry-On, the Tabby and the Carousel. Nothing on them is there for a laugh: they are motorcycles of their time, and the joke is a line in the shape one notices at the second look, the tank of the Conker for one. The Conker is everybody's from the start, the others cost coins (`BIKE_PRICE` in [shared/prizes.ts](../src/shared/prizes.ts)). They take tyres, springs, gears and engines like a car, and their horn is a horn. They are no `CARS`: neither career and neither championship has a class for them, and whoever goes there leaves the bike outside.
+They stand in two places. Those in `SHED` are machines of the shed, each with a trick on the horn button, and they may look as silly as they like. Those in `BIKES` ([contracts.ts](../src/contracts.ts)) are in the garage, right behind the cars one can buy, slowest first like everything there: the Conker, the Billycan, the Settee, the Teaspoon, the Elbows, the Mousetrap, the Lighthouse, the Organetto, the Tembo Twin, the Carry-On, the Tabby and the Carousel, with three quads among them. The quads are Four Candles, Bog Standard and Hit for Six. Nothing on them is there for a laugh: they are motorcycles of their time, and the joke is a line in the shape one notices at the second look, the tank of the Conker for one. The Conker is everybody's from the start, the others cost coins (`BIKE_PRICE` in [shared/prizes.ts](../src/shared/prizes.ts)). They take tyres, springs, gears and engines like a car, and their horn is a horn. They are no `CARS`: neither career and neither championship has a class for them, and whoever goes there leaves the bike outside.
 
 The Billycan, the Conker and the Mousetrap were in the shed for a day. Whoever found one there still has it: `foc.v1.shed` keeps what it said, `Shed.had` reads it and the purse counts it as bought. The shed's book never refuses a machine it doesn't know, it only leaves it alone.
 
@@ -151,7 +174,25 @@ The solo bikes are all the same machine with different figures. The Sidekick has
 | The drawings | [art/range/motorcycle.ts](../art/range/motorcycle.ts) for what all share, [bodywork.ts](../art/range/bodywork.ts) for tanks, fairings, bent sheet, square tube and engines that lie down, then one file for each, called like the bike. What they should look like and more figures: [art/bikes](../art/bikes/README.md) |
 | Engine, horn and noises | [audio/shed.ts](../src/audio/shed.ts), [audio/tricks.ts](../src/audio/tricks.ts) |
 
-How the solo bikes ride:
+### The quads
+
+All five count as motorbikes. Each front tyre has its own spring. The rider moves across the seat and leans into a bend, comes forward under power and stands up over bumps. The passenger reads the page on the rider’s back and weighs nothing in the figures. On the farm quad there is a lamb in the crook of the reader’s arm. The dog comes even if nobody reads.
+
+| Machine | Where | With rider | What to try |
+|---|---|---|---|
+| Kitami Four Candles | 10 coins | 248 kg | A 450 cc single. Both back wheels turn together. Open the throttle to bring the back round |
+| Honcho Bog Standard | 25 coins | 465 kg | A litre of V-twin. Low first gear, both axles locked below 9 m/s. Try it in deep snow |
+| Saetta Hit for Six | 45 coins | 532 kg | The 1.4 litre straight six makes about 270 hp at 13,000 rpm. At the cut, 14,000 rpm, the six pipes beat 700 times a second |
+| Wade That’ll Do | Shed | 382 kg | Four driven wheels. Fetch steadies a slide for 1.3 seconds |
+| Tuppence Bus Pass | Shed | 211 kg | A little twin under the seat. Four seconds between presses of the bell |
+
+[The figures](../src/sim/shed/quads.ts) put the weight of an 81 kg rider as far as 23.6 cm to either side. Help for slides gets the rider across early and braces a foot on the outside peg. Without it a tight turn on tar can put the rider on the road. The first two places in `car.shed` hold the button and the fall, as on a solo bike. The last two tell [the picture](../src/gfx/shed/quads.ts) how far the rider has moved across and forward. During Fetch the dog borrows the last number for four seconds. Its sign gives the side of the slide and its size gives the room to run, less on planks or beside a wall. The whistle tells the picture when to jump off, gallop round, pick up the stick and jump back.
+
+[The tyres](../src/gfx/quadtyres.ts) have two rows of blocks for gravel and take two steel studs in each block for snow. The flat road tread has three grooves for rain. Both back axles of Hit for Six take a wider tyre.
+
+Hit for Six puts 64 per cent of its drive through the two back axles. The two wheels behind on each side share a shaft and rock about a sprung pivot. [The suspension](../src/sim/vehicle.ts) takes the ground under both ends, 75 cm apart. The pivot rides halfway between until a stop takes the weight. The tape keeps just the pivot and the turn of the shaft. The picture reads the ground again for the two ends. The [saddles, pegs and clocks](../src/shared/quads.ts) are shared with [the drawings](../art/range/quad.ts).
+
+### How the solo bikes ride
 
 * The physics still has four wheels. `chassis.feet` puts both of an axle on the centre line, so a pair is one tyre.
 * The player steers and the rider balances. The bike leans first and turns afterwards; how, is told below under "How they lean". 50 degrees at most on the Jumper, the Carry-On and the Tabby, 48 on the Mousetrap and the Carousel, 45 on most of the others, 40 on the Organetto, whose engine is as wide as a wardrobe, and 39 on the scooter. It doesn't tip over when it stands still.

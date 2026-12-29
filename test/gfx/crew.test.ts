@@ -4,13 +4,14 @@ import { TWIN } from '../../src/shared/dressed.ts';
 import { expect, test } from 'bun:test';
 import { crew, crewMaterials } from '../../art/range/crew.ts';
 import { Press } from '../../art/range/press.ts';
-import { SHED, type Vec3 as V } from '../../src/contracts.ts';
+import { BIKES, SHED, type Vec3 as V } from '../../src/contracts.ts';
 import { vehicleState } from '../../src/game/pose.ts';
 import { parseGLB } from '../../src/gfx/glb.ts';
 import { add, length, quatAxis, rotate, sub } from '../../src/gfx/mat.ts';
 import { Figure, LOWER, SHIN, THIGH, UPPER } from '../../src/gfx/shed/crew.ts';
 import { actOf, type Moment, type Place } from '../../src/gfx/shed/index.ts';
 import { FRAME, type Bike } from '../../src/shared/bikes.ts';
+import { quad } from '../../src/shared/quads.ts';
 
 const tip = (p: Place, d: number) => add(p.at, rotate(p.q, [0, -d, 0]));
 const gap = (a: V, b: V) => length(sub(a, b));
@@ -167,7 +168,7 @@ test('each outfit fits its share of the model at all three distances', () => {
   }
 });
 
-for (const id of SHED.filter(id => !(id in TWIN)) /* in a truck they sit as in any car */) test(id + ' keeps its crew together at all three distances and leaves them behind when parked', async () => {
+for (const id of [...SHED.filter(id => !(id in TWIN)), ...BIKES.filter(quad)] /* in a truck they sit as in any car */) test(id + ' keeps its crew together at all three distances and leaves them behind when parked', async () => {
   const act = actOf(id)!, car = vehicleState(), m: Moment = { car, events: [], dt: 0, time: 1, push: [5, 1, -4], parked: false, inside: false, pillion: true };
   car.shed = [1, 0, 0, 0]; car.speed = 18; car.wheels[0].steer = car.wheels[1].steer = .19; car.handwheel = .8;
   let heads: string[] = [];
@@ -196,7 +197,7 @@ for (const id of SHED.filter(id => !(id in TWIN)) /* in a truck they sit as in a
       if (!lod) heads = helmets.map(n => n.name).sort();
       expect(helmets.map(n => n.name).sort()).toEqual(heads);
       m.inside = true; act.update(m);
-      expect(helmets.filter(n => pose(n) === null)).toHaveLength(id === 'piggyback' || id in FRAME ? 2 : 1); // our own; and the pig's sits right on top of it, and nobody looks round for the co-driver on a bike
+      expect(helmets.filter(n => pose(n) === null)).toHaveLength(id === 'piggyback' || id in FRAME || quad(id) ? 2 : 1); // our own; and the pig's sits right on top of it, and nobody looks round for the co-driver on a bike
     }
     m.inside = false; m.parked = true; act.update(m);
     for (const n of parts) if (id === 'piggyback' && n.name === 'crew_pig_head') expect(pose(n)).toBeTruthy(); /* the helmet waits on the board */ else expect(pose(n), n.name).toBeNull();

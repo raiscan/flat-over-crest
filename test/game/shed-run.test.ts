@@ -26,7 +26,7 @@ const quiet: any = new Proxy({ garage: () => false, thuds: [], company: true, ri
 let host: ui.UIHost, menus: ui.GameUI, game: NonNullable<Window['game']>, result: ui.ResultsData, info: ui.RaceInfo, frame: FrameRequestCallback, now = 0;
 const pictures = (n: number) => { for (let i = 0; i < n; i++) frame(now += 100); };
 const build = ui.createUI, road = (spec: StageSpec) => {
-  const { stage, ground } = fixture(0, undefined, undefined, 400); stage.spec = spec; stage.medals = { gold: 25, silver: 30, bronze: 35 };
+  const { stage, ground } = fixture(0, spec.id === 'downhill' ? s => -.08 * s : undefined, undefined, 400); stage.spec = spec; stage.medals = { gold: 25, silver: 30, bronze: 35 };
   if (spec === TRACKS[0]) { stage.road.lap = 100; stage.splits = [100, 200, 300]; }
   return { stage, ground, preview: makePreview(stage.road, stage.splits, stage.medals) };
 };
@@ -111,6 +111,20 @@ test('the horn and the ring change hands and the first hint stays gone, even on 
   menus.photo(); expect(game.state.screen).toBe('photo'); menus.nav('back'); expect(game.state.screen).toBe('drive');
   host.resetCar(); pictures(1); game.finish(); expect(result.shed?.counts.fire).toBe(1);
   host.retry(); await driving(); expect(word()).toBe(''); expect(game.shed.counts.size).toBe(0); host.quit();
+});
+
+test('the first press clears the hint on shed bikes that can win medals', async () => {
+  const word = () => root.querySelector('.foc-trick')!.querySelector('b')!.textContent;
+  for (const [car, hint] of [['collie', 'Fetch'], ['buspass', 'Hare'], ['puddle', 'Wheelie']] as const) {
+    game.settings({ car }); await game.start('glen-1'); game.skipCountdown(); game.drive(gas(0)); pictures(2);
+    const before = Object.fromEntries(kept), key = 'foc.v1.shed', shed = JSON.parse(before[key]!);
+    expect(word()).toBe(hint); expect(game.shed.tried(car)).toBeFalse();
+    game.drive({ ...gas(0), aero: true }); pictures(4);
+    expect(word()).toBe(''); expect(game.shed.tried(car)).toBeTrue();
+    (shed.tried ??= []).push(car);
+    expect(Object.fromEntries(kept)).toEqual({ ...before, [key]: JSON.stringify(shed) });
+    host.retry(); await driving(); pictures(2); expect(word()).toBe(''); host.quit();
+  }
 });
 
 test('the last car stands in at the shop and the championships, and both careers hand it back', () => {
@@ -298,6 +312,41 @@ test('every word works without an extra press, even the P in mop', () => {
     expect(root.querySelector('.is-in .shelf .is-focus')?.dataset.car).toBe(SHED[i]);
   }
   menus.nav('back'); expect(game.state.screen).toBe('garage'); type('BLUB'); expect(game.settings({}).car).toBe('fishtank'); menus.nav('back');
+});
+
+test('the Sole Trader stays by the finish on a downhill while the results are up', async () => {
+  host.resetProgress(); game.shed.open('all'); game.settings({ car: 'soletrader' });
+  host.startStage({ ...STAGES[0]!, id: 'downhill' }, { ghost: false }); await driving(); home();
+  const car = game.state.car!;
+  expect(game.state.screen).toBe('results'); expect(car.speed).toBeGreaterThan(10); pictures(100);
+  const stopped = car.s; pictures(100);
+  expect(Math.abs(car.s - stopped)).toBeLessThan(.01); expect(Math.abs(car.speed)).toBe(0);
+  host.quit();
+});
+
+test('both pedals after the lights earn the Plinth. The robot cannot do it for you', async () => {
+  host.resetProgress(); game.settings({ car: 'vesper' }); await game.start('glen-1');
+  const key = (code: string, down: boolean) => keyboard.dispatchEvent(Object.assign(new Event(down ? 'keydown' : 'keyup'), { key: code, code }));
+  key('ArrowUp', true); key('ArrowDown', true); pictures(1);
+  expect(game.shed.has('soletrader')).toBe(false);
+  key('ArrowDown', false); game.skipCountdown(); game.drive(gas(1, 0, 1)); pictures(2);
+  expect(game.shed.has('soletrader')).toBe(false);
+  game.drive(null); pictures(2);
+  expect(game.shed.has('soletrader')).toBe(false);
+  key('ArrowDown', true); pictures(2); key('ArrowUp', false); key('ArrowDown', false);
+  expect(game.shed.has('soletrader')).toBe(true);
+  game.finish(); expect(result.found).toContain('soletrader'); host.quit();
+});
+
+test('the Plinth counts dashes and chalks up its own time. The record book stays shut', async () => {
+  host.resetProgress(); menus.go('garage'); type('toes'); expect(game.settings({}).car).toBe('soletrader'); menus.nav('back');
+  await game.start('glen-1'); game.skipCountdown(); game.drive(null); pictures(2);
+  const before = book();
+  type('b'); pictures(2); type('b'); pictures(2);
+  expect(game.shed.counts.get('dash')).toBe(1);
+  game.finish();
+  expect(result.shed?.counts.dash).toBe(1); expect(game.shed.best('soletrader', 'glen-1')).toBeGreaterThan(0);
+  expect(book()).toEqual(before); host.quit();
 });
 
 test('a rear steer tap on the road survives a rescue, goes on the film and starts off again on retry', async () => {

@@ -1,3 +1,4 @@
+import { quad } from '../shared/quads.ts';
 import { monsterFrame } from '../shared/monsters.ts';
 import { matadorTyres } from './monsters/wheel.ts';
 import { proxyTruck } from './monsters/build.ts';
@@ -18,6 +19,7 @@ import { MOST_DOTS, dotsOn } from './dots.ts';
 import { ATTR, type Device, type Mesh, type Program, type Tex } from './gl.ts';
 import { uploadSheet } from './sheets.ts';
 import { BIKE_PIECE_OF, bikeTyres } from './biketyres.ts';
+import { quadTyres } from './quadtyres.ts';
 import { truckTyres } from './trucktyres.ts';
 import { PIECE_OF, tyreSets } from './farmtyres.ts';
 import { loadGLB, type Node } from './glb.ts';
@@ -153,7 +155,7 @@ export class CarModel {
   /** the driver's arms, and what moves them; null: a car nobody holds the wheel of */ arms: Arms | null = null;
   /** the tyres: how far out their tread lies, half their width; the same behind */ tread: [number, number, number, number] = [0.325, 0.1, 0.325, 0.1];
   get truckWheels() { return isTruck(this.id) || this.id === 'moonster'; }
-  /** For tyres of their own shape: which pieces belong to which, and which of them they were drawn with (0 gravel, 1 road) */ get shaped() { return this.truckWheels || !!frameOf(this.id) || (CAR_SPEC[this.id].rear?.[0] ?? 0) > 0.5; /* not a car that is only wider behind */ } get pieces() { return this.truckWheels ? TRUCK_PIECES : frameOf(this.id) ? BIKE_PIECE_OF : PIECE_OF; } get fitted() { return frameOf(this.id)?.road ? 1 : 0; }
+  /** For tyres of their own shape: which pieces belong to which, and which of them they were drawn with (0 gravel, 1 road) */ get shaped() { return this.truckWheels || quad(this.id) || !!frameOf(this.id) || (CAR_SPEC[this.id].rear?.[0] ?? 0) > 0.5; /* not a car that is only wider behind */ } get pieces() { return this.truckWheels ? TRUCK_PIECES : frameOf(this.id) ? BIKE_PIECE_OF : PIECE_OF; } get fitted() { return frameOf(this.id)?.road ? 1 : 0; }
   /** counts repaints, so that the ray tracer knows when to fetch the colours again */ changed = 0;
   private metals: { gold: RGB; silver: RGB; bronze: RGB } = { gold: [0.88, 0.55, 0.17], silver: [0.80, 0.81, 0.83], bronze: [0.62, 0.30, 0.13] };
   /** the car this one borrows shape and pictures from: only the paint is its own */ of: CarModel | null = null;
@@ -283,6 +285,7 @@ export class CarModel {
     const wheel = (n: Node) => WHEELS.indexOf(n.name), all = nodes.filter(n => n.parts.length).sort((a, b) => wheel(a) - wheel(b)), ends: number[] = [], sets: number[] = []; let from = 0;
     const truck = this.truckWheels, wheels = this.shaped ? all.filter(n => wheel(n) >= 0) : [], spec = CAR_SPEC[this.id];
     const own = this.id === 'moonster' ? matadorTyres(wheels, level) : truck ? truckTyres(wheels, spec, spec.radius === .6 ? .33 : .35, level)
+      : quad(this.id) ? quadTyres(wheels, spec, level)
       : frameOf(this.id) ? bikeTyres(wheels, spec, this.fitted, level) : this.shaped ? tyreSets(wheels, level) : [];
     const bare = own.length ? all.map(n => wheel(n) < 0 ? n : { ...n, parts: n.parts.filter(p => p.material !== 'tyre') }) : all, first = new Map(own.map((g, i) => [g[0], i])), sorted = [...bare, ...own.flat()];
     const panes = CAR_SPEC[this.id].doors ? [] /* doors that swing up bring their own windows */ : this.panes;

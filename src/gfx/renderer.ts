@@ -1,5 +1,6 @@
-import type { PlaceId, StageData } from '../contracts.ts';
+import type { PlaceId, StageData, StageSpec } from '../contracts.ts';
 import { AIR_BLUR_FRAGMENT, AIR_FRAGMENT, AIR_REACH, noise3D } from './air.ts';
+import { BANKS } from './banks.ts';
 import { FrameBlock, View } from './frame.ts';
 import { prepare } from './folded.ts';
 import { Device, type Program, type Target, type Tex } from './gl.ts';
@@ -106,16 +107,19 @@ export class Renderer {
   private snowLine = 0;
 
   /** The compiler gets what draws the land of a place while its road is still being made. The ground alone can take it a second. Returns those that `load` uses at once */
-  foresee(place: PlaceId): Program[] {
-    const { g } = this, look = GROUNDS[place]; g.freeTarget(g.target([g.texture({ width: 1, height: 1, format: 'rg8' })], null)); // `target` asks about a kind of picture once, and in the middle of loading the answer takes a fifth of a second (maps.ts)
+  foresee(place: PlaceId, hill?: StageSpec['hill']): Program[] {
+    const { g } = this, look = hill ? BANKS[hill] : GROUNDS[place]; g.freeTarget(g.target([g.texture({ width: 1, height: 1, format: 'rg8' })], null)); // `target` asks about a kind of picture once, and in the middle of loading the answer takes a fifth of a second (maps.ts)
     compileSurface(g, terrainSurface(look)); floraPrograms(g, look.defines); return [flatProgram(g), ...mapPrograms(g), ...bakePrograms(g)];
   }
 
   async load(stage: StageData, layerSize: number, step: (done: number) => void) {
-    this.air = AIRS[stage.spec.look]; const look = this.soil = GROUNDS[stage.spec.place]; this.wind[0] = 0.8; this.wind[1] = 0.6;
+    this.air = AIRS[stage.spec.look];
+    if (stage.spec.hill === 'grass') this.air = { ...this.air, rain: .46, wet: .82, lampPower: 2.4, fog: { ...this.air.fog, banks: .036, density: .00061, haze: .0003 } };
+    else if (stage.spec.hill) this.air = { ...this.air, sunSide: stage.spec.hill === 'sand' ? -1.88 : 1.94 };
+    const look = this.soil = stage.spec.hill ? BANKS[stage.spec.hill] : GROUNDS[stage.spec.place]; this.wind[0] = 0.8; this.wind[1] = 0.6;
     // the soil of a place weighs 90 MB: two stages of one place share it, and it goes when another place comes
     const old = this.layers, drop = (l: { color: Tex; normal: Tex }) => { this.g.freeTexture(l.color); this.g.freeTexture(l.normal); }, fresh = old && this.layersOf === look ? null : loadLayers(this.g, look, layerSize, d => step(d * 0.6));
-    const [layers] = await Promise.all([fresh ?? old!, this.sky.load(this.air, roadAhead(stage)), this.g.linked(this.foresee(stage.spec.place))]).catch(problem => { fresh?.then(drop, () => {}); throw problem; }); this.layers = layers; this.layersOf = look;
+    const [layers] = await Promise.all([fresh ?? old!, this.sky.load(this.air, roadAhead(stage)), this.g.linked(this.foresee(stage.spec.place, stage.spec.hill))]).catch(problem => { fresh?.then(drop, () => {}); throw problem; }); this.layers = layers; this.layersOf = look;
     this.snowLine = stage.road.y.reduce((a, b) => Math.max(a, b), -1e9) + (look.snow ?? 120);
     this.terrain?.dispose(); this.terrain = null; if (old && old !== layers) drop(old); this.terrain = new Terrain(this.g, stage, look, layers); await breathe();
     this.things.length = 0; const t = this.terrain, slots: { base: number; count: number }[] = [];
@@ -124,7 +128,15 @@ export class Renderer {
       collect: (kind, i, v, ids) => { const base = ids.mark, count = t.list(ids, v.planes, v.planeCount, v.pos, kind === 'main' ? 1e9 : kind === 'shadow' ? (i === LAMP_VIEW ? 160 : 1200) : 900); slots[slot(kind, i)] = { base, count }; },
       draw: (pass, i, ids) => { const s = slots[slot(pass === 'g' ? 'main' : pass, i)]; t.draw(pass, ids, s.base, s.count, p => { this.underfoot?.(p); if (pass === 'probe') bindShadow(this.g, p, this.shadows.target.depth); else if (pass === 'g') { if (this.marks) this.marks.bind(p); else p.t('uTrackMap', this.black); } }); },
     });
-    this.flora?.dispose(); this.flora = new Flora(this.g, look.defines, () => this.shadows.target.depth); this.flora.walls = look.walls ?? null; await this.flora.load(stage.scatter, this.library, layerSize, d => step(0.6 + d * 0.4), lateLook(stage.spec.place)?.sight); this.things.push(this.flora); await breathe();
+    this.flora?.dispose(); this.flora = new Flora(this.g, look.defines, () => this.shadows.target.depth); this.flora.walls = look.walls ?? null; await this.flora.load(stage.scatter, this.library, layerSize, d => step(0.6 + d * 0.4), lateLook(stage.spec.place)?.sight);
+    if (stage.spec.hill === 'rock') {
+      // The whole wall is in view at once. Keep its outline, but reserve the fine stone for the few metres by the wheels.
+      this.flora.kinds = this.flora.kinds.map(k => {
+        const detail = k.name.startsWith('cliff_') ? .26 : .45, [near, middle, far] = k.ends;
+        return { ...k, ends: [near * detail, middle * detail, far] };
+      });
+    }
+    this.things.push(this.flora); await breathe();
     this.maps?.dispose(); this.maps = new WorldMaps(this.g, stage, (l, b) => t.drawFlat(l, b), this.flora.groups, this.air.sunGain > 0 ? this.sky.sunDir : null);
     this.shadows.fresh = true; this.reset = true; this.probe.restart();
   }
@@ -142,9 +154,10 @@ export class Renderer {
     this.prevTime = this.time; this.time += dt; this.frame++; g.stats.draws = 0; g.stats.triangles = 0;
     const n = (this.frame % 32) + 1, jx = this.taa ? (halton(n, 2) - 0.5) * 2 / this.w : 0, jy = this.taa ? (halton(n, 3) - 0.5) * 2 / this.h : 0;
     view.aspect = this.outW / this.outH; view.update(jx, jy); if (this.reset) view.keep(); view.write(main, this.w, this.h);
-    const sunny = air.sunGain > 0, s = this.sky, f = air.fog, soil = this.soil, warm = sunny ? Math.max(0.16, s.sunDir[1]) * soil.open / Math.PI : 0, lum = (c: ArrayLike<number>) => c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722; // ground in the light lights the shade; w: the same between trees
+    // A clear run-up between the gate and the hill. Once up there, the mist in the valley stretches away behind.
+    const sunny = air.sunGain > 0, s = this.sky, f = air.fog, soil = this.soil, mist = soil === BANKS.grass ? 1 + 3.7 * Math.min(1, Math.max(0, view.pos[1] / 58)) : 1, warm = sunny ? Math.max(0.16, s.sunDir[1]) * soil.open / Math.PI : 0, lum = (c: ArrayLike<number>) => c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722; // ground in the light lights the shade; w: the same between trees
     main.set4('Time', this.time, dt, this.frame, this.prevTime).set4('Sun', s.sunDir[0], s.sunDir[1], s.sunDir[2], sunny ? SHADOW_RANGE : 0).set4('SunCol', s.sunColor[0], s.sunColor[1], s.sunColor[2], Math.tan(air.sunSize * Math.PI / 180));
-    main.set('SH', s.sh).set4('Bounce', soil.back[0] * (s.ambient[0] + s.sunColor[0] * warm), soil.back[1] * (s.ambient[1] + s.sunColor[1] * warm), soil.back[2] * (s.ambient[2] + s.sunColor[2] * warm), lum(s.ambient) + (sunny ? lum(s.sunColor) * Math.max(0.16, s.sunDir[1]) * 0.3 : 0)).set4('Fog0', f.density, f.falloff, this.terrain ? 0 : 0, f.haze).set4('Fog1', f.extinction[0], f.extinction[1], f.extinction[2], f.g).set4('Fog2', f.tint[0], f.tint[1], f.tint[2], sunny ? f.sun : 0);
+    main.set('SH', s.sh).set4('Bounce', soil.back[0] * (s.ambient[0] + s.sunColor[0] * warm), soil.back[1] * (s.ambient[1] + s.sunColor[1] * warm), soil.back[2] * (s.ambient[2] + s.sunColor[2] * warm), lum(s.ambient) + (sunny ? lum(s.sunColor) * Math.max(0.16, s.sunDir[1]) * 0.3 : 0)).set4('Fog0', f.density * mist, f.falloff, 0, f.haze * mist).set4('Fog1', f.extinction[0], f.extinction[1], f.extinction[2], f.g).set4('Fog2', f.tint[0], f.tint[1], f.tint[2], sunny ? f.sun : 0);
     main.set4('Fog3', ...(air.clouds ?? NO_CLOUDS)).set4('Wind', this.wind[0], this.wind[1], air.wind, this.time).set4('Weather', air.wet, air.rain, air.snow, air.aurora ?? 0).set4('Map', ...(this.maps?.bounds ?? [0, 0, 0, 0] as const));
     main.set4('Misc3', this.debug, this.snowLine, air.auroraTurn ?? 0, air.stars ?? 0);
     this.onFrame?.(main);
@@ -172,11 +185,11 @@ export class Renderer {
       g.setTarget(rNow); p.reflectBlend.use().t('uG0', G0).t('uG1', G1).t('uDepth', Z).t('uVel', VEL).t('uNow', this.reflRaw.color[0]).t('uHist', rOld.color[0]).f('uTrace', k, 0, 0, 0).f('uReset', this.reset ? 1 : 0); g.full(p.reflectBlend);
     });
     g.time('air', () => {
-      const q = p.air.use().t('uDepth', Z).t('uNoise', this.mist).f('uAir', f.banks * 0.05, AIR_REACH, 0.5, 0); bindShadow(g, q, this.shadows.target.depth, this.lamps.target.depth); this.maps?.bind(q); g.setTarget(this.airA); g.full(q); g.setTarget(this.airB); p.airBlur.use().t('uT', this.airA.color[0]).t('uDepth', Z); g.full(p.airBlur);
+      const q = p.air.use().t('uDepth', Z).t('uNoise', this.mist).f('uAir', f.banks * mist * 0.05, AIR_REACH, 0.5, 0); bindShadow(g, q, this.shadows.target.depth, this.lamps.target.depth); this.maps?.bind(q); g.setTarget(this.airA); g.full(q); g.setTarget(this.airB); p.airBlur.use().t('uT', this.airA.color[0]).t('uDepth', Z); g.full(p.airBlur);
     });
     g.time('light', () => {
       g.setTarget(this.hdr); const l = p.light.use().t('uG0', G0).t('uG1', G1).t('uDepth', Z).t('uAO', this.aoB.color[0]).t('uSky', s.tex).f('uSkyTurn', s.turn).t('uRefl', rNow.color[0]).f('uPetal', ...air.petal ?? NO_PETAL); this.probe.bind(l, view.pos);
-      l.t('uAirT', this.airB.color[0]).f('uAir', f.banks * 0.05, AIR_REACH, 1, 0); bindShadow(g, l, this.shadows.target.depth, this.lamps.target.depth); if (this.maps) { this.maps.bind(l); l.t('uFarSun', this.maps.far).f('uWide', ...this.maps.wide); } g.full(l);
+      l.t('uAirT', this.airB.color[0]).f('uAir', f.banks * mist * 0.05, AIR_REACH, 1, 0); bindShadow(g, l, this.shadows.target.depth, this.lamps.target.depth); if (this.maps) { this.maps.bind(l); l.t('uFarSun', this.maps.far).f('uWide', ...this.maps.wide); } g.full(l);
     });
     if (mirrors) g.time('mirror', () => { g.setTarget(this.hdr); g.full(this.rear.bind(p.mirror.use().t('uG0', G0).t('uG1', G1).t('uDepth', Z), view.pos)); });
     if (this.veils.length) g.time('veils', () => {

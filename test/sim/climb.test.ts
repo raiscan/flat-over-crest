@@ -1,0 +1,159 @@
+import { expect, test } from 'bun:test';
+import { Surface, type SimEvent } from '../../src/contracts.ts';
+import { CLIMBERS, HILLS, summit } from '../../src/shared/climb.ts';
+import { LEVELS } from '../../src/shared/help.ts';
+import { tuningFor } from '../../src/sim/tuning.ts';
+import { HillBike } from '../../src/sim/climb.ts';
+import { createGround, generateStage, EVERY } from '../../src/stage/index.ts';
+import { ride } from '../../tools/climb.ts';
+import { gas } from './fixture.ts';
+
+const hill = HILLS[0], stage = await generateStage(hill), ground = createGround(stage);
+const tick = 1 / 120, full = gas();
+
+test('the hill is separate, flat for thirty metres, with a real face and a level summit', () => {
+  expect(EVERY.some(s => s.id === hill.id)).toBe(false);
+  expect(ground.height(0, -30)).toBe(0);
+  expect(summit(hill, -42) - summit(hill, 0)).toBeGreaterThan(35);
+  for (let x = -50; x <= 50; x += 2) {
+    const s = summit(hill, x);
+    expect(ground.height(x, -s)).toBeCloseTo(hill.rise, 1);
+    expect(ground.height(x, -s - 6)).toBeCloseTo(hill.rise);
+  }
+  const tyre = { y: 0, nx: 0, ny: 1, nz: 0, s: 0, d: 0, wet: 0, surface: Surface.FirmSand };
+  const patches = new Set<number>();
+  for (let x = -24; x <= 24; x++) patches.add(ground.sample(x, -64, tyre).surface);
+  expect(patches).toEqual(new Set([Surface.FirmSand, Surface.SoftSand]));
+  expect(ground.height(0, -96) - ground.height(0, -86)).toBeGreaterThan(10);
+});
+
+test('pick a line in your own time, climb, fall once, then ride again from rest', () => {
+  const v = new HillBike(stage, ground, 'conker'), events: SimEvent[] = [];
+  v.setAids(LEVELS.off);
+  for (let i = 0; i < 60; i++) v.step(tick, gas(0, .4), events);
+  expect(v.time).toBe(0); expect(v.state.s).toBeCloseTo(0);
+  for (let i = 0; i < 340; i++) v.step(tick, full, events);
+  expect(v.state.d).toBeGreaterThan(1);
+  v.place(0);
+  for (let i = 0; i < 3600 && !v.end; i++) v.step(tick, full, events);
+  expect(v.end).toBe('back'); expect(v.height).toBeGreaterThan(8);
+  const highest = v.height;
+  for (let i = 0; i < 480; i++) v.step(tick, full, events);
+  expect(events.filter(e => e.type === 'trick' && e.what === 'fall')).toHaveLength(1);
+  expect(v.state.pos[1]).toBeLessThan(highest); expect(v.height).toBe(highest);
+  v.place(0);
+  expect(v.end).toBeNull(); expect(v.time).toBe(0); expect(v.height).toBe(0);
+  expect(v.state).toEqual(new HillBike(stage, ground, 'conker').state);
+});
+
+test('steering help holds the line chosen at the gate, even when the thumb comes off the stick', () => {
+  const bike = new HillBike(stage, ground, 'conker'), events: SimEvent[] = [];
+  bike.setAids(LEVELS.full);
+  for (const side of [-1, 1]) {
+    bike.place(0);
+    const aim = gas(0, side);
+    for (let i = 0; i < 120; i++) bike.step(tick, aim, events);
+    expect(bike.started).toBe(false);
+    for (let i = 0; i < 600 && !bike.end; i++) bike.step(tick, full, events);
+    expect(bike.state.d * side).toBeGreaterThan(10);
+  }
+});
+
+test('the same inputs give the same ride at 30, 60 and 120 pictures a second', () => {
+  for (const id of [...CLIMBERS, 'secondwind'] as const) {
+    const bike = new HillBike(stage, ground, id);
+    bike.setAids(LEVELS.full);
+    const trial = (hz: number) => {
+      const events: SimEvent[] = []; bike.place(0);
+      for (let i = 0; i < hz * 8; i++) bike.step(1 / hz, full, events);
+      expect(bike.height).toBeGreaterThan(5);
+      return structuredClone({ state: bike.state, events, height: bike.height });
+    };
+    const reference = trial(120);
+    expect(trial(30)).toEqual(reference); expect(trial(60)).toEqual(reference);
+  }
+});
+
+test('shutting the throttle costs height and full help catches the front', () => {
+  const v = new HillBike(stage, ground, 'conker'), events: SimEvent[] = [], shut = gas(0);
+  v.setAids(LEVELS.full);
+  for (let i = 0; i < 3600 && !v.end; i++) v.step(tick, v.state.s > 43 ? shut : full, events);
+  expect(v.end).toBe('stuck');
+  const height = v.height; v.place(0);
+  for (let i = 0; i < 3600 && !v.end; i++) v.step(tick, full, events);
+  expect(v.height).toBeGreaterThan(height + 15); expect(v.end).not.toBe('back');
+});
+
+test('there is a way up for every garage bike, and an unsteady hand can still win bronze', () => {
+  for (const id of CLIMBERS) {
+    const bike = new HillBike(stage, ground, id);
+    const up = [-47, -35, 0, 27.4].some(line => ride(bike, line, 'flat out').why === 'top' || ride(bike, line, 'feather').why === 'top');
+    expect(up, id).toBe(true);
+  }
+  const loan = new HillBike(stage, ground, 'conker');
+  const rides = Array.from({ length: 10 }, (_, i) => ride(loan, hill.width * (i / 9 - .5) * 1.6, 'child', i));
+  expect(rides.filter(r => r.height >= hill.bronze)).toHaveLength(10);
+  expect(rides.filter(r => r.why === 'top').length).toBeWithin(1, 3);
+});
+
+test('a drive can start on either trigger, with no engine or gears', () => {
+  const bike = new HillBike(stage, ground, 'conker', undefined, {
+    automatic: false, brake: 0,
+    reset(c) { c.rpm = c.gear = 0; }, starts: k => k.throttle + k.brake > .1,
+    pull: (_, k) => (k.throttle + k.brake) * 6, release() {},
+  });
+  const left = gas(0, 0, 1);
+  for (let i = 0; i < 160; i++) bike.step(tick, left, []);
+  expect(bike.state.s).toBeGreaterThan(3); expect(bike.time).toBeGreaterThan(1);
+  expect(bike.state.rpm).toBe(0); expect(bike.state.gear).toBe(0);
+});
+
+test('the push bike starts on the high foot, pumps and spends air without turning a motor', () => {
+  const bike = new HillBike(stage, ground, 'secondwind'), c = bike.state, events: SimEvent[] = [];
+  const left = gas(0, 0, 1), both = gas(1, 0, 1), horn = { ...gas(0), aero: true };
+  bike.setAids(LEVELS.off); bike.setAutoGears(false);
+  bike.step(1, both, events); bike.step(.5, horn, events);
+  expect(bike.started).toBe(false); expect(c.shed).toEqual([0, 0, 0, 0]);
+  bike.step(.6, left, events);
+  expect(bike.started).toBe(true); expect(c.speed).toBeGreaterThan(0);
+  expect(c.shed![0]).toBeCloseTo(.105); expect(c.shed![2]).toBe(1);
+  bike.step(.6, full, events); const speed = c.speed;
+  expect(c.shed![2]).toBe(2);
+  bike.step(.3, horn, events);
+  expect(c.speed).toBeGreaterThan(speed); expect(c.shed![0]).toBeLessThan(.2); expect(c.shed![3]).toBeCloseTo(.3);
+  bike.step(tick, both, events);
+  expect(c.brake).toBe(1); expect(c.shed![3]).toBe(0);
+  expect(c.gear).toBe(0); expect(c.rpm).toBe(0);
+  bike.place(0); expect(c.shed).toEqual([0, 0, 0, 0]);
+  bike.setAids(LEVELS.full); bike.step(3, full, events);
+  expect(c.shed![2]).toBeGreaterThan(3);
+});
+
+test('the cushion still pushes when the back tyre has no grip at all', () => {
+  const normal = tuningFor('secondwind'), bald = { ...normal, tyres: { ...normal.tyres, traction: 0 } };
+  const roll = (tyres: typeof normal) => {
+    const bike = new HillBike(stage, ground, 'secondwind', tyres);
+    bike.place(0, 0, true, 5); bike.state.shed![0] = 1;
+    bike.step(.5, { ...gas(0), aero: true }, []);
+    return bike.state.speed;
+  };
+  expect(roll(bald)).toBeGreaterThan(7);
+  expect(roll(bald)).toBe(roll(normal));
+});
+
+test('save the wind for the face and leave some in the bag to fill on the way up', async () => {
+  for (const h of HILLS) {
+    const road = h === hill ? stage : await generateStage(h);
+    const v = new HillBike(road, createGround(road), 'secondwind');
+    const line = h.hill === 'sand' ? -47 : 0;
+    const legs = ride(v, line, 'legs'), early = ride(v, line, 'too soon');
+    expect(legs.height).toBeGreaterThan(h.bronze); expect(legs.height).toBeLessThan(h.silver);
+    expect(early.height).toBeLessThan(h.silver);
+    expect(ride(v, line, 'one blast').height).toBeGreaterThan(h.silver);
+    expect(ride(v, line, 'short toots').why).toBe('top');
+    const kids = Array.from({ length: 10 }, (_, i) => ride(v, h.width * (i / 9 - .5) * 1.6, 'child', i));
+    expect(kids.filter(r => r.height >= h.bronze).length).toBeGreaterThanOrEqual(9);
+  }
+  const steep = new HillBike(stage, ground, 'secondwind');
+  expect(ride(steep, 0, 'one blast').why).toBe('back');
+}, 30000);

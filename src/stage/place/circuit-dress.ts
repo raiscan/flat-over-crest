@@ -46,6 +46,14 @@ export function dressCircuit(k: Kit, when: 'first' | 'last', circuit: Circuit, s
     for (let i = 0; i <= arm; i++) { const q = s + dir * (0.6 + i * 2 * PIECE); road.push(point(q, inner(q))); longer.push(point(q, outer(q))); } wall([...road.reverse(), ...longer]); if (dir > 0) board(s + 5, side * (half(s + 5, side) + apart(s + 5) - lane) / 2);
   }
 
+  if (k.spec.back) {
+    const e = cross ? first > 0 ? -1 : 1 : first, q = nose(-1, e) - 5;
+    k.backBoards = [to + 26, q].map((s, i) => {
+      const d = e * (i ? (half(s, e) + apart(s) - lane) / 2 : half(s, e) + 3.4), p = at(s, d);
+      return { type: e > 0 ? 'joker_L' : 'joker_R', x: p.x, y: p.y, z: p.z, yaw: p.psi, s: k.L - s, d: -d, seed: 1 };
+    });
+  }
+
   // ---- a heat has no longer way: a row of barriers slants across each end of it, from the nose of the tyres outwards and towards whoever comes along, tape before the row, and a red cross over every board that speaks of it.
   // None of this belongs to the circuit (`shut` in StageData): no die is thrown for it and nothing makes room for it, or the woods would grow otherwise
   const shut: PropPlacement[] = [], solid: number[] = [], height = (x: number, z: number) => k.ground.height(x, z);
@@ -66,6 +74,11 @@ export function dressCircuit(k: Kit, when: 'first' | 'last', circuit: Circuit, s
   if (cross) {
     const by = (q: number, d: number) => { const psi = aside.psi[q]!, x = aside.x[q]! + dcos(psi) * d, z = aside.z[q]! - dsin(psi) * d; return { x, y: k.ground.height(x, z), z, psi }; }, sign = (p: { x: number; y: number; z: number; psi: number }, s: number, d: number) => { props.push({ type: 'crossing', x: p.x, y: p.y, z: p.z, yaw: p.psi + Math.PI, s, d, seed: 1 }); for (const e of [-0.8, 0.8]) out.circle(p.x + dcos(p.psi) * e, p.z - dsin(p.psi) * e, 0.12, p.y + 3, Hit.Post); zones.push({ x: p.x, z: p.z, r: 2.6 }); };
     const s = cross.s - 46, d = -first * (half(s, -first) + 2.6), q = cross.q - 46; sign(at(s, d), s, d); sign(by(q, first * (lane + 2.4)), from + q, first * 20); const road = k.track.road, set = lane + 2.2;
+    if (k.backBoards) {
+      const S = cross.s + 46, D = first * (half(S, first) + 2.6), Q = cross.q + 46, A = -first * (lane + 2.4);
+      for (const [p, s, d] of [[at(S, D), S, D], [by(Q, A), from + (to - from) * Q / (aside.count - 1), A]] as const)
+        k.backBoards.push({ type: 'crossing', x: p.x, y: p.y, z: p.z, yaw: p.psi, s: k.L - s, d: -d, seed: 1 });
+    }
     for (const e of [-1, 1]) { const S = cross.s + Math.round(e * (lane + 3)), c = at(S, 0), i = k.ix(S); props.push({ type: 'stripes0', x: c.x, y: road.y[i]!, z: c.z, yaw: c.psi, s: S, d: 0, n: road.bank[i]!, seed: 1 }); const Q = cross.q + e * Math.round(half(cross.s, 1) + 3), l = by(Q, 0); props.push({ type: 'stripes1', x: l.x, y: aside.y[Q]! + 0.03, z: l.z, yaw: l.psi, s: from + Q, d: 0, seed: 1 }); }
     for (const e of [-1, 1]) for (const w of [-1, 1]) { let a = half(cross.s, e) + 5.2; const spot = (o: number): [number, number] => { const Q = Math.round(cross.q - o * first), t = by(clamp(Q, 0, aside.count - 1), w * set); return [t.x, t.z]; }, clear = ([x, z]: [number, number]) => { let d = 1e9; for (let s = cross.s - 30; s <= cross.s + 30; s++) { const m = at(s, 0); d = Math.min(d, Math.sqrt((m.x - x) ** 2 + (m.z - z) ** 2) - half(s, e)); } return d; }; while (clear(spot(e * a)) < 1.5 && a < 24) a += 0.5; /* along the longer way as far from the road as it takes, and beside it */ wall([spot(e * a), spot(e * (a + 4))]); }
     for (const e of [-1, 1]) { const Q = cross.q + Math.round(e * (half(cross.s, 1) + 8)), a = by(Q, -lane - 0.7), b = by(Q, lane + 0.7); row([a.x, a.z], [b.x, b.z], cross.s, e as 1 | -1); } // in a heat nobody turns off here either

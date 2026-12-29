@@ -36,6 +36,9 @@ import type {
   CameraMode, CarId, CoDriverId, GarageBike, HornKind, Livery, PaceNote, PlaceId, Settings, ShedCar, StageData, StageSpec, SurfaceId, UiSound, Vehicle, VehicleState,
 } from '../contracts.ts';
 import type { Tally, Board } from '../game/chain.ts';
+import type { Bike } from '../shared/bikes.ts';
+import type { HillBook, HillResult } from '../game/climb.ts';
+import type { HillBike } from '../sim/climb.ts';
 import type { Rose, Shed } from '../game/shed.ts';
 import type { Kind, Privateer, PrivateerResults } from '../game/privateer.ts';
 import type { CareerResults, Level, Run } from '../shared/career.ts';
@@ -48,14 +51,14 @@ import type { Bench, Strain } from '../sim/workshop.ts';
 
 // ---------------------------------------------------------------------------------------------- input
 
-export type NavInput = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'start' | 'tabL' | 'tabR';
+export type NavInput = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'start' | 'tabL' | 'tabR' | 'way';
 
 /** Which device the player used last. Button prompts follow it. Mouse and touch are noticed by the interface itself. */
 export type InputDevice = 'keyboard' | 'gamepad' | 'mouse' | 'touch';
 
 export type UIScreen =
-  | 'title' | 'who' | 'menu' | 'race' | 'tracks' | 'stages' | 'random' | 'ready' | 'garage' | 'shed' | 'setup' | 'stickers' | 'shop' | 'cups' | 'prize' | 'present' | 'options' | 'howto' | 'pad' | 'help'
-  | 'career' | 'privateer' | 'rwc' | 'rxwc' | 'dust' | 'two' | 'loading' | 'drive' | 'pause' | 'results' | 'replay' | 'photo';
+  | 'title' | 'who' | 'menu' | 'race' | 'hills' | 'tracks' | 'stages' | 'random' | 'ready' | 'garage' | 'shed' | 'setup' | 'stickers' | 'shop' | 'cups' | 'prize' | 'present' | 'options' | 'howto' | 'pad' | 'help'
+  | 'career' | 'privateer' | 'rwc' | 'rxwc' | 'dust' | 'two' | 'loading' | 'drive' | 'pause' | 'results' | 'hillScore' | 'replay' | 'photo';
 
 /** what is written on a controller's buttons: letters; a cross, a circle, a square, a triangle (`older`: the same, with another word beside them); letters the other way round; nothing we know */
 export type PadSigns = 'letters' | 'shapes' | 'older' | 'turned' | 'plain';
@@ -151,6 +154,7 @@ export interface TwoSide {
   wins: number;
 }
 export interface TwoView {
+  /** somebody came with an older copy */ old?: boolean;
   /** the line to the table; 'full': two others are sitting there */ line: 'off' | 'calling' | 'on' | 'full';
   /** what to type on the other computer */ addresses: string[];
   me: TwoSide | null; other: TwoSide | null;
@@ -170,6 +174,7 @@ export interface TwoHost {
 }
 
 export interface StartOptions {
+  /** Borrowed or chosen for this climb. The garage selection stays as it was. */ bike?: Bike;
   ghost: boolean;
   /** On loan for one visit to the ring. */ arena?: CarId; arenaLook?: Livery;
   /** the test or rally of the career this is driven for */ career?: string;
@@ -189,6 +194,8 @@ export interface StartOptions {
  */
 export interface HudFrame {
   ring?: Board;
+  climb?: Pick<HillBike, 'id' | 'height' | 'time' | 'hill' | 'end' | 'started'>;
+  climbTry?: number;
   /** m/s along the car's nose (the interface converts to the chosen units) */
   speed: number;
   /** -1 reverse, 0 neutral, 1..6 */
@@ -281,6 +288,7 @@ export interface CarMedal {
 
 export interface ResultsData {
   ring?: Tally & { best: number };
+  /** the first medal here has opened the other way */ opened?: StageSpec;
   /** The shed keeps its own figures. Anybody out for a drive can find a new machine. */
   shed?: { car: ShedCar; jet?: true; before: number | null; counts: Record<string, number> };
   /** a motorbike: its own best time so far and what its horn did, beside the medal */ bike?: { car: ShedCar | GarageBike; before: number | null; counts: Record<string, number> };
@@ -440,9 +448,12 @@ export interface UIHost {
   randomStage(seedText: string, place?: PlaceId, length?: number, difficulty?: number): StageSpec;
   /** Route and profile of a stage, for the stage choice and the loading screen. May take a moment; may reject. */
   preview(spec: StageSpec): Promise<StagePreview>;
+  /** the other way if a medal has opened it */ otherWay?(spec: StageSpec): StageSpec | null;
+  /** a machine or journey medal when there is no stage medal */ otherMedal?(stageId: string): Medal | null;
   record(stageId: string): StageRecord | null;
   /** the cars' own medals: how many a car has, and whether it has earned the golden sticker */
   medals?: { count(car: CarId): [gold: number, silver: number, bronze: number]; golden(car: CarId): boolean };
+  readonly hillBook?: Pick<HillBook, 'best' | 'help'>;
   readonly purse: PurseView;
   readonly shed?: Pick<Shed, 'has' | 'open' | 'last' | 'remember' | 'knocks' | 'splashes' | 'best' | 'tried' | 'rose' | 'roses' | 'pending' | 'cheatRose' | 'uncover'>;
   /** Try one in the shed without changing the car for the next race. */
@@ -462,7 +473,7 @@ export interface UIHost {
   /** from the pause menu or results: same stage again */
   retry(): void;
   /** leave the stage; the host answers with ui.go('menu') */
-  /** `ready`: not to the menu, but to the page before the next event */ quit(to?: 'shed' | 'ready' | 'stages' | 'random' | 'tracks' | 'menu'): void;
+  /** `ready`: not to the menu, but to the page before the next event */ quit(to?: 'shed' | 'ready' | 'stages' | 'random' | 'tracks' | 'hills' | 'menu'): void;
   /** from results: the host shows the replay and calls ui.go('replay') */
   watchReplay(): void;
   replay(command: ReplayCommand): void;
@@ -529,6 +540,7 @@ export interface GameUI {
   /** move to a screen. 'loading' needs `{ spec }`, 'results' needs a ResultsData, 'two' takes what a race has just brought; the others need nothing. */
   go(screen: 'loading', data: { spec: StageSpec; /** whoever is raced against */ against?: string; /** on a circuit: the one lap for the place on the grid */ heat?: boolean }): void;
   go(screen: 'results', data: ResultsData): void;
+  go(screen: 'hillScore', data: HillResult): void;
   go(screen: 'two', earned?: Reward): void;
   go(screen: Exclude<UIScreen, 'loading' | 'results'>): void;
 
