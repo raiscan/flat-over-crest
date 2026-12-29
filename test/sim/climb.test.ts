@@ -59,3 +59,15 @@ test('shutting the throttle costs height and full help catches the front', () =>
   for (let i = 0; i < 3600 && !v.end; i++) v.step(tick, full, events);
   expect(v.height).toBeGreaterThan(height + 15); expect(v.end).not.toBe('back');
 });
+
+test('a drive can start on either trigger, with no engine or gears', () => {
+  const bike = new HillBike(stage, ground, 'conker', undefined, {
+    automatic: false, brake: 0,
+    reset(c) { c.rpm = c.gear = 0; }, starts: k => k.throttle + k.brake > .1,
+    pull: (_, k) => (k.throttle + k.brake) * 6, release() {},
+  });
+  const left = gas(0, 0, 1);
+  for (let i = 0; i < 160; i++) bike.step(tick, left, []);
+  expect(bike.state.s).toBeGreaterThan(3); expect(bike.time).toBeGreaterThan(1);
+  expect(bike.state.rpm).toBe(0); expect(bike.state.gear).toBe(0);
+});

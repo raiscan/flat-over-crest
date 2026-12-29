@@ -1,5 +1,5 @@
 /** The tyres of a hill bike work along the slope. The wheelbase, not a metre of road in the middle of the hill, says how steep it is. */
-import { Surface, type Aids, type Controls, type Ground, type GroundHit, type SimEvent, type StageData, type Vehicle } from '../contracts.ts';
+import { Surface, type Aids, type Controls, type Ground, type GroundHit, type SimEvent, type StageData, type Vehicle, type VehicleState } from '../contracts.ts';
 import type { Bike } from '../shared/bikes.ts';
 import { hillById, type Hill } from '../shared/climb.ts';
 import { LEVELS } from '../shared/help.ts';
@@ -20,12 +20,41 @@ function forHill(id: Bike, t: Tuning) {
   return { ...t, chassis: { ...t.chassis, hz: HZ }, drive: { ...d, speeds: d.speeds.map(k => k * reduction) } };
 }
 
+/** What reaches the ground, in m/s². The rider need not have an engine, gears or even a throttle. */
+export interface HillDrive {
+  automatic: boolean;
+  brake: number;
+  reset(car: VehicleState): void;
+  starts(hands: Controls): boolean;
+  pull(car: VehicleState, hands: Controls, shift: number, cut: number, events: SimEvent[]): number;
+  release(car: VehicleState): void;
+}
+
+class Motor extends Powertrain implements HillDrive {
+  brake = 0;
+  constructor(private t: Tuning) { super(t); }
+  override reset(car?: VehicleState) {
+    super.reset(); this.brake = 0;
+    if (car) { car.gear = 1; car.rpm = this.t.drive.idle; }
+  }
+  starts(hands: Controls) { return hands.throttle >= .04; }
+  pull(car: VehicleState, hands: Controls, shift: number, cut: number, events: SimEvent[]) {
+    this.update(car, false, hands.throttle, hands.brake, shift, cut, events);
+    const { drive: d, chassis: c } = this.t;
+    this.brake = (d.brake * car.brake + d.handbrake * car.handbrake) / c.mass;
+    return (this.torque(2, car.handbrake) + this.torque(3, car.handbrake)) / (c.mass * c.radius);
+  }
+  release(car: VehicleState) {
+    car.throttle = 0; car.rpm = Math.max(this.t.drive.idle, car.rpm - dt * this.t.drive.revFall);
+  }
+}
+
 export class HillBike implements Vehicle {
   readonly state = vehicleState();
   readonly hill: Hill;
   readonly mass: number;
   readonly tuning: Tuning;
-  private readonly engine: Powertrain;
+  private readonly drive: HillDrive;
   private readonly lean: Lean;
   private readonly tyre: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, s: 0, d: 0, wet: 0, surface: Surface.Rock };
   private aids: Aids = LEVELS.medium;
@@ -52,31 +81,31 @@ export class HillBike implements Vehicle {
   time = 0;
   after = 0;
 
-  constructor(readonly stage: StageData, private readonly ground: Ground, readonly id: Bike, tuning = tuningFor(id)) {
+  constructor(readonly stage: StageData, private readonly ground: Ground, readonly id: Bike, tuning = tuningFor(id), drive?: HillDrive) {
     this.hill = hillById(stage.spec.id)!;
-    this.tuning = forHill(id, tuning);
+    this.tuning = drive ? tuning : forHill(id, tuning);
     this.mass = this.tuning.chassis.mass;
     this.lean = MACHINES[id].lean!(this.tuning);
-    this.engine = new Powertrain(this.tuning);
+    this.drive = drive ?? new Motor(this.tuning);
     this.place(0);
   }
 
   setAids(aids: Aids | null) { this.aids = aids ?? LEVELS.medium; }
-  setAutoGears(auto: boolean) { this.engine.automatic = auto; }
+  setAutoGears(auto: boolean) { this.drive.automatic = auto; }
   setHeld(held: boolean) { this.held = held; }
   turnOff() {}
   meet() {} // one rider at a time
 
   place(s: number, x = 0, again = true, fast = 0) {
-    const car = this.state, { chassis: b, drive } = this.tuning;
-    this.engine.reset();
-    car.shed = [1, 0, 0, 0]; car.gear = 1; car.rpm = drive.idle; car.shifting = car.limiter = false;
+    const car = this.state, { chassis: b } = this.tuning;
+    car.shed = [1, 0, 0, 0]; car.shifting = car.limiter = false;
     car.throttle = car.brake = car.handbrake = car.airTime = car.boost = car.handwheel = 0;
     car.vel.fill(0); car.angVel.fill(0);
     for (const w of car.wheels) { w.steer = w.travel = w.spin = w.spinRate = w.slipLat = w.slipLong = 0; }
     this.end = null; this.started = fast > 0 || s > 0; car.speed = fast;
     this.request = this.accumulator = this.time = this.after = this.lost = this.bounce = this.rise = this.lift = this.tip = this.yaw = this.roll = this.spin = 0;
     this.markS = this.markX = this.height = 0;
+    this.drive.reset(car);
     this.x = x; this.s = s - b.wheelbase / 2;
     this.pitch = 0; this.pitch = this.slope();
     this.publish();
@@ -107,10 +136,10 @@ export class HillBike implements Vehicle {
 
   private tick(hands: Controls, events: SimEvent[]) {
     if (this.held) return;
-    const car = this.state, { chassis: c, drive: d, tyres, surfaces } = this.tuning;
+    const car = this.state, { chassis: c, tyres, surfaces } = this.tuning;
     if (this.end) { this.coast(events); return; }
     if (!this.started) {
-      if (hands.throttle < .04) {
+      if (!this.drive.starts(hands)) {
         this.yaw = clamp(this.yaw - hands.steer * dt * .65, -.63, .63);
         this.s = -c.wheelbase * dcos(this.yaw) / 2; this.x = c.wheelbase * dsin(this.yaw) / 2;
         this.publish(); return;
@@ -128,9 +157,8 @@ export class HillBike implements Vehicle {
     car.handwheel = datan(turn * c.wheelbase / Math.max(3, v));
     car.handbrake = hands.handbrake;
     const caught = saturate((this.lift + .2 * this.tip) * 5) * help;
-    this.engine.update(car, false, hands.throttle, hands.brake, this.request, caught * .7, events);
+    const drive = this.drive.pull(car, hands, this.request, caught * .7, events);
     this.request = 0;
-    const drive = (this.engine.torque(2, car.handbrake) + this.engine.torque(3, car.handbrake)) / (this.mass * c.radius);
     // A spade tyre cuts into the face. Harder pull transfers weight to the rear until the front has none.
     const load = clamp(1 - c.front + (drive * c.cg) / (normal * c.wheelbase), .35, 1);
     const grip = surface[0] * tyres.rearGrip * tyres.traction * 1.79 * normal * load * (1 - .22 * Math.abs(this.roll));
@@ -138,8 +166,7 @@ export class HillBike implements Vehicle {
     this.spin += (spin - this.spin) * 9 * dt;
     const thrust = clamp(drive, -grip, grip) * (1 - .28 * saturate(this.spin / 6));
     const loss = normal * (surface[4] + surface[5] * v) * tyres.rolling + c.drag * v * v / c.mass;
-    const brake = (d.brake * car.brake + d.handbrake * car.handbrake) / this.mass;
-    const speed = car.speed = Math.max(0, v + (thrust - g * dsin(a) - loss - brake) * dt);
+    const speed = car.speed = Math.max(0, v + (thrust - g * dsin(a) - loss - this.drive.brake) * dt);
     // Moment about the rear axle. Once the bars come up, the centre of mass moves back and it takes less to keep them there.
     const arm = c.front * c.wheelbase + help * .18, tilt = this.lift;
     const torque = thrust * (c.cg * dcos(tilt) + arm * dsin(tilt)) - normal * (arm * dcos(tilt) - c.cg * dsin(tilt));
@@ -165,7 +192,7 @@ export class HillBike implements Vehicle {
     const car = this.state, top = this.end === 'top', g = this.tuning.chassis.gravity;
     this.after += dt;
     const t = this.after, slope = this.slope(), was = car.speed;
-    car.throttle = 0; car.rpm = Math.max(this.tuning.drive.idle, car.rpm - dt * this.tuning.drive.revFall);
+    this.drive.release(car);
     this.spin *= 1 - 6 * dt;
     if (top) { car.speed = Math.max(0, was - 5 * dt); this.lift *= 1 - 6 * dt; }
     else {
