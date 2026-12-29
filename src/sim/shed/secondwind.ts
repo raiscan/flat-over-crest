@@ -17,6 +17,7 @@ export const changes: Changes = {
     spring: 9400, compression: 435, rebound: 690, droop: .036, bump: .067, drag: .32 },
   // The hub keeps the same cadence. Pull dies away above 40 km/h. No engine braking and no reverse, even on the back-pedal brake.
   drive: { ...base.drive, idle: 100, launch: 300, speeds: [10, 60], torque: [26, 26, 25, 21, 14, 4, 0, 0], flywheel: 0, engineBrake: 0, reverseThreshold: 0,
+    pull: [1.55, 1, 1, 3], // bottom gear, fading out from walking pace
     inertia: .26, brake: 1490, frontBias: .66, resume: 5950 },
   steering: { ...base.steering, lock: .56 },
 };
@@ -30,7 +31,7 @@ function sound(events: SimEvent[], what: Trick, car: VehicleState, size: number)
 export function antics(tuning: Tuning): Antics {
   const rider = cycle.antics(tuning);
   let steps = 0, time = 0, foot = 0, load = 0, held = 0, last = 0, stray = 0, creak = 0;
-  let waiting = false, helped = false, pressing = false;
+  let prop = false, waiting = false, helped = false, pressing = false;
   return {
     reset(car) {
       rider.reset(car); car.shed![0] = 0;
@@ -42,6 +43,7 @@ export function antics(tuning: Tuning): Antics {
       const { car, dt } = b, state = car.shed!, help = b.aids?.spin ?? 0;
       const left = hands.brake, right = hands.throttle, down = (left > .08 ? 1 : 0) | (right > .08 ? 2 : 0);
       hands.brake = Math.max(hands.handbrake, down === 3 ? Math.min(left, right) : 0);
+      prop = !hands.aero && !hands.brake && !state[3] && !(state[1] % 1);
       hands.throttle = hands.handbrake = 0;
       if (b.held || state[1] % 1) {
         state[3] = held = stray = last = 0; waiting = false;
@@ -85,6 +87,12 @@ export function antics(tuning: Tuning): Antics {
     push(b, events) {
       rider.push!(b, events);
       const { car, dt, tuning: { chassis: c } } = b, state = car.shed!;
+      if (prop && !state[3] && Math.abs(b.ahead) < .18 && Math.abs(b.aside) < .18) {
+        // One shoe on the ground until the driven tyre takes the load. On ice even the boot slides.
+        const front = car.wheels[0], rear = car.wheels[2], rise = front.py - rear.py;
+        if (front.contact && rear.contact && rise > 0 && rise < c.wheelbase * Math.min(.42, .6 * tuning.surfaces[rear.surface][0]))
+          b.push = Math.max(b.push, -b.ahead * c.mass / dt);
+      }
       if (state[3]) {
         const air = state[0], thrust = car.brake ? 0 : saturate((state[3] - .07) * 14) * (3 + air * 14) * saturate((40 - b.ahead) * .2);
         b.push += c.mass * thrust;

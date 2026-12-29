@@ -1074,7 +1074,7 @@ class Rally {
     this.timeOff = on ? 0 : this.timeOff + STEP; if (this.timeOff > 2.5) this.remark('offroad');
     const parking = this.lesson?.goal === 'stop' && car.s > road.length - 60; // there one may well have to go back a little
     this.timeWrong = car.s < beforeS - 0.013 && !parking ? this.timeWrong + STEP : Math.max(0, this.timeWrong - STEP * 2); if (this.timeWrong >= 2) this.remark('wrongway');
-    const closed = offLimits(this.current!.stage, car), help = this.rescue.step(car, controls, road.wide ? lane : road, ground, STEP, closed); // the two ways of a fork have bands of their own
+    const closed = offLimits(this.current!.stage, car), help = this.rescue.step(car, controls, road.wide ? lane : road, ground, STEP, closed, this.activeCar === 'secondwind'); // the two ways of a fork have bands of their own
     if (help === 'water') this.resetCar(tooHot(this.current!.stage.props, car.pos[0], car.pos[2]) ? 'Phew, hot! Back on the road' : 'Fished out of the water');
     else if (help === 'edge') this.resetCar('Caught you! Back on the road');
     else if (help === 'road') this.resetCar(closed && !car.upsideDown ? 'The joker is closed' : undefined);

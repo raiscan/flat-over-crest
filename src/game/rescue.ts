@@ -27,24 +27,28 @@ export class Rescue {
   private lost = 0;
   private lake = 0;
   private fall = 0;
+  private settling = 0;
+  private along = 0;
   private x = 0;
   private z = 0;
   private readonly hit: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: Surface.Gravel, wet: 0, s: 0, d: 0 };
 
-  clear(): void { this.roof = this.wedged = this.lost = this.lake = this.fall = 0; }
+  clear(): void { this.settling = this.roof = this.wedged = this.lost = this.lake = this.fall = 0; }
 
   /** time to show how to get back */
   get hint(): boolean { return Math.max(this.roof, this.wedged, this.lost) >= 1.15; }
 
-  step(car: VehicleState, controls: Controls, road: RoadData, ground: Ground, dt: number, /** it is where nobody may be, though not far away */ astray = false): 'no' | 'road' | 'water' | 'edge' {
+  step(car: VehicleState, controls: Controls, road: RoadData, ground: Ground, dt: number, /** it is where nobody may be, though not far away */ astray = false, bicycle = false): 'no' | 'road' | 'water' | 'edge' {
     const at = Math.min(road.count - 1, Math.max(0, Math.round(car.s - road.s0)));
     const edge = room(road, at, car.d), near = Math.abs(car.d) <= edge, far = Math.abs(car.d) > (road.wide ? edge : 20) || car.s < -95 || astray;
     this.roof = car.upsideDown ? this.roof + dt : 0;
     this.lost = far ? this.lost + dt : 0;
 
     const push = controls.throttle > 0.3 || (car.gear < 0 && controls.brake > 0.3), speed = Math.hypot(car.vel[0], car.vel[2]);
+    // A rider can be making headway up a hill at well under walking pace. Give the first push time too.
+    if (bicycle && ((this.settling += dt) < 1.5 || car.s > this.along + .12)) this.wedged = 0;
     if (this.wedged === 0 || Math.hypot(car.pos[0] - this.x, car.pos[2] - this.z) > NOWHERE) {
-      this.wedged = 0; this.x = car.pos[0]; this.z = car.pos[2];
+      this.wedged = 0; this.along = car.s; this.x = car.pos[0]; this.z = car.pos[2];
     }
     this.wedged = push && speed < 2 ? this.wedged + dt : Math.max(0, this.wedged - dt * (push ? 2 : 0.5));
 
