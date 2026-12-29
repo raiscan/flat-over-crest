@@ -546,10 +546,10 @@ export class Car implements Drawable {
     const m = this.model; if (!m || !this.shown || !this.inside || this.dirt[3] < 0.02) return; const p = this.dropsP.use(); c.bind(p); this.bindBody(p, m, this.rig, this.r.view.pos, false); this.pane(p, m); c.g.draw(m.lods[Math.min(1, this.lodMain)].glass);
   }
   /** One fitting, using the very poses sent to the card. That includes the wheels, a horse if there is one, and anybody who stays on board. */
-  underSheet() {
+  underSheet(red = false) {
     this.shown = false;
-    const m = this.model!;
-    return m.panels.flatMap(n => {
+    const m = this.model!, panels = red && m.cape || m.panels;
+    return panels.flatMap(n => {
       const part = this.rig.still(m.index.get(n.name) ?? 0);
       return part && n.parts.length ? [{ ...part, parts: n.parts }] : [];
     });

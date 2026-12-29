@@ -214,6 +214,15 @@ export class CarModel {
         m.g.upload(m.colors, skin.px, { z }); m.g.upload(m.bumps, skin.bump, { z });
       }
       if (m.layerOf.size) { m.g.mips(m.colors); m.g.mips(m.bumps); }
+      // The distant drawing leaves off both mirrors. Keep just their glass
+      // from the next drawing to hold the red cover clear of the doors.
+      if (id === 'stilts' && shell?.id === 'matador' && !guest) {
+        m.cape = [...far.nodes];
+        for (const n of middle.nodes) {
+          const parts = n.parts.filter(p => p.material === 'mirror');
+          if (parts.length) m.cape.push({ ...n, parts });
+        }
+      }
       m.simple = far.nodes; m.shape(proxyTruck(id), far.nodes); m.table(table); m.fine = true; return m;
     }
     const colours = fetchJSON<Table>(dir + 'tex/materials.json').catch(() => ({} as Table));
@@ -339,6 +348,7 @@ void main() { a = uHas.x > 0.5 ? texture(uCol, vUV) : vec4(1.0); b = vec4(0.5, 0
   private strip() { this.supplied = 0; clearTimeout(this.letGo); for (const t of [this.mask, this.decals, this.digits, this.skin, ...this.sheets.values()]) if (t) this.g.freeTexture(t); this.mask = this.decals = this.digits = this.skin = null; this.sheets.clear(); }
   /** Already here for stickers. The shed can hang a sheet on these without fetching another model. */
   get panels(): readonly Node[] { return this.simple; }
+  cape?: Node[];
   /** the simplest shape, to find places for stickers on, and what came of it */ private simple: Node[] = []; private body: Body | null = null; private skin: Tex | null = null; private sheets = new Map<WrapId, Tex | null>();
   /** everything that is stuck on, in the car's own texture space (wrap.ts); null: nothing */
   private stick(id: WrapId, colours: [Tone, Tone, Tone]): Tex | null {

@@ -103,6 +103,8 @@ test('the two coats on one frame need separate sheets, and a late delivery canno
     expect(fit.mock.calls).toHaveLength(1); expect(world.car.where.on).toBeFalse();
     world.drive('stilts',true,{ ...liveryOf(DEFAULTS, 'stilts'), body: 'matador' }); await world.carReady(true); draw();
     expect(fit.mock.calls).toHaveLength(2); expect(world.car.where.on).toBeFalse();
+    const panels = fit.mock.results[1]!.value as ReturnType<typeof world.car.underSheet>;
+    expect(panels.some(n => n.parts.some(p => p.material === 'mirror'))).toBeTrue();
     room.reveal('stilts',true);
     for (let i=0; i<150 && !draw(); i++) await rest(5);
     expect(draw()).toBeGreaterThan(0); expect(world.car.where.on).toBeFalse();

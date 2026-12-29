@@ -132,35 +132,41 @@ const LINEN = {
     vec3 cape(vec3 p, float t, float now) {
       vec3 hook = vec3(.204,2.51,3.336);
       vec2 d = p.xz-hook.xz;
-      float run = length(d), ray = d.x/(run+.03);
+      float run = length(d), ray = d.x/(run+.78);
       float down = saturate((3.52-p.z)/7.1), skirt = smoothstep(0.,.22,p.y);
-      float ridge = sin(ray*49.+.8*run-.64*p.y), pleat = ridge*ridge;
+      float pleat = .5+.5*sin(ray*36.+.72*run-.46*p.y);
       float snort = sin(3.14159*smoothstep(.08,.6,t))*smoothstep(1.8,3.1,-p.z);
-      vec3 rest = p+aNormal*skirt*(.009+.059*pleat+.003*sin(now*1.4+run)+snort*.19);
-      rest.y += .12*snort*skirt;
+      vec3 rest = p+aNormal*skirt*(.012+.074*pleat+.003*sin(now*1.4+run)+snort*.19);
+      // Leave room for the mirrors when the cloth starts sliding up the doors.
+      rest.x += p.x*.096*smoothstep(.36,1.76,p.y)*(1.-smoothstep(3.,3.78,p.y));
+      rest.y += (.069+.12*snort)*skirt;
       if (t<=.64) return rest;
 
-      /* The back catches the blast first. Lift the far hem over both horns
-         before bringing it aft, then pull the folds tight round the hook. */
-      float lag = .16*down+.04*(1.-pleat);
-      float lift = smoothstep(.64+lag,1.08+lag,t);
+      /* The back catches the blast first. The hem billows in broad waves
+         of its own. Lift the front over both horns before bringing it aft. */
+      float swell = sin(1.89*p.x+.92*p.z);
+      float lag = .17*down+.021*(1.-swell);
+      float lift = smoothstep(.64+lag,1.095+lag,t);
       float sweep = smoothstep(.94+lag,1.75+lag,t);
-      float furl = smoothstep(1.39+.17*down,2.29+.15*down,t);
-      float loose = smoothstep(.04,.88,length(p-hook));
-      float u = clamp(d.x/2.24,-1.,1.), v = saturate((run+.17*abs(p.y-hook.y))/7.25);
-      float wind = sin(4.2*run-9.*t+2.*u);
+      float furl = smoothstep(1.37+.21*down,2.29+.15*down,t);
+      float loose = smoothstep(.23,1.04,length(p-hook));
+      float u = clamp(d.x/2.24,-1.,1.), v = saturate((run-.19+.17*abs(p.y-hook.y))/7.12);
+      float wind = sin(2.33*run-8.*t+1.76*u);
       vec3 high = rest;
-      high.y = mix(rest.y,4.08+.48*p.y/uSize.z+.26*pleat+.23*wind+.44*sweep,lift);
-      high.x += lift*(.33*u+.13*wind);
-      high.z = mix(rest.z,3.53+3.58*v+.24*wind,sweep);
-      high = mix(rest,high,loose);
+      high.y = mix(rest.y,4.12+.53*p.y/uSize.z+.115*pleat+.25*wind+.38*sweep,lift);
+      high.x += lift*(.36*u+.16*wind);
+      high.z = mix(rest.z,3.53+3.58*v+.22*wind,sweep);
+      high = mix(mix(rest,hook,lift),high,loose);
 
-      /* These last folds meet the smaller cape already on the truck. */
+      /* Swing down on the near side of the flame. The last folds meet
+         the smaller cape at its pin, with the same width and scallops. */
       float wave = sin(12.8*u+1.68*v);
       vec3 tail = hook+vec3(-.136*v+(.042+1.109*pow(v,.623))*u,
         -.058*v-.086*v*(u+.307)*(u+.307)+(.022+.096*v)*wave,
         v*(1.442-.203*u-.162*u*u-.037*wave)-.016*u);
-      return mix(high,tail,furl);
+      vec3 cloth = mix(high,tail,furl);
+      cloth.x -= .86*loose*sin(furl*3.14159);
+      return cloth;
     }
     vec3 pull(vec3 p, float t, float now) {
       if (uPull.z>.5) return cape(p,t,now);
@@ -206,13 +212,13 @@ const LINEN = {
     s.model = MODEL_CLOTH; s.param = .64; s.rough = .91;
     s.ao = mix(.63,1.,smoothstep(.01,.22,vRel.y+uCam.y));
     if (uPull.z>.5) {
-      float hem = vFold.x, braid = min(abs(hem-.047)-.014,abs(hem-.106)-.006);
+      float hem = vFold.x, braid = min(abs(hem-.049)-.019,abs(hem-.112)-.008);
       float border = 1.-smoothstep(-.004,.008,braid);
       float rib = .5+.5*sin(82.*vRest.x+64.*vRest.z);
       float fold = .76+.14*day+.1*fibre;
       vec3 scarlet = s.front ? vec3(.69,.009,.025) : vec3(.156,.003,.021);
       vec3 gold = mix(vec3(.62,.242,.026),vec3(1.,.621,.116),rib);
-      s.albedo = mix(scarlet,gold,border)*fold*mix(.44,1.,shade);
+      s.albedo = mix(scarlet*mix(.44,1.,shade),gold,border)*fold;
       s.normal = normalize(mix(s.normal,face,.34+.66*smoothstep(.62,1.,uPull.x)));
       s.param = .83; s.rough = .74-.21*border;
     }
@@ -232,7 +238,7 @@ export class Sheets implements Drawable {
   has(id: Ticket) { return this.shelf.has(id); }
   fit(id: Ticket, car: Car, low: boolean) {
     this.shelf.set(id,null);
-    void drape(car.underSheet(),low).then(({ vertices, index, size }) => {
+    void drape(car.underSheet(id === 'matador'),low).then(({ vertices, index, size }) => {
       const mesh = this.g.mesh({ data: [{ bytes: vertices, stride: 32, attributes: [
         { name: 'position', loc: ATTR.position, size: 3, type: 'f32', offset: 0 },
         { name: 'normal', loc: ATTR.normal, size: 3, type: 'f32', offset: 12 },
