@@ -212,3 +212,14 @@ test('the trucks in the garage: unseen, then Grandad and three with padlock and 
   for (const page of ['rwc', 'rxwc'] as const) { ui.go(page); expect(car()).not.toBe('leek'); ui.go('menu'); expect(car()).toBe('leek'); } // it waits outside
   game.settings({ car: 'tarn' }); ui.go('two'); press('Car'); expect(seen()).toEqual(['grandad', 'leek']); key('back'); press('Back');
 }, 20_000);
+
+test('the other Plinth brings its own reader, stride and breath to the table', async () => {
+  await meet(); other.look({ ...entry, car: 'soletrader', mate: 'gran' });
+  await until(() => game.duel!.view().other?.car === 'soletrader');
+  await off_we_go(); other.loaded(400); await until(() => game.state.phase === 'running');
+  const them = vehicleState(); them.pos[2] = -10; them.shed = [.25, 3421.625, .125, -.5];
+  await until(() => { other.send(them, performance.now(), 0); return world.scene?.rival?.car.shed?.[1] === 3421.625; });
+  const guest = world.scene!.rival!;
+  expect(guest.id).toBe('soletrader'); expect(guest.mate).toBe('gran'); expect(guest.car.shed).toEqual(them.shed);
+  expect(game.shed.has('soletrader')).toBe(false);
+}, 15_000);

@@ -146,4 +146,6 @@ test('ten seconds rolling in one go opens the push bike without losing a newer k
   expect(map.get(key)).toBe(before); expect(s.coast(1 / 60, true)).toBe('secondwind');
   expect(s.coast(10, true)).toBeNull();
   expect(JSON.parse(map.get(key)!)).toEqual({ ...JSON.parse(before), cars: ['future', 'royal', 'secondwind'] });
+  expect(s.deed('both')).toBe('soletrader');
+  expect(JSON.parse(map.get(key)!)).toEqual({ ...JSON.parse(before), cars: ['future', 'royal', 'secondwind', 'soletrader'] });
 });
