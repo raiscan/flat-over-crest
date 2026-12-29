@@ -27,18 +27,29 @@ You can also type a word in the garage or the shed. No need to press Enter. On a
 | Wade Great-Grandad | Finish a road without going over 50 km/h | `ahem` | Cap |
 | Brenta Centopiedi | Drive fifty metres backwards | `wave` | Wave |
 | Norrbo Soup Kitchen | Finish a road at night | `soup` | Dinner |
+| Tuppence Second Wind | Roll for ten seconds in one go without touching go | `parp` | Parp |
 
 The horn does the trick. Press **B** or **L**, use the controller's horn button or tap the round picture on a touch screen. The ring fills up as the trick gets ready again. In the tank, try holding the brake as you fire. The gun swings round and the fish goes the other way. With just one wheel driven, the Sidekick can get stuck in deep snow. Keep your foot down for a second and the passenger gets off and pushes without being asked.
 
 The deckchair on the Long Weekend goes back a notch, then another, then up again. The sausages on the Full English spit for two seconds with everything the engine has. The drum of the Boil Wash screams up, and flames come out of both hoses. The Kettle whistles, the lid dances, and all the steam goes to the back wheel.
 
-The last five are trucks in fancy dress. Their tricks push nothing: irons steam, leeks fly, a cap is tipped, a ripple runs from head to tail, pans clang. The metres backwards and the seconds on the grass add up over one run.
+The five from the Dafter to the Soup Kitchen are trucks in fancy dress. Their tricks push nothing: irons steam, leeks fly, a cap is tipped, a ripple runs from head to tail, pans clang. The metres backwards and the seconds on the grass add up over one run.
 
 On the Piggyback, tap to hop or hold to glide. You can steer a little in the air. Let go to come down. Try it just as you leave a crest. The co-driver will find the page again.
 
 To earn the board, use **B**, the horn button on a controller or the horn on the touch screen. Holding it down counts once. A retry starts the count again.
 
 The clock for a nap starts after the lights. Pauses and replays don't count. Fences, posts, bales, poles and bushes add up over as many runs as you like. Drive through without stopping and a ford counts once, however much water comes up. A little picture tells you when you've got something. The sheets come off at the finish, one after another. Press **Next** to hurry things along or **Back** to skip them. The keys are yours even if you leave the road early.
+
+## Second Wind
+
+Start with the high shoe. Squeeze the left trigger, then the right, and let each foot come up again. On a keyboard try **S** and **↑**, one hand each. On a phone press the yellow shoe. Both feet together are the back-pedal brake. The handbrake is the brake lever.
+
+Take it easy. A half turn takes six tenths of a second in every gear. The first part of the squeeze does the work. Hold on for a little over a quarter of a second for a good push, then rest. Above the speed of the pedals the rear wheel runs free. With medium help or more, hold go and the rider will take turns for you. Doing it yourself is quicker.
+
+Each push blows a little more air into the pink cushion. Hold the horn to spend it and let go to save some for the hill. A full one lasts nearly three seconds. If the cushion starts to shake and squeal, it only takes one more push to set it off sideways. The rider on help knows when to stop pumping. An empty one leaves you with the bell.
+
+The push bike borrows the balance and the falls of the solo motorcycles. It belongs to the shed and rides for fun. The four numbers on the tape are the air left, falls, half turns of the crank and seconds with the valve open. The [feet](../src/sim/shed/secondwind.ts) turn the [cranks and boots](../src/gfx/shed/secondwind.ts) together. The [rubber lips](../src/audio/secondwind.ts), their picture and the controller all follow the same [beat](../src/shared/secondwind.ts). On a rally the co-driver reads in the basket. On a circuit you take it round alone.
 
 ## The onesies
 
@@ -66,7 +77,7 @@ The shed keeps a best time for each machine on each road. A heat and a final hav
 
 Two things are different. A platinum medal won on a motorbike counts, but the island still asks for one from an ordinary car without fans: some of their horns push. And a bike has no room for the golden sticker.
 
-**Everything else in the shed is just for fun.** A run with the sofa, the tank, the pig or a car on three wheels, even a race of two where just one driver took one, earns no coins, cups, medals, prizes or dots. It writes no official time or ghost, and teaches the other drivers nothing about your pace. You can still watch the replay.
+**Everything else in the shed is just for fun.** A run with the push bike, the sofa, the tank, the pig or a car on three wheels, even a race of two where just one driver took one, earns no coins, cups, medals, prizes or dots. It writes no official time or ghost, and teaches the other drivers nothing about your pace. You can still watch the replay.
 
 How quick they are, with a very good driver, in seconds:
 

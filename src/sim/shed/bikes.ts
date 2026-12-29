@@ -256,7 +256,7 @@ function rider({ chassis: c, drive: d, steering: s, tyres, surfaces }: Tuning, {
 }
 
 /** the rider of a solo bike, and how it leans */
-const solo = (frame: Frame, style: Style) => { const lean = (tuning: Tuning) => leanOf(tuning, frame, style); return { lean, antics: (tuning: Tuning) => rider(tuning, style, lean(tuning)) }; };
+export const solo = (frame: Frame, style: Style) => { const lean = (tuning: Tuning) => leanOf(tuning, frame, style); return { lean, antics: (tuning: Tuning) => rider(tuning, style, lean(tuning)) }; };
 
 export const puddle: Machine = { ...solo(FRAME.puddle, { bank: .87, quick: .85, trick: 'wheelie' }), changes: both };
 /** A long slow single. It pulls from walking pace and has said what it has to say by six thousand. */

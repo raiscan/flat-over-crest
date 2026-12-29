@@ -17,13 +17,14 @@ for (const id of Object.keys(FRAME) as Bike[]) {
     run(v, 72, gas(.48, -1)); // the big ones take their time
     expect(c.quat[2]).toBeGreaterThan(.15); expect(c.wheels[2].slipLat).toBeGreaterThan(.35);
     expect(c.wheels[1].px).toBe(c.wheels[0].px); expect(c.wheels[3].pz).toBe(c.wheels[2].pz);
-    run(v, 60, gas(.48)); run(v, 24, gas(0, 0, 1));
+    run(v, 60, gas(.48)); run(v, 24, id === 'secondwind' ? gas(0, 0, 0, 1) : gas(0, 0, 1));
     expect(c.wheels[0].travel - c.wheels[2].travel).toBeGreaterThan(id === 'longweekend' || id === 'kettle' || id === 'carousel' /* hardly any brake in front, or none */ ? .01 : .035);
   });
   test(id + ' keeps the back tyre loaded when riding away up a steep hill', () => {
     const v = fixture(Surface.Tarmac, s => (id === 'kettle' /* one gear */ ? .16 : .31) * s).vehicle(id);
     v.setAids(LEVELS.off); v.place(10, 0, false, 6);
-    run(v, 220, gas());
+    if (id === 'secondwind') for (let i = 0; i < 220; i++) v.step(dt, i % 72 < 36 ? gas(0, 0, 1) : gas(), []);
+    else run(v, 220, gas());
     expect(v.state.s).toBeGreaterThan(36); expect(v.state.speed).toBeGreaterThan(8);
   });
   test(id + ' comes off at a tree and rides away again on the road before a second and a half', () => {
@@ -31,12 +32,13 @@ for (const id of Object.keys(FRAME) as Bike[]) {
     f.stage.colliders.circles = Float32Array.of(2, -30, .6, 3, Hit.Tree);
     const v = f.vehicle(id), c = v.state;
     v.setAids(LEVELS.off /* with help it would steer round it */); v.place(0, 2, true, 22);
-    for (let i = 0; i < 100 && !c.shed![1]; i++) v.step(dt, gas(), events);
+    const coast = gas(id === 'secondwind' ? 0 : 1);
+    for (let i = 0; i < 100 && !c.shed![1]; i++) v.step(dt, coast, events);
     expect(tricks(events)).toEqual(['fall']);
-    run(v, 30, gas(), events);
+    run(v, 30, coast, events);
     expect(Math.abs(c.quat[2])).toBeGreaterThan(.5);
     for (let i = 0; i < 59; i++) {
-      const last = c.shed![1]; v.step(dt, gas(), events);
+      const last = c.shed![1]; v.step(dt, coast, events);
       expect(c.shed![1] - last).toBeWithin(0, .02);
     }
     expect(tricks(events)).toEqual(['fall', 'mount']);
@@ -82,7 +84,8 @@ test('it leans the same at thirty, sixty and a hundred and forty-four pictures a
 const sliding = (c: { quat: readonly number[]; vel: readonly number[]; speed: number }) => { const [x, y, z, w] = c.quat as [number, number, number, number], psi = Math.atan2(2 * (w * y + x * z), 1 - 2 * (x * x + y * y)); return Math.abs(Math.atan2(c.vel[0]! * Math.cos(psi) - c.vel[2]! * Math.sin(psi), c.speed)) * 180 / Math.PI; };
 test('braked hard out of a slight lean it stays in line, and the handbrake still swings the tail round', () => {
   for (const id of LEANERS) {
-    for (const surface of [Surface.Tarmac, Surface.Gravel]) { const v = fixture(surface).vehicle(id), events: SimEvent[] = []; let most = 0; v.setAids(LEVELS.off); v.place(0, 0, true, 33); run(v, 40, gas(.4, .25), events); for (let i = 0; i < 300 && v.state.speed > 4; i++) { v.step(dt, gas(0, 0, 1), events); most = Math.max(most, sliding(v.state)); } expect(most, id).toBeLessThan(6); expect(tricks(events), id).not.toContain('fall'); }
+    for (const surface of [Surface.Tarmac, Surface.Gravel]) { const v = fixture(surface).vehicle(id), events: SimEvent[] = []; let most = 0; v.setAids(LEVELS.off); v.place(0, 0, true, 33); run(v, 40, gas(.4, .25), events); for (let i = 0; i < 300 && v.state.speed > 4; i++) { v.step(dt, id === 'secondwind' ? gas(0, 0, 0, 1) : gas(0, 0, 1), events); most = Math.max(most, sliding(v.state)); } expect(most, id).toBeLessThan(6); expect(tricks(events), id).not.toContain('fall'); }
+    if (id === 'secondwind') continue; // a brake lever here, no handbrake to lock the back wheel
     const v = fixture().vehicle(id), events: SimEvent[] = []; let most = 0; v.setAids(LEVELS.strong); v.place(0, 0, true, 15); run(v, 60, gas(.4, .7), events); for (let i = 0; i < 90; i++) { v.step(dt, i < 30 ? gas(0, .7, 0, 1) : gas(.6, i < 60 ? .7 : 0), events); most = Math.max(most, sliding(v.state)); } expect(most, id).toBeGreaterThan(15); expect(tricks(events), id).not.toContain('fall');
   }
 });
@@ -233,7 +236,7 @@ test('out of a bend at full gas the rider of the Mousetrap leans on the front wh
 
 test('what the clay cards say about our motorbikes is what they do: power, top speed, and how much the engine holds back', async () => {
   const cards = await Bun.file(new URL('../../art/bikes/machines.json', import.meta.url)).json() as Record<string, { short: string; kerb: number; torque: [number, number][] }>;
-  const ours = (Object.keys(FRAME) as Bike[]).filter(id => id !== 'puddle' && id !== 'margherita'); expect(ours.length).toBeGreaterThan(7);
+  const ours = (Object.keys(FRAME) as Bike[]).filter(id => id !== 'puddle' && id !== 'margherita' && id !== 'secondwind'); expect(ours.length).toBeGreaterThan(7);
   for (const id of ours) {
     const card = cards[id]!, { drive: d, chassis } = tuningFor(id), step = (d as Drive).step ?? 1000, at = (rpm: number) => { const i = Math.floor(rpm / step); return d.torque[i]! + ((d.torque[i + 1] ?? d.torque[i]!) - d.torque[i]!) * (rpm / step - i); };
     let kw = 0; for (let rpm = step; rpm <= CAR_SPEC[id].limit; rpm += step / 20) kw = Math.max(kw, at(rpm) * rpm / 9549);
