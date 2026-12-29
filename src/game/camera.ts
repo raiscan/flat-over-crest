@@ -238,20 +238,21 @@ export class CameraRig {
 
   /** Meet the near edge of a boulder on the way up. Ease down more slowly so we can still see the rider. */
   private overStone = 0;
-  private aboveRocks(x: number, y: number, z: number, dt: number, cut: boolean) {
+  private aboveRocks(x: number, y: number, z: number, dt: number, cut: boolean, riding: boolean) {
     const arm = this.arm, dx = arm[0] - x, dz = arm[2] - z, inv = 1 / Math.max(.1, dx * dx + dz * dz);
-    const rocks = this.stage.colliders.circles, start = arm[1];
+    // Stay low through a gap. The very high view is for a fall behind a rock.
+    const rocks = this.stage.colliders.circles, start = arm[1], margin = riding ? .77 : 1.54;
     for (let i = 0; i < rocks.length; i += 5) {
       const top = rocks[i + 3] + .33;
       if (top < Math.min(start, y)) continue;
       const u = rocks[i] - x, v = rocks[i + 1] - z, r = rocks[i + 2];
       const fraction = clamp((u * dx + v * dz) * inv, .19, 1);
-      const a = u - dx * fraction, b = v - dz * fraction, limit = r + 1.54;
+      const a = u - dx * fraction, b = v - dz * fraction, limit = r + margin;
       if (a * a + b * b > limit * limit) continue;
-      const clear = smoothstep(.24, 1.54, Math.sqrt(a * a + b * b) - r);
+      const clear = smoothstep(riding ? .08 : .24, margin, Math.sqrt(a * a + b * b) - r);
       const entry = fraction - Math.sqrt(Math.max(0, (r + .12) * (r + .12) - a * a - b * b) * inv);
       const above = y + (top - y) / Math.max(.19, entry);
-      arm[1] = Math.max(arm[1], lerp(Math.min(start + 5.2, above), start, clear));
+      arm[1] = Math.max(arm[1], lerp(Math.min(start + (riding ? 2.1 : 5.2), above), start, clear));
     }
     const want = arm[1] - start;
     this.overStone = cut ? want : this.overStone + clamp((want - this.overStone) * damp(want > this.overStone ? 19 : 6, dt), -7 * dt, 12 * dt);
@@ -447,10 +448,10 @@ export class CameraRig {
       // For a moment we see both of them. Then the camera stays with the rider, watching the bike go on down.
       const near = smoothstep(.03, .43, fall) * (1 - smoothstep(.72, 1.18, fall));
       const hold = smoothstep(0, .2, fall), wide = smoothstep(2.12, 4.76, fall);
-      const side = hill === 'rock' ? 1 : -1, sand = hill === 'sand';
-      const angle = lerp(this.heading * (1 - .38 * high) + side * (.055 + (sand ? (far ? .24 : .39) : far ? .33 : .63) * high + 1.03 * win), side * (2.14 + .44 * wide), down);
+      const side = hill === 'rock' ? 1 : -1, climb = hill === 'sand' || hill === 'grass';
+      const angle = lerp(this.heading * (1 - .38 * high) + side * (.055 + (climb ? (far ? .24 : .39) : far ? .33 : .63) * high + 1.03 * win), side * (2.14 + .44 * wide), down);
       const dx = Math.sin(angle), dz = Math.cos(angle), past = -side * high * (1 - down) * .37;
-      const distance = lerp((far ? 8.3 : 4.95 + (sand ? 1.4 : .27) * high) + .45 * speedMix, 3.94 + 1.83 * wide, down) + near * (1.64 * smoothstep(.13, .54, fall) - .8);
+      const distance = lerp((far ? 8.3 : 4.95 + (climb ? 1.4 : .27) * high) + .45 * speedMix, 3.94 + 1.83 * wide, down) + near * (1.64 * smoothstep(.13, .54, fall) - .8);
       let x = p[0], y = p[1], z = p[2], px = x, py = y, pz = z;
       if (hold && car.shed) {
         px = landing(hill, car.shed[2], car.shed[3], fall); pz = slide(car.shed[3], fall);
@@ -461,14 +462,14 @@ export class CameraRig {
         x = lerp(x, px, follow); y = lerp(y, py, follow); z = lerp(z, pz, follow);
       }
       arm[0] = x + dx * distance; arm[2] = z + dz * distance;
-      const lift = lerp((far ? 2 : .9) + (sand ? .04 : -.66) * high + .62 * win, 3.42 + 4.54 * wide, down) + near * .27;
+      const lift = lerp((far ? 2 : .9) + (climb ? .04 : -.66) * high + .62 * win, 3.42 + 4.54 * wide, down) + near * .27;
       arm[1] = Math.max(this.ground.height(arm[0], arm[2]) + .46, y + lift + jitter * Math.sin(phase));
       aim[0] = x + past * dz; aim[2] = z - past * dx + down * (.68 + .96 * wide);
       const edge = hill === 'rock' ? (1 - high) * (1 - down) : 0;
       aim[1] = y + lerp(far ? 3.75 - 1.2 * high : 1.81 - .87 * high, .43 + .41 * smoothstep(1.3, 2.1, t) - .7 * wide, down) + (.43 - .71 * smoothstep(.42, .84, fall)) * near + edge * .31;
       if (hold) aim[1] += near * clamp((p[1] - py - 1.1) * .36, 0, .68); // room for the bike above the rider's head
       fov = lerp((far ? 54 : 56) + high + speedMix * 4, 58, down) + edge * 3;
-      if (hill === 'sand') {
+      if (climb) {
         // Keep the next crossing above the bars as the ground steepens.
         const look = smoothstep(9, 54, car.s) * (1 - down) * (1 - win);
         aim[1] = lerp(aim[1], arm[1] + .277 * distance, look);
@@ -481,7 +482,7 @@ export class CameraRig {
         fov += (far ? 13 : 17) * look;
       }
       if (hill === 'grass' && (car.s > 48 || fall)) {
-        this.aboveRocks(px, py + .97 - .23 * smoothstep(.25, .81, fall), pz, dt, cut);
+        this.aboveRocks(px, py + .97 - .23 * smoothstep(.25, .81, fall), pz, dt, cut, !fall);
       } else this.overStone = 0;
       if (hill === 'sand') {
         const above = y + .83 * (1 - wide);

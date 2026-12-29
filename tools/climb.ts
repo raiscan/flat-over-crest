@@ -13,7 +13,7 @@ import { FRAME, type Bike } from '../src/shared/bikes.ts';
 import { CLIMBERS, HILLS, room, rut, shelf, solo, type Hill } from '../src/shared/climb.ts';
 import { inGarage } from '../src/shared/shed.ts';
 import { Rng } from '../src/shared/rng.ts';
-import { LIP, spine } from '../src/shared/ascent.ts';
+import { LIP, spine, STEP } from '../src/shared/ascent.ts';
 import { LEVELS } from '../src/shared/help.ts';
 import { clamp, smoothstep } from '../src/shared/mathx.ts';
 import { HillBike, type End } from '../src/sim/climb.ts';
@@ -39,11 +39,13 @@ export function rider(hill: Hill, id: Bike, way: Rider, help: Help, go = 0, aim 
   const straight = way === 'open' || way === 'nine tenths' || way === 'feather';
   const first = way === 'first', knows = way === 'knows', feet = id === 'secondwind', delay = first ? 8 : knows ? 5 : 3;
   const error = miss(first ? .07 : knows ? .038 : .005), early = miss(knows ? .20 : .012);
-  const near = first ? .88 : knows ? .72 : .06, a = miss(near), b = miss(near), c = miss(near);
+  const near = first ? hill.hill === 'grass' ? 2.25 : .88 : knows ? .72 : .06, a = miss(near), b = miss(near), c = miss(near);
   // Most take the rib in front. The two slowest motors and the pedals have time to go round the left.
   const lane = first ? go % 8 === 0 ? -1 : go % 8 === 1 ? 1 : 0 : feet || id === 'kettle' || id === 'conker' ? -1 : id === 'toaster' ? 1 : 0;
-  const want = (s: number) => spine(s, lane) + a + (b - a) * smoothstep(55, 71, s) + (c - b) * smoothstep(78, 94, s);
-  const angle = straight ? aim : Math.atan(want(52) / 52) + error;
+  const grass = hill.hill === 'grass', lip = grass ? STEP : LIP;
+  const want = (s: number) => grass ? (-4.6 + a) * smoothstep(0, 60, s) + (8.75 + b - a) * smoothstep(61, 82, s) - (9.32 + b - c) * (first ? smoothstep(89, 104, s) : smoothstep(81, 100, s)) :
+    spine(s, lane) + a + (b - a) * smoothstep(55, 71, s) + (c - b) * smoothstep(78, 94, s);
+  const angle = straight ? aim : Math.atan((want(52) + (grass && first ? lane * 8 : 0)) / 52) + error;
   const gate = { ...neutral, steer: clamp(angle / (.65 - .06 * LEVELS[help].lane), -1, 1) };
   const hand = { ...neutral, throttle: 1 }, stick = new Float64Array(delay), gas = new Float64Array(delay).fill(1);
   let i = 0, easing = 0, spent = false;
@@ -55,20 +57,20 @@ export function rider(hill: Hill, id: Bike, way: Rider, help: Help, go = 0, aim 
       easing -= .05;
     } else {
       // A beginner looks a second up the hill and uses the keys. An old hand can plan a bend.
-      const ahead = first ? Math.max(3, forward) : Math.max(5.4, forward * (feet ? 1.24 : 1.03) + 1.5);
+      const ahead = first ? Math.max(3, forward) : Math.max(5.4, forward * (feet ? 1.24 : grass && knows ? 1.10 : 1.03) + 1.5);
       const turn = Math.atan2(want(s + ahead) - car.d, ahead) - Math.atan2(car.vel[0], forward || .001);
       hand.steer = first ? smoothSteering(hand.steer, stick[k], v, .05) : stick[k];
       stick[k] = first ? s > 28 && Math.abs(turn) > .10 ? Math.sign(turn) : 0 : clamp(turn * (help === 'full' ? 4.8 : 2.7) + car.angVel[1] * .62, -1, 1);
-      const time = (LIP - s) / Math.max(2.8, forward) - delay * .05 - early;
+      const time = (lip - s) / Math.max(grass ? .9 : 2.8, forward) - delay * .05 - early;
       hand.throttle = gas[k];
-      gas[k] = first || way === 'wide' || time > .26 || time < -.10 ? 1 : .18;
+      gas[k] = first || way === 'wide' || time > .26 || time < -.10 ? 1 : grass && v < 4.5 ? .5 : .18;
     }
     if (feet && !first) {
       const [air, , , open] = car.shed!;
-      hand.brake = Number(i % 24 < 12); hand.throttle = 1 - hand.brake;
-      if (!straight && way !== 'wide' && s > LIP - 2 && s < LIP + .5) hand.brake = hand.throttle = 0;
+      hand.brake = Number(grass ? Math.floor(car.shed![2] + .00001) % 2 === 0 : i % 24 < 12); hand.throttle = 1 - hand.brake;
+      if (!straight && way !== 'wide' && s > lip - (grass ? 1.4 : 2) && s < lip + .5) hand.brake = hand.throttle = 0;
       if (way === 'one blast') {
-        hand.aero = !spent && s > LIP && air >= .98 || open > 0 && air > .01;
+        hand.aero = !spent && s > (grass ? 64 : lip) && air >= .98 || open > 0 && air > .01;
         if (hand.aero) spent = true;
       } else hand.aero = way === 'legs' ? false : way === 'too soon' ? s > 16 && s < 30 :
         way === 'hold on' || way === 'open' ? air >= .99 || open > 0 && air > .01 : air >= .87 || open > 0 && open < .5 || car.pos[1] > hill.rise - 15;
@@ -250,7 +252,7 @@ if (import.meta.main) {
   const tops = new Set<Bike>();
   for (const hill of hills) {
     const stage = await generateStage(hill), ground = createGround(stage), rides: Ride[] = [];
-    if (hill.hill === 'sand') {
+    if (hill.hill === 'sand' || hill.hill === 'grass') {
       const trials = bikes.flatMap(id => measure(new HillBike(stage, ground, id), check ? Math.max(25, lines) : lines));
       table(hill, bikes, trials, check);
       if (folder) { await Bun.write(join(folder, hill.hill + '.svg'), map(hill, stage, trials)); await Bun.write(join(folder, hill.hill + '.json'), JSON.stringify(trials)); }

@@ -136,21 +136,22 @@ test('two windows, a full book, a broken flag and a reset all leave every old sa
   expect(blocked.keep(hill, mark, () => null)).toBe(true); expect(blocked.best(hill)?.height).toBe(mark.height);
 });
 
-test('a new face keeps every old medal and starts a fresh race against the clock', () => {
-  const key = 'foc.v1.climb', old = { ...top, time: 8, ghost: 'through the sand' };
+for (const hill of HILLS.slice(0, 2)) test(hill.name + ' keeps every old medal and starts a fresh race against the clock', () => {
+  const key = 'foc.v1.climb', old = { ...top, s: hill.length, height: hill.rise, time: 8, ghost: 'through the hill' };
+  const other = HILLS.find(h => h !== hill)!;
   const disk = new Map<string, string>(), store = () => ({
     getItem: (k: string) => disk.get(k) ?? null, setItem: (k: string, v: string) => { disk.set(k, v); }, removeItem: (k: string) => { disk.delete(k); },
   });
-  for (const [prize, past] of [['gold', old], ['silver', { ...mark, height: hill.silver }], ['bronze', mark]] as const) {
+  for (const [prize, past] of [['gold', old], ['silver', { ...mark, height: hill.silver }], ['bronze', { ...mark, height: hill.bronze }]] as const) {
     disk.set(key, JSON.stringify({ [hill.id]: past }));
     const a = new HillBook(store), b = new HillBook(store);
     expect(a.medal(hill)).toBe(prize); expect(a.best(hill)).toBeNull();
-    a.keep(HILLS[1], { ...mark, height: 21 }, () => null);
+    a.keep(other, { ...mark, height: 21 }, () => null);
     expect(new HillBook(store).medal(hill)).toBe(prize);
     expect(b.keep(hill, { ...mark, height: 5 }, () => 'new line')).toBeTrue();
     const first = new HillBook(store);
     expect(first.best(hill)?.ghost).toBe('new line'); expect(first.medal(hill)).toBe(prize);
-    expect(a.keep(hill, { ...top, time: 32 }, () => 'over the new lip')).toBeTrue();
+    expect(a.keep(hill, { ...old, time: 32 }, () => 'over the new lip')).toBeTrue();
     const again = new HillBook(store);
     expect(again.best(hill)?.time).toBe(32); expect(again.best(hill)?.ghost).toBe('over the new lip'); expect(again.medal(hill)).toBe('gold');
     again.reset(); expect(again.medal(hill)).toBeNull();

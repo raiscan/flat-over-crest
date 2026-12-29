@@ -4,7 +4,7 @@ import { CLIMBERS, HILLS, room, rut, shelf } from '../../src/shared/climb.ts';
 import { LEVELS } from '../../src/shared/help.ts';
 import { HillBike } from '../../src/sim/climb.ts';
 import { createGround, EVERY, generateStage } from '../../src/stage/index.ts';
-import { ride } from '../../tools/climb.ts';
+import { ride, trial } from '../../tools/climb.ts';
 import { gas } from './fixture.ts';
 
 const tyre: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, s: 0, d: 0, wet: 0, surface: Surface.Grass };
@@ -70,14 +70,28 @@ test('a clear line with the loan bike on either hill, and a chance of gold with 
     const ground = createGround(stage);
     expect(ground.height(0, -hill.length)).toBeCloseTo(hill.rise, 2);
     const bike = new HillBike(stage, ground, 'conker');
-    const go = [-.78, -.1, 0, .1, .7].some(d => ride(bike, hill.width * d, 'nine tenths').why === 'top');
-    expect(go, hill.name).toBe(true);
-    const children = Array.from({ length: 10 }, (_, i) => ride(bike, hill.width * (i / 9 - .5) * 1.6, 'child', i));
-    expect(children.filter(r => r.height >= hill.bronze).length).toBeGreaterThanOrEqual(9);
-    expect(children.filter(r => r.why === 'top').length).toBeWithin(1, 3);
+    if (hill.hill === 'grass') {
+      const first = Array.from({ length: 20 }, (_, i) => trial(bike, 'first', 'full', i));
+      expect(first.filter(r => r.height >= hill.bronze).length).toBeGreaterThanOrEqual(18);
+      expect(first.some(r => r.height >= hill.silver)).toBeTrue();
+      expect(first.filter(r => r.why === 'top').length).toBeLessThanOrEqual(3);
+    } else {
+      const go = [-.78, -.1, 0, .1, .7].some(d => ride(bike, hill.width * d, 'nine tenths').why === 'top');
+      expect(go, hill.name).toBe(true);
+      const children = Array.from({ length: 10 }, (_, i) => ride(bike, hill.width * (i / 9 - .5) * 1.6, 'child', i));
+      expect(children.filter(r => r.height >= hill.bronze).length).toBeGreaterThanOrEqual(9);
+      expect(children.filter(r => r.why === 'top').length).toBeWithin(1, 3);
+    }
     const events: SimEvent[] = [], full = gas();
     for (const id of CLIMBERS) {
       const p = new HillBike(stage, ground, id);
+      if (hill.hill === 'grass') {
+        for (const way of ['open', 'nine tenths', 'feather'] as const) expect(trial(p, way, 'full').why, id).toBe('rock');
+        for (const help of ['off', 'medium', 'extra'] as const) expect(trial(p, 'wide', help).why, id).toBe('back');
+        const good = trial(p, 'exact', 'medium');
+        expect(good.why, id).toBe('top'); expect(good.time, id).toBeLessThan(hill.beat[id]);
+        p.place(0);
+      }
       p.setAids(LEVELS.full);
       for (let i = 0; i < 950; i++) { p.step(1 / 60, full, events); events.length = 0; }
       p.place(0); expect(p.state).toEqual(new HillBike(stage, ground, id).state);
@@ -112,8 +126,7 @@ test('a quick finish leaves room to stop on top and a fall leaves no spinning wh
   const g = createGround(grass), ev: SimEvent[] = [];
   for (const id of ['carryon', 'conker'] as const) {
     const bike = new HillBike(grass, g, id), full = gas(), car = bike.state;
-    bike.setAids(LEVELS.off);
-    for (let i = 0; i < 4400 && !bike.end; i++) bike.step(1 / 120, full, ev);
+    trial(bike, id === 'carryon' ? 'exact' : 'wide', 'off');
     expect(bike.end).toBe(id === 'carryon' ? 'top' : 'back');
     const result = [bike.height, bike.time, bike.markX, bike.markS];
     for (let i = 0; i < 735; i++) bike.step(1 / 120, full, ev);

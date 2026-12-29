@@ -1,7 +1,7 @@
 /** A hill has no road to cut into it. The tape runs up -Z and the mark is vertical metres, wherever the rider chooses to go. */
 import { Hit, LEVEL_CELL, Surface, TILE_CELLS, TILE_N, type PropPlacement, type RoadData, type StageData } from '../contracts.ts';
 import { room, rut, shelf, summit, type Hill } from '../shared/climb.ts';
-import { LIP, spine } from '../shared/ascent.ts';
+import { GAP, LIP, spine, STEP } from '../shared/ascent.ts';
 import { clamp, smoothstep } from '../shared/mathx.ts';
 import type { RawTile } from './carve.ts';
 import { Rng } from '../shared/rng.ts';
@@ -56,9 +56,9 @@ function hollow(x: number, s: number) {
 function fell(hill: Hill, x: number, s: number, d: number) {
   const t = Math.min(s, hill.length);
   const dip = .28 * smoothstep(1.8, 3.9, d) - .18 * (1 - smoothstep(.08, .76, d)) + .036 * dsin(10 * d + .12 * s) * (1 - smoothstep(1, 2.6, d));
-  const shoulder = 3.9 * smoothstep(13, 28, Math.abs(x)) + .62 * dsin(.44 * x + .24 * t) + .36 * dsin(.37 * x - .21 * t);
+  const shoulder = 3.9 * smoothstep(13, 28, Math.abs(x)) + .32 * dsin(.44 * x + .24 * t) + .22 * dsin(.37 * x - .21 * t);
   const step = (.044 * dsin(.62 * x - 1.5 * t) + .032 * dsin(1.4 * x + 2.1 * t)) * smoothstep(56, 84, t);
-  return hill.rise * bank(t) / bank(hill.length) + (dip + shoulder + step) * smoothstep(30, 51, t) * (1 - smoothstep(87, 112, t));
+  return (hill.rise - .51) * bank(t) / bank(hill.length) + .51 * smoothstep(STEP - .6, STEP + .6, t) + (dip + shoulder + step) * smoothstep(30, 51, t) * (1 - smoothstep(87, 112, t));
 }
 
 function scarp(hill: Hill, x: number, s: number) {
@@ -215,7 +215,7 @@ function meeting(hill: Hill) {
       put('flags', side * 43, s + 4, .24, 2);
     }
     for (let i = 0; i < (hill.hill === 'sand' ? 4 : 2); i++) {
-      const x = side * (5 + i * 12), top = summit(hill, x);
+      const x = side * ((hill.hill === 'grass' ? 13.5 : 5) + i * 12), top = summit(hill, x);
       put('flags', x, top + .7, .16, i ? 1 : 2);
       const line: number[] = [];
       for (let j = 0; j < 9; j++) {
@@ -231,16 +231,20 @@ function meeting(hill: Hill) {
 /** The open gates at the foot, the track pinched by the rocks at the head. */
 function pasture(hill: Hill, out: Collector) {
   const rng = new Rng(hill.seed, 318), glen = EARLY.glen;
-  const rocks = [
-    [-14.9, 71, 1.8], [-10.8, 74, 1.4], [-5.2, 75, 1.5], [-2.6, 79, 1.19], [3.2, 76, 1.6], [9.6, 74, 1.1], [13.7, 69, 1.71],
-    [-8.7, 84, 1.21], [-3.6, 87, 1.48], [2.55, 83, 1.22], [7.4, 82, 1.48], [3.52, 87, 1.18], [-10.8, 90, 1.96], [-3.8, 94, 1.51],
-    [2.15, 94, 1.1], [9.85, 91, 1.81], [5.13, 100, 1.55], [-5.1, 101, 1.28],
-  ];
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < 17; i++) {
-      const x = (16.8 + i % 3 * 2.95) * side + rng.range(-.75, .75);
-      rocks.push([x, 67 + i * 2 + rng.range(-1, 1), rng.range(1.35, 2.3)]);
+  const rocks: number[][] = [];
+  // Let every rut end at a shoulder of stone. Break out through the gap before the next outcrop.
+  for (const [at, centre, width] of GAP) {
+    for (const side of [-1, 1]) {
+      let x = centre + width * side;
+      while (x * side < hill.width) {
+        const r = rng.range(1.32, 2.06), s = at + rng.range(-.82, .82) + .85 * dsin(.7 * x);
+        rocks.push([x + r * side, s, r]);
+        x += side * (2 * r - .28);
+      }
     }
+  }
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 7; i++) rocks.push([side * rng.range(15, 21), rng.range(71, 101), rng.range(1.47, 2.25)]);
     const wall = (x0: number, s0: number, x1: number, s1: number) => {
       const dx = x1 - x0, ds = s1 - s0, n = Math.round(Math.sqrt(dx * dx + ds * ds) * .5);
       for (let i = 0; i < n; i++) {

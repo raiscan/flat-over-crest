@@ -163,7 +163,7 @@ test('save the wind for the face and leave some in the bag to fill on the way up
   for (const h of HILLS) {
     const road = h === hill ? stage : await generateStage(h);
     const v = new HillBike(road, createGround(road), 'secondwind');
-    if (h.hill === 'sand') {
+    if (h.hill === 'sand' || h.hill === 'grass') {
       for (const effort of ['legs', 'too soon'] as const) {
         const low = trial(v, effort, 'off');
         expect(low.height).toBeGreaterThan(h.bronze); expect(low.height).toBeLessThan(h.silver);
