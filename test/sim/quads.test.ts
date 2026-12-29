@@ -91,3 +91,16 @@ test('a whistle gathers up a skid after the handbrake comes off', () => {
   };
   expect(skid(true)).toBeLessThan(.5 * skid(false));
 });
+
+test('one notch past Hare needs the throttle and a fresh press', () => {
+  const ride = (throttle: number, aero: boolean) => {
+    const v = fixture().vehicle('buspass'), events: SimEvent[] = [];
+    v.place(0, 0, true, 15); run(v, 75, { ...gas(throttle), aero }, events);
+    const speed = v.state.speed;
+    run(v, 200, { ...gas(throttle), aero }, events);
+    expect(events.filter(e => e.type === 'trick' && e.what === 'hare')).toHaveLength(+aero);
+    return speed;
+  };
+  expect(ride(0, true)).toBe(ride(0, false));
+  expect(ride(1, true)).toBeGreaterThan(ride(1, false) + 3);
+});

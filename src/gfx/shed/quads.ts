@@ -38,7 +38,7 @@ export function act(id: CarId): Act {
       along = !!m.pillion && !m.parked && !inside;
       let bump = 0;
       for (let i = 0; i < 4; i++) bump = Math.max(bump, Math.abs(wheels[i].travel));
-      const stand = inside ? 0 : smoothstep(2, 8, speed) * Math.max(smoothstep(.058, .145, bump), smoothstep(.015, .18, car.airTime));
+      const stand = inside || id === 'buspass' ? 0 : smoothstep(2, 8, speed) * Math.max(smoothstep(.058, .145, bump), smoothstep(.015, .18, car.airTime));
       angles(bars.q, steer, 0, 0);
       if (id === 'collie') {
         const t = CALL * (state?.[0] ?? 1), call = Math.max(0, 1 - t), wrong = fall || Math.abs(car.d) > 3.4 || car.speed < -1;
@@ -50,11 +50,12 @@ export function act(id: CarId): Act {
         offset(tail.at, dog.at, dog.q, .203, .324, 0); angles(turnHead, wag, 0, call * .69);
         turn(tail.q, dog.q, turnHead);
       }
-      rider.pegs(.023 * side, hip[0], hip[1] - .086 * reach, stand, side);
+      if (id === 'buspass') rider.seated(.105 * side, hip[0], hip[1]);
+      else rider.pegs(.023 * side, hip[0], hip[1] - .086 * reach, stand, side);
       rider.bank -= .19 * side; rider.lean += .17 * reach + .2 * smoothstep(16, 46, speed); rider.look = -.27 * side;
       for (let s = -1; s <= 1; s += 2) {
         offset(hand, bars.at, bars.q, x * s, 0, z - pivot);
-        rider.hand(s, hand[0], hand[1], hand[2]).foot(s, s * peg[0], peg[1], peg[2]).knee(s, s * .4, .3, -1);
+        rider.hand(s, hand[0], hand[1], hand[2]).foot(s, s * peg[0], peg[1], peg[2]).knee(s, s * (id === 'buspass' ? .026 : .4), .3, -1);
       }
       if (fall) rider.tumble(fall, Math.floor(state![1]), roll < 0 ? -1 : 1);
       rider.solve(m);

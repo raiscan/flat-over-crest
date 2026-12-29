@@ -34,7 +34,7 @@ function lock(car: VehicleState, i: number) {
   a.spin = b.spin = (a.spin + b.spin) * .5;
 }
 
-function ride(button?: 'fetch'): Antics {
+function ride(button?: 'fetch' | 'hare'): Antics {
   let pressed = false;
   let from = 0, down = 0, falls = 0, safe = 0, air = 0;
   return {
@@ -71,6 +71,10 @@ function ride(button?: 'fetch'): Antics {
       if (button === 'fetch' && state[0] * CALL < 1.3) {
         b.shove -= c.mass * clamp(b.aside * 2.8, -5, 5);
         b.turn -= c.yawInertia * 3 * b.yawRate;
+      }
+      if (button === 'hare' && car.gear > 0 && !car.brake) {
+        const extra = 4.5 * saturate((1.65 - state[0] * CALL) * 3) * saturate((39 - b.ahead) * .15) * car.throttle;
+        b.push += c.mass * extra; b.nose += c.mass * extra * .21;
       }
       const weight = 81 * c.gravity;
       b.lean -= weight * .236 * state[2]; b.nose -= weight * .147 * state[3];
@@ -148,7 +152,21 @@ const farm: Changes = {
   },
 };
 
+const scooter: Changes = {
+  ...racer,
+  chassis: {
+    ...racer.chassis, mass: 211, front: .44, cg: .47, belly: .172, yawInertia: 87, pitchInertia: 84, rollInertia: 48,
+    spring: 7500, drag: .731, bump: .112, droop: .08, compression: 533, rebound: 790,
+  },
+  drive: {
+    ...racer.drive, idle: 1660, launch: 5620, resume: 10300, shiftUp: 9840, shiftDown: 5210, speeds: [14, 36, 57, 81, 108, 148],
+    torque: [6, 9, 13, 16, 18, 20, 23, 25, 27, 27, 25, 20], engineBrake: 6, inertia: .43, brake: 2950, handbrake: 1320,
+  },
+  steering: { ...racer.steering, speedScale: .0064, lock: .484, rate: 3.26 },
+};
+
 export const quads = {
+  buspass: { changes: scooter, antics: () => ride('hare') },
   collie: { changes: farm, antics: () => ride('fetch') },
   bog: { changes: bog, antics: () => ride() },
   candles: { changes: racer, antics: () => ride() },

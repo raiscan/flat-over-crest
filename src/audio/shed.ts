@@ -179,6 +179,11 @@ export const SHED_VOICES: Record<ShedCar | GarageBike, EngineVoice> = {
     pulseMs: 8.1, pressureScale: 1.42, riseMs: .23, decayMs: 1.7, reboundMs: 2.25, pipeMs: 5.7, shellMs: 2.7, pipeReflect: .53, collectorDamping: .61,
     intake: 1.07, jitter: 183, roughness: .28, loadMs: 12, spoolMs: 60, turbos: 0, mesh: 1.22, bass: .6, rattle: 2.14, edge: .41, rasp: .58, level: .89,
   },
+  buspass: {
+    cylinders: 2, burbles: .12, runners: [.69, .82], transmission: [.98, 1.04],
+    pulseMs: 4.2, pressureScale: 1.46, riseMs: .146, decayMs: .91, reboundMs: 1.33, pipeMs: 3.63, shellMs: 1.29, pipeReflect: .64, collectorDamping: .43,
+    intake: 1.23, jitter: 104, roughness: .12, loadMs: 8, spoolMs: 58, turbos: 0, mesh: 1.73, bass: .37, rattle: 1.43, edge: .71, rasp: .78, level: .78,
+  },
   candles: {
     cylinders: 1, burbles: .32, runners: [.86], transmission: [1],
     pulseMs: 6, pressureScale: 1.7, riseMs: .09, decayMs: 1.24, reboundMs: 1.8, pipeMs: 4.5, shellMs: 1.8, pipeReflect: .61, collectorDamping: .38,
@@ -251,6 +256,7 @@ export const SHED_HORNS: Record<ShedCar | GarageBike, HornSpec> = {
   tabby: { tune: [], chord: [440, 554], flare: 2800, ring: 3.2, soft: 1.25, attack: .004, scoop: .98, least: .11, level: .122 },
   // It has one because the road asks for it.
   carousel: { tune: [], chord: [523], flare: 2500, ring: 3, soft: 1.3, attack: .005, scoop: .95, least: .1, level: .155 },
+  buspass: { tune: [], chord: [841], flare: 2400, ring: 3, soft: 1.3, attack: .005, scoop: .95, least: .1, level: .16 },
   collie: { tune: [], chord: [1080], flare: 2400, ring: 3, soft: 1.3, attack: .005, scoop: .95, least: .1, level: .16 },
   bog: { tune: [], chord: [380], flare: 2400, ring: 3, soft: 1.3, attack: .005, scoop: .95, least: .1, level: .16 },
   six: { tune: [], chord: [660], flare: 2400, ring: 3, soft: 1.3, attack: .005, scoop: .95, least: .1, level: .16 },
@@ -295,6 +301,7 @@ export const SHED_SOUNDS: Record<ShedCar | GarageBike, CarSound> = {
   tembo: { cabinHz: 7300, cabinTail: .7, tail: .95, body: .98, outsideHz: 9300, free: true, ground: 1.15, lever: 1.05 },
   tabby: { cabinHz: 7900, cabinTail: .7, tail: .95, body: 1, outsideHz: 10200, free: true, ground: 1.05, lever: 1 },
   carousel: { cabinHz: 8500, cabinTail: .7, tail: .98, body: 1.05, outsideHz: 10600, free: true, ground: 1.2, lever: 1.1 },
+  buspass: { cabinHz: 8900, cabinTail: .7, tail: .97, body: 1, outsideHz: 11300, free: true, ground: 1.15, lever: 1.1 },
   collie: { cabinHz: 8900, cabinTail: .7, tail: .97, body: 1, outsideHz: 11300, free: true, ground: 1.15, lever: 1.1 },
   bog: { cabinHz: 8900, cabinTail: .7, tail: .97, body: 1, outsideHz: 11300, free: true, ground: 1.15, lever: 1.1 },
   six: { cabinHz: 8900, cabinTail: .7, tail: .97, body: 1, outsideHz: 11300, free: true, ground: 1.15, lever: 1.1 },

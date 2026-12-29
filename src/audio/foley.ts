@@ -10,7 +10,7 @@ const seconds = {
   sizzle: SPIT + .1,
   spin: SPIN + .5,
   whistle: WHISTLE + .2, match: .7,
-  fetch: 1.1, toss: 1.3, cap: .62, wave: .95, dinner: 1.62, steam: 1.75,
+  hare: 1.4, fetch: 1.1, toss: 1.3, cap: .62, wave: .95, dinner: 1.62, steam: 1.75,
 };
 export type Noise = keyof typeof seconds;
 
@@ -277,6 +277,9 @@ export function strike(what: Noise, take: number): Float32Array {
       air(.02, 700, 7600, .7, .26, .5); air(.3, 1800, 9400, .6, .16, .4);
       for (let t = .16, gap = .15; t < WHISTLE - .1; t += gap, gap = Math.max(.045, gap * .93)) { tin(t, (690 + 60 * rand()) * k, .05 + .05 * rand()); }
       break;
+    case 'hare':
+      for (const t of [0, .16]) { ring(t, 1210, .15, .21); ring(t, 2984, .077, .114); }
+      air(.09, 352, 3400, .51, .34, .13); break;
     case 'fetch':
       // A short rising whistle, then two barks from the rack.
       ring(0, 1970 * k, .067, .26, 1180, .063);
