@@ -217,7 +217,7 @@ export class Way {
   show(spec: StageSpec): void {
     const { host } = this.ctx, back = this.home = host.otherWay?.(spec) ?? null;
     clear(this.el); this.el.disabled = !back; this.el.setAttribute('aria-pressed', String(!!spec.back));
-    const medal = (id: string) => medalDisc(shownMedal(host.record(id)));
+    const medal = (id: string) => medalDisc(shownMedal(host.record(id)) ?? host.otherMedal?.(id) ?? null);
     const there = spec.id.replace(/-back$/, '');
     add(this.el, [back && keyGlyph(this.ctx, 'way'), h('span', 'dir' + (!spec.back ? ' on' : ''), medal(there), 'There'),
       back ? h('span', 'dir' + (spec.back ? ' on' : ''), icon('left'), 'The other way', medal(there + '-back')) : h('span', 'dir', icon('lock'), 'Win a medal first')]);

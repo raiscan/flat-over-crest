@@ -435,6 +435,7 @@ export interface UIHost {
   /** Route and profile of a stage, for the stage choice and the loading screen. May take a moment; may reject. */
   preview(spec: StageSpec): Promise<StagePreview>;
   /** the other way if a medal has opened it */ otherWay?(spec: StageSpec): StageSpec | null;
+  /** a machine or journey medal when there is no stage medal */ otherMedal?(stageId: string): Medal | null;
   record(stageId: string): StageRecord | null;
   /** the cars' own medals: how many a car has, and whether it has earned the golden sticker */
   medals?: { count(car: CarId): [gold: number, silver: number, bronze: number]; golden(car: CarId): boolean };
