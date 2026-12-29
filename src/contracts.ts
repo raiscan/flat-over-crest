@@ -759,6 +759,7 @@ export interface SceneFrame {
   /** seconds since the clock started for this run; 0 before that and in the menus */ begun?: number;
   /** in a replay: where on the tape we are, and the car at any other moment of it. What lies beside the road is worked out from there, so that one can jump about */
   reel?: Reel | null;
+  /** How much coloured smoke and paper to throw at the finish in the square. Zero elsewhere. */ salute?: number;
 }
 export interface Reel {
   time: number; readonly duration: number; sample(time: number, out: VehicleState): unknown;
