@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { close, open, type El } from './page.ts';
 import { DEFAULTS } from '../../src/game/records.ts';
+import { CAR_SPEC } from '../../src/contracts.ts';
+import { NOSE, NOSE_PARTS } from '../../src/shared/ascent.ts';
+import { standings } from '../../src/shared/dust.ts';
 import { FOES } from '../../src/shared/foes.ts';
 import { STAGES } from '../../src/stage/stages.ts';
 import type { Ctx } from '../../src/ui/core.ts';
@@ -53,6 +56,21 @@ test('whoever is beaten makes way for the next one, and whoever was quicker is t
   page.show({ ...run, rival: { name: 'Dusty Road', won: true, by: 3 } }); expect(told(page)).toContain('You won the race!'); expect(told(page)).toContain('You beat Dusty Road!'); expect(page.says()[0]).toBe('You beat Dusty Road!'); expect(rivalry.who.name).toBe('Lotta Speed');
   page.show({ ...run, rival: { name: 'Dusty Road', won: true, by: 3 } }); expect(rivalry.who.name).toBe('Lotta Speed'); // beaten twice: the next one is still the next one
   page.show(run); expect(told(page)).toContain('Stage complete'); expect(told(page)).not.toContain('Road');
+});
+
+test('at the top all ten splits, the other seven and another go at once', () => {
+  let again = false;
+  const page = new ResultsScreen(ctx, { next() {}, final() {}, season() {}, journey() {}, replay() {}, retry() { again = true; }, quit() {} });
+  const car = 'conker', board = standings('bike', NOSE.seed, 0, [331], [{ gold: 349, pace: 401 }]);
+  const splits = NOSE_PARTS.map((_, i) => ({ time: 33.1 * (i + 1), delta: -1.5 }));
+  const run: ResultsData = { spec: NOSE, time: 331, penalty: 0, medal: 'gold', medals: { gold: 349, silver: 478, bronze: 1006 }, splits,
+    against: 'best', previousBest: 332.5, record: true, topSpeed: 38, longestJump: 8, next: null, reward: null, ascent: { car, board } };
+  page.show(run); page.enter();
+  for (const line of ['At the top!', 'Quickest up!', CAR_SPEC[car].name, 'Again', 'Choose a machine', 'Hill climb', 'Finish', ...NOSE_PARTS.slice(1).map(p => p[1]), ...board.map(d => d.name)])
+    expect(told(page)).toContain(line);
+  page.nav('ok'); expect(again).toBe(true);
+  page.show({ ...run, spec: STAGES[0]!, ascent: undefined });
+  expect(told(page)).not.toContain('At the top!'); expect(told(page)).toContain('Split 1');
 });
 
 test('the heat calls itself qualifying over one lap, on the way in and on its page, and says what the place is good for', () => {
