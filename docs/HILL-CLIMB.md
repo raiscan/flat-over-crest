@@ -29,7 +29,7 @@ The rider throws both hands up on the summit. Miss it and you may have time to g
 
 Ride past the flags. The boards show metres if you use km/h, feet if you use mph. The height is the highest point the back tyre reaches, measured straight up from the start. The clock starts when you set off. Only a rider over the lip gets a time and gold. Then try to beat the time for that bike. All four climbs have changed. Your best medal on each one stays. The uphill flag, clock and ghost start afresh. If you opened the race down, it stays open with the same time, place and ghost. There's no prize for being quick halfway up.
 
-The best of three is picked out. The fourth go begins the next three. Your best on the hill gets a flag and a ghost. Once over the top, the quickest time wins. The first three hills keep their flags in `foc.v1.climb`. Hard Cheese keeps its own in `foc.v1.climb.cheese`. No hill costs a coin or counts towards a cup. If there's no room to save the film, there's still room for a flag on the hill for this visit.
+The best of three is picked out. The fourth go begins the next three. Your best on the hill gets a flag and a ghost. Once over the top, the quickest time wins. All four keep their new flags and ghosts in `foc.v1.climb.2`. The old books `foc.v1.climb` and `foc.v1.climb.cheese` still count towards your medals. Only wiping your progress clears them. No hill costs a coin or counts towards a cup. If there's no room to save the film, there's still room for a flag on the hill for this visit.
 
 ## Hard Cheese
 

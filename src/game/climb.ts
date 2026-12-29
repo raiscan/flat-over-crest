@@ -19,11 +19,9 @@ export interface Mark {
 export interface Try extends Mark { end: End }
 export type HillResult = DownResult | { hill: Hill; ride: Try; round: Round; record: boolean };
 export interface Best extends Mark { ghost?: string }
-interface Saved extends Best { face?: number; earned?: Medal }
-/** A record belongs to one edition of the hill. A medal belongs to the rider. */
-const EDITION = 2;
+interface Saved extends Best { earned?: Medal } // The preview kept medals beside the new mark.
 const better = (a?: Medal | null, b?: Medal | null) => a === 'gold' || b === 'gold' ? 'gold' : a === 'silver' || b === 'silver' ? 'silver' : a === 'bronze' || b === 'bronze' ? 'bronze' : null;
-const KEY = 'foc.v1.climb', ASCENT = 'foc.v1.climb.cheese';
+const KEY = 'foc.v1.climb.2', OLD = 'foc.v1.climb', ASCENT = 'foc.v1.climb.cheese';
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 export const higher = (a: Mark, b?: Mark | null) => !b || (a.time !== null ? b.time === null || a.time < b.time : b.time === null && a.height > b.height);
@@ -39,8 +37,8 @@ function valid(hill: Hill, m?: Saved): m is Saved {
 export class HillBook {
   /** For this visit only. Change the help on a hill without touching the settings for the roads. */
   help?: HelpLevel;
-  private marks: Record<string, Saved> = {};
-  private cheese: Saved | null = null;
+  private marks: Record<string, Best> = {};
+  private prizes: Record<string, Medal | null> = {};
   readonly down: DownBook;
   constructor(private store: () => Store = () => localStorage) { this.down = new DownBook(store); this.read(); }
   private load(key: string) {
@@ -48,47 +46,30 @@ export class HillBook {
     catch { return null; } // A damaged book needn't hide the others.
   }
   private read() {
-    const saved = this.load(KEY), ascent = this.load(ASCENT);
+    const saved = this.load(KEY), old = this.load(OLD), ascent = this.load(ASCENT);
     for (const h of HILLS) {
-      const separate = h.hill === 'cheese' && valid(h, ascent);
-      const m = separate ? ascent : saved?.[h.id];
-      if (!valid(h, m)) continue;
-      const here = this.entry(h), { bike, x, s, height, time, ghost, face, earned } = m;
-      const current = face === EDITION, medal = better(this.medal(h), better(ribbon(h, m), earned));
-      if (h.hill === 'cheese' && medal === 'gold') this.down.unlock();
-      if (here && here.face === EDITION && (!current || !higher(m, here))) {
-        if (medal !== ribbon(h, here)) here.earned = medal ?? undefined;
-        continue;
+      // The old page can still write both books. Take only the medals, never a flag or film.
+      for (const past of [old?.[h.id], h.hill === 'cheese' ? ascent : null]) {
+        if (valid(h, past)) this.prizes[h.id] = better(this.prizes[h.id], better(ribbon(h, past), past.earned));
       }
-      const mark: Saved = { bike, x, s, height, time, face, ghost: current && typeof ghost === 'string' && ghost.length < 110000 ? ghost : undefined };
-      if (medal !== ribbon(h, mark)) mark.earned = medal ?? undefined;
-      if (h.hill === 'cheese') {
-        this.cheese = mark;
-        // Rescue the fourth flag before a page with three hills rewrites its book.
-        if (!separate) this.writeAscent(mark);
-      } else this.marks[h.id] = mark;
+      const m = saved?.[h.id];
+      if (valid(h, m) && higher(m, this.best(h))) {
+        const { bike, x, s, height, time, ghost } = m;
+        this.marks[h.id] = { bike, x, s, height, time, ghost: typeof ghost === 'string' && ghost.length < 110000 ? ghost : undefined };
+      }
+      if (h.hill === 'cheese' && this.medal(h) === 'gold') this.down.unlock();
     }
   }
-  private writeAscent(mark: Best) {
-    for (const saved of [mark, { ...mark, ghost: undefined }])
-      try { this.store().setItem(ASCENT, JSON.stringify(saved)); break; } catch { /* Keep the flag in memory. */ }
-  }
-  private entry(hill: Hill) { return hill.hill === 'cheese' ? this.cheese : this.marks[hill.id] ?? null; }
-  best(hill: Hill): Best | null {
-    const mark = this.entry(hill);
-    return mark && mark.face === EDITION ? mark : null;
-  }
+  best(hill: Hill): Best | null { return this.marks[hill.id] ?? null; }
   medal(hill: Hill): Medal | null {
-    const m = this.entry(hill);
-    return m && better(ribbon(hill, m), m.earned);
+    const m = this.best(hill);
+    return better(this.prizes[hill.id], m && ribbon(hill, m));
   }
   keep(hill: Hill, run: Mark, pack: () => string | null): boolean {
     this.read(); // the other player may have gone further in another window
     if (!valid(hill, run) || !higher(run, this.best(hill))) return false;
-    const { bike, height, x, s, time } = run, mark: Saved = { bike, height, x, s, time, face: EDITION, ghost: pack() ?? undefined };
-    const medal = ribbon(hill, run), earned = better(this.medal(hill), medal);
-    if (earned && earned !== medal) mark.earned = earned;
-    if (hill.hill === 'cheese') { this.cheese = mark; this.writeAscent(mark); return true; }
+    const { bike, height, x, s, time } = run, mark: Best = { bike, height, x, s, time, ghost: pack() ?? undefined };
+    if (hill.hill === 'cheese' && time !== null) this.down.unlock();
     const all = this.marks; all[hill.id] = mark;
     // No room? Leave out this film, then every film. The marks themselves are tiny.
     for (const book of [all, { ...all, [hill.id]: { ...mark, ghost: undefined } }, Object.fromEntries(Object.entries(all).map(([id, m]) => [id, { ...m, ghost: undefined }]))])
@@ -96,8 +77,8 @@ export class HillBook {
     return true;
   }
   reset() {
-    this.down.reset(); this.help = undefined; this.marks = {}; this.cheese = null;
-    for (const key of [KEY, ASCENT]) try { this.store().removeItem(key); } catch { /* memory only */ }
+    this.down.reset(); this.help = undefined; this.marks = {}; this.prizes = {};
+    for (const key of [KEY, OLD, ASCENT]) try { this.store().removeItem(key); } catch { /* memory only */ }
   }
 }
 
