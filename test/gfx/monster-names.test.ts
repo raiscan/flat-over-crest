@@ -7,7 +7,7 @@ import { bodies } from '../../src/gfx/monsters/rack.ts';
 
 const names = {
   triple: 'Truck & Son & Son', wobbly: 'Wobbler', fullfat: 'Full Fat', unhitched: 'Jeepers Sleepers',
-  graham: 'Spooky Graham', hometime: 'Home Time', nobumping: 'Slight Bump', matador: 'Matador', blower: 'Barbecue',
+  graham: 'Spooky Graham', hometime: 'Home Time', nobumping: 'Slight Bump', matador: 'Matador',
   overbite: 'Twice a Day', snooze: 'Big Snooze', numbernine: 'Hissy Fit', lamb: 'Little Lamb', paws: 'Brushweiler',
   hedge: 'Rallysaurus', movinghouse: 'Forward Chain', slipper: 'Slipper', ducks: 'Quackers', crocula: 'Count Crocula',
 } satisfies Record<Name, string>;

@@ -258,7 +258,7 @@ Keep the source below 30,000 bytes compressed with Brotli. These limits are for 
 | Middle | 18,300 | 12,200 |
 | Far | 6,500 | 3,900 |
 
-The following drawings have room for 45,000 / 16,000 / 4,500 triangles, with the same corner limits. Brushweiler (`paws`) has 14,000 bytes, Hissy Fit (`numbernine`) and Count Crocula (`crocula`) have 20,000 each and each jet truck (`blower` and `matador`) has 16,000.
+The following drawings have room for 45,000 / 16,000 / 4,500 triangles, with the same corner limits. Brushweiler (`paws`) has 14,000 bytes, Hissy Fit (`numbernine`) and Count Crocula (`crocula`) have 20,000 each and Matador (`matador`) has 16,000.
 
 The three drawings together may use 40 materials and eight repeating textures, including the frame. All bristle colours take one slot. Wool and fur share another.
 
