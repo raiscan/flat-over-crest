@@ -1,7 +1,7 @@
 /** A line of upright measuring poles. All the signs on a hill share one sheet and one draw. */
 import type { Ground, SceneFrame, StageData } from '../contracts.ts';
 import { hillById, hillTarget, room, shelf, type Hill } from '../shared/climb.ts';
-import { DUNE_GATES, GAP, SLAB_GATES, spine, STEP_BOARDS } from '../shared/ascent.ts';
+import { DUNE_GATES, GAP, SILL, SLAB_GATES, spine, STEP_BOARDS } from '../shared/ascent.ts';
 import { FOES } from '../shared/foes.ts';
 import { ATTR, type Mesh, type Tex } from './gl.ts';
 import type { Extra } from './place/index.ts';
@@ -32,6 +32,7 @@ export class HillPosts implements Extra {
   private hill!: Hill;
   private ground!: Ground;
   private feet = false;
+  private down = false;
   private best: SceneFrame['hillMark'];
   constructor(private r: Renderer, private imperial: () => boolean) {
     this.programs = compileSurface(r.g, {
@@ -60,8 +61,9 @@ export class HillPosts implements Extra {
     this.make();
   }
   update(scene: SceneFrame) {
-    if (this.feet !== this.imperial() || this.best !== scene.hillMark) {
-      this.best = scene.hillMark; this.make();
+    const down = !!scene.cheese?.down;
+    if (this.feet !== this.imperial() || this.best !== scene.hillMark || this.down !== down) {
+      this.best = scene.hillMark; this.down = down; this.make();
     }
   }
 
@@ -136,11 +138,14 @@ export class HillPosts implements Extra {
     flag(FOES[3].name, '#345c81', 13, -10 * across, hill.silver);
     flag(FOES[6].name, '#005e50', 14, sand ? -6.6 : 3, Math.floor(hill.rise * .84));
     if (this.best) flag('Your best', '#bf4214', 15, this.best.x, this.best.height, this.best.s);
-    if (hill.hill !== 'cheese') {
+    if (!this.down) {
       const y = (hill.hill === 'grass' ? 7 : 8) * 128;
       c.fillStyle = '#ffb000'; c.fillRect(0, y, 256, 128);
       c.fillStyle = '#17181b'; c.font = '600 99px "FOC Cond", sans-serif'; c.textAlign = 'center'; c.fillText('EASE', 128, y + 99, 226);
       for (let i = 0; i < 256; i += 32) for (const dy of [0, 116]) c.fillRect(i, y + dy, 16, 12);
+    }
+    if (hill.hill === 'cheese' && !this.down) {
+      for (const x of [-12.8, -4.8, 4.8, 12.8]) post(x, 0, 8, false, SILL - 1.4);
     }
     if (sand || rock) {
       const y = 8 * 128;

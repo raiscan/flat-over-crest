@@ -32,7 +32,7 @@ Those pictures are the game itself, taken with its own photo mode.
 - **Tarrick Island.** Twenty-five kilometres once round, flat out between stone walls, by day, in a golden evening or behind somebody you want to catch.
 - **Rallycross.** Six circuits, five cars at once. One lap to settle who starts where, with the joker crossed out and the way barred.
   Four laps in the final. Now everybody has to take the longer way once. On one circuit it's through a duck pond, on another through the workshop where the toys are made.
-- **[Hill climb](docs/HILL-CLIMB.md).** A dune, a muddy hill and a wall of bare rock, for motorbikes. Pick a line, open the throttle and hope.
+- **[Hill climb](docs/HILL-CLIMB.md).** Take a motorbike up a dune, through the mud or along a ledge. On the fourth hill, dodge the cheese on the way up and race it back down.
   Three tries, and one press puts you back at the gate. The push bike may have a go as well.
 
 **Dust Run**

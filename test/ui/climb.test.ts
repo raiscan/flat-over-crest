@@ -173,6 +173,14 @@ test('again comes first on the third try too, with the highest mark picked out',
   expect(el.textContent).toContain('Just for fun'); expect(score.says()).toEqual(['Again']);
 });
 
+test('full help on the meadow still calls for a lift', () => {
+  const { page, settings, el } = rider('conker', []);
+  settings.help = 'extra'; page.enter();
+  page.nav('left'); page.nav('up');
+  expect(el.textContent).toContain('The first cheese takes your line.');
+  expect(el.textContent).toContain('Ease off at yellow.');
+});
+
 test('the fourth card opens a race back down, with the same controls and a separate best', () => {
   const { hillBook, page, starts, where, el } = rider('vesper', []);
   const back = el.querySelector('.way-back')!;

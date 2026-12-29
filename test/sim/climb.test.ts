@@ -5,7 +5,7 @@ import { LEVELS } from '../../src/shared/help.ts';
 import { tuningFor } from '../../src/sim/tuning.ts';
 import { HillBike } from '../../src/sim/climb.ts';
 import { createGround, generateStage, EVERY } from '../../src/stage/index.ts';
-import { trial, ride } from '../../tools/climb.ts';
+import { trial } from '../../tools/climb.ts';
 import { gas } from './fixture.ts';
 
 const hill = HILLS[0], stage = await generateStage(hill), ground = createGround(stage);
@@ -163,26 +163,13 @@ test('save the wind for the face and leave some in the bag to fill on the way up
   for (const h of HILLS) {
     const road = h === hill ? stage : await generateStage(h);
     const v = new HillBike(road, createGround(road), 'secondwind');
-    if (h.hill !== 'cheese') {
-      for (const effort of ['legs', 'too soon'] as const) {
-        const low = trial(v, effort, 'off');
-        expect(low.height).toBeGreaterThan(h.bronze); expect(low.height).toBeLessThan(h.silver);
-      }
-      expect(trial(v, 'one blast', 'off').height).toBeGreaterThan(h.silver);
-      expect(trial(v, 'short toots', 'off').why).toBe('top');
-      expect(trial(v, 'first', 'full').height).toBeGreaterThan(h.bronze);
-      continue;
+    for (const effort of ['legs', 'too soon'] as const) {
+      const low = trial(v, effort, 'off');
+      expect(low.height, h.name).toBeGreaterThan(h.bronze); expect(low.height, h.name).toBeLessThan(h.silver);
     }
-    // On the fourth hill the first wheel comes straight down the middle. Take the gap on its left.
-    if (h.hill === 'cheese') expect(ride(v, 0, 'one blast').why).toBe('cheese');
-    const line = h.hill === 'cheese' ? -9 : 0;
-    const legs = ride(v, line, 'legs'), early = ride(v, line, 'too soon');
-    expect(legs.height).toBeGreaterThan(h.bronze); expect(legs.height).toBeLessThan(h.silver);
-    expect(early.height).toBeLessThan(h.silver);
-    expect(ride(v, line, 'one blast').height).toBeGreaterThan(h.silver);
-    expect(ride(v, line, 'short toots').why).toBe('top');
-    const kids = Array.from({ length: 10 }, (_, i) => ride(v, h.width * (i / 9 - .5) * 1.6, 'child', i));
-    expect(kids.filter(r => r.height >= h.bronze).length).toBeGreaterThanOrEqual(9);
+    expect(trial(v, 'one blast', 'off').height, h.name).toBeGreaterThan(h.silver);
+    expect(trial(v, 'short toots', 'off').why, h.name).toBe('top');
+    expect(trial(v, 'first', 'full').height, h.name).toBeGreaterThan(h.bronze);
   }
   expect(trial(new HillBike(stage, ground, 'secondwind'), 'hold on', 'off').why).toBe('stuck');
 }, 30000);

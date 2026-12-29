@@ -27,8 +27,8 @@ export const HILLS: readonly Hill[] = [
     beat: { billycan: 18, conker: 27, mousetrap: 15, lighthouse: 15, elbows: 16, carryon: 15, organetto: 15, teaspoon: 19, toaster: 15, settee: 15, tembo: 15, tabby: 15, carousel: 14 },
     going: 'Rock', hint: 'Hug the wall at first. Ease off at the step and bend right, then left.' },
   { id: 'climb-cheese', hill: 'cheese', name: 'Hard Cheese', place: 'island', look: 'island_day', seed: 862, length: 108, rise: 64, width: 16, difficulty: .74, bronze: 12, silver: 38,
-    beat: { billycan: 16, conker: 21, mousetrap: 12, lighthouse: 10, elbows: 14, carryon: 8, organetto: 9, teaspoon: 16, toaster: 14, settee: 10, tembo: 9, tabby: 9, carousel: 8 },
-    going: 'Grass and cheese', hint: 'You go up. The cheese comes down. Watch the top and steer early.' },
+    beat: { billycan: 17, conker: 23, mousetrap: 15, lighthouse: 15, elbows: 19, carryon: 15, organetto: 15, teaspoon: 18, toaster: 16, settee: 15, tembo: 15, tabby: 15, carousel: 14 },
+    going: 'Grass and cheese', hint: 'The first cheese takes your line. Dodge it. Ease off at yellow.' },
 ];
 
 export const solo = (id: string): id is Bike => Object.hasOwn(FRAME, id);

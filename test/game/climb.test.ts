@@ -136,7 +136,7 @@ test('two windows, a full book, a broken flag and a reset all leave every old sa
   expect(blocked.keep(hill, mark, () => null)).toBe(true); expect(blocked.best(hill)?.height).toBe(mark.height);
 });
 
-for (const hill of HILLS.slice(0, 3)) test(hill.name + ' keeps every old medal and starts a fresh race against the clock', () => {
+for (const hill of HILLS) test(hill.name + ' keeps every old medal and starts a fresh race against the clock', () => {
   const key = 'foc.v1.climb', old = { ...top, s: hill.length, height: hill.rise, time: 8, ghost: 'through the hill' };
   const other = HILLS.find(h => h !== hill)!;
   const disk = new Map<string, string>(), store = () => ({
@@ -166,20 +166,33 @@ test('an evening on the three-hill page cannot wipe out a flag or film on Hard C
   const win = { ...top, height: cheese.rise, s: cheese.length, ghost: 'old film' };
   disk.set(old, JSON.stringify({ [hill.id]: mark, [cheese.id]: win }));
   const book = new HillBook(store);
-  expect(book.best(cheese)).toEqual(win); expect(book.down.open).toBeTrue();
+  expect(book.best(cheese)).toBeNull(); expect(book.medal(cheese)).toBe('gold'); expect(book.down.open).toBeTrue();
   // The old page only writes the hills it knows.
   disk.set(old, JSON.stringify({ [hill.id]: top }));
   const next = new HillBook(store);
-  expect(next.best(cheese)).toEqual(win);
-  expect(next.keep(cheese, { ...win, time: 21 }, () => 'new film')).toBeTrue();
+  expect(next.best(cheese)).toBeNull(); expect(next.medal(cheese)).toBe('gold'); expect(next.down.open).toBeTrue();
+  expect(next.keep(cheese, { ...win, time: 31 }, () => 'new film')).toBeTrue();
   expect(JSON.parse(disk.get(old)!)).toEqual({ [hill.id]: top });
   book.keep(hill, { ...top, time: 20 }, () => null);
   expect(JSON.parse(disk.get(old)!)[cheese.id]).toBeUndefined();
-  expect(JSON.parse(disk.get(own)!)).toEqual({ ...win, time: 21, ghost: 'new film' });
+  expect(JSON.parse(disk.get(own)!)).toEqual({ ...win, time: 31, face: 2, ghost: 'new film' });
   disk.set(old, JSON.stringify({ [hill.id]: { ...top, time: 19 } }));
   const back = new HillBook(store);
-  expect(back.best(cheese)?.time).toBe(21); expect(back.best(hill)).toBeNull(); expect(back.medal(hill)).toBe('gold');
+  expect(back.best(cheese)?.time).toBe(31); expect(back.best(hill)).toBeNull(); expect(back.medal(hill)).toBe('gold');
   back.reset(); expect(disk.size).toBe(0);
+});
+
+test('a new uphill mark retires the old clock and leaves the race down untouched', () => {
+  const h = HILLS.find(h => h.hill === 'cheese')!, up = 'foc.v1.climb.cheese', down = 'foc.v1.cheese';
+  const descent = JSON.stringify({ open: true, place: 2, fastest: { bike: 'conker', time: 6.19, ghost: 'down' } });
+  const disk = new Map([[up, JSON.stringify({ ...top, height: h.rise, s: h.length, ghost: 'up' })], [down, descent]]);
+  const store = () => ({ getItem: (k: string) => disk.get(k) ?? null, setItem: (k: string, v: string) => { disk.set(k, v); }, removeItem: (k: string) => { disk.delete(k); } });
+  const before = new HillBook(store);
+  expect(before.best(h)).toBeNull(); expect(before.medal(h)).toBe('gold');
+  expect(before.keep(h, { ...mark, height: 6 }, () => 'first try')).toBeTrue();
+  const after = new HillBook(store);
+  expect(after.medal(h)).toBe('gold'); expect(after.best(h)?.ghost).toBe('first try'); expect(after.best(h)?.time).toBeNull();
+  expect(after.down.fastest?.ghost).toBe('down'); expect(disk.get(down)).toBe(descent);
 });
 
 test('a quad cannot set a ghost or open the way down on Hard Cheese', () => {

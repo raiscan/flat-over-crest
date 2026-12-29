@@ -1,12 +1,12 @@
 import { expect, test } from 'bun:test';
 import { CameraRig, newCamera } from '../../src/game/camera.ts';
-import { DUNE_GATES, GAP, SLAB_GATES, spine, STEP_BOARDS } from '../../src/shared/ascent.ts';
+import { DUNE_GATES, GAP, SILL, SLAB_GATES, spine, STEP_BOARDS } from '../../src/shared/ascent.ts';
 import { CLIMBERS, HILLS, room, shelf } from '../../src/shared/climb.ts';
 import { HillBike } from '../../src/sim/climb.ts';
 import { createGround, generateStage } from '../../src/stage/index.ts';
 import { trial } from '../../tools/climb.ts';
 
-for (const hill of HILLS.slice(0, 3)) test(hill.name + ' shows each crossing at the gate and a second and a half before the front tyre reaches it', async () => {
+for (const hill of HILLS) test(hill.name + ' shows each crossing at the gate and a second and a half before the front tyre reaches it', async () => {
   const stage = await generateStage(hill), ground = createGround(stage);
   const visible = (c: ReturnType<typeof newCamera>, x: number, s: number, height: number) => {
     const [u, v, w] = c.pos, dx = x - u, dy = ground.height(x, -s) + height - v, dz = -s - w;
@@ -24,7 +24,7 @@ for (const hill of HILLS.slice(0, 3)) test(hill.name + ' shows each crossing at 
     rig.setCar(id); rig.update(bike.state, 'chase', false, 0, 1 / 20);
     const gate = structuredClone(camera), views = [gate], sand = hill.hill === 'sand';
     const marks = sand ? DUNE_GATES.map(([s, w]) => [s, 0, w]) : hill.hill === 'rock' ?
-      SLAB_GATES.map(s => [s, shelf(s), room(s) - .12]) : [GAP[0], STEP_BOARDS, GAP[1], GAP[2]];
+      SLAB_GATES.map(s => [s, shelf(s), room(s) - .12]) : hill.hill === 'cheese' ? [[SILL - 1.4, 0, 4.8]] : [GAP[0], STEP_BOARDS, GAP[1], GAP[2]];
     let next = 0;
     trial(bike, 'exact', 'medium', 0, 0, () => {
       const c = bike.state;

@@ -1,5 +1,7 @@
 import { afterAll, expect, mock, test } from 'bun:test';
 import type { AudioFrame, CarId, RivalFrame, StageSpec } from '../../src/contracts.ts';
+import { HILLS } from '../../src/shared/climb.ts';
+import { rider } from '../../tools/climb.ts';
 import { makePreview } from '../../src/game/rules.ts';
 import { Stages } from '../../src/game/stages.ts';
 import { limitOf } from '../../src/contracts.ts';
@@ -164,16 +166,22 @@ test('a fresh pair of pedals at the gate, even with a foot still down', async ()
 
 test('get over Hard Cheese, race back down and keep the two ghosts apart', async () => {
   page.quit(); await rest();
-  g.game.settings({ help: 'full', car: 'vesper' });
+  g.game.settings({ help: 'medium', car: 'vesper' });
   const state = g.game.state, key = 'foc.v1.cheese';
-  g.game.drive({ throttle: 1, brake: 0, steer: 0, handbrake: 0, shiftUp: false, shiftDown: false });
-  await g.game.start('climb-cheese'); until('running'); pictures(2);
+  const upHill = rider(HILLS.find(h => h.hill === 'cheese')!, 'conker', 'exact', 'medium');
+  g.game.drive(upHill.gate);
+  await g.game.start('climb-cheese'); until('running'); pictures(60);
   expect(state.scene.cheese.down).toBeFalse();
   expect(page.hillBook.down.open).toBeFalse();
-  until('finished');
+  for (let i = 0; i < 1320 && state.phase === 'running'; i++) {
+    g.game.drive(upHill.ride(state.car)); pictures(3);
+  }
+  expect(state.phase).toBe('finished');
   const up = kept.get('foc.v1.climb.cheese')!;
   expect(JSON.parse(up).height).toBe(64);
   expect(JSON.parse(kept.get(key)!).open).toBeTrue();
+  g.game.settings({ help: 'full' });
+  g.game.drive({ throttle: 1, brake: 0, steer: 0, handbrake: 0, shiftUp: false, shiftDown: false });
   page.startStage(state.stage, { ghost: true, bike: 'conker', down: true });
   for (let n = 0; n < 60 && shown.at(-1) !== 'drive'; n++) await rest();
   until('running'); pictures(60);

@@ -21,7 +21,7 @@ export type HillResult = DownResult | { hill: Hill; ride: Try; round: Round; rec
 export interface Best extends Mark { ghost?: string }
 interface Saved extends Best { face?: number; earned?: Medal }
 /** A record belongs to one edition of the hill. A medal belongs to the rider. */
-const faces: Partial<Record<Hill['hill'], number>> = { sand: 2, grass: 2, rock: 2 };
+const EDITION = 2;
 const better = (a?: Medal | null, b?: Medal | null) => a === 'gold' || b === 'gold' ? 'gold' : a === 'silver' || b === 'silver' ? 'silver' : a === 'bronze' || b === 'bronze' ? 'bronze' : null;
 const KEY = 'foc.v1.climb', ASCENT = 'foc.v1.climb.cheese';
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -54,9 +54,9 @@ export class HillBook {
       const m = separate ? ascent : saved?.[h.id];
       if (!valid(h, m)) continue;
       const here = this.entry(h), { bike, x, s, height, time, ghost, face, earned } = m;
-      const current = face === faces[h.hill], medal = better(this.medal(h), better(ribbon(h, m), earned));
+      const current = face === EDITION, medal = better(this.medal(h), better(ribbon(h, m), earned));
       if (h.hill === 'cheese' && medal === 'gold') this.down.unlock();
-      if (here && here.face === faces[h.hill] && (!current || !higher(m, here))) {
+      if (here && here.face === EDITION && (!current || !higher(m, here))) {
         if (medal !== ribbon(h, here)) here.earned = medal ?? undefined;
         continue;
       }
@@ -76,7 +76,7 @@ export class HillBook {
   private entry(hill: Hill) { return hill.hill === 'cheese' ? this.cheese : this.marks[hill.id] ?? null; }
   best(hill: Hill): Best | null {
     const mark = this.entry(hill);
-    return mark && mark.face === faces[hill.hill] ? mark : null;
+    return mark && mark.face === EDITION ? mark : null;
   }
   medal(hill: Hill): Medal | null {
     const m = this.entry(hill);
@@ -85,7 +85,7 @@ export class HillBook {
   keep(hill: Hill, run: Mark, pack: () => string | null): boolean {
     this.read(); // the other player may have gone further in another window
     if (!valid(hill, run) || !higher(run, this.best(hill))) return false;
-    const { bike, height, x, s, time } = run, mark: Saved = { bike, height, x, s, time, face: faces[hill.hill], ghost: pack() ?? undefined };
+    const { bike, height, x, s, time } = run, mark: Saved = { bike, height, x, s, time, face: EDITION, ghost: pack() ?? undefined };
     const medal = ribbon(hill, run), earned = better(this.medal(hill), medal);
     if (earned && earned !== medal) mark.earned = earned;
     if (hill.hill === 'cheese') { this.cheese = mark; this.writeAscent(mark); return true; }

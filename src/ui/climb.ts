@@ -160,7 +160,8 @@ export class HillsScreen implements Screen {
     book.help = helpStep(this.help, d);
     this.ctx.host.sound('move');
     this.how.textContent = 'Hill help · ' + HELP_NAME[book.help];
-    this.note.textContent = this.bike !== 'secondwind' ? hints[book.help]
+    const hint = HILLS[this.index] === FAIR && book.help === 'full' ? FAIR.hint : hints[book.help];
+    this.note.textContent = this.bike !== 'secondwind' ? hint
       : book.help === 'full' ? 'Hold Go to pedal. Give the horn a toot on the hill.' : 'Pedal left, right, left. Toot on the hill. Too long and over you go.';
     this.refresh();
   }
