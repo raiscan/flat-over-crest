@@ -1626,7 +1626,7 @@ class Rally {
     if (!live && !foreground && !document.hidden && this.skipped++ % 4) { this.world?.idle(); return; } // somebody is using another window: fewer pictures are enough
     if (foreground) this.skipped = 0;
     this.rev(dt, stamp, foreground); if (this.showHome(dt)) return;
-    if (!this.vehicle || this.worldBusy || !this.current || !this.rig || this.held && this.phase === 'menu' || this.screen === 'loading' && this.stages.busy) { this.world?.idle(); return; } // nobody sees through the loading page, and the road is made sooner
+    if (!this.vehicle || this.worldBusy || !this.current || !this.rig || this.held && this.phase === 'menu' || this.screen === 'loading' && this.stages.busy) { this.world?.idle(true); return; } // nobody sees through the loading page, and the road is made sooner
     this.events.length = 0;
     const replay = this.phase === 'replay';
     const activeScreen = this.phase === 'menu' ? this.screen !== 'loading'
