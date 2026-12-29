@@ -193,10 +193,8 @@ export function checkShell(id: Monster | 'moonster', lod: number, body: Body, sh
   }
   if (!signs.numbered || !panels.some(n => n.parts.some(p => p.material === 'paint'))) fail('Add a start number with k.number.');
   const { clear, stop } = windscreen(id, nodes, hinges);
-  // The existing terraced house has a deep window with a gatepost either side. Keep its present opening.
-  const house = body.id === 'movinghouse';
-  if (stop && (!house || Math.abs(stop.yaw) <= 12)) fail('Blocks the road at ' + stop.yaw + '° across, ' + (stop.pitch ? '3° down' : 'on the horizon') + '. ' + stop.blocked);
-  if (clear < (house ? .24 : .55)) fail('Blocks the road. Only ' + (100 * clear).toFixed(1) + '% of the windscreen is clear.');
+  if (stop) fail('Blocks the road at ' + stop.yaw + '° across, ' + (stop.pitch ? '3° down' : 'on the horizon') + '. ' + stop.blocked);
+  if (clear < .55) fail('Blocks the road. Only ' + (100 * clear).toFixed(1) + '% of the windscreen is clear.');
   type Panel = { name: string; fixed: boolean; flame: boolean; hub?: number; sight?: V };
   function verify(t: Tri, material: string, home: boolean, { name, fixed, flame, hub, sight }: Panel) {
     const [a, b, c] = t;
