@@ -22,7 +22,7 @@ const only = process.argv.indexOf('--only'), WHO = only < 0 ? EVERYBODY : EVERYB
 /** what the horn is worth on those that have a boost: the computer on the track never touches it (tools/medals.ts). In the storm the search uses the horn itself */
 const HORN: Partial<Record<CarId, number>> = { puddle: 0.97, margherita: 0.9, sidekick: 0.9 };
 /**
- * Gold is measured on the best line there is, with the feet of somebody who dares (tools/quickline.ts), for every machine by itself: the computer keeps to the middle of the road, brakes for every crest and never plans for more
+ * Gold is measured on the quicker of the track and the best line, with the feet of somebody who dares (tools/quickline.ts), for every machine by itself: the computer keeps to the middle of the road, brakes for every crest and never plans for more
  * than 114 mph, and on long straights and in open country all of that costs it up to a fifth. In the storm both the planned line and a driver seeing three lamps try both ways through the fork. A drive outside the lamps does not count. Silver, bronze and pace still go by the computer on the track; the first two of the others also go by gold.
  * Try the thumbs in the garage and the team setup. In the storm try the tyres and springs with the team's gears on dirt too. Nothing from the shed can have parts, and the Kettle uses its whistle. With and without light help the driver in the dust must be within 3 % of gold.
  * GOLD: so much slower than that is still gold. The owner's own drive through the eight stages as they were on 28 December 2026 took 0.97 to 1.10 of the best line, 1.02 on average.
@@ -72,7 +72,12 @@ if (one >= 0) {
     if (n) console.error(`${stage.spec.id} ${id}${real ? ' real' : ''}: ${quick.toFixed(1)} s, after ${n} more ways ${best.toFixed(1)}`); done.set(key, best); return best;
   };
   // With the lamps, count only what a machine actually drove. The lower bound is rounded up so neither help setting loses its 3 % to rounding.
-  const line = (id: CarId, real: boolean) => lamps ? GOLD * own(id, real) : Math.min(alone(id, real) * slow(id) * 1.055 + 0.5, GOLD * Math.min(own(id, real), id === 'daft' ? alone(id, real) : Infinity) * (CAR_SPEC[id].fan ? FAN : HORN[id] ?? 1));
+  // Sometimes the computer wins by staying on the track, especially on the pass. It never presses the horn.
+  // Compare with the time it actually drove. Taking a tenth off that too would put the scooter out of reach.
+  const line = (id: CarId, real: boolean) => {
+    const track = alone(id, real), quick = own(id, real) * (lamps ? 1 : CAR_SPEC[id].fan ? FAN : HORN[id] ?? 1);
+    return Math.min(lamps ? Infinity : track * slow(id) * 1.055 + 0.5, GOLD * Math.min(quick, track));
+  };
   const lead = line('vesper', false), gold = lamps ? Math.max(Math.round(lead * 100), Math.ceil(floor.get('vesperfalse')! * 100)) / 100 : lead;
   const best = (real: boolean) => WHO.map(id => {
     const mark = Math.round((line(id, real) / gold - 1) * 1000);

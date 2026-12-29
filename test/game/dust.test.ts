@@ -38,8 +38,8 @@ const FLAT_OUT = ['gorge-1', 'dunes-1', 'salt-1'];
 type Drive = number | { visible: number };
 // A known exception has to match the drive we watched even when it comes back inside the usual spread. The same time stands for both settings unless the second is given.
 const UNUSUAL: Record<string, [why: string, off?: Drive, on?: Drive]> = {
-  'moonster pass-1': ['its own best on the tar of the pass is hardly quicker than the computer (98 % of its pace), on the gravel of the château 88 %'],
-  'daft ferry-1': ['measured before and after the new city with the same result; what is usual for it moved, for it gains more between wide walls than between containers (6.7 %)'],
+  'moonster pass-1': ['on the tar of the pass the computer wins by keeping to the track in 162.33 s, on the gravel of the château the best line saves a tenth of the time', 162.33],
+  'daft ferry-1': ['measured before and after the new city with the same result; what is usual for it moved, for it gains more between wide walls than between containers'],
   'longweekend storm-1': ['on the same rough fork the driver following the lamps beats the planned line by over fifteen seconds', 175.07379],
   'boilwash storm-1': ['the driver following the rough fork by sight saves only six tenths on the planned line and gains barely a tenth with help', 145.07797],
   'kettle storm-1': ['a whistle every six seconds takes it from 79 to 98 km/h and saves nearly eight seconds in the fork alone', 204.58969],
@@ -105,6 +105,7 @@ test('a break after every stage: it is all there again after the page was closed
 for (const [index, car, then] of [
   [6, 'settee', { gold: 124.22 * 1.362, pace: 154.98 * 1.171, time: 169 }],
   [5, 'settee', { gold: 131.23 * 1.328, pace: 168.35 * 1.101, time: 174 }],
+  [1, 'conker', { gold: 157.69 * 1.442, pace: 177.88 * 1.308, time: 227 }],
 ] as const) test(`a new time to beat on ${roads[index]!.name} leaves an old gold alone, on the journey and on a single drive`, () => {
   const store = memory(), stage = roads[index]!;
   const { run } = make(shop(), store); run.begin(car); for (const road of roads.slice(0, index)) run.finish(run.count, road, car, 180, false);
