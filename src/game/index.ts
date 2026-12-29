@@ -307,7 +307,7 @@ class Rally {
       machine: id => {
         if (id === this.sample) return;
         this.sample = id; this.world?.drive(id ?? (this.phase === 'menu' || this.screen === 'shed' ? null : this.activeCar), !!id);
-        this.audio.setCar(id ?? this.activeCar, !id && this.activeReal);
+        this.audio.setCar(id ?? this.activeCar, !id && this.activeReal, null, id ? this.settings.cars[id].body : this.activeTruck?.body);
         if (id) this.sheet(); else this.showroom.shed();
       },
       reveal: id => this.showroom.reveal(id), revealing: () => this.showroom.revealing,
@@ -346,7 +346,7 @@ class Rally {
     }, new PadBook(this.records.store));
     watchFull(() => { if (this.screen === 'drive' && this.phase !== 'finished') this.ui.go('pause'); }, () => this.ui.settingsChanged());
     this.applyVolumes();
-    this.audio.setCar(this.activeCar); this.audio.setHorn(this.settings.horn); this.audio.setMate(mateOf(this.settings.coDriver));
+    this.audio.setCar(this.activeCar, false, null, this.settings.cars[this.activeCar].body); this.audio.setHorn(this.settings.horn); this.audio.setMate(mateOf(this.settings.coDriver));
     window.addEventListener('keydown', this.unlock, true);
     window.addEventListener('pointerdown', this.unlock, true);
     window.addEventListener('resize', this.resize);
@@ -464,7 +464,7 @@ class Rally {
       this.rig?.cut();
     }
     this.mount(); this.audio.setHorn(value.horn);
-    if (this.screen === 'garage' && changed) { this.sheet(); this.audio.setCar(value.car, this.real); }
+    if (this.screen === 'garage' && changed) { this.sheet(); this.audio.setCar(value.car, this.real, null, value.cars[value.car].body); }
     if (!this.house) this.duel?.look(this.entry());
     this.applyVolumes();
     this.vehicle?.setAids(this.aids);
@@ -521,8 +521,8 @@ class Rally {
     if (screen !== 'privateer') this.opening?.end();
     else if (OPENING && old !== screen) this.playOpening(true);
     if (old !== screen && (screen === 'pause' || old === 'pause' || screen === 'photo')) this.input?.clear();
-    if (screen === 'garage') { this.sheet(); this.world?.fetchCars(); this.audio.setCar(this.settings.car, this.real); }
-    else if ((old === 'garage' || old === 'shed') && this.phase !== 'menu' && screen !== 'shed' && (this.settings.car !== this.activeCar || this.activeTruck?.body !== this.settings.cars[this.activeCar]?.body)) { this.world?.drive(this.activeCar, false, this.activeTruck); this.audio.setCar(this.activeCar, this.activeReal); this.ui.toast('Your new car is ready. Start again to drive it.'); }
+    if (screen === 'garage') { this.sheet(); this.world?.fetchCars(); this.audio.setCar(this.settings.car, this.real, null, this.settings.cars[this.settings.car].body); }
+    else if ((old === 'garage' || old === 'shed') && this.phase !== 'menu' && screen !== 'shed' && (this.settings.car !== this.activeCar || this.activeTruck?.body !== this.settings.cars[this.activeCar]?.body)) { this.world?.drive(this.activeCar, false, this.activeTruck); this.audio.setCar(this.activeCar, this.activeReal, null, this.activeTruck?.body); this.ui.toast('Your new car is ready. Start again to drive it.'); }
     if (old === 'garage' && screen !== 'shed' && !this.sample) this.showroom.shed();
     if (screen === 'drive' || screen === 'photo' || screen === 'replay' || old === 'photo') this.rig?.cut();
   }
@@ -740,7 +740,7 @@ class Rally {
   private installCar(car: Vehicle, s = 0): void {
     this.vehicle = car; this.owned = 'strain' in car ? car as Owned : null; this.built = this.choice(); this.builtOn = this.current;
     this.activeCar = this.settings.car; this.activeTruck = monster(this.activeCar) ? liveryOf(this.settings) : undefined; this.activeReal = this.real; this.scene.unwrecked = isLegend(this.activeCar); this.scene.learner = this.learner; this.scene.alone = !!this.current!.stage.road.lap; this.scene.tyres = fitted(this.fit.tyres, this.current!.stage.spec); this.scene.ringed = this.fit.tyres !== 'team';
-    const engine = this.owned?.tuning.drive ?? null; this.audio.setCar(this.activeCar, this.activeReal, engine); if (this.motor) this.applyVolumes();
+    const engine = this.owned?.tuning.drive ?? null; this.audio.setCar(this.activeCar, this.activeReal, engine, this.activeTruck?.body); if (this.motor) this.applyVolumes();
     this.rig?.setCar(this.activeCar);
     const limit = this.scene.limit = engine?.limit ?? limitOf(this.activeCar, this.activeReal);
     // Privateer marks the actual cut. The shift light gives the earlier warning.
