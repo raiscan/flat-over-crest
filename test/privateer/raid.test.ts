@@ -151,3 +151,15 @@ test('a new set and a change of compound need only four minutes, in either order
     expect(q.event!.service!.spent).toBe(4);
   }
 });
+
+test('undoing the gears in a second window cannot make a late departure punctual', () => {
+  const { p, s } = career(); p.enter('raid', cls.id); p.drive(); p.finish(run, nothing);
+  p.event!.service!.spent = CAMP;
+  expect(p.service({ kind: 'adjust', key: 'gears', value: 1 })).toBe(true);
+  p.drive(); expect(p.late).toBe(8 * LATE);
+  const other = new Privateer(() => s);
+  expect(other.service({ kind: 'adjust', key: 'gears', value: 0 })).toBe(true);
+  expect(other.late).toBe(0);
+  expect(p.finish(run, nothing)!.late).toBe(8 * LATE);
+  expect(new Privateer(() => s).event!.times).toEqual([run.time, run.time + 8 * LATE]);
+});

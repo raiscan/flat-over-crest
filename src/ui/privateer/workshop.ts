@@ -32,7 +32,7 @@ export function tread(m: Motor): string {
   return left <= 0 ? 'Bald tyres' : Math.max(1,Math.round(left*100)) + '% tread left';
 }
 export const keepTyres = (m: Motor): string => ill(m,'tyres') >= TROUBLE ? 'Keep them and there is less grip, especially in the wet.' : 'Keep them and there is a little less grip next time.';
-export const newSet = (sh: Shell, m: Motor): string => `New set ${pounds(sh.book.price(m,'tyres'))} · ${repairMinutes('tyres',ill(m,'tyres'))} min`;
+export const newSet = (sh: Shell, m: Motor, minutes = repairMinutes('tyres',ill(m,'tyres'))): string => `New set ${pounds(sh.book.price(m,'tyres'))} · ${minutes} min`;
 
 export class GaragePage extends Split {
   protected lines(): Row[] {
@@ -67,7 +67,7 @@ const SETS = [...TYRES, 'team'] as const;
 /** Tyres, springs and gears, as far as this car has any to choose from. `road`: what waits outside, so that a wrong set can be seen before it is driven on */
 export function fittings(sh: Shell, m: Motor, changed: () => void, road?: StageSpec): Line[] {
   const { book } = sh, free = book.free(m), fit = fitOf(m), set = (x: Partial<Fit>) => { book.setup(m, x); sh.show(null); changed(); }, need = (what: string): Child => say(what, 'dim'), third = (v: number, d: number) => Math.max(-1, Math.min(1, v + d)) as -1 | 0 | 1;
-  const { tyres = 0, suspension = 0, gearbox = 0 } = m.parts, rack = tyres > 1, knobs = suspension > 1, box = gearbox > 0, want = road && suits(road), on = tyres ? RACK[fit.tyres] : 'Road tyres';
+  const { tyres = 0, suspension = 0, gearbox = 0 } = m.parts, rack = tyres > 1, knobs = suspension > 1, box = gearbox > 0, want = road && suits(road, m.id, true), on = tyres ? RACK[fit.tyres] : 'Road tyres';
   const springs = knobs ? SPRINGS[fit.springs + 1]! : suspension ? 'Fast road' : 'As they came', gears = box ? GEARS[fit.gears + 1]! : CAR_SPEC[m.id].electric ? 'As it came' : 'As they came';
   const grip = !want ? undefined : fit.tyres === want.tyres && tyres ? 'Right for this road' : fit.tyres === 'team' && tyres ? 'Never wrong, never quite right' : !tyres && want.tyres === 'road' ? 'For once, the right place for them' : rack ? 'Wrong for this road' : `They will do their best on ${groundOf(road!)}`;
   const knob = (is: number, wish: number): string | undefined => (want ? (is === wish ? 'Right for this road' : is ? 'The other way would be quicker here' : 'As the works set them') : undefined);

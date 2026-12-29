@@ -475,3 +475,15 @@ test('from qualifying to the final, the job card comes first and the car can be 
   key('back'); expect(row()).toStartWith('Set-up'); to('Out to'); expect(text()).toContain('set-up, 14 min'); expect(book.money).toBe(0);
   expect(errors).toEqual([]);
 });
+
+test('a licence paid and finished in the other window brings the start line up to date before a second fee', async () => {
+  switchOn(); press('Career'); buy(); const { book } = host.privateer;
+  book.money = 200; book.save(); visit('Licences'); key('ok');
+  expect(text()).toContain('That leaves £188');
+  const other = new Privateer(() => later.localStorage);
+  other.enter('test', 'l1'); other.drive();
+  other.finish({ time: 30, bumps: 0, jump: 0, speed: 0, flicks: 0 }, { ills: {}, side: 1, metres: 500, spilt: 0, blame: {} });
+  key('ok'); expect(book.week).toBe(other.week); expect(book.event).toBeNull();
+  expect(text()).toContain('That leaves £176'); expect(new Privateer(() => later.localStorage).money).toBe(188);
+  key('ok', 'ok'); await until(() => screen() === 'drive'); expect(book.money).toBe(176); expect(book.event?.id).toBe('l1');
+});
