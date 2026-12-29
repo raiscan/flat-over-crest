@@ -206,10 +206,13 @@ test('five thousand keys in any order: no page stumbles, and the rest of the sto
     if (i % 200 === 199 && screen() === 'privateer') { const { book } = host.privateer; for (const { id } of LEVELS[0]!.tests) (book as unknown as { done: Set<string> }).done.add(id); if (!book.motor) { book.money = 30000; book.buy(book.ads.findIndex((_, k) => !book.shut(k))); } const turn = Math.floor(i / 200) % 3; if (turn) soon(turn === 1 ? 'lr' : 'x'); turn === 0 ? book.enter('sprint', 'l') : turn === 1 ? book.enter('rally', 'lr') : book.enter('cross', 'l'); } // so that everything has its turn; "Start over" takes the licence away again
     if (i % 1000 === 500 && screen() === 'privateer') { root.querySelectorAll('.pv-tabs .foc-tab').find(b => b.textContent === 'Cups')!.click(); root.querySelectorAll('.pv-row').find(e => e.textContent === 'Album and accounts')!.click(); key('ok'); } // the last row of a long list: chance alone comes by too seldom
     if (screen() === 'menu' || screen() === 'race') press('Career'); if (screen() === 'loading') await until(() => screen() !== 'loading');
-    if (screen() === 'drive') { runs++; game.skipCountdown(); if (dice.next() < 0.2) { key('start'); goHome(); } else { await nap(8); game.finish(); kinds.add(results.at(-1)!.privateer!.kind); } }
+    if (screen() === 'drive' && game.state.stage?.practice) {
+      const saved = kept.get('foc.v1.privateer'); key('start', 'down', 'down', 'ok');
+      expect(screen()).toBe('privateer'); expect(kept.get('foc.v1.privateer')).toBe(saved);
+    } else if (screen() === 'drive') { runs++; game.skipCountdown(); if (dice.next() < 0.2) { key('start'); goHome(); } else { await nap(8); game.finish(); kinds.add(results.at(-1)!.privateer!.kind); } }
     if (screen() === 'privateer') { seen.add(root.querySelectorAll('.foc-priv').at(-1)!.dataset.tab!); if (host.privateer.book.money < 500) host.privateer.book.money = 30000; } key(dice.pick(keys)); for (let n = 0; n < 4; n++) await Promise.resolve(); expect(['privateer', 'menu', 'race', 'loading', 'results', 'replay']).toContain(screen()); if (screen() === 'replay') key('back');
   }
-  if (screen() !== 'menu') { for (let i = 0; i < 9 && screen() !== 'menu'; i++) { if (screen() === 'loading') await until(() => screen() !== 'loading'); if (screen() === 'drive') { key('start'); if (game.state.phase === 'running') goHome(); else press('Go home'); } else key('back'); } }
+  if (screen() !== 'menu') { for (let i = 0; i < 9 && screen() !== 'menu'; i++) { if (screen() === 'loading') await until(() => screen() !== 'loading'); if (screen() === 'drive') { key('start'); if (game.state.stage?.practice) key('down', 'down', 'ok'); else if (game.state.phase === 'running') goHome(); else press('Go home'); } else key('back'); } }
   expect([...seen].sort()).toEqual(['bank', 'calendar', 'cups', 'dealer', 'events', 'garage', 'line', 'map', 'over', 'paper', 'service', 'setup', 'shelf', 'tuner']);
   // The dealer may also lend a car along the way. trial.test.ts drives it deliberately.
   expect([...kinds]).toEqual(expect.arrayContaining(['cross', 'rally', 'round', 'sprint', 'test']));
