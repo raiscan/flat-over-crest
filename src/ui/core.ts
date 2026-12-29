@@ -3,7 +3,7 @@
 import type { Portrait } from './portrait.ts';
 import type { CarId, PlaceId, RaceKind, Settings, StageSpec, TyreId } from '../contracts.ts';
 import type { InputDevice, NavInput, PadMove, PadSigns, UIHost, UIScreen } from './types.ts';
-import { add, clear, h, toggle, type Child } from './dom.ts';
+import { add, clear, h, setText, toggle, type Child } from './dom.ts';
 import { emblem, icon, type IconName } from './glyphs.ts';
 import type { Series } from './shields.ts';
 
@@ -286,9 +286,10 @@ export class Form {
     this.focus(0, false);
   }
   private build(r: FormRow, i: number): void {
-    const row = h('div', 'foc-row rise' + (r.act && !r.value ? ' act' : '') + (r.gap ? ' gap' : '') + (r.marks && r.marks.cls.length > 11 ? ' two-lines' : ''));
+    const row = h('div', 'foc-row rise' + (r.act && !r.value ? ' act' : '') + (r.gap ? ' gap' : '') + (r.marks ? ' choices' : ''));
     row.style.setProperty('--i', String(i + 2));
-    row.appendChild(h('span', 'k', r.label));
+    const label = row.appendChild(h('span', 'k', r.label));
+    this.updaters.push(() => setText(label, r.label));
     let input: HTMLInputElement | null = null;
     if (r.swatches) {
       const sw = r.swatches, box = h('div', 'foc-swatches' + (sw.cls ? ' ' + sw.cls : ''));
@@ -305,19 +306,31 @@ export class Form {
       });
       if (name) row.appendChild(h('div', 'v', box, name)); else row.appendChild(box);
     } else if (r.marks) {
-      const mk = r.marks, n = mk.cls.length, box = h('div', 'foc-marks' + (n > 11 ? ' many' : '') + (n > 16 ? ' full' : '') + (n > 22 ? ' crowd' : ''));
-      const l = h('button', 'chev', icon('left')), rr = h('button', 'chev', icon('right'));
-      l.type = rr.type = 'button';
-      l.addEventListener('click', e => { e.stopPropagation(); this.focus(i, false); this.step(-1); });
-      rr.addEventListener('click', e => { e.stopPropagation(); this.focus(i, false); this.step(1); });
+      // One line of sixteen, or two eights on a phone. The arrows turn a page, the keys still go one by one.
+      const mk = r.marks, n = mk.cls.length, size = 16, pages = Math.ceil(n / size), box = h('div', 'foc-marks'), count = h('span', 'position');
+      const pick = (k: number) => { this.focus(i, false); if (mk.current() !== k) { mk.pick(k); this.ctx.host.sound('move'); } this.update(); };
+      const arrow = (dir: -1 | 1) => {
+        const b = h('button', 'chev', icon(dir < 0 ? 'left' : 'right')); b.type = 'button';
+        b.setAttribute('aria-label', (dir < 0 ? 'Previous' : 'Next') + (pages > 1 ? ' page' : ' machine'));
+        b.addEventListener('click', e => {
+          e.stopPropagation();
+          const cur = mk.current(), page = Math.max(0, Math.floor(cur / size));
+          pick(pages === 1 ? (cur + dir + n) % n : ((page + dir + pages) % pages) * size);
+        });
+        return b;
+      };
       const els = mk.cls.map((c, k) => {
         const b = h('button', 'foc-mark ' + c, icon(c.includes('lock') ? 'lock' : c.includes('star') ? 'star' : 'dot')); b.type = 'button';
-        b.addEventListener('click', e => { e.stopPropagation(); this.focus(i, false); if (mk.current() !== k) { mk.pick(k); this.ctx.host.sound('move'); } this.update(); });
+        b.addEventListener('click', e => { e.stopPropagation(); pick(k); });
         box.appendChild(b);
         return b;
       });
-      this.updaters.push(() => { const cur = mk.current(); els.forEach((b, k) => toggle(b, 'on', k === cur)); });
-      row.appendChild(h('div', 'v', l, box, rr));
+      this.updaters.push(() => {
+        const cur = mk.current(), page = Math.max(0, Math.floor(cur / size));
+        setText(count, `${cur + 1} / ${n}`);
+        els.forEach((b, k) => { b.hidden = Math.floor(k / size) !== page; toggle(b, 'on', k === cur); });
+      });
+      row.append(count, h('div', 'v', arrow(-1), box, arrow(1)));
     } else if (r.input) {
       const def = r.input;
       input = h('input', 'foc-input');

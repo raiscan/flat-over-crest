@@ -12,7 +12,7 @@ import { inShed, TRICK } from '../shared/shed.ts';
 import { shedDoor, showDoor, trickPic } from './shed.ts';
 import { carPhoto } from './cups.ts';
 import { add, clear, h, s, svg, toggle } from './dom.ts';
-import { HELP_LINE, HELP_NAME, whereabouts } from './format.ts';
+import { HELP_LINE, HELP_NAME, machineWord, whereabouts } from './format.ts';
 import { icon, thumb } from './glyphs.ts';
 import { lookOf } from './portrait.ts';
 import { fitWords, n1, path, stroke, thumbRow, thumbsFor, tyrePic } from './setup.ts';
@@ -80,11 +80,12 @@ export class ReadyScreen implements Screen {
   constructor(private ctx: Ctx, private plan: () => Plan) {
     this.door = shedDoor(ctx);
     const page = (to: 'garage' | 'setup' | 'help') => () => ctx.open(to, true), fit = () => ctx.settings().cars[ctx.settings().car].fit;
+    const word = () => machineWord(ctx.settings().car).toLowerCase();
     const card = (cls: string, word: string, kids: Node[], say: () => string, note: () => string, act: () => void): Card => { const el = h('button', 'foc-card4 ' + cls, ...kids, h('b', '', word)); el.type = 'button'; return { el, say, note, act }; };
     this.cards = [
       card('go', 'Go!', [flagPic()], () => 'Go!', () => 'Hold on tight!', () => this.plan().go()),
-      card('', 'Car', [this.photo, this.carName], () => CAR_SPEC[ctx.settings().car].name, () => (this.plan().car ? 'The car of your season. It drives on every road.' : inShed(ctx.settings().car) ? 'Choose your car, its paint and its number.' : 'Choose your car, its paint and its tyres.'), () => { if (this.plan().car) ctx.host.sound('penalty'); else page('garage')(); }),
-      card('', 'Set up', [this.tyre, h('div', 'v', this.thumbs)], () => inShed(ctx.settings().car) ? 'Car' : 'Set up the car', () => {
+      card('', '', [this.photo, this.carName], () => CAR_SPEC[ctx.settings().car].name, () => (this.plan().car ? `The ${word()} of your season. It drives on every road.` : `Choose your ${word()}, its paint and its ${inShed(ctx.settings().car) ? 'number' : 'tyres'}.`), () => { if (this.plan().car) ctx.host.sound('penalty'); else page('garage')(); }),
+      card('', 'Set up', [this.tyre, h('div', 'v', this.thumbs)], () => inShed(ctx.settings().car) ? 'The shed' : `Set up the ${word()}`, () => {
         const id = ctx.settings().car; if (inShed(id)) return `Try the horn.  ·  ${TRICK[id].word}`;
         const f = fit(), { spec } = this.plan(); if (f.tyres !== 'team' && f.tyres !== suits(spec).tyres) return 'These are the wrong tyres for this road!';
         const thumbs = thumbsFor(f, spec, this.ctx.settings()); return thumbs === 3 ? 'Just right for this road.' : fitWords(f) === 'Team' ? 'The team picks the tyres for you.' : thumbs === 2 ? 'Nearly perfect for this road.' : 'Another set-up would suit this road better.';
@@ -114,6 +115,7 @@ export class ReadyScreen implements Screen {
       carPhoto(now.car, own.shed ? this.photo.appendChild(h('div', 'shed-pic', trickPic('door'))) : this.photo);
     }
     this.shown = portrait.look === look ? '' : now.car;
+    this.cards[1]!.el.querySelector('b')!.textContent = machineWord(now.car);
     this.lock.remove(); if (this.plan().car) this.cards[1]!.el.appendChild(this.lock);
     const setup = this.cards[2]!.el; toggle(setup, 'fun', !!own.shed); setup.querySelector('b')!.textContent = own.shed ? 'The shed' : 'Set up';
     toggle(this.carName, 'long', own.name.length > 11);
