@@ -7,6 +7,7 @@ import type { Moment, Place } from './index.ts';
 export const UPPER = .315, LOWER = .345, THIGH = .435, SHIN = .50;
 /** On the pegs the shin slopes back, and the boot is turned round its arch by so much to meet them. */
 export const ARCH = .46;
+export const KNOT: V = [.109, .545, .064]; // on the shoulder of the coat
 const { sin, cos, sqrt, atan2 } = Math;
 const point = (): V => [0, 0, 0];
 const place = (): Place => ({ at: point(), q: [0, 0, 0, 1] });

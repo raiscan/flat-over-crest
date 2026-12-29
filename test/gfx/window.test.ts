@@ -14,7 +14,7 @@ test('going straight back keeps the first car, and even a failed delivery in bet
     async firstCoat() { if (id === 'blur') { painting.resolve(); await drying.promise; } },
     dispose() { disposed.push(id); },
   }) as unknown as CarModel;
-  const car = Object.assign(Object.create(Car.prototype), { r: {}, model: body('vesper'), rig: { restart() {} } });
+  const car = Object.assign(Object.create(Car.prototype), { r: {}, people: { ready: Promise.resolve() }, model: body('vesper'), rig: { restart() {} } });
   const world: World = Object.assign(Object.create(World.prototype), { r: {}, cover: {}, car, resize() {} });
   const choose = (id: CarId) => world.apply({ ...DEFAULTS, car: id });
   const parked = Promise.withResolvers<CarModel>(), broken = Promise.withResolvers<CarModel>();

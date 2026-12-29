@@ -21,6 +21,9 @@ import type { Drawable, Renderer } from './renderer.ts';
 import { SKY_GLSL } from './sky.ts';
 import { sphereVisible } from './frame.ts';
 import { RIBBON_FRAGMENT, RIBBON_LIGHT, Ribbons } from './ribbons.ts';
+import { skin } from './people/wardrobe.ts';
+import { People } from './people/index.ts';
+import { BEND } from './people/surface.ts';
 import { bindShadow, compileSurface, type SurfacePrograms } from './surface.ts';
 import { Cargo } from './cargo.ts';
 import { MOST_DOTS } from './dots.ts';
@@ -87,6 +90,8 @@ class Rig {
     if (q) this.data.set(q, o + 8);
     else this.data.copyWithin(o + 8, o, o + 4); // The walking beam's other wheel has its own steering angle.
   }
+  wind = 0;
+  visible(row: number) { return this.data[row * 20 + 7] > 0; }
   send() { this.r.g.upload(this.table, this.data); }
 }
 
@@ -202,18 +207,28 @@ const PLACE_VERTEX = `
     if (at.w < 0.5) { rel = vec3(0.0, 0.0, 0.0); prevRel = rel; normal = vec3(0.0, 1.0, 0.0); }
     else { rel = uAt.xyz + at.xyz + qrot(q, v); prevRel = uWas.xyz + at0.xyz + qrot(q0, v); normal = qrot(q, n); }`;
 
+const GHOST = `    if (uLook.x > 0.0) { /* the ghost: a pale shape with a bright outline, always a little brighter than the place it drives through (uDirtCol.w = middle grey there) */
+      float edge = pow(1.0 - abs(dot(normalize(s.rel), s.geo)), 1.8); if (ign(gl_FragCoord.xy + 19.0) > uLook.x * mix(0.42, 1.0, edge)) discard;
+      float want = uDirtCol.w * mix(0.9, 5.0, edge) / 64.0, whole = clamp(ceil(want * 512.0), 1.0, 400.0) / 512.0; s.model = MODEL_GLOW; s.param = whole; s.albedo = mix(vec3(0.42, 0.72, 1.0), vec3(0.80, 0.95, 1.0), edge) * want / whole; s.normal = s.geo; s.rough = 0.9; return; }
+`;
 const SOLID = {
-  name: 'car', varyings: ['vec2 vUV', 'vec4 vCol', 'vec3 vRest', 'float vHurt', 'flat uvec2 vWhat', 'flat float vCopy'], twoSided: true, common: COMMON_CAR, vertexHead: VERTEX_HEAD,
-  vertex: `${PLACE_VERTEX}
+  name: 'car', varyings: ['vec2 vUV', 'vec4 vCol', 'vec3 vRest', 'float vHurt', 'flat uvec2 vWhat', 'flat float vCopy'], twoSided: true, common: COMMON_CAR,
+  vertexHead: `${VERTEX_HEAD}
+#ifdef PASS_SHADOW
+${BEND}
+#endif`,
+  vertex: `
+#ifdef PASS_SHADOW
+    if (uBlur.w < 0.0) { float squeeze; rel = uAt.xyz + bend(0, uTime.x, normal, squeeze); vCopy = 0.0; return; }
+#endif
+    ${PLACE_VERTEX}
     vUV = aUv; vCol = aColor; vRest = aPosition + rest; vHurt = hurt; vWhat = aExtra.xy; vCopy = float(gl_InstanceID);`,
   surfaceHead: `${CLOTH}
 uniform sampler2D uLivery, uFine; uniform highp sampler2DArray uCols, uBumps; uniform vec3 uLook; // ghost opacity (0 = solid), has fine bumps, snow${TRIP_GLSL}
 vec3 bumpBy(vec3 n, vec3 rel, vec2 uv, vec2 t, float strength) { vec3 dx = dFdx(rel), dy = dFdy(rel); vec2 ux = dFdx(uv), uy = dFdy(uv); vec3 a = cross(dy, n), b = cross(n, dx), T = a * ux.x + b * uy.x, B = a * ux.y + b * uy.y; float k = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-14)); return normalize(T * k * t.x * strength - B * k * t.y * strength + n * sqrt(max(0.05, 1.0 - dot(t, t)))); }`,
   surface: `
     if (uBlur.w > 0.5 && uBlur.y > 1.5 && int(floor(ign(gl_FragCoord.xy + 3.0) * uBlur.y)) != int(vCopy)) discard;
-    if (uLook.x > 0.0) { /* the ghost: a pale shape with a bright outline, always a little brighter than the place it drives through (uDirtCol.w = middle grey there) */
-      float edge = pow(1.0 - abs(dot(normalize(s.rel), s.geo)), 1.8); if (ign(gl_FragCoord.xy + 19.0) > uLook.x * mix(0.42, 1.0, edge)) discard;
-      float want = uDirtCol.w * mix(0.9, 5.0, edge) / 64.0, whole = clamp(ceil(want * 512.0), 1.0, 400.0) / 512.0; s.model = MODEL_GLOW; s.param = whole; s.albedo = mix(vec3(0.42, 0.72, 1.0), vec3(0.80, 0.95, 1.0), edge) * want / whole; s.normal = s.geo; s.rough = 0.9; return; }
+${GHOST}
     vec2 gx = dFdx(vUV), gy = dFdy(vUV); int m = int(vWhat.y) * 2; vec4 a = uMat[m], b = uMat[m + 1]; int kind = int(b.z + 0.5), layer = int(b.w); vec3 n = s.geo; float metal = b.x, coat = b.y, clean = 1.0, dial = 0.0; bool print = kind == KIND_DIAL; if (print) { kind = KIND_INSIDE; dial = uGlow[1].w; }
     s.albedo = a.rgb; s.rough = a.a; s.ao = print ? max(vCol.r, 0.55) : vCol.r; // under the hub of a needle it is pitch dark, and from there dark wedges would run across the figures
     // A hot gas, even in daylight. A solid knot in the plume must not take a shadow or a coat of mud.
@@ -317,12 +332,15 @@ export class Car implements Drawable {
   /** the lids on two upright exhausts: how far the gas lifts them, 0..1, a bang that is dying away, and a fan behind the radiator */ private lids = [0, 0]; private bang = 0; private fan = 0; /** the wheels in the mouths of two turbos */ private turbo = 0; /** how fast the fans of a fan car turn just now, 0..1: they follow the button in a quarter of a second */ private blow = 0;
   /** an electric car's paint shines: ribbons.ts */ private ribbons: Ribbons;
   /** the displays beside the wheel: for which model, where, and what they say; metres from start to finish, seconds on the road */ private trip = { of: null as CarModel | null, ...tripPlaces(undefined, -1) }; private long = 0; private clock = 0; /** where the rev counter is red without being painted so */ private red = new Float32Array(8);
+  private people: People; private nearCrew = 0;
   private lodMain = 0; private time = 0; rain = 0; /** 0 gravel, 1 road, 2 snow; wears its ring */ private tyres = [0, 0];
 
   /** `mine`: this is somebody else's car beside our own. Nobody looks out of it, and it is seen where our own is not: in our paint, our mirrors and the light of our lamps */
   constructor(private r: Renderer, private mine: Car | null = null) {
+    this.people = mine?.people ?? new People(r, GHOST);
     this.rig = new Rig(r); this.ghostRig = new Rig(r); this.prog = compileSurface(r.g, SOLID); this.glassP = mine?.glassP ?? r.g.program('car:glass', GLASS_VERTEX, GLASS_FRAGMENT); this.dropsP = mine?.dropsP ?? r.g.program('car:drops', DROPS_VERTEX, DROPS_FRAGMENT); this.ribbons = new Ribbons(mine?.ribbons.paint ?? r.g.program('car:ribbons', GLASS_VERTEX, RIBBON_FRAGMENT(COMMON_CAR)), mine?.ribbons.light ?? r.g.program('car:ribbon light', FULL_VERTEX, RIBBON_LIGHT)); this.glass = { order: 50, draw: c => { this.shine(c); this.drawGlass(c); }, motion: c => this.moveDrops(c) };
   }
+  get clothes() { return this.people.ready; }
   /** fetch the chosen car if it is not here yet; the old one stays until the new one is ready */
   async choose(id: CarId, mate?: CoDriverId) {
     this.want = id; this.reader = mate; this.shell = monsterFrame(id) ? bodyFor(id, this.livery(id).body) : undefined;
@@ -336,7 +354,7 @@ export class Car implements Drawable {
   private async bring() {
     while (!this.chosen()) {
       const id = this.want, mate = this.reader, shell = this.shell, current = () => this.want === id && this.reader === mate && this.shell === shell;
-      const m = await CarModel.load(this.r.g, id, false, this.model || shell ? { look: this.livery(id), current } : undefined, mate)
+      const m = await CarModel.load(this.r.g, id, false, this.model || shell ? { look: this.livery(id), current } : undefined, mate, this.clothes)
         .catch(e => { if (current()) throw e; return null; });
       if (!m) continue;
       if (!current()) { m.dispose(); continue; }
@@ -460,7 +478,7 @@ export class Car implements Drawable {
     const mate = id === 'piggyback' ? this.coDriver : undefined; if (this.ghostModel?.id === id && this.ghostModel.mate === mate) return this.ghostModel;
     if (!this.ghostLoading) {
       this.ghostLoading = true;
-      void CarModel.load(this.r.g, id, false, undefined, mate).then(m => {
+      void CarModel.load(this.r.g, id, false, undefined, mate, this.clothes).then(m => {
         m.paint(this.livery(id), this.metal); if (this.ghostModel && this.ghostModel !== this.model) this.ghostModel.dispose(); this.ghostModel = m;
       }, e => {
         console.warn('The ghost drives our own car for now', e); return new Promise<void>(r => setTimeout(r, 5000)); /* asked again with every picture, but the line may rest */
@@ -474,6 +492,7 @@ export class Car implements Drawable {
   private pose(rig: Rig, m: CarModel, pos: V, quat: Quat, wheels: { steer: number; spin: number; travel: number; spinRate?: number }[], car: VehicleState | null, dt: number, ghost: boolean) {
     const t = this.time, order = ['FL', 'FR', 'RL', 'RR', 'ML', 'MR'], big = CAR_SPEC[m.id].rear, slow = (k: number) => (big && k > 1 ? CAR_SPEC[m.id].radius / big[0] : 1) /* bigger wheels turn more slowly */, tow = ghost ? null : this.tow, act = ghost ? (m.id === 'piggyback' ? this.passenger?.act : this.ghostAct) : this.act; let load: Pose[] | null = null;
     const wheel = car?.handwheel ?? wheels[0].steer * 11.5 /* a ghost only says where its front wheels point */, lean = qaxis(0, 0, 1, ghost ? 0 : this.bodyLean[0] * 0.004), arms = m.arms && !this.parked ? hold(m.arms, wheel, lean) : null;
+    rig.wind = car && !this.parked ? Math.min(1, Math.abs(car.speed) / 25) : 0;
     rig.set(m.parts, pos, quat, p => {
       const n = p.name; let q: Quat = p.turn, at: V = p.at; if (act) { const own = act.pose(n, q, at); if (own !== undefined) return own; } if (n.startsWith('hands')) return arms?.[ARM_PARTS.indexOf(n as typeof ARM_PARTS[number])] ?? null;
       if (n.endsWith('_codriver') && (this.alone || this.parked && n !== 'seat_codriver')) return null;
@@ -544,12 +563,13 @@ export class Car implements Drawable {
       }
     }
     this.seen[kind === 'main' ? 0 : kind === 'shadow' ? 1 + index : 8 + index] = visible;
-    if (kind === 'main') { const d = distance * this.r.view.fov; this.lodMain = this.inside || d < 16 ? 0 : d < 48 ? 1 : 2; }
+    if (kind === 'main') { const d = distance * this.r.view.fov; this.lodMain = this.inside || d < 16 ? 0 : d < 48 ? 1 : 2; this.nearCrew = this.inside || d < 2.7 ? 0 : d < 12 ? 1 : 2; }
   }
   private bindBody(p: Program, m: CarModel, rig: Rig, eye: ArrayLike<number>, ghost: boolean) {
     const round = !ghost && this.tyres[0] === 1 && CAR_SPEC[m.id].bike && !quad(m.id);
     const plain = ghost || m.springs || m.truckWheels || quad(m.id) || m.shaped && (!!CAR_SPEC[m.id].rear || this.tyres[0] !== m.fitted); // the tread and ring are in the mesh
     const materials = (ghost ? this.ghostAct : this.act)?.materials?.(m.names, m.materials) ?? m.materials;
+    if (m.id === 'soletrader' && m.crew?.length) skin(m.crew[1], materials, m.names.indexOf('nut'));
     const at = rig.pos, was = rig.was, pe = this.r.view.prevPos; p.t('uParts', rig.table).f('uAt', at[0] - eye[0], at[1] - eye[1], at[2] - eye[2], this.scraped && !ghost ? 1 : 0).f('uWas', was[0] - pe[0], was[1] - pe[1], was[2] - pe[2], 0).f('uBodyQuat', ...rig.quat).v('uMat', materials).f('uDirt', ...(ghost ? [0, 0, 0, 0] : this.dirt) as [number, number, number, number]).f('uDirtCol', ...this.dirtColor, ghost ? 0.18 / this.r.air.exposure : 0).v('uDent', ghost ? NONE : this.dents).f('uTyre', round ? (m.fitted ? 3 : 4) : plain ? 0 : this.tyres[0], m.tread[0], m.tread[1], m.springs ? 2 : plain ? 0 : this.tyres[1]).f('uTyreBack', m.tread[2], m.tread[3]);
     if (!ghost) { this.lampGlow.set(rig.blur, 8); p.v('uGlow', this.lampGlow); } else { GHOST_GLOW.set(rig.blur, 8); p.v('uGlow', GHOST_GLOW); }
     p.v('uRed', this.red).v('uTripAt', this.trip.at).v('uTripInk', this.trip.ink).t('uLivery', m.livery).t('uFine', m.paintBumps ?? m.livery).t('uCols', m.colors).t('uBumps', m.bumps).v('uDots', m.dots).i('uDotN', ghost || !CAR_SPEC[m.id].dots ? 0 : Math.min(MOST_DOTS, this.dots)).f('uLook', ghost ? this.ghostLook() : 0, m.paintBumps ? 1 : 0, ghost ? 0 : this.snow);
@@ -563,14 +583,20 @@ export class Car implements Drawable {
       if (dark) lod = Math.min(2, lod + 1);
       this.r.g.cull('back');
     }
-    const l = m.lods[lod], g = this.r.g, copies = (rig as Rig & { copies?: number }).copies ?? 1; p.f('uBlur', 0, 1, 0, 0); g.draw(l.solid, 1, 0, l.wheels[0]); if (dark) g.draw(l.solid, 1, ...l.belly); const last = l.wheels[l.wheels.length - 1]; if (last > l.wheels[0]) { p.f('uBlur', 0, copies, m.index.get('wheel_FL') ?? 0, 1); if (!m.truckWheels) g.draw(l.solid, copies, l.wheels[0], last - l.wheels[0]); }
+    const l = m.lods[lod], g = this.r.g, copies = (rig as Rig & { copies?: number }).copies ?? 1;
+    const begin = l.helmets && this.nearCrew ? l.helmets[0] : 0, end = l.wheels[0] - (l.helmets && !this.nearCrew ? l.helmets[1] : 0);
+    p.f('uBlur', 0, 1, 0, 0); g.draw(l.solid, 1, begin, end-begin); if (dark) g.draw(l.solid, 1, ...l.belly); const last = l.wheels[l.wheels.length - 1]; if (last > l.wheels[0]) { p.f('uBlur', 0, copies, m.index.get('wheel_FL') ?? 0, 1); if (!m.truckWheels) g.draw(l.solid, copies, l.wheels[0], last - l.wheels[0]); }
     if (l.sets.length) { const ghost = rig === this.ghostRig, [a, b] = m.pieces[ghost ? m.fitted : this.tyres[0]]![ghost ? 0 : this.tyres[1]]!; g.draw(l.solid, copies, l.sets[a], l.sets[b] - l.sets[a]); }
     if (m.springs) g.cull('none');
   }
   draw(pass: 'g' | 'shadow' | 'probe', index: number) {
     if (this.absent(pass, index)) return; const g = this.r.g, m = this.model, p = this.prog[pass]; g.cull('none');
-    if (m && this.shown && this.seen[pass === 'g' ? 0 : pass === 'shadow' ? 1 + index : 8 + index]) { this.bindBody(p.use(), m, this.rig, this.eye(pass, index), this.faint); if (pass === 'probe') bindShadow(g, p, this.r.shadows.target.depth); this.drawSolid(p, m, this.rig, pass === 'g' ? this.lodMain : pass === 'probe' || index === LAMP_VIEW ? index === REAR_VIEW ? 1 : 2 : index === 0 ? Math.min(1, this.lodMain) : index === 1 ? 1 : 2, pass === 'shadow'); }
-    if (pass === 'g' && this.ghostOn) { this.bindBody(p.use(), this.ghostOn, this.ghostRig, this.eye(pass, 0), true); this.drawSolid(p, this.ghostOn, this.ghostRig, 1); }
+    if (m && this.shown && this.seen[pass === 'g' ? 0 : pass === 'shadow' ? 1 + index : 8 + index]) { this.bindBody(p.use(), m, this.rig, this.eye(pass, index), this.faint); if (pass === 'probe') bindShadow(g, p, this.r.shadows.target.depth); this.drawSolid(p, m, this.rig, pass === 'g' ? this.lodMain : pass === 'probe' || index === LAMP_VIEW ? index === REAR_VIEW ? 1 : 2 : index === 0 ? Math.min(1, this.lodMain) : index === 1 ? 1 : 2, pass === 'shadow');
+      if (m.crew?.length) this.people.draw(m.crew, this.rig, pass === 'g' ? this.nearCrew : pass === 'shadow' && !index && !this.nearCrew ? 1 : 2, this.eye(pass, index), pass === 'shadow' ? p : null, pass === 'probe', this.faint ? this.ghostLook() : 0, this.dirt, this.dirtColor);
+    }
+    if (pass === 'g' && this.ghostOn) { this.bindBody(p.use(), this.ghostOn, this.ghostRig, this.eye(pass, 0), true); this.drawSolid(p, this.ghostOn, this.ghostRig, 1);
+      if (this.ghostOn.crew?.length) this.people.draw(this.ghostOn.crew, this.ghostRig, 1, this.r.view.pos, null, false, this.ghostLook(), this.dirt, this.dirtColor);
+    }
   }
   private pane(p: Program, m: CarModel) {
     const w = WIPERS, n = Math.min(2, m.wipers.length); for (let i = 0; i < n; i++) { const q = m.wipers[i]; w.set([...q.at, q.reach * (n === 1 ? 1.25 : 1.08) /* the stream of air keeps a little more clear than the blade itself */, ...q.axis, q.sweep, ...q.rest, q.reach * 0.26], i * 12); }

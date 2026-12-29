@@ -30,7 +30,7 @@ export class Guest {
     if (key === this.look && this.here) return;
     this.look = ''; this.car.adopt(null); // first the old one goes: there may not be room for three
     const mate = look.id === 'piggyback' ? mateOf(look.mate) : undefined;
-    const m = own?.id === look.id && own.mate === mate && own.shell === bodyFor(look.id, look.livery.body) ? own.twin() : await CarModel.load(this.r.g, look.id, true, { look: look.livery }, mate);
+    const m = own?.id === look.id && own.mate === mate && own.shell === bodyFor(look.id, look.livery.body) ? own.twin() : await CarModel.load(this.r.g, look.id, true, { look: look.livery }, mate, this.car.clothes);
     m.paint(look.livery, look.metal); await m.dry();
     if (turn !== this.turn) { m.dispose(); return; }
     this.car.adopt(m); this.look = key;

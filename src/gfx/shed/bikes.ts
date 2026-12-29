@@ -3,7 +3,7 @@ import { CAR_SPEC, Surface, type CarId, type GroundHit, type Quat, type Vec3 as 
 import { FLIGHT, FRAME, LID, PAN, RECLINE, RINSE, SPIN, SPIT, STEAM, WHISTLE, CRANK, PIZZAS, type Bike, type Frame } from '../../shared/bikes.ts';
 import { clamp, lerp, saturate, smoothstep } from '../../shared/mathx.ts';
 import { Bicycle } from './secondwind.ts';
-import { ARCH, Figure, offset } from './crew.ts';
+import { ARCH, Figure, KNOT, offset } from './crew.ts';
 import { Dismount } from './descent.ts';
 import type { Act, Moment, Place } from './index.ts';
 import type { Tow } from '../tow.ts';
@@ -25,7 +25,7 @@ function rotate(out: V, q: Quat, x: number, y: number, z: number) {
 }
 const copy = (o: V, v: V) => set(o, v[0], v[1], v[2]);
 
-export const KNOT: V = [.109, .545, .064]; // on the shoulder of the coat
+export { KNOT };
 const RELEASE = .082; // the lid is clear of the top box
 
 /** A small rack of models in world space. The delivery event gives the landing height even in the stands.
