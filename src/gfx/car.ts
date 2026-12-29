@@ -486,7 +486,7 @@ export class Car implements Drawable {
   private ghostLook() { const a = (this.mine ?? this).rig.pos, b = (this.mine ? this.rig : this.ghostRig).pos, d = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); return 0.10 + 0.80 * Math.min(1, Math.max(0, (d - 2.5) / 9)); }
   private drawSolid(p: Program, m: CarModel, rig: Rig, lod: number, dark = false) {
     const l = m.lods[lod], g = this.r.g, copies = (rig as Rig & { copies?: number }).copies ?? 1; p.f('uBlur', 0, 1, 0, 0); g.draw(l.solid, 1, 0, l.wheels[0]); if (dark) g.draw(l.solid, 1, ...l.belly); const last = l.wheels[l.wheels.length - 1]; if (last > l.wheels[0]) { p.f('uBlur', 0, copies, m.index.get('wheel_FL') ?? 0, 1); if (!isTruck(m.id)) g.draw(l.solid, copies, l.wheels[0], last - l.wheels[0]); }
-    if (l.sets.length) { const [kind, ringed] = rig === this.ghostRig ? [m.fitted, 0] : this.tyres, [a, b] = m.pieces[kind]![ringed]!; g.draw(l.solid, copies, l.sets[a], l.sets[b] - l.sets[a]); }
+    if (l.sets.length) { const ghost = rig === this.ghostRig, [a, b] = m.pieces[ghost ? m.fitted : this.tyres[0]]![ghost ? 0 : this.tyres[1]]!; g.draw(l.solid, copies, l.sets[a], l.sets[b] - l.sets[a]); }
   }
   draw(pass: 'g' | 'shadow' | 'probe', index: number) {
     if (this.absent(pass, index)) return; const g = this.r.g, m = this.model, p = this.prog[pass]; g.cull('none');

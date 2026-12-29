@@ -87,6 +87,7 @@ test('the rims and the chosen tread make one run of triangles, with or without a
             expect(sets[b]).toBeGreaterThan(sets[a]);
             expect([0, 5].filter(k => a <= k && k < b)).toHaveLength(1);
             expect([1, 4, 6].filter(k => a <= k && k < b)).toEqual([[1, 4, 6][i]]);
+            expect([2, 3, 7].filter(k => a <= k && k < b)).toEqual(ring ? [[2, 3, 7][i]] : []);
           }
         });
         draws.length = 0; car.drawSolid({ f() {} }, model, ghostRig, level);

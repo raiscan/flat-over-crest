@@ -12,8 +12,8 @@ function revolve(s: Shape, line: Point[], n: number, cuts = false) {
   // Two prints around the wheel. Take the maker and motto from the shared picture, leaving out the small car's tyre size.
   for (const half of [0, 1]) for (let i = 0; i <= line.length; i++) {
     const k = i % line.length, [x, r, light] = line[k], [a, b] = slopes.at(k - 1)!, [c, d] = slopes[k], sharp = a * c + b * d < .74;
-    // Keep the lettering on the wall however many ribs there are between the shoulders.
-    const rowIndex = Math.min(k, line.length - 1 - k), tex = Math.min(.5, rowIndex / 15);
+    // The lettering occupies .09 to .22 of the picture. Finish it on the bevel, before the flat band for the ring.
+    const rowIndex = Math.min(k, line.length - 1 - k), tex = Math.min(.5, rowIndex / 15 + (rowIndex >= 2 ? .1 : 0));
     function row(u: number, v: number) {
       const l = hypot(u, v), shoulder = cuts && (rowIndex === 5 || rowIndex === 6);
       return Array.from({ length: n / 2 + 1 }, (_, j) => {
@@ -93,7 +93,7 @@ export function truckPatterns(r: number, w: number, rim: number, level: number):
   const n = [56, 32, 16][level], deep = .042 * r, wall: Point[] = [[.68 * w, rim - .006, 80], [.85 * w, rim + .025, 200], [w, rim + (r - rim) * .43, 235], [w, .82 * r, 235]];
   function rough(snow: boolean) {
     const s = new Shape('tyre'), h = level === 2 ? 0 : deep;
-    revolve(s, both([...(level === 2 ? [wall[0], wall[3]] : wall), [.93 * w, .91 * r, 200], [.8 * w, r - h, h ? 95 : 210]]), snow ? n * .75 : n);
+    revolve(s, both([...wall, [.93 * w, .91 * r, 200], [.8 * w, r - h, h ? 95 : 210]]), snow ? n * .75 : n);
     if (level < 2) bars(s, r, w, snow || level ? 16 : 24, deep, !snow && !level, snow);
     return s.part;
   }
@@ -103,8 +103,8 @@ export function truckPatterns(r: number, w: number, rim: number, level: number):
   const ring = (kind: string) => {
     const s = new Shape('ring_' + kind);
     for (const o of [-1, 1]) {
-      const line: Point[] = [[(w - .002) * o, r * .73, 220], [(w + .002) * o, r * .735, 245], [(w + .002) * o, r * .765, 245], [(w - .002) * o, r * .77, 220]];
-      revolve(s, o > 0 ? line.reverse() : line, n);
+      const line: Point[] = [[(w - .002) * o, r * .754, 220], [(w + .002) * o, r * .759, 245], [(w + .002) * o, r * .785, 245], [(w - .002) * o, r * .79, 220]];
+      revolve(s, o > 0 ? line.reverse() : line, kind === 'snow' ? n * .75 : n);
     }
     return s.part;
   };
