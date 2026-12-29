@@ -6,6 +6,7 @@ import { Press, type V, type UV, type Surface, X, Y, Z, O, plus, mul, sub, mix, 
 import { lamp, rail, front } from './open.ts';
 import { body, black, chrome, dark, sides, paint } from './touring.ts';
 import { crew, crewMaterials } from './crew.ts';
+import { helmetMaterials } from './helmets.ts';
 
 const { PI, sin, cos, max, abs } = Math, spec = CAR_SPEC.sidekick, base = 'assets/car/sidekick/';
 const bike = .36, tub = -.392, fork: V = [bike, .33, -.725], rear: V = [bike, .33, .725], third: V = [-.84, .33, .445];
@@ -266,7 +267,8 @@ function papers(p: Press) {
     p.skin(name,m,[-1,0,1],p.count(14,7,4),(v,t) => [.038*v+.069*sin(t*6)*t,-.035*t+.039*sin(t*9)+v*t*.018,.58*t-.032*v*v*t],Y);
     p.skin(name,m,[-1,0,1],p.count(11,6,3),(v,t) => [.031*v+.098*t,-.049*t+.037*sin(t*9)-t*.043,.384*t],Y);
   }
-  crew(p,'rider','wax'); crew(p,'reader','wax',{ passenger:true });
+  const stripe: [number, number] = [.991,.994];
+  crew(p,'rider','wax',{ helmet:'basin',stripe }); crew(p,'reader','wax',{ passenger:true,helmet:'jet',stripe });
 }
 
 function clocks(p: Press) {
@@ -352,7 +354,8 @@ shadow.write(base+'car_proxy.glb');
 await Bun.write(base+'car.json',JSON.stringify({ eye:spec.eye,lamps:{ head:[beam,pilot],drive:[] },exhaust:spec.pipes,brake:[stop,tail] },null,1));
 
 const tex = base+'tex/', other = 'assets/car/knucklebone/tex/', kit = await Bun.file(other+'materials.json').json();
-const materials: Record<string,unknown> = { ...crewMaterials };
+const { brass, calf, worsted } = helmetMaterials;
+const materials: Record<string,unknown> = { ...crewMaterials, brass, calf, worsted };
 for (const m of ['paint','trim','metal_bright','metal_dark','glass','lamp_glass','lamp_reflector','mirror','lamp_head','lamp_tail','lamp_brake','tyre']) {
   materials[m] = kit[m];
   if (m !== paint) for (const file of Object.values(kit[m].textures ?? {})) copyFileSync(other+file,tex+file);

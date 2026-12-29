@@ -2,8 +2,9 @@
 import { type Press, type V, type UV, X, Y, Z, mul, plus, steps } from './press.ts';
 import { KNOT } from '../../src/gfx/shed/bikes.ts';
 
-export type Helmet = 'basin' | 'jet' | 'trail' | 'cross' | 'raid' | 'race' | 'sport';
+export type Helmet = 'basin' | 'jet' | 'ace' | 'scramble' | 'dune' | 'cross' | 'trail' | 'raid' | 'club' | 'race' | 'sport' | 'tour' | 'flip';
 export const helmetMaterials = {
+  brass: { base: [.81, .406, .082] as V, metallic: .74, roughness: .32 },
   worsted: { base: [.46, .021, .016] as V, roughness: .94 },
   calf: { base: [.144, .051, .021] as V, roughness: .56 },
   iridium: { base: [.029, .18, .25] as V, roughness: .14, metallic: .84, clearcoat: 1 },
@@ -13,36 +14,50 @@ const { sin, cos, PI, abs, max, min } = Math, sides = [-1, 1], front = mul(Z, -1
 const round = (a: number): V => [sin(a), 0, -cos(a)];
 type Section = [height: number, width: number, depth: number, back?: number];
 
+export const muffled = (shape: Helmet) => shape === 'basin' || shape === 'jet' || shape === 'ace' || shape === 'dune' || shape === 'raid';
+function yarn(shape: Helmet, passenger: boolean) {
+  if (shape === 'dune' || shape === 'raid') return passenger ? ['mustard', 'wool'] : ['wool', 'wax'];
+  if (shape === 'ace') return ['serge', 'wool'];
+  if (shape === 'jet' && !passenger) return ['wool', 'worsted'];
+  return passenger ? ['wool', 'worsted'] : ['worsted', 'wool'];
+}
+
 export function helmet(p: Press, name: string, shape: Helmet, passenger: boolean, stripe?: [number, number]) {
   const near = !p.lod, n = p.count(16, 12, 6);
-  const basin = shape === 'basin', open = basin || shape === 'jet', dirt = shape === 'cross' || shape === 'trail' || shape === 'raid', sand = shape === 'raid', race = shape === 'race';
-  const shell = 'helmet', ink = 'kid', leather = 'calf', brass = 'brass', scarf = passenger ? 'wool' : 'worsted';
-  const w = open || dirt ? .139 : .134, d = open || dirt ? .154 : .163, h = open ? .148 : dirt ? .163 : .156;
+  const basin = shape === 'basin' || shape === 'ace', open = basin || shape === 'jet', clip = shape === 'scramble' || shape === 'dune';
+  const sand = shape === 'raid' || shape === 'dune', dirt = clip || shape === 'cross' || shape === 'trail' || sand;
+  const club = shape === 'club', touring = shape === 'tour' || shape === 'flip', race = shape === 'race';
+  const shell = 'helmet', ink = 'kid', leather = 'calf', brass = 'brass', [scarf, piping] = yarn(shape, passenger);
+  const sport = shape === 'sport';
+  const w = club ? .146 : touring ? .143 : open || dirt ? .139 : .134, d = open || dirt ? .154 : sport ? .15 : .163;
+  const h = club ? .17 : open ? .148 : dirt || touring ? .163 : sport ? .142 : .156;
   // The three plain patches at the foot of the livery. A drawing without a paint chart gets plain enamel.
   const colour = stripe ? 'paint' : 'scarlet', flash = stripe ? 'paint' : 'mustard';
   const paint: UV | undefined = stripe && (() => stripe), edge: UV | undefined = stripe && (() => [.84, .94]);
   // The enamel and the stripe meet on the same meridians. The racing stripe widens at the back.
   const arc = steps(near ? 10 : 6, 0, PI), quarter = n / 4;
   function hoop(a: number, b: number) {
-    const t = open ? .257 : .34 - .16 * cos(a);
+    const t = club || shape === 'ace' ? .39 : open || clip ? .257 : .34 - .16 * cos(a);
     return Math.sign(b) * (abs(b) < 1 ? t * abs(b) : t + (PI / 2 - t) * (abs(b) - 1) / (quarter - 1));
   }
-  const around = p.lod === 2 ? steps(n, -PI, PI) : steps(n, -n / 2, n / 2).map(u =>
+  const around = p.lod === 2 ? steps(n, -PI / 2, 1.5 * PI) : steps(n, -n / 2, n / 2).map(u =>
     abs(u) <= quarter ? hoop(0, u) : Math.sign(u) * (PI - hoop(PI, n / 2 - abs(u))));
-  function rings(m: string, rows: Section[], uv?: UV, shade = 1) {
+  function rings(m: string, rows: Section[], uv?: UV, us = around) {
     const ring = (a: number, j: number): V => {
       const [y, x, r, z = 0] = rows[j]; return [x * sin(a), y, z - r * cos(a)];
     };
-    p.skin(name, m, around, rows.map((_, j) => j), ring, (a, j) => {
+    p.skin(name, m, us, rows.map((_, j) => j), ring, (a, j) => {
       const u = ring(a, max(0, j - 1)), v = ring(a, min(rows.length - 1, j + 1));
       const x = rows[j][2] * sin(a), z = -rows[j][1] * cos(a);
       return [x * (v[1] - u[1]), x * (u[0] - v[0]) + z * (u[2] - v[2]), z * (v[1] - u[1])];
-    }, uv, shade, true);
+    }, uv, 1, us === around);
   }
   // From far away the opening is a row of the shell. No separate fittings.
   if (p.lod === 2) {
     const low: Section = [-.106, .111, .14, -.022], sill: Section = [-.024, w, .158, -.015], brow: Section = [.051, w, d];
-    rings(open ? scarf : shell, [low, sill]); rings('visor', [sill, brow]); rings(shell, [brow, [.121, .1, .115], [h, .002, .002]]);
+    rings(open ? scarf : shell, [low, sill]); rings('visor', [sill, brow], undefined, around.slice(0, 4));
+    rings(colour, [sill, brow], paint, around.slice(3));
+    rings(passenger ? colour : shell, [brow, [.121, .1, .115], [h, .002, .002]], passenger ? paint : undefined);
     if (dirt) p.skin(name, colour, [-1, 0, 1], 1, (s, v) => [s * .14, .098 - .053 * s * s, -.045 - v * .192 + .046 * s * s], Y, paint);
     return;
   }
@@ -55,7 +70,14 @@ export function helmet(p: Press, name: string, shape: Helmet, passenger: boolean
     }, uv);
   }
   for (const s of sides) crown(passenger ? colour : shell, steps(quarter - 1, s, s * quarter), passenger ? paint : undefined);
-  crown(passenger ? shell : colour, [-1, 0, 1], passenger ? undefined : paint);
+  if (club || shape === 'ace') {
+    // Three ribbons over the crown, with a sliver of enamel between each pair.
+    for (const side of sides) {
+      crown(passenger ? shell : colour, [.72 * side, side], passenger ? undefined : paint);
+      crown(passenger ? colour : shell, [.49 * side, .72 * side], passenger ? paint : undefined);
+    }
+    crown(flash, [-.49, 0, .49], edge);
+  } else crown(passenger ? shell : colour, [-1, 0, 1], passenger ? undefined : paint);
 
   // A press stud with a turned lip. The spindle points out of the shell.
   function stud(m: string, at: V, axis: V, r: number) {
@@ -78,7 +100,7 @@ export function helmet(p: Press, name: string, shape: Helmet, passenger: boolean
     }
     p.box(name, ink, [0, .011, .163], [.035, .069, .011]);
     p.box(name, dirt ? shell : leather, [0, .012, .17], [.024, .064, .005]);
-    stud(dirt ? ink : brass, [0, .035, .172], Z, .0075);
+    if (shape !== 'ace') stud(dirt ? ink : brass, [0, .035, .172], Z, .0075);
   }
 
   function goggles() {
@@ -96,7 +118,7 @@ export function helmet(p: Press, name: string, shape: Helmet, passenger: boolean
         }, undefined, 1, true);
       };
       if (near) rim(ink, [.067, -.042], [.067, .004], [.061, .012]);
-      rim(brass, [near ? .061 : .065, near ? .011 : -.027], [.057, .019], [.05, .019]);
+      rim(shape === 'ace' ? 'metal_bright' : brass, [near ? .061 : .065, near ? .011 : -.027], [.057, .019], [.05, .019]);
       if (near) rim('visor', [.05, .018], [.034, .023], [.0001, .025]);
       else rim('visor', [.05, .019], [.0001, .025]);
       if (near) {
@@ -113,10 +135,10 @@ export function helmet(p: Press, name: string, shape: Helmet, passenger: boolean
     // Two turns, pulled up under the bridge of the goggles. Each turn casts a narrow shadow on the next one.
     const fold = (a: number, v: number): V => {
       const nose = max(0, cos(a)), ridge = sin(PI * v);
-      const hem = -.143 + .011 * sin(a), lap = -.089 + .019 * nose + .039 * sin(a * 1.6) * nose;
+      const hem = -.108 + .007 * sin(a), lap = -.071 + .011 * nose + .031 * sin(a * 1.6) * nose;
       const high = -.036 + .027 * nose ** 2 + .029 * nose ** 16;
       const y = v <= 1 ? hem + v * (lap - hem) : lap + (v - 1) * (high - lap);
-      const r = .119 - .016 * (1 - nose) + .009 * ridge ** 2 - .008 * (v - 1) ** 2;
+      const r = .119 - .016 * (1 - nose) + .01 * ridge ** 2 - .008 * (v - 1) ** 2 - .023 * max(0, 1 - v) ** 2;
       return [r * sin(a), y, -(r + nose * (.021 + v * .022)) * cos(a) - .003 * sin(2 * PI * v)];
     };
     const row = (m: string, us: number[], vs: number[], shade: number) => p.skin(name, m, us, vs, (u, v) =>
@@ -124,7 +146,7 @@ export function helmet(p: Press, name: string, shape: Helmet, passenger: boolean
     if (!near) row(scarf, around, [0, .5, 1, 1.5, 2], 1);
     else {
       // The threads run across the width of the scarf and disappear under the second turn.
-      const piping = passenger ? 'worsted' : 'wool', left = steps(6, -PI, .22), right = steps(5, .48, PI);
+      const left = steps(6, -PI, .22), right = steps(5, .48, PI);
       const sets: [string, number[]][] = [[scarf, left], [piping, [.22, .35]], [scarf, [.35, .42]], [piping, [.42, .48]], [scarf, right]];
       for (const [m, us] of sets) row(m, us, [0, .4, .73, 1], .93);
       row(scarf, [...left, .35, .42, ...right], [1, 1.25, 1.58, 2], 1);
@@ -154,21 +176,22 @@ export function helmet(p: Press, name: string, shape: Helmet, passenger: boolean
     } else cross();
     strap();
   } else road();
-  if (passenger) {
-    radio();
-    // A short peak and mouthpiece for the passenger looking down at the page.
-    if (dirt) for (const { position: v, normal: n } of p.node(name).parts) for (let i = 2; i < v.length; i += 3) if (v[i] < -.125) {
-      v[i] = -.125 + (v[i] + .125) * .75; n[i] /= .75;
-      const k = Math.hypot(n[i - 2], n[i - 1], n[i]) || 1;
-      n[i - 2] /= k; n[i - 1] /= k; n[i] /= k;
+  if (passenger || touring) radio();
+  if (passenger && (dirt || touring)) {
+    // The reader leans down over the page. Shorten the mouthpiece or the outer screen, keeping the back and the knots put.
+    const k = dirt ? .75 : .84;
+    for (const { position: v, normal: n } of p.node(name).parts) for (let i = 2; i < v.length; i += 3) if (v[i] < -.125) {
+      v[i] = -.125 + (v[i] + .125) * k; n[i] /= k;
+      const length = Math.hypot(n[i - 2], n[i - 1], n[i]) || 1;
+      n[i - 2] /= length; n[i - 1] /= length; n[i] /= length;
     }
   }
 
   // A long peak for the rider. The short one behind must clear the rider when the reader looks down.
   function cross() {
     const top = (u: number, v: number): V => {
-      const t = abs(u), end = passenger ? .196 : .267;
-      return [u * (.142 + .013 * v - .028 * v ** 3), .098 + .029 * sin(v * 2.38) - .046 * t ** 2 - .013 * v ** 4,
+      const t = abs(u), end = passenger ? .196 : clip ? .221 : .267;
+      return [u * (.142 + .013 * v - .028 * v ** 3), .098 + (clip ? .014 : .029) * sin(v * 2.38) - .046 * t ** 2 - .013 * v ** 4,
         -.081 - (end - .081) * v + t * t * .056];
     };
     const across = steps(near ? 10 : 6, -1, 1);
@@ -202,6 +225,8 @@ export function helmet(p: Press, name: string, shape: Helmet, passenger: boolean
     rail(flash, near ? [[0, 0], [.003, .005], [.012, .004], [.015, -.012]] : [[0, 0], [.015, -.005]]);
     if (near) rail(ink, [[.015, -.012], [.015, -.039]]);
     p.skin(name, ink, [-1, 0, 1], [0, 1], (u, v) => [.042 * u * (1 - .72 * v), -.054 + .066 * v - .011 * abs(u), -.201 + .029 * abs(u) + .015 * v], front);
+    if (sand) wrap();
+    if (clip) { guard(); return; }
     // Air behind the chin bar. The cheeks turn into a flat at the mouthpiece.
     const chin = (u: number, v: number): V => {
       const t = abs(u), f = min(1, t * 1.4);
@@ -223,7 +248,31 @@ export function helmet(p: Press, name: string, shape: Helmet, passenger: boolean
       }
     }
     grille(-.081, -.231, .047, .033);
-    if (sand) wrap();
+  }
+
+  // A moulding snapped to an open helmet. Daylight between the ribs, and a snap at either ear.
+  function guard() {
+    const slots = near ? [-1.37, -1.14, -.86, -.65, -.5, -.38, -.26, -.14, -.055, .055, .14, .26, .38, .5, .65, .86, 1.14, 1.37] : steps(10, -1.37, 1.37);
+    const guard = (a: number, v: number, inset = 0): V => {
+      const c = cos(a), r = 1 - .044 * v * v - inset;
+      return [.151 * sin(a) * r, -.05 - .029 * c + (.027 + .016 * c) * v, -.01 - .2 * c * r];
+    };
+    const panel = (u: number[], v: number[]) => p.skin(name, shell, u, v, guard, (a, t) => [sin(a), t * .5, -cos(a)]);
+    if (!near) { panel(slots, [-1, 0, 1]); grille(-.078, -.214, .063, .022); return; }
+    panel(slots, [-1, -.52]); panel(slots, [.52, 1]);
+    for (let i = 0; i < slots.length - 1; i++) {
+      const l = slots[i], r = slots[i + 1];
+      if (i < 3 || i > 13 || !(i % 2)) panel([l, r], [-.52, .52]);
+      else {
+        p.skin(name, ink, [l, r], [-.52, .52], (a, v) => guard(a, v, .054), round);
+        for (const a of [l, r]) p.skin(name, shell, [0, .054], [-.52, .52], (k, v) => guard(a, v, k), X, undefined, .67);
+      }
+    }
+    for (const s of sides) {
+      const at = guard(1.23 * s, 0);
+      stud(ink, at, mul(X, s), .015); stud('metal_bright', plus(at, X, s * .005), mul(X, s), .008);
+      p.skin(name, colour, slots, [.75 * s, .95 * s], (a, t) => guard(a, t, -.012), round, paint);
+    }
   }
 
   function grille(y: number, z: number, w: number, h: number) {
@@ -243,7 +292,7 @@ export function helmet(p: Press, name: string, shape: Helmet, passenger: boolean
     // All the paint shares vertices with the chin piece. On a tucked rider the underside is in full view.
     const cheek = (a: number, j: number): V => {
       const s = sin(a), c = cos(a), back = (1 - c) * .5;
-      const rise = .056 * back ** 2 + .009 * sin(a) ** 2 - .007 * sin(2 * a) ** 2;
+      const rise = club ? .017 * back : touring ? .041 * back : .056 * back ** 2 + .009 * sin(a) ** 2 - .007 * sin(2 * a) ** 2;
       const row: Section[] = [[-.117, .002, .002], [-.129 + .035 * back, .092, .112, -.03],
         [-.12 + .036 * back, .114, .14, -.035], [-.096 + rise, w - .004, .168, -.024],
         [-.071 + rise, w + .002, .174, -.018], [-.065 + rise, w + .002, .175, -.018],
@@ -253,13 +302,28 @@ export function helmet(p: Press, name: string, shape: Helmet, passenger: boolean
     };
     const course = (m: string, js: number[], uv?: UV) => p.skin(name, m, around, js, cheek,
       (a, j) => [sin(a), [-8, -2, -1, -.37, -.14, -.09, .06, .1][j], -cos(a)], uv, 1, true);
-    course(ink, [0, 1, 2]); course(shell, [2, 3]); course(passenger ? flash : colour, [3, 4], passenger ? edge : paint);
-    if (near) course(ink, [4, 5]);
-    course(shell, [near ? 5 : 4, 6, 7]);
+    course(ink, [0, 1, 2]); course(shell, [2, 3]);
+    course(club ? shell : passenger ? flash : colour, [3, 4], club ? undefined : passenger ? edge : paint);
+    if (near) course(club ? colour : ink, [4, 5], club ? paint : undefined);
+    course(passenger && touring ? colour : shell, [near ? 5 : 4, 6, 7], passenger && touring ? paint : undefined);
+    if (club) return bubble();
+    if (touring) {
+      if (near) for (const s of sides) {
+        // Follow the sides of the moulding down from the hinge to the trim below the jaw.
+        const seam = (a: number, j: number): V => {
+          const [x, y, z] = cheek(s * around[3 * quarter - 1], j), [u, , v] = cheek(s * PI / 2, j);
+          const r = .24 + .15 * (j - 2) + .075 * a;
+          return [x + r * (u - x) + .003 * s, y, z + r * (v - z)];
+        };
+        p.skin(name, ink, [0, 1], [2, 3, 4, 5, 6], seam, mul(X, s));
+        if (shape === 'flip') p.box(name, ink, seam(.5, 4), [.01, .015, .029]);
+      }
+      return tour();
+    }
 
     const spoiler = (a: number, v: number): V => {
       const k = cos(a), wing = max(0, 1 - (a / 1.23) ** 2);
-      return [(w + .004 * v) * sin(a), .032 + .016 * k + .024 * v * wing, (d - .009 + .039 * v) * k];
+      return [(w + .004 * v) * sin(a), .032 + .016 * k + (sport ? .011 : .024) * v * wing, (d - .009 + (sport ? .024 : .039) * v) * k];
     };
     const lip = steps(near ? 10 : 6, -1.2, 1.2);
     p.skin(name, colour, lip, [0, 1], spoiler, Y, paint);
@@ -294,9 +358,65 @@ export function helmet(p: Press, name: string, shape: Helmet, passenger: boolean
     grille(-.075, -.205, .041, .021);
   }
 
+  // The first full faces had a large, almost square window and press studs all round.
+  function bubble() {
+    const u = steps(near ? 12 : 8, -1, 1), v = near ? [-1, -.52, .48, 1] : [-1, 1];
+    const lens = (a: number, t: number, rim = 0): V => {
+      const q = a * (1.18 + .1 * rim), r = 1 - .038 * t * t;
+      return [(.161 + .002 * rim) * sin(q) * r, .012 + t * (.058 + .008 * rim - .006 * a ** 6), -.201 * cos(q) * r - .008 + .007 * t];
+    };
+    p.skin(name, 'visor', u, v, lens, (a, t) => [sin(1.18 * a), .29 * t + .15, -cos(1.18 * a)]);
+    for (const s of sides) {
+      p.skin(name, ink, u, [0, 1], (a, t) => lens(a, s, t), a => round(1.18 * a));
+      p.skin(name, ink, v, [0, 1], (a, t) => lens(s, a, t), mul(X, s));
+      if (!near) continue;
+      for (const t of sides) stud('metal_bright', lens(s, .81 * t), mul(X, s), .009);
+      stud('metal_bright', [s * .037, .086, -.155], front, .008);
+    }
+    if (near) for (let i = -2; i <= 2; i++) {
+      const a = i * .151, at: V = [.128 * sin(a), -.085, -.192 + .028 * abs(a)];
+      p.lathe(name, ink, at, round(a), [[-.003, .007], [.001, .006], [.001, .0001]], 7);
+    }
+  }
+
+  // A short tinted screen behind a clear one. The moving jaw of the flip-up meets the temple hinge.
+  function tour() {
+    const flip = shape === 'flip', u = steps(near ? 12 : 8, -1.45, 1.45), v = near ? [-1, -.42, .48, 1] : [-1, 1];
+    const lens = (a: number, t: number, lift = 0): V => {
+      const c = cos(a), k = 1 - .036 * t * t, r = .153 + lift;
+      return [r * k * sin(a), .01 + t * (.038 + (flip ? .025 : .017) * c), -(.191 + lift) * k * c - .018 + .01 * t];
+    };
+    p.skin(name, 'wool', u, v, lens, round, undefined, .5);
+    const tint = (a: number, t: number) => lens(a, t < 0 ? t * (.55 - .33 * max(0, 1 - abs(a) * 2.7)) : t, .003);
+    p.skin(name, 'visor', u, v, tint, (a, t) => [sin(a), .21 * t + .12, -cos(a)]);
+    if (near) p.skin(name, 'lamp_glass', u, v, (a, t) => lens(a, t, .007), (a, t) => [sin(a), .41 * t + .17, -cos(a)]);
+    for (const s of sides) {
+      p.skin(name, ink, u, [0, 1], (a, k) => lens(a, s * (1 + .14 * k), .007 - .012 * k), a => [sin(a), .37 * s, -cos(a)]);
+      if (!near) continue;
+      const at: V = [s * .15, .007, -.032];
+      stud(ink, at, mul(X, s), flip ? .03 : .024);
+      stud('metal_bright', plus(at, X, s * .005), mul(X, s), .017);
+      stud(ink, plus(at, X, s * .01), mul(X, s), .009);
+      p.skin(name, ink, [0, .5, 1], [0, 1], (t, j) => {
+        const x = .033 + .049 * t, y = .095 + .009 * j - .014 * t;
+        return [s * x, y, -d * Math.sqrt(1 - (x / w) ** 2 - ((y - .054) / (h - .054)) ** 2) - .002];
+      }, front);
+      // A pair of vents just below the broad end of the stripe.
+      const back = [s * .045, s * .22, s * .39, s * .54];
+      const cowl = (a: number, t: number): V => {
+        const r = t === 0 || t === 3 ? .155 : .171, y = [.028, .033, .047, .057][t] + .01 * abs(a);
+        return [.86 * r * sin(a), y, r * cos(a)];
+      };
+      p.skin(name, ink, back, [0, 1, 2], cowl, Z);
+      p.skin(name, flash, back, [2, 3], cowl, Y, edge);
+      for (const a of [back[0], back[3]]) p.skin(name, ink, [1, 2], [0, 1], (i, k) => plus(cowl(a, i), Z, -.02 * k), mul(X, s));
+    }
+    grille(-.081, -.201, .037, .017);
+  }
+
   function radio() {
     const z = open ? -.19 : dirt ? -.235 : -.213;
-    const lead: V[] = [[-.148, -.035, -.007], [-.149, -.062, -.083], [-.114, -.072, z * .76], [-.06, -.074, z]];
+    const lead: V[] = [[-.148, -.035, -.007], [-.149, -.062, -.083], [-.114, -.072, z * .76], [passenger ? -.06 : -.086, -.074, passenger ? z : z + .034]];
     const hub: V = [-.135, -.031, .007];
     if (near) {
       const rim = [[0, 1], [.76, 1], [1, .57], [1, -.54], [.68, -1], [-.55, -1], [-1, -.41], [-1, .45], [-.64, 1], [0, 1]];
@@ -308,28 +428,28 @@ export function helmet(p: Press, name: string, shape: Helmet, passenger: boolean
     } else p.box(name, ink, [-.144, -.032, .004], [.029, .044, .081]);
     for (let i = 1; i < lead.length; i++) p.tube(name, ink, lead[i - 1], lead[i], .005, near ? 5 : 3);
     p.lathe(name, ink, lead[3], X, [[-.017, .007], [-.009, .018], [.018, .018], [.027, .002]], near ? 8 : 4);
-    if (near) {
-      const cord = (t: number): V => [-.143 + .01 * cos(t * PI * 8) + .042 * t ** 3, -.049 - t * .098, .029 + .01 * sin(t * PI * 8) - .055 * t ** 2];
+    if (near && passenger) {
+      const cord = (t: number): V => [-.143 + .01 * cos(t * PI * 8) + .052 * t ** 2, -.049 - t * .081, .029 + .01 * sin(t * PI * 8) - .057 * t ** 2];
       p.skin(name, ink, steps(22), [-1, 1], (t, u) => plus(cord(t), Y, u * .003), a => [-1, 0, sin(a * PI * 8)]);
     }
   }
 }
 
 /** The knot belongs to the collar so turning to look round a bend can't drag the tails through a shoulder. */
-export function muffler(p: Press, root: string, passenger: boolean, loose: boolean) {
-  if (p.lod === 2) return;
-  const name = root + 'chest', m = passenger ? 'wool' : 'worsted', trim = passenger ? 'worsted' : 'wool', n = p.count(12, 10, 6);
-  const tie: V = loose ? KNOT : [0, .514, .111];
+export function muffler(p: Press, root: string, shape: Helmet, passenger: boolean, loose: boolean) {
+  if (p.lod === 2 || !muffled(shape)) return;
+  const name = root + 'chest', [m, trim] = yarn(shape, passenger), n = p.count(12, 10, 6);
+  const tie: V = loose ? KNOT : [0, .508, .112];
   p.skin(name, m, steps(n, -PI, PI), p.lod ? [0, .47, 1] : [0, .28, .63, 1], (a, v) => {
-    const r = .096 + .032 * sin(v * PI);
-    return [r * sin(a), .477 + .08 * v - .009 * sin(2 * a), -.006 - r * cos(a)];
+    const r = .095 + .035 * sin(v * PI);
+    return [r * sin(a), .47 + .096 * v - .009 * sin(2 * a), -.006 - r * cos(a)];
   }, (a, v) => [sin(a), 2 * v - 1, -cos(a)], undefined, .88, true);
   p.lathe(name, m, tie, [.31, .87, -.41], [[-.036, .011], [-.013, .037], [.014, .033], [.036, .012]], p.lod ? 5 : 6);
   if (!loose) return; // The Sidekick's long silk and woollen ends have their own pivots.
   const ends = root + 'scarf';
   for (const s of sides) {
     const tail = (u: number, v: number): V => {
-      const x = .032 * u * (.55 + .45 * v) + (.09 + s * .033) * v, z = (.202 + .042 * s) * v;
+      const x = .032 * u * (.55 + .45 * v) + (.099 + s * .026) * v, z = (.155 + .035 * s) * v;
       const twist = .34 + v * (s * .87 - .53);
       return [x + .02 * v - .022 * u * (1 - cos(twist)), (.011 + s * .018) * v + .013 * sin(v * 7 + s) * v + .034 * u * sin(twist) - .006 * u * u, z];
     };

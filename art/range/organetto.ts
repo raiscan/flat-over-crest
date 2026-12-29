@@ -5,7 +5,7 @@ import { all, arch, block, c, cover, flank, hull, line, peg, pot, sheet, silence
 import { arm, bars, body, blue, bright, clocks, crosser, cycle, dark, drive, fork, hide, legs, pipe, plate, board, rubber, sides, paint, type Make } from './motorcycle.ts';
 
 const { sin, cos, PI } = Math, head: V = c(0, .575, .941), tail: V = c(0, -.995, .828);
-const make: Make = { ...crosser, rims: [.2286, .2286], blocks: [0, 28, .006, .036], discs: { front: .15, rear: 0, two: true }, legs: [.1, .47, .0275, .019, bright], top: 1.0, lead: .03, stand: .22, clothes: 'wax', mate: 'rally', block: [.5, .6], rim: { base: [.76, .76, .75], metallic: .95, roughness: .18 },
+const make: Make = { ...crosser, helmets: ['club', 'jet'], rims: [.2286, .2286], blocks: [0, 28, .006, .036], discs: { front: .15, rear: 0, two: true }, legs: [.1, .47, .0275, .019, bright], top: 1.0, lead: .03, stand: .22, clothes: 'wax', mate: 'rally', block: [.5, .6], rim: { base: [.76, .76, .75], metallic: .95, roughness: .18 },
   bend: [[.07, .99, -.365], [.15, 1.045, -.35], [.215, 1.062, -.285]],
   own: { alloy: { base: [.6, .6, .59], roughness: .34, metallic: .88 }, soot: { base: [.028, .028, .03], roughness: .5, metallic: .3 } } };
 await cycle('organetto', make, head, tail, p => {

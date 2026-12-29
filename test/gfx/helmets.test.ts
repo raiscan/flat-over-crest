@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { FRAME } from '../../src/shared/bikes.ts';
 import { vehicleState } from '../../src/game/pose.ts';
 import { parseGLB } from '../../src/gfx/glb.ts';
 import { add, length, rotate, sub } from '../../src/gfx/mat.ts';
@@ -45,5 +46,24 @@ test('the short peak clears the rider when the reader looks down at the notes', 
   for (const [speed, brake, up] of [[0, 0, 0], [14, 0, 0], [14, 1, 0], [28, 0, 1]]) {
     car.speed = speed; car.brake = brake; car.shed = [1, 0, up, 0]; act.update(m);
     expect(extent('crew_mate_head', -1) - extent('crew_rider_head', 1)).toBeGreaterThan(.005);
+  }
+});
+
+test('both helmets wear the paint of the bike and keep an opening at every distance', async () => {
+  for (const id of [...Object.keys(FRAME), 'sidekick']) {
+    const folder = 'assets/car/' + id + '/', materials = await Bun.file(folder + 'tex/materials.json').json();
+    for (const suffix of ['', '_lod1', '_lod2']) {
+      const nodes = parseGLB(await Bun.file(folder + 'car' + suffix + '.glb').arrayBuffer());
+      const heads = nodes.filter(n => /^crew_(rider|mate|reader)_head$/.test(n.name));
+      expect(heads).toHaveLength(2);
+      for (const { name, parts } of heads) {
+        const where = id + suffix + ' ' + name;
+        expect(parts.some(p => p.material === 'visor' || p.material === 'iridium'), where).toBeTrue();
+        const paint = parts.find(p => p.material === 'paint');
+        expect(paint?.uv?.length, where).toBeGreaterThan(0);
+        expect(paint!.uv!.every(n => n >= 0 && n < 1), where).toBeTrue();
+        for (const part of parts) expect(materials[part.material], where + ' ' + part.material).toBeDefined();
+      }
+    }
   }
 });

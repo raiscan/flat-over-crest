@@ -5,7 +5,7 @@ import { all, arch, beam, block, c, flank, hull, line, sheet, vee } from './body
 import { bars, blue, body, bright, clocks, crosser, cycle, dark, drive, flow, pipe, plate, board, rubber, sides, paint, type Make } from './motorcycle.ts';
 
 const { sin, cos, PI } = Math, head: V = c(0, .3, 1.205), tail: V = c(0, -1.52, .46), wood = 'wood';
-const make: Make = { ...crosser, rims: [.267, .2032], blocks: [0, 28, .006, .036], legs: [.078, .5, .0215, .0165, bright], top: 1.225, discs: { front: 0, rear: 0 }, stand: .2, clothes: 'wax', mate: 'tweed', block: [.42, .3], rim: { base: [.74, .74, .73], metallic: .95, roughness: .2 },
+const make: Make = { ...crosser, helmets: ['jet', 'club'], rims: [.267, .2032], blocks: [0, 28, .006, .036], legs: [.078, .5, .0215, .0165, bright], top: 1.225, discs: { front: 0, rear: 0 }, stand: .2, clothes: 'wax', mate: 'tweed', block: [.42, .3], rim: { base: [.74, .74, .73], metallic: .95, roughness: .2 },
   bend: [[.055, 1.15, -.03], [.1, 1.2, -.035], [.185, 1.45, .16], [.225, 1.53, .28]],
   own: { alloy: { base: [.6, .6, .59], roughness: .34, metallic: .88 }, wood: { base: [.42, .235, .095], roughness: .55 }, fringe: { base: [.62, .075, .03], roughness: .6 }, soot: { base: [.028, .028, .03], roughness: .5, metallic: .3 } } };
 /** the canvas: stripes across */

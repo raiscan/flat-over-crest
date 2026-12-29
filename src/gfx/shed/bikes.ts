@@ -23,7 +23,7 @@ function rotate(out: V, q: Quat, x: number, y: number, z: number) {
 }
 const copy = (o: V, v: V) => set(o, v[0], v[1], v[2]);
 
-export const KNOT: V = [.109, .535, .064]; // on the shoulder of the coat
+export const KNOT: V = [.109, .545, .064]; // on the shoulder of the coat
 const RELEASE = .082; // the lid is clear of the top box
 
 /** A small rack of models in world space. The delivery event gives the landing height even in the stands.
@@ -389,7 +389,13 @@ export function act(id: CarId): Act {
         const back = name === 'crew_mate_scarf', coat = back ? mate.pose('crew_mate_chest')! : rider.pose('crew_rider_chest')!;
         const wind = saturate(speed / 19), t = now * 17 + (back ? 2 : 0);
         offset(tmp.at, coat.at, coat.q, KNOT[0], KNOT[1], KNOT[2]);
-        axis(tmp.q, 1, 0, 0, .55 - wind * (.68 + .14 * sin(t) + .08 * sin(1.41 * t)));
+        // On the way off and on again the reader passes the rider's shoulder. The ends spill out sideways.
+        const free = fall ? smoothstep(0, .046, fall) * (1 - smoothstep(.94, 1, fall)) : 0;
+        axis(tmp.q, 1, 0, 0, lerp(.55 - wind * (.68 + .14 * sin(t) + .08 * sin(1.41 * t)), -.8, free));
+        if (free) {
+          const pass = 1 - smoothstep(.092, .15, fall) + smoothstep(.82, .91, fall);
+          axis(loose.q, 0, 1, 0, .73 * free * pass); mul(tmp.q, loose.q, tmp.q);
+        }
         mul(tmp.q, coat.q, tmp.q);
         if (!fall) return tmp;
         rotate(loose.at, upright.q, tmp.at[0], tmp.at[1], tmp.at[2]); mul(loose.q, upright.q, tmp.q); return loose;
