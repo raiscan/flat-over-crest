@@ -3,6 +3,7 @@ import { CAR_SPEC, Hit, type CarId, type CameraMode, type Ground, type SceneFram
 import { landing, slide } from '../shared/climb.ts';
 import { frameOf, type Frame } from '../shared/bikes.ts';
 import { clamp, damp, lerp, saturate, smoothstep, wrapPi } from '../shared/mathx.ts';
+import { follow } from './catching.ts';
 import { factsOf } from '../shared/places.ts';
 
 export const DRIVE_CAMERAS: readonly CameraMode[] = ['chase', 'far', 'bonnet', 'bumper', 'cockpit'];
@@ -45,6 +46,7 @@ export class CameraRig {
   private shotTime = 0;
   private recheck = 0;
   private time = 0;
+  downhill?: SceneFrame['cheese'];
   private heading = 0;
   private aimHeading = 0;
   private aimPitch = 0;
@@ -258,20 +260,23 @@ export class CameraRig {
 
   private trackside(car: VehicleState, dt: number): boolean {
     const list = this.stage.cameras, fast = Math.max(0, car.speed), hill = this.stage.spec.hill;
+    const down = !!this.downhill;
     this.shotTime += dt;
     this.recheck -= dt;
     if (this.recheck <= 0) {
       this.recheck = hill ? 0 : 0.18;
       const current = list[this.shot], reach = Math.max(115, fast * 2.4); // a tree that hides the car for a moment ends no shot
+      const passed = current && (down ? car.s < current.s - 28 || car.s > current.s + reach + 20 : car.s > current.s + 28 || car.s < current.s - reach - 20);
       this.blind = current && !this.lineClear(current.x, current.y, current.z) ? this.blind + 1 : 0;
-      if (!current ? this.shotTime > 2 || this.mustCut : this.shotTime > 0.75 && (car.s > current.s + 28 || car.s < current.s - reach - 20) || this.blind > (hill ? 0 : 3)) {
+      if (!current ? this.shotTime > 2 || this.mustCut : this.shotTime > 0.75 && passed || this.blind > (hill ? 0 : 3)) {
         let chosen = -1, score = Infinity;
         for (let i = 0; i < list.length; i++) {
-          const q = list[i], ahead = q.s - car.s;
-          if (q.kind === 'heli' || ahead < fast * 1.4 - 28 && !(this.mustCut && ahead > -22) || ahead > reach || this.wide && this.leafy(q.x, q.y, q.z) && q.kind === 'high') continue;
+          const q = list[i], ahead = down ? car.s - q.s : q.s - car.s;
+          const behind = down ? ahead < -28 : ahead < fast * 1.4 - 28 && !(this.mustCut && ahead > -22);
+          if (q.kind === 'heli' || behind || ahead > reach || this.wide && this.leafy(q.x, q.y, q.z) && q.kind === 'high') continue;
           const rank = Math.abs(ahead - 25) + (ahead < 0 ? 25 : 0);
           if (rank >= score || !this.lineClear(q.x, q.y, q.z) || this.veiled(q.x, q.y, q.z, this.head[0], this.head[1], this.head[2])) continue;
-          const road = this.stage.road, by = clamp(Math.round(q.s - 12 - road.s0), 0, road.count - 1); // and where the car will be when it is large in the picture
+          const road = this.stage.road, by = clamp(Math.round(q.s + (down ? 12 : -12) - road.s0), 0, road.count - 1); // and where the car will be when it is large in the picture
           if (!this.veiled(q.x, q.y, q.z, road.x[by], road.y[by] + 0.8, road.z[by])) { chosen = i; score = rank; }
         }
         if (chosen !== this.shot) {
@@ -284,6 +289,10 @@ export class CameraRig {
     const shot = list[this.shot];
     if (!shot) return false;
     this.arm[0] = shot.x; this.arm[1] = shot.y; this.arm[2] = shot.z;
+    // Look in from below the gate. Behind the people you see nothing but their hats.
+    if (down && shot.s > this.stage.road.length) { this.arm[0] = 7; this.arm[1] += .65; this.arm[2] += 9; }
+    // On the steep face keep the giant beyond the rider as it comes past.
+    else if (down && shot.x > 0) { this.arm[0] = -shot.x; this.arm[1] = this.ground.height(-shot.x, shot.z) + 3.6; }
     return true;
   }
 
@@ -385,7 +394,7 @@ export class CameraRig {
         const along = this.heading + (lookBack ? Math.PI : 0), sx = Math.sin(along), sz = Math.cos(along);
         const slope = (this.ground.height(p[0] - 8 * sx, p[2] - 8 * sz) - p[1]) / 8;
         aim[0] = arm[0] - sx * 8; aim[2] = arm[2] - sz * 8;
-        aim[1] = arm[1] + 8 * (slope + (lookBack ? -.15 : .16 - .26 * smoothstep(12, 45, car.s)));
+        aim[1] = arm[1] + 8 * (slope + (this.downhill ? .06 : lookBack ? -.15 : .16 - .26 * smoothstep(12, 45, car.s)));
         fov = 70;
       }
       near = 0.07;
@@ -426,6 +435,9 @@ export class CameraRig {
       aim[0] = head[0] + v[0] * 0.09; aim[1] = head[1]; aim[2] = head[2] + v[2] * 0.09;
       const d = Math.hypot(arm[0] - aim[0], arm[1] - aim[1], arm[2] - aim[2]);
       fov = fixed ? clamp(2 * Math.atan((4.4 + long * 1.3) / Math.max(3, d)) / RAD, 15, 58) : 45;
+    } else if (this.downhill) {
+      if (isOnboard) view.mode = 'chase';
+      fov = follow(this.downhill, car, this.ground, arm, aim, mode === 'far', lookBack);
     } else if (hill) {
       if (isOnboard) view.mode = 'chase';
       // Stand off one footrest as the ground comes up. Keep the horizon level so both wheels and the drop are in view.
@@ -456,6 +468,12 @@ export class CameraRig {
       aim[1] = y + lerp(far ? 3.75 - 1.2 * high : 1.81 - .87 * high, .43 + .41 * smoothstep(1.3, 2.1, t) - .7 * wide, down) + (.43 - .71 * smoothstep(.42, .84, fall)) * near + edge * .31;
       if (hold) aim[1] += near * clamp((p[1] - py - 1.1) * .36, 0, .68); // room for the bike above the rider's head
       fov = lerp((far ? 54 : 56) + high + speedMix * 4, 58, down) + edge * 3;
+      if (hill === 'cheese') {
+        // A fast bike can meet a wheel in under a second after it reappears over the top of a side view.
+        const look = smoothstep(3, 39, car.s) * (1 - down) * (1 - win);
+        aim[1] = lerp(aim[1], arm[1] + .264 * distance, look);
+        fov += (far ? 13 : 17) * look;
+      }
       if (hill === 'grass' && (car.s > 48 || fall)) {
         this.aboveRocks(px, py + .97 - .23 * smoothstep(.25, .81, fall), pz, dt, cut);
       } else this.overStone = 0;

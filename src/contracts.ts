@@ -49,7 +49,7 @@ export type LookId = (typeof LOOKS)[number];
 
 export interface StageSpec {
   /** A short motorcycle hill climb. The finish is the lip, and the score is height. */
-  hill?: 'sand' | 'grass' | 'rock';
+  hill?: 'sand' | 'grass' | 'rock' | 'cheese';
   /** A fixed road driven from its finish, with a record of its own */
   back?: true;
   /** 'glen-1', 'glen-1-back', or 'random-<place>-<seed>' */
@@ -398,6 +398,7 @@ export interface Vehicle {
 export type CameraMode = 'chase' | 'far' | 'bonnet' | 'bumper' | 'cockpit' | 'replay' | 'menu';
 
 export interface AudioFrame {
+  cheese?: import('./shared/cheese.ts').CheeseFrame;
   hill?: StageSpec['hill'];
   car: VehicleState;
   camera: { pos: Vec3; forward: Vec3; up: Vec3; vel: Vec3; mode: CameraMode };
@@ -754,6 +755,8 @@ export interface SceneFrame {
   car: VehicleState | null;
   /** best run so far, drawn as a see-through car; null = none */
   ghost: CarPose | null;
+  /** What is coming down the fourth hill. Also set during replays. */
+  cheese?: import('./shared/cheese.ts').CheeseFrame;
   /** The rider stays at the point of the fall while the bike goes back down. */
   hill?: StageSpec['hill'];
   /** Where the back tyre got to on the best climb to date. Stable for the whole run. */

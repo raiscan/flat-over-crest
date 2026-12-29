@@ -172,6 +172,7 @@ export interface TwoHost {
 }
 
 export interface StartOptions {
+  /** Start on the summit after winning the climb. */ down?: boolean;
   /** Borrowed or chosen for this climb. The garage selection stays as it was. */ bike?: Bike;
   ghost: boolean;
   /** the test or rally of the career this is driven for */ career?: string;
@@ -190,7 +191,7 @@ export interface StartOptions {
  * and allocates nothing.
  */
 export interface HudFrame {
-  climb?: Pick<HillBike, 'id' | 'height' | 'time' | 'hill' | 'end' | 'started'>;
+  climb?: Pick<HillBike, 'id' | 'height' | 'time' | 'hill' | 'end' | 'started' | 'down'>;
   climbTry?: number;
   /** m/s along the car's nose (the interface converts to the chosen units) */
   speed: number;
@@ -448,7 +449,7 @@ export interface UIHost {
   record(stageId: string): StageRecord | null;
   /** the cars' own medals: how many a car has, and whether it has earned the golden sticker */
   medals?: { count(car: CarId): [gold: number, silver: number, bronze: number]; golden(car: CarId): boolean };
-  readonly hillBook?: Pick<HillBook, 'best' | 'help'>;
+  readonly hillBook?: Pick<HillBook, 'best' | 'help' | 'down'>;
   readonly purse: PurseView;
   readonly shed?: Pick<Shed, 'has' | 'open' | 'last' | 'remember' | 'knocks' | 'splashes' | 'best' | 'tried' | 'rose' | 'roses' | 'pending' | 'cheatRose' | 'uncover'>;
   /** Try one in the shed without changing the car for the next race. */

@@ -68,6 +68,7 @@ import { JUMP, SLOW, forFun, inShed, special } from '../shared/shed.ts';
 import { Shed } from './shed.ts';
 import { say } from './roses.ts';
 import { Purse } from './purse.ts';
+import { slideWithBike, tremor } from '../shared/cheese.ts';
 import { HillBook, Round, crowd, ribbon } from './climb.ts';
 import { Ghost, kept, packGhost, Records } from './records.ts';
 import { horn, Passer, VAN, VAN_SHAPE, wreck } from './passer.ts';
@@ -647,7 +648,7 @@ class Rally {
     if (spec.hill) {
       if (this.duel?.racing || !hillById(spec.id)) return;
       const id = options.bike ?? this.settings.car;
-      options = { ghost: options.ghost, bike: solo(id) && (this.purse.has(`car:${id}`) || this.purse.loan === id) ? id : 'conker' };
+      options = { ghost: options.ghost, down: options.down, bike: solo(id) && (this.purse.has(`car:${id}`) || this.purse.loan === id) ? id : 'conker' };
     } else this.allow();
     const mine = this.duel?.racing ? this.duel.mine : options.dust !== undefined ? this.dust.on?.car : options.rwc !== undefined ? this.season.on?.car : options.rxwc !== undefined && this.crossSeason.on?.car; if (mine && mine !== this.settings.car) { if (this.duel?.racing) this.nextCar = this.settings.car; this.applySettings({ ...this.settings, car: mine }); } // also when somebody has looked at another one on the way
     if (this.duel?.racing) this.mount();
@@ -993,12 +994,17 @@ class Rally {
   /** No loading, countdown, road penalties or change of car between tries. */
   private climb(bike: HillBike): void {
     this.clock = this.ticks = this.trip = this.rumbleAt = this.rumbleHit = this.rumbleLight = 0;
-    this.tape.prepare(72); this.phase = 'running'; this.round.next(); this.input.straighten();
-    const best = this.hillBook.best(bike.hill), film = best?.ghost ?? null;
-    this.scene.hillMark = best; this.scene.hill = bike.hill.hill;
+    this.tape.prepare(72); this.phase = 'running'; this.input.straighten();
+    const down = !!(bike.cheese && this.requested?.options.down && this.hillBook.down.open);
+    if (!down) this.round.next();
+    const mark = down ? null : this.hillBook.best(bike.hill);
+    const best = down ? this.hillBook.down.fastest : mark, film = best?.ghost ?? null;
+    this.scene.hillMark = mark; this.scene.hill = bike.hill.hill;
     this.ghost = this.requested?.options.ghost && !inShed(bike.id) && best && Ghost.carOf(film) === best.bike
       ? Ghost.open(film, bike.stage.road, bike.hill) : null;
-    bike.place(0); this.syncPose();
+    bike.place(0);
+    if (down) bike.descend(); else bike.cheese?.reset(this.round.tries.length);
+    this.syncPose();
     this.world?.resetCar(true); this.audio.music('none');
     if (this.screen !== 'drive') this.ui.go('drive');
   }
@@ -1013,13 +1019,22 @@ class Rally {
     this.clock = bike.time; this.trip += car.speed * STEP;
     for (let i = from; i < this.events.length; i++) this.tape.events.push({ time, event: this.events[i] });
     const finish = bike.end && this.phase === 'running';
-    // Never blend a pedal angle with the place where the rider landed.
-    const dismount = !!finish && bike.id === 'secondwind';
+    // On the first step off the bike, two spare numbers (or the pedal stroke) become a landing point.
+    const dismount = (bike.id === 'secondwind' || !!bike.down?.fallen) && !!car.shed?.[1] && !this.previous.shed?.[1];
     if (dismount) copyCar(this.previous, car);
-    if (finish || !(this.ticks % 2)) this.tape.push(car, time, dismount);
+    if (finish || dismount || !(this.ticks % 2)) this.tape.push(car, time, dismount);
     if (finish) {
       this.phase = 'finished';
-      const hill = bike.hill, ride = this.round.finish(bike);
+      const hill = bike.hill;
+      if (bike.down) {
+        const time = bike.end === 'home' ? bike.time : null, place = bike.down.place;
+        const record = time !== null && !this.records.trying && this.hillBook.down.keep(bike.id, time, place, () => packGhost(this.tape, bike.stage.road, hill, bike.id));
+        this.ui.go('hillScore', { down: true, hill, bike: bike.id, place, time, fallen: !!bike.down.fallen, record });
+        this.audio.ui(record ? 'record' : !inShed(bike.id) && time !== null ? 'medal' : 'finish');
+        return;
+      }
+      if (bike.cheese && bike.end === 'top') this.hillBook.down.unlock(!this.records.trying);
+      const ride = this.round.finish(bike);
       const record = !this.records.trying && this.hillBook.keep(hill, ride, () => packGhost(this.tape, bike.stage.road, hill, bike.id));
       this.ui.go('hillScore', { hill, ride, round: this.round, record });
       this.audio.ui(record ? 'record' : !inShed(bike.id) && ribbon(hill, ride) ? 'medal' : 'finish');
@@ -1404,6 +1419,7 @@ class Rally {
     h.resetPrompt = this.rescue.hint;
     h.photoHint = this.phase === 'running' && car.speed < 0.2 && this.clock > 8 && !h.resetPrompt && !this.duel?.racing;
     h.ghostGap = this.duel?.racing ? this.phase === 'running' ? this.duel.gap(car.s, displayTime) : NaN : this.foe ? this.phase === 'running' ? this.foe.gap(car.s, displayTime) : NaN : this.ghost && this.phase === 'running' ? displayTime - this.ghost.atDistance(car.s) : NaN;
+    if (h.climb?.down) h.ghostGap = NaN;
     h.ghostS = this.scene.rival?.car.s ?? this.ghost?.s ?? NaN;
     this.ui.hud(h);
   }
@@ -1430,6 +1446,8 @@ class Rally {
       }
     }
     const time = paused ? 0 : replay ? dt * this.playback.speed : dt;
+    scene.cheese = this.vehicle instanceof HillBike ? this.vehicle.cheese?.show(replay ? this.playback.time : undefined) : undefined;
+    rig.downhill = scene.cheese?.down ? scene.cheese : undefined;
     rig.update(car, view, this.screen === 'drive' && this.input.lookBack && !isPhoto, this.settings.cameraShake,
       isPhoto && foreground ? dt : replay && foreground ? dt : time, saturate(this.intro / INTRO), this.photo.focal, this.screen === 'drive' && foreground ? this.input.lookAside : 0);
     scene.dt = time;
@@ -1438,10 +1456,12 @@ class Rally {
     scene.salute = celebrating ? (this.hired || this.requested?.options.dust !== undefined ? 1 : .42) * (this.settings.quality === 'low' ? .4 : 1) : 0;
     scene.car = car; scene.pillion = this.settings.coDriver !== 'off' && !stage.spec.hill && !this.current?.stage.road.lap; // round a circuit everybody is alone
     if (replay) { this.reel.time = this.playback.time; scene.reel = this.reel; } else scene.reel = null;
-    const ghostTime = Math.max(0, this.clock - STEP + this.accumulator);
+    // The downhill film includes the starter lowering the flag. The race clock starts when it hits the grass.
+    const ghostTime = Math.max(0, (rig.downhill ? this.ticks * STEP : this.clock) - STEP + this.accumulator);
     scene.rose = state === 'running' && this.roseAt ? ghostTime - this.roseAt : undefined;
     if (this.verge) scene.parked = state === 'menu' ? null : this.verge.show(car, replay ? this.playback.time : ghostTime);
     scene.ghost = this.ghost && state === 'running' && (!stage.spec.hill || ghostTime > .3) && ghostTime <= this.ghost.duration ? this.ghost.sample(ghostTime) : null;
+    if (rig.downhill && scene.ghost) slideWithBike(scene.ghost);
     scene.lens = isPhoto || replay && this.replayView === 0 ? this.lens : null;
     this.lens.focus = rig.focusDistance(car); this.lens.fstop = isPhoto ? this.photo.aperture : 5.6;
     scene.exposure = isPhoto ? this.photo.exposure : 0; scene.begun = replay ? this.playback.time : state === 'running' ? this.clock : 0;
@@ -1475,7 +1495,7 @@ class Rally {
       crowdDist = Math.min(crowdDist, dx * dx + dz * dz);
     }
     audio.crowdDistance = Math.sqrt(crowdDist);
-    audio.horn = this.scene.horn; audio.hill = this.scene.hill;
+    audio.horn = this.scene.horn; audio.hill = this.scene.hill; audio.cheese = this.scene.cheese;
     this.cheer = audio.horn ? 1 : Math.max(0, this.cheer - dt * 0.55); // they answer the horn, and calm down again
     if (this.scene.hill && this.vehicle instanceof HillBike) {
       this.scene.cheering = crowd(audio, this.vehicle.hill, car, this.cheer, this.settings.units === 'mph');
@@ -1500,6 +1520,7 @@ class Rally {
     if (this.audio.bang() > 0.25 && !paused && (!CAR_SPEC[this.activeCar].up || monsterFrame(this.activeCar))) this.events.push(FLAME);
     if (this.audio.bang(true) > 0.25 && this.scene.rival && !paused && (!CAR_SPEC[this.scene.rival.id].up || monsterFrame(this.scene.rival.id))) this.duel?.rival.events.push(FLAME);
     if (this.phase !== 'running' || paused || !this.settings.rumble || this.clock < this.rumbleAt) return;
+    if (audio.cheese) this.rumbleHit = Math.max(this.rumbleHit, tremor(audio.cheese, car));
     let slip = 0, rough = 0;
     for (let i = 0; i < 4; i++) {
       const w = car.wheels[i];
