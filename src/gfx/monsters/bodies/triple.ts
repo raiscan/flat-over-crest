@@ -75,9 +75,9 @@ function load(k: BodyKit, i: number) {
         box(dark, 1.032 * s, .224, .538, .021, .366, .014);
         box(plum, 1.068 * s, .28, -1.69, .113, .303, .461, .009);
         k.number(face(s), p(1.129 * s, .28, -1.69), .417, plum);
-        k.sign(face(s), p(1.045 * s, .18, -.134), [1.118, .304], plum, pen => {
-          pen.line(leaf, 4, [3, 25], [3, 11], [25, 11]); pen.line(leaf, 4, [97, 74], [97, 87], [75, 87]);
-          pen.text(cream, 'STACK', 29, 7, 42, 44, .16, 1.95); pen.text(leaf, '& SON & SON', 13, 61, 74, 28, .1, 1.54);
+        k.sign(face(s), p(1.051 * s, .09, -.134), [1.316, .536], plum, pen => {
+          pen.line(leaf, 3, [3, 29], [3, 8], [13, 8]); pen.line(leaf, 3, [87, 8], [97, 8], [97, 29]);
+          pen.text(cream, 'STACK', 16, 7, 68, 43, .17, 1.69); pen.text(leaf, '& SON & SON', 4, 64, 92, 28, .1, 1.95);
         });
       });
       k.plate('front', p(0, .111, -2.802), 'TRK X3', .533);
@@ -131,10 +131,13 @@ function load(k: BodyKit, i: number) {
       box(nickel, x, -.107, .543, .016, .533, .018);
       box(nickel, x, -.107, -.829, .016, .533, .018);
       box(nickel, x, -.342, -.133, .016, .02, 1.389);
-      for (let i = 0; i < 5; i++) box(dark, x, -.133, -.62 + i * .061, .025, .124, .027);
+      for (let i = 0; i < 5; i++) box(dark, x, -.262, -.62 + i * .061, .025, .083, .027);
     });
-    box(leaf, -1.107, .137, 1.611, .078, .251, 2.082, .012);
-    k.words('left', p(-1.149, .137, 1.611), [2.038, .213], 'MY OTHER TRUCK IS ON THIS TRUCK', plum, cream);
+    box(leaf, -1.107, .157, 1.611, .078, .466, 2.082, .012);
+    k.sign('left', p(-1.149, .157, 1.611), [2.038, .423], cream, pen => {
+      pen.text(plum, 'MY OTHER TRUCK', 6, 8, 88, 34, .06, 1.92);
+      pen.text(plum, 'IS ON THIS TRUCK', 2, 56, 96, 34, .06, 1.92);
+    });
     box(nickel, 0, -.023, 2.728, 2.123, .119, .117, .034);
     k.spring('gate', p(0, .055, 2.686), { hang: 7, lose: 12, limit: 1.3, low: 0, toss: [1.27, 2, 3] }, () => {
       box(plum, 0, .248, 2.67, 1.782, .398, .071, .024);
