@@ -6,12 +6,12 @@ import { battery, engine, seat } from './cockpit.ts';
 
 const iron = 'metal_dark', bright = 'metal_bright', black = 'trim';
 
-function runningGear(k: Kit) {
+function runningGear(k: Kit, rim?: string) {
   const { radius: r, track } = k.spec, axles = k.travel.beam ? 3 : 2, old = k.id === 'stilts';
   const near = !k.lod, far = k.lod === 2, paint = old ? 'rim' : 'accent';
   for (let i = 0; i < axles * 2; i++) {
     const side = i % 2 ? 1 : -1, at: V = [side * track * .5, r, axleZ(k.id, i >> 1)];
-    k.part('wheel_' + corners[i], at, () => wheel(k, side, at));
+    k.part('wheel_' + corners[i], at, () => wheel(k, side, at, rim));
   }
   for (let j = 0; j < axles; j++) {
     const z = axleZ(k.id, j), f = Math.sign(z), n = k.pick(12, 7, 5);
@@ -216,6 +216,6 @@ function chassis(k: Kit) {
   }
 }
 
-export function frame(k: Kit, electric = false) {
-  runningGear(k); chassis(k); if (electric) battery(k); else engine(k); seat(k);
+export function frame(k: Kit, electric = false, rim?: string) {
+  runningGear(k, rim); chassis(k); if (electric) battery(k); else engine(k); seat(k);
 }

@@ -236,7 +236,7 @@ function upper(k: BodyKit) {
 function bobble(k: BodyKit) {
   const c: V = [.91, 3.298, -1.947], n = k.pick(24, 16, 10);
   const seat: V = [c[0], 2.948, c[2]];
-  const tilt: V = [.235, 0, .434];
+  const tilt: V = [-.08, 0, .434];
   k.rotate(seat, tilt, () => {
     k.tube(plum, add(seat, [0, -.309, 0]), add(seat, [0, -.01, 0]), .213, .413, n);
     if (k.lod < 2) k.tube(gold, add(seat, [0, -.039, 0]), add(seat, [0, .006, 0]), .412, .422, n);
