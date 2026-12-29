@@ -79,8 +79,8 @@ export class Shed {
   }
   private still = 0; private rolling = 0;
   private wet = -1; private landed = -1;
-  begin(): void { this.rose = undefined; this.counts.clear(); this.fresh.length = 0; this.wet = this.landed = -1; this.offAgain = false; this.stops = this.rounding = this.whirl = this.back = this.field = 0; this.moved(); }
-  moved(): void { this.still = this.rolling = 0; this.flight.reset(); }
+  begin(): void { this.rose = undefined; this.counts.clear(); this.fresh.length = 0; this.wet = this.landed = -1; this.stops = this.rounding = this.whirl = this.back = this.field = 0; this.moved(); }
+  moved(): void { this.offAgain = false; this.still = this.rolling = 0; this.flight.reset(); }
 
   /** One line for this drive. The flowers themselves are kept even if the run is abandoned. */
   rose?: Rose;

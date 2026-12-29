@@ -4,6 +4,8 @@ interface Seat {
 }
 /** Distance from the rocker pivot to either driven hub. */
 export const TANDEM = .375;
+/** A rocker may raise one hub this far above its pivot and lower the other by the same amount. */
+export const ROCKER = .14;
 export const CALL = 4;
 export const QUADS = {
   buspass: { grip: [.263, .986, -.424], hip: [.761, .079], peg: [.14, .323, -.345], mate: [.866, .575], rest: [.246, .372, .216], dials: [12000, 160] },

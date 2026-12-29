@@ -2,7 +2,7 @@
 import { type Press, type V, type UV, O, X, Y, Z, mul, plus, steps } from './press.ts';
 import { KNOT } from '../../src/gfx/shed/bikes.ts';
 
-export type Helmet = 'basin' | 'jet' | 'ace' | 'scramble' | 'dune' | 'cross' | 'trail' | 'raid' | 'club' | 'race' | 'sport' | 'tour' | 'flip' | 'colander' | 'bowl';
+export type Helmet = 'basin' | 'jet' | 'ace' | 'scramble' | 'dune' | 'cross' | 'trail' | 'raid' | 'club' | 'race' | 'mirror' | 'sport' | 'tour' | 'flip' | 'colander' | 'bowl';
 export const helmetMaterials = {
   brass: { base: [.81, .406, .082] as V, metallic: .74, roughness: .32 },
   worsted: { base: [.019, .137, .089] as V, roughness: .94 },
@@ -38,7 +38,7 @@ export function helmet(p: Press, name: string, shape: Helmet, passenger: boolean
   const pan = cookware(shape), colander = shape === 'colander';
   const basin = pan || shape === 'basin' || shape === 'ace', open = basin || shape === 'jet', clip = shape === 'scramble' || shape === 'dune';
   const sand = shape === 'raid' || shape === 'dune', dirt = clip || shape === 'cross' || shape === 'trail' || sand;
-  const club = shape === 'club', touring = shape === 'tour' || shape === 'flip', race = shape === 'race';
+  const club = shape === 'club', touring = shape === 'tour' || shape === 'flip', race = shape === 'race' || shape === 'mirror';
   const shell = 'helmet', ink = 'kid', leather = 'calf', brass = 'brass', sport = shape === 'sport';
   const yarns = yarn(shape, passenger), [scarf, piping] = yarns;
   const w = club ? .146 : touring ? .143 : open || dirt ? .139 : .134, d = open || dirt ? .154 : sport ? .141 : .163;
@@ -67,7 +67,7 @@ export function helmet(p: Press, name: string, shape: Helmet, passenger: boolean
   // From far away the opening is a row of the shell. No separate fittings.
   if (p.lod === 2) {
     const low: Section = [-.106, .111, .14, -.022], sill: Section = [-.024, w, .158, -.015], brow: Section = pan ? [.051, .165, .165] : [.051, w, d];
-    rings(open ? scarf : shell, [low, sill]); rings('visor', [sill, brow], undefined, around.slice(0, 4));
+    rings(open ? scarf : shell, [low, sill]); rings(shape === 'mirror' ? 'iridium' : 'visor', [sill, brow], undefined, around.slice(0, 4));
     rings(colour, [sill, brow], paint, around.slice(3));
     if (pan) {
       rings('metal_bright', [brow, [.162, .093, .093], [.173, .002, .002]]);
@@ -412,7 +412,7 @@ export function helmet(p: Press, name: string, shape: Helmet, passenger: boolean
       return [(w + .011) * sin(a) * bulge, .013 + v * ((race ? .026 : .033) + .014 * k), -.184 * k * bulge - .018 + .011 * v];
     };
     const u = steps(near ? 10 : 6, -1.45, 1.45);
-    p.skin(name, 'visor', u, near ? [-1, 0, 1] : [-1, 1], lens, (a, v) => [sin(a), .23 * v + .19, -cos(a)]);
+    p.skin(name, shape === 'mirror' ? 'iridium' : 'visor', u, near ? [-1, 0, 1] : [-1, 1], lens, (a, v) => [sin(a), .23 * v + .19, -cos(a)]);
     p.skin(name, passenger ? ink : flash, u, [.74, 1], (a, v) => plus(lens(a, v), Z, -.002), round, passenger ? undefined : edge);
     for (const s of sides) {
       p.skin(name, ink, u, [s, s * 1.21], lens, round);

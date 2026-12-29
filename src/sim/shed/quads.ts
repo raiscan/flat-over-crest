@@ -5,7 +5,7 @@ import { TUMBLE } from '../../shared/bikes';
 import { clamp, saturate } from '../../shared/mathx';
 import { dsin } from '../../stage/dmath';
 import type { Changes } from '../tuning';
-import type { Antics, Machine } from './index';
+import type { Antics, Body, Machine } from './index';
 
 const racer: Changes = {
   chassis: {
@@ -16,7 +16,7 @@ const racer: Changes = {
   drive: {
     idle: 1700, launch: 5750, resume: 10100, shiftUp: 9700, shiftDown: 5850, shiftTime: .086, speeds: [16, 51, 74, 95, 117, 141],
     torque: [12, 19, 26, 33, 38, 42, 46, 49, 51, 47, 39, 31], turboShare: 0, revRise: 24300, revFall: 18800, engineBrake: 10, blip: 7900,
-    rearShare: 1, centreLock: 0, axleLock: 0, inertia: .69, brake: 3640, frontBias: .68, handbrake: 1750,
+    solidRear: true, rearShare: 1, centreLock: 0, axleLock: 0, inertia: .69, brake: 3640, frontBias: .68, handbrake: 1750,
   },
   steering: { rate: 3.8, lock: .54, speedScale: .0053, ratio: 1, liftStart: 19, liftFull: 34, hold: 4.6 },
   tyres: { bite: 1.52, slideRate: .36, rearGrip: 1.035, frontGrip: .99, loadSensitivity: .065, rolling: .74, rough: 16, digging: .023, traction: 1.11 },
@@ -34,11 +34,24 @@ function lock(car: VehicleState, i: number) {
   a.spin = b.spin = (a.spin + b.spin) * .5;
 }
 
+/** Keep close on the planks and under walls. The tape needs the answer too, for a ghost has no ground. */
+function room({ car, contacts }: Body) {
+  const [x, y, z] = car.pos, near = contacts.near(x, z);
+  let r = car.wheels[0].surface === Surface.Wood ? 1.29 : 2.08;
+  if (near) for (let i = 0; i < near.length; i++) {
+    const o = near[i];
+    if (o.gone || o.top < y) continue;
+    const dx = x - o.x, dz = z - o.z, t = saturate((dx * o.dx + dz * o.dz) * o.invLengthSq);
+    r = Math.min(r, Math.sqrt((dx - t * o.dx) ** 2 + (dz - t * o.dz) ** 2) - o.r - .38);
+  }
+  return Math.max(1.13, r);
+}
+
 function ride(button?: 'fetch' | 'hare'): Antics {
   let pressed = false;
-  let from = 0, down = 0, falls = 0, safe = 0, air = 0;
+  let reach = 0, loop = 0, from = 0, down = 0, falls = 0, safe = 0, air = 0;
   return {
-    reset(car) { pressed = false; car.shed = [1, 0, 0, 0]; down = falls = safe = air = 0; },
+    reset(car) { pressed = false; car.shed = [1, 0, 0, 0]; reach = loop = down = falls = safe = air = 0; },
     hands({ car, dt, held }, hands, events) {
       from = events.length;
       if (button) {
@@ -51,14 +64,21 @@ function ride(button?: 'fetch' | 'hare'): Antics {
     },
     push(b) {
       const { car, dt, tuning: { chassis: c, drive }, grounded } = b, w = car.wheels, state = car.shed!;
-      const single = drive.rearShare === 1, help = b.aids ? b.aids.slides / 4 : .82;
+      const single = drive.solidRear, help = b.aids ? b.aids.slides / 4 : .82;
       if (single || b.ahead < 9) { lock(car, 2); if (!single) lock(car, 0); }
       if (down) return;
       // Ride the pegs. Anticipate the corner from the bars with help, otherwise wait to feel the side force.
       // [2] to the right and [3] forward, both fractions of the rider's reach. A passenger changes neither.
       const corner = b.shove / (9 * c.mass), want = clamp(corner - help * w[0].steer * Math.min(9, Math.abs(b.ahead) * .6), -1, 1);
       state[2] += (want - state[2]) * dt * (4 + help * 10);
-      state[3] += (clamp(b.push / (9 * c.mass) + b.pitch * 1.5, -1, 1) - state[3]) * dt * 8;
+      reach += (clamp(b.push / (9 * c.mass) + b.pitch * 1.5, -1, 1) - reach) * dt * 8;
+      // For four seconds lend [3] to the dog. The sign remembers which side the tail was sliding to.
+      if (button === 'fetch') {
+        if (!state[0]) loop = b.aside > 0 ? 1 : -1;
+        if (state[0] === 1) loop = 0;
+        if (loop) loop = Math.sign(loop) * Math.min(Math.abs(loop) + 5 * dt, room(b));
+      }
+      state[3] = loop || reach;
       if (!grounded) {
         b.nose += c.pitchInertia * (car.throttle - car.brake) * (1 - .21 * (b.aids?.jumps ?? 2));
         return;
@@ -77,7 +97,7 @@ function ride(button?: 'fetch' | 'hare'): Antics {
         b.push += c.mass * extra; b.nose += c.mass * extra * .21;
       }
       const weight = 81 * c.gravity;
-      b.lean -= weight * .236 * state[2]; b.nose -= weight * .147 * state[3];
+      b.lean -= weight * .236 * state[2]; b.nose -= weight * .147 * reach;
       // A locked axle winds up across the road on dry tar and skips as it releases.
       if (single && w[2].surface === Surface.Tarmac) {
         const scrub = saturate(Math.abs(b.yawRate * b.ahead) / 9) * (1 - saturate(Math.abs(w[2].slipLong) / 3));
@@ -101,7 +121,7 @@ function ride(button?: 'fetch' | 'hare'): Antics {
       const crooked = air > .12 && !car.airTime && Math.abs(b.aside) > 6 + 10 * help;
       air = car.airTime; safe = Math.max(0, safe - dt);
       if (!safe && (Math.abs(b.roll) > 1.04 || hit > 8 + help * 17 || crooked)) {
-        down = dt; state[1] = falls + dt / TUMBLE; signal(car, events, 'fall');
+        loop = 0; state[3] = reach; down = dt; state[1] = falls + dt / TUMBLE; signal(car, events, 'fall');
       }
     },
   };
@@ -115,7 +135,7 @@ const six: Changes = {
     fastCompression: 4270, peakLoad: 21400, drag: .651,
   },
   drive: {
-    ...racer.drive, idle: 1800, launch: 9200, resume: 13600, shiftUp: 13400, shiftDown: 9100, shiftTime: .067, bite: .56,
+    ...racer.drive, solidRear: false, idle: 1800, launch: 9200, resume: 13600, shiftUp: 13400, shiftDown: 9100, shiftTime: .067, bite: .56,
     speeds: [22, 84, 120, 151, 183, 216, 252], torque: [22, 32, 46, 55, 59, 66, 72, 85, 98, 116, 129, 141, 151, 148, 125, 100],
     revRise: 38500, revFall: 23700, engineBrake: 26, blip: 12000, bangs: true, rearShare: .64, centreLock: 18, axleLock: 8,
     inertia: 1.88, brake: 8330, frontBias: .574, handbrake: 3890,
@@ -133,7 +153,7 @@ const bog: Changes = {
     bumpRate: 84000, fastCompression: 3700, peakLoad: 18600, drag: .664,
   },
   drive: {
-    ...racer.drive, idle: 1160, launch: 3470, resume: 7920, shiftUp: 7380, shiftDown: 3750, shiftTime: .13,
+    ...racer.drive, solidRear: false, idle: 1160, launch: 3470, resume: 7920, shiftUp: 7380, shiftDown: 3750, shiftTime: .13,
     speeds: [21, 36, 60, 84, 109, 135], torque: [30, 55, 74, 83, 89, 94, 94, 88, 72, 50],
     revRise: 18500, revFall: 12600, engineBrake: 21, blip: 5600, rearShare: .54, centreLock: 32, axleLock: 15,
     inertia: 1.62, brake: 6740, frontBias: .601, handbrake: 3200,

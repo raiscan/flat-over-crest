@@ -133,6 +133,7 @@ export const driver = {
 export type Changes = {
   chassis?: Partial<Omit<typeof chassis, "wheelbase" | "track" | "radius" | "roof">>;
   drive?: Partial<Omit<typeof drive, "limit">> & { /** rpm from one torque to the next, for an engine whose whole life lies below 2500 */ step?: number;
+    /** Both wheels on the rear shaft drive. The handbrake lets go of the clutch. */ solidRear?: boolean;
     /** how far the throttle has to be open for the clutch hand to hold the launch revs, for an engine with nothing below them; else the revs follow the throttle */ bite?: number;
     /** a gearbox that changes up under load: so much of the pull gets through meanwhile, and the pressure stays. Without it there is none */ through?: number };
   tyres?: Partial<typeof tyres>;
