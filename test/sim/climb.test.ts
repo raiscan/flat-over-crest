@@ -145,7 +145,9 @@ test('save the wind for the face and leave some in the bag to fill on the way up
   for (const h of HILLS) {
     const road = h === hill ? stage : await generateStage(h);
     const v = new HillBike(road, createGround(road), 'secondwind');
-    const line = h.hill === 'sand' ? -47 : 0;
+    // On the fourth hill the first wheel comes straight down the middle. Take the gap on its left.
+    if (h.hill === 'cheese') expect(ride(v, 0, 'one blast').why).toBe('cheese');
+    const line = h.hill === 'sand' ? -47 : h.hill === 'cheese' ? -9 : 0;
     const legs = ride(v, line, 'legs'), early = ride(v, line, 'too soon');
     expect(legs.height).toBeGreaterThan(h.bronze); expect(legs.height).toBeLessThan(h.silver);
     expect(early.height).toBeLessThan(h.silver);

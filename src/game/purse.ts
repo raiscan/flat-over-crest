@@ -1,6 +1,6 @@
 /** Coins, cups, and what the player has won or bought. Kept in the browser beside the times; the cups follow from the medals. */
 import { CARS, CAR_SPEC, FIRST, HOUSE_CARS, OPEN, isTruck, metalOf, type CarId, type PlaceId, type Settings, type StageSpec } from '../contracts.ts';
-import { FIRST_CROSS } from '../shared/rwc.ts';
+import { CROSS_PRIZE, FIRST_CROSS } from '../shared/rwc.ts';
 import { BEATEN, BEST, CUPS, CUP_PAY, FIRST_TRUCK, GIFT, PAY, CROSS, PRICE, PRIZE, SECRET, START, WON, christmas, gradeOf, type CupId, type Grade, type Reward, type Thing } from '../shared/prizes.ts';
 import { inGarage, inShed, stickers } from '../shared/shed.ts';
 import type { Shed } from './shed.ts';
@@ -80,7 +80,7 @@ export class Purse {
   /** coins for whoever tries things out and wants to drive every car today */
   readonly lend = TRYING ? (): void => this.earn(100) : undefined;
   /** and the cars that no coins can buy; each comes with its curtain, as if it had been won */
-  readonly spoil = TRYING ? (): void => { for (const car of CARS) if (WON.has(`car:${car}`) && !CAR_SPEC[car].soon && !this.owns(`car:${car}`)) this.give(car); } : undefined;
+  readonly spoil = TRYING ? (): void => { for (const car of [...CARS, CROSS_PRIZE]) if (WON.has(`car:${car}`) && !CAR_SPEC[car].soon && !this.owns(`car:${car}`)) this.give(car); } : undefined;
   /** finals won in the car that gets a spot for each (`dots` in CAR_SPEC) */ dots = 0;
   dot(): void { this.open(); this.dots++; this.save(); }
   /** coins from the career */

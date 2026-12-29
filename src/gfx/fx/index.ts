@@ -2,6 +2,7 @@
  * Everything the car throws up and everything that falls from the sky: dust, grit, mud, water, snow, rain, sparks, tyre marks.
  * See NOTES.txt in this folder for what the rest of the renderer has to call.
  */
+import { CHEESES, GAP, HEDGE, RACK } from '../../shared/cheese.ts';
 import { PAN, SPIT, STEAM as FULL, WHISTLE } from '../../shared/bikes.ts';
 import { pedalState, seam, width } from '../../shared/secondwind.ts';
 import { AGAIN } from '../../shared/dressed.ts';
@@ -131,7 +132,7 @@ class Fx implements Effects {
 
   async load(stage: StageData, ground: Ground) {
     this.tracks.stage(stage.spec.hill ? stage.spec.length : 0);
-    this.finish = stage.spec.id === 'medina-1' ? stage.props.find(p => p.type === 'finish') : undefined;
+    this.finish = stage.spec.place === 'medina' ? stage.props.find(p => p.type === 'finish') : undefined;
     this.place = PLACE[stage.spec.place].like; this.air = AIRS[stage.spec.look]; this.pal = lateLook(stage.spec.place)?.palette ?? PALETTES[this.place]; this.veils = lateLook(stage.spec.place)?.veils ?? 1; this.ground = ground;
     this.weather.rain = this.air.rain; this.weather.snow = this.air.snow; this.weather.motes = ({ jarvi_evening: 0.7, jarvi_day: 0.3, terra_low: 0.45, terra_noon: 0.2, glen_break: 0.35 } as Record<string, number>)[stage.spec.look] ?? this.air.motes ?? 0;
     // houses as in art/props/dressing.py: the chimney stands to one side of the ridge
@@ -161,7 +162,7 @@ class Fx implements Effects {
     }
     this.reel = reel;
     if (dt > 0) {
-      if (car && this.show.wheels) { this.wheels(car, dt, now); if (this.towed) this.drag(this.towed, 128, dt, now); this.marks(car, now, other); }
+      if (car && this.show.wheels) { this.wheels(car, dt, now); if (this.towed) this.drag(this.towed, 128, dt, now); this.marks(car, now, other, scene.cheese); }
       const smoke = OILY.get(this.car), pot = BOIL.get(this.car); if (car && smoke) this.oil(car, dt, now, smoke); if (car?.shed && pot) this.boil(car, dt, now, pot);
       if (this.car === CAR_SPEC.secondwind && car && pedalState(car.shed, scene.hill)?.[3]) this.breath(car, dt, now);
       if (car && this.car.up && !bars.has(this.car)) this.stacks(car, dt, now); if (car && this.car.soot) this.soot(car, dt, now);
@@ -451,11 +452,34 @@ class Fx implements Effects {
     }
   }
 
+  private hedge = new Float32Array(RACK + 1);
+  /** Send the leaves with the wheel that punched through the hedge. */
+  private scatter(slot: number, now: number, x: number, y: number, z: number, vz: number) {
+    const before = this.hedge[slot]; this.hedge[slot] = z;
+    if ((before < -HEDGE) === (z < -HEDGE) || Math.abs(before - z) > 5 || Math.abs(x) < GAP - .4) return;
+    const foot = this.ground!.height(x, -HEDGE);
+    if (y > foot + .62) return;
+    this.burst(now, SPECK.Flake, 37, x, foot + .43, -HEDGE, 0, 1, .36 * vz, 3, 0, 3.6, this.pal.leaf, .034, 1.6, 1, .55, 1.7);
+  }
+
   /** what each tyre leaves on the ground */
-  private marks(car: VehicleState, now: number, them: RivalFrame | null) {
+  private marks(car: VehicleState, now: number, them: RivalFrame | null, race?: SceneFrame['cheese']) {
     const other = them?.car; this.tracks.begin(car.pos[0], car.pos[2], now); this.press(car, 0, this.car); this.furrow(this.towed, 8);
     // the picture of the ground reaches 24 m each way and then begins again: marks from further off would lie in the wrong place
     if (other && Math.max(Math.abs(other.pos[0] - car.pos[0]), Math.abs(other.pos[2] - car.pos[2])) < 21) { this.press(other, 4, CAR_SPEC[them!.id]); this.furrow(this.guestTowed, 10, CAR_SPEC[them!.id]); } else for (const i of [4, 5, 6, 7, 10, 11]) this.tracks.lift(i);
+    if (race) {
+      const tyre = car.wheels[0];
+      this.scatter(RACK, now, tyre.px, tyre.py, tyre.pz, car.vel[2]);
+    }
+    if (race) for (let i = 0; i < race.wheels.length; i++) {
+      const w = race.wheels[i];
+      if (w.number >= 0 && w.age > 0) this.scatter(i, now, w.x, w.y - CHEESES[w.kind].radius, w.z, w.vz);
+      if (w.number < 0 || w.age <= 0 || w.caught >= 0 || w.split >= 0 || !w.touching) this.tracks.lift(12 + i);
+      else {
+        const k = CHEESES[w.kind];
+        this.tracks.mark(12 + i, w.x, w.z, w.spin * k.radius, w.side ? k.radius : k.width, .17 + .15 * k.radius, .48, .22, 0);
+      }
+    }
     this.tracks.end();
   }
   /** two narrow furrows where something is dragged along */

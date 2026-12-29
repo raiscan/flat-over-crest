@@ -49,8 +49,10 @@ export type LookId = (typeof LOOKS)[number];
 
 export interface StageSpec {
   /** A short motorcycle hill climb. The finish is the lip, and the score is height. */
-  hill?: 'sand' | 'grass' | 'rock';
-  /** 'glen-1', or 'random-<place>-<seed>' */
+  hill?: 'sand' | 'grass' | 'rock' | 'cheese';
+  /** A fixed road driven from its finish, with a record of its own */
+  back?: true;
+  /** 'glen-1', 'glen-1-back', or 'random-<place>-<seed>' */
   id: string;
   name: string;
   place: PlaceId;
@@ -223,6 +225,8 @@ export interface PaceNote {
 }
 
 export interface StageData {
+  /** Keep the original view for the herds, whose grazing places are chosen by sight */
+  grazing?: { road: RoadData; props: PropPlacement[] };
   spec: StageSpec;
   road: RoadData;
   /** a circuit: its road once, for whoever draws it; and the road of somebody who takes the longer way in every lap, metre for metre beside the other (there a metre is a little more than a metre). In open country `joker` alone: the other way of a fork, which nobody has to take */
@@ -394,6 +398,7 @@ export interface Vehicle {
 export type CameraMode = 'chase' | 'far' | 'bonnet' | 'bumper' | 'cockpit' | 'replay' | 'menu';
 
 export interface AudioFrame {
+  cheese?: import('./shared/cheese.ts').CheeseFrame;
   hill?: StageSpec['hill'];
   car: VehicleState;
   camera: { pos: Vec3; forward: Vec3; up: Vec3; vel: Vec3; mode: CameraMode };
@@ -657,7 +662,7 @@ export const CAR_SPEC: Record<CarId, CarSpec> = {
 export interface OwnEngine { limit: number; diesel: boolean; note?: number }
 /** rpm where the limiter cuts in; `real`: with "Real cars" on */
 export const limitOf = (id: CarId, real = false): number => real && CAR_SPEC[id].real || CAR_SPEC[id].limit;
-/** the ones made for the circuits; the last of them is the prize for the RXWC */
+/** the ones made for the circuits. The last of them can only be won, and not with a cup (src/game/roses.ts) */
 export type CrossCar = 'biscuit' | 'flatpack' | 'cricket' | 'turnip' | 'ladybird' | 'cabbage' | 'moonster';
 export const CROSS_CARS: readonly CrossCar[] = CARS.filter((id): id is CrossCar => !!CAR_SPEC[id].cross);
 /** all but those and the three with the fans: the ones that medals, rivals and tests go by */
@@ -750,6 +755,8 @@ export interface SceneFrame {
   car: VehicleState | null;
   /** best run so far, drawn as a see-through car; null = none */
   ghost: CarPose | null;
+  /** What is coming down the fourth hill. Also set during replays. */
+  cheese?: import('./shared/cheese.ts').CheeseFrame;
   /** The rider stays at the point of the fall while the bike goes back down. */
   hill?: StageSpec['hill'];
   /** Where the back tyre got to on the best climb to date. Stable for the whole run. */

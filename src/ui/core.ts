@@ -101,8 +101,8 @@ export function padKey(signs: PadSigns, button: Button): HTMLElement {
   return sign[0] === ':' ? h('span', 'foc-key pad drawn', icon(sign.slice(1) as IconName)) : h('span', 'foc-key pad' + (sign.length > 1 ? ' wide' : ''), sign);
 }
 
-const NAV_BUTTON: Partial<Record<NavInput, Button>> = { ok: 'hand', back: 'back', start: 'menu', tabL: 'look', tabR: 'horn' };
-const KEY_GLYPH: Partial<Record<NavInput, string>> = { ok: 'Enter', back: 'Esc', start: 'Esc', tabL: 'Q', tabR: 'E' };
+const NAV_BUTTON: Partial<Record<NavInput, Button>> = { ok: 'hand', back: 'back', start: 'menu', tabL: 'look', tabR: 'horn', way: 'camera' };
+const KEY_GLYPH: Partial<Record<NavInput, string>> = { ok: 'Enter', back: 'Esc', start: 'Esc', tabL: 'Q', tabR: 'E', way: 'Y' };
 
 /** the drawn key or button for an input on the current device */
 export function keyGlyph(ctx: Ctx, nav: NavInput, navB?: NavInput): HTMLElement {

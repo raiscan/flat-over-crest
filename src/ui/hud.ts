@@ -4,6 +4,7 @@
  * changed. Every block has a fixed size and `contain`, so a changed number never makes the browser lay out anything else.
  */
 
+import { RUNNERS } from '../shared/cheese.ts';
 import { hillTarget } from '../shared/climb.ts';
 import { inShed } from '../shared/shed.ts';
 import { CAR_SPEC, type CarId, type PaceNote, type Settings } from '../contracts.ts';
@@ -236,6 +237,7 @@ export class Hud {
   private goal = h('div', 'goal');
   private personal = h('div', 'personal');
   private target = -1;
+  private downTime?: number;
   private tMain = document.createTextNode('0:00');
   private tTenth = document.createTextNode('.0');
   private gap = h('div', 'gap');
@@ -452,7 +454,20 @@ export class Hud {
   }
 
   frame(f: HudFrame): void {
-    if (f.climb) {
+    if (f.climb?.down) {
+      const { started, id, down } = f.climb, code = -10 - down.place - Number(started) * 16;
+      if (code !== this.high) {
+        this.high = code; this.rise.textContent = placeWord(down.place) + ' / ' + (RUNNERS.length + 1);
+        this.hillWord.textContent = 'Race them down'; toggle(this.gate, 'away', started);
+      }
+      const best = this.ctx.host.hillBook?.down.fastest;
+      if (this.target !== -2 || this.downTime !== best?.time) {
+        this.target = -2; this.downTime = best?.time; this.tryWord.textContent = 'To the chalk';
+        this.personal.textContent = inShed(id) ? 'Just for fun' : best ? 'Best ' + stageTime(best.time) : '';
+        clear(this.goal); this.goal.append(icon('clock'), h('span', '', stageTime(f.time).slice(0, -1)));
+      }
+      if (Math.floor(f.time * 10) !== 10 * this.lSec + this.lTenth) this.goal.lastChild!.textContent = stageTime(f.time).slice(0, -1);
+    } else if (f.climb) {
       const { height, hill, started, id } = f.climb, feet = this.units === 'mph', unit = feet ? .3048 : 1, suffix = feet ? ' ft' : ' m';
       const now = Math.floor(height / unit), code = now * 4 + Number(feet) + (started ? 2 : 0);
       const best = this.ctx.host.hillBook?.best(hill), fun = inShed(id), timed = !fun && best?.time != null;

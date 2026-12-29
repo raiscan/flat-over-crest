@@ -8,6 +8,7 @@ import { boulder, EARLY, sp, WALL_KINDS } from './kinds.ts';
 import { CLIFFS } from './species.ts';
 import { Collector } from './scatter.ts';
 import { datan2, dsin, dcos } from './dmath.ts';
+import { fair, green, meadow } from './cheese.ts';
 import { assemble } from './tiles.ts';
 
 /** The integral of a grade going from 0 to 1 over a length of ground. */
@@ -88,6 +89,7 @@ function plate(x: number, s: number, when: number, height: number) {
 const STANDS = [47, 65, 89];
 
 function height(hill: Hill, x: number, s: number, d = hill.hill === 'grass' ? hollow(x, s) : 0) {
+  if (hill.hill === 'cheese') return meadow(hill, x, s);
   if (hill.hill === 'sand') return sand(hill, x, s);
   const rock = hill.hill === 'rock', far = Math.max(smoothstep(28, 100, Math.abs(x)), smoothstep(20, 75, -s), smoothstep(hill.length + 53, hill.length + 136, s));
   const near = rock ? scarp(hill, x, s) : fell(hill, x, s, d);
@@ -106,6 +108,7 @@ function height(hill: Hill, x: number, s: number, d = hill.hill === 'grass' ? ho
 }
 
 function groundCover(hill: Hill, mask: Uint8Array, k: number, x: number, s: number, d: number) {
+  if (hill.hill === 'cheese') return green(mask, k, x, s);
   if (hill.hill === 'sand') { mask[k + 1] = Math.round(soft(x, s) * 255); return; }
   if (hill.hill === 'rock') {
     const left = Math.abs(x - shelf(s));
@@ -311,6 +314,7 @@ export function makeHill(spec: Hill): StageData {
   const out = new Collector();
   if (spec.hill === 'grass') pasture(spec, out);
   if (spec.hill === 'rock') quarry(spec, out);
-  return { spec, road, terrain, cameras, scatter: out.groups(), props: meeting(spec), colliders: { circles: new Float32Array(out.circles), segments: new Float32Array() },
+  const props = spec.hill === 'cheese' ? fair(spec, out) : meeting(spec);
+  return { spec, road, terrain, cameras, scatter: out.groups(), props, colliders: { circles: new Float32Array(out.circles), segments: new Float32Array() },
     notes: [], splits: [], medals: { gold: 20, silver: 30, bronze: 45 } };
 }

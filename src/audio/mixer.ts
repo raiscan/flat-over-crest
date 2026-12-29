@@ -3,6 +3,7 @@ import type { AudioFrame, CarId, CoDriverId, HitKind, HornKind, OwnEngine, Place
 import { factsOf } from '../shared/places';
 import { createEngine, voiceOf, type Engine } from './engine';
 import type { EngineId } from './engine-model';
+import { Village } from './cheese';
 import { Horn } from './horn';
 import { sound } from './foley';
 import { AudioLibrary, roadBeds } from './library';
@@ -113,6 +114,7 @@ export class RallyAudio {
   private readonly rainFilter: BiquadFilterNode;
   private readonly interfaceBus: GainNode;
   private readonly carPan: StereoPannerNode;
+  private fair?: Village;
   private readonly crowdPan: StereoPannerNode;
   private readonly horn: Horn;
   private shed?: ShedSound;
@@ -302,6 +304,10 @@ export class RallyAudio {
       if (frame.paused) this.cancelVoice(time);
     }
     this.automate(this.world.gain, menu || frame.paused ? 0 : 1, time, 0.066);
+    if (frame.cheese && !menu) {
+      this.fair ??= new Village(this.ctx, this.buses.effects, this.buses.music, time);
+      this.fair.update(frame.cheese, camera, time, frame.paused || this.hidden);
+    } else if (this.fair) { this.fair.stop(time); this.fair = undefined; }
     if (menu || frame.paused) {
       this.shed?.hush(time); this.horn.release(time); if (!this.standing) this.servo(0, 0, time);
       for (const r of this.rivals) r.hush(time);
@@ -375,7 +381,7 @@ export class RallyAudio {
     for (let i = 0; i < PLACES.length; i++) {
       const place = PLACES[i];
       const bed = this.placeBeds.get(place);
-      if (bed) this.automate(bed.level, place === frame.place ? (cockpit ? 0.1 : 0.24) : 0, time, 0.16);
+      if (bed) this.automate(bed.level, place === frame.place && !frame.cheese ? (cockpit ? 0.1 : 0.24) : 0, time, 0.16);
       const second = this.second.get(place);
       if (!second) continue;
       const loud = place === frame.place ? clamp(frame.heard ?? 0) : 0, [faint, full] = factsOf(place)!.heard!.rate ?? [1, 1];
@@ -696,6 +702,7 @@ export class RallyAudio {
   get musicBus(): AudioNode { return this.buses.music; }
 
   music(track: 'menu' | 'results' | 'none'): void {
+    if (track === 'menu' && this.fair) { this.fair.stop(this.now()); this.fair = undefined; }
     if (track === this.musicTrack) return;
     this.musicTrack = track;
     const id = ++this.musicRequest;

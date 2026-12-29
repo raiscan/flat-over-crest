@@ -7,7 +7,7 @@ import { DEFAULTS, Ghost, kept, packGhost, Records } from '../../src/game/record
 import { Rescue } from '../../src/game/rescue.ts';
 import { awardMedal, Calls, lineTime, medalTimes, STEP, Welcome } from '../../src/game/rules.ts';
 import { MOTORBIKES } from '../../src/shared/shed.ts';
-import { STAGES } from '../../src/stage/index.ts';
+import { STAGES, otherWay } from '../../src/stage/index.ts';
 
 function flatStage(): StageData {
   const count = 122, s0 = -10, f = () => new Float32Array(count);
@@ -127,6 +127,9 @@ test('ghost packs pose tightly, interpolates finite values through counter wrap 
   const packed = packGhost(tape, road, spec, 'dorata')!;
   expect(packed.length).toBeLessThan(1150);
   expect(Ghost.open(packed, road, { ...spec, seed: spec.seed + 1 })).toBeNull();
+  const back = otherWay(spec), home = packGhost(tape, road, back, 'dorata')!;
+  expect(Ghost.open(packed, road, back)).toBeNull(); expect(Ghost.open(home, road, spec)).toBeNull();
+  expect(Ghost.open(home, road, back)!.sample(0).car).toBe('dorata');
   const ghost = Ghost.open(packed, road, spec)!;
   const pose = ghost.sample(0.05);
   expect(pose.car).toBe('dorata');
@@ -410,5 +413,14 @@ test('the jet opens the view for an instant, unless the driver turned camera sha
       rig.update(car, mode, false, shake, 1 / 60);
     }
     expect(rig.view.fov).toBeCloseTo(plain, 4);
+  }
+});
+
+test('two windows keep the faster ghost and the better medal together in either direction', () => {
+  const data = new Map<string, string>(), storage = () => ({ getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => data.set(k, v), removeItem: (k: string) => data.delete(k) }) as unknown as Storage;
+  const a = new Records(storage), b = new Records(storage), fast = { best: 105, medal: 'bronze' as const, splits: [55, 105] }, slow = { best: 111, medal: 'gold' as const, splits: [56, 111] };
+  for (const id of ['soggy-1', 'soggy-1-back']) {
+    a.save(id, fast, 'fast'); b.save(id, slow, 'slow'); a.save('glen-1', fast, null);
+    const saved = new Records(storage); expect(saved.get(id)).toEqual({ ...fast, medal: 'gold' }); expect(saved.ghost(id)).toBe('fast');
   }
 });
