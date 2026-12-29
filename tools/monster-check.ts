@@ -182,18 +182,35 @@ export function checkShell(id: Monster, lod: number, body: Body, sheet?: Signs) 
       if (!N || !p.index.length || p.index.length % 3 || p.index.some(i => i >= N) || !p.position.every(Number.isFinite)
         || !p.normal.every(Number.isFinite) || !p.uv?.every(Number.isFinite)) fail('Bad buffers in ' + node.name + ' ' + p.material);
       corners += N; triangles += p.index.length / 3;
-      const v: V[] = [], keys: string[] = [], edges = new Map<string, number>();
+      const v: V[] = [], keys: string[] = [], edges = new Map<string, { first: number; count: number }>();
+      // A closed solid can still face inwards. Keep the signed volume of each connected piece,
+      // so a big bonnet can't hide a little inside-out badge in the same colour.
+      const parent: number[] = [], volume: number[] = [];
+      const root = (i: number): number => {
+        while (parent[i] !== i) i = parent[i] = parent[parent[i]];
+        return i;
+      };
       for (let i = 0; i < p.position.length; i += 3) {
         if (Math.abs(1 - Math.hypot(p.normal[i], p.normal[i + 1], p.normal[i + 2])) > .005) fail('Bad normal on ' + p.material);
         const a: V = [p.position[i], p.position[i + 1], p.position[i + 2]];
         v.push(add(a, node.translation)); keys.push(a.map(x => Math.round(x * 1e6)).join(','));
       }
       for (let i = 0; i < p.index.length; i += 3) {
+        let piece = i / 3;
+        parent.push(piece); volume.push(0);
         for (let j = 0; j < 3; j++) {
           const a = keys[p.index[i + j]], b = keys[p.index[i + (j + 1) % 3]], key = a < b ? a + '/' + b : b + '/' + a;
-          edges.set(key, (edges.get(key) ?? 0) + (a < b ? 1 : -1));
+          const edge = edges.get(key), order = a < b ? 1 : -1;
+          if (!edge) { edges.set(key, { first: piece, count: order }); continue; }
+          edge.count += order;
+          const other = root(edge.first);
+          if (piece !== other) {
+            const older = Math.min(piece, other), newer = Math.max(piece, other);
+            parent[newer] = older; volume[older] += volume[newer]; piece = older;
+          }
         }
         const t: Tri = [v[p.index[i]], v[p.index[i + 1]], v[p.index[i + 2]]];
+        volume[piece] += dot(t[0], cross(t[1], t[2]));
         verify(t, p.material, node.name, true, hub, !!chain[0]?.spec.exhaust);
         const sweep = (points: Tri, depth: number) => {
           if (depth === chain.length) { if (depth) verify(points, p.material, node.name, false, hub); return; }
@@ -208,7 +225,10 @@ export function checkShell(id: Monster, lod: number, body: Body, sheet?: Signs) 
         };
         if (chain.length) sweep(t, 0);
       }
-      for (const [edge, count] of edges) if (count) fail('Open edge or reversed face in ' + node.name + '/' + p.material + ' at ' + edge);
+      for (const [edge, { count }] of edges) if (count) fail('Open edge or reversed face in ' + node.name + '/' + p.material + ' at ' + edge);
+      for (let i = 0; i < volume.length; i++) if (parent[i] === i && volume[i] < 0) {
+        fail('Inside out in ' + node.name + '/' + p.material + ' at ' + keys[p.index[i * 3]] + '. Reverse the points in every ring.');
+      }
     }
   }
   for (let i = 0; i < pins.length; i++) if (!marks.has(i)) fail('Missed pin at ' + pins[i].join(', ') + '. Try k.deck().');

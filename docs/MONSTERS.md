@@ -103,6 +103,8 @@ The [kit](../src/gfx/monsters/kit.ts) closes the solids, shades the corners and 
 
 In the first two pictures the eight points of each ring are identical. The difference is how each corner takes the light. Try this on a roof. Use `rail` in place of `skin` for the hard folds.
 
+The game draws the outside of each solid. If the checker says **Inside out**, leave the rings in order and reverse the points around every ring of that piece. In particular, when you mirror a wing by changing the sign of X, reverse the points on the second wing too. Count Crocula’s [eyes and cape](../src/gfx/monsters/bodies/crocula.ts) use both sides of the truck.
+
 ```ts
 const rings = [[-.46, .18], [-.34, .28], [-.04, .342], [.27, .27], [.48, .093]];
 k.skin('primary', rings.map(([z, r]) => Array.from({ length: 8 }, (_, i) => {

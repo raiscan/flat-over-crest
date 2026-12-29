@@ -431,3 +431,11 @@ test('the ninth texture fails the bench even if only used at a distance', () => 
   });
   expect(() => checkBody(tooMany, 0)).toThrow('8 textures');
 });
+
+test('one inside-out piece cannot hide in a bigger piece of the same enamel', () => {
+  const wrong = draw(k => {
+    k.box('trim', [0, 3.38, -.22], [.7, .12, .16]);
+    k.rail('trim', [.11, .26].map(z => [[-.06, 3.31, z], [-.06, 3.36, z], [.06, 3.36, z], [.06, 3.31, z]]));
+  });
+  expect(() => checkShell('pogo', 2, wrong)).toThrow('Inside out');
+});
