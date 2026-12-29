@@ -1290,8 +1290,8 @@ export function tuningFor(id: CarId, fit: Fit = TEAM, real = false, career = fal
 }
 
 /** what another car on the road needs to know about this one: its shape and its weight. Asked for all the time, so worked out once */
-export const bodyOf = (id: CarId): { end: number; radius: number; mass: number } => bodies[id] ??= (({ crash: { end, radius }, chassis: { mass } }) => ({ end, radius, mass }))(tuningFor(id));
-const bodies: Partial<Record<CarId, { end: number; radius: number; mass: number }>> = {};
+export const bodyOf = (id: CarId) => bodies[id] ??= (({ crash: { end, radius }, chassis: { mass, belly } }) => ({ end, radius, mass, belly }))(tuningFor(id));
+const bodies: Partial<Record<CarId, { end: number; radius: number; mass: number; belly: number }>> = {};
 
 export type Tuning = ReturnType<typeof tuningFor>;
 /** either what is bolted on, or a whole car from the workshop (workshop.ts) */

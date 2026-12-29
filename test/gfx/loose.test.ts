@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { Hit, Surface, type ColliderData, type Ground, type GroundHit, type Reel, type SimEvent, type StageData, type SurfaceId, type Thud, type VehicleState } from '../../src/contracts.ts';
+import { FoeDriver } from '../../src/game/foe.ts';
+import { FOES } from '../../src/shared/foes.ts';
+import { marketModels } from '../../src/gfx/loosemarket.ts';
 import { parseGLB } from '../../src/gfx/glb.ts';
 import { BUSY, Loose, MOST, SHAPES, TAPES, thingsOf, type Body, type Stood } from '../../src/gfx/loose.ts';
 import { pieceParts } from '../../src/gfx/loosemesh.ts';
@@ -155,6 +158,19 @@ describe('time and replay', () => {
     for (const i of [810, 90, 360, 270, 720, 180, 0, 810, 540]) { r.time = i / 60; jumped.loose.replay(r, 'vesper'); expect(state(jumped.loose), `second ${i / 60}`).toBe(at.get(i)!); }
     const slow = new Field(props()); for (let t = 0; t <= 6; t += 1 / 240) { r.time = t; slow.loose.replay(r, 'vesper'); } r.time = 6; slow.loose.replay(r, 'vesper'); expect(state(slow.loose)).toBe(at.get(360)!);
   });
+  test('a rival alone breaks the jars, even after winding the film back and forth', () => {
+    const { stage, ground } = fixture(), foe = new FoeDriver(FOES[0], stage, ground, .9, 1), r = reel(straight(72, 80), 3);
+    const props = [prop('market:jar', 0, 0)], watched = new Field(props), jumped = new Field(props);
+    for (let i = 0; i <= 90; i++) { straight(72)(i / 60, foe.car); foe.tape.push(foe.car, i / 60); }
+    r.rival = foe;
+    for (let i = 0; i <= 180; i++) { r.time = i / 60; watched.loose.replay(r, 'vesper'); }
+    expect(watched.hidden.has(0)).toBe(true);
+    for (const time of [3, .1, 3]) {
+      r.time = time; jumped.loose.replay(r, 'vesper');
+      if (time === 3) expect(state(jumped.loose)).toBe(state(watched.loose)); else expect(jumped.hidden.size).toBe(0);
+    }
+    r.rival = null; jumped.loose.reset(); jumped.loose.replay(r, 'vesper'); expect(jumped.hidden.size).toBe(0);
+  });
   test('a long jump makes no noise and does not take long', () => {
     const f = new Field(props()), r = reel((t, out) => straight(80)(t - 200, out), 300); r.time = 230; const t0 = performance.now(); f.loose.replay(r, 'vesper'); expect(performance.now() - t0).toBeLessThan(400); expect(f.loose.bodies.length).toBeGreaterThan(10); expect(f.heard).toHaveLength(0);
   });
@@ -168,8 +184,16 @@ describe('time and replay', () => {
 });
 
 describe('the shapes', () => {
+  test('the market falls apart on the first pass and stands again after a restart', () => {
+    for (const [name, count] of [['stall_spice', 6], ['cart', 1], ['jar', 12], ['crate', 7], ['baskets', 15], ['sacks', 4], ['skeins', 1], ['vat', 1], ['plant', 1]] as const) {
+      const f = new Field([prop('market:' + name, 0, 0)]).drive(straight(75), .9);
+      expect(f.hidden.has(0)).toBe(true); expect(f.loosened.length).toBe(count);
+      for (const b of f.loosened) expect([b.x, b.y, b.z].every(Number.isFinite)).toBe(true);
+      f.loose.reset(); expect(f.hidden.size).toBe(0); expect(f.loosened.length).toBe(0);
+    }
+  });
   test('every piece is cut from what stands there, and fills the box it is thought to fill', async () => {
-    const nodes = await Promise.all(['dressing', 'rallycross'].map(async f => parseGLB(await Bun.file(`assets/props/${f}.glb`).arrayBuffer()))), parts = pieceParts(new Map(nodes.flat().map(n => [n.name, n])));
+    const nodes = await Promise.all(['dressing', 'rallycross'].map(async f => parseGLB(await Bun.file(`assets/props/${f}.glb`).arrayBuffer()))), stock = marketModels(parseGLB(await Bun.file('assets/props/medina.glb').arrayBuffer())), parts = pieceParts(new Map([...nodes.flat(), ...stock].map(n => [n.name, n])));
     for (const [name, shape] of Object.entries(SHAPES)) for (const key of name === 'arrow' ? ['arrow_L', 'arrow_R'] : name === 'sign' ? ['sign', 'split'] : name === 'block' ? ['block0', 'block1'] : [name]) {
       const p = parts.get(key)!; expect(p, key).toBeDefined(); expect(p.index.length, key).toBeGreaterThan(20); expect(p.position.every(Number.isFinite) && p.normal.every(Number.isFinite), key).toBe(true); expect(Math.max(...p.index), key).toBeLessThan(p.position.length / 3); expect(p.uv?.length).toBe(p.position.length / 3 * 2); expect(p.color?.length).toBe(p.position.length / 3 * 4);
       if ('still' in shape && shape.still) continue; /* its box is of no use: it never moves */
@@ -198,6 +222,24 @@ describe('what the drive feels', () => {
     const f = past(Hit.Fence), v = f.vehicle(), hits = () => { const events: SimEvent[] = []; for (let i = 0; i < 300; i++) v.step(dt, gas(), events); return events.filter(e => e.type === 'impact').length; };
     v.place(0); expect(hits()).toBe(1); v.place(0, 0, false); expect(hits()).toBe(0); v.place(0); expect(hits()).toBe(1);
   });
+  test('a low basket clears the Daft in the drive, the rival’s path and the film', () => {
+    const f = fixture(); f.stage.spec.place = 'medina';
+    f.stage.colliders.segments = Float32Array.of(-.32, -8, .32, -8, .54, .49, Hit.Fence);
+    const street = () => new Field([{ ...prop('market:baskets', 0, -8), y: 0 }]);
+    for (const id of ['daft', 'vesper'] as const) {
+      const first = f.vehicle(id), next = f.vehicle(), live = street(), film = street(), hits: SimEvent[] = [], later: SimEvent[] = [];
+      first.place(0, 0, true, 15); next.place(-20);
+      for (let i = 0; i < 60; i++) {
+        first.step(dt, gas(), hits); live.loose.live(dt, null, 'vesper', first.state, id);
+        next.meet(first.state, id); next.step(dt, gas(), later);
+      }
+      next.meet(null); next.place(0, 0, false, 15);
+      for (let i = 0; i < 60; i++) next.step(dt, gas(), later);
+      film.loose.replay({ time: 1, duration: 1, sample: (t, out) => straight(54)(t + 8 / 15, out) }, id);
+      const hit = (events: SimEvent[]) => events.some(e => e.type === 'impact' && e.kind === Hit.Fence), breaks = id === 'vesper';
+      expect([hit(hits), hit(later), live.hidden.has(0), film.hidden.has(0)], id).toEqual([breaks, !breaks, breaks, breaks]);
+    }
+  });
   test('what the other car has run down is gone for this one as well', () => {
     const f = past(Hit.Fence), v = f.vehicle(), other = car(), events: SimEvent[] = []; for (let i = 0; i < 300; i++) { straight(120, 0)(i * dt, other); other.pos[2] -= 8; v.meet(other); v.step(dt, gas(), events); } expect(events.filter(e => e.type === 'impact' && e.kind === Hit.Fence)).toHaveLength(0);
   });
@@ -211,4 +253,11 @@ test('an unwary wooden fence behind the Fish Tank gets the blast, the one in fro
   expect(f.loosened.some(b => b.vz > 2)).toBe(true);
   f.loose.reset(); f.loose.live(dt, c, 'fishtank'); expect(f.hidden.has(1)).toBe(true);
   f.loose.reset(); f.loose.live(dt, c, 'vesper'); expect(f.hidden.size).toBe(0);
+});
+
+test('the Fish Tank blows the jars off the street but leaves the cart and spice stall standing', () => {
+  const f = new Field(['jar', 'baskets', 'cart', 'stall_spice'].map(name => prop('market:' + name, 0, -4.2))), c = car();
+  c.shed = [1, 0, 0, 0]; f.loose.live(dt, c, 'fishtank'); expect(f.hidden.size).toBe(0);
+  c.shed = [.003, 0, 1, .5]; f.loose.live(dt, c, 'fishtank');
+  expect([...f.hidden]).toEqual([0, 1]); expect(f.loosened.some(b => b.vz < -2)).toBe(true);
 });

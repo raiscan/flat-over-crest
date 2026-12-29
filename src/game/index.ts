@@ -1,5 +1,5 @@
 import {
-  CAR_SPEC, Hit, Surface, limitOf, liveryOf, type Aids, type AudioFrame, type CarId, type CameraMode, type Controls, type Fit, type Ground, type GroundHit, type Livery, type RivalFrame, type SceneFrame,
+  CAR_SPEC, Hit, Surface, limitOf, liveryOf, type Aids, type AudioFrame, type CarId, type CameraMode, type Controls, type Fit, type Ground, type GroundHit, type Livery, type Reel, type RivalFrame, type SceneFrame,
   type Settings, type ShedCar, type SimEvent, type StageData, type StageSpec, type Vehicle, type VehicleState, type WorldView,
 } from '../contracts.ts';
 import { createAudio } from '../audio/index.ts';
@@ -182,7 +182,10 @@ class Rally {
     time: 0, countdown: 5, penalty: 0, wrongWay: false, resetPrompt: false, photoHint: false, ghostGap: NaN, ghostS: NaN,
   };
   private readonly splitEvent: SplitEvent = { index: 0, finish: false, time: 0, delta: NaN, against: 'none' };
-  private readonly reel = ((tape: RunTape) => ({ time: 0, events: tape.events, get duration() { return tape.duration; }, sample: (time: number, out: VehicleState) => tape.sample(time, out) }))(this.tape);
+  private readonly reel: Reel = ((tape: RunTape, race: Rally) => ({
+    time: 0, events: tape.events, get duration() { return tape.duration; }, sample: (time: number, out: VehicleState) => tape.sample(time, out),
+    get rival() { return race.current?.stage.spec.place === 'medina' && race.world?.company ? race.foe : null; },
+  }))(this.tape, this);
   private readonly playback: ReplayFrame = { time: 0, duration: 0, playing: false, speed: 1, cameraName: REPLAY_VIEWS[0].name };
   /** the other player in the house */
   private readonly duel = Duel.find({
@@ -255,6 +258,7 @@ class Rally {
   private rumbleHit = 0;
   private rumbleLight = 0;
   private replayCut = false;
+  private saluteAt = Infinity; private coast = 0; private showSalute = false;
   private replayView = 0;
   private replayEvent = 0;
   private replaySample = -1;
@@ -825,6 +829,7 @@ class Rally {
     const test = this.job ? testOf(this.job) : undefined; this.lesson = test ? new Lesson(test.goal) : null; this.vehicle!.setAids(this.aids);
     this.results = null;
     this.replayCut = false;
+    this.saluteAt = Infinity; this.coast = 0; this.showSalute = false;
     this.tape.prepare(Math.min(stage.medals.bronze + 30, 720));
     // In a race of two even an ordinary car can get a shove from a tank.
     const fun = this.justForFun = forFun(this.activeCar) || !!this.duel?.racing && forFun(this.duel.theirCar);
@@ -1034,6 +1039,8 @@ class Rally {
       this.trip = this.owned ? this.owned.strain.metres : this.trip + Math.abs(car.speed) * STEP;
       const time = this.clock;
       this.clock = this.ticks * STEP;
+      // The marshals have to light the flares while the driver can still see the arch.
+      if (stage.spec.id === 'medina-1' && beforeS < stage.road.length - 46 && car.s >= stage.road.length - 46 && Math.abs(car.d) < 10 && this.saluteAt === Infinity) this.saluteAt = this.clock;
       if (this.verge && this.activeCar === 'runnerbean') this.verge.step(car, this.clock, this.events);
       const speed = Math.hypot(car.vel[0], car.vel[2]);
       this.topSpeed = Math.max(speed, this.topSpeed);
@@ -1103,8 +1110,10 @@ class Rally {
     } else if (state === 'menu' && (car.s >= stage.road.length - 15 || car.upsideDown || Math.abs(car.d) > 14)) {
       this.place(car.s >= stage.road.length - 15 ? 0 : Math.max(0, beforeS));
       this.bot = this.chauffeur();
-    } else if (state === 'finished' && car.speed < 0.5) {
-      vehicle.setHeld(true);
+    } else if (state === 'finished') {
+      if (car.speed < 0.5) vehicle.setHeld(true);
+      // Keep the roll past the flags in the film. The time and the ghost are already put away.
+      if (this.saluteAt < Infinity && this.coast < 4 / STEP && ++this.coast % 2 === 0) this.tape.push(car, this.clock + this.coast * STEP);
     }
   }
 
@@ -1222,6 +1231,7 @@ class Rally {
 
   private seek(time: number): void {
     this.playback.time = clamp(time, 0, this.playback.duration);
+    this.showSalute = this.playback.time === 0; // only a continuous showing, never on a seek into the film
     this.audioFrame.sought = true;
     this.replaySample = -1;
     this.rig?.cut();
@@ -1332,6 +1342,9 @@ class Rally {
     rig.update(car, view, this.screen === 'drive' && this.input.lookBack && !isPhoto, this.settings.cameraShake,
       isPhoto && foreground ? dt : replay && foreground ? dt : time, saturate(this.intro / INTRO), this.photo.focal, this.screen === 'drive' && foreground ? this.input.lookAside : 0);
     scene.dt = time;
+    const age = (replay ? this.playback.time : this.clock + this.coast * STEP) - this.saluteAt;
+    const celebrating = age >= 0 && age < 3.8 && (replay ? this.showSalute : state === 'running' || state === 'finished');
+    scene.salute = celebrating ? (this.hired || this.requested?.options.dust !== undefined ? 1 : .42) * (this.settings.quality === 'low' ? .4 : 1) : 0;
     scene.car = car; scene.pillion = this.settings.coDriver !== 'off' && !this.current?.stage.road.lap; // round a circuit everybody is alone
     if (replay) { this.reel.time = this.playback.time; scene.reel = this.reel; } else scene.reel = null;
     const ghostTime = Math.max(0, this.clock - STEP + this.accumulator);

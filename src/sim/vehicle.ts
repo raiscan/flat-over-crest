@@ -448,8 +448,9 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     meet(other, kind = id, lag = 0, seat = 0, weighs, shape) {
       if (!other) { contacts.others[seat] = null; return; }
       const [x, y, z, w] = other.quat, sin = 2*(x*z+w*y), cos = 1-2*(x*x+y*y), flat = 1/(Math.sqrt(sin*sin+cos*cos) || 1);
-      const { end, radius, mass } = bodyOf(kind), theirs = weighs ?? mass;
+      const { end, radius, mass, belly } = bodyOf(kind), theirs = weighs ?? mass;
       const o = contacts.others[seat] = seats[seat] ??= { x: 0, y: 0, z: 0, sin: 0, cos: 1, vx: 0, vz: 0, end, radius, lag, share: 0 }; // the same one every time: this runs at every step for every car
+      if (stage.spec.place === 'medina') o.belly = belly; // low goods can pass under a truck
       if (id === 'potato') o.ramp = kind === 'fishtank';
       if (kind === 'fishtank' && other.shed) {
         const n = Math.floor(other.shed[2] + .001);
