@@ -47,10 +47,15 @@ export class PrivateerScreen implements Screen {
   }
   /** the signs of both shoulders, at the ends of the headings */
   private shoulders(): void { this.ends.forEach((e, i) => e.replaceChildren(keyGlyph(this.ctx, i ? 'tabR' : 'tabL'))); }
+  private get exam(): string | undefined { const line = this.made.line; return line instanceof LinePage && line.on.kind === 'test' ? line.on.id : undefined; }
+  again(id: string): void {
+    const { book } = this.sh; if (book.event || book.bar('test', id) === 'closed') return;
+    this.sh.line('test', id); (this.page as LinePage).again();
+  }
   private changed(): void {
     const { book } = this.sh; this.money.textContent = pounds(book.money); this.week.textContent = `Week ${book.week}`; if (!this.made[this.tab]) return;
     const p = this.page.prompts(); /* a card that is being read, or whose buttons are lit: the row it belongs to steps back */ toggle(this.el, 'inside', !!this.page.deep);
-    if (!p.some(x => x.nav === 'back')) p.push({ nav: 'back', label: this.tab === 'map' ? 'Race' : this.tab === 'line' ? 'Calendar' : this.tab === 'shelf' ? 'Cups' : this.waits ? 'Start line' : 'Map' });
+    if (!p.some(x => x.nav === 'back')) p.push({ nav: 'back', label: this.tab === 'map' ? 'Race' : this.tab === 'line' ? this.exam ? 'Licences' : 'Calendar' : this.tab === 'shelf' ? 'Cups' : this.waits ? 'Start line' : 'Map' });
     if (!this.alone) p.push({ nav: 'tabL', pair: 'tabR', label: 'Page' });
     this.prompts.set(p);
   }
@@ -64,6 +69,7 @@ export class PrivateerScreen implements Screen {
     if (this.page.nav(input) || input !== 'back') return;
     ctx.host.sound('back');
     if (this.tab === 'map') ctx.open('race');
+    else if (this.tab === 'line' && this.exam) this.show('events', this.exam);
     else this.show(this.tab === 'line' ? 'calendar' : this.tab === 'shelf' ? 'cups' : this.waits ? 'line' : 'map');
   }
 }

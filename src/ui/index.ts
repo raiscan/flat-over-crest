@@ -172,7 +172,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     quit: () => host.quit(),
   });
   const career = new CareerResultsScreen(ctx, { next: road => { prepare(road); host.quit('ready'); }, replay: () => host.watchReplay(), retry: () => host.retry(), quit: () => host.quit() });
-  const privateer = new PrivateerResultsScreen(ctx, { replay: () => host.watchReplay(), quit: () => host.quit() });
+  const privateer = new PrivateerResultsScreen(ctx, { again: id => { host.quit(); if (current instanceof PrivateerScreen) current.again(id); }, replay: () => host.watchReplay(), quit: () => host.quit() });
   let replayScreen: ReplayScreen | null = null;
   function make(name: UIScreen): Screen | null {
     switch (name) {

@@ -104,7 +104,7 @@ test('from the first advertisement to the end of the Village Cup, twice, with th
   switchOn(); press('Career'); expect(text()).toContain('\u00a3500'); key('ok'); buy(); key('back'); expect(book.motors).toHaveLength(1);
   for (let round = 0; round < 2; round++) {
     // whatever the examiner thinks of standing still at the finish: the licence is not what is tried out here
-    for (const id of ['l1', 'l2', 'l3', 'l4']) if (!book.has(id)) { book.money += 12; book.enter('test', id); host.privateer.drive(); await drive(); (book as any).done.add(id); key('ok'); expect(screen()).toBe('privateer'); }
+    for (const id of ['l1', 'l2', 'l3', 'l4']) if (!book.has(id)) { book.money += 12; book.enter('test', id); host.privateer.drive(); await drive(); (book as any).done.add(id); key('back'); expect(screen()).toBe('privateer'); }
     soon('lr'); visit('Calendar'); expect(tab()).toBe('calendar'); to('Village Cup'); book.money = Math.max(book.money, 25); const money = book.money; key('ok'); expect(tab()).toBe('line'); expect(book.money).toBe(money); expect(text()).toContain('Pay \u00a325'); key('ok'); await drive(); expect(book.money).toBe(money - 25); expect(text()).toContain('To the service park'); expect(book.event!.service).not.toBeNull();
     expect(root.querySelectorAll('.pv-entry .pv-model')).toHaveLength(8);
     while (book.event) { book.motor!.ills.discs = 0.6; key('ok'); expect(screen()).toBe('privateer'); expect(root.querySelectorAll('.foc-priv').at(-1)!.dataset.tab).toBe('service'); expect(at()).toBe(0); /* never on the way out: a second press would drive off with everything broken */ to('A cup of tea'); key('ok'); expect(book.event.service!.spent).toBe(2); to('Out to'); key('ok'); await drive(); }
@@ -420,4 +420,20 @@ test('Dust Run in the career leaves the ordinary journey and its prizes alone', 
     expect(dust.roadsOpen || dust.trucksEarned || dust.arrived.car || dust.marks.car.some(Boolean)).toBeFalsy();
     expect(outside()).toEqual(before);
   } finally { reads.mockRestore(); writes.mockRestore(); }
+});
+
+test('the jump comes by the start line, and the next attempt is two presses away', async () => {
+  switchOn(); press('Career'); buy();
+  const { book } = host.privateer, m = book.motor!, tab = () => root.querySelectorAll('.foc-priv').at(-1)!.dataset.tab;
+  book['signed'].l = 2; book.money = 200; m.parts = FULL; m.ills = {};
+  visit('Licences'); key('down', 'down', 'down'); expect(text()).toContain('13.02 metres through the air');
+  key('ok'); expect(tab()).toBe('line'); expect(book.money).toBe(200); expect(book.event).toBeNull();
+  expect(text()).toContain('Church Crest'); expect(text()).toContain('13.02 metres through the air'); expect(text()).not.toContain('What there is to win');
+  key('back'); expect(tab()).toBe('events'); key('ok', 'down', 'down', 'right', 'down', 'left', 'down', 'left');
+  expect(m.fit).toMatchObject({ springs: -1, gears: -1 }); const fit = { ...m.fit };
+  key('ok'); expect(tab()).toBe('setup'); key('back'); expect(tab()).toBe('line'); expect(book.money).toBe(200);
+  key('up', 'up', 'up', 'up', 'ok'); await until(() => screen() === 'drive'); expect(book.money).toBe(170);
+  game.skipCountdown(); game.finish(); expect(text()).toContain('Not today');
+  key('ok'); expect(tab()).toBe('line'); expect(text()).toContain('Pay £30, and go'); expect(book.money).toBe(170);
+  key('ok'); await until(() => screen() === 'drive'); expect(book.money).toBe(140); expect(book.event?.id).toBe('c4'); expect(book.event?.motor.fit).toEqual(fit); expect(errors).toEqual([]);
 });
