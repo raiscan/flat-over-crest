@@ -4,6 +4,7 @@ import { face } from '../body.ts';
 import { gull } from '../gull.ts';
 
 const brick = '#b64b2a', slate = '#294763', sill = '#ffedc0', iron = 'trim', brass = '#e3a033';
+const name = 'Forward Chain';
 const homes = [
   { z: -2.23, eaves: 3.14, door: 'primary', pot: 3.852 },
   { z: .058, eaves: 3.164, door: 'secondary', pot: 3.765 },
@@ -147,9 +148,13 @@ function lounge(k: BodyKit, end: number) {
       }
     });
   });
-  k.box(iron, [0, 3.24, tip - .212], [1.567, .223, .12]);
-  k.words('front', [0, 3.24, tip - .277], [1.494, .175], 'DO YOU MIND?', paper, '#482017');
-  if (near) k.box('glass', [0, 3.24, tip - .284], [1.528, .186, .009]);
+  const n = k.pick(19, 10, 6);
+  k.tube(sill, [0, 3.371, tip - .081], [0, 3.371, tip - .145], .138, .143, n);
+  k.tube(glass, [0, 3.371, tip - .144], [0, 3.371, tip - .162], .104, .11, n);
+  if (near) {
+    k.box(sill, [0, 3.371, tip - .167], [.021, .231, .018]);
+    k.box(sill, [0, 3.371, tip - .167], [.227, .02, .018]);
+  }
 }
 
 const glass = '#233b42', paper = '#fff5dc';
@@ -172,7 +177,10 @@ function entrance(k: BodyKit, i: number, s: number) {
       }
       k.box(brass, [1.134, 2.504, c], [.029, .055, .187]);
       k.box(iron, [1.152, 2.503, c], [.009, .022, .15]);
-      k.words('right', [1.14, 2.699, c], [.09, .118], String(i + 1), '#391f13', paper);
+      // One, two and three panes above the knockers pick out the neighbours.
+      k.box(iron, [1.142, 2.695, c], [.022, .087, .279]);
+      const w = .262 / (i + 1);
+      for (let j = 0; j <= i; j++) k.box(paper, [1.157, 2.695, c + w * (j - i / 2)], [.012, .062, w - .016]);
       if (near) {
         k.hoop(brass, 'x', [1.143, 2.574, c], .034, .008, 9);
         k.oval(brass, [1.135, 2.608, c], [.022, .021, .019], 7);
@@ -311,8 +319,7 @@ function bin(k: BodyKit, z: number) {
     if (k.lod === 2) return;
     k.box(iron, [x - .191, 2.747, a], [.041, .043, .313]);
     k.box(green, [x, 2.688, a], [.367, .044, .36]);
-    k.words('right', [x + .164, 2.529, a], [.121, .158], '3', '#205b42', paper);
-    if (near) for (const s of [-1, 1]) k.box(iron, [x + .164, 2.558, a + s * .117], [.018, .187, .016]);
+    if (near) for (const s of [-1, 0, 1]) k.box(green, [x + .154, 2.558, a + s * .104], [.018, .197, .023]);
   });
 }
 
@@ -484,16 +491,18 @@ function road(k: BodyKit) {
   k.both(s => {
     k.box(sill, [s * 1.229, 2.146, .056], [.169, .214, 7.005], .016);
     if (!k.lod) for (let j = 0; j < 4; j++) k.box(iron, [s * .867, 2.062, -2.914 + 1.971 * j], [.483, .068, .124], .014);
-    k.number(face(s), [s * 1.321, 2.159, -2.922], .296);
-    const l = s > 0 ? 2.195 : 4.625;
-    k.box(iron, [s * 1.324, 2.155, .058], [.055, .239, l + .094], .012);
-    k.sign(face(s), [s * 1.358, 2.155, .058], [l, .219], '#183e39', pen => {
-      if (s < 0) {
-        pen.box('#b82014', 0, 0, 23, 100);
-        pen.text(paper, 'SOLD,', 2, 16, 19, 64, .14, 1.97);
-        pen.text(paper, 'SUBJECT TO LANDING.', 25, 16, 73, 64, .04, 1.89);
-      } else pen.text(paper, 'NO CHAIN.', 6, 16, 88, 64, .05, 1.94);
-    });
+    k.number(face(s), [s * 1.321, 2.159, 3.056], .3);
+    // Hang the estate board ahead of the rear bogie, below the sashes and outboard of the paint pot.
+    const l = 3.316, h = .495, z = -1.193, y = 2.106;
+    k.box(iron, [s * 1.438, y, z], [.053, h + .039, l + .196], k.lod ? 0 : .018);
+    k.words(face(s), [s * 1.469, y, z], [l, h], name, '#183e39', paper);
+    if (k.lod !== 2) for (const t of [-1, 1]) {
+      k.box(sill, [s * 1.466, y + t * (h / 2 + .005), z], [.026, .02, l + .151]);
+      k.box('wood', [s * 1.365, 2.157, z + t * l * .421], [.157, .147, .101]);
+      const end = z + t * (l / 2 + .038);
+      k.box(sill, [s * 1.471, y, end], [.024, h, .073]);
+      k.tube(brass, [s * 1.476, y, end], [s * 1.496, y, end], .027, .024, 8);
+    }
     k.box('lamp_tail', [s * .829, 2.097, 3.582], [.217, .08, .089]);
     k.box('lamp_brake', [s * .829, 2.19, 3.582], [.217, .08, .089]);
     if (k.lod !== 2) {
@@ -507,13 +516,17 @@ function road(k: BodyKit) {
     k.box(sill, [0, 2.258, 3.529], [1.806, .033, .164]);
     k.box(slate, [0, 2.056, 3.674], [1.848, .045, .186], .017);
   }
-  k.plate('back', [0, 2.161, 3.61], '1 2A 3', .869);
+  if (k.lod !== 2) {
+    k.box('metal_bright', [0, 2.157, 3.62], [.234, .145, .047], .014);
+    k.tube(iron, [0, 2.18, 3.628], [0, 2.18, 3.683], .024, .024, 6);
+    k.hoop(brass, 'z', [0, 2.125, 3.671], .062, .016, 9);
+  }
   gate(k);
 }
 
 export default {
-  id: 'movinghouse', name: 'Moving House', frames: ['sixpence'],
-  line: 'A quiet street, well connected, with parking wherever it lands. The neighbours come with it.',
+  id: 'movinghouse', name, frames: ['sixpence'],
+  line: 'The neighbours come with it.',
   paint: ['#da2119', '#008481', '#eba91f'],
   horn: [[0, .046, 308, 201, .3, 'clack'], [.011, .514, 1374, 1371, .77, 'ring'], [.018, .376, 2196, 2188, .18, 'ring'],
     [.419, .074, 286, 192, .44, 'clack'], [.426, .654, 882, 876, .83, 'ring'],
