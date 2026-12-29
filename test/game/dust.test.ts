@@ -6,7 +6,7 @@ import { Records, kept } from '../../src/game/records.ts';
 import { awardMedal } from '../../src/game/rules.ts';
 import { DustRun } from '../../src/game/dust.ts';
 import { CLASSES, OTHERS, PRIZES, all, classOf, dustTimes, goes, journey, letUp, mishap, ordinary, placeOf, standings } from '../../src/shared/dust.ts';
-import { DUST_MEDALS, DUST_PACE } from '../../src/shared/dustpace.ts';
+import { DUST_LINE, DUST_MEDALS, DUST_PACE } from '../../src/shared/dustpace.ts';
 import { season } from '../../src/shared/rwc.ts';
 import { MOTORBIKES } from '../../src/shared/shed.ts';
 import { EVERY, MEASURED, STAGES, TRACKS, randomStage } from '../../src/stage/stages.ts';
@@ -34,24 +34,42 @@ test('every machine that may go has times of its own on every stage, and the slo
 
 /** Worked out with every way, but this yardstick does not fit there: on long flat-out stretches a slow machine gains nothing on the computer, which is flat out as well, and a quick one a lot, because the computer never plans for more than 114 mph. A comparison by top speed would be needed */
 const FLAT_OUT = ['gorge-1', 'dunes-1', 'salt-1'];
+// A number is the fastest clean run. Where visibility sets gold, record the slower of the two best three-lamp drives instead.
+type Drive = number | { visible: number };
 // A known exception has to match the drive we watched even when it comes back inside the usual spread. The same time stands for both settings unless the second is given.
-const UNUSUAL: Record<string, [why: string, off?: number, on?: number]> = {
+const UNUSUAL: Record<string, [why: string, off?: Drive, on?: Drive]> = {
   'moonster pass-1': ['its own best on the tar of the pass is hardly quicker than the computer (98 % of its pace), on the gravel of the château 88 %'],
   'daft ferry-1': ['measured before and after the new city with the same result; what is usual for it moved, for it gains more between wide walls than between containers (6.7 %)'],
-  'longweekend storm-1': ['the rough fork saves a second and the last two kilometres cost it nearly as much again, with the brake on for 9 % of the drive against 3 % on the track', 190.41],
-  'boilwash storm-1': ['on team parts even the rough fork saves less than a second, and it brakes for 26 % of the drive against 22 % on the track', 145.72],
-  'kettle storm-1': ['a whistle every six seconds takes it from 79 to 98 km/h and saves nearly eight seconds in the fork alone', 204.59],
-  'sidekick storm-1': ['with every push it reaches 141 km/h against 128 on the track, but the passenger cannot make up the full tenth allowed elsewhere', 150.24],
-  'billycan storm-1': ['with the long gears it reaches 131 km/h against 121 on the track, and hardly touches the brake even on the rough way', 152.24],
-  'toaster storm-1': ['the rough dirt line with the team gears wins at 138 km/h against 183 on the track. It holds back for the lamps on the straights', 136.05],
-  'tabby storm-1': ['the dirt line limits it to 140 km/h against 171 on the track. The rough fork saves just over two seconds', 147.05],
-  'carousel storm-1': ['on smooth dirt it reaches 138 km/h against 163 on the track. It gains half a second in the fork and four in the last two kilometres', 140.89],
-  'teatime storm-1': ['with Real cars it takes the rough way at full throttle for 81 % of the drive against 56 % on the track. Without them it takes the smooth way', 137.20, 133.36],
-  // These three now fall just inside 6 %. Keep checking their measured drives too.
-  'elbows storm-1': ['the throttle is wide open 89 % of both drives, but with the long gears it gains 12 km/h and five seconds in the fork', 146.79],
-  'lighthouse storm-1': ['with the long gears it reaches 166 km/h against 154 and gains nearly six seconds in the fork alone', 142.05],
-  'flatpack storm-1': ['with Real cars the long gears give it 175 km/h against 160 and it spends half as long braking', 140.36, 135.20],
+  'longweekend storm-1': ['on the same rough fork the driver following the lamps beats the planned line by over fifteen seconds', 175.07379],
+  'boilwash storm-1': ['the driver following the rough fork by sight saves only six tenths on the planned line and gains barely a tenth with help', 145.07797],
+  'kettle storm-1': ['a whistle every six seconds takes it from 79 to 98 km/h and saves nearly eight seconds in the fork alone', 204.58969],
+  'sidekick storm-1': ['with every push the planned line takes 150.24 s, but on the rough way the unaided rider needs 165.48 s to keep the chair inside', { visible: 165.47537 }],
+  'billycan storm-1': ['with the long gears it reaches 131 km/h against 121 on the track, and hardly touches the brake even on the rough way', 152.2374],
+  'toaster storm-1': ['light help lets it follow the rough way in 133.31 s on long gears, eight seconds quicker than its unaided team run', { visible: 141.4942 }],
+  'tabby storm-1': ['the smooth way by sight beats the rough dirt line by nearly nine seconds with light help', 138.23847],
+  'carousel storm-1': ['on the smooth way by sight it gains over ten seconds on the dirt line, nearly three of those from light help', 130.4464],
+  'teatime storm-1': ['with Real cars the rough way takes 133.36 s on the planned line but 146.62 s following the lamps with light help', 137.1988, { visible: 146.62499 }],
+  'elbows storm-1': ['the two drivers are only four hundredths apart on the rough way with long gears', 146.79127],
+  'lighthouse storm-1': ['with the long gears it reaches 166 km/h against 154 and gains nearly six seconds in the fork alone', 142.05158],
+  'flatpack storm-1': ['with or without Real cars, its best unaided run by sight holds 34 m/s on the rough way', { visible: 149.75213 }, { visible: 150.84383 }],
+  'trophee storm-1': ['without help the driver follows the rough fork ten seconds behind the smooth drive with light help', { visible: 155.13452 }, { visible: 145.85215 }],
+  'bull storm-1': ['the rough fork by sight takes over six seconds longer without help, and the smooth planned line is another eleven seconds quicker', { visible: 156.80415 }],
+  'cricket storm-1': ['with light help the driver following the rough way by sight needs 157.84 s against 130.10 s with the whole line in view', { visible: 157.84347 }, { visible: 154.34856 }],
+  'moonster storm-1': ['without help the rough fork by sight takes over eight seconds longer than with light help', { visible: 155.34062 }],
 };
+test('a measured exception must match the clock to the last stored thousandth', () => {
+  const odd: string[] = [];
+  for (const [key, [, off, on = off]] of Object.entries(UNUSUAL)) {
+    const [id, stage] = key.split(' ') as [CarId, string], at = roads.findIndex(r => r.id === stage), base = DUST_MEDALS[stage]![0];
+    for (const [mode, drive] of [['off', off], ['on', on]] as const) {
+      if (drive === undefined) continue;
+      const actual = DUST_LINE[mode][id]![at]!, expected = typeof drive === 'number' ? Math.round((drive * 1.02 / base - 1) * 1000) : Math.ceil((drive.visible / 1.03 / base - 1) * 1000);
+      if (actual !== expected) odd.push(`${id}${mode === 'on' ? ' real' : ''} ${stage}: ${actual - expected} thousandths from the measured drive`);
+    }
+  }
+  expect(odd).toEqual([]);
+});
+
 test('gold is as hard for every machine as for the others: against its own pace, and against what is usual on that stage for its class', () => {
   const stages = roads.map(r => r.id).filter(id => !FLAT_OUT.includes(id)), middle = (v: number[]) => { const q = [...v].sort((x, y) => x - y), n = q.length >> 1; return q.length % 2 ? q[n]! : (q[n - 1]! + q[n]!) / 2; }, odd: string[] = [], all: number[] = [];
   for (const real of [false, true]) for (const kind of [...CLASSES, 'fan'] as const) { // the three with a fan are given other times on purpose (FAN in tools/dust.ts): they are compared with each other
@@ -61,12 +79,8 @@ test('gold is as hard for every machine as for the others: against its own pace,
       const name = id + (real ? ' real' : '');
       if (Math.abs(own[i]!) > 0.08) odd.push(`${name} everywhere: ${(own[i]! * 100).toFixed(1)} %`);
       stages.forEach((s, n) => {
-        const off = share[n]![i]! - own[i]! - stage[n]!, known = UNUSUAL[`${id} ${s}`], drive = real ? known?.[2] ?? known?.[1] : known?.[1]; all.push(Math.abs(off));
-        if (!known && Math.abs(off) > 0.06) odd.push(`${name} ${s}: ${(off * 100).toFixed(1)} %`);
-        if (drive !== undefined) {
-          const gap = dustTimes(s, id, real)!.gold - drive * 1.02;
-          if (Math.abs(gap) > 0.08) odd.push(`${name} ${s}: ${gap.toFixed(2)} s from the measured drive with 2 %`);
-        }
+        const off = share[n]![i]! - own[i]! - stage[n]!; all.push(Math.abs(off));
+        if (!UNUSUAL[`${id} ${s}`] && Math.abs(off) > 0.06) odd.push(`${name} ${s}: ${(off * 100).toFixed(1)} %`);
       });
     });
   }
