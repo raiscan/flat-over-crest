@@ -31,6 +31,8 @@ bun art/range/look.ts pogo --body tophat --proof --size 420x300 --out shots/hat.
 bun test ./test/gfx/monster-bodies.test.ts
 ```
 
+**One name, both sides, no other words.** Use a bold drawing of the same short name the garage shows. Leave a clean panel at least 2.2 m long and .45 m high on each side. The start number stays. An object, a colour or the way it moves can tell the joke.
+
 For a new idea give the default export a `line`, three `paint` colours, a `horn` and the shape in `draw`. Keep the id for the life of the drawing, including future changes of name.
 
 The first command checks every frame in `frames` at all three distances. It takes a path too. The second gives you twelve views. Look from the seat first. Then check the underside on full lock, the truck taking a landing and the same truck in the air. Look once more in somebody else's colours.
@@ -61,7 +63,7 @@ The two back wheels each side of Sixpence ride on a beam. Allow another .19 up a
 
 - Four pins, `k.pins`, are at X ±.52, Y `k.floor`, Z `k.cab ± .52`. Put the underside of a fixed part on them. The roof figures are for the cab. A decoration can go as high as 3.92. Keep the ends within .75 of the drawing.
 - The driver sits in the middle. Keep the space within .224 of centre clear from `floor + .239` to `eye Y + .181`, .477 ahead of the eye to .186 behind it. The test casts nine rays through the windscreen, including down to the road about thirty metres away. Give the driver more room to see in a bend.
-- Keep big things out of the way of the wheels. The checker clips triangles against the swept tread, including the whole suspension stroke, a growing tyre, full steering in both directions and the walking beams. It inflates the tyre between steering samples. For hinged pieces it repeats this at rest, both stops and halfway to each. Look at moving parts in between too.
+- Keep big things out of the way of the wheels. The checker clips triangles against the swept tread, including the whole suspension stroke, a growing tyre, full steering in both directions and the walking beams. It inflates the tyre between steering samples. It checks a hinge at rest, both stops and halfway to each. With several hinges in a chain it tries the combinations of rest and both stops. A pin with `hop` gets the same checks at half and full travel. Look at moving parts in between too.
 
 ## Shapes and fittings
 
@@ -109,10 +111,10 @@ Use `primary`, `secondary`, `accent` for the player's colours. Use six-digit hex
 Each sign has its own 100 by 100 drawing, origin at the upper left as you look at it. Faces are `front`, `back`, `left`, `right`, `top`. A matched pair costs one piece of the 1024 square sheet. Use only the three paint colours and six-digit hex on the sheet. The pen draws in order.
 
 ```ts
-k.sign('back', [0, k.floor + .22, k.tail + .02], [1.08, .24], 'primary', pen => {
+k.both(s => k.sign(s < 0 ? 'left' : 'right', [1.04 * s, k.floor + .28, .13], [2.22, .46], 'primary', pen => {
   pen.fill('accent', [0, 8], [100, 8], [91, 95], [4, 90]);
-  pen.text('#ffffee', 'MIND OUT', 9, 23, 82, 56, .16, 1.7);
-});
+  pen.text('#ffffee', 'TOP HAT', 9, 23, 82, 56, .16, 1.7);
+}));
 ```
 
 - `text(ink,words,x?,y?,w?,h?,slant?,weight?)` fits capitals and digits into a box. See [the alphabet](../src/gfx/monsters/sign.ts) for punctuation.
@@ -133,15 +135,12 @@ A hinge pin is in the same coordinates as the drawing. Give each pin its own key
 
 ### A second panel, a trailer and the gull
 
-`k.words(face, at, [width,height], words, back?, ink?)` fits a line of text on a panel. Use separate calls for each side. `k.plate(face, at, words, width?, back?, ink?)` has a border and takes up to seven letters or digits, spaces extra. The defaults are a .55 m yellow plate and dark ink. Use `k.number` too for the start number.
+`k.words(face, at, [width,height], words, back?, ink?)` fits a line of text on a panel. Use the same name on each side. `k.plate(face, at, words, width?, back?, ink?)` has a border and takes up to seven letters or digits, spaces extra. Keep joke plates off the truck. Use `k.number` for the start number.
 
 ```ts
 import { gull } from '../gull.ts';
 
-// On a pickup. The sandwiches have put on weight.
-k.words('left', [-.985, k.floor + .19, k.tail - .95], [1.52, .21], 'MIND YOUR LUNCH');
-k.words('right', [.985, k.floor + .19, k.tail - .95], [1.52, .21], 'TOO LATE');
-k.plate('back', [0, k.floor + .22, k.tail + .015], 'GULL 1');
+// The gull has pinched a sandwich.
 gull(k, [.74, k.belt + .048, k.tail - .64], beak => {
   k.box('#edca82', beak, [.082, .033, .055]);
 });
@@ -172,7 +171,7 @@ k.reveal('lid', () => k.box('accent', [0, k.floor + .23, k.tail - .8], [.32, .16
 - `low` changes just the lower stop. Use zero for a lid. `stop` is a short sound on reaching a stop with some speed. `off` plays on release. `parent: 'lid'` attaches a second hinge to the first. Declare the child after the parent, outside its callback, in the same coordinates as the rest of the drawing.
 - `lose: 8, hit: 3` breaks the fastener on the third knock of at least 8 m/s. Leave `hit` out for the first. For several parts to come off in order give each its own hinge and use the same speed with increasing `hit`. `k.reveal(key, draw)` draws what's under a lost part, only after it's gone. Use the original hinge key. A second knock on the same post counts only after .16 s.
 - `drift: [1, 1.2, 2]` lets a leaf or feather blow clear while the truck is moving. The numbers give its initial speed across, up and back. It returns after 1.42 seconds. Stagger a few with different keys.
-- Give `toss: [x,y,z]` in m/s to see the part fall away. This velocity is added to that of the truck. `float: true` for a light sheet. `roll: .3` for a ball with that radius. Without a toss the part simply goes. The next start puts everything back.
+- Give `toss: [x,y,z]` in m/s to see the part fall away. This velocity is added to that of the truck. `float: true` for a light sheet. `roll: .3` for a ball with that radius. Give an upright bottle a pin at its centre, its rolling radius and `lay: Math.PI / 2` to turn it onto its side by the first bounce. Positive puts the top on the left as it rolls away. Without a toss the part simply goes. The next start puts everything back.
 - Keep the keys, settings and pin positions identical at the three distances. Count one moving part for a reveal, too. Aim at a handful. There is space for up to 72 pieces, including the things you can only see after a crash, for a truck that sheds its load one item at a time. Keep the frame and shell within 128 together.
 
 ### Fields in the drawing file
