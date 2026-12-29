@@ -23,6 +23,7 @@ export class Practice {
   readonly mark: number; readonly fine: number; readonly target: number;
   private lesson?: Lesson; private marked = 0; value = 0; result: 'pass' | 'fine' | 'again' | '' = ''; hint = '';
   private now = 0; private until = 0; private finished = false; private serial = 0; private fade = 0;
+  private waiting?: FlickReading;
   reason: FlickReading['reason'] = null; speed = 0; angle = 0;
   dirty = false;
   /** The car has begun the next lap while the board still shows the last one. */
@@ -49,17 +50,17 @@ export class Practice {
   best(lap: Lap) { return this.clocks.get(lap.loop)!.best === lap; }
   reset(loop: Loop) {
     this.loop = loop; this.start = -1; this.next = 1; this.lap = this.serial = 0;
-    this.dirty = false; this.reason = null;
-    this.again(); this.hint = this.result = '';
+    this.dirty = false; this.again();
   }
-  private again() {
+  private again(showLast = false) {
+    if (!showLast) { this.hint = this.result = ''; this.reason = null; this.waiting = undefined; }
     this.lesson = this.test && new Lesson(this.test.goal);
     this.value = 0; this.finished = false;
   }
 
   private cross(at: number) {
-    const test = this.loop === this.home && this.test;
-    if (this.start >= 0 && this.next === 8) {
+    const test = this.loop === this.home && this.test, complete = this.start >= 0 && this.next === 8;
+    if (complete) {
       const lap: Lap = { time: at - this.start, loop: this.loop, setup: copy(this.motor) };
       this.laps.unshift(lap);
       const clock = this.clock; clock.last = lap;
@@ -68,10 +69,11 @@ export class Practice {
       for (let i = this.laps.length - 1; i >= 6; i--) if (!this.best(this.laps[i])) this.laps.splice(i, 1);
       if (test && !this.finished) {
         if (test.goal === 'time') this.value = lap.time * test.road.length / this.home.length;
-        this.judge(at, true); this.again();
+        this.judge(at, true);
       }
     }
-    if (test && this.finished) { this.again(); this.hint = this.result = ''; }
+    // The next exercise starts from scratch even when the driver abandoned the last lap.
+    if (test) this.again(complete && !this.finished);
     this.next = 1; this.start = at;
   }
   private judge(now: number, over = false) {
@@ -81,7 +83,7 @@ export class Practice {
   }
   private tell = (text: string) => { this.hint = text; this.until = this.now + 2; };
 
-  /** Count at the painted line: each loop has its own return to zero in the survey. */
+  /** Count at the painted line. Return the arch's position if the driver needs another run at it. */
   step(now: number, beforeZ: number, car: VehicleState, speed: number, landing: number, events: SimEvent[], from: number, pencil?: FlickReading) {
     this.now = now;
     const loop = loopAt(car.s), s = car.s - loop.base, d = Math.abs(car.d), z = car.pos[2];
@@ -97,9 +99,13 @@ export class Practice {
       this.serial = pencil.serial;
       // Even without a test, teach between the snow line and the fifty board. Leave the bends to the driver.
       const coach = this.test ? this.test.goal === 'flicks' && loop === this.home : loop === LOOPS[2] && s < loop.bend - 50;
-      if (coach && (pencil.reason === 'count' || this.reason !== 'count' || this.fade - now < 2)) {
-        this.reason = pencil.reason; this.speed = pencil.speed; this.angle = pencil.angle; this.fade = now + SHOW_FLICK;
-      }
+      this.waiting = coach ? pencil : undefined;
+    }
+    // Keep a count up for a second and a half. The newest reading gets its turn afterwards.
+    const note = this.waiting;
+    if (note && (note.reason === 'count' || this.reason !== 'count' || this.fade - now <= SHOW_FLICK - 1.5)) {
+      this.reason = note.reason; this.speed = note.speed; this.angle = note.angle; this.fade = now + SHOW_FLICK;
+      this.waiting = undefined;
     }
     let changed = false;
     for (let i = from; i < events.length; i++) {
@@ -107,7 +113,7 @@ export class Practice {
       if (e.type === 'impact' && e.kind !== Hit.Pole && lesson?.knock(e.speed)) this.value = lesson.bumps;
       if (e.type === 'flick') {
         // Count first, even if the driver has begun to steer back on this very tick.
-        this.reason = 'count'; this.fade = now + SHOW_FLICK;
+        this.waiting = undefined; this.reason = 'count'; this.fade = now + SHOW_FLICK;
         if (lesson?.goal === 'flicks') { this.value = ++lesson.flicks; changed = true; }
       }
     }
@@ -119,10 +125,8 @@ export class Practice {
     const stopped = lesson.step(STEP, s - ARCH, speed, this.tell);
     if (lesson.goal === 'stop') {
       this.value = this.lap;
-      if (stopped !== 'drive') {
-        this.finished = true; this.hint = ''; this.judge(now, true);
-        if (stopped === 'again') this.result = 'again';
-      }
+      if (stopped === 'again') { this.hint = ''; return loop.base + ARCH; }
+      if (stopped === 'there') { this.finished = true; this.hint = ''; this.judge(now, true); }
     }
   }
 }

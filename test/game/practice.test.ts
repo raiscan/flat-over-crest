@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { Hit, type HitKind, type SimEvent } from '../../src/contracts.ts';
+import { Hit, type FlickReading, type HitKind, type SimEvent } from '../../src/contracts.ts';
 import { Practice } from '../../src/game/practice.ts';
 import { STEP } from '../../src/game/rules.ts';
 import { LEVELS, testOf } from '../../src/shared/career.ts';
@@ -11,9 +11,9 @@ import { fixture } from '../sim/fixture.ts';
 function visit(id?: string) {
   const p = new Practice(printPaper(3, 1, 5000)[2].motor, id ? testOf(id) : undefined), car = fixture().vehicle().state;
   let now = 0;
-  const pass = (s: number, speed = 18, events: SimEvent[] = [], jump = 0, crossing = false, d = 0) => {
+  const pass = (s: number, speed = 18, events: SimEvent[] = [], jump = 0, crossing = false, d = 0, pencil?: FlickReading) => {
     car.s = p.loop.base + s; car.d = d; car.pos[0] = p.loop.x + d; car.pos[2] = crossing ? LINE - .1 : LINE - s;
-    p.step(now += STEP, crossing ? LINE + .1 : car.pos[2], car, speed, jump, events, 0);
+    p.step(now += STEP, crossing ? LINE + .1 : car.pos[2], car, speed, jump, events, 0, pencil);
   };
   const cross = () => pass(.1, 24, [], 0, true);
   const lap = (seconds: number) => {
@@ -64,6 +64,31 @@ test('only a real flick adds to the chalk marks, and the count is free to start 
   p.reset(LOOPS[0]); pass(80, 17, [{ type: 'flick' }]); expect(p.value).toBe(0);
 });
 
+test('a flick or a knock on an abandoned lap stays behind at the line', () => {
+  const f = visit('i3'), flick: SimEvent = { type: 'flick' };
+  f.cross(); f.pass(40, 18, [flick]); expect(f.p.score).toBe(1);
+  f.pass(65, 16, [], 0, false, 23); f.cross(); f.pass(40, 18, [flick]);
+  expect(f.p.score).toBe(1); expect(f.p.result).toBe(''); expect(f.p.laps).toHaveLength(0);
+  const b = visit('w2'); b.cross();
+  b.pass(40, 18, [{ type: 'impact', speed: 4, kind: Hit.Tree, pos: [0,0,0], normal: [0,1,0] }]);
+  expect(b.p.score).toBe(1); b.pass(70, 12, [], 0, false, 24); b.cross(); b.lap(78);
+  expect(b.p.score).toBe(0); expect(b.p.result).toBe('fine');
+});
+
+test('after a flick counts the instructor still reports the latest miss', () => {
+  const { p, pass, cross } = visit('i3'); cross(); pass(30, 15, [{ type: 'flick' }]);
+  pass(36, 8, [], 0, false, 0, { serial: 1, reason: 'weak', speed: 12, angle: 0 });
+  pass(42, 8, [], 0, false, 0, { serial: 2, reason: 'slow', speed: 8, angle: 0 });
+  for (let i = 0; i < 120; i++) pass(47);
+  expect(p.reason).toBe('count');
+  for (let i = 0; i < 70; i++) pass(55);
+  expect(p.reason).toBe('slow'); expect(p.speed).toBe(8); expect(p.score).toBe(1);
+  pass(82, 16, [{ type: 'flick' }]);
+  pass(94, 8, [], 0, false, 0, { serial: 3, reason: 'slow', speed: 8, angle: 0 });
+  p.reset(p.home); for (let i = 0; i < 190; i++) pass(10);
+  expect(p.reason).toBeNull(); expect(p.score).toBe(0);
+});
+
 test('a tap, a pole and one long scrape, a landing, a run through the trap and a stop between the flags', () => {
   const b = visit('w2'); b.cross();
   const knock = (speed: number, kind: HitKind = Hit.Tree) => b.pass(20, 18, [{ type: 'impact', speed, kind, pos: [0,0,0], normal: [0,1,0] }]);
@@ -97,6 +122,11 @@ test('a stop keeps its verdict until the driver comes round again or goes back t
   for (let i = 0; i < 700; i++) stop.pass(ARCH - 4, 0);
   expect(stop.p.result).toBe('fine'); expect(stop.p.value).toBeLessThan(1);
   stop.cross(); expect(stop.p.result).toBe('');
-  stop.pass(ARCH + 55); expect(stop.p.result).toBe('again');
+  for (let i = 0; i < 240; i++) stop.pass(80);
+  stop.pass(ARCH + 55); expect(stop.p.result).toBe('');
+  const before = stop.p.value; expect(before).toBeGreaterThan(2);
+  for (let i = 0; i < 120; i++) stop.pass(ARCH - 70, 6);
+  for (let i = 0; i < 50; i++) stop.pass(ARCH - 4, 0);
+  expect(stop.p.result).toBe('fine'); expect(stop.p.value).toBeCloseTo(before + 1.4, 1);
   stop.p.reset(stop.p.home); expect(stop.p.result).toBe(''); expect(stop.p.value).toBe(0);
 });

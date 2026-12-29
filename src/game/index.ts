@@ -1176,8 +1176,9 @@ class Rally {
         this.longestJump = Math.max(this.longestJump, this.airDistance); this.airDistance = 0;
       }
       if (this.practice) {
-        this.practice.step(this.clock, this.previous.pos[2], car, speed, !car.airTime && beforeAir > 0 ? flown : 0, this.events, fromEvents, vehicle.gauges?.flick);
-        if (car.upsideDown || Math.abs(car.d) > 95) this.resetCar();
+        const arch = this.practice.step(this.clock, this.previous.pos[2], car, speed, !car.airTime && beforeAir > 0 ? flown : 0, this.events, fromEvents, vehicle.gauges?.flick);
+        if (arch !== undefined) this.missedStop(arch);
+        else if (car.upsideDown || Math.abs(car.d) > 95) this.resetCar();
         return;
       }
       const partner = this.settings.coDriver;
@@ -1206,7 +1207,7 @@ class Rally {
       if (this.hired && this.owned?.strain.news.length && this.clock >= this.newsAt) { const f = this.owned.strain.news.shift()!; this.ui.toast(BREAKS[f]); this.newsAt = this.clock + 1.8; if (f === 'exhaust') this.applyVolumes(); }
       const there = this.lesson?.step(STEP, car.s - stage.road.length, speed, text => this.ui.toast(text));
       if (there === 'there') { this.finish(this.clock); return; }
-      if (there === 'again') { this.place(stage.road.length - 70); this.ui.toast('Too far! Once more.'); return; }
+      if (there === 'again') { this.missedStop(stage.road.length); return; }
       const finish = arrived(stage.road, car) && this.lesson?.goal !== 'stop';
       if (this.parts.length && !finish && car.s >= this.parts[0]![0]) { let name = ''; while (this.parts.length && car.s >= this.parts[0]![0]) name = this.parts.shift()![1]; this.ui.toast(name); }
       if (!finish) this.recovery(controls, beforeS);
@@ -1240,6 +1241,8 @@ class Rally {
       if (this.saluteAt < Infinity && this.coast < 4 / STEP && ++this.coast % 2 === 0) this.tape.push(car, this.clock + this.coast * STEP);
     }
   }
+
+  private missedStop(arch: number): void { this.place(arch - 70); this.ui.toast('Too far! Once more.'); }
 
   private found(id: ShedCar | null): void { if (id) this.ui.found?.(id); }
 

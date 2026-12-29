@@ -3,7 +3,7 @@ import { LEVELS } from '../../src/shared/career.ts';
 import { EXAM } from '../../src/shared/privateer/events.ts';
 import { asIs, setupMinutes } from '../../src/shared/privateer/service.ts';
 import { FULL } from '../../src/shared/privateer/parts.ts';
-import { LOOPS, SPARE_MILE, pit } from '../../src/shared/privateer/track.ts';
+import { ARCH, LOOPS, SPARE_MILE, pit } from '../../src/shared/privateer/track.ts';
 import { buy, errors, game, host, kept, key, others, root, text, play, playHere, press, results, screen, switchOn, until } from './play.ts';
 
 playHere();
@@ -27,6 +27,20 @@ test('the test track borrows the car without entering an event or changing eithe
   host.quit(); expect(screen()).toBe('privateer'); expect(p.event).toBeNull();
   expect(p.motor).toEqual(car); expect(kept.get('foc.v1.privateer')).toBe(before); expect(others()).toBe(rest);
   expect(errors).toEqual([]);
+}, 20000);
+
+test('overshooting the stop gives another run from seventy metres back, on the same clock', async () => {
+  switchOn(); press('Career'); buy();
+  host.privateer.practise!('l2'); await until(() => screen() === 'drive', 12);
+  game.teleport(LOOPS[0].length - 6);
+  game.drive({ steer: 0, throttle: 1, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false });
+  play.fast = true;
+  try { await until(() => game.state.car!.s > 5 && game.state.car!.s < ARCH); } finally { play.fast = false; }
+  game.drive({ steer: 0, throttle: 0, brake: 1, handbrake: 0, shiftUp: false, shiftDown: false });
+  game.teleport(ARCH + 46);
+  await until(() => game.state.car!.s < ARCH, 1);
+  expect(game.state.car!.s).toBeCloseTo(ARCH - 70, 1); expect(screen()).toBe('drive');
+  expect(text()).toContain('Too far! Once more.'); expect(results).toHaveLength(0); host.quit();
 }, 20000);
 
 test('even a paid test still waiting on the line shuts the test track', () => {
@@ -94,6 +108,14 @@ test('an old car cannot borrow a rack of tyres or buy a part at the track', asyn
   choose('Tyres'); key('right'); choose('Gears'); key('right'); choose('Springs'); key('left');
   expect(text()).not.toContain('Anti-lock brakes'); expect(text()).not.toContain('Have it fitted');
   key('back'); host.quit(); expect(kept.get('foc.v1.privateer')).toBe(before); expect(errors).toEqual([]);
+}, 20000);
+
+test('a sale before pause opens the map and leaves the game in the garage', async () => {
+  switchOn(); press('Career'); buy(); host.privateer.practise!(); await until(() => screen() === 'drive', 12);
+  const name = 'foc.v1.privateer', sold = { ...JSON.parse(kept.get(name)!), motors: [], money: 715 };
+  kept.set(name, JSON.stringify(sold)); key('start');
+  expect(screen()).toBe('privateer'); expect(host.privateer.book.motor).toBeNull();
+  expect(kept.get(name)).toBe(JSON.stringify(sold)); expect(errors).toEqual([]);
 }, 20000);
 
 test('a second window has sold the car while the driver sits in the pits', async () => {

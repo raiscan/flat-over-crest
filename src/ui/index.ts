@@ -264,6 +264,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       el.classList.add('is-in');
       current.refresh?.();
       current.enter?.();
+      if (screen !== next) return; // entering can send us straight home if the car was sold in another window
     }
     look(true);
     const driving = next === 'drive';
