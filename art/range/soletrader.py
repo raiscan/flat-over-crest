@@ -68,7 +68,7 @@ decal.save(tex / 'livery_decals.webp', lossless=True)
 
 # Tile both ways. The bark is cut in the direction of the trunk.
 for name in ['grain','bark']:
-    w=192
+    w=256
     f=Image.new('L',(w,w))
     for x in range(w):
         for y in range(w):

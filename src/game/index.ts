@@ -980,7 +980,8 @@ class Rally {
     if (state === 'running' || state === 'countdown' || state === 'intro') {
       controls = this.gameControls === 'bot' ? this.bot!.control(car, STEP) : this.gameControls ?? (live && this.screen !== 'drive' ? car.speed > 0.8 ? rolling : neutral : this.input.step(car.speed, STEP, CAR_SPEC[this.activeCar].shed));
     }
-    if (state === 'finished') controls = car.speed > 0.8 ? homeward(this.bot!.control(car, STEP), this.activeCar === 'secondwind') : neutral;
+    if (state === 'finished' && (car.speed > 0.8 || this.activeCar === 'soletrader' && car.speed >= 0.5))
+      controls = homeward(this.bot!.control(car, STEP), this.activeCar === 'secondwind');
     if (controls === rolling && this.activeCar === 'secondwind') controls = freewheel;
     if (this.field) { const { drivers } = this.field; for (let i = 0; i < drivers.length; i++) vehicle.meet(drivers[i]!.ghost ? null : drivers[i]!.car, drivers[i]!.who.car, NEWS, i, drivers[i]!.mass); this.field.step(STEP, car, this.activeCar, vehicle.mass); }
     if (this.passer && (state === 'running' || state === 'finished')) { this.passer.step(STEP, car, this.clock); vehicle.meet(this.passer.here ? this.passer.car : null, undefined, 0, 0, VAN.mass, VAN_SHAPE); }

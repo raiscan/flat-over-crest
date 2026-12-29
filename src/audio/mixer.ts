@@ -98,7 +98,7 @@ export class RallyAudio {
   /** the way out for an engine in the garage, while the world is silent */
   private readonly stand: GainNode;
   private standing: CarId | null = null;
-  private jogging?: Loop;
+  private jogging?: Loop & { source: AudioBufferSourceNode };
   private stoodAt = 0;
   /** the last bang in the exhaust that nobody has asked about yet */
   private fire = 0;
@@ -266,7 +266,7 @@ export class RallyAudio {
 
   private readonly automate = steer;
 
-  startLoop(buffer: AudioBuffer, target: AudioNode, begin = 0, end = buffer.duration): Loop {
+  startLoop(buffer: AudioBuffer, target: AudioNode, begin = 0, end = buffer.duration) {
     const source = this.ctx.createBufferSource();
     const output = gain(this.ctx, target);
     source.buffer = buffer;
@@ -275,7 +275,7 @@ export class RallyAudio {
     source.loopEnd = end;
     source.connect(output);
     source.start(this.now(), begin);
-    return { rate: source.playbackRate, level: output.gain };
+    return { source, rate: source.playbackRate, level: output.gain };
   }
 
   setHidden(hidden: boolean): void {
@@ -638,10 +638,14 @@ export class RallyAudio {
   /** The garage: the engine of the car on show, running on the spot. `loud`: 0 to 1. null: it is off, or nobody looks any more. */
   rev(id: CarId | null, car?: VehicleState, loud = 1, servo = 0, own?: OwnEngine): void {
     const time = this.now(), { engine, engineInput: input } = this;
-    if (id === 'soletrader') {
+    if (id === 'soletrader' && car && loud) {
       const loop = this.jogging ??= this.startLoop(sound(this.ctx, 'patter', 0), this.interfaceBus);
       this.automate(loop.level, loud * .48, time); this.automate(loop.rate, .39 + loud * 1.43, time);
-    } else if (this.standing === 'soletrader' && this.jogging) this.automate(this.jogging.level, 0, time);
+    } else if (this.jogging) {
+      this.automate(this.jogging.level, 0, time, .009);
+      this.jogging.source.stop(time + .07);
+      this.jogging = undefined;
+    }
     if (!id || !car) {
       if (!this.standing) return;
       this.automate(this.stand.gain, 0, time, 0.05); this.servo(0, 0, time);

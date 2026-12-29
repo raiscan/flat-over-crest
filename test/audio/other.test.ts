@@ -175,6 +175,20 @@ test('the board trades the scrape of its tail for the flapping of the onesie, ev
   expect(sound.every(g => g.value === 0)).toBe(true);
 });
 
+test('the garage lets go of the patter when the Sole Trader falls quiet or another car arrives', async () => {
+  const { ctx, nodes, library } = await scene(), car = vehicleState();
+  let time = 1;
+  const mixer = new RallyAudio(ctx, library, () => time);
+  for (const next of ['vesper', null] as const) {
+    mixer.rev('soletrader', car);
+    const loop = nodes.BufferSource.at(-1);
+    expect(loop.loop).toBe(true); expect(loop.stopped).toBeUndefined();
+    time += .2; mixer.rev('soletrader', car, .3); expect(nodes.BufferSource.at(-1)).toBe(loop);
+    time += .2; mixer.rev(next, car);
+    expect(loop.to.gain.value).toBe(0); expect(loop.stopped).toBeGreaterThan(time); expect(loop.stopped).toBeLessThan(time + .2);
+  }
+});
+
 test('changing passenger can be heard at once on the same board in the garage', async () => {
   const { ctx, nodes, library } = await scene();
   let time = 1;

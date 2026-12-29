@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { Surface, type SimEvent } from '../../src/contracts';
 import { createBot } from '../../src/sim';
 import { LEVELS } from '../../src/shared/help';
-import { sprinting } from '../../src/shared/soletrader';
+import { paceOf, sprinting } from '../../src/shared/soletrader';
 import { dt, fixture, gas, run, winding } from './fixture';
 
 const road = () => fixture(Surface.Tarmac).vehicle('soletrader');
@@ -45,6 +45,15 @@ test('a tap on the horn is enough to go, and either brake takes back the pedals'
     run(v, 5, stop); const slow = c.speed;
     run(v, 40, gas(0)); expect(c.throttle).toBe(0); expect(c.speed).toBeLessThan(slow);
     expect(c.shed![0]).toBeLessThan(.2);
+  }
+});
+
+test('no whirr or wheel of feet when the heels hold a dash on the spot', () => {
+  for (const heels of [gas(1, 0, 1), gas(1, 0, 0, 1)]) {
+    const v = road(), c = v.state;
+    run(v, 1, { ...heels, aero: true }); run(v, 119, heels);
+    expect(sprinting(c)).toBe(true); expect(c.shed![1]).toBe(0); expect(paceOf(c)).toBeLessThan(.1);
+    run(v, 1, gas()); expect(c.shed![1]).toBeGreaterThan(0); expect(paceOf(c)).toBe(35);
   }
 });
 

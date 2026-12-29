@@ -10,4 +10,5 @@ export const stride = (speed: number) => speed < 0 ? lerp(.18, .68, smoothstep(0
   speed < 2 ? lerp(.24, 1.32, smoothstep(0, 2, speed)) : lerp(1.32, 2.46, smoothstep(3, 10, speed));
 /** Almost a quarter turn out until they have agreed who goes first. Leave a little daylight between the heels at full tilt. */
 export const partner = (pace: number) => .23 * (1 - smoothstep(2.8, 6.8, pace)) + .12 * smoothstep(13, 24, pace);
-export const paceOf = (car: VehicleState) => Math.max(Math.abs(car.speed), 31 * (car.shed?.[3] ?? 0), sprinting(car) && car.throttle > .1 ? 35 : 0);
+export const paceOf = (car: VehicleState) => Math.max(Math.abs(car.speed), 31 * (car.shed?.[3] ?? 0),
+  sprinting(car) && car.throttle * (1 - Math.max(car.brake, car.handbrake)) > .1 ? 35 : 0);

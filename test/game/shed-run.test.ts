@@ -24,7 +24,7 @@ const quiet: any = new Proxy({ garage: () => false, thuds: [], company: true, ri
 let host: ui.UIHost, menus: ui.GameUI, game: NonNullable<Window['game']>, result: ui.ResultsData, info: ui.RaceInfo, frame: FrameRequestCallback, now = 0;
 const pictures = (n: number) => { for (let i = 0; i < n; i++) frame(now += 100); };
 const build = ui.createUI, road = (spec: StageSpec) => {
-  const { stage, ground } = fixture(0, undefined, undefined, 400); stage.spec = spec; stage.medals = { gold: 25, silver: 30, bronze: 35 };
+  const { stage, ground } = fixture(0, spec.id === 'downhill' ? s => -.08 * s : undefined, undefined, 400); stage.spec = spec; stage.medals = { gold: 25, silver: 30, bronze: 35 };
   if (spec === TRACKS[0]) { stage.road.lap = 100; stage.splits = [100, 200, 300]; }
   return { stage, ground, preview: makePreview(stage.road, stage.splits, stage.medals) };
 };
@@ -296,6 +296,16 @@ test('every word works without an extra press, even the P in mop', () => {
     expect(root.querySelector('.is-in .shelf .is-focus')?.dataset.car).toBe(SHED[i]);
   }
   menus.nav('back'); expect(game.state.screen).toBe('garage'); type('BLUB'); expect(game.settings({}).car).toBe('fishtank'); menus.nav('back');
+});
+
+test('the Sole Trader stays by the finish on a downhill while the results are up', async () => {
+  host.resetProgress(); game.shed.open('all'); game.settings({ car: 'soletrader' });
+  host.startStage({ ...STAGES[0]!, id: 'downhill' }, { ghost: false }); await driving(); home();
+  const car = game.state.car!;
+  expect(game.state.screen).toBe('results'); expect(car.speed).toBeGreaterThan(10); pictures(100);
+  const stopped = car.s; pictures(100);
+  expect(Math.abs(car.s - stopped)).toBeLessThan(.01); expect(Math.abs(car.speed)).toBe(0);
+  host.quit();
 });
 
 test('both pedals after the lights earn the Plinth. The robot cannot do it for you', async () => {
