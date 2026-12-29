@@ -20,9 +20,10 @@ import { Signals, SIGNAL_CSS } from './hud/signals.ts';
 import { FACE_CSS, Instruments } from './hud/face.ts';
 import { chosen, type Choice, powerScale, redOf, revScale, topOf, navigation, type Satnav } from './hud/scales.ts';
 import { PEDAL_CSS, Pedals } from './hud/pedals.ts';
+import { ClubHud, PRACTICE_CSS } from './hud/practice.ts';
 import { Profile } from './route.ts';
 
-export const HUD_CSS = PEDAL_CSS + MAP_CSS + FACE_CSS + SIGNAL_CSS + css`
+export const HUD_CSS = PRACTICE_CSS + PEDAL_CSS + MAP_CSS + FACE_CSS + SIGNAL_CSS + css`
 .foc-hud { position: absolute; inset: 0; pointer-events: none; contain: layout style; transition: opacity .3s ease; opacity: 0; }
 .foc-hud.is-in { opacity: 1; }
 .foc-hud.is-hidden { opacity: 0 !important; }
@@ -222,6 +223,7 @@ class NoteCell {
 }
 
 export class Hud {
+  private club?: ClubHud;
   private clockLabel = h('div', 'foc-label', 'Stage time');
   readonly el: HTMLElement;
   private units: 'mph' | 'kmh' = 'mph';
@@ -388,6 +390,9 @@ export class Hud {
 
   /** a new run: notes, profile, everything back to nought */
   begin(info: RaceInfo): void {
+    this.club?.el.remove(); toggle(this.el, 'club', !!info.practice);
+    this.club = info.practice && new ClubHud(info.practice, info.preview);
+    if (this.club) this.el.firstElementChild!.appendChild(this.club.el);
     const raid = standing(this.ctx.host.privateer); toggle(this.el, 'raid', !!raid); this.clockLabel.textContent = raid || 'Stage time';
     toggle(this.el, 'hill', !!info.spec.hill); this.high = this.target = -1;
     this.dials = info.dials; this.fit(); if (info.spec.hill) this.drawPrompts(); this.signals.begin(!!info.dials?.blown);
@@ -452,6 +457,7 @@ export class Hud {
   }
 
   frame(f: HudFrame): void {
+    this.club?.frame(f, this.units);
     if (f.climb) {
       const { height, hill, started, id } = f.climb, feet = this.units === 'mph', unit = feet ? .3048 : 1, suffix = feet ? ' ft' : ' m';
       const now = Math.floor(height / unit), code = now * 4 + Number(feet) + (started ? 2 : 0);
