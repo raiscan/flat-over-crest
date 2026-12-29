@@ -101,18 +101,19 @@ export const SHED_CSS = css`
 .foc.compact .foc-shed-door .foc-trick-pic { width: 28u; height: 28u; }
 .foc.compact .foc-garage .show.fun .name { font-size: 64u; }
 .foc.compact .foc-garage .show.fun .get { font-size: 24u; margin-top: 12u; }
-.foc.compact .foc-shed .shelf { top: 64u; bottom: 70u; gap: 9u; width: 462u; }
+.foc.compact .foc-shed .foc-prompts { gap: 18u; }
+.foc.compact .foc-shed .shelf { grid-auto-rows: 42u; top: 64u; bottom: 70u; gap: 9u; width: 462u; }
 .foc.compact .foc-shed .tile b { bottom: 7u; font-size: 21u; letter-spacing: .03em; }
 .foc.compact .foc-shed .tile.all { gap: 2u; } .foc.compact .foc-shed .tile.all b { font-size: 18u; }
 .foc.compact .foc-shed .tile.all .foc-trick-pic { width: 26u; height: 26u; }
-.foc.compact .foc-shed .tile .foc-ico { width: 19u; height: 19u; top: 7u; right: 7u; }
+.foc.compact .foc-shed .tile .foc-ico { width: 16u; height: 16u; top: 4u; right: 7u; }
 .foc.compact .foc-shed .picture { bottom: 28u; }
 .foc.compact .foc-shed .tile .foc-trick-pic, .foc.compact .foc-shed .clue .foc-trick-pic { width: 50u; height: 50u; }
 .foc.compact .foc-shed .under { gap: 8u; }
 .foc.compact .foc-machine { top: 58u; }
 .foc.compact .foc-machine .foc-label { font-size: 21u; }
 .foc.compact .foc-machine .model { font-size: 70u; }
-.foc.compact .foc-shed .clue { font-size: 22u; padding: 8u 14u; max-width: 468u; gap: 10u; }
+.foc.compact .foc-shed .clue { font-size: 22u; padding: 8u 14u; max-width: 424u; gap: 10u; }
 .foc.compact .foc-take { padding: 10u 14u; gap: 9u; font-size: 29u; }
 .foc.compact .foc-take .foc-trick-pic, .foc.compact .foc-take .foc-ico { width: 30u; height: 30u; }
 .foc.compact .foc-uncover .foc-machine { top: 21%; max-width: 460u; }
