@@ -357,7 +357,10 @@ class Rally {
     window.addEventListener('focus', () => { this.focus = true; this.previousStamp = 0; });
     // the game is open in two windows, and the other one has written something. A drive reads the book again when the car comes back.
     window.addEventListener('storage', e => {
-      if (this.shed.look(e) && (this.screen === 'shed' || this.screen === 'garage')) { this.sheet(); this.ui.shedChanged?.(); }
+      if (this.shed.look(e)) {
+        this.purse.roses();
+        if (this.screen === 'shed' || this.screen === 'garage') { this.sheet(); this.ui.shedChanged?.(); }
+      }
       if ((!this.hired || this.phase === 'menu') && this.privateer.look() && this.screen === 'privateer') this.ui.go('privateer');
     });
     // inside somebody else's page the keys belong to that page: whoever moves the mouse over the game wants them here
@@ -1063,6 +1066,12 @@ class Rally {
       if (this.parts.length && !finish && car.s >= this.parts[0]![0]) { let name = ''; while (this.parts.length && car.s >= this.parts[0]![0]) name = this.parts.shift()![1]; this.ui.toast(name); }
       if (!finish) this.recovery(controls, beforeS);
       if (flight?.step(car, beforeAir, flown, speed)) {
+        if (!this.shed.rose) {
+          this.purse.roses();
+          const frame = this.activeCar, body = bodyFor(frame, this.activeTruck?.body);
+          this.shed.rose = monster(frame) && body && !this.purse.owns('car:moonster') ? this.shed.catchRose(frame, body.id) : 'cheer';
+          if (this.shed.won) this.purse.roses();
+        }
         this.oleUntil = this.clock + 1.4;
         this.ui.ole?.(); say('OLÉ!');
       }
@@ -1136,6 +1145,7 @@ class Rally {
       against: record ? 'best' : 'none', previousBest: record?.best ?? null, record: isRecord,
       topSpeed: this.topSpeed, longestJump: this.longestJump, next: justForFun || fixed < 0 ? null : STAGES[fixed + 1] ?? null, reward: null,
     };
+    if (this.shed.rose) this.results.rose = this.shed.rose;
     if (this.shed.fresh.length) this.results.found = this.shed.fresh.slice();
     // the shed keeps a book of its own for each machine, motorbikes included
     const car = this.activeCar, own = special(car) && !job && !this.duel?.racing ? { car, before: this.shed.best(car, recordKey(spec) + (heat ? '.one' : '') /* a heat has one lap; times under '.heat' are from when it had three */, time), counts: Object.fromEntries(this.shed.counts) } : null;

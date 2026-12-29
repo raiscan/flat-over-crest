@@ -360,3 +360,28 @@ test('only the driver who just landed gets the flower, never the film or the res
     menus.nav('back'); host.quit();
   }
 });
+
+test('one rose per truck, kept even when the winning run stops short', async () => {
+  host.resetProgress(); game.shed.open('all');
+  for (const [body, expected] of [['pickup', 1], ['pickup', 'again'], ['hometime', 2], ['nobumping', 3], ['pickup', 'cheer']] as const) {
+    const { cars } = game.settings({});
+    game.settings({ car: 'stilts', cars: { ...cars, stilts: { ...cars.stilts, body } } });
+    await game.start('glen-1'); game.skipCountdown(); game.drive(gas()); pictures(3);
+    const c = game.state.car!; c.vel[1] = 5; c.vel[2] = -28; pictures(2);
+    game.drive({ ...gas(), aero: true }); pictures(1); game.drive(gas()); pictures(27);
+    expect(root.querySelector('.foc-ole')?.textContent).toBe('OLÉ!');
+    expect(game.shed.rose).toBe(expected);
+    if (expected === 3) {
+      host.quit(); expect(game.shed.pending).toBeTrue(); expect(host.purse.owns('car:moonster')).toBeTrue();
+      expect(host.purse.fresh).not.toContain('moonster'); game.shed.uncover(); continue;
+    }
+    game.finish();
+    expect(result.rose).toBe(expected);
+    const line = root.querySelector('.foc-run .foc-rose-line')?.textContent;
+    expect(line).toContain('OLÉ!');
+    if (expected === 'again') expect(line).toContain('already');
+    if (expected === 'cheer') expect(line).toBe('OLÉ!'); else expect(line).toContain('different truck');
+    host.quit();
+  }
+  expect(game.shed.roses).toBe(3);
+});

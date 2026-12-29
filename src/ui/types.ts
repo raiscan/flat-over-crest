@@ -35,7 +35,7 @@
 import type {
   CameraMode, CarId, CoDriverId, GarageBike, HornKind, PaceNote, PlaceId, Settings, ShedCar, StageData, StageSpec, SurfaceId, UiSound, Vehicle, VehicleState,
 } from '../contracts.ts';
-import type { Shed } from '../game/shed.ts';
+import type { Rose, Shed } from '../game/shed.ts';
 import type { Kind, Privateer, PrivateerResults } from '../game/privateer.ts';
 import type { CareerResults, Level, Run } from '../shared/career.ts';
 import type { Motor } from '../shared/privateer/motor.ts';
@@ -280,6 +280,7 @@ export interface ResultsData {
   shed?: { car: ShedCar; jet?: true; before: number | null; counts: Record<string, number> };
   /** a motorbike: its own best time so far and what its horn did, beside the medal */ bike?: { car: ShedCar | GarageBike; before: number | null; counts: Record<string, number> };
   found?: ShedCar[];
+  rose?: Rose;
   spec: StageSpec;
   /** final time in seconds, penalties included */
   time: number;
@@ -437,7 +438,7 @@ export interface UIHost {
   /** the cars' own medals: how many a car has, and whether it has earned the golden sticker */
   medals?: { count(car: CarId): [gold: number, silver: number, bronze: number]; golden(car: CarId): boolean };
   readonly purse: PurseView;
-  readonly shed?: Pick<Shed, 'has' | 'open' | 'last' | 'remember' | 'knocks' | 'splashes' | 'best' | 'tried'>;
+  readonly shed?: Pick<Shed, 'has' | 'open' | 'last' | 'remember' | 'knocks' | 'splashes' | 'best' | 'tried' | 'rose'>;
   /** Try one in the shed without changing the car for the next race. */
   machine?(id: ShedCar | null): void;
   reveal?(id: ShedCar): void;

@@ -1,7 +1,14 @@
+import type { Rose } from '../game/shed.ts';
 import { css } from './css.ts';
 import { h, s, svg } from './dom.ts';
 
 export const ROSE_CSS = css`
+.foc-rose-line { display: flex; align-items: center; gap: 21u; margin-top: 30u; font-size: 34u; }
+.foc-rose-line b { font: 700 58u/1 'FOC Cond', sans-serif; color: var(--sig); transform: skew(-10deg) rotate(-5deg); }
+.foc-rose-line .foc-rose { width: 164u; height: 68u; transform: rotate(-12deg); }
+.foc.compact .foc-rose-line, .foc-two .foc-rose-line { margin-top: 12u; gap: 14u; font-size: 24u; }
+.foc.compact .foc-rose-line b, .foc-two .foc-rose-line b { font-size: 38u; }
+.foc.compact .foc-rose-line .foc-rose, .foc-two .foc-rose-line .foc-rose { width: 108u; height: 45u; }
 .foc-ole { position: absolute; left: 10%; top: 31%; width: 380u; height: 206u; transform-origin: 40% 78%; transform: rotate(-9deg); animation: foc-ole 1.44s both; }
 .foc-ole b { display: block; color: #fff6de; font: 700 160u/.88 'FOC Cond', sans-serif; letter-spacing: -.035em; transform: skew(-12deg); -webkit-text-stroke: 12u #200f16; paint-order: stroke fill; text-shadow: 0 7u #ffb800, 0 12u #200f16, -5u 9u #200f16, 4u 9u #200f16; }
 .foc-ole .foc-rose { position: absolute; width: 390u; height: 158u; left: -36u; top: 64u; animation: foc-throw 1.44s both; }
@@ -42,6 +49,12 @@ export function rose() {
     cut('#9f0b2c', 'M199 61Q240 64 252 40Q244 85 206 73Z', 2),
     cut('#ff6054', 'M208 69Q231 68 245 54Q229 76 208 69Z', 0),
     cut('#ffc7a8', 'M197 38Q205 21 222 19Q208 25 197 38M206 51Q217 49 235 39Q218 54 206 51', 0));
+}
+
+export function roseLine(result: Rose): HTMLElement {
+  const words = result === 1 ? 'One rose. Try a different truck.' : result === 2 ? 'Two roses. Try a different truck.' :
+    result === 'again' ? 'This truck has a rose already. Try a different truck.' : result === 3 ? 'Three roses!' : '';
+  return h('div', 'foc-rose-line', rose(), h('b', '', 'OLÉ!'), words);
 }
 
 export function ole(hud: HTMLElement): void {

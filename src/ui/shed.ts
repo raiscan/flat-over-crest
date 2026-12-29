@@ -5,6 +5,7 @@ import { JUMP, KNOCKS, SPLASHES, TRICK, inShed, motorbike } from '../shared/shed
 import { mateOf } from '../shared/onesies.ts';
 import { readerFace } from './onesies.ts';
 import { KERNELS } from '../shared/potato.ts';
+import { roseLine } from './roses.ts';
 import { css } from './css.ts';
 import { Prompts, keyGlyph, padKey, pageHead, type Ctx, type Screen } from './core.ts';
 import { carPhoto } from './cups.ts';
@@ -177,7 +178,7 @@ export function shedResult(d: ResultsData, who?: Settings['coDriver']): HTMLElem
     h('div', 'clock', h('div', 'time', stageTime(d.time)), h('div', 'order', order, rival ? h('small', '', `By ${rival.by.toFixed(1)} s`) : d.penalty ? h('small', '', `No joker  +${d.penalty} s`) : null)),
     h('div', 'record' + (better ? '' : ' lost'), better ? `New best for the ${name}` : `Best for the ${name}  ·  ${stageTime(before)}`),
     h('div', 'figures', stat(counts[trick.event] ?? 0, trick.plural, trick.one, trickPic(car, who)), second()),
-    h('p', '', 'Just for fun. The record book never hears of this.'));
+    d.rose ? roseLine(d.rose) : h('p', '', 'Just for fun. The record book never hears of this.'));
 }
 
 /** What a motorbike did besides being quick: a few lines under the splits. Nothing is said about what didn't happen. */
