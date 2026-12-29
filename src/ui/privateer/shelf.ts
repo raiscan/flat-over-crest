@@ -1,4 +1,5 @@
 /** The mantelpiece: a cup for every class, an album with every car that has stood in the garage, and what all of it has cost. */
+import { RAID } from '../../shared/privateer/raid.ts';
 import { CLASSES, levelFor } from '../../shared/privateer/events.ts';
 import { LINES, forSale, type PrivateCar } from '../../shared/privateer/cars.ts';
 import { MILE, nameOf } from '../../shared/privateer/motor.ts';
@@ -18,7 +19,7 @@ export class ShelfPage implements Page {
     clear(this.el); add(this.el, [
       h('div', 'pv-shelf', ...CLASSES.map(c => { const best = book.best[c.id] ?? 9; return h('div', '', trophy(best < 4 ? ((4 - best) as 1 | 2 | 3) : 0)); })),
       h('div', 'pv-labels', ...CLASSES.map(c => h('div', '', h('b', '', levelFor(c).rally.name, book.honoured(c) ? star() : null), h('small', '', how(c))))),
-      h('div', 'pv-album', h('div', 'pv-head', h('span', '', 'The album'), h('b', '', `${had} of ${all.length} cars`)), h('div', 'cars', ...all.map(id => { const miles = book.album[id]; return h('div', miles === undefined ? 'no' : '', h('span', '', nameOf(id)), miles === undefined ? null : h('b', '', miles < 0.1 ? 'not driven yet' : far(miles))); }))),
+      h('div', 'pv-album', h('div', 'pv-head', h('span', '', 'The album'), h('b', '', `${had} of ${all.length} cars`)), book.raids.runs ? h('div', 'pv-head', h('span', '', RAID), h('b', '', `${many(book.raids.runs, 'finish', 'finishes')} · Best ${placeWord(book.raids.best)}`)) : null, h('div', 'cars', ...all.map(id => { const miles = book.album[id]; return h('div', miles === undefined ? 'no' : '', h('span', '', nameOf(id)), miles === undefined ? null : h('b', '', miles < 0.1 ? 'not driven yet' : far(miles))); }))),
       h('div', 'pv-sums', h('div', 'pv-head', h('span', '', 'What it has cost so far'), h('b', '', many(book.week, 'week'))), accounts(book)),
     ]);
   }

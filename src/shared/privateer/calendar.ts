@@ -6,6 +6,7 @@ import type { StageSpec } from '../../contracts.ts';
 import { clamp } from '../mathx.ts';
 import { hash01, hash32 } from '../rng.ts';
 import { REF } from './pace.ts';
+import { raidOf, type Raid } from './raid.ts';
 import { CLASSES, RIVALS, nextRound, type Season, type Region, paceFor, small, sprintOf, type Class, type Row, type Sprint } from './events.ts';
 
 /** weeks from one rally of a class to its next, the smallest class first */
@@ -23,7 +24,7 @@ const SLOW = 90;
 export const hosts = (cls: Class, t: StageSpec): boolean => (REF[t.id]?.[CLASSES.indexOf(cls)] ?? 0) < SLOW;
 
 export interface Meeting { cls: Class; road: StageSpec; entry: number; prizes: number[] }
-export interface Weekend { week: number; /** the best class last */ rallies: Class[]; cross: Meeting | null; sprint: Sprint; clash: boolean }
+export interface Weekend { week: number; /** the best class last */ rallies: Class[]; cross: Meeting | null; sprint: Sprint; clash: boolean; /** Dust Run, every ten weeks */ raid: Raid | null }
 
 const holds = (seed: number, week: number, i: number): boolean => (week + (hash32(seed, 101 + i) >>> 0)) % EVERY[i]! === 0;
 /** Even when the paper has no room for the middle class, the club can put it back on the programme at its usual date. */
@@ -44,7 +45,7 @@ export function meetingOf(seed: number, week: number, open: number, tracks: read
 /** Two to four things each: the sprint, and what is big. Of three rallies on the same day the paper names the best one and the smallest: one to aim for, and one that pays for the aiming */
 export function weekendOf(seed: number, week: number, open: number, tracks: readonly StageSpec[], request?: Class): Weekend {
   const all = CLASSES.slice(0, open).filter((_, i) => holds(seed, week, i)), cross = tracks.length && meets(seed, week, open) ? meetingOf(seed, week, open, tracks) : null, rallies = all.length > 2 ? [request && all.includes(request) && request !== all.at(-1) ? request : all[0]!, all.at(-1)!] : all;
-  return { week, rallies, cross, sprint: sprintOf(seed, week, open), clash: !!cross && rallies.at(-1) === cross.cls };
+  return { week, rallies, cross, raid: raidOf(seed, week, open), sprint: sprintOf(seed, week, open), clash: !!cross && rallies.at(-1) === cross.cls };
 }
 /** weeks until this class has its next rally; 0: this weekend */
 export function untilRally(seed: number, week: number, open: number, cls: Class, tracks: readonly StageSpec[]): number { for (let n = 0; n < 24; n++) if (weekendOf(seed, week + n, open, tracks).rallies.includes(cls)) return n; return 24; }
