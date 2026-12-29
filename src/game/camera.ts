@@ -1,4 +1,5 @@
 import { CAR_SPEC, Hit, type CarId, type CameraMode, type Ground, type SceneFrame, type StageData, type Vec3, type VehicleState } from '../contracts.ts';
+import { landing, slide } from '../shared/climb.ts';
 import { frameOf, type Frame } from '../shared/bikes.ts';
 import { clamp, damp, lerp, saturate, smoothstep, wrapPi } from '../shared/mathx.ts';
 import { factsOf } from '../shared/places.ts';
@@ -232,6 +233,28 @@ export class CameraRig {
     return false;
   }
 
+  /** Meet the near edge of a boulder on the way up. Ease down more slowly so we can still see the rider. */
+  private overStone = 0;
+  private aboveRocks(x: number, y: number, z: number, dt: number, cut: boolean) {
+    const arm = this.arm, dx = arm[0] - x, dz = arm[2] - z, inv = 1 / Math.max(.1, dx * dx + dz * dz);
+    const rocks = this.stage.colliders.circles, start = arm[1];
+    for (let i = 0; i < rocks.length; i += 5) {
+      const top = rocks[i + 3] + .33;
+      if (top < Math.min(start, y)) continue;
+      const u = rocks[i] - x, v = rocks[i + 1] - z, r = rocks[i + 2];
+      const fraction = clamp((u * dx + v * dz) * inv, .19, 1);
+      const a = u - dx * fraction, b = v - dz * fraction, limit = r + 1.54;
+      if (a * a + b * b > limit * limit) continue;
+      const clear = smoothstep(.24, 1.54, Math.sqrt(a * a + b * b) - r);
+      const entry = fraction - Math.sqrt(Math.max(0, (r + .12) * (r + .12) - a * a - b * b) * inv);
+      const above = y + (top - y) / Math.max(.19, entry);
+      arm[1] = Math.max(arm[1], lerp(Math.min(start + 5.2, above), start, clear));
+    }
+    const want = arm[1] - start;
+    this.overStone = cut ? want : this.overStone + clamp((want - this.overStone) * damp(want > this.overStone ? 19 : 6, dt), -7 * dt, 12 * dt);
+    arm[1] = start + this.overStone;
+  }
+
   private trackside(car: VehicleState, dt: number): boolean {
     const list = this.stage.cameras, fast = Math.max(0, car.speed);
     this.shotTime += dt;
@@ -381,20 +404,39 @@ export class CameraRig {
       if (isOnboard) view.mode = 'chase';
       // Stand off one footrest as the ground comes up. Keep the horizon level so both wheels and the drop are in view.
       const far = mode === 'far', high = smoothstep(16, 58, car.s);
-      const fall = car.shed?.[1] ?? 0, down = lookBack ? 1 : smoothstep(0, .7, fall);
-      // Let the rider and bike part company at arm's length before opening up the view down to the gate.
-      const close = lookBack ? 0 : smoothstep(.01, .21, fall) * (1 - smoothstep(.34, .63, fall));
-      const bank = hill === 'rock' ? 1 : -1;
-      const angle = lerp(this.heading * (1 - .38 * high) + bank * (.055 + (far ? .33 : .63) * high), bank * 2.54, down);
-      const dx = Math.sin(angle), dz = Math.cos(angle), side = -bank * high * (1 - down) * .37;
-      const distance = lerp((far ? 8.3 : 4.95 + .27 * high) + .45 * speedMix, 6.33, down) - 2.04 * close;
-      arm[0] = p[0] + dx * distance; arm[2] = p[2] + dz * distance;
-      const lift = lerp((far ? 2 : .9) - .66 * high, 8.35, down) - close * 2.1;
-      arm[1] = Math.max(this.ground.height(arm[0], arm[2]) + .42, p[1] + lift + jitter * Math.sin(phase));
-      aim[0] = p[0] + side * dz; aim[2] = p[2] - side * dx + .7 * down;
+      const t = car.shed?.[1] ?? 0, fall = Math.max(0, t), win = smoothstep(.03, 2, -t);
+      const down = lookBack ? 1 : smoothstep(.07, 1.44, fall);
+      // For a moment we see both of them. Then the camera stays with the rider, watching the bike go on down.
+      const near = smoothstep(.03, .43, fall) * (1 - smoothstep(.72, 1.18, fall));
+      const hold = smoothstep(.2, 1.13, fall), wide = smoothstep(2.12, 4.76, fall);
+      const side = hill === 'rock' ? 1 : -1;
+      const angle = lerp(this.heading * (1 - .38 * high) + side * (.055 + (far ? .33 : .63) * high + 1.03 * win), side * (2.14 + .44 * wide), down);
+      const dx = Math.sin(angle), dz = Math.cos(angle), past = -side * high * (1 - down) * .37;
+      const distance = lerp((far ? 8.3 : 4.95 + .27 * high) + .45 * speedMix, 3.94 + 1.83 * wide, down) - 1.1 * near;
+      let x = p[0], y = p[1], z = p[2];
+      if (hold && car.shed) {
+        const px = landing(hill, car.shed[2], car.shed[3]), pz = slide(car.shed[3]);
+        x = lerp(x, px, hold); y = lerp(y, this.ground.height(px, pz), hold); z = lerp(z, pz, hold);
+      }
+      arm[0] = x + dx * distance; arm[2] = z + dz * distance;
+      const lift = lerp((far ? 2 : .9) - .66 * high + .62 * win, 3.42 + 4.54 * wide, down) + near * .27;
+      arm[1] = Math.max(this.ground.height(arm[0], arm[2]) + .46, y + lift + jitter * Math.sin(phase));
+      aim[0] = x + past * dz; aim[2] = z - past * dx + down * (.68 + .96 * wide);
       const edge = hill === 'rock' ? (1 - high) * (1 - down) : 0;
-      aim[1] = p[1] + lerp(far ? 3.75 - 1.2 * high : 1.81 - .87 * high, .58, down) - .31 * close + edge * .31;
-      fov = lerp((far ? 54 : 56) + high + speedMix * 4, 62, down) + edge * 3;
+      aim[1] = y + lerp(far ? 3.75 - 1.2 * high : 1.81 - .87 * high, .43 + .41 * smoothstep(1.3, 2.1, t) - .7 * wide, down) + .26 * near + edge * .31;
+      fov = lerp((far ? 54 : 56) + high + speedMix * 4, 58, down) + edge * 3;
+      if (hill === 'grass' && (car.s > 48 || fall)) {
+        if (fall && car.shed) {
+          const px = landing(hill, car.shed[2], car.shed[3], fall), pz = slide(car.shed[3], fall);
+          this.aboveRocks(px, this.ground.height(px, pz) + .97 - .23 * smoothstep(.25, .81, fall), pz, dt, cut);
+        } else this.aboveRocks(p[0], p[1] + .97, p[2], dt, cut);
+      } else this.overStone = 0;
+      if (hill === 'sand' && wide) {
+        for (let i = 1; i < 6; i++) {
+          const k = i / 6, sand = this.ground.height(lerp(x, arm[0], k), lerp(z, arm[2], k));
+          arm[1] = Math.max(arm[1], y + (sand + .38 - y) / k);
+        }
+      }
     } else {
       const far = mode === 'far', side = lookBack ? -1 : 1, lag = clamp((speed - this.speed) * (0.10 + 0.4 * brawn), -0.7, 0.9 + brawn); // it runs away from the camera
       // Leave sky above the reader even when he stands up on the driver's shoulders.

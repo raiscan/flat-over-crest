@@ -131,7 +131,13 @@ export class HillBike implements Vehicle {
     else {
       const car = this.state;
       events.push({ type: 'trick', what: 'fall', pos: [...car.pos], size: end === 'back' ? 1 : .6 });
+      // The last three numbers travel on the tape. Time after the fall (negative for a win), then the fixed point the rider left.
+      car.shed![2] = car.pos[0]; car.shed![3] = car.pos[2];
       if (end === 'back') this.rise = 2.2;
+      if (end === 'rock') {
+        events.push({ type: 'land', speed: Math.max(2, car.speed * .54) });
+        this.rise = Math.min(3, car.speed * .22); car.speed = -.17 * car.speed;
+      }
     }
   }
 
@@ -220,12 +226,13 @@ export class HillBike implements Vehicle {
     const t = this.after, slope = this.slope(), was = car.speed;
     this.drive.release(car);
     this.spin *= 1 - 6 * dt;
-    if (top) { car.speed = Math.max(0, was - 5 * dt); this.lift *= 1 - 6 * dt; }
+    if (top) { car.shed![1] = -t; car.speed = Math.max(0, was - 5 * dt); this.lift *= 1 - 6 * dt; }
     else {
-      car.shed![1] = Math.min(.71, t * .55);
-      this.roll = lerp(this.roll, 1.32, dt * 5);
+      car.shed![1] = t;
+      this.roll = lerp(this.roll, 1.32 + .14 * dsin(t * 14) * (1 - smoothstep(1, 2, t)), dt * 5);
       car.speed = Math.max(-13, was - dt * (g * dsin(slope) + clamp(was * 3, -1, 1) * 2.8));
-      if (this.end === 'back') this.lift = .58 + 5.7 * smoothstep(0, 1.3, t);
+      if (this.end === 'back') this.lift = .58 + (2 * Math.PI - .58) * smoothstep(0, 1.22, t);
+      else this.lift *= 1 - 4 * dt;
       this.rise -= g * dt; this.bounce += this.rise * dt;
       if (this.bounce <= 0) {
         if (this.rise < -1.4) events.push({ type: 'land', speed: -this.rise });

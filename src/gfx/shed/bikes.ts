@@ -3,6 +3,7 @@ import { CAR_SPEC, Surface, type CarId, type GroundHit, type Quat, type Vec3 as 
 import { FLIGHT, FRAME, LID, PAN, RECLINE, RINSE, SPIN, SPIT, STEAM, WHISTLE, CRANK, PIZZAS, type Bike, type Frame } from '../../shared/bikes.ts';
 import { clamp, lerp, saturate, smoothstep } from '../../shared/mathx.ts';
 import { ARCH, Figure, offset } from './crew.ts';
+import { Dismount } from './descent.ts';
 import type { Act, Moment, Place } from './index.ts';
 import type { Tow } from '../tow.ts';
 
@@ -297,7 +298,8 @@ export function act(id: CarId): Act {
   /** where a place on the seat has gone, now that it is tipped back */
   const tipped = (o: V, x: number, y: number, z: number) => { if (!hinge || !laid) return set(o, x, y, z); const s = sin(laid), k = cos(laid), u = y - hinge[0], w = z - hinge[1]; set(o, x, hinge[0] + u * k - w * s, hinge[1] + w * k + u * s); };
   const hand: V = [0, 0, 0], headlamp = { at: [0, 0, 0] as V, turn: 0 };
-  let parked = false, inside = false, fall = 0, rpm = 0, speed = 0;
+  let parked = false, inside = false, fall = 0, rpm = 0, speed = 0, away = false;
+  let landing: Dismount | undefined;
   axis(stand.q, 0, 0, 1, .165);
 
   function steered(o: V, x: number, y: number, z: number) {
@@ -313,7 +315,9 @@ export function act(id: CarId): Act {
       parked = m.parked; inside = m.inside; rpm = car.rpm; speed = Math.abs(car.speed);
       const steer = parked ? .43 : f.steer, travel = parked ? 0 : f.travel;
       const lean = atan2(2 * (q[0] * q[1] + q[2] * q[3]), 1 - 2 * (q[0] * q[0] + q[2] * q[2]));
-      fall = (state?.[1] ?? 0) % 1; machine = car; now = m.time; crank = (crank + m.dt * car.rpm * .0021) % (2 * PI); side = lean; since = (state?.[0] ?? 1) * again; tip = Math.asin(clamp(2 * (q[3] * q[0] - q[1] * q[2]), -1, 1));
+      const sinceMark = m.hill ? state?.[1] ?? 0 : 0, won = smoothstep(0, .53, -sinceMark);
+      away = !!m.ground && sinceMark > 0;
+      fall = m.hill ? 0 : (state?.[1] ?? 0) % 1; machine = car; now = m.time; crank = (crank + m.dt * car.rpm * .0021) % (2 * PI); side = lean; since = (state?.[0] ?? 1) * again; tip = Math.asin(clamp(2 * (q[3] * q[0] - q[1] * q[2]), -1, 1));
       axis(bar.q, 0, cos(rake), sin(rake), steer); set(bar.at, 0, r, -half);
       if (still) set(headlamp.at, 0, lamp[0], lamp[1]); else steered(headlamp.at, 0, lamp[0], lamp[1]);
       headlamp.turn = still ? 0 : steer * cos(rake);
@@ -324,7 +328,7 @@ export function act(id: CarId): Act {
       axis(swing.q, 1, 0, 0, angle - rest); set(swing.at, 0, height, aft);
       set(rear.at, 0, height - length * sin(angle), aft + length * cos(angle));
       axis(rear.q, 1, 0, 0, -b.spin * r / back);
-      const up = wheelie ? state?.[2] ?? 0 : 0, air = wheelie ? state?.[3] ?? 0 : 0, wave = Math.max(0, air), fly = Math.max(0, -air);
+      const up = wheelie && !m.hill ? state?.[2] ?? 0 : 0, air = wheelie && !m.hill ? state?.[3] ?? 0 : 0, wave = Math.max(won, air), fly = Math.max(0, -air);
       const rough = smoothstep(.03, .105, Math.max(Math.abs(f.travel), Math.abs(b.travel)));
       // Whoever tips a bike in goes ahead of it with their body, and comes up again before it does: so much the more, the quicker it rolls.
       const rolls = parked || fall ? 0 : 2 * (q[0] * q[2] + q[3] * q[1]) * car.angVel[0] + (1 - 2 * (q[0] * q[0] + q[1] * q[1])) * car.angVel[2];
@@ -332,13 +336,18 @@ export function act(id: CarId): Act {
       const iron = boot ? boot.update(m, lean, lean + .2 * rolls, !parked && !fall && speed > 4 && car.airTime < .08) : 0;
       // Whoever looks out of the helmet keeps to the saddle: standing up in a bend puts a shoulder before the eye. So does whoever has a boot on the ground.
       const standing = pegs && !inside ? Math.max(rough * (1 - up), smoothstep(.01, .17, car.airTime)) * smoothstep(2, 8, speed) * (1 - iron) : 0;
-      if (hinge) laid = parked ? 0 : RECLINE * (state?.[2] ?? 0);
+      if (hinge) laid = parked || m.hill ? 0 : RECLINE * (state?.[2] ?? 0);
       if (pegs) rider.pegs(0, hip[0], hip[1], standing * (1 - .86 * fly), hang * (1 - 1.4 * iron) /* the bike goes down, the body stays up */, up);
       else { tipped(spot, .054 * hang, hip[0], hip[1]); rider.seated(spot[0], spot[1], spot[2]); rider.lean = .105 + .16 * Math.abs(steer); rider.bank = -.2 * hang; }
       rider.lean += (.34 * fast + .16 * up + .097 * car.brake) * (1 - wave) - .42 * wave;
       if (laid) rider.lean -= laid;
       if (tuck) rider.lean += tuck * (1 - standing) * (1 - wave);
       rider.nod = -.067 + .24 * up - (tuck ? .62 * tuck * (1 - standing) : 0); rider.look = lean * .44;
+      if (m.hill && !inside) {
+        const forward = smoothstep(.15, 1.1, tip) * (1 - won);
+        rider.lean += .44 * forward; rider.nod -= .17 * forward;
+        rider.look += won * .69 * sin(3.9 * sinceMark);
+      }
       const dirt = f.surface !== Surface.Tarmac && f.surface !== Surface.WetTarmac;
       const dab = dirt && !boot ? smoothstep(.25, .58, Math.abs(lean)) * (1 - smoothstep(11, 19, speed)) * (1 - standing) : 0;
       for (let s = -1; s <= 1; s += 2) {
@@ -353,6 +362,7 @@ export function act(id: CarId): Act {
       if (lunch && state && !fall) rider.kick(state[0] * 2.7);
       if (fall) rider.tumble(fall, Math.floor(state![1]) + Number(!pegs), lean < 0 ? -1 : 1, bike === 'toaster' ? state![2] : 0);
       rider.solve(m); if (iron) for (let i = 0; i < 2; i++) boot!.settle(rider, i);
+      if (away) (landing ??= new Dismount(!!skim)).update(m, sinceMark);
       mated = !!m.pillion && !m.parked && !m.inside;
       if (mated) {
         const seat = PILLION[bike], front = bike === 'margherita', coat = rider.pose('crew_rider_chest')!;
@@ -391,6 +401,7 @@ export function act(id: CarId): Act {
       if (inside && (name === 'crew_rider_chest' || name === 'crew_rider_arm_L' || name === 'crew_rider_arm_R')) return null;
       const who = rider.pose(name);
       if (who !== undefined) {
+        if (away && who) return landing!.pose(name, who);
         if (!who || !fall) return who;
         rotate(loose.at, upright.q, who.at[0], who.at[1], who.at[2]); mul(loose.q, upright.q, who.q);
         return loose;

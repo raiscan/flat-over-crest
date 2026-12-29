@@ -1,5 +1,5 @@
 /** Short events of their own. None belongs to a rally, a season or a journey. */
-import { smoothstep } from './mathx.ts';
+import { clamp, lerp, smoothstep } from './mathx.ts';
 import { FRAME, type Bike } from './bikes.ts';
 import type { GarageBike, StageSpec } from '../contracts.ts';
 
@@ -49,3 +49,15 @@ export function shelf(s: number) {
 export function room(s: number) {
   return 4 - 2.22 * smoothstep(32, 74, s) - .48 * smoothstep(78, 96, s) + 3 * smoothstep(99, 106, s);
 }
+
+/** Where the rider lands, in world coordinates. Keep a boot on the ledge even if the front wheel has gone over. */
+export function landing(hill: StageSpec['hill'], x: number, z: number, t = 2) {
+  let to = x - 1.14;
+  if (hill === 'rock') {
+    const centre = shelf(-z), width = room(-z) - .46;
+    to = clamp(x + (x > centre ? -1.03 : 1.03), centre - width, centre + width);
+  }
+  return lerp(x, to, smoothstep(0, .75, t));
+}
+
+export const slide = (z: number, t = 2) => z + 1.36 * smoothstep(.16, 1.54, t);

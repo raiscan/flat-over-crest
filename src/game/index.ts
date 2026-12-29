@@ -805,7 +805,7 @@ class Rally {
     this.topSpeed = this.airDistance = this.longestJump = this.rumbleHit = this.rumbleLight = this.rumbleAt = 0;
     this.splitTimes.length = 0; this.laps = stage.road.lap ? new Laps(stage) : null;
     const test = this.job ? testOf(this.job) : undefined; this.lesson = test ? new Lesson(test.goal) : null; this.vehicle!.setAids(this.aids);
-    this.results = null; this.scene.hillMark = null;
+    this.results = null; this.scene.hillMark = null; this.scene.hill = undefined;
     this.replayCut = false;
     if (this.vehicle instanceof HillBike) {
       this.round = new Round();
@@ -941,7 +941,7 @@ class Rally {
     this.clock = this.ticks = this.trip = this.rumbleAt = this.rumbleHit = this.rumbleLight = 0;
     this.tape.prepare(72); this.phase = 'running'; this.round.next();
     const best = this.hillBook.best(bike.hill), film = best?.ghost ?? null;
-    this.scene.hillMark = best;
+    this.scene.hillMark = best; this.scene.hill = bike.hill.hill;
     this.ghost = this.requested?.options.ghost && !inShed(bike.id) && best && Ghost.carOf(film) === best.bike
       ? Ghost.open(film, bike.stage.road, bike.hill) : null;
     bike.place(0); this.syncPose();

@@ -729,6 +729,8 @@ export interface SceneFrame {
   car: VehicleState | null;
   /** best run so far, drawn as a see-through car; null = none */
   ghost: CarPose | null;
+  /** The rider stays at the point of the fall while the bike goes back down. */
+  hill?: StageSpec['hill'];
   /** Where the back tyre got to on the best climb to date. Stable for the whole run. */
   hillMark?: { x: number; s: number; height: number } | null;
   /** the other player's car, solid and real */
