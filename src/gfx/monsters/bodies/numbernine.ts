@@ -75,63 +75,122 @@ function tail(k: BodyKit) {
   }));
 }
 
+// One cupped vane, from the scales on the shoulder up to the primaries.
+// Width is the half-span at the broadest part, before the shaft curves.
+type Plume = (t: number, across: number, lift: number) => V;
+type FeatherSize = 0 | 1 | 2 | 3;
+const splits: Record<number, number> = { 5: -1, 7: 1, 9: -1 };
+function plume(k: BodyKit, size: FeatherSize, width: number, shade: number, at: Plume) {
+  const primary = size === 3, flat = k.lod === 2 && !primary;
+  const shaft = !k.lod && size > 1;
+  const rows = k.pick([6, 8, 10, 13][size], [3, 4, 5, 6][size], 3);
+  const cols = k.pick(size > 1 ? 4 : 3, primary ? 4 : 2, primary ? 2 : 1);
+  const quill: V[] = [];
+  k.dark(shade, () => {
+    const mesh: V[][] = [];
+    for (let j = 0; j <= rows; j++) {
+      // Three extra pairs of rows let the split follow the barbs
+      // towards the shaft without a hard fold across the whole vane.
+      const a = j / rows, slit = !k.lod && primary ? splits[j] : 0;
+      for (let f = slit ? -1 : 0; f <= (slit ? 1 : 0); f++) {
+        const t = .5 - .5 * Math.cos(Math.PI * (a + .006 * f));
+        mesh.push(Array.from({ length: cols + 1 }, (_, i) => {
+          let v = 2 * i / cols - 1;
+          if (slit && !f && v === slit) v *= j === 9 ? .792 : .683;
+          const b = t + t * (1 - t) * (.381 * Math.abs(v) + .069 * v);
+          const taper = primary ? 1.317 - .765 * b : .836 + .305 * b;
+          const r = (flat ? .12 : .037) + (4 * b * (1 - b)) ** (primary ? .588 : .479) * taper;
+          const u = r * v * (1 + .131 * v), h = width * (.223 * r + .272 * b ** 4);
+          if (shaft && !v && !f && j < rows && (primary || j >= 3)) {
+            if (primary && !j) quill.push(at(-.091, 0, 0));
+            quill.push(at(t, 0, h + .002));
+          }
+          const depth = h + width * r * (-.467 * v * v + .126 * v ** 4 + .13 * v * (1.58 * t - 1));
+          return at(b, width * u, flat ? h * .765 + .136 * v * width : depth);
+        }));
+      }
+    }
+    if (k.lod === 2) {
+      k.drape(mesh, [.14, .206], white, () => {}, .019);
+      return;
+    }
+    k.drape(mesh, [.726, 1.28], white, pen => {
+      pen.fill(blue, [0, 0], [100, 0], [100, 21], [48, 9], [0, 24]);
+      if (!k.lod && size && width > .16) for (let i = 0; i < 21; i++) {
+        const a = i * 2.761, y = 9 + 3.76 * i + .83 * Math.sin(a);
+        const reach = 28 + 11 * Math.sin(1.674 * i), rake = 4.6 + 2.18 * Math.sin(.164 * i);
+        k.both(s => {
+          const x = s > 0 ? 0 : 100, w = s * (reach + s * 5 * Math.sin(a));
+          const f = y + (s > 0 ? 0 : Math.sin(a) * 1.36);
+          pen.fill(blue, [x, f + rake], [x + w * .52, f + rake * .379], [x + w, f],
+            [x + w * .52, f + rake * .458], [x, f + rake + (i % 4 ? .426 : .635)]);
+        });
+      }
+      pen.fill(blue, [46, 0], [53, 0], [50, 94]);
+    }, Math.min(.019, .072 * width));
+    if (quill.length) k.path(white, quill, width * (primary ? .056 : .038), 4, .004);
+  });
+}
+
 function wing(k: BodyKit, s: number) {
-  function fold(mat: string, sections: number[][]) {
-    const n = k.pick(28, 16, 6);
-    if (k.lod === 2) sections = sections.filter((_, i) => !(i % 2) || i === sections.length - 1);
-    k.rail(mat, sections.map(([z, lo, hi, at, w]) => Array.from({ length: n }, (_, i): V => {
-      const a = Math.PI * 2 * i / n, t = Math.sin(a), cross = Math.max(0, z - 2.43);
-      return [s * (at - .22 * t * w) + w * (mat === blue ? .643 : .908) * Math.cos(a), (lo + hi + t * (hi - lo)) / 2 + .125 * s * cross, z];
-    })));
+  function flight(i: number) {
+    const f = i / 4, end = 2.688 + .605 * Math.sin(f * 1.392), tip = 2.413 + 1.029 * f ** 1.026;
+    plume(k, 3, .257 - .024 * f, .893 + .025 * i, (t, u, h) => {
+      const bow = 4 * t * (1 - t), sweep = 1.069 * t - .069 * t ** 3;
+      const z = end * sweep + (.373 + .673 * f) * (1 - sweep);
+      const x = 1.232 - .211 * t - (.269 + .572 * f + .585 * f * f) * t ** 4;
+      const y = tip * t + (2.312 + .739 * f) * (1 - t) - (.033 + .039 * f) * bow + .167 * s * f * f * t ** 4;
+      return [s * (x + h) + .16 * u, y - s * u, z + s * .339 * u * t];
+    });
+  }
+  type Curve = (f: number) => [z: number, y: number];
+  function plumeRow(size: FeatherSize, n: number, root: Curve, end: Curve,
+    width: number, depth: number, shade: number, inside = false) {
+    const turn = inside ? -1 : 1;
+    for (let i = 0; i < n; i++) {
+      const f = i / (n - 1), [a, b] = root(f), [z, y] = end(f);
+      const dz = z - a, dy = y - b, inv = 1 / Math.hypot(dz, dy);
+      const w = width * (1.026 + .069 * Math.cos(2.74 * i)) * k.pick(1, 1.05, 1.13);
+      plume(k, size, w, shade + .032 * Math.sin(2.43 * i), (t, across, lift) => {
+        const bow = t * (1 - t), u = s * turn * across * inv;
+        const run = a + t * dz + dy * u - .424 * bow * dy;
+        const rise = b + t * dy - dz * u + .37 * bow * dz;
+        const y = rise < 2.14 ? Math.max(rise, k.arch(run, 1.327) + .07) : rise;
+        const crown = y - 2.476 - .181 * run;
+        const x = 1.502 - .068 * (run - .214) ** 2 - .631 * Math.max(0, -.424 - run) ** 2
+          - .291 * crown ** 2 - .155 * Math.max(0, crown) ** 3;
+        const tuck = inside ? -.097 + .028 * f : .124 * (1 - t) ** 2 + .072 * f;
+        return [s * (x + depth + turn * (lift - tuck)), y, run];
+      });
+    }
   }
   function cover() {
-    fold(blue, [
-      [-1.183, 2.119, 2.367, .981, .152], [-1.043, 1.961, 2.596, 1.034, .321],
-      [-.794, 1.697, 2.811, 1.067, .427], [-.44, 1.419, 2.946, 1.07, .509],
-      [.11, 1.336, 3.016, 1.098, .551], [.702, 1.473, 3.077, 1.127, .492],
-      [1.057, 1.812, 3.081, 1.136, .457], [1.277, 1.976, 3.084, 1.127, .431],
-      [1.536, 2.09, 3.086, 1.103, .393], [1.918, 2.124, 3.121, 1.07, .352],
-      [2.278, 2.218, 3.192, .991, .276], [2.634, 2.477, 3.298, .677, .201],
-      [2.732, 2.965, 3.209, .602, .117], [2.846, 3.113, 3.153, .512, .031],
-    ]);
-    fold(white, [
-      [-1.143, 2.315, 2.572, 1.102, .097], [-1.039, 2.068, 2.878, 1.091, .282],
-      [-.839, 2.19, 3.198, 1.115, .384], [-.558, 2.198, 3.411, 1.138, .483],
-      [-.198, 2.196, 3.594, 1.11, .564], [.297, 2.206, 3.777, 1.088, .598],
-      [.799, 2.363, 3.835, 1.086, .579], [1.307, 2.554, 3.797, 1.094, .501],
-      [1.807, 2.726, 3.643, 1.065, .412], [2.259, 2.927, 3.581, .975, .307],
-      [2.565, 3.174, 3.579, .818, .166], [2.857, 3.559, 3.591, .605, .035],
-    ]);
-  }
-  // The short coverts have a round end. Longer vanes sweep back from
-  // underneath them, and the two sets of primaries cross over the tail.
-  function feather(row: number, i: number) {
-    const long = row === 2, f = i / (long ? 4 : 5);
-    const start = long ? .244 + f : -.979 + f * (row ? 1.99 : 2.38);
-    const end = long ? 2.625 + f * .695 : row ? -.159 + f * 2.911 : -.557 + f * 2.914;
-    const y = long ? 2.332 + .788 * f : row ? 2.327 + .592 * f : 2.702 + .65 * f;
-    const tip = long ? 2.484 + 1.238 * f : row ? 1.616 + 1.065 * f ** 1.44 : 1.964 + .887 * f ** 1.46;
-    const n = k.pick(11, 7, long ? 4 : 3), m = k.pick(9, 6, long ? 3 : 2);
-    const quill: V[] = [];
-    k.dark(long ? .831 + .036 * i : row ? .911 : 1, () => k.rail(row === 1 ? blue : white, Array.from({ length: m + 1 }, (_, j) => {
-      const u = j / m, t = long ? u : Math.sin(u * Math.PI / 2), bow = 4 * t * (1 - t);
-      const r = .047 + .953 * (long ? (1 - t ** 3) * Math.min(1, .16 + 3.61 * t) : Math.sqrt(1 - t ** 2));
-      return Array.from({ length: n }, (_, l): V => {
-        const a = 2 * Math.PI * l / n, v = r * Math.sin(a);
-        const z = start + t * (end - start) + (long ? 0 : row ? .183 : .289) * v;
-        const aft = Math.max(0, z - 2.48);
-        const x = 1.552 - .089 * (z - .24) ** 2 - .386 * Math.max(0, -.36 - z) ** 2;
-        const h = y + t * (tip - y) - bow * (long ? .11 + .17 * f : .079) + .165 * s * aft;
-        const at = (long ? 1.337 + .153 * t - .049 * z * z - 1.856 * aft * aft : x - row * .088) - .18 * (1 - t) ** 3;
-        if (long && !k.lod && !l && t < .929) {
-          if (!j) quill.push([s * (at - .081), h + .018, z - .227]);
-          quill.push([s * (at + r * .149), h, z]);
-        }
-        return [s * (at - v * .057) + r * .149 * Math.cos(a),
-          h + v * (long ? .259 : row ? .306 : .269), z];
-      });
-    })));
-    if (quill.length) k.path(blue, quill, .025, 5, .008);
+    // The feathers turn round the leading edge, then lengthen as they
+    // sweep over one another. Only their ends describe the top of the sail.
+    plumeRow(2, 9, f => [-1.063 + 2.104 * f, 2.378 + .377 * f],
+      f => [-.836 + 3.326 * f, 3.106 + .658 * Math.sin(Math.PI * f ** .712) + .204 * f], .278, -.087, .998);
+    plumeRow(2, 8, f => [-1.057 + 1.538 * f, 2.312 + .286 * f],
+      f => [-.536 + 2.929 * f, 1.493 + 1.087 * f ** 1.269 + .122 * Math.cos(6.737 * f)], .267, -.087, .899);
+    plumeRow(1, 8, f => [-1.183 + 1.625 * f, 2.278 + .176 * f],
+      f => [-.897 + 3.065 * f, 2.76 + .312 * Math.sin(Math.PI * f ** .749) + .32 * f], .286, .013, .976);
+    if (k.lod === 2) {
+      // Join the roots across the fold when the small rows drop out.
+      k.skin(white, [
+        [-1.059, .931, 2.16, 2.84], [-.763, 1.039, 1.852, 3.084],
+        [-.34, 1.134, 1.717, 3.341], [.678, 1.172, 1.819, 3.371],
+        [1.18, 1.094, 2.046, 3.244], [2.043, .871, 2.228, 3.149],
+      ].map(([z, x, lo, hi]) => round(6, (u, v) =>
+        [s * x + .114 * u, (lo + hi + (hi - lo) * v) * .5, z])));
+      return;
+    }
+    plumeRow(1, 7, f => [-1.176 + 1.344 * f, 2.44 + .259 * f],
+      f => [-.718 + 2.64 * f, 1.861 + .798 * f ** 1.146 + .124 * Math.cos(6.143 * f)], .265, .004, .958);
+    plumeRow(1, 6, f => [-1.143 + .96 * f, 2.327 + .151 * f],
+      f => [-.682 + 2.429 * f, 2.196 + .414 * Math.sin(f * 2.411) + .233 * f], .249, .069, .993);
+    plumeRow(0, 7, f => [-1.182 + .101 * Math.sin(Math.PI * f), 2.086 + .539 * f],
+      f => [-1.082 + 1.061 * Math.sin(.22 + 2.51 * f), 2.365 - .444 * Math.cos(Math.PI * f)], .171, .152, .994);
+    plumeRow(0, 7, f => [-1.017 + 2.217 * f, 1.924 + .157 * f],
+      f => [-.662 + 2.679 * f, 2.764 + .408 * Math.sin(f * 2.367)], .343, -.323, .912, true);
   }
   // Tilt the hinge back from the shoulder so the trailing edge lifts as it
   // spreads. Take one slow stroke for every second in the air.
@@ -141,16 +200,14 @@ function wing(k: BodyKit, s: number) {
     move: m => m.air > 0 ? .327 + .141 * Math.cos((m.air - .14) * 6.283) : 0,
   }, () => {
     cover();
-    for (let row = 0; row < 2; row++) for (let i = 0; i < 6; i++) feather(row, i);
-    if (s < 0) for (let i = 0; i < 5; i++) feather(2, i);
-    shoulder(k, s);
+    if (s < 0) for (let i = 0; i < 5; i++) flight(i);
   });
   if (s < 0) return;
   for (let i = 0; i < 5; i++) {
     k.spring('flight' + i, [1.238 - .072 * i, 2.339 + .196 * i, 1.429 + .214 * i], {
       parent, limit: .001, lose: 10, float: true, lay: 2.648 * Math.sin(i * 2.13),
       toss: [4.233 + 2.4 * Math.cos(2.739 * i), 2.693 + 1.735 * Math.sin(1.68 * i), -3.12 + i * 1.872],
-    }, () => feather(2, i));
+    }, () => flight(i));
   }
   k.reveal('flight0', () => armband(k));
 }
@@ -167,18 +224,6 @@ function armband(k: BodyKit) {
     k.tube('#ffaf68', v(.581), v(.648), .099, .069, n);
     k.tube('#fff8dc', v(.642), v(.688), .049, .043, k.pick(12, 8, 5));
   });
-}
-
-function shoulder(k: BodyKit, s: number) {
-  const cols = k.pick(14, 9, 5), rows = k.pick(4, 3, 2);
-  k.drape(Array.from({ length: rows + 1 }, (_, j) => Array.from({ length: cols + 1 }, (_, i): V => {
-    const z = .571 + s * (1.405 - 2.81 * i / cols), t = 1 - 2 * j / rows;
-    const x = 1.715 - .101 * (z - .341) ** 2 - .279 * Math.max(0, -.364 - z) ** 2;
-    return [s * (x - .035 * t * (t + .41)), 2.744 + .252 * z - .019 * z * z + .318 * t, z];
-  })), [2.81, .636], white, pen => {
-    pen.text('#fff9ef', name, 4.5, 16, 91, 68, .064, 3.26);
-    pen.text(black, name, 4.5, 16, 91, 68, .064, 2.07);
-  }, .058);
 }
 
 function neck(k: BodyKit) {
@@ -223,80 +268,261 @@ function neck(k: BodyKit) {
 }
 
 function beak(k: BodyKit) {
-  const cuts = k.pick(5, 3, 1);
-  k.loft(orange, [[-3.29, 2.865, 2.936, .117, .033, x], [-3.236, 2.858, 3.007, .23, .071, x],
-    [-3.114, 2.903, 3.039, .294, .066, x], [-2.891, 2.938, 3.068, .277, .064, x],
-    [-2.68, 2.965, 3.142, .271, .087, x], [-2.484, 2.917, 3.179, .319, .119, x]], cuts);
-  k.loft(orange, [[-3.179, 2.484, 2.549, .138, .032, x], [-3.1, 2.486, 2.593, .258, .053, x],
-    [-2.863, 2.589, 2.686, .272, .046, x], [-2.531, 2.73, 2.884, .294, .074, x], [-2.394, 2.849, 3, .259, .074, x]], cuts);
-  k.oval(black, p(0, -.208, -1.125), [.13, .056, .048], k.pick(14, 8, 5));
-  k.loft('#531d2e', [[-2.802, 2.633, 2.967, .199, .053, x], [-2.481, 2.781, 2.998, .299, .077, x]], 1);
-  k.loft('#ff7383', [[-3.321, 2.593, 2.608, .028, .006, x + .136], [-3.301, 2.56, 2.635, .079, .036, x + .133], [-3.217, 2.552, 2.681, .131, .063, x + .104],
-    [-3.076, 2.6, 2.718, .154, .057, x + .063], [-2.896, 2.668, 2.744, .172, .037, x + .012],
-    [-2.663, 2.729, 2.81, .159, .039, x]], cuts);
+  // Stations at the cutting edges. The roof loses most of its height
+  // around the nostrils and flares again before the nail drops away.
+  const upper = [
+    [-1.156, -.238, .071, .038], [-1.144, -.231, .138, .061],
+    [-1.113, -.22, .211, .084], [-1.056, -.209, .265, .092],
+    [-.989, -.199, .29, .096], [-.91, -.183, .299, .099],
+    [-.827, -.161, .29, .104], [-.763, -.144, .272, .126],
+    [-.691, -.133, .265, .176], [-.621, -.124, .271, .256],
+    [-.562, -.121, .292, .279], [-.507, -.132, .317, .234],
+    [-.394, -.154, .327, .163],
+  ];
+  const lower = [
+    [-1.077, -.527, .064, .039], [-1.058, -.525, .15, .064],
+    [-1.019, -.526, .227, .091], [-.945, -.527, .264, .093],
+    [-.844, -.501, .267, .089], [-.706, -.438, .255, .094],
+    [-.586, -.377, .262, .102], [-.476, -.314, .288, .108],
+    [-.374, -.254, .306, .137], [-.228, -.184, .276, .144],
+  ];
+  const roof = (v: number) => v > 0 ? .735 * v + .176 * v ** 3 + .089 * v ** 17 : v * .181;
+  const n = k.pick(26, 16, 8), fine = k.pick(14, 8, 5);
+  k.skin(orange, cuts(k, upper, 3).map(([w, edge, r, h]) => round(n, (u, v) =>
+    p(u * r, edge + h * roof(v), w))));
+  k.skin(orange, cuts(k, lower, 3).map(([w, edge, r, h]) => round(k.pick(18, 10, 6), (u, v) =>
+    p(u * r, edge - .017 + (v > 0 ? .018 * v : v * h) - .029 * Math.max(0, v) ** 4, w))));
+  // A curved black cutting edge, with the colour of the palate showing
+  // in the hollow inside the lower mandible.
+  for (const jaw of [upper, lower]) {
+    const up = jaw === upper;
+    if (k.lod === 2 && !up) continue;
+    k.skin(black, cuts(k, jaw, 3).map(([w, edge, r]) => round(fine, (u, v) =>
+      p(u * (r + .005), edge + (up ? -.013 : -.005) + .024 * v + (up ? .012 : -.013) * (1 - u * u), w - .003))));
+  }
+  if (k.lod < 2) k.skin('#75243d', cuts(k, lower).map(([w, edge, r]) => round(k.pick(10, 6, 4), (u, v) =>
+    p(.929 * u * r, edge + .009 + .011 * u ** 2 + .024 * v, w + .013))));
+  // Broad, hooked nail folded right over the end.
+  k.skin(black, cuts(k, [
+    [-1.177, -.249, -.242, .022], [-1.173, -.267, -.216, .069],
+    [-1.164, -.277, -.166, .108], [-1.144, -.268, -.138, .146],
+    [-1.107, -.227, -.112, .139], [-1.069, -.194, -.101, .114],
+    [-1.028, -.17, -.106, .054], [-1.013, -.136, -.113, .018],
+  ]).map(([w, lo, hi, r]) => round(fine, (u, v) =>
+    p(u * r, (lo + hi + (hi - lo) * v) / 2 + .154 * r * u * u, w + .066 * r * u * u))));
+  mouth(k);
+  if (k.lod === 2) return;
+  function sample(row: number[][], z: number) {
+    const i = row.findIndex(([w]) => w >= z), a = row[i - 1], b = row[i];
+    return a.map((v, j) => v + (b[j] - v) * (z - a[0]) / (b[0] - a[0]));
+  }
   k.both(s => {
-    // Fine pale combs just inside the orange rims of the bill.
-    if (!k.lod) for (let i = 0; i < 16; i++) {
-      const f = i / 15, u = x + s * .196, z = -2.747 - .357 * f;
-      const top = 2.956 - .052 * f, low = 2.751 - .159 * f;
-      k.tube('#fff0ce', [u, top + .016, z], [u, top - .014, z], .008, .006, 5);
-      k.tube('#fff0ce', [u, low - .016, z], [u, low + .014, z], .008, .006, 5);
+    const slit = (w: number, width: number, height: number) => {
+      const [, edge, r, h] = sample(upper, w);
+      return round(k.pick(11, 6, 4), (u, v) => {
+        const a = .136 + width * u - .121 * (w + .814);
+        return p(a * s, edge + h * roof(Math.sqrt(1 - (a / r) ** 2)) + height + s * .013 * v, w);
+      });
+    };
+    k.skin(orange, [slit(-.949, .011, -.004), slit(-.913, .029, .003), slit(-.856, .035, .009),
+      slit(-.787, .045, .013), slit(-.72, .042, .014), slit(-.65, .023, .007)]);
+    k.skin(black, [slit(-.914, .008, .008), slit(-.876, .019, .014), slit(-.823, .024, .018),
+      slit(-.762, .014, .021), slit(-.725, .003, .016)]);
+    if (k.lod) return;
+    // A comb tucked just inside each edge of the bill.
+    for (let i = 0; i < 17; i++) {
+      const z = -.964 + .023 * i;
+      for (const jaw of [upper, lower]) {
+        const [, edge, r] = sample(jaw, z), d = jaw === upper ? -1 : 1;
+        k.skin('#ffe2af', [0, 1].map(f => round(4, (u, v) =>
+          p((.872 + f * .016) * r * s + .009 * u, edge + d * (.018 + .023 * f) - .006, z - d * .01 * v + f * .008))));
+      }
     }
-    k.oval(black, p(s * .239, -.076, -.777), [.03, .029, .079], k.pick(11, 7, 4));
   });
 }
 
+function mouth(k: BodyKit) {
+  // One continuous throat from the floor of the bill to the roof.
+  // Draw the stretched corners forward and pleat them into the cheeks.
+  k.skin('#642139', cuts(k, [
+    [-.442, .161, -.697, -.643], [-.402, .211, -.679, -.559],
+    [-.357, .225, -.641, -.452], [-.315, .24, -.602, -.376],
+    [-.28, .244, -.581, -.341], [-.256, .243, -.582, -.319],
+    [-.218, .253, -.603, -.321], [-.167, .263, -.644, -.354],
+    [-.133, .257, -.701, -.396], [-.101, .209, -.653, -.462],
+  ]).map(([h, r, front, back]) => round(k.pick(20, 12, 6), (u, v) =>
+    p(r * u, h, (front + back - v * (back - front)) / 2 - .084 * u * u))));
+  // A wayward tongue. The two rolls meet in a groove and one of them
+  // flops over the side of the bill.
+  k.skin('#f16a82', cuts(k, [
+    [-1.178, -.522, .011, .008, .154], [-1.171, -.514, .056, .026, .153],
+    [-1.151, -.512, .095, .047, .149], [-1.118, -.499, .134, .06, .136],
+    [-1.064, -.474, .156, .063, .107], [-1.007, -.455, .162, .059, .072],
+    [-.922, -.44, .17, .058, .041], [-.841, -.423, .179, .066, .018],
+    [-.743, -.396, .172, .068, -.009], [-.628, -.348, .17, .065, -.024],
+    [-.528, -.282, .157, .054, -.012],
+  ]).map(([w, v, r, h, a]) => round(k.pick(24, 14, 7), (u, b) => {
+    const split = .444 * Math.max(0, b) ** 18;
+    return p(a + u * r, v + h * (b - split) - 1.91 * a * u * r, w);
+  })));
+}
+
 function eyes(k: BodyKit, part: 'mask' | 'pupils' | 'lid') {
-  const n = k.pick(20, 10, 6);
   k.both(s => {
-    const wide = s > 0, h = wide ? .154 : .068;
-    const eye = p(s * .394, h, -.396);
+    const wide = s > 0;
+    const eye = p(s * .394, wide ? .154 : .068, -.396);
     k.rotate(eye, [0, -s * .556, 0], () => {
       const at = (u: number, v: number, w: number): V => [eye[0] + s * u, eye[1] + v, eye[2] + w];
       if (part === 'mask') {
-        k.oval(black, at(-.056, -.009, .043), [.341, .277, .204], n);
-        k.oval('#ffffff', eye, [.232, .238, .197], n);
+        // A turned lip, tight beside the bill, with a long corner at the temple.
+        const n = k.pick(28, 14, 7);
+        k.skin(black, cuts(k, [
+          [-.09, .194], [-.117, .211], [-.109, .227], [-.078, .241],
+          [-.023, .259], [.047, .271], [.126, .219], [.198, .11],
+        ]).map(([w, r]) => round(n, (a, b) => {
+          const u = s * a, corner = Math.max(0, u) ** 4;
+          return at(r * u * (1.016 - b * .057), b * r * (1 - .522 * Math.max(0, b * w * 4.016)) + .02 * u + .027 * corner,
+            w + corner * (.054 + .375 * (w + .12)) + .031 * b);
+        })));
+        k.oval('#ffffff', eye, [.223, .233, .205], k.pick(24, 14, 7));
         if (!wide) return;
       }
       if (part === 'pupils') {
-        const pupil = at(wide ? -.016 : -.06, wide ? -.064 : -.108, wide ? -.188 : -.169);
-        k.oval(black, pupil, [.045, .047, .028], k.pick(14, 9, 6));
-        if (k.lod < 2) k.oval('#ffffff', [pupil[0] - .013, pupil[1] + .019, pupil[2] - .023], [.012, .012, .01], 6, 3);
+        // Follow the globe right to the black edge. One pupil aims a
+        // little nearer the bill and the other looks past it.
+        const u = wide ? -.024 : -.074, v = wide ? -.071 : -.092;
+        const spot = (x: number, y: number, h: number) =>
+          at(x, y, -.205 * Math.sqrt(1 - (x / .223) ** 2 - (y / .233) ** 2) - h);
+        k.skin(black, (k.lod > 0 ? [[.031, .018], [.05, .009], [.045, -.016]] :
+          [[.011, .023], [.031, .019], [.042, .014], [.046, .008], [.046, -.013]]).map(([r, h]) =>
+          round(k.pick(15, 9, 5), (a, b) => spot(u + s * a * r, v + b * r, h))));
+        if (k.lod < 2) k.oval('#ffffff', spot(u - s * .013, v + .016, .021), [.011, .011, .006], 6, 3);
         return;
       }
       if (wide && part === 'lid') return;
-      k.rotate(eye, [0, 0, (wide ? .519 : .338) * s], () => {
-        const steps = k.pick(7, 4, 2), start = wide ? 1.09 : -.048;
-        k.rail(black, Array.from({ length: steps + 1 }, (_, i) => {
-          const a = start + (1.525 - start) * i / steps;
-          return Array.from({ length: n }, (_, j): V => {
-            const t = Math.PI * 2 * j / n;
-            return [eye[0] + .252 * Math.cos(a) * Math.cos(t), eye[1] + .262 * Math.sin(a),
-              eye[2] - .228 * Math.cos(a) * Math.sin(t)];
+      k.rotate(eye, [0, 0, (wide ? .539 : .349) * s], () => {
+        const start = wide ? .709 : -.014, steps = k.pick(6, 4, 2);
+        // The rolled edge returns under the shell, all on the same
+        // latitude of the eye. The smaller lid can twitch independently.
+        const cap = k.lod ? [[start, .244]] : [[start + .039, .215], [start - .008, .229],
+          [start - .012, .244], [start + .028, .251], [start + .074, .249]];
+        for (let i = 1; i <= steps; i++) cap.push([start + (1.53 - start) * i / steps, .242]);
+        k.skin(black, cap.map(([a, r]) => round(k.pick(22, 14, 7), (u, v) =>
+          at(s * u * r * Math.cos(a), (r + .013) * Math.sin(a), -v * (r - .019) * Math.cos(a)))));
+        // Fold the white brow back into the crown. The heavy side covers
+        // most of the shell, but leaves a dark line just above the pupil.
+        const h = wide ? .193 : .055;
+        k.skin(white, cuts(k, [
+          [-.318, .066, .008, .115, .132], [-.278, .031, .055, -.021, .164],
+          [-.259, -.01, .083, -.109, .233],
+          [-.224, -.024, .106, -.156, .254], [-.154, -.032, .107, -.186, .287],
+          [-.054, -.022, .109, -.208, .311], [.038, -.011, .125, -.226, .331],
+          [.117, .012, .119, -.209, .326], [.186, .037, .103, -.171, .329],
+          [.236, .044, .089, -.097, .329], [.268, .041, .066, -.006, .317],
+          [.285, .028, .041, .101, .299], [.287, -.012, .012, .218, .263],
+        ]).map(([u, rise, thick, front, back]) => round(k.pick(12, 7, 4), (a, b) => {
+          const w = s * b, t = (w + 1) / 2;
+          const v = h + rise + (wide ? .686 : .94) * thick * (1 + a)
+            + t * (wide ? -.207 : .032) - .626 * u * t + (wide ? .072 : .024) * Math.max(0, a) ** 2;
+          return at(u - .083 * t * t, v, front + t * (back - front) + .017 * Math.max(0, a) ** 2);
+        })));
+        if (k.lod === 2) return;
+        for (let i = 0; i < 2; i++) {
+          plume(k, 0, .056 - .006 * i, 1, (t, across, lift) => {
+            const u = -.212 + (.436 - .041 * i) * t;
+            const v = h + (wide ? .109 : .147) + .067 * i + .021 * Math.sin(t * Math.PI) - .032 * t;
+            const w = -.199 + .042 * i + (u > 0 ? 1.675 : 3.708) * u * u;
+            return at(u + .057 * lift, v - s * across + .42 * lift, w - lift - s * .527 * across);
           });
-        }));
-        k.oval(black, at(-.077, wide ? .228 : .061, -.106), [.246, .072, .114], n);
-        k.oval(white, at(-.033, wide ? .302 : .167, -.032), [.321, wide ? .085 : .158, .17], n);
+        }
       });
     });
   });
 }
 
+// A ring in the local frame of the section being drawn.
+function round(n: number, at: (u: number, v: number) => V) {
+  return Array.from({ length: n }, (_, i) => {
+    const a = 2 * Math.PI * i / n;
+    return at(Math.cos(a), Math.sin(a));
+  });
+}
+
+// Retain the first and last stations at every distance.
+function cuts(k: BodyKit, rows: number[][], step = 2) {
+  if (!k.lod) return rows;
+  const stride = k.lod === 2 ? step + 1 : step;
+  return rows.filter((_, i) => i === rows.length - 1 || !(i % stride));
+}
+
 function face(k: BodyKit) {
-  const n = k.pick(17, 10, 6);
-  k.oval(white, p(0, .031, .036), [.571, .562, .625], k.pick(27, 16, 9));
-  k.oval(white, p(0, -.133, -.181), [.531, .333, .459], n);
-  k.oval(black, p(0, .014, -.547), [.312, .186, .171], n);
-  k.oval(black, p(0, .14, -.641), [.153, .17, .161], n);
+  // The cheek carries the width. Scoop out the socket above it, bring
+  // the two sides back in at the throat and let the crown come after.
+  const n = k.pick(28, 16, 8);
+  k.skin(white, cuts(k, [
+    [-.621, -.189, .081, .11], [-.581, -.249, .157, .218],
+    [-.51, -.284, .227, .327], [-.421, -.307, .317, .457],
+    [-.322, -.33, .362, .519], [-.219, -.349, .403, .559],
+    [-.112, -.367, .442, .579], [.037, -.365, .492, .578],
+    [.159, -.352, .533, .558], [.271, -.318, .554, .502],
+    [.384, -.259, .548, .438], [.467, -.19, .505, .386],
+    [.545, -.111, .447, .326], [.618, -.019, .381, .254],
+    [.661, .062, .318, .151], [.682, .153, .235, .053],
+  ]).map(([w, lo, hi, r]) => round(n, (u, v) => {
+    const ridge = Math.exp(-26 * (w + .278) ** 2);
+    const cheek = .129 * Math.exp(-12 * (v + .346) ** 2);
+    const hollow = ridge * .221 * Math.exp(-7.3 * (v - .266) ** 2);
+    const top = Math.max(0, v) * u * u * (.081 + ridge * (.377 + .123 * u));
+    return p(u * r * (1 - hollow + cheek - .053 * v), (lo + hi + v * (hi - lo)) / 2 + top + .024 * u, w);
+  })));
+  // The saddle runs from the corners of the mouth to the eyes.
+  k.skin(black, cuts(k, [
+    [-.768, -.115, .081, .082], [-.713, -.137, .139, .15],
+    [-.659, -.207, .163, .223], [-.599, -.235, .192, .314],
+    [-.552, -.221, .192, .389], [-.489, -.188, .192, .462],
+    [-.424, -.125, .154, .508], [-.309, -.043, .151, .418],
+  ]).map(([w, lo, hi, r]) => round(k.pick(14, 9, 5), (u, v) =>
+    p(r * u * (1 + .21 * v), (lo + hi + v * (hi - lo)) / 2 + .041 * u + .067 * u * u, w + .049 * u * u))));
+  k.both(s => k.skin(black, cuts(k, [
+    [-.69, -.121, .084, .142, .041], [-.641, -.163, .079, .156, .056],
+    [-.613, -.172, .047, .191, .052], [-.573, -.171, .009, .238, .069],
+    [-.528, -.173, -.028, .311, .096], [-.466, -.169, -.062, .383, .082],
+    [-.396, -.124, -.044, .442, .067], [-.334, -.046, .036, .468, .042],
+  ]).map(([w, lo, hi, x, r]) => round(k.pick(12, 8, 4), (u, v) =>
+    p(s * (x - .426 * r * v) + r * u, (lo + hi + v * (hi - lo)) / 2 + s * .032, w)))));
+  // The knob sags over the bill and creases across its narrow end.
+  k.skin(black, cuts(k, [
+    [-.851, .053, .058, .006], [-.846, .025, .088, .049], [-.826, -.011, .132, .097],
+    [-.799, -.026, .162, .129], [-.773, -.035, .189, .147], [-.753, -.032, .194, .153], [-.736, -.023, .209, .158],
+    [-.704, -.006, .244, .164], [-.679, .04, .258, .164],
+    [-.639, .069, .246, .154], [-.618, .095, .22, .138],
+    [-.601, .1, .207, .137], [-.582, .12, .216, .158],
+    [-.523, .14, .218, .119], [-.48, .15, .2, .082],
+  ]).map(([w, lo, hi, r]) => round(k.pick(18, 10, 6), (u, v) =>
+    p(u * r * (1 - .384 * v - .08 * v * v), (lo + hi + (hi - lo) * v) / 2 + .103 * r * u * u + .049 * r * u,
+      w + (hi - lo) * (.054 * u * u + .127 * v)))));
+  if (k.lod < 2) k.both(s => {
+    // Turn the cheek into four soft points behind the eye.
+    for (let i = 0; i < 4; i++) {
+      const f = i / 3, a = -.487 + .256 * f, tip = .38 + .251 * Math.sin(1.9 * f);
+      plume(k, 1, .102 - .021 * f, .995, (t, across, lift) => {
+        const z = a + t * (tip - a) + s * .318 * across;
+        const y = -.191 + .33 * f + (.038 + .064 * f) * t + .084 * t ** 3 - s * across;
+        const x = .612 - .826 * (z - .018) ** 2 - 1.045 * (y + .052 - .213 * z) ** 2
+          - 3.742 * Math.max(0, -y - .096) ** 2;
+        return p(s * (x + lift + .024 * Math.sin(Math.PI * t) - .126 * (1 - t) ** 3), y, z);
+      });
+    }
+  });
   eyes(k, 'mask');
-  // Combed once, and only on the wrong side.
+  // The only three feathers the wind couldn't flatten.
   for (let i = -1; i <= 1; i++) {
-    const h = .783 - .054 * i * i + .013 * i, cuts = k.pick(10, 6, 4);
-    k.rail(white, [[.441, .068, .061], [.572, .121, .101], [h - .077, .204, .086],
-      [h - .018, .279, .043], [h, .345, .008]].map(([v, u, r]) => Array.from({ length: cuts }, (_, j) => {
-      const a = j * Math.PI * 2 / cuts;
-      return p(i * u + u * u + r * Math.cos(a), v, -.115 + u * (1.314 - .535 * i) - r * .57 * Math.sin(a));
-    })));
+    if (k.lod === 2 && i < 0) continue;
+    plume(k, 1, .082 - .015 * i, 1, (t, u, lift) => {
+      const rise = (.335 - .068 * i * i - .02 * i) * (1 - (1 - t) ** 2);
+      return p(i * (.062 + .27 * t) + .131 * t ** 3 - .058 * Math.sin(Math.PI * t) + u, .431 + rise - .58 * u * i + .246 * lift,
+        -.124 + (.411 - .203 * i) * t * t - .082 * t - lift);
+    });
   }
   beak(k);
 }
