@@ -7,6 +7,8 @@
  * Curvature k: positive for a LEFT turn (psi increases with s).  Bank: rise per metre towards the right.
  */
 
+import { MONSTERS, MONSTER_SPEC } from './shared/monsters.ts';
+
 export type Vec3 = [number, number, number];
 export type Quat = [number, number, number, number]; // x y z w
 
@@ -464,8 +466,12 @@ export const DEALER_ONLY = [
   'curvy', 'passe', 'blur', 'chaperone', 'cattlegrid', 'shortcrust', 'tentpeg', 'luggage', 'boxroom', 'treeline',  'knucklebone', 'brolly', 'hedgefund', 'halfstep', 'soprabito', 'foldaway', 'dressrehearsal', 'snowbun', 'quickmarch', 'feedbag',
 ] as const;
 /** Out of the shed behind the garage (src/shared/shed.ts): things with an engine that nobody asked for. They go on every road and round every circuit, and nothing they do counts: no time, no medal, no coin, no cup, no career */
-import { MONSTERS, MONSTER_SPEC } from './shared/monsters.ts';
-export const SHED = ['runnerbean', 'royal', 'potato', 'fishtank', 'puddle', 'margherita', 'longweekend', 'fullenglish', 'boilwash', 'kettle', 'sidekick', 'piggyback', 'dafter', 'marketday', 'greatgrandad', 'centopiedi', 'soupkitchen', ...MONSTERS] as const;
+const FIRST_SHED = ['runnerbean', 'royal', 'potato', 'fishtank', 'puddle', 'margherita', 'longweekend', 'fullenglish', 'boilwash', 'kettle', 'sidekick', 'piggyback', 'dafter', 'marketday', 'greatgrandad', 'centopiedi', 'soupkitchen'] as const;
+// Keep every old machine in its place in both complete lists, including the bikes and the desert trucks.
+const MORE_SHED = [
+  ...MONSTERS,
+] as const;
+export const SHED = [...FIRST_SHED, ...MORE_SHED] as const;
 export type ShedCar = (typeof SHED)[number];
 /** Motorbikes that stand in the garage and are bought with coins like a car. They win what a car wins, on every road and every circuit. Neither career and neither championship has a class for them, so they are no CARS */
 export const BIKES = ['billycan', 'conker', 'mousetrap', 'lighthouse', 'elbows', 'carryon', 'organetto', 'teaspoon', 'toaster', 'settee', 'tembo', 'tabby', 'carousel'] as const;
@@ -473,11 +479,11 @@ export type GarageBike = (typeof BIKES)[number];
 /** Trucks for the desert (art/trucks/README.md). They come with their class or are bought once it is open (src/shared/prizes.ts), and are never lent; careers, medals, prices and ghosts, which go by CARS, know nothing of them. */
 export const TRUCKS = ['daft', 'leek', 'grandad', 'millepiedi', 'kitchensink'] as const;
 export const isTruck = (id: string): id is (typeof TRUCKS)[number] => (TRUCKS as readonly string[]).includes(id);
-export const ALL_CARS = [...NORMAL, ...DEALER_ONLY, ...SHED, ...BIKES, ...TRUCKS] as const;
+export const ALL_CARS = [...NORMAL, ...DEALER_ONLY, ...FIRST_SHED, ...BIKES, ...TRUCKS, ...MORE_SHED] as const;
 export type CarId = (typeof ALL_CARS)[number];
 export const CARS: readonly CarId[] = NORMAL;
 /** whatever can stand in the garage of the normal game and wears the player's colours. Prizes, prices and careers go by CARS; so do medals and ghosts, and there the MOTORBIKES of src/shared/shed.ts join in */
-export const HOUSE_CARS: readonly CarId[] = [...NORMAL, ...BIKES, ...SHED, ...TRUCKS];
+export const HOUSE_CARS: readonly CarId[] = [...NORMAL, ...BIKES, ...FIRST_SHED, ...TRUCKS, ...MORE_SHED];
 
 /** the three colours of a painted car, as #rrggbb */
 export interface Paint { primary: string; secondary: string; accent: string }
