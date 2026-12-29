@@ -107,7 +107,7 @@ export const FACTS: Record<LaterPlace, PlaceFacts> = {
   nose: {
     name: 'The Nosebleed', country: 'Hill climb', line: 'One road from the lake to the stars.', cup: 'Hill climb',
     looks: { nose_cloud: ['Above the cloud', 'cloudsun'] },
-    surface: Surface.Gravel, above: 0, tyres: 'gravel', springs: 1, gears: -1, echo: [.84, .26, 1800], woods: .24, bed: 'col',
+    surface: Surface.Gravel, above: 0, tyres: 'gravel', springs: 1, gears: -1, echo: [.84, .26, 1800], woods: .24, bed: 'col', heard: { clip: 'rain', rate: [.73, 1.09] },
   },
   medina: {
     name: 'The Mud City', country: 'Dust Run', line: 'Narrow streets, and then the great square.', cup: 'Dust Run',

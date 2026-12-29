@@ -38,6 +38,12 @@ vec3 dents(vec3 p) { return vec3(vnoise(p.yz) + 0.5 * vnoise(p.zy * 2.7 + 3.0), 
       float cut = tone * (1.0 - smoothstep(0.30, 0.75, N.y)), up = vUV.y, bed = vnoise3(vec3(vAt.x * 0.12, up * 6.0, vAt.z * 0.12)) * 0.6 + vnoise3(vec3(vAt.x * 0.6, up * 17.0, vAt.z * 0.6)) * 0.4, grain = vnoise3(vAt * 7.0);
       c = mix(vec3(0.80, 0.84, 0.90), mix(vec3(0.56, 0.63, 0.74), vec3(0.80, 0.84, 0.90), bed), cut) * (0.93 + 0.12 * grain); float grit = smoothstep(0.50, 0.74, vnoise3(vAt * 2.3) * 0.55 + vnoise3(vAt * 13.0) * 0.45) * (1.0 - smoothstep(0.05, 0.75, up)) * (1.0 - smoothstep(5.3, 6.1, vUV.x)); c = mix(c, vec3(0.25, 0.21, 0.17), 0.5 * grit);
       s.normal = normalize(N + (dents(vAt * 3.1) * 0.55 + dents(vAt * 11.0) * 0.30) * fine * mix(1.0, 0.45, cut)); r = 0.75; s.model = MODEL_CLOTH; s.param = 0.5; }
+    else if (what == 14) { // the overflow of the mill race, falling in threads
+      vec2 flow = p * vec2(8.0, 0.38); flow.y += uTime.x * 4.15;
+      float streak = vnoise(flow + 0.39 * n2) * 0.65 + vnoise(flow * 2.3 - vec2(0.0, uTime.x * 1.9)) * 0.35;
+      c = mix(vec3(0.065, 0.15, 0.18), vec3(0.90, 0.98, 1.0), smoothstep(0.13, 0.84, streak));
+      s.normal = normalize(N + 0.17 * dents(vec3(flow, seed))); r = 0.17;
+    }
     else if (what == 13) { /* snow that a plough has cut: one layer for every storm of the winter */ float bed = vnoise(vec2(p.x * 0.10 + seed * 7.0, p.y * 6.0)) * 0.6 + vnoise(vec2(p.x * 0.5, p.y * 17.0)) * 0.4; c = mix(vec3(0.56, 0.63, 0.74), vec3(0.80, 0.84, 0.90), mix(bed, 1.0, flat_ * 0.8)) * (0.94 + 0.10 * n2); r = 0.75; }
     else { c = mix(vec3(0.075, 0.115, 0.035), vec3(0.12, 0.17, 0.05), n1) * (0.8 + 0.4 * n2); s.model = MODEL_LEAF; s.param = 0.3;
       if (vUV.x < 0.0) { /* the leaf of a palm: a rib (x = -1) and a comb of narrow leaves to both sides (x = -2 at their tips), y metres along it */ float a = -1.0 - vUV.x, comb = abs(fract((vUV.y - 0.62 * a) / 0.115) - 0.5) * 2.0, full = mix(0.98, 0.22, a * a), w = fwidth(vUV.y) / 0.06; if (mix(comb, hash21(gl_FragCoord.xy), smoothstep(0.6, 1.6, w)) > full) discard; c = mix(vec3(0.085, 0.100, 0.034), vec3(0.17, 0.165, 0.060), 0.6 * a + 0.4 * seed) * (0.75 + 0.5 * n1); if (a < 0.07) c = vec3(0.19, 0.15, 0.065); } }
