@@ -91,3 +91,24 @@ test('the two thumbs apart and the foot down will turn Pogo right round', () => 
   expect(Math.abs(turn)).toBeGreaterThan(2 * Math.PI);
   expect(v.state.upsideDown).toBeFalse();
 });
+
+test('when Stilts is going over, power and front lock towards the low side can catch it', () => {
+  for (const km of [60, 90]) for (const side of [-1, 1]) for (const steer of [-1, 0, 1]) {
+    const v = fixture(Surface.Tarmac).vehicle('stilts'), car = v.state;
+    v.setAids(LEVELS.off); v.place(100, 0, true, km / 3.6);
+    const roll = () => {
+      const [x, y, z, w] = car.quat;
+      return Math.atan2(2 * (w * z + x * y), 1 - 2 * (x * x + z * z));
+    };
+    run(v, 30, { ...gas(.29), rear: side });
+    run(v, 20, { ...gas(.29), rear: 0 });
+    expect(roll() * side).toBeLessThan(-.27);
+    expect(car.wheels.filter(w => w.contact)).toHaveLength(2);
+    run(v, 90, { ...gas(steer ? 1 : .29, steer * side), rear: 0 });
+    run(v, 190, { ...gas(.29), rear: 0 });
+    if (steer === 1) {
+      expect(Math.abs(roll())).toBeLessThan(.06);
+      expect(car.wheels.every(w => w.contact)).toBeTrue();
+    } else expect(Math.abs(roll())).toBeGreaterThan(1.2);
+  }
+});

@@ -254,8 +254,8 @@ export const SHED_HORNS: Record<ShedCar | GarageBike, HornSpec> = {
   // The bell that calls to dinner.
   soupkitchen: { tune: [[0, 932.3, .07], [.15, 932.3, .07], [.3, 932.3, .07], [.45, 1174.7, .24]], chord: [932.3, 1174.7], flare: 3300, ring: 5, soft: 1, attack: .003, scoop: 1, least: .26, level: .1 },
   stilts: { tune: [], chord: [122, 163], flare: 890, ring: 3.2, soft: .97, attack: .038, scoop: .74, least: .47, level: .12 },
-  pogo: { tune: [], chord: [239, 361, 482], flare: 1260, ring: 2.6, soft: .91, attack: .016, scoop: .82, least: .23, level: .11 },
-  sixpence: { tune: [], chord: [149, 183, 221], flare: 1060, ring: 4.6, soft: 1, attack: .029, scoop: .72, least: .32, level: .119 },
+  pogo: { tune: [], chord: [239, 361, 482], flare: 1260, ring: 2.6, soft: .91, attack: .016, scoop: .82, least: .23, level: .102 },
+  sixpence: { tune: [], chord: [149, 183, 221], flare: 1060, ring: 4.6, soft: 1, attack: .029, scoop: .72, least: .32, level: .101 },
 };
 
 export const SHED_SOUNDS: Record<ShedCar | GarageBike, CarSound> = {

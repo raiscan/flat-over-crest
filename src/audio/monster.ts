@@ -42,3 +42,15 @@ export function bodyNoise(ctx: BaseAudioContext, sound: Steps) {
   }
   return b;
 }
+
+/** Keep the loudest 150 ms close to the truck's own trumpets. A quiet squeak stays quiet. */
+export function hornGain(samples: Float32Array) {
+  const span = Math.min(3600, samples.length); // bodyNoise always makes 24 kHz mono
+  let sum = 0, loud = 0;
+  for (let i = 0; i < samples.length; i++) {
+    sum += samples[i] * samples[i];
+    if (i >= span) sum -= samples[i - span] * samples[i - span];
+    if (sum > loud) loud = sum;
+  }
+  return loud > .14 * .14 * span ? .14 * Math.sqrt(span / loud) : 1;
+}

@@ -6,8 +6,10 @@ import pickup from './bodies/pickup.ts';
 import triple from './bodies/triple.ts';
 import overbite from './bodies/overbite.ts';
 import hedge from './bodies/hedge.ts';
+import lamb from './bodies/lamb.ts';
+import ducks from './bodies/ducks.ts';
 
-export const bodies: readonly Body[] = [pickup, triple, overbite, hedge];
+export const bodies: readonly Body[] = [pickup, triple, overbite, hedge, lamb, ducks];
 const racks = new Map<string, readonly Body[]>(MONSTERS.map(id => [id, bodies.filter(b => b.frames.includes(id))]));
 
 export const rack = (id: Monster) => racks.get(id)!;
