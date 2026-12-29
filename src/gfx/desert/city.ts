@@ -1,6 +1,6 @@
 import type { Ground, StageData } from '../../contracts.ts';
-import { lean, SET, SQUARE_SIDE } from '../../stage/place/earth.ts';
-import { fetchImage, shut, together } from '../../shared/files.ts';
+import { SET, SQUARE_SIDE } from '../../stage/place/earth.ts';
+import { spawnWorker, fetchImage, shut, together } from '../../shared/files.ts';
 import { bring } from '../folded.ts';
 import { sphereVisible } from '../frame.ts';
 import type { Mesh, Program, Tex } from '../gl.ts';
@@ -9,21 +9,13 @@ import { IDS_GLSL, type IdList } from '../ids.ts';
 import type { Extra } from '../place/index.ts';
 import type { Renderer } from '../renderer.ts';
 import { bindShadow, compileSurface, type SurfaceDef, type SurfacePrograms } from '../surface.ts';
+import { buildWalls, hash, type Wall, type Plot, type V3 } from './clay.ts';
 import { Things, type Kind, type One } from '../things.ts';
 
 /** the earth of the walls (EARTHS in src/stage/place/earth.ts), each as light as it is in the sun; no two walls quite alike */
 const EARTH = `const vec3 CLAY[8] = vec3[8](vec3(0.53, 0.400, 0.245), vec3(0.45, 0.318, 0.185), vec3(0.42, 0.262, 0.130), vec3(0.44, 0.255, 0.172), vec3(0.355, 0.155, 0.086), vec3(0.255, 0.160, 0.096), vec3(0.64, 0.59, 0.50), vec3(0.19, 0.32, 0.50));
 vec3 earth(int i, float seed) { vec3 c = CLAY[clamp(i, 0, 7)]; float g = dot(c, vec3(0.33)); return mix(vec3(g), c, 0.90 + 0.18 * fract(seed * 7.3)) * (0.88 + 0.24 * fract(seed * 13.7)); }
 `;
-
-/** how much of a wall is there from metre to metre, so that no edge is quite straight and no side quite flat */
-const hash = (x: number, y: number, z: number): number => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
-const smooth = (t: number) => t * t * (3 - 2 * t);
-function lumps(x: number, y: number, z: number): number {
-  const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), u = smooth(x - i), v = smooth(y - j), w = smooth(z - k), m = (a: number, b: number, t: number) => a + (b - a) * t, h = (a: number, b: number, c: number) => hash(i + a, j + b, k + c);
-  return m(m(m(h(0, 0, 0), h(1, 0, 0), u), m(h(0, 1, 0), h(1, 1, 0), u), v), m(m(h(0, 0, 1), h(1, 0, 1), u), m(h(0, 1, 1), h(1, 1, 1), u), v), w) - 0.5;
-}
-const bulge = (x: number, y: number, z: number): number => 0.13 * lumps(x / 2.3, y / 1.9, z / 2.3) + 0.040 * lumps(x / 0.7 + 9, y / 0.7, z / 0.7);
 
 const walls: SurfaceDef = {
   name: 'earth', varyings: ['vec2 vUV', 'vec3 vAt', 'vec4 vHow', 'vec4 vWhat', 'float vTop'],
@@ -114,86 +106,6 @@ const MEDINA: Kind = {
   },
 };
 
-type V3 = [number, number, number];
-/** builds one square of the town, near or for afar */
-export class Clay {
-  p: number[] = []; n: number[] = []; uv: number[] = []; c: number[] = []; x: number[] = []; i: number[] = []; how: [number, number, number] = [0, 255, 0]; what: [number, number, number, number] = [0, 0, 0, 0];
-  get count() { return this.p.length / 3; }
-  add(p: V3, n: V3, u: number, v: number, light: number): number { const l = Math.hypot(n[0], n[1], n[2]) || 1; this.p.push(...p); this.n.push(n[0] / l, n[1] / l, n[2] / l); this.uv.push(u, v); this.c.push(Math.round(255 * Math.max(0, Math.min(1, light))), ...this.how); this.x.push(...this.what); return this.p.length / 3 - 1; }
-  /** three corners; which way round they have to go follows from where they look */
-  tri(a: number, b: number, c: number) { const { p, n } = this, u = [0, 1, 2].map(k => p[b * 3 + k]! - p[a * 3 + k]!), w = [0, 1, 2].map(k => p[c * 3 + k]! - p[a * 3 + k]!), x = u[1]! * w[2]! - u[2]! * w[1]!, y = u[2]! * w[0]! - u[0]! * w[2]!, z = u[0]! * w[1]! - u[1]! * w[0]!, k = x * (n[a * 3]! + n[b * 3]! + n[c * 3]!) + y * (n[a * 3 + 1]! + n[b * 3 + 1]! + n[c * 3 + 1]!) + z * (n[a * 3 + 2]! + n[b * 3 + 2]! + n[c * 3 + 2]!); if (k < 0) this.i.push(a, c, b); else this.i.push(a, b, c); }
-  /** four corners, the first two below, seen from outside from left to right */
-  quad(a: number, b: number, c: number, d: number) { this.i.push(a, b, c, a, c, d); }
-  face(q: V3[], n: V3, uv: (p: V3) => [number, number], light = 1) { const o = q.map(p => this.add(p, n, ...uv(p), light)); for (let i = 1; i + 1 < o.length; i++) this.tri(o[0]!, o[i]!, o[i + 1]!); }
-
-  body(v: readonly number[], o: number, near: boolean): number {
-    const n = v[o]!; let q = o + 1; const P: [number, number][] = []; for (let i = 0; i < n; i++, q += 2) P.push([v[q]!, v[q + 1]!]);
-    const [low, H, slope, swell, rim, round, hand, earth, seed, lime, blue, band, top, joined, hangs] = v.slice(q, q + 15) as [number, number, number, number, number, number, number, number, number, number, number, number, number, number, number]; q += 15; const hidden = v.slice(q, q + n); q += n; const holes: number[][] = []; for (let m = v[q++]!; m > 0; m--, q += 5) holes.push(v.slice(q, q + 5) as number[]);
-    this.how = [Math.min(255, Math.round(lime / 0.05)), band < 0 ? 255 : band, Math.min(255, Math.round(top / 0.08))]; this.what = [earth, hand | blue << 1, Math.round(seed * 255) & 255, Math.min(255, Math.round(H / 0.08))];
-    // the sides, and how far the way round the house turns to the left before each of them; outside lies on the right of the way
-    const side = P.map((a, i) => { const b = P[(i + 1) % n]!, dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; return { dx: dx / l, dz: dz / l, l, nx: -dz / l, nz: dx / l }; }), was_ = (i: number) => side[(i + n - 1) % n]!, turn = side.map((s, i) => Math.atan2(was_(i).dz * s.dx - was_(i).dx * s.dz, was_(i).dx * s.dx + was_(i).dz * s.dz));
-    /** metres that a round corner takes of both its sides */ const cut = turn.map((t, i) => near && t > 0.42 ? Math.min(round * Math.tan(t / 2), 0.42 * Math.min(side[i]!.l, was_(i).l)) : 0);
-    /** one line from the foot to the roof: where it stands, the way in which the wall leans back there, which way it looks, metres round the house, light */
-    interface Post { x: number; z: number; ox: number; oz: number; nx: number; nz: number; u: number; light: number; side: number; at: number; /** the next one stands on the same spot */ same: boolean }
-    const ring: Post[] = []; const half = n / 2, upright = (i: number) => !!joined && (i === half - 1 || i === n - 1); const /** sides that anybody ever sees from nearby: the front, and all of what stands free and has windows */ seen = (i: number) => !hidden[i] && (joined ? i < half - 1 : holes.length > 0); let U = 0, arc0 = 0; for (let i = 0; i < n; i++) {
-      const s = side[i]!, a = P[i]!, j = (i + 1) % n, { nx, nz } = s; if (cut[i]) {
-        const t = turn[i]!, r = cut[i]! / Math.tan(t / 2), steps = t > 1 ? 4 : 2, cx = a[0] + s.dx * cut[i]! - nx * r, cz = a[1] + s.dz * cut[i]! - nz * r; if (!i) arc0 = r * t / steps;
-        for (let k = 1; k < steps; k++) { const ang = -t * (1 - k / steps), c = Math.cos(ang), d = Math.sin(ang), X = nx * c + nz * d, Z = nz * c - nx * d; const o = upright(i) ? was_(i) : upright((i + n - 1) % n) ? s : null; ring.push({ x: cx + X * r, z: cz + Z * r, ox: o ? o.nx : X, oz: o ? o.nz : Z, nx: X, nz: Z, u: U + r * t * k / steps, light: joined ? 0.55 : 0.95, side: -1, at: 0, same: false }); } U += r * t;
-      }
-      const from = cut[i]!, to = s.l - cut[j]!, mine = near && !hidden[i] ? holes.filter(h => h[0] === i) : [], marks = [from, to, ...mine.flatMap(h => [h[1]! - h[3]! / 2, h[1]! + h[3]! / 2])].sort((x, y) => x - y), list: number[] = []; for (const m of marks) { const last = list[list.length - 1]; if (last === undefined) { list.push(m); continue; } if (m - last < 0.02) continue; const parts = near && seen(i) ? Math.ceil((m - last) / 1.9) : 1; for (let e = 1; e <= parts; e++) list.push(last + (m - last) * e / parts); }
-      list.forEach((at, k) => { let ox = nx, oz = nz, X = nx, Z = nz; for (const [here, c] of [[k === 0, i], [k === list.length - 1, j]] as const) if (here && !cut[c]) { const other = c === i ? was_(i) : side[j]!, w = turn[c]!, more = 1 / Math.max(0.5, Math.cos(w / 2)) / 2 / Math.max(0.5, Math.cos(w / 2)); ox = (nx + other.nx) * more; oz = (nz + other.nz) * more; if (Math.abs(w) < 0.42) { X = nx + other.nx; Z = nz + other.nz; } }
-        if (upright(i)) { const f = Math.max(0, Math.min(1, (at - from) / Math.max(1e-3, to - from))), p = was_(i), q2 = side[j]!; ox = p.nx * (1 - f) + q2.nx * f; oz = p.nz * (1 - f) + q2.nz * f; }
-        ring.push({ x: a[0] + s.dx * at, z: a[1] + s.dz * at, ox, oz, nx: X, nz: Z, u: U + at - from, light: joined && (at - from < 0.4 || to - at < 0.4) ? 0.72 : 1, side: i, at, same: k === list.length - 1 && !cut[j] }); }); U += to - from;
-    }
-    const m = ring.length, wrap = !!cut[0], next = (k: number) => k + 1 < m ? k + 1 : wrap ? 0 : -1; if (m < 3) return q;
-    // the way up: below the ground, the swollen foot, the edges of the holes, and the top
-    const edges = holes.flatMap(h => [h[2]!, h[2]! + h[4]!]), ys: number[] = hangs ? [0] : [-0.8, 0]; if (near) { const want = [...edges, ...(hangs ? [] : [0.16, 0.5]), H - 0.16]; if (joined || holes.length) for (let y = 1.6; y < H - 0.8; y += 1.9) want.push(y); want.sort((a, b) => a - b); for (const y of want) { const last = ys[ys.length - 1]!, hard = edges.includes(y); if (y - last < 0.004 || !hard && y - last < 0.12) continue; if (y - last < 0.12 && ys.length > 2 && !edges.includes(last)) ys.pop(); ys.push(y); } } else ys.push(H);
-    const roof = H - rim, thick = 0.34, wave = (x: number, z: number) => near ? 0.13 * lumps(x / 1.7, 3.3, z / 1.7) : 0;
-    const place = (r: Post, y: number, inward = 0): V3 => { const d = (near && y > -0.5 ? bulge(r.x, low + y, r.z) * (inward ? 0.3 : 1) : 0) - lean(y, slope, swell) - inward; return [r.x + r.ox * d, low + y, r.z + r.oz * d]; };
-    const dir = (r: Post, y: number): V3 => { if (!near) return [r.nx, slope, r.nz]; const e = 0.22, tx = -r.nz, tz = r.nx, at = (a: number, b: number) => bulge(r.x + tx * a, low + y + b, r.z + tz * a), du = (at(e, 0) - at(-e, 0)) / (2 * e), dv = (at(0, e) - at(0, -e) - lean(y + e, slope, swell) + lean(Math.max(0, y - e), slope, swell)) / (2 * e); return [r.nx - tx * du, -dv, r.nz - tz * du]; };
-    const dark = (y: number) => hangs ? 1 : y < 0.02 ? 0.40 : y < 0.3 ? 0.66 : y < 0.7 ? 0.88 : 1, rows = ys.length, column = (r: Post, u: number) => ys.map(y => this.add(place(r, y), dir(r, y), u, y, r.light * dark(y)));
-    const grid = ring.map(r => column(r, r.u)), /** the first post once more, a whole way round later: it needs another place in the picture */ again = wrap ? column(ring[0]!, U + arc0) : [];
-    for (let k = 0; k < m; k++) { const r = ring[k]!, j = next(k); if (r.same || j < 0) continue; const f = ring[j]!, right = j ? grid[j]! : again; if (r.side >= 0 && r.side === f.side && hidden[r.side]) continue;
-      for (let y = 0; y + 1 < rows; y++) if (!(near && r.side >= 0 && r.side === f.side && holes.some(h => h[0] === r.side && r.at > h[1]! - h[3]! / 2 - 0.02 && f.at < h[1]! + h[3]! / 2 + 0.02 && ys[y]! > h[2]! - 0.01 && ys[y + 1]! < h[2]! + h[4]! + 0.01))) this.quad(grid[k]![y]!, right[y]!, right[y + 1]!, grid[k]![y + 1]!); }
-    // the edge of the roof is a thing with a top, and behind it lies the roof
-    const flat_ = rim < 0.05, lip: [y: number, inward: number, side: number, up: number, light: number][] = flat_ ? [[H, 0.05, 0.7, 0.9, 1], [H + 0.02, 0.22, 0.1, 1, 1]] : near ? [[H - 0.05, 0.02, 0.8, 0.4, 1], [H, 0.10, 0.3, 1, 1], [H, thick - 0.10, -0.3, 1, 1], [H - 0.06, thick, -0.9, 0.4, 1], [roof, thick + 0.05, -1, 0.1, 0.6]] : [[H, thick, 0, 1, 1], [roof, thick, -1, 0.05, 0.6]];
-    let below = grid.map(c => c[rows - 1]!), belowAgain = again[rows - 1] ?? -1; const inner: V3[] = []; lip.forEach(([y, inward, out, up, light], e) => {
-      const last = e === lip.length - 1, at = (r: Post): V3 => { const p = place(r, y, inward); if (!last || flat_) p[1] += wave(r.x, r.z); return p; }, put = (r: Post, u: number) => this.add(at(r), [r.nx * out, up, r.nz * out], u, y + (e > 1 ? inward : 0), light); if (last) for (const r of ring) inner.push(at(r));
-      const now = ring.map(r => put(r, r.u)), nowAgain = wrap ? put(ring[0]!, U + arc0) : -1; for (let k = 0; k < m; k++) { const j = next(k); if (j < 0 || ring[k]!.same && near) continue; if (ring[k]!.same) { this.i.push(below[k]!, now[j]!, now[k]!); continue; } this.quad(below[k]!, j ? below[j]! : belowAgain, j ? now[j]! : nowAgain, now[k]!); } below = now; belowAgain = nowAgain;
-    });
-    const fan = (ps: V3[], y: number, light: number, edge: number) => { let x = 0, z = 0, h = 0; for (const p of ps) { x += p[0]; z += p[2]; h += p[1]; } const up = y > 0 ? 1 : -1, mid = this.add([x / m, h / m, z / m], [0, up, 0], x / m, Math.max(1.5, y), light), rim_ = ps.map(p => this.add(p, [0, up, 0], p[0] + p[2] * 0.3, Math.max(1.5, y), edge)); for (let k = 0; k < m; k++) { const a = rim_[k]!, b = rim_[(k + 1) % m]!; if (up > 0) this.i.push(a, b, mid); else this.i.push(b, a, mid); } };
-    fan(inner, roof, 1, 0.72); if (hangs) fan(ring.map(r => place(r, 0)), -1, 0.4, 0.5); return q;
-  }
-  /** a wall with an arch in it */
-  arch(v: readonly number[], o: number, near: boolean): number {
-    const [x, z, low, yaw, wide, high, thick, half, up, earth, seed, pointed, band] = v.slice(o, o + 13) as number[], c = Math.cos(yaw!), s = Math.sin(yaw!), w = wide! / 2, l = thick! / 2; this.how = [0, band! < 0 ? 255 : band!, Math.round((high! - 0.25) / 0.08)]; this.what = [earth!, 0, Math.round(seed! * 255) & 255, Math.min(255, Math.round(high! / 0.08))];
-    const at = (a: number, h: number, b: number): V3 => { const d = near ? bulge(x! + a, low! + h, z! + b) * 0.6 : 0; return [x! + c * (a + (Math.abs(a) >= w ? d : 0)) - s * b, low! + h, z! - s * a - c * (b + Math.sign(b) * d)]; }, dir = (a: number, h: number, b: number): V3 => [c * a - s * b, h, -s * a - c * b];
-    const N = near ? 16 : 6, line: [number, number][] = [[-half!, -0.6], [-half!, 0.3], [-half!, up! * 0.6]]; for (let i = 0; i <= N; i++) { const t = i / N; if (pointed) { const R = half! * 1.5, d = R - half!, topA = Math.acos(d / R), right = t > 0.5, f = right ? (1 - t) * 2 : t * 2, a = topA * f, px = R * Math.cos(a) - d, py = R * Math.sin(a); line.push([right ? px : -px, up! + py]); } else { const a = Math.PI * t; line.push([-half! * Math.cos(a), up! + half! * Math.sin(a)]); } } line.push([half!, up! * 0.6], [half!, 0.3], [half!, -0.6]);
-    const outer = line.map(([a, h], i): [number, number] => i < 3 ? [-w, h] : i > line.length - 4 ? [w, h] : (() => { const cy = up!, dx = a, dy = h - cy + 0.001, k = Math.min(Math.abs(dx) > 1e-4 ? w / Math.abs(dx) : 1e9, dy > 1e-4 ? (high! - cy) / dy : 1e9); return [dx * k, cy + dy * k]; })()); // rays from the middle of the arch to the edge of the wall
-    for (const sx of [-1, 1]) { let best = 3, far = 1e9; for (let i = 3; i < line.length - 3; i++) { const e = Math.hypot(outer[i]![0] - sx * w, outer[i]![1] - high!); if (e < far) { far = e; best = i; } } outer[best] = [sx * w, high!]; }
-    const mid = line.map(([a, h], i): [number, number] => [(a + outer[i]![0]) / 2, (h + outer[i]![1]) / 2]), rows = near ? [line, mid, outer] : [line, outer], shade = (a: number, h: number, r: number) => (h < 0.1 ? 0.45 : h < 0.5 ? 0.75 : 1) * (r ? 1 : 0.92);
-    for (const e of [1, -1]) { const g = rows.map((row, r) => row.map(([a, h]) => this.add(at(a, h, e * l), dir(0, 0, e), a * e, h, shade(a, h, r)))); for (let r = 0; r + 1 < rows.length; r++) for (let i = 0; i + 1 < line.length; i++) { const [a, b, d, f] = [g[r]![i]!, g[r]![i + 1]!, g[r + 1]![i + 1]!, g[r + 1]![i]!]; this.tri(a, b, d); this.tri(a, d, f); } }
-    { const runs = [0]; for (let i = 1; i < line.length; i++) runs.push(runs[i - 1]! + Math.hypot(line[i]![0] - line[i - 1]![0], line[i]![1] - line[i - 1]![1])); const whole = runs[runs.length - 1]!, g = line.map(([a, h], i): [number, number] => { const [pa, ph] = line[Math.max(0, i - 1)]!, [na, nh] = line[Math.min(line.length - 1, i + 1)]!, nn = dir(nh - ph, pa - na, 0), up2 = Math.min(runs[i]!, whole - runs[i]!) - 0.6, li = h < 0.1 ? 0.5 : 0.78; return [this.add(at(a, h, -l), nn, -l, up2, li), this.add(at(a, h, l), nn, l, up2, li)]; }); for (let i = 0; i + 1 < g.length; i++) { this.tri(g[i]![0], g[i]![1], g[i + 1]![1]); this.tri(g[i]![0], g[i + 1]![1], g[i + 1]![0]); } }
-    this.face([at(-w, high!, -l), at(w, high!, -l), at(w, high!, l), at(-w, high!, l)], [0, 1, 0], p => [p[0], high!]); for (const e of [1, -1]) this.face(e > 0 ? [at(w, -0.6, -l), at(w, -0.6, l), at(w, high!, l), at(w, high!, -l)] : [at(-w, -0.6, l), at(-w, -0.6, -l), at(-w, high!, -l), at(-w, high!, l)], dir(e, 0, 0), p => [p[0] + p[2], p[1] - low!]);
-    return o + 13;
-  }
-  dome(v: readonly number[], o: number, near: boolean): number {
-    const [x, z, low, r, high, earth, seed] = v.slice(o, o + 7) as number[]; this.how = [0, 255, 0]; this.what = [earth!, 0, Math.round(seed! * 255) & 255, 255]; const N = near ? 22 : 10, R = near ? 8 : 4, g: number[][] = [];
-    for (let j = 0; j <= R; j++) { const b = j / R * Math.PI / 2, row: number[] = []; for (let i = 0; i <= N; i++) { const a = -i / N * 2 * Math.PI, k = Math.cos(b) ** 0.92, d = near ? 1 + bulge(Math.cos(a) * 3 + x!, j, Math.sin(a) * 3) * 0.25 : 1; row.push(this.add([x! + Math.cos(a) * r! * k * d, low! + Math.sin(b) * high!, z! + Math.sin(a) * r! * k * d], [Math.cos(a) * k / r!, Math.sin(b) / high!, Math.sin(a) * k / r!], -a * r!, 3 + b * r!, j ? 1 : 0.6)); } g.push(row); }
-    for (let j = 0; j < R; j++) for (let i = 0; i < N; i++) this.quad(g[j]![i]!, g[j]![i + 1]!, g[j + 1]![i + 1]!, g[j + 1]![i]!); return o + 7;
-  }
-  stairs(v: readonly number[], o: number, near: boolean): number {
-    const [x, z, low, yaw, wide, long, high, earth, seed] = v.slice(o, o + 9) as number[], c = Math.cos(yaw!), s = Math.sin(yaw!), w = wide! / 2; this.how = [0, 255, 0]; this.what = [earth!, 0, Math.round(seed! * 255) & 255, 255];
-    const at = (a: number, h: number, b: number): V3 => [x! + c * a - s * b, low! + h, z! - s * a - c * b], dir = (a: number, h: number, b: number): V3 => [c * a - s * b, h, -s * a - c * b], n = near ? Math.max(2, Math.round(high! / 0.24)) : 4, uv = (p: V3): [number, number] => [(p[0] - x!) * -s - (p[2] - z!) * c, p[1] - low!];
-    for (let i = 0; i < n; i++) { const b0 = long! * i / n, b1 = long! * (i + 1) / n, h0 = high! * i / n, h1 = high! * (i + 1) / n, j = near ? 0.03 : 0; this.face([at(-w, h0, b0), at(w, h0, b0), at(w, h1 - j, b0 + 0.012), at(-w, h1 - j, b0 + 0.012)], dir(0, 0.1, -1), p => [p[0] + p[2], p[1] - low!], 0.8); if (j) this.face([at(-w, h1 - j, b0 + 0.012), at(w, h1 - j, b0 + 0.012), at(w, h1, b0 + 0.05), at(-w, h1, b0 + 0.05)], dir(0, 0.7, -0.7), uv); this.face([at(-w, h1, b0 + (j ? 0.05 : 0)), at(w, h1, b0 + (j ? 0.05 : 0)), at(w, h1, b1), at(-w, h1, b1)], [0, 1, 0], p => [p[0], p[2]], 0.85);
-      for (const e of [1, -1]) this.face(e > 0 ? [at(w, -0.5, b0), at(w, -0.5, b1), at(w, h1, b1), at(w, h1, b0)] : [at(-w, -0.5, b1), at(-w, -0.5, b0), at(-w, h1, b0), at(-w, h1, b1)], dir(e, 0, 0), uv, 0.9); }
-    this.face([at(w, -0.5, long!), at(-w, -0.5, long!), at(-w, high!, long!), at(w, high!, long!)], dir(0, 0, 1), p => [p[0] + p[2], p[1] - low!]); return o + 9;
-  }
-  /** what another one has built, too */
-  take(o: Clay): void { const at = this.count; for (const [a, b] of [[this.p, o.p], [this.n, o.n], [this.uv, o.uv], [this.c, o.c], [this.x, o.x]] as const) for (const v of b) a.push(v); for (const i of o.i) this.i.push(i + at); }
-  make(v: readonly number[], near: boolean): this { for (let o = 0; o < v.length;) { const kind = v[o++]!; o = kind === 0 ? this.body(v, o, near) : kind === 1 ? this.arch(v, o, near) : kind === 2 ? this.dome(v, o, near) : this.stairs(v, o, near); } return this; }
-}
-
 const VIEWS = 13, slotOf = (kind: 'main' | 'shadow' | 'probe', i: number) => kind === 'main' ? 0 : kind === 'shadow' ? 1 + i : 6 + i;
 /** so near the edge of a square everything in it has its full shape. What sits in the holes must have become a flat picture in front of them before that: `near` in Things */
 const NEAR = 66;
@@ -205,24 +117,33 @@ export class City implements Extra {
   constructor(private r: Renderer) { this.things = new Things(r, undefined, MEDINA); this.veils = [this.things.lanterns]; this.p = compileSurface(r.g, walls); this.a = compileSurface(r.g, afar); }
   async load(stage: StageData, ground: Ground): Promise<void> {
     this.unload(); const turn = ++this.turn, g = this.r.g, list = stage.props.filter(p => p.type === 'earth'); if (!list.length) return;
-    const [, colors, bumps] = await together([this.things.load(stage, ground), fetchImage('props/medina_wall_col.webp'), bring(['props/medina_wall_nr.jpg'])], shut); if (turn !== this.turn) { shut(colors); shut(bumps); return; }
-    const paint = g.texture({ width: colors.width, height: colors.height, format: 'srgb8a', name: 'walls sheet' }); g.upload(paint, colors); this.color = this.things.cut(paint, 'srgb8a', 'walls colour', 1); this.bump = this.things.cut(bumps.make(g)[0]!, 'rgba8', 'walls bumps', 1); shut(colors); shut(bumps);
     // everything that stands somewhere, sorted by squares
-    interface Pile { at: V3 | null; lo: V3; hi: V3; clay: Clay[]; things: { part: Part; o: One }[] } const piles = new Map<number, Pile>(), pile = (id: number): Pile => { let p = piles.get(id); if (!p) piles.set(id, p = { at: null, lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9], clay: [], things: [] }); return p; }, reach = (p: Pile, x: number, y: number, z: number, r: number) => { [x, y, z].forEach((v, i) => { p.lo[i] = Math.min(p.lo[i]!, v - r); p.hi[i] = Math.max(p.hi[i]!, v + r); }); };
+    interface Pile { lo: V3; hi: V3; paths: number[][]; things: { part: Part; o: One }[] } const piles = new Map<number, Pile>(), pile = (id: number): Pile => { let p = piles.get(id); if (!p) piles.set(id, p = { lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9], paths: [], things: [] }); return p; }, reach = (p: Pile, x: number, y: number, z: number, r: number) => { [x, y, z].forEach((v, i) => { p.lo[i] = Math.min(p.lo[i]!, v - r); p.hi[i] = Math.max(p.hi[i]!, v + r); }); };
     // where the road never comes near nobody ever sees the full shapes: there four by four squares are one, and have none
     const { road } = stage, never = (x: number, z: number): number | null => { const a = (Math.floor(x / SQUARE_SIDE) + 0.5) * SQUARE_SIDE, b = (Math.floor(z / SQUARE_SIDE) + 0.5) * SQUARE_SIDE; for (let i = 0; i < road.count; i += 12) if ((road.x[i]! - a) ** 2 + (road.z[i]! - b) ** 2 < 175 * 175) return null; const S = SQUARE_SIDE * 4; return -1 - (Math.floor(x / S) + 64) * 256 - Math.floor(z / S) - 64; }, lone = new Map<number, number | null>(), idOf = (x: number, z: number): number => { const id = squareOf(x, z); let big = lone.get(id); if (big === undefined) lone.set(id, big = never(x, z)); return big ?? id; };
-    for (const { path } of list) { const id = idOf(...middle(path!)), made = [id >= 0, false].map(near => new Clay().make(path!, near)), v = made[0]!.p, p = pile(id); if (p.clay.length) { for (const c of made) p.clay.push(c); } else p.clay = made; for (let i = 0; i < v.length; i += 3) reach(p, v[i]!, v[i + 1]!, v[i + 2]!, 0); }
+    for (const { path } of list) pile(idOf(...middle(path!))).paths.push(path!);
+    const jobs = Array.from(piles, ([id, p]) => ({ paths: p.paths, fine: id >= 0 }));
+    const [built, , colors, bumps] = await together([raise(jobs, () => turn === this.turn), this.things.load(stage, ground), fetchImage('props/medina_wall_col.webp'), bring(['props/medina_wall_nr.jpg'])], shut); if (turn !== this.turn) { shut(colors); shut(bumps); return; }
+    const paint = g.texture({ width: colors.width, height: colors.height, format: 'srgb8a', name: 'walls sheet' }); g.upload(paint, colors); this.color = this.things.cut(paint, 'srgb8a', 'walls colour', 1); this.bump = this.things.cut(bumps.make(g)[0]!, 'rgba8', 'walls bumps', 1); shut(colors); shut(bumps);
     for (const { part, list: all, size } of this.things.plain?.values() ?? []) for (const o of all) { const p = pile(idOf(o.x, o.z)), r = size * Math.max(o.sx, o.sy, o.sz); reach(p, o.x, o.y, o.z, Math.min(r, 6)); if (r > 0.42) p.things.push({ part, o }); } this.things.plain = null;
+    let next = 0, until = performance.now() + 14;
     for (const [id, p] of piles) {
-      const at = [0, 1, 2].map(i => (p.lo[i]! + p.hi[i]!) / 2) as V3, up = (list: Clay[]) => { const c = list[0]; if (!c) return null; for (const o of list.slice(1)) c.take(o); if (!c.count) return null; for (let i = 0; i < c.p.length; i++) c.p[i]! -= at[i % 3]!; return uploadPart(g, { material: '', position: new Float32Array(c.p), normal: new Float32Array(c.n), uv: new Float32Array(c.uv), color: new Uint8Array(c.c), index: new Uint32Array(c.i) }, new Uint8Array(c.x)); };
-      this.squares.push({ id: Math.max(0, id), near: id < 0 ? null : up(p.clay.filter((_, i) => i % 2 === 0)), far: up(p.clay.filter((_, i) => i % 2 === 1)), things: p.things.length ? melt(g, p.things, at) : null, x: at[0], y: at[1], z: at[2], r: Math.hypot(p.hi[0] - p.lo[0], p.hi[1] - p.lo[1], p.hi[2] - p.lo[2]) / 2 });
+      if (performance.now() > until) { await new Promise(resolve => setTimeout(resolve, 0)); if (turn !== this.turn) return; until = performance.now() + 14; }
+      const made = built[next++], v = made?.[0]?.p;
+      if (v) for (let i = 0; i < v.length; i++) { const a = i % 3; p.lo[a] = Math.min(p.lo[a]!, v[i]!); p.hi[a] = Math.max(p.hi[a]!, v[i]!); }
+      const at = [0, 1, 2].map(i => (p.lo[i]! + p.hi[i]!) / 2) as V3, up = (c?: Wall) => {
+        if (!c?.p.length) return null;
+        const position = new Float32Array(c.p.length); for (let i = 0; i < position.length; i++) position[i] = c.p[i]! - at[i % 3]!;
+        return uploadPart(g, { ...c, material: '', position }, c.extra);
+      };
+      this.squares.push({ id: Math.max(0, id), near: id < 0 ? null : up(made?.[0]), far: up(made?.[id < 0 ? 0 : 1]), things: p.things.length ? melt(g, p.things, at) : null, x: at[0], y: at[1], z: at[2], r: Math.hypot(p.hi[0] - p.lo[0], p.hi[1] - p.lo[1], p.hi[2] - p.lo[2]) / 2 });
     } this.seen = new Uint8Array(VIEWS * this.squares.length); this.things.near = this.near;
   }
   unload(): void { this.turn++; this.things.unload(); const g = this.r.g; for (const s of this.squares) for (const m of [s.near, s.far, s.things]) g.freeMesh(m); this.squares.length = 0; g.freeTexture(this.color); g.freeTexture(this.bump); this.color = this.bump = null; }
   /** 1 full shapes, 2 plain ones, 3 only the walls. Shadows that fall far away, and what a car's paint mirrors, make do with plain ones everywhere */
   collect(kind: 'main' | 'shadow' | 'probe', index: number, v: { planes: Float64Array; planeCount: number; pos: ArrayLike<number> }, ids: IdList): void {
     const { squares } = this, slot = slotOf(kind, index) * squares.length, e = this.r.view.pos, near = NEAR * (kind === 'main' ? Math.min(1.6, this.r.view.zoom) : 1), fine = kind === 'main' || kind === 'shadow' && index === 0;
-    for (let i = 0; i < squares.length; i++) { const b = squares[i]!, far = Math.hypot(b.x - e[0], b.y - e[1], b.z - e[2]) - b.r, here = fine && far < near; this.near[b.id] = here ? 1 : 0; this.seen[slot + i] = far > (kind === 'main' ? 9000 : kind === 'shadow' ? 260 : 110) || !sphereVisible(v.planes, v.planeCount, b.x - v.pos[0]!, b.y - v.pos[1]!, b.z - v.pos[2]!, b.r) ? 0 : here ? 1 : far < (kind === 'main' ? 330 : kind === 'shadow' ? index < 2 ? 90 : 0 : 0) ? 2 : 3; }
+    for (let i = 0; i < squares.length; i++) { const b = squares[i]!, far = Math.sqrt((b.x - e[0]) ** 2 + (b.y - e[1]) ** 2 + (b.z - e[2]) ** 2) - b.r, here = fine && far < near; this.near[b.id] = here ? 1 : 0; this.seen[slot + i] = far > (kind === 'main' ? 9000 : kind === 'shadow' ? 260 : 110) || !sphereVisible(v.planes, v.planeCount, b.x - v.pos[0]!, b.y - v.pos[1]!, b.z - v.pos[2]!, b.r) ? 0 : here ? 1 : far < (kind === 'main' ? 330 : kind === 'shadow' ? index < 2 ? 90 : 0 : 0) ? 2 : 3; }
     this.things.collect(kind, index, v, ids);
   }
   draw(pass: 'g' | 'shadow' | 'probe', index: number, ids: IdList): void {
@@ -239,4 +160,23 @@ function melt(g: Renderer['g'], list: readonly { part: Part; o: One }[], at: V3)
   for (const { part, o } of list) { const c = Math.cos(o.yaw), s = Math.sin(o.yaw), { position: P, normal: N } = part, x0 = o.x - at[0], y0 = o.y - at[1], z0 = o.z - at[2], count = P.length / 3; for (let i = 0; i < count; i++) { const q = i * 3, w = (v + i) * 3, x = P[q]! * o.sx, z = P[q + 2]! * o.sz, a = N[q]! / o.sx, b = N[q + 1]! / o.sy, d = N[q + 2]! / o.sz, l = Math.hypot(a, b, d) || 1; position[w] = x0 + x * c + z * s; position[w + 1] = y0 + P[q + 1]! * o.sy; position[w + 2] = z0 + z * c - x * s; normal[w] = (a * c + d * s) / l; normal[w + 1] = b / l; normal[w + 2] = (d * c - a * s) / l; extra[(v + i) * 4] = o.r; extra[(v + i) * 4 + 1] = o.g; extra[(v + i) * 4 + 2] = o.seed * 255; }
     uv.set(part.uv!, v * 2); color.set(part.color!, v * 4); for (let i = 0; i < part.index.length; i++) index[k++] = part.index[i]! + v; v += count; }
   return uploadPart(g, { material: '', position, normal, uv, color, index }, extra);
+}
+
+/** A square at a time, in the order of the map however long each one takes. */
+async function raise(jobs: Plot[], wanted: () => boolean): Promise<Wall[][]> {
+  const out: Wall[][] = []; let next = 0;
+  const work = async () => {
+    const w = spawnWorker('gfx'); if (!w) return;
+    try {
+      while (next < jobs.length && wanted()) {
+        const i = next++;
+        out[i] = await new Promise<Wall[]>((resolve, reject) => {
+          w.onmessage = e => resolve(e.data); w.onerror = reject; w.postMessage(jobs[i]);
+        });
+      }
+    } catch (e) { console.warn('Building the remaining walls here', e); } finally { w.terminate(); }
+  };
+  await Promise.all(Array.from({ length: Math.min(4, globalThis.navigator?.hardwareConcurrency || 2) }, work));
+  for (let i = 0; i < jobs.length && wanted(); i++) if (!out[i]) { out[i] = buildWalls(jobs[i]!); if (i % 4 === 3) await new Promise(resolve => setTimeout(resolve, 0)); }
+  return out;
 }
