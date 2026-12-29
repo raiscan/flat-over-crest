@@ -237,9 +237,10 @@ test('nothing on the rack gives the surprise away before the first rose', () => 
   shed.catchRose('pogo', 'pickup'); press('left');
   expect(root.querySelectorAll('.foc-stems .bloom')).toHaveLength(1);
   expect(root.querySelectorAll('.foc-stems .bud')).toHaveLength(2);
-  expect(root.textContent).not.toMatch(/matador|honk in|different truck/i);
+  expect(root.textContent).not.toMatch(/matador|honk in|different truck|try another body/i);
   expect(settings().cars.stilts.body).toBe('pickup');
   press('left'); expect(settings().cars.stilts.body).toBe('nobumping');
+  expect(root.textContent).toContain('Try another body.');
   shed.catchRose('sixpence', 'pickup'); press('right');
   expect(root.querySelectorAll('.foc-stems .bloom')).toHaveLength(2);
   expect(root.querySelectorAll('.foc-stems .bud')).toHaveLength(1);

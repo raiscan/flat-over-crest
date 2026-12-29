@@ -90,6 +90,7 @@ export const MENUS_CSS = css`
 .foc-garage .foc-mark.shed { color: var(--sig); }
 .foc-garage .foc-row { height: 61u; } .foc-garage .side { pointer-events: none; top: 104u; }
 .foc-garage .show .who { display: flex; align-items: center; gap: 26u; height: 46u; }
+.foc-garage .show.flowers { display: flex; flex-direction: column; align-items: flex-end; }
 .foc-garage .show .maker { color: var(--ink); font-size: 28u; text-shadow: 0 0 10u rgba(0,0,0,.8), 0 1u 3u rgba(0,0,0,.7); }
 .foc-garage .show .name { font: 700 156u/.92 'FOC Cond', sans-serif; text-transform: uppercase; letter-spacing: .01em; margin: 8u 0 0 -5u; text-shadow: 0 3u 26u rgba(0,0,0,.5); white-space: nowrap; }
 .foc-garage .show .rule { width: 130u; height: 7u; background: var(--sig); margin: 18u 0 18u; transform-origin: 0 50%; animation: foc-widen .55s var(--ease) both .2s; }
@@ -595,6 +596,7 @@ export class GarageScreen implements Screen {
   private cover(on = false): void {
     if (on === this.covered) return;
     this.covered = on;
+    this.form.focus(this.form.index, false);
     this.ctx.host.machine?.(on ? 'stilts' : null, on);
   }
   /** what for: a car that may not go to a road is not offered for it */
@@ -702,7 +704,7 @@ export class GarageScreen implements Screen {
     const { car: id, cars } = this.ctx.settings(), mine = this.mine(), board = mine && id === 'piggyback', body = mine && monster(id) && bodyFor(id, cars[id]?.body);
     if (this.covered) {
       this.shown = '';
-      this.side.replaceChildren(h('div', 'show fun rise', h('div', 'who', h('div', 'foc-label foc-shadow maker', 'Under cover')),
+      this.side.replaceChildren(h('div', 'show flowers rise', h('div', 'who', h('div', 'foc-label foc-shadow maker', 'Under cover')),
         stems(this.ctx.host)));
       return;
     }
