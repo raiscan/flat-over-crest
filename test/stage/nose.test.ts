@@ -127,19 +127,23 @@ test('even a key held down all the way does not steer a beginner off the ridge',
 }, 30000);
 
 test('switching between full left and full right still leaves a margin in the gorge and on the ridge', () => {
-  const v = createVehicle(stage, g, 'tarn', TEAM), c = v.state, dt = 1 / 120;
-  v.setAids(LEVELS.full);
-  const gas = { throttle: 1, brake: 0, handbrake: 0, steer: 0, shiftUp: false, shiftDown: false };
-  let spare = Infinity;
-  for (let i = 0; i < 500 * 120 && c.s < r.length; i++) {
-    gas.steer = smoothSteering(gas.steer, i % 470 < 235 ? -1 : 1, c.speed, dt);
-    v.step(dt, gas, []);
-    const at = Math.min(r.count - 1, Math.round(c.s) + b);
-    spare = Math.min(spare, (c.d > 0 ? r.halfR : r.halfL)[at]! - Math.abs(c.d));
-    if (spare < 0) break;
+  // As it leaves the garage, then a bike with every engine upgrade on a poor choice of tyres.
+  const bike: Fit = { ...TEAM, ...suits(spec, 'tabby'), engine: 3, tyres: 'road' };
+  for (const [id, fit, phase] of [['tarn', TEAM, 0], ['tabby', bike, 48]] as const) {
+    const v = createVehicle(stage, g, id, fit), c = v.state, dt = 1 / 120;
+    v.setAids(LEVELS.full);
+    const gas = { throttle: 1, brake: 0, handbrake: 0, steer: 0, shiftUp: false, shiftDown: false };
+    let spare = Infinity;
+    for (let i = 0; i < 500 * 120 && c.s < r.length; i++) {
+      gas.steer = smoothSteering(gas.steer, (i + phase) % 470 < 235 ? -1 : 1, c.speed, dt);
+      v.step(dt, gas, []);
+      const at = Math.min(r.count - 1, Math.round(c.s) + b);
+      spare = Math.min(spare, (c.d > 0 ? r.halfR : r.halfL)[at]! - Math.abs(c.d));
+      if (spare < 0) break;
+    }
+    expect(spare, id).toBeGreaterThan(.5);
+    expect(c.s, id).toBeGreaterThanOrEqual(r.length);
   }
-  expect(spare).toBeGreaterThan(.5);
-  expect(c.s).toBeGreaterThanOrEqual(r.length);
 }, 30000);
 
 test('the calls, including every place to start again, join from what all the co-drivers have already said', async () => {

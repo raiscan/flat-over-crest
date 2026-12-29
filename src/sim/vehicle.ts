@@ -257,7 +257,10 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     const free = band && feel.lane < 1 && car.gear > 0 && speed > steering.helpSpeed && !input.handbrake && !held ? band.open(along) : 0;
     const most = free ? band!.limit(along,pos[0],pos[2],vel[0],vel[2],surfaces[wheels[0].surface][0]*b.gravity) : Infinity;
     if ((feel.lane || feel.pedals || spare < 1) && car.gear > 0 && !input.handbrake && !held) {
-      const guide = (coachAside && (car.joker || turning) ? coachAside : coach).control(car,dt,1,true);
+      const mountain = stage.spec.place === 'nose' && feel.lane === 1;
+      // Ease off as the line opens out. A fast bike on road tyres needs room to recover on the gravel.
+      const haste = mountain ? 1 - .12*saturate(Math.abs(car.d) - .3) : 1;
+      const guide = (coachAside && (car.joker || turning) ? coachAside : coach).control(car,dt,haste,true);
       if (spare < 1) { // two wheels lean before they turn, and the help sees the bend before the driver does: where somebody is late it leans in for them. In open country there is no bend
         const wants = Math.sign(guide.steer), least = Math.abs(guide.steer)-spare-free, side = Math.abs(stick) > .1 ? Math.sign(stick) : 0;
         if (side !== pulled) { pulled = side; meant = side !== 0 && side*guide.steer < .05; } // who pulls where the road does not go means to; who still pulls when the bend is over is only late
@@ -266,7 +269,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
       }
       // A hand held hard over can usually overrule full help. Here there is air beyond the edge.
       let room = 1;
-      if (stage.spec.place === 'nose' && feel.lane === 1) {
+      if (mountain) {
         const psi = road.psi[along]!, across = vel[0]*dcos(psi) - vel[2]*dsin(psi);
         // Leave enough ground to catch a swing in either direction, even while crossing the middle.
         // A heavy bike needs the same allowance for rolling back as on the way into a bend.
