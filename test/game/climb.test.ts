@@ -3,6 +3,7 @@ import { CameraRig, DRIVE_CAMERAS, newCamera } from '../../src/game/camera.ts';
 import { HillBook, Round, crowd, higher, ribbon, type Mark } from '../../src/game/climb.ts';
 import { RunTape, vehicleState } from '../../src/game/pose.ts';
 import { Ghost, packGhost } from '../../src/game/records.ts';
+import { LEVELS } from '../../src/shared/help.ts';
 import { HILLS, solo } from '../../src/shared/climb.ts';
 import { HillBike } from '../../src/sim/climb.ts';
 import { gas } from '../sim/fixture.ts';
@@ -37,6 +38,33 @@ test('see the crest from the start and look up the bank from every seat', async 
     expect(camera.back[1]).toBeGreaterThan(.6); expect(camera.back[2]).toBeLessThan(-.35);
   }
 });
+
+test('a replay sees over the last lip and the helicopter follows a wide line', async () => {
+  const stage = await generateStage(HILLS[0]), ground = createGround(stage);
+  const bike = new HillBike(stage, ground, 'conker'), camera = newCamera(), rig = new CameraRig(stage, ground, camera);
+  rig.setCar(bike.id); bike.setAids(LEVELS.full);
+  for (const view of ['replay', 'helicopter'] as const) {
+    const hands = gas(), car = bike.state;
+    bike.place(0); rig.cut();
+    if (view === 'helicopter') {
+      bike.step(1, { ...hands, throttle: 0, steer: -.42 }, []);
+    }
+    let least = 100, far = 0;
+    for (let i = 0; i < 40 * 30 && !bike.end; i++) {
+      bike.step(1 / 30, hands, []); rig.update(car, view, false, 0, 1 / 30);
+      const [x, y, z] = camera.pos;
+      far = Math.max(far, Math.abs(x - car.pos[0]));
+      for (let j = 0; j < 48; j++) {
+        const f = j / 48;
+        const h = ground.height(x + f * (car.pos[0] - x), z + f * (car.pos[2] - z));
+        least = Math.min(least, y + f * (car.pos[1] + 1 - y) - h);
+      }
+    }
+    expect(least, view).toBeGreaterThan(0);
+    if (view === 'helicopter') expect(far).toBeLessThan(12);
+  }
+});
+
 const hill = HILLS[0];
 const mark: Mark = { bike: 'conker', x: 3, s: 63, height: hill.bronze, time: null };
 const top: Mark = { ...mark, height: hill.rise, s: hill.length, time: 23 };

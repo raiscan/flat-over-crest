@@ -256,14 +256,14 @@ export class CameraRig {
   }
 
   private trackside(car: VehicleState, dt: number): boolean {
-    const list = this.stage.cameras, fast = Math.max(0, car.speed);
+    const list = this.stage.cameras, fast = Math.max(0, car.speed), hill = this.stage.spec.hill;
     this.shotTime += dt;
     this.recheck -= dt;
     if (this.recheck <= 0) {
-      this.recheck = 0.18;
+      this.recheck = hill ? 0 : 0.18;
       const current = list[this.shot], reach = Math.max(115, fast * 2.4); // a tree that hides the car for a moment ends no shot
       this.blind = current && !this.lineClear(current.x, current.y, current.z) ? this.blind + 1 : 0;
-      if (!current ? this.shotTime > 2 || this.mustCut : this.shotTime > 0.75 && (car.s > current.s + 28 || car.s < current.s - reach - 20) || this.blind > 3) {
+      if (!current ? this.shotTime > 2 || this.mustCut : this.shotTime > 0.75 && (car.s > current.s + 28 || car.s < current.s - reach - 20) || this.blind > (hill ? 0 : 3)) {
         let chosen = -1, score = Infinity;
         for (let i = 0; i < list.length; i++) {
           const q = list[i], ahead = q.s - car.s;
@@ -396,7 +396,12 @@ export class CameraRig {
     } else if (mode === 'menu' || mode === 'replay' || mode === 'helicopter') {
       const fixed = mode !== 'helicopter' && this.trackside(car, dt);
       cut ||= this.mustCut;
-      if (!fixed) this.fly(car, dt, cut);
+      if (hill && !fixed) {
+        // Follow the chosen line. On the dune it can be fifty metres from the middle.
+        const ease = cut ? 1 : damp(4, dt);
+        arm[0] = lerp(arm[0], p[0] + 7, ease); arm[2] = lerp(arm[2], p[2] + 12, ease);
+        arm[1] = Math.max(lerp(arm[1], p[1] + 10, ease), this.ground.height(arm[0], arm[2]) + 3);
+      } else if (!fixed) this.fly(car, dt, cut);
       aim[0] = head[0] + v[0] * 0.09; aim[1] = head[1]; aim[2] = head[2] + v[2] * 0.09;
       const d = Math.hypot(arm[0] - aim[0], arm[1] - aim[1], arm[2] - aim[2]);
       fov = fixed ? clamp(2 * Math.atan((4.4 + long * 1.3) / Math.max(3, d)) / RAD, 15, 58) : 45;
@@ -431,10 +436,11 @@ export class CameraRig {
           this.aboveRocks(px, this.ground.height(px, pz) + .97 - .23 * smoothstep(.25, .81, fall), pz, dt, cut);
         } else this.aboveRocks(p[0], p[1] + .97, p[2], dt, cut);
       } else this.overStone = 0;
-      if (hill === 'sand' && wide) {
+      if (hill === 'sand') {
+        const above = y + .83 * (1 - wide);
         for (let i = 1; i < 6; i++) {
           const k = i / 6, sand = this.ground.height(lerp(x, arm[0], k), lerp(z, arm[2], k));
-          arm[1] = Math.max(arm[1], y + (sand + .38 - y) / k);
+          arm[1] = Math.max(arm[1], above + (sand + .38 - above) / k);
         }
       }
     } else {
