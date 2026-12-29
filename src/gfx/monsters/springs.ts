@@ -77,6 +77,8 @@ function passing({ car, race, host }: Moment) {
 export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
   const duration = id === 'stilts' ? .61 : id === 'pogo' ? 1.02 : 1.74;
   const moving = new Map<string, Place | null>();
+  // Clipped parts (each tooth, each milk bottle) have no spring of their own.
+  const clips = new Set(['parent', 'show', 'hit', 'lose', 'off', 'toss', 'roll', 'float', 'lay']);
   const pins = hinges.map(({ name, axis, pin, spec }, index) => {
     const out: Place = { at: [...pin], q: [0, 0, 0, 1] };
     moving.set(name, spec.show ? null : out);
@@ -86,7 +88,8 @@ export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
       if (i < 0 || i >= index) throw Error(name + ' needs ' + key + ' to be drawn first.');
       return i;
     };
-    return { name, pin, axis, spec, out, parent: find(spec.parent), cover: find(spec.show),
+    const fixed = Object.keys(spec).every(key => clips.has(key));
+    return { name, pin, axis, spec, out, fixed, parent: find(spec.parent), cover: find(spec.show),
       toss: spec.toss ? flight(hinges[index]) : undefined, gone: Infinity, count: 0, lastHit: -1, hit: -1, broken: false,
       omega: (spec.hz ?? 2.6) * tau, phase: index * 2.4, angle: 0, rate: 0 };
   });
@@ -160,6 +163,15 @@ export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
       const parent = pins[p.parent];
       if (p.cover >= 0 && pins[p.cover].gone > time || parent && moving.get(parent.name) === null) { moving.set(name, null); continue; }
       moving.set(name, out);
+      if (p.fixed) {
+        if (parent) {
+          for (let i = 0; i < 3; i++) out.at[i] = pin[i] - parent.pin[i];
+          rotate(parent.out.q, out.at, out.at);
+          for (let i = 0; i < 3; i++) out.at[i] += parent.out.at[i];
+          for (let i = 0; i < 4; i++) out.q[i] = parent.out.q[i];
+        }
+        continue;
+      }
       const f = spec.force, swing = f ? .102 * (x * f[0] + y * f[1] + z * f[2]) : 0;
       const limit = spec.limit ?? 1, low = spec.low ?? -limit;
       const t = ((car.shed?.[1] ?? 0) - (spec.delay ?? 0)) / (spec.duration ?? duration);
