@@ -62,6 +62,7 @@ export function hangs(name: string, turn: ArrayLike<number>, at: V, much: number
 
 /** the moving state of one car on screen: a table of where every part is now and was in the last picture */
 class Rig {
+  private firstBone = Infinity;
   private rotation: Quat = [0,0,0,1]; private offset: V = [0,0,0];
   table: Tex; private data = new Float32Array(5 * ROWS * 4); pos: V = [0, 0, 0]; was: V = [0, 0, 0]; quat: Quat = [0, 0, 0, 1]; private fresh = true; blur = [0, 0, 0, 0];
   constructor(private r: Renderer) { this.table = r.g.texture({ width: 5, height: ROWS, format: 'rgba32f', filter: 'nearest', name: 'car parts' }); }
@@ -75,10 +76,14 @@ class Rig {
       this.data = new Float32Array(5 * this.table.height * 4); this.fresh = true;
     }
     const d = this.data; this.was = this.fresh ? [...pos] : this.pos; this.pos = [...pos]; this.quat = quat;
+    // The close drawing may insert extra parts just before the crew. Start the
+    // moved rows afresh, keeping the motion of the body and wheels.
+    const moved = this.firstBone === firstBone ? Infinity : Math.min(this.firstBone, firstBone);
+    this.firstBone = firstBone;
     parts.forEach((p, i) => {
       if (i >= this.table.height) return; const o = i * 20, l = local(p, i); for (let k = 0; k < 8; k++) d[o + 8 + k] = d[o + k];
       if (!l) d[o + 7] = 0; else { const q = qmul(quat, l.q, this.rotation), a = qturn(quat, l.at, this.offset); d[o] = q[0]; d[o + 1] = q[1]; d[o + 2] = q[2]; d[o + 3] = q[3]; d[o + 4] = a[0]; d[o + 5] = a[1]; d[o + 6] = a[2]; d[o + 7] = l.hidden ? 0 : 1; }
-      const first = this.fresh || !d[o + 15] && (!l?.hidden || !d[o + 19]);
+      const first = this.fresh || i >= moved || !d[o + 15] && (!l?.hidden || !d[o + 19]);
       if (first) for (let k = 0; k < 8; k++) d[o + 8 + k] = d[o + k];
       // A drawn part needs its rest position. A bone has no mesh and can keep last frame's length here.
       d[o + 16] = i < firstBone ? p.at[0] : first ? l?.stretch ?? 1 : d[o + 19];

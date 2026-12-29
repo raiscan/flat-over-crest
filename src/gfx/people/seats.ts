@@ -87,9 +87,10 @@ function person(nodes: Node[], crew: Node, id: CarId, passenger: boolean) {
       const { m: [x, y, z], extent: w } = piece;
       shell.push(piece);
       if (f === 'suit') return y > (bull ? .535 : .572) && Math.abs(x) < .09;
-      if (bull) return y > .272 && z > -.247 || passenger && z < -.2 && y > .066 && w[1] < .053;
+      if (bull) return y > .272 && z > -.247 || passenger && z < -.17 && y > .066 && w[1] < .053;
       if (cricket && y < -.04) return true;
-      if (piece.faces === 140 || cricket && x < -.108 && y > .41) return false;
+      // A high wheel can put the little black gloves level with the visor.
+      if (Math.abs(x) > .09 && z < -.18 && w[0] < .12) return false;
       if (y > .48) return true;
       return passenger && Math.abs(x) < .09 && w[0] > .12;
     });
