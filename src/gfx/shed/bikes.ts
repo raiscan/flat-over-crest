@@ -162,6 +162,7 @@ const SEAT: Record<Bike, Seat> = {
   longweekend: { lamp: [1.205, -.3], hip: [.7, .68], foot: [.235, .372, -.095, .3], knee: .5, hinge: [.52, .62], tuck: -.42, pegs: false },
   fullenglish: { lamp: [.971, -.67], hip: [.835, .35], foot: [.285, .262, -.232, .3], knee: .5, pegs: false },
   boilwash: { lamp: [.768, -.93], hip: [.925, .355], foot: [.18, .462, .33, .25], knee: .5, tuck: .92, pegs: false },
+  secondwind: { lamp: [.91, -.865], hip: [1.055, .194], foot: [.158, .32, .09, 0], knee: .42, tuck: .23, pegs: false },
   kettle: { lamp: [.97, -.665], hip: [.985, .345], foot: [.232, .196, -.135, .3], knee: .5, tuck: .06, pegs: false },
   margherita: { lamp: [1.079, -.641], hip: [.847, .186], foot: [.154, .232, -.17, .19], knee: .46, pegs: false },
 };
@@ -242,6 +243,7 @@ const PILLION: Record<Bike, Pillion> = {
   longweekend: { hip: [1.2, 1.53], foot: [.17, .42, 1.27], lean: .34, arms: [.2, 1.45, 1.36], page: [1.06, 1.16, .6] },
   fullenglish: { hip: [.9, .82], foot: [.245, .488, .555] },
   boilwash: { hip: [1.17, .70], foot: [.205, .6, .47], lean: .5 },
+  secondwind: { hip: [1.0, -.55], foot: [.12, .94, -.74], page: [1.195, -.82, .5] },
   kettle: { hip: [1.0, .92], foot: [.13, .42, .70] },
   toaster: { hip: [1.12, .69], foot: [.196, .6, .485], lean: .6 },
   settee: { hip: [.975, .85], foot: [.262, .373, .545], arms: [.262, 1.128, .69], lean: -.06 },
@@ -283,7 +285,7 @@ export function act(id: CarId): Act {
   const bike = id as Bike, spec = CAR_SPEC[id], { rake, grip, pivot, dials, wheelie, still }: Frame = FRAME[bike], { lamp, hip, foot: [fx, fy, fz, fa], knee, pegs, tuck = 0, hinge, skim } = SEAT[bike];
   const half = spec.wheelbase * .5, r = spec.radius, back = spec.rear?.[0] ?? r, shaft = Math.tan(rake);
   const [px, py, pz] = grip, [height, aft] = pivot, length = Math.hypot(half - aft, height - back), rest = atan2(height - back, half - aft);
-  const rider = new Figure('rider', !!skim), boot = skim ? new Skim(skim[0], skim[1]) : null, bar = pose(), slider = pose(), swing = pose(), front = pose(), rear = pose(), loose = pose(), tmp = pose(), stand = pose(), upright = pose();
+  const rider = new Figure('rider', !!skim || bike === 'secondwind'), boot = skim ? new Skim(skim[0], skim[1]) : null, bar = pose(), slider = pose(), swing = pose(), front = pose(), rear = pose(), loose = pose(), tmp = pose(), stand = pose(), upright = pose();
   const lunch = bike === 'margherita' ? new Lunch() : null, { move: own, again } = LOOSE[bike] ?? { again: 1 };
   const mate = new Figure('mate'), shield: Place = { q: [0, 0, 0, 1], at: [0, .335, -.612] };
   let mated = false, hop = 0, sway = 0;
@@ -355,7 +357,7 @@ export function act(id: CarId): Act {
       rider.solve(m); if (iron) for (let i = 0; i < 2; i++) boot!.settle(rider, i);
       mated = !!m.pillion && !m.parked && !m.inside;
       if (mated) {
-        const seat = PILLION[bike], front = bike === 'margherita', coat = rider.pose('crew_rider_chest')!;
+        const seat = PILLION[bike], front = bike === 'margherita' || bike === 'secondwind', coat = rider.pose('crew_rider_chest')!;
         // Bumps lift them off the saddle a moment after the rider, and they always come down a little late.
         const late = m.dt ? 1 - Math.exp(-m.dt * 9) : 0, jolt = Math.max(.75 * rough * smoothstep(3, 9, speed), smoothstep(.02, .2, car.airTime));
         hop += (jolt - hop) * (jolt > hop ? 1 : late); sway += (hang * (1 - iron) - sway) * (m.dt ? late : 1);

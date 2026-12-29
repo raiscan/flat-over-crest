@@ -50,5 +50,6 @@ export const TRICK: Record<ShedCar, { word: string; event: string; one: string; 
   marketday: { word: 'Leeks', event: 'toss', one: 'Bunch of leeks', plural: 'Bunches of leeks' },
   greatgrandad: { word: 'Cap', event: 'cap', one: 'Tip of the cap', plural: 'Tips of the cap' },
   centopiedi: { word: 'Wave', event: 'wave', one: 'Wave', plural: 'Waves' },
+  secondwind: { word: 'Parp', event: 'parp', one: 'Parp', plural: 'Parps' },
   soupkitchen: { word: 'Dinner', event: 'dinner', one: 'Call to dinner', plural: 'Calls to dinner' },
 };

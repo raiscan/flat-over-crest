@@ -20,6 +20,7 @@ const loose: Record<ShedCar | GarageBike, Noise[]> = {
   longweekend: ['notch', 'fall', 'mount', 'chatter'],
   fullenglish: ['sizzle', 'fall', 'mount', 'chatter'],
   boilwash: ['spin', 'fall', 'mount', 'chatter'],
+  secondwind: ['fall', 'mount', 'squeak'],
   kettle: ['whistle', 'fall', 'mount', 'chatter'],
   billycan: ['fall', 'mount', 'chatter'], conker: ['fall', 'mount', 'chatter'], mousetrap: ['fall', 'mount', 'chatter'], lighthouse: ['fall', 'mount', 'chatter'], elbows: ['fall', 'mount', 'chatter'], carryon: ['fall', 'mount', 'chatter'], organetto: ['fall', 'mount', 'chatter'], teaspoon: ['fall', 'mount', 'chatter'], toaster: ['fall', 'mount', 'chatter'], settee: ['fall', 'mount', 'chatter'], tembo: ['fall', 'mount', 'chatter'], tabby: ['fall', 'mount', 'chatter'], carousel: ['fall', 'mount', 'chatter'], piggyback: ['fly', 'grunt', 'squeak', 'mount'],
   sidekick: ['push', 'sprint', 'fall', 'mount', 'page', 'lean', 'right', 'chatter'],
@@ -294,6 +295,8 @@ export class ShedSound {
           this.bravo = time + .25;
         }
         break;
+      case 'parp': break;
+      case 'creak': this.play('squeak', time, loud, to); break;
       case 'fall': this.play(this.id === 'piggyback' ? 'squeak' : 'fall', time, loud, to); break;
       case 'push': this.play(size < .75 ? 'sprint' : 'push', time, 1, to); break;
       case 'delivered': this.play('crowd', time, 1.1, to, pos); break;

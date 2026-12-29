@@ -97,9 +97,18 @@ export function createBot(stage: StageData, skill: number, id: CarId = 'vesper',
       return lean ? goal(car,clamp(car.s-road.s0,0,road.count-1),v,.6)*reserve : planned(clamp(Math.round(car.s-road.s0+v*cfg.brakePreview),0,road.count-1),car.fan);
     },
     /** `haste`: the share of that speed it drives today */
-    control(car: VehicleState, dt: number, haste = 1): Controls {
+    control(car: VehicleState, dt: number, haste = 1, guide = false): Controls {
       const q = car.quat, x = q[0], y = q[1], z = q[2], w = q[3];
-      if (lean) return ride(car,lean,dt,haste);
+      if (lean) {
+        const hands = ride(car,lean,dt,haste);
+        if (id === 'secondwind' && !guide) { // the coach asks for speed and braking; a rider has to find the pedals
+          const [air, , crank, blowing] = car.shed!, power = hands.throttle, left = !(Math.floor(crank) % 2);
+          hands.aero = power > .8 && (air >= .84 || blowing > 0) && Math.abs(hands.steer) < .42;
+          hands.handbrake = hands.brake;
+          hands.throttle = left ? 0 : power; hands.brake = left ? power : 0;
+        }
+        return hands;
+      }
       const heading = datan2(2*(w*y+x*z), 1-2*(x*x+y*y));
       const v = Math.max(0,car.speed);
       const s = clamp(car.s-road.s0, 0, road.count-1.001);

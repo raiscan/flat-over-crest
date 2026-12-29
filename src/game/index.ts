@@ -78,6 +78,7 @@ const HOME = new Set<UIScreen>(['who', 'menu', 'race', 'tracks', 'career', 'priv
 /** and those on which one walks round it */
 const ROUND = new Set<UIScreen>(['garage', 'shed', 'stickers', 'prize']);
 type Phase = 'menu' | 'intro' | 'countdown' | 'running' | 'finished' | 'replay';
+const freewheel: Controls = { ...neutral, handbrake: .3 };
 const rolling: Controls = { ...neutral, brake: 0.3 };
 const MOVED = 'The book changed in another window. This drive did not count.';
 const GO = ['go'], COUNT = ['three', 'two', 'one'];
@@ -974,6 +975,10 @@ class Rally {
       controls = this.gameControls === 'bot' ? this.bot!.control(car, STEP) : this.gameControls ?? (live && this.screen !== 'drive' ? car.speed > 0.8 ? rolling : neutral : this.input.step(car.speed, STEP, CAR_SPEC[this.activeCar].shed));
     }
     if (state === 'finished') controls = car.speed > 0.8 ? homeward(this.bot!.control(car, STEP)) : neutral;
+    if (this.activeCar === 'secondwind' && controls !== neutral) {
+      if (controls === rolling) controls = freewheel;
+      else if (state === 'finished') { controls.handbrake = .5; controls.brake = 0; }
+    }
     if (this.field) { const { drivers } = this.field; for (let i = 0; i < drivers.length; i++) vehicle.meet(drivers[i]!.ghost ? null : drivers[i]!.car, drivers[i]!.who.car, NEWS, i, drivers[i]!.mass); this.field.step(STEP, car, this.activeCar, vehicle.mass); }
     if (this.passer && (state === 'running' || state === 'finished')) { this.passer.step(STEP, car, this.clock); vehicle.meet(this.passer.here ? this.passer.car : null, undefined, 0, 0, VAN.mass, VAN_SHAPE); }
     if (this.foe) { vehicle.meet(this.foe.car, this.foe.who.car, NEWS, 0, this.foe.mass); this.foe.step(STEP, car, this.activeCar, undefined, vehicle.mass); }
