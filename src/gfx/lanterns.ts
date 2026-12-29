@@ -18,7 +18,7 @@ void main() {
 }`;
 
 const FRAGMENT = `${HEAD}${VEIL_GLSL}
-uniform sampler2D uG0, uG1; flat in vec4 vAt; flat in vec4 vGlow; layout(location = 0) out vec4 o;
+uniform sampler2D uG0, uG1; uniform float uPierce; flat in vec4 vAt; flat in vec4 vGlow; layout(location = 0) out vec4 o;
 void main() {
   ivec2 px = ivec2(gl_FragCoord.xy); vec3 ray = viewRay(gl_FragCoord.xy * uRes.zw), dir = normalize(ray); float z = texelFetch(uDepth, px, 0).r, w = z > 0.0 ? linearDepth(z) : 1e5; vec3 rel = ray * w, sum = vec3(0.0); float len = length(rel);
   if (z > 0.0) {
@@ -33,7 +33,7 @@ void main() {
   }
   // the air round it: what a lamp throws into the haze along this line of sight, up to whatever stands behind
   float along = dot(vAt.xyz, dir), h = sqrt(max(dot(vAt.xyz, vAt.xyz) - along * along, 0.0) + vGlow.w * vGlow.w), haze = (atan((min(len, 400.0) - along) / h) + atan(along / h)) / h; haze = max(0.0, haze - 3.1416 / vAt.w) * 0.0045;
-  sum += vGlow.rgb * haze; if (max3(sum) < 1e-5) discard; o = vec4(sum * fogThrough(fogDepth(vAt.xyz)), 0.0);
+  sum += vGlow.rgb * haze; if (max3(sum) < 1e-5) discard; o = vec4(sum * fogThrough(uPierce * fogDepth(vAt.xyz)), 0.0);
 }`;
 
 /**
@@ -41,7 +41,7 @@ void main() {
  * drawn as additions to the lit picture, one square each; there are no shadows, the lamps are weak and hang free.
  */
 export class Lanterns implements Veil {
-  order = 2; lamps = new Float32Array(0); private p: Program; private at = new Float32Array(MOST * 4); private glow = new Float32Array(MOST * 4); private near: { i: number; d: number }[] = [];
+  order = 2; lamps = new Float32Array(0); /** how much of the air's thickness their light has to get through: below 1 they carry farther than anything else out there */ pierce = 1; private p: Program; private at = new Float32Array(MOST * 4); private glow = new Float32Array(MOST * 4); private near: { i: number; d: number }[] = [];
   constructor(private r: Renderer) { this.p = r.g.program('fx:lanterns', VERTEX, FRAGMENT); }
   draw(c: VeilContext) {
     const L = this.lamps, n = L.length / LAMP; if (!n) return; const [ex, ey, ez] = this.r.view.pos, back = this.r.view.back, near = this.near; let k = 0;
@@ -54,6 +54,6 @@ export class Lanterns implements Veil {
       const { i, d } = near[q], o = i * LAMP, far = Math.min(1, Math.max(0, (RANGE - d) / 30)), breath = far * (1 + 0.05 * Math.sin(c.time * 2.1 + i * 2.4) + 0.03 * Math.sin(c.time * 5.3 + i * 5.1));
       this.at.set([L[o] - ex, L[o + 1] - ey, L[o + 2] - ez, L[o + 3]], q * 4); this.glow.set([L[o + 4] * breath, L[o + 5] * breath, L[o + 6] * breath, L[o + 7]], q * 4);
     }
-    const p = this.p.use(), [g0, g1] = c.solid; c.bind(p); p.t('uG0', g0).t('uG1', g1).v('uAt', this.at).v('uGlow', this.glow); c.g.blend('premultiplied'); c.g.drawEmpty(6, k);
+    const p = this.p.use(), [g0, g1] = c.solid; c.bind(p); p.t('uG0', g0).t('uG1', g1).f('uPierce', this.pierce).v('uAt', this.at).v('uGlow', this.glow); c.g.blend('premultiplied'); c.g.drawEmpty(6, k);
   }
 }

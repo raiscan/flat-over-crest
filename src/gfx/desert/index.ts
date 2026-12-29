@@ -2,7 +2,8 @@ import type { Ground, SceneFrame, StageData, Vec3 } from '../../contracts.ts';
 import { VAN } from '../../game/passer.ts';
 import { clamp, lerp } from '../../shared/mathx.ts';
 import type { OwnAir, Tools } from '../fx/index.ts';
-import { LAMP, Lanterns } from '../lanterns.ts';
+import { RIGHT, ROUGH } from '../../shared/lamps.ts';
+import { Lanterns } from '../lanterns.ts';
 import { Glints } from './glints.ts';
 import { Masonry } from './masonry.ts';
 import { Movers, times, type Piece, type Turn } from '../outback/movers.ts';
@@ -15,6 +16,8 @@ import { Wall } from './wall.ts';
 
 const about = (axis: 0 | 1 | 2, a: number): Turn => { const q: Turn = [0, 0, 0, Math.cos(a / 2)]; q[axis] = Math.sin(a / 2); return q; };
 /** in the middle of the storm: how much darker it is, what colour the air has there, and how much of the sun comes through */
+/** The lamps of The Storm carry farther through the dust than anything else: with the whole thickness one saw two of them at a time, and the third is the one that says whether the way bends */
+const CARRIES = 0.72;
 const DUSK = { exposure: 0.66, tint: [1.30, 0.84, 0.48], sun: 0.55 };
 /** a van: its body and six wheels */
 interface Van { body: Piece; wheels: Piece[]; spin: number }
@@ -42,7 +45,9 @@ export class Desert implements Extra {
     }
     const [w] = all('wall'); this.wall.tall = w?.n ?? 0; this.comes = 0; if (w) { this.wall.at = [w.x, w.y, w.z, w.yaw]; [this.wall.long, this.wall.back] = [w.path![0]!, w.path![1]!]; this.comes = w.path![2] ?? 0; this.from[0] = w.x; this.from[1] = w.z; this.length = stage.road.length; }
     this.masonry.load(stage); this.glints.load(stage);
-    const posts = all('lamppost'), streets = all('glow'); this.lamps.lamps = new Float32Array((posts.length + streets.length) * LAMP); streets.forEach((p, i) => this.lamps.lamps.set([p.x, p.y, p.z, p.n ?? 15, 2.6, 1.55, 0.62, 0.22], (posts.length + i) * LAMP)); posts.forEach((p, i) => this.lamps.lamps.set([p.x, p.y + 5.4, p.z, 26, ...(p.n ? [480, 150, 36] : [460, 360, 200]), 0.34], i * LAMP)); // white along the track, orange along the rough way
+    // on the left one amber flame, on the right two white ones above each other: whoever cannot tell the colours apart counts them. A little red one at the foot says that this is the rough way
+    const flames: number[] = []; for (const p of all('lamppost')) { if (p.n! & RIGHT) for (const up of [3.9, 6.3]) flames.push(p.x, p.y + up, p.z, 13, 128, 142, 158, 0.20); else flames.push(p.x, p.y + 5.4, p.z, 17, 400, 205, 44, 0.28); if (p.n! & ROUGH) flames.push(p.x, p.y + 0.9, p.z, 7, 210, 16, 8, 0.24); }
+    for (const p of all('glow')) flames.push(p.x, p.y, p.z, p.n ?? 15, 2.6, 1.55, 0.62, 0.22); this.lamps.lamps = Float32Array.from(flames); this.lamps.pierce = all('lamppost').length ? CARRIES : 1;
     this.murk = all('murk')[0]?.path ?? []; if (this.murk.length) { this.air_ = this.r.air; this.r.air = { ...this.air_, fog: { ...this.air_.fog, tint: [...this.air_.fog.tint] } }; for (let c = 0; c < 3; c++) this.sun[c] = this.r.sky.sunColor[c]!; this.thick(0); }
   }
   unload() { this.movers.clear(); this.masonry.unload(); this.van = this.tipped = this.tea = this.ground = null; this.wall.tall = 0; this.lamps.lamps = new Float32Array(0); this.murk = []; if (this.air_) for (let c = 0; c < 3; c++) this.r.sky.sunColor[c] = this.sun[c]!; this.air_ = null; }

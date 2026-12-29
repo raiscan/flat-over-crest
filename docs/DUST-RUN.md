@@ -101,7 +101,7 @@ What has to change for it, outside the new places: `wide` in `RoadData`; `rescue
 
 ## For young drivers *(proposed)*
 
-The track is always clear, and full help steers along it, at a fork to the easier side. Tall posts with flags show the way, one every hundred metres, and in the storm they have lamps. Something to aim for is always in sight. A fork has two big pictures: a smooth hill and a rough one. Whoever leaves the band is set back on the track, already rolling. In the storm it is never quite blind: the stronger the help, the thinner the sand.
+The track is always clear, and full help steers along it, at a fork to the easier side. Tall posts with flags show the way, one every hundred metres, and in the storm they have lamps: one amber flame on the left of the way, two white ones above each other on the right, a red one at the foot along the rough way, and from every metre one sees three of them, because one says where the way is, two where it goes, and three whether it bends. Something to aim for is always in sight. A fork has two big pictures: a smooth hill and a rough one. Whoever leaves the band is set back on the track, already rolling. In the storm it is never quite blind: the stronger the help, the thinner the sand.
 
 ## What it may weigh
 
