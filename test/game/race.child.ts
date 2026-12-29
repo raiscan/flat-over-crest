@@ -169,8 +169,8 @@ test('get over Hard Cheese, race back down and keep the two ghosts apart', async
   expect(state.scene.cheese.down).toBeFalse();
   expect(page.hillBook.down.open).toBeFalse();
   until('finished');
-  const up = kept.get('foc.v1.climb')!;
-  expect(JSON.parse(up)['climb-cheese'].height).toBe(64);
+  const up = kept.get('foc.v1.climb.cheese')!;
+  expect(JSON.parse(up).height).toBe(64);
   expect(JSON.parse(kept.get(key)!).open).toBeTrue();
   page.startStage(state.stage, { ghost: true, bike: 'conker', down: true });
   for (let n = 0; n < 60 && shown.at(-1) !== 'drive'; n++) await rest();
@@ -182,7 +182,7 @@ test('get over Hard Cheese, race back down and keep the two ghosts apart', async
   const best = JSON.parse(kept.get(key)!);
   expect(best.place).toBe(3);
   expect(best.fastest.time).toBeCloseTo(g.game.now(), 2);
-  expect(kept.get('foc.v1.climb')).toBe(up);
+  expect(kept.get('foc.v1.climb.cheese')).toBe(up);
   page.watchReplay(); pictures(1); page.replay({ type: 'seek', time: 2 }); pictures(2);
   expect(state.scene.cheese.tick).toBeGreaterThanOrEqual(240);
   expect(state.scene.cheese.tick).toBeLessThan(250);

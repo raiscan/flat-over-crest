@@ -23,13 +23,15 @@ The rider throws both hands up on the summit. Miss it and you may have time to g
 
 Ride past the flags. The boards show metres if you use km/h, feet if you use mph. The height is the highest point the back tyre reaches, measured straight up from the start. The clock starts when you set off. Only a rider over the lip gets a time and gold. Then try to beat the time for that bike. There's no prize for being quick halfway up.
 
-The best of three is picked out. The fourth go begins the next three. Your best on the hill gets a flag and a ghost. Once over the top, the quickest time wins. Each hill has its own entry in `foc.v1.climb`. No hill costs a coin or counts towards a cup. If there's no room to save the film, there's still room for a flag on the hill for this visit.
+The best of three is picked out. The fourth go begins the next three. Your best on the hill gets a flag and a ghost. Once over the top, the quickest time wins. The first three hills keep their flags in `foc.v1.climb`. Hard Cheese keeps its own in `foc.v1.climb.cheese`. No hill costs a coin or counts towards a cup. If there's no room to save the film, there's still room for a flag on the hill for this visit.
 
 ## Hard Cheese
 
 Look up. When the hats on the skyline dip, watch the grass just below them. The wheel leaves a track and you can hear which side it's coming from. The red ones skip, the blue ones change their minds and the white ones leave you with half your speed and a cloud of flies. When four people get behind one, leave plenty of room. With rumble on you can feel it coming.
 
 There are five ways up. From the left, try the little wall with turf over it, the deep gully, the quick way up the middle, the steep rib or the hollow on the right. Cheese likes the gullies too. Pick your line before you give it the gas. If the way is blocked, shut the throttle and hold the brake to wait with a foot down. With steering help the rider will give the bars a nudge when a wheel is coming. Every first try has the same row, every second try another and every third try a third.
+
+Your ghost shows how far and how fast you went, whichever row you face. It can ride straight through a cheese.
 
 Get over the top once, on any bike, and **Race them down** opens for good. Pick it on **Hills**, or straight after the third try if one of the three got over. Aim before you go. The flag drops for the whole lot at once. There are seven of them and one of you. Try a little right on the bars. There's more grip beside the wet strip than on it. A long squeeze on the brakes can lock the wheels.
 
