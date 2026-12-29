@@ -176,7 +176,7 @@ export class HillsScreen implements Screen {
     this.ctx.host.sound('select'); this.ctx.host.startStage(hill, { ghost: true, bike: this.bike });
   }
   place() { return HILLS[this.index].place; }
-  says() { return [HILLS[this.index].name, CAR_SPEC[this.bike].name, 'Help ' + HELP_NAME[this.help], this.note.textContent!]; }
+  says() { return [HILLS[this.index].name, CAR_SPEC[this.bike].name, 'Driving help', HELP_NAME[this.help], this.note.textContent!]; }
   nav(input: NavInput) {
     if (input === 'left' || input === 'right') this.pick(this.index + (input === 'left' ? -1 : 1));
     else if (input === 'tabL' || input === 'tabR') this.swap(input === 'tabL' ? -1 : 1);
@@ -195,6 +195,7 @@ const score = (m: Mark, units: 'mph' | 'kmh') => m.time === null ? altitude(m.he
 export class HillScore implements Screen {
   private board = h('div', 'board foc-plate-d rise');
   private round = h('div', 'round foc-plate-d rise');
+  private spoken: string[] = [];
   private bar: ActionBar;
   readonly el: HTMLElement;
   constructor(private ctx: Ctx) {
@@ -207,6 +208,7 @@ export class HillScore implements Screen {
     const target = inGarage(ride.bike) ? hill.beat[ride.bike] : 0;
     const next = !target ? 'Just for fun' : medal === 'gold' ? ride.time! < target ? 'Time beaten!' : 'Beat ' + stageTime(target)
       : medal === 'silver' ? 'Gold at the top' : medal === 'bronze' ? 'Silver at ' + altitude(hill.silver, units) : 'Bronze at ' + altitude(hill.bronze, units);
+    this.spoken = medal ? [medal] : [];
     clear(this.board); clear(this.round);
     this.board.append(h('div', 'foc-label', result[ride.end]),
       h('div', 'jumbo', medal ? medalDisc(medal, undefined, 'bike') : null, score(ride, units)),
@@ -226,5 +228,8 @@ export class HillScore implements Screen {
     else if (input === 'start') this.ctx.host.retry();
     else this.bar.nav(input);
   }
-  says() { return [this.board.textContent!, this.round.textContent!, 'Again']; }
+  says() {
+    const action = this.bar.el.querySelector('.is-focus')?.textContent;
+    return [...this.spoken, action === 'Replay' ? 'Watch the replay' : action === 'Hills' ? 'Back' : 'Again'];
+  }
 }

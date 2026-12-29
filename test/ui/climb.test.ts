@@ -7,6 +7,7 @@ import { HILLS } from '../../src/shared/climb.ts';
 import { HillBook, Round, type Try } from '../../src/game/climb.ts';
 import { altitude, HillScore, HillsScreen } from '../../src/ui/climb.ts';
 import type { Ctx } from '../../src/ui/core.ts';
+import { PauseScreen } from '../../src/ui/menus.ts';
 import { Hud } from '../../src/ui/hud.ts';
 import type { HudFrame, StartOptions } from '../../src/ui/types.ts';
 
@@ -48,11 +49,22 @@ test('the rider can try all the help on a hill and keep the old settings for the
   expect(el.textContent).toContain('Help · Extra');
   page.nav('up');
   expect(hillBook.help).toBe('full'); expect(el.textContent).toContain('hold Go');
+  expect(page.says().slice(2, 4)).toEqual(['Driving help', 'Full']);
   page.nav('right'); expect(el.textContent).toContain(HILLS[1].hint);
   page.enter(); expect(el.textContent).toContain('Help · Full');
   page.nav('down'); page.nav('down'); expect(hillBook.help).toBe('strong');
   hillBook.reset(); page.enter(); expect(el.textContent).toContain('Help · Extra');
   expect(settings.help).toBe('extra');
+});
+
+test('pausing on a hill shows the height and where leaving takes you', () => {
+  const back: string[] = [];
+  const page = new PauseScreen({ device: 'keyboard', signs: 'letters', host: { sound() {} } } as unknown as Ctx, { hill: true, retry() {}, resume() {}, quit: () => back.push('hills') });
+  page.setInfo('Ben Slippy', '40 m'); page.enter();
+  expect(page.el.textContent).toContain('40 m');
+  expect(page.el.textContent).toContain('Leave the hill');
+  page.nav('up'); expect(page.el.textContent).toContain('Choose another hill');
+  page.nav('ok'); expect(back).toEqual(['hills']);
 });
 
 test('the target becomes a clock after gold and stays visible as a flag goes by', () => {
@@ -86,19 +98,22 @@ test('again comes first on the third try too, with the highest mark picked out',
   const el = score.el as unknown as El;
   expect(el.textContent).toContain('Best of three');
   expect(el.querySelector('.high')!.textContent).toBe(altitude(42, DEFAULTS.units));
-  score.nav('ok'); score.nav('right'); score.nav('ok'); score.nav('back');
+  expect(score.says()).toEqual(['bronze', 'Again']);
+  score.nav('ok'); score.nav('right'); expect(score.says()).toEqual(['bronze', 'Watch the replay']);
+  score.nav('ok'); score.nav('right'); expect(score.says()).toEqual(['bronze', 'Back']);
+  score.nav('back');
   expect(actions).toEqual(['again', 'watch', 'hills']);
   round.next();
   ride.end = 'top'; ride.time = 13.45; ride.height = hill.rise;
   round.tries.push(ride); round.best = ride;
   score.show({ round, ride, hill, record: true });
   expect(el.textContent).toContain('0:13.45'); expect(el.textContent).toContain('New best!');
-  expect(el.textContent).toContain('Time beaten!');
+  expect(el.textContent).toContain('Time beaten!'); expect(score.says()).toEqual(['gold', 'Again']);
   score.show({ round, ride: { ...ride, time: 31 }, hill, record: true });
   expect(el.textContent).toContain('Beat 0:22.00');
   score.show({ round, ride: { ...ride, bike: 'carousel', time: 13.45 }, hill, record: false });
   expect(el.textContent).toContain('Beat 0:10.00');
   score.nav('ok'); expect(actions.at(-1)).toBe('again');
   score.show({ round, ride: { ...ride, bike: 'puddle' }, hill, record: false });
-  expect(el.textContent).toContain('Just for fun');
+  expect(el.textContent).toContain('Just for fun'); expect(score.says()).toEqual(['Again']);
 });
