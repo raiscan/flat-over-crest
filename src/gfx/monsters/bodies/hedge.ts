@@ -165,36 +165,34 @@ function gate(k: BodyKit) {
     k.tube(hedge, [s * .886, 2.422, -1.505], [.58 * s, 3.332, -.998], .083, .096, n);
     k.number(face(s), [s * 1.122, 2.302, -2.883], .437, hedge);
     k.box(leaf, [s * .964, 2.302, -.127], [.279, .41, 6.671], .137);
-    const length = s < 0 ? 4.34 : 1.966, centre = s < 0 ? -.304 : -1.314;
-    k.box(twig, [s * 1.113, 2.294, centre], [.073, .31, length + .06], .012);
-    k.box(twig, [s * 1.104, 2.422, 1.548], [.315, .049, 3.081]);
+    const length = 4.74, centre = -.09;
+    k.box(twig, [s * 1.128, 2.306, centre], [.107, .529, length + .126], .012);
+    k.box(twig, [s * 1.104, 2.568, 1.548], [.315, .049, 3.081]);
     if (k.lod < 2) {
-      for (const z of [.159, 1.531, 2.922]) k.tube(iron, [s * .99, 2.213, z], [s * 1.238, 2.422, z], .023, .023, 5);
-      for (const off of [-1, 1]) k.bolt([s * 1.158, 2.294, centre + (length / 2 - .058) * off], [s, 0, 0], .021);
+      for (const z of [.159, 1.531, 2.922]) k.tube(iron, [s * .99, 2.213, z], [s * 1.18, 2.568, z], .023, .023, 5);
+      for (const off of [-1, 1]) k.bolt([s * 1.183, 2.306, centre + (length / 2 + .032) * off], [s, 0, 0], .021);
     }
-    k.words(face(s), [1.153 * s, 2.294, centre], [length, .252], s < 0 ? 'THIS HEDGE IS THE SUBJECT OF A DISPUTE' : "NO IT ISN'T", hedge, shell);
+    k.words(face(s), [1.185 * s, 2.306, centre], [length, .486], 'RALLYSAURUS', hedge, shell);
     const count = k.pick(8, 5, 3);
     for (let j = 0; j < count; j++) {
       const z = .18 + j * 2.991 / count, x = 1.159 * s;
-      const y = planter(k, [x, 2.433, z], .134);
+      const y = planter(k, [x, 2.59, z], .134);
       k.oval(j % 3 ? leaf : copper, [x, y + .066, z], [.146, .163, .146], n);
     }
   });
-  k.words('front', [0, 2.295, a - .071], [1.075, .176], 'PRIVET PROPERTY', '#fce8c4', '#17421f');
   k.box(iron, [0, 2.234, t - .034], [1.927, .273, .084], .024);
-  k.plate('back', [0, 2.234, t + .031], 'KEEP OFF', .669);
 }
 const pull: Steps = [0, .347, .72, 1.066].flatMap((at, i): Steps => [
   [at, .204, 612, 72, .46, 'noise'], [at + .09, .125, 123, 33, .377, 'thump'],
   [at + .19, i === 3 ? .762 : .071, 74, i === 3 ? 169 : 38, i === 3 ? .534 : .34, 'horn'],
 ]);
 export default {
-  id: 'hedge', name: 'Hedgeosaurus', frames: ['sixpence'],
-  line: 'It was a peacock until about 1996. Mr Pringle sneezed.', paint: ['#206537', '#aaca43', '#ca5b28'],
+  id: 'hedge', name: 'RALLYSAURUS', frames: ['sixpence'],
+  line: 'It was a peacock until the gardener sneezed.', paint: ['#206537', '#aaca43', '#ca5b28'],
   horn: [[0, 1.72, 2840, 462, .35, 'noise'], ...pull],
   draw(k) {
     k.deck(hedge, 2.093); gate(k); head(k); crown(k); tail(k);
-    const y = planter(k, [-1.16, 2.685, 1.124], .205);
+    const y = planter(k, [-1.16, 2.838, 1.124], .205);
     gull(k, [-1.16, y, 1.124], b => k.tube(shell, b, [b[0], b[1] - .085, b[2]], .063, .022, 7));
   },
 } satisfies Body;

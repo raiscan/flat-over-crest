@@ -200,12 +200,12 @@ test('the pickup comes first, the new body brings its colours and it leaves a ho
   const row = (name: string) => rows().find(r => r.querySelector('.k')?.textContent === name)!;
   expect(row('Body').textContent).toContain('Pickup'); expect(row('Colour')).toBeDefined();
   press('down', 'right');
-  expect(row('Body').textContent).toContain('Overbite'); expect(root.textContent).toContain('wobbly since Tuesday');
+  expect(row('Body').textContent).toContain('TWICE A DAY'); expect(root.textContent).toContain('wobbly since Tuesday');
   expect(truck().body).toBe('overbite'); expect(truck().paint.primary).toBe('#ef4e80');
   press('left'); expect(truck().body).toBe('pickup'); expect(truck().paint).toEqual(DEFAULTS.cars.pogo.paint);
   truck().paint.primary = '#fefefd'; press('right'); expect(truck().body).toBe('overbite'); expect(truck().paint.primary).toBe('#fefefd');
   press('up', 'left'); expect(row('Body').textContent).toContain('Pickup');
-  press('down', 'right'); expect(row('Body').textContent).toContain('Truck Truck Truck');
-  press('up', 'right'); expect(row('Body').textContent).toContain('Overbite'); expect(settings().cars.stilts.body).toBe('triple');
+  press('down', 'right'); expect(row('Body').textContent).toContain('TRUCK & SON & SON');
+  press('up', 'right'); expect(row('Body').textContent).toContain('TWICE A DAY'); expect(settings().cars.stilts.body).toBe('triple');
   ui.dispose();
 });

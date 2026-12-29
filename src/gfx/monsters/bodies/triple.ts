@@ -71,16 +71,14 @@ function load(k: BodyKit, i: number) {
           for (let j = 0; j < 7; j++) box(dark, .616 * s, .495, -1.28 - j * .046, .188, .014, .021);
         }
         box(plum, .972 * s, .214, -.111, .116, .409, 1.472, .018);
-        box(nickel, 1.038 * s, .39, .314, .035, .033, .185);
+        box(nickel, 1.038 * s, .415, .314, .035, .033, .185);
         box(dark, 1.032 * s, .224, .538, .021, .366, .014);
         box(plum, 1.068 * s, .28, -1.69, .113, .303, .461, .009);
         k.number(face(s), p(1.129 * s, .28, -1.69), .417, plum);
-        k.sign(face(s), p(1.051 * s, .09, -.134), [1.316, .536], plum, pen => {
-          pen.line(leaf, 3, [3, 29], [3, 8], [13, 8]); pen.line(leaf, 3, [87, 8], [97, 8], [97, 29]);
-          pen.text(cream, 'STACK', 16, 7, 68, 43, .17, 1.69); pen.text(leaf, '& SON & SON', 4, 64, 92, 28, .1, 1.95);
-        });
+        // One continuous broadside from the leading edge of the door to the end of the bed.
+        box(leaf, s * 1.07, .096, .919, .157, .59, 3.443, .025);
+        k.words(face(s), p(s * 1.152, .096, .919), [3.382, .531], 'TRUCK & SON & SON', plum, cream);
       });
-      k.plate('front', p(0, .111, -2.802), 'TRK X3', .533);
     } else {
       box(colour, 0, .21, -1.024, 2.038, .468, 3.31, .073);
       box(top, 0, 1.178, -.066, 1.927, .12, 1.484, .054);
@@ -122,7 +120,6 @@ function load(k: BodyKit, i: number) {
       }
     });
     if (!big) box(colour, 0, .213, 2.642, 1.95, .407, .067);
-    if (i === 1) k.words('right', p(1.09, .133, 1.642), [1.97 * f, .24 * f], 'SO IS MINE', cream, plum);
   }
   if (big) {
     truck();
@@ -133,16 +130,10 @@ function load(k: BodyKit, i: number) {
       box(nickel, x, -.342, -.133, .016, .02, 1.389);
       for (let i = 0; i < 5; i++) box(dark, x, -.262, -.62 + i * .061, .025, .083, .027);
     });
-    box(leaf, -1.107, .157, 1.611, .078, .466, 2.082, .012);
-    k.sign('left', p(-1.149, .157, 1.611), [2.038, .423], cream, pen => {
-      pen.text(plum, 'MY OTHER TRUCK', 6, 8, 88, 34, .06, 1.92);
-      pen.text(plum, 'IS ON THIS TRUCK', 2, 56, 96, 34, .06, 1.92);
-    });
     box(nickel, 0, -.023, 2.728, 2.123, .119, .117, .034);
     k.spring('gate', p(0, .055, 2.686), { hang: 7, lose: 12, limit: 1.3, low: 0, toss: [1.27, 2, 3] }, () => {
       box(plum, 0, .248, 2.67, 1.782, .398, .071, .024);
       box(leaf, 0, .441, 2.67, 1.79, .043, .086);
-      k.plate('back', p(0, .223, 2.714), 'TRK X3');
       for (const a of [-.69, .69]) box(nickel, a, .27, 2.712, .058, .297, .045);
     });
     k.reveal('gate', () => k.both(s => {
@@ -163,8 +154,8 @@ function load(k: BodyKit, i: number) {
 }
 
 export default {
-  id: 'triple', name: 'Truck Truck Truck', frames: ['stilts'],
-  line: "You can take the little one with you. It's bringing the little one.",
+  id: 'triple', name: 'TRUCK & SON & SON', frames: ['stilts'],
+  line: 'The little one has brought the little one.',
   paint: ['#722342', '#ffe39a', '#dfa12e'],
   horn: [[0, .446, 119, 113, .68, 'horn'], [0, .443, 161, 155, .49, 'horn'],
     [.71, .16, 324, 308, .58, 'horn'], [.967, .127, 691, 751, .87, 'horn']],
