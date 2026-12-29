@@ -29,11 +29,37 @@ test('all at the end of the row, with keys instead of prices and no set-up to bu
   const { root, ui, shed, car, press } = game(); ui.go('garage');
   const marks = () => root.querySelectorAll('.foc-mark').slice(-SHED.length), rows = () => root.querySelectorAll('.foc-row').filter(r => r.style.display !== 'none').map(r => r.querySelector('.k')!.textContent);
   for (let i = 0; i < SHED.length; i++) {
-    marks()[i]!.click(); expect(car()).toBe(SHED[i]!); expect(rows()).not.toContain('Buy this car'); expect(rows()).not.toContain('Set up the car');
+    marks()[i]!.click(); expect(car()).toBe(SHED[i]!); expect(rows().some(r => /^(Buy this|Set up the) /.test(r))).toBe(false);
     expect(rows().includes('Cheat')).toBe(i > 0);
   }
   press('down', 'ok'); expect(shed.has(SHED.at(-1)!)).toBe(true); expect(rows()).toContain('Body'); expect(rows()).toContain('Start number');
   marks()[1]!.click(); press('back'); expect(car()).toBe(SHED.at(-1)!); expect(shed.has('royal')).toBe(false); ui.dispose();
+});
+
+test('two short lines on a phone: the arrows reach every mark and the controller keeps the chosen one in sight', () => {
+  const { root, ui } = game(); ui.go('garage');
+  const marks = root.querySelectorAll('.foc-mark'), next = root.querySelectorAll('.choices .chev')[1]!, seen = new Set<El>();
+  for (;;) {
+    const page = marks.filter(m => !m.hidden); expect(page.length).toBeGreaterThan(0); expect(page.length).toBeLessThanOrEqual(16);
+    if (seen.has(page[0]!)) break;
+    for (const m of page) { m.click(); expect(m.classList.contains('on')).toBe(true); seen.add(m); }
+    next.click();
+  }
+  expect(seen.size).toBe(marks.length);
+  for (const m of marks.toReversed()) { ui.nav('left', 'gamepad'); expect(m.hidden).toBe(false); expect(m.classList.contains('on')).toBe(true); }
+  ui.dispose();
+});
+
+test('the garage and the start agree about what was picked, also after going back in', () => {
+  const { ui, root, shed, purse, press, car } = game(); shed.open('all'); purse.give('grandad'); purse.give('bull'); ui.go('ready');
+  for (const [id, word] of [['conker', 'Bike'], ['grandad', 'Truck'], ['sidekick', 'Sidecar'], ['bull', 'Tractor'], ['fishtank', 'Tank'], ['potato', 'Sofa'], ['vesper', 'Car']] as const) {
+    press('right', 'ok');
+    for (let n = root.querySelectorAll('.foc-mark').length; n && car() !== id; n--) ui.nav('right', 'gamepad');
+    expect(car()).toBe(id); expect(root.querySelector('.choices .k')!.textContent).toBe(word);
+    press('back', 'right'); expect(root.querySelectorAll('.foc-card4')[1]!.querySelector('b')!.textContent).toBe(word);
+    expect(root.querySelector('.foc-ready .foc-note')!.textContent).toContain('Choose your ' + word.toLowerCase()); press('left');
+  }
+  ui.dispose();
 });
 
 test('the whole shed stands in both rows, for rallies and for rallycross, and each remembers its machine', () => {

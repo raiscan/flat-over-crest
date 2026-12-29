@@ -101,11 +101,11 @@ test('from the heat to the final, and into the heat again, with a controller: it
 }, 60000);
 
 test('play the whole fall straight away and take the next run on the same hill', async () => {
-  page.quit(); await rest();
+  page.quit(); await rest(); pictures(1); // let the menu see the last race's controller disconnect
   g.game.settings({ help: 'off', car: 'vesper' });
   await g.game.start('climb-sand'); until('running'); pictures(2);
   const state = g.game.state, ground = state.data, coins = page.purse.coins;
-  expect(state.scene.hill).toBe('sand'); expect(hud.climbTry).toBe(1); expect(hud.climb.id).toBe('conker');
+  expect(state.screen).toBe('drive'); expect(state.scene.hill).toBe('sand'); expect(hud.climbTry).toBe(1); expect(hud.climb.id).toBe('conker');
   const saved = new Map(kept);
   g.game.drive({ throttle: 1, brake: 0, steer: 0, handbrake: 0, shiftUp: false, shiftDown: false }); until('finished');
   const time = g.game.now(), mark = JSON.parse(kept.get('foc.v1.climb')!)['climb-sand'];
