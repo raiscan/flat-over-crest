@@ -166,7 +166,11 @@ rows.forEach((shed, r) => {
     if (!i || gallery) {
       if (gallery) act?.reset?.();
       if (act) for (let t = 0; t <= time; t += 1 / 60) {
-        if (test.trick) car.shed![1] = t / time * test.trick;
+        if (test.trick) {
+          const s = car.shed!;
+          s[1] = t / time * test.trick;
+          if (truck?.body.jet) { s[2] = Math.min(1, .6 + 3 * s[1]); s[3] = s[1] * .25; s[0] = 1 - s[3]; }
+        }
         act.update({ ...moment, time: t });
       }
     } else if (act && (views[i - 1] === 'seat') !== moment.inside) act.update({ ...moment, dt: 0, time });

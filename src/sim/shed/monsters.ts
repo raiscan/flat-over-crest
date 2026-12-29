@@ -1,17 +1,31 @@
 /** The steering ram at the back, and what to do with a few tons that has got away from you. */
 import type { Trick } from '../../contracts';
 import { clamp, saturate } from '../../shared/mathx';
+import { dcos, dsin } from '../../stage/dmath';
 import { type Monster, TRAVEL } from '../../shared/monsters';
 import type { Antics, Machine } from './index';
 
-function antics(id: Monster, what: Trick): Antics {
+function antics(id: Monster, what: Trick, jet = false): Antics {
   const { rear, beam } = TRAVEL[id];
-  let down = false, waiting = false, stand = false, side = 1;
+  let hot = false, down = false, waiting = false, stand = false, side = 1;
   return {
     // Charge, seconds since a trick, and the two walking beams (height of the front end above the pivot).
-    reset(car) { waiting = stand = false; car.shed = [1, 0, 0, 0]; },
+    reset(car) { hot = waiting = stand = false; car.shed = [1, 0, 0, 0]; },
     hands({ car, dt, held, aids }, hands, events) {
       const s = car.shed!;
+      // Stilts has no walking beams. Its last two numbers can carry the flame and heat to the film and the other driver.
+      if (jet) {
+        if (held) return;
+        const lit = !!hands.aero && !hot;
+        if (lit && !s[2]) { s[1] = 0; events.push({ type: 'trick', what, size: 1, pos: [...car.pos] }); }
+        s[1] = lit || s[1] && s[1] < 4 ? s[1] + dt : 0;
+        s[2] = lit ? Math.min(1, Math.max(.6, s[2] + 3 * dt)) : 0;
+        s[3] = saturate(s[3] + (lit ? dt : -dt) / 4);
+        if (s[3] > 1 - 1e-8) { s[3] = 1; hot = true; }
+        if (s[3] < 1e-8) { s[3] = 0; if (!hands.aero) hot = false; }
+        s[0] = 1 - s[3];
+        return;
+      }
       if (hands.aero && !down) waiting = true;
       down = !!hands.aero;
       if (!held) {
@@ -38,7 +52,13 @@ function antics(id: Monster, what: Trick): Antics {
     push(b) {
       const { car, tuning: { chassis: c }, dt, pitch, pitchRate, roll, rollRate, grounded, aids } = b;
       const t = car.shed![1], help = (aids?.jumps ?? 2) * .25;
-      if (id === 'stilts' && t === dt && grounded) {
+      if (jet) {
+        // The rear springs take the weight. In the air the jet can only push along the truck’s own axis.
+        const thrust = car.shed![2] * c.mass * 8.6 * saturate((46 - b.ahead) / 15);
+        b.push += thrust * dcos(pitch);
+        b.lift += thrust * dsin(pitch);
+        if (car.wheels[0].contact && car.wheels[1].contact) b.nose += thrust * (.89 - .55 * car.throttle);
+      } else if (id === 'stilts' && t === dt && grounded) {
         b.lift += 3.9 * c.mass / dt;
         b.nose += .65 * c.pitchInertia / dt;
       }
@@ -77,7 +97,7 @@ const blower = {
 };
 export const MONSTER_MACHINES: Record<Monster, Machine> = {
   stilts: {
-    antics: () => antics('stilts', 'jack'),
+    antics: (_, __, jet) => antics('stilts', 'jack', jet),
     changes: {
       chassis: {
         mass: 7240, front: .56, cg: 1.427, belly: .54, yawInertia: 23600, pitchInertia: 23500, rollInertia: 10600,

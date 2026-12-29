@@ -19,7 +19,7 @@ const wheel = (): WheelState => ({
   wet:0, load:0, slipLong:0, slipLat:0, px:0, py:0, pz:0,
 });
 
-export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'vesper', fit?: Fit | Tuning): Vehicle {
+export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'vesper', fit?: Fit | Tuning, jet = false): Vehicle {
   const tuning = tuningOf(id,fit);
   const { chassis: b, drive, steering, tyres, surfaces } = tuning;
   const dt = 1/b.hz, half = b.wheelbase/2, track = b.track/2, weight = b.gravity*b.mass/4, high = b.cg+b.lift;
@@ -38,7 +38,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   };
   if (tuning.electric) car.power = 0;
   const {pos, vel, angVel, wheels, quat} = car;
-  /** what it does that no car does; a car: null, and nothing below is any different */ const antics = (CAR_SPEC[id].shed || CAR_SPEC[id].bike) && MACHINES[id as ShedCar].antics?.(tuning,stage) || null;
+  /** what it does that no car does; a car: null, and nothing below is any different */ const antics = (CAR_SPEC[id].shed || CAR_SPEC[id].bike) && MACHINES[id as ShedCar].antics?.(tuning,stage,jet) || null;
   const lean = MACHINES[id as ShedCar]?.lean?.(tuning);
   const contacts = new Contacts(stage.colliders,tuning,factsOf(stage.spec.place)?.lap?.scrape);
   const motors = tuning.electric ? new Motors(tuning,tuning.electric) : null, engine = motors ?? new Powertrain(tuning);

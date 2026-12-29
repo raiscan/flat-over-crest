@@ -79,7 +79,7 @@ export class ShedSound {
       this.loop('tread'); this.loop('scrape'); this.loop('flap');
     } else if (id === 'potato' || id === 'sidekick' || frameOf(id)?.chain) this.loop('chain');
     else if (id === 'royal') this.loop('door');
-    else if (monster(id)) this.loop('turret');
+    else if (monster(id)) { this.loop('turret'); if (shell?.jet) this.loop('burner'); }
     if (typeof requestIdleCallback === 'function') {
       const wanted = this.passenger ? dressed : loose[id]; let i = 0;
       const next = () => {
@@ -144,6 +144,10 @@ export class ShedSound {
       // The little pump runs only while the rear ram is moving.
       const bearing = car.wheels[2].steer, slew = steady ? clamp(Math.abs(bearing - this.bearing) / (dt * 1.57)) : 0;
       this.roll(0, .83 + .52 * slew, .27 * slew, time); this.bearing = bearing;
+      if (this.shell?.jet) {
+        const burn = state?.[2] ?? 0, heat = state?.[3] ?? 0;
+        this.roll(1, .65 + .31 * burn + .24 * heat, .55 * burn + .11 * heat * heat, time);
+      }
       for (let note = listen(car); note; note = listen(car)) this.play(note, time, .82);
       if (this.shell?.bend && this.bend.start(car, time, steady)) {
         const sound = this.shell.bend(speed); if (sound) this.play(sound, time);
@@ -166,7 +170,7 @@ export class ShedSound {
       this.tapped = time;
       // At either end of the reload a shot can already be on its way. A held button must never hoot at its own gun.
       const ready = state?.[0] ?? 1;
-      if (this.id !== 'fishtank' || ready > .055 && ready < .98) this.honk(time, kind);
+      if ((!this.shell?.jet || kind !== 'own') && (this.id !== 'fishtank' || ready > .055 && ready < .98)) this.honk(time, kind);
     }
     if (!horn) this.horn.release(time);
     this.held = horn;
@@ -287,6 +291,10 @@ export class ShedSound {
   }
 
   private trick(what: Trick, size: number, time: number, pos?: Vec3, to?: AudioNode) {
+    if (what === 'jack' && this.shell?.jet) {
+      if (!to) this.honk(time, 'own');
+      return;
+    }
     const loud = .53 + .47 * size;
     switch (what) {
       case 'fire':

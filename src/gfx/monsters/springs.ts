@@ -15,16 +15,17 @@ function compose(out: Quat, [x, y, z, w]: Quat, [a, b, c, d]: Quat) {
 
 /** Once the pin comes out, work in the frame of the road. A seek samples the car at the instant of the knock. */
 function flight(h: Hinge) {
-  const { pin, spec } = h, from: V = [0, 0, 0], v: V = [0, 0, 0], inv: Quat = [0, 0, 0, 1], turn: Quat = [0, 0, 0, 1];
+  const { spec } = h, from: V = [0, 0, 0], v: V = [0, 0, 0], inv: Quat = [0, 0, 0, 1], turn: Quat = [0, 0, 0, 1];
   const down = spec.float ? 3.2 : 9.81, drag = spec.float ? 2.7 : 1.16, r = spec.roll ?? .053;
   const distance = (t: number) => (1 - Math.exp(-t * drag)) / drag;
   const start: Quat = [0, 0, 0, 1], heading: Quat = [0, 0, 0, 1];
   let end = 0, floor = 0, sn = 0, cs = 1;
-  function release(car: VehicleState, m: Moment) {
-    rotate(car.quat, pin, from); rotate(car.quat, spec.toss!, v);
+  function release(car: VehicleState, m: Moment, part: Place) {
+    // The tooth may be half a metre above its rest position when the jaw takes a knock.
+    rotate(car.quat, part.at, from); rotate(car.quat, spec.toss!, v);
     for (let i = 0; i < 3; i++) { from[i] += car.pos[i]; v[i] += car.vel[i]; }
-    // Line up with the direction of travel before the first bounce. At release retain the truck's attitude.
-    for (let i = 0; i < 4; i++) start[i] = car.quat[i];
+    // Keep the angle on the hinge, then line up with the direction of travel by the first bounce.
+    compose(start, car.quat, part.q);
     const yaw = Math.hypot(v[0], v[2]) < .01 ? Math.atan2(start[1], start[3]) : .5 * Math.atan2(-v[0], -v[2]);
     sn = Math.sin(yaw); cs = Math.cos(yaw);
     if (sn * start[1] + cs * start[3] < 0) { sn = -sn; cs = -cs; }
@@ -90,12 +91,16 @@ export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
       omega: (spec.hz ?? 2.6) * tau, phase: index * 2.4, angle: 0, rate: 0 };
   });
   const bend = new Bend();
-  const motion: Motion = { bend: Infinity, bendSpeed: 0, knock: Infinity, knockSpeed: 0, frontLeft: 0, frontRight: 0, side: 0, pitch: 0, landings: 0, pass: 0, toots: 0, time: 0, rear: 0, horn: 0, spin: 0, speed: 0, rpm: 0, throttle: 0, air: 0, brake: 0 };
+  const motion: Motion = { burn: 0, heat: 0, bend: Infinity, bendSpeed: 0, knock: Infinity, knockSpeed: 0, frontLeft: 0, frontRight: 0, side: 0, pitch: 0, landings: 0, pass: 0, toots: 0, time: 0, rear: 0, horn: 0, spin: 0, speed: 0, rpm: 0, throttle: 0, air: 0, brake: 0 };
   let when = -1, hitAt = -Infinity, cursor = 0, sample: VehicleState | undefined;
   function reset() {
     cursor = motion.landings = motion.toots = 0; when = -1; bend.reset(); hitAt = -Infinity; motion.knockSpeed = 0;
     for (const p of pins) {
       p.angle = p.rate = p.count = 0; p.gone = Infinity; p.broken = false; p.lastHit = p.hit = -1;
+      if (p.toss) {
+        for (let i = 0; i < 3; i++) { p.out.at[i] = p.pin[i]; p.out.q[i] = 0; }
+        p.out.q[3] = 1;
+      }
       moving.set(p.name, p.spec.show ? null : p.out);
     }
   }
@@ -111,7 +116,7 @@ export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
       if (p.toss && motion.time - at < 4) {
         let car = m.car;
         if (m.reel) { car = sample ??= vehicleState(); m.reel.sample(at, car); }
-        p.toss.release(car, m);
+        p.toss.release(car, m, p.out);
       }
     }
   }
@@ -142,6 +147,8 @@ export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
     motion.side = (1 - 2 * (b * b + c * c)) * car.vel[0] + 2 * ((a * b + w * c) * car.vel[1] + (a * c - w * b) * car.vel[2]);
     motion.frontLeft = car.wheels[0].travel; motion.frontRight = car.wheels[1].travel;
     motion.rear = Math.max(-1, Math.min(1, car.wheels[2].steer / TRAVEL[id].rear)); motion.spin = car.wheels[2].spin;
+    motion.burn = id === 'stilts' ? car.shed?.[2] ?? 0 : 0;
+    motion.heat = id === 'stilts' ? car.shed?.[3] ?? 0 : 0;
     motion.speed = car.speed; motion.rpm = car.rpm; motion.throttle = car.throttle; motion.brake = car.brake; motion.air = car.airTime;
     for (const p of pins) {
       const { name, pin, spec, omega, axis, out } = p;
@@ -157,7 +164,8 @@ export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
       const limit = spec.limit ?? 1, low = spec.low ?? -limit;
       const t = ((car.shed?.[1] ?? 0) - (spec.delay ?? 0)) / (spec.duration ?? duration);
       motion.horn = t > 0 && t < 1 ? t : 0;
-      const up = Math.sin(motion.horn * Math.PI);
+      const up = spec.exhaust ? spec.exhaust(motion) : Math.sin(motion.horn * Math.PI);
+      if (spec.exhaust && (m.parked || !up)) { moving.set(name, null); continue; }
       const target = (spec.throttle ?? 0) * car.throttle + (spec.wind ?? 0) * speed + swing + (spec.rear ?? 0) * motion.rear
         + (spec.horn ?? 0) * up + (spec.move?.(motion) ?? 0)
         + (spec.flutter ?? 0) * speed * (Math.sin(time * omega + p.phase) + .38 * Math.cos(time * omega * 1.63));

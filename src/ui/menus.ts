@@ -17,8 +17,8 @@ import { TONE, coin, icon, logotype, medalDisc, noteSign, noteWords, trophy } fr
 import { FACES, SATNAV } from './hud/scales.ts';
 import { Sample } from './hud/sample.ts';
 import { RouteMap } from './route.ts';
-import { deed, shedDoor, showDoor, trickPic } from './shed.ts';
-import { forFun, inShed, motorbike, stickers, TRICK } from '../shared/shed.ts';
+import { deed, shedDoor, showDoor, trickPic, trickWord } from './shed.ts';
+import { forFun, inShed, motorbike, stickers } from '../shared/shed.ts';
 import { wonIn } from '../shared/career.ts';
 import { ONESIE } from '../shared/onesies.ts';
 import { CO_DRIVER, coDrivers } from '../shared/codrivers.ts';
@@ -741,7 +741,7 @@ export class HowToScreen implements Screen {
   private pads: HTMLElement[] = [];
   private readonly controls: typeof CONTROLS;
   constructor(private ctx: Ctx) {
-    const { car } = ctx.settings(), { pops, fan } = CAR_SPEC[car], own: (typeof CONTROLS)[number] | null = inShed(car) ? [TRICK[car].word, k => [padKey(k, 'horn')], monster(car) ? 'B' : 'B · L', TRICK[car].word] : DIAL.includes(car) ? FAN : pops && !fan ? SPOILER : null; this.controls = own ? CONTROLS.map(row => row[0] === 'Horn' ? own : row) : CONTROLS;
+    const { car } = ctx.settings(), { pops, fan } = CAR_SPEC[car], own: (typeof CONTROLS)[number] | null = inShed(car) ? [trickWord(ctx, car), k => [padKey(k, 'horn')], monster(car) ? 'B' : 'B · L', trickWord(ctx, car)] : DIAL.includes(car) ? FAN : pops && !fan ? SPOILER : null; this.controls = own ? CONTROLS.map(row => row[0] === 'Horn' ? own : row) : CONTROLS;
     const cols = h('div', monster(car) ? 'cols rise truck' : 'cols rise');
     if (monster(car)) this.controls.splice(1, 0, ['Rear steering', () => ['L3, then right stick'], 'L, then J or K', 'Tap the wheels']);
     for (const head of ['', 'Controller', 'Keyboard', 'Touch']) cols.appendChild(h('div', 'hd foc-label sig', head));
