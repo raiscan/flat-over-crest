@@ -309,7 +309,7 @@ export class CameraRig {
     let fov = 50, bank = 0, near = 0.075, round = 0;
     view.mode = mode === 'intro' ? 'menu' : mode === 'helicopter' || mode === 'photo' ? 'replay' : mode;
 
-    if (isOnboard) {
+    if (isOnboard && !(hill && car.shed?.[1])) {
       const chair = roof ? car.shed : undefined, van = rack ? car.shed : undefined;
       // Follow the armchair. In the van move enough with the driver to keep the other helmet out of the way.
       const lean = van ? van[1] * .223 + van[2] * .138 : 0;
@@ -378,16 +378,19 @@ export class CameraRig {
       const d = Math.hypot(arm[0] - aim[0], arm[1] - aim[1], arm[2] - aim[2]);
       fov = fixed ? clamp(2 * Math.atan((4.4 + long * 1.3) / Math.max(3, d)) / RAD, 15, 58) : 45;
     } else if (hill) {
-      // Follow the bank under the bike, not the nose of a bike tipping over backwards.
-      const far = mode === 'far', angle = this.heading + (lookBack ? Math.PI : 0), sx = Math.sin(angle), sz = Math.cos(angle);
-      const a = Math.atan((this.ground.height(p[0] - 3 * sx, p[2] - 3 * sz) - this.ground.height(p[0] + 3 * sx, p[2] + 3 * sz)) / 6);
-      const tilt = Math.sin(a), level = Math.cos(a), up = smoothstep(4, 36, car.s);
-      const distance = (far ? 7.8 : 4.7) + speedMix, height = (far ? 2.2 : .92) + up * (far ? 1.8 : 1.58), back = level * distance + tilt * height;
-      arm[0] = p[0] + sx * back; arm[2] = p[2] + sz * back;
-      arm[1] = Math.max(this.ground.height(arm[0], arm[2]) + .36, p[1] + level * height - tilt * distance + jitter * Math.sin(phase));
-      const above = far ? 2.65 : 1.86;
-      aim[0] = p[0] + tilt * above * sx; aim[2] = p[2] + tilt * above * sz; aim[1] = p[1] + level * above;
-      fov = (far ? 48 : 55) + speedMix * 6;
+      if (isOnboard) view.mode = 'chase';
+      // Stand off the left footrest as the ground comes up. Keep the horizon level so both wheels and the drop are in view.
+      const far = mode === 'far', high = smoothstep(16, 58, car.s);
+      const falling = smoothstep(.015, .52, car.shed?.[1] ?? 0), down = lookBack ? 1 : falling;
+      const angle = lerp(this.heading * (1 - .38 * high) - (.055 + (far ? .33 : .63) * high), -2.54, down);
+      const dx = Math.sin(angle), dz = Math.cos(angle), side = high * (1 - down) * .37;
+      const distance = lerp((far ? 8.3 : 4.95 + .27 * high) + .45 * speedMix, 6.33, down);
+      arm[0] = p[0] + dx * distance; arm[2] = p[2] + dz * distance;
+      const lift = lerp((far ? 2 : .9) - .66 * high, 8.35, down);
+      arm[1] = Math.max(this.ground.height(arm[0], arm[2]) + .42, p[1] + lift + jitter * Math.sin(phase));
+      aim[0] = p[0] + side * dz; aim[2] = p[2] - side * dx + .7 * down;
+      aim[1] = p[1] + lerp(far ? 3.75 - 1.2 * high : 1.81 - .87 * high, .58, down);
+      fov = lerp((far ? 54 : 56) + high + speedMix * 4, 62, down);
     } else {
       const far = mode === 'far', side = lookBack ? -1 : 1, lag = clamp((speed - this.speed) * (0.10 + 0.4 * brawn), -0.7, 0.9 + brawn); // it runs away from the camera
       // Leave sky above the reader even when he stands up on the driver's shoulders.
