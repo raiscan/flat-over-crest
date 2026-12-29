@@ -12,12 +12,13 @@ const ready = 156;
 const rows: [number, Cheese][][] = [
   [[0, 'round'], [-6, 'skip'], [6.015, 'skip'], [-11, 'round'], [10.76, 'blue'], [-13.07, 'blue'], [-3, 'round'], [8.5, 'round'], [-8.5, 'soft'], [0, 'giant'], [-6, 'round']],
   [[-6, 'round'], [0, 'round'], [11, 'round'], [6.015, 'skip'], [-11.25, 'round'], [3, 'blue'], [-8.5, 'round'], [8.5, 'round'], [-3, 'round'], [0, 'giant'], [-6, 'soft']],
-  [[6.03, 'skip'], [-11, 'round'], [0, 'giant'], [-6, 'round'], [11, 'round'], [-13.07, 'blue'], [8.5, 'skip'], [3, 'round'], [-8.5, 'skip'], [0, 'soft'], [6, 'blue']],
+  [[6.03, 'skip'], [-11, 'round'], [0, 'giant'], [-6, 'round'], [11, 'round'], [-13.07, 'blue'], [8.5, 'skip'], [-3, 'round'], [-8.5, 'skip'], [0, 'soft'], [6, 'blue']],
 ];
 
 /** The only decisions a replay needs. The gate opens when the rider goes, the last push is called off well before the lip. */
 class Race {
   row = 0;
+  bearing = 0;
   stop = Infinity;
   // Six to begin with, then one every 118 steps for at most 65 seconds.
   readonly hits = new Int32Array(80);
@@ -64,7 +65,8 @@ class Field implements CheeseFrame {
     while (this.next < 6 || 16 + (this.next - 6) * 118 <= this.tick) {
       const n = this.next++, w = this.wheels[n % RACK];
       if (w.number >= 0) continue;
-      const start = row[n % row.length];
+      // In the first six the middle station has number 0, 1 or 2, one for each row.
+      const start = row[n % row.length], lead = n === this.race.row;
       // Nobody can be handed a second wheel while still holding the first.
       let busy = false;
       for (let i = 0; i < RACK; i++) {
@@ -72,7 +74,8 @@ class Field implements CheeseFrame {
         if (other.number >= 0 && other.age < 25 && Math.abs(other.x - start[0]) < 1) { busy = true; break; }
       }
       if (busy) continue;
-      w.number = n; w.kind = start[1]; w.age = -ready - (n < 5 ? 25 * n : 0) - Math.round(62 * this.race.help);
+      const wait = lead ? 0 : 144 + (n < 5 ? 25 * n : 0);
+      w.number = n; w.kind = lead ? 'giant' : start[1]; w.age = -ready - wait - Math.round(206 * this.race.help);
       w.x = start[0]; w.z = -this.hill.length - (n < 6 ? 0 : 3.2);
       w.y = this.hill.rise + (n < 6 ? 1.65 : CHEESES[w.kind].radius);
       w.touching = false; w.split = w.caught = -1; w.catcher = -9; w.catchX = 0;
@@ -177,6 +180,11 @@ class Field implements CheeseFrame {
       const drag = 1 - (k.drag + .21 * flat) * dt;
       w.vx *= drag - .9 * dt; w.vy *= drag; w.vz *= drag;
     }
+    // The first pair put a bend on the big one. It comes round onto the line chosen at the gate.
+    if (!this.down && w.number === this.race.row && !w.side) {
+      const across = -w.z * this.race.bearing * (1 - smoothstep(76, this.hill.length, -w.z));
+      w.vx += (across - w.x) / dt; w.x = across;
+    }
     const speed = Math.sqrt(w.vx * w.vx + w.vy * w.vy + w.vz * w.vz);
     w.spin += dt * speed * (1 - .78 * flat) / r;
     w.lean += dt * 11 * ((w.side ? 1.52 * w.side : .16 * dsin(.69 * w.spin + w.number) + .08 * w.vx) - w.lean);
@@ -266,9 +274,11 @@ export class CheeseRun {
   reset(row: number, down = false) {
     this.race.down = down; this.race.finish = Infinity; this.race.winner = -1; this.race.keeper = -9; this.race.side = 1;
     this.jump.across = 0;
-    this.race.row = row % rows.length; this.race.stop = Infinity; this.race.hits.fill(-1); this.race.help = 0;
+    this.race.row = row % rows.length; this.race.bearing = 0; this.race.stop = Infinity; this.race.hits.fill(-1); this.race.help = 0;
     this.live.reset(); this.film.reset();
   }
+  /** One glance at the gate, before the push. Live ride and film share this bearing. */
+  aim(line: number) { this.race.bearing = clamp(line, -.138, .138); }
   finish(winner: number, x: number) {
     this.race.finish = this.live.tick; this.race.winner = winner;
     this.race.side = x > 8 ? -1 : 1;
@@ -300,7 +310,7 @@ export class CheeseRun {
   }
   /** A little early steering with full help. The rider can always overrule it. */
   steer(car: VehicleState, request: number, help: number) {
-    if (!help) return request;
+    if (!help || !request) return request;
     let soon = 1.84, turn = 0;
     for (const w of this.live.wheels) {
       if (w.number < 0 || w.age < 0 || w.caught >= 0 || w.split >= 0) continue;

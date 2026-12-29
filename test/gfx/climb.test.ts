@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { hillPost } from '../../src/gfx/climb.ts';
-import { HILLS, shelf } from '../../src/shared/climb.ts';
+import { HILLS, room, shelf } from '../../src/shared/climb.ts';
 import { createGround, generateStage } from '../../src/stage/index.ts';
 import { Tracks, TRACK_SIZE } from '../../src/gfx/fx/tracks.ts';
 import type { Renderer } from '../../src/gfx/renderer.ts';
@@ -31,10 +31,10 @@ test('on the ledge even a best mark at the top flies over the drop, with the boa
   const rock = HILLS.find(h => h.hill === 'rock')!, g = createGround(await generateStage(rock));
   for (const height of [rock.bronze, rock.silver, 66, 71, rock.rise]) {
     const board = hillPost(rock, g, 5, height, false)!;
-    expect(board.x - shelf(-board.z)).toBeLessThan(-1.2);
+    expect(board.x - shelf(-board.z)).toBeCloseTo(-room(-board.z), 3);
     for (const s of [undefined, 80]) {
       const flag = hillPost(rock, g, -3, height, true, s)!;
-      expect(flag.x - shelf(-flag.z)).toBeGreaterThan(1.1);
+      expect(flag.x - shelf(-flag.z)).toBeCloseTo(room(-flag.z) - .14, 3);
       expect(g.height(flag.x, flag.z)).toBeCloseTo(height, 2);
     }
   }

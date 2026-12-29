@@ -1,6 +1,7 @@
 /** A line of upright measuring poles. All the signs on a hill share one sheet and one draw. */
 import type { Ground, SceneFrame, StageData } from '../contracts.ts';
 import { hillById, hillTarget, room, shelf, type Hill } from '../shared/climb.ts';
+import { DUNE_GATES, GAP, SILL, SLAB_GATES, spine, STEP_BOARDS } from '../shared/ascent.ts';
 import { FOES } from '../shared/foes.ts';
 import { ATTR, type Mesh, type Tex } from './gl.ts';
 import type { Extra } from './place/index.ts';
@@ -31,6 +32,7 @@ export class HillPosts implements Extra {
   private hill!: Hill;
   private ground!: Ground;
   private feet = false;
+  private down = false;
   private best: SceneFrame['hillMark'];
   constructor(private r: Renderer, private imperial: () => boolean) {
     this.programs = compileSurface(r.g, {
@@ -59,8 +61,9 @@ export class HillPosts implements Extra {
     this.make();
   }
   update(scene: SceneFrame) {
-    if (this.feet !== this.imperial() || this.best !== scene.hillMark) {
-      this.best = scene.hillMark; this.make();
+    const down = !!scene.cheese?.down;
+    if (this.feet !== this.imperial() || this.best !== scene.hillMark || this.down !== down) {
+      this.best = scene.hillMark; this.down = down; this.make();
     }
   }
 
@@ -69,19 +72,22 @@ export class HillPosts implements Extra {
     const { hill, ground, r: { g } } = this, feet = this.feet = this.imperial(), spacing = feet ? 30 * .3048 : 10;
     const page = new OffscreenCanvas(256, 2048), c = page.getContext('2d')!;
     const v: number[] = [], index: number[] = [];
-    const rock = hill.hill === 'rock';
+    const rock = hill.hill === 'rock', sand = hill.hill === 'sand';
     let above = 0;
-    const post = (line: number, height: number, row: number, flag = false, at?: number) => {
-      const mark = hillPost(hill, ground, line, height, flag, at);
+    const post = (line: number, height: number, row: number, flag = false, at?: number, fly = 1) => {
+      const mark = rock && at !== undefined && row < 11 ? { x: line, y: ground.height(line, -at), z: -at, hand: fly } :
+        hillPost(hill, ground, line, height, flag, at);
       if (!mark) return;
       const { x, y, z, hand } = mark;
       // If the two flags are at the same height, fly ours above the rival's.
       if (rock && flag && at === undefined && this.best && Math.abs(y - this.best.height) < 1.2) above = 1.2 + Math.max(0, y - this.best.height);
-      const extra = at === undefined ? 0 : above;
-      const centre = flag ? x + 1 : x;
+      const warn = !flag && at !== undefined, pennant = flag && row < 11;
+      const striped = pennant && hill.hill === 'grass', big = striped || (pennant && rock);
+      const extra = striped ? .7 : big ? .52 : at === undefined || warn ? 0 : above;
+      const centre = flag ? x + fly : x;
       const quad = () => { const i = v.length / 12; index.push(i, i + 1, i + 2, i, i + 2, i + 3); };
       for (let k = 0; k < 6; k++) {
-        const a = Math.PI * k / 3, b = a + Math.PI / 3, top = flag ? 2.52 + extra : 1.66;
+        const a = Math.PI * k / 3, b = a + Math.PI / 3, top = flag ? (big ? 2.69 : 2.52) + extra : 1.66;
         quad();
         for (const [t, h] of [[a, -.15], [b, -.15], [b, top], [a, top]]) {
           const sx = Math.sin(t), sz = Math.cos(t);
@@ -93,15 +99,16 @@ export class HillPosts implements Extra {
         for (let part = 0; part < 12; part++) {
           quad();
           for (const [k, b] of [[0, -1], [1, -1], [1, 1], [0, 1]]) {
-            const u = (part + k) / 12, reach = .04 + (rock ? 1.6 : 2.3) * u;
-            v.push(x + reach * sz, y + 2.03 + extra + b * .47 - u * .09, z - reach * sx, -1 - u, sx, 0, sz, .01 + u * .98, (row + .5 - b * .48) / 16, centre, y + 1.5, z);
+            const u = (part + (fly < 0 ? 1 - k : k)) / 12, reach = .04 + (big ? 2.03 : pennant ? 1.53 : rock ? 1.6 : 2.3) * u;
+            const height = (big ? .66 : .47) * (pennant ? 1 - u : 1);
+            v.push(x + fly * reach * sz, y + 2.03 + extra + b * height - u * .09, z - fly * reach * sx, -1 - u, sx, 0, sz, .01 + u * (striped ? .33 : .98), (row + .5 - b * .48) / 16, centre, y + 1.5, z);
           }
         }
         return;
       }
       quad();
       for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-        const out = .12 * (1 + b), side = a * (rock ? .61 : .72);
+        const out = .12 * (1 + b), side = a * (warn ? 1.1 : rock ? .61 : .72);
         v.push(x + side * sz + out * sx, y + 2.05 + b * .43, z - side * sx + out * sz, 0, sx, -.28, sz, .5 + a * .49, (row + .5 - b * .48) / 16, centre, y + 1.5, z);
       }
     };
@@ -111,7 +118,7 @@ export class HillPosts implements Extra {
       c.fillStyle = '#ffbf00'; c.fillRect(0, y, 18, 128);
       c.fillStyle = '#fff8df'; c.font = '600 120px "FOC Cond", sans-serif'; c.textAlign = 'right'; c.fillText(String(i * (feet ? 30 : 10)), 174, y + 106, 137);
       c.font = '600 64px "FOC Cond", sans-serif'; c.textAlign = 'left'; c.fillText(feet ? 'ft' : 'm', 183, y + 105);
-      post(side * (hill.hill === 'cheese' ? 15 : 5.2), i * spacing, row);
+      post(side * (hill.hill === 'cheese' ? 15 : sand ? 9.3 : 9), i * spacing, row);
       if (hill.hill === 'grass') post(-side * 15, i * spacing, row);
       if (hill.width > 27) for (const edge of [-1, 1]) post(edge * 29 + side * 4, i * spacing, row);
     }
@@ -126,12 +133,44 @@ export class HillPosts implements Extra {
       post(hill.hill === 'cheese' && at === undefined ? Math.sign(x) * 13.8 : x, height, row, true, at);
     };
     const across = Math.min(1, hill.width / 28);
-    flag(FOES[0].name, '#895326', 11, -3.2, hill.bronze);
+    flag(FOES[0].name, '#895326', 11, hill.hill === 'grass' ? -11 : -3.2, hill.bronze);
     flag(FOES[2].name, '#9d2346', 12, 8 * across, (hill.bronze + hill.silver) / 2);
     flag(FOES[3].name, '#345c81', 13, -10 * across, hill.silver);
-    flag(FOES[6].name, '#005e50', 14, 3, Math.floor(hill.rise * .84));
+    flag(FOES[6].name, '#005e50', 14, sand ? -6.6 : 3, Math.floor(hill.rise * .84));
     if (this.best) flag('Your best', '#bf4214', 15, this.best.x, this.best.height, this.best.s);
-    if (hill.hill === 'grass') this.tea(c, v, index);
+    if (!this.down) {
+      const y = (hill.hill === 'grass' ? 7 : 8) * 128;
+      c.fillStyle = '#ffb000'; c.fillRect(0, y, 256, 128);
+      c.fillStyle = '#17181b'; c.font = '600 99px "FOC Cond", sans-serif'; c.textAlign = 'center'; c.fillText('EASE', 128, y + 99, 226);
+      for (let i = 0; i < 256; i += 32) for (const dy of [0, 116]) c.fillRect(i, y + dy, 16, 12);
+    }
+    if (hill.hill === 'cheese' && !this.down) {
+      for (const x of [-12.8, -4.8, 4.8, 12.8]) post(x, 0, 8, false, SILL - 1.4);
+    }
+    if (sand || rock) {
+      const y = 8 * 128;
+      c.fillStyle = '#007bbf'; c.fillRect(0, y + 128, 256, 128);
+      c.fillStyle = '#fffbea'; c.fillRect(38, y + 128, 32, 128);
+    }
+    if (rock) {
+      SLAB_GATES.forEach((s, i) => {
+        for (const side of [-1, 1]) post(shelf(s) + side * (room(s) - .12), 0, i === 1 ? 8 : 9, i !== 1, s, side);
+      });
+    }
+    if (sand) {
+      DUNE_GATES.forEach(([s, width], i) => {
+        for (const lane of [-1, 0, 1]) for (const side of [-1, 1]) post(spine(s, lane) + side * width, 0, i === 1 ? 8 : 9, i !== 1, s);
+      });
+    }
+    if (hill.hill === 'grass') {
+      this.tea(c, v, index);
+      // Fly the same strip of red and cream as the awning on the tea van.
+      const [s, x, w] = STEP_BOARDS;
+      for (const side of [-1, 1]) {
+        post(x + side * w, 0, 7, false, s);
+        for (const [at, centre, width] of GAP) post(centre + side * width, 0, 10, true, at, side);
+      }
+    }
     const image = page.transferToImageBitmap();
     this.words = g.texture({ width: image.width, height: image.height, format: 'srgb8a', filter: 'mip', levels: 0 });
     g.upload(this.words, image); image.close(); g.mips(this.words);

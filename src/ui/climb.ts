@@ -81,12 +81,12 @@ export const CLIMB_CSS = DOWN_CSS + css`
 `;
 
 const hints: Record<HelpLevel, string> = {
-  off: 'Ease off as the front wheel lifts. Too much and over you go.',
+  off: 'Ease off just before the lip. Too much and over you go.',
   light: 'A little help with wheelspin. Watch the front wheel.',
   medium: 'Some help with the throttle. You pick the line and steer.',
   strong: 'The rider leans forward and catches the throttle. You steer.',
-  extra: 'The rider helps you steer. Pick a line and give it the beans.',
-  full: 'Aim at the gate and hold Go. The rider helps you stay on course.',
+  extra: 'The rider helps you steer. Ease off at yellow.',
+  full: 'Steer and hold Go. The rider helps keep both wheels down.',
   custom: 'Your own mix of help with wheelspin, slides and steering.',
 };
 
@@ -142,9 +142,9 @@ export class HillsScreen implements Screen {
     if (!this.chosen || !this.bikes.includes(this.bike)) this.bike = solo(car) && this.bikes.includes(car) ? car : this.bikes[0];
     this.el.querySelectorAll<HTMLElement>('.swap').forEach(b => b.style.visibility = this.bikes.length > 1 ? '' : 'hidden');
     this.banks.forEach(({ tall, best }, i) => {
-      const hill = HILLS[i], mark = this.ctx.host.hillBook?.best(hill);
+      const hill = HILLS[i], book = this.ctx.host.hillBook, mark = book?.best(hill), medal = book?.medal(hill);
       tall.textContent = hillTarget(hill.rise, units === 'mph'); clear(best);
-      if (mark) best.append(medalDisc(ribbon(hill, mark), undefined, 'bike'), h('span', '', score(mark, units)));
+      if (mark || medal) best.append(medalDisc(medal ?? null, undefined, 'bike'), h('span', '', mark ? score(mark, units) : medal!));
     });
     const down = this.ctx.host.hillBook?.down;
     this.back.disabled = !down?.open;
@@ -160,7 +160,8 @@ export class HillsScreen implements Screen {
     book.help = helpStep(this.help, d);
     this.ctx.host.sound('move');
     this.how.textContent = 'Hill help · ' + HELP_NAME[book.help];
-    this.note.textContent = this.bike !== 'secondwind' ? hints[book.help]
+    const hint = HILLS[this.index] === FAIR && book.help === 'full' ? FAIR.hint : hints[book.help];
+    this.note.textContent = this.bike !== 'secondwind' ? hint
       : book.help === 'full' ? 'Hold Go to pedal. Give the horn a toot on the hill.' : 'Pedal left, right, left. Toot on the hill. Too long and over you go.';
     this.refresh();
   }

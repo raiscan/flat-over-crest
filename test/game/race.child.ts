@@ -1,5 +1,7 @@
 import { afterAll, expect, mock, test } from 'bun:test';
 import type { AudioFrame, CarId, RivalFrame, StageSpec } from '../../src/contracts.ts';
+import { HILLS } from '../../src/shared/climb.ts';
+import { rider } from '../../tools/climb.ts';
 import { makePreview } from '../../src/game/rules.ts';
 import { Stages } from '../../src/game/stages.ts';
 import { limitOf } from '../../src/contracts.ts';
@@ -109,8 +111,8 @@ test('play the whole fall straight away and take the next run on the same hill',
   expect(state.screen).toBe('drive'); expect(state.scene.hill).toBe('sand'); expect(hud.climbTry).toBe(1); expect(hud.climb.id).toBe('conker');
   const saved = new Map(kept);
   g.game.drive({ throttle: 1, brake: 0, steer: 0, handbrake: 0, shiftUp: false, shiftDown: false }); until('finished');
-  const time = g.game.now(), mark = JSON.parse(kept.get('foc.v1.climb')!)['climb-sand'];
-  expect(shown.at(-1)).toBe('hillScore'); expect(mark.time).toBeNull(); expect(mark.height).toBeGreaterThan(35);
+  const time = g.game.now(), mark = JSON.parse(kept.get('foc.v1.climb.2')!)['climb-sand'];
+  expect(shown.at(-1)).toBe('hillScore'); expect(mark.time).toBeNull(); expect(mark.height).toBeGreaterThan(hud.climb.hill.bronze); expect(mark.height).toBeLessThan(hud.climb.hill.silver);
   page.watchReplay(); pictures(1);
   expect(state.phase).toBe('replay'); expect(state.replay.duration - time).toBeCloseTo(6, 1);
   page.replay({ type: 'seek', time: time + 3 }); pictures(2);
@@ -123,7 +125,7 @@ test('play the whole fall straight away and take the next run on the same hill',
   g.game.drive(null); key('keydown', 'ArrowUp', 'ArrowLeft'); until('finished'); key('keyup', 'ArrowUp', 'ArrowLeft');
   page.retry(); pictures(60); expect(state.scene.car.s).toBeCloseTo(0, 2); expect(Math.abs(state.scene.car.quat[1])).toBeLessThan(1e-6);
   expect(page.purse.coins).toBe(coins);
-  for (const [key, value] of saved) if (key !== 'foc.v1.climb') expect(kept.get(key), key).toBe(value);
+  for (const [key, value] of saved) if (key !== 'foc.v1.climb.2') expect(kept.get(key), key).toBe(value);
   // Another unit is no reason to forget the help chosen for the hills.
   g.game.settings({ help: 'custom' }); page.hillBook.help = 'full'; g.game.settings({ aids: { ...g.game.settings({}).aids }, units: 'kmh' }); expect(page.hillBook.help).toBe('full');
   g.game.settings({ aids: { ...g.game.settings({}).aids, lane: 3 } }); expect(page.hillBook.help).toBeUndefined();
@@ -133,7 +135,7 @@ test('play the whole fall straight away and take the next run on the same hill',
 test('a fresh pair of pedals at the gate, even with a foot still down', async () => {
   g.game.shed.open('secondwind'); g.game.settings({ help: 'off', car: 'secondwind' });
   await g.game.start('climb-sand'); until('running'); pictures(2);
-  const state = g.game.state, before = kept.get('foc.v1.climb');
+  const state = g.game.state, before = kept.get('foc.v1.climb.2');
   expect(hud.climb.id).toBe('secondwind');
   key('keydown', 'KeyS'); pictures(12);
   const first = [...state.car.shed];
@@ -142,7 +144,9 @@ test('a fresh pair of pedals at the gate, even with a foot still down', async ()
   key('keyup', 'KeyS'); page.resetCar(); pictures(12); expect(state.car.shed).toEqual([0, 0, 0, 0]);
   for (let i = 0; i < 24 && state.phase === 'running'; i++) {
     const foot = i % 2 ? 'ArrowUp' : 'KeyS';
-    if (i === 10) key('keydown', 'KeyB');
+    // Two short bursts leave air in the bag when the lip throws the rider.
+    if (i === 10 || i === 14) key('keydown', 'KeyB');
+    if (i === 12) key('keyup', 'KeyB');
     key('keydown', foot); pictures(36); key('keyup', foot);
     if (i === 10) expect(state.car.shed[3]).toBeGreaterThan(.5);
   }
@@ -157,21 +161,27 @@ test('a fresh pair of pedals at the gate, even with a foot still down', async ()
   expect(state.scene.car.shed[2]).toBeCloseTo(point[0], 4); expect(state.scene.car.shed[3]).toBeCloseTo(point[1], 4);
   page.replay({ type: 'exit' }); page.retry(); pictures(2);
   expect(state.car.shed).toEqual([0, 0, 0, 0]); expect(state.scene.ghost).toBeNull();
-  expect(kept.get('foc.v1.climb')).toBe(before); page.quit(); await rest();
+  expect(kept.get('foc.v1.climb.2')).toBe(before); page.quit(); await rest();
 });
 
 test('get over Hard Cheese, race back down and keep the two ghosts apart', async () => {
   page.quit(); await rest();
-  g.game.settings({ help: 'full', car: 'vesper' });
+  g.game.settings({ help: 'medium', car: 'vesper' });
   const state = g.game.state, key = 'foc.v1.cheese';
-  g.game.drive({ throttle: 1, brake: 0, steer: 0, handbrake: 0, shiftUp: false, shiftDown: false });
-  await g.game.start('climb-cheese'); until('running'); pictures(2);
+  const upHill = rider(HILLS.find(h => h.hill === 'cheese')!, 'conker', 'exact', 'medium');
+  g.game.drive(upHill.gate);
+  await g.game.start('climb-cheese'); until('running'); pictures(60);
   expect(state.scene.cheese.down).toBeFalse();
   expect(page.hillBook.down.open).toBeFalse();
-  until('finished');
-  const up = kept.get('foc.v1.climb.cheese')!;
-  expect(JSON.parse(up).height).toBe(64);
+  for (let i = 0; i < 1320 && state.phase === 'running'; i++) {
+    g.game.drive(upHill.ride(state.car)); pictures(3);
+  }
+  expect(state.phase).toBe('finished');
+  const up = kept.get('foc.v1.climb.2')!;
+  expect(JSON.parse(up)['climb-cheese'].height).toBe(64);
   expect(JSON.parse(kept.get(key)!).open).toBeTrue();
+  g.game.settings({ help: 'full' });
+  g.game.drive({ throttle: 1, brake: 0, steer: 0, handbrake: 0, shiftUp: false, shiftDown: false });
   page.startStage(state.stage, { ghost: true, bike: 'conker', down: true });
   for (let n = 0; n < 60 && shown.at(-1) !== 'drive'; n++) await rest();
   until('running'); pictures(60);
@@ -182,7 +192,7 @@ test('get over Hard Cheese, race back down and keep the two ghosts apart', async
   const best = JSON.parse(kept.get(key)!);
   expect(best.place).toBe(3);
   expect(best.fastest.time).toBeCloseTo(g.game.now(), 2);
-  expect(kept.get('foc.v1.climb.cheese')).toBe(up);
+  expect(kept.get('foc.v1.climb.2')).toBe(up);
   page.watchReplay(); pictures(1); page.replay({ type: 'seek', time: 2 }); pictures(2);
   expect(state.scene.cheese.tick).toBeGreaterThanOrEqual(240);
   expect(state.scene.cheese.tick).toBeLessThan(250);

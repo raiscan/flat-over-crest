@@ -41,7 +41,7 @@ test('a flag, four people for the giant and one pair for each ordinary cheese', 
   const team = people.filter(p => p.duty?.wheel === wheel);
   expect(team).toHaveLength(4);
   expect(people.filter(p => p.duty?.wheel === race.live.wheels[1])).toHaveLength(2);
-  for (let i = 0; i < 200; i++) race.step(0, false);
+  for (let i = 0; i < 360 && wheel.age < 0; i++) race.step(0, false);
   show();
   expect(starter.duty!.signal).toBe(0);
   expect(team.every(p => p.duty!.bend > .94)).toBeTrue();
