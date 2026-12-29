@@ -11,6 +11,7 @@ import { createBot, steerLock } from './driver';
 import { Motors } from './motors';
 import { Feet } from './shed/soletrader';
 import { Powertrain } from './powertrain';
+import { matador } from './shed/monsters';
 import { MACHINES, type Body } from './shed';
 import { LATE } from './shed/lean';
 import { bodyOf, eases, feelOf, tuningFor, tuningOf, type Tuning } from './tuning';
@@ -21,7 +22,7 @@ const wheel = (): WheelState => ({
   wet:0, load:0, slipLong:0, slipLat:0, px:0, py:0, pz:0,
 });
 
-export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'vesper', fit?: Fit | Tuning): Vehicle {
+export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'vesper', fit?: Fit | Tuning, jet = false): Vehicle {
   const tuning = tuningOf(id,fit);
   const { chassis: b, drive, steering, tyres, surfaces } = tuning;
   const dt = 1/b.hz, half = b.wheelbase/2, track = b.track/2, weight = b.gravity*b.mass/4, high = b.cg+b.lift;
@@ -41,7 +42,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   };
   if (tuning.electric) car.power = 0;
   const {pos, vel, angVel, wheels, quat} = car;
-  /** what it does that no car does; a car: null, and nothing below is any different */ const antics = (CAR_SPEC[id].shed || CAR_SPEC[id].bike) && MACHINES[id as ShedCar].antics?.(tuning,stage) || null;
+  /** what it does that no car does; a car: null, and nothing below is any different */ const antics = id === 'moonster' ? matador() : (CAR_SPEC[id].shed || CAR_SPEC[id].bike) && MACHINES[id as ShedCar].antics?.(tuning,stage,jet) || null;
   const lean = MACHINES[id as ShedCar]?.lean?.(tuning);
   const contacts = new Contacts(stage.colliders,tuning,factsOf(stage.spec.place)?.lap?.scrape);
   const motors = tuning.electric ? new Motors(tuning,tuning.electric) : null, engine = motors ?? (id === 'soletrader' ? new Feet(tuning) : new Powertrain(tuning));
@@ -159,6 +160,11 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
         if (tilt < 0) { h.surface = tandem.surface; h.wet = tandem.wet; }
       } else ground.sample(w.px,w.pz,h);
       w.surface = h.surface; w.wet = h.wet;
+      if (b.beam && i >= 2) {
+        // The walking beam puts half the load at each end. Remember its tilt for the picture and the film.
+        const a = ground.height(w.px+fx*b.beam,w.pz+fz*b.beam), z = ground.height(w.px-fx*b.beam,w.pz-fz*b.beam);
+        h.y = .5*(a+z); car.shed![i] = clamp(.5*(a-z)-fy*b.beam,-.19,.19);
+      }
       if (h.surface === Surface.DeepWater) { h.y -= sunk; afloat++; }
       w.py = h.y + surfaces[h.surface][6]*dsin(w.px*tyres.chatterX+w.pz*tyres.chatterZ);
       const gap = w.py - (pos[1]+ry*x+fy*f) + b.lift;
@@ -259,7 +265,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   }
 
   function tick(input: Controls, events: SimEvent[]) {
-    if (antics?.hands) { Object.assign(hands,input); pressed = !!input.aero; stale &&= pressed; hands.aero = pressed && !stale; lend(); antics.hands(frame,hands,events); if (!held) take(); input = hands; }
+    if (antics?.hands) { Object.assign(hands,input); hands.rear = input.rear; pressed = !!input.aero; stale &&= pressed; hands.aero = pressed && !stale; lend(); antics.hands(frame,hands,events); if (!held) take(); input = hands; }
     let pedal = input.throttle, brake = input.brake, stick = input.steer;
     const speed = Math.abs(car.speed), side = vel[0]*dy-vel[2]*sy;
     const slip = datan2(side,Math.max(steering.helpSpeed,car.speed));
@@ -300,6 +306,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     const rate = steering.rate*dt/(1+steering.rateSpeed*speed)*(steer*(target-steer)<0 ? steering.returnRate : 1);
     steer += clamp(target-steer,-rate,rate);
     wheels[0].steer = wheels[1].steer = steer;
+    antics?.rear?.(frame,input.rear);
     car.handbrake = input.handbrake;
     if (aero) { aero.update(car,!!input.aero,dt,yawRate*speed); engine.drain = aero.watts; }
     engine.update(car,held,pedal,brake,shift,throttleCut,events);
@@ -320,7 +327,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
 
     for (let i=0; i<4; i++) {
       const w = wheels[i], x = leftRight[i], f = lever[i], load = w.load;
-      const sin = i<2 ? sn : 0, cos = i<2 ? cs : 1;
+      const sin = i<2 ? sn : w.steer ? dsin(w.steer) : 0, cos = i<2 ? cs : w.steer ? dcos(w.steer) : 1;
       const vx = side-yawRate*f, vf = forward+yawRate*x;
       const along = vf*cos-vx*sin, across = vx*cos+vf*sin;
       const surface = surfaces[w.surface], mu = surface[0], lat = surface[1], lng = surface[2];

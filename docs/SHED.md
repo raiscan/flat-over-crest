@@ -30,8 +30,11 @@ You can also type a word in the garage or the shed. No need to press Enter. On a
 | Tuppence Second Wind | Roll for ten seconds in one go without touching go | `parp` | Parp |
 | Wade That’ll Do | Back up five metres with all four wheels on the grass | `woof` | Fetch |
 | Tuppence Bus Pass | Make two stops in one run. Get up to 30 km/h before each one | `hare` | Hare |
+| Wade Stilts | Knock over a bale of hay | `loft` | Hop |
+| Plinth Pogo | Land three jumps in one run | `whee` | Rear up |
+| Dependable Sixpence | Get into sixth gear | `snip` | Crab |
 
-The horn does the trick. Press **B** or **L**, use the controller's horn button or tap the round picture on a touch screen. The ring fills up as the trick gets ready again. In the tank, try holding the brake as you fire. The gun swings round and the fish goes the other way. With just one wheel driven, the Sidekick can get stuck in deep snow. Keep your foot down for a second and the passenger gets off and pushes without being asked.
+The horn does the trick. Press **B**, use the controller's horn button or tap the round picture on a touch screen. On all but the monster trucks you can also press **L**. The ring fills up as the trick gets ready again. In the tank, try holding the brake as you fire. The gun swings round and the fish goes the other way. With just one wheel driven, the Sidekick can get stuck in deep snow. Keep your foot down for a second and the passenger gets off and pushes without being asked.
 
 The deckchair on the Long Weekend goes back a notch, then another, then up again. The sausages on the Full English spit for two seconds with everything the engine has. The drum of the Boil Wash screams up, and flames come out of both hoses. The Kettle whistles, the lid dances, and all the steam goes to the back wheel.
 
@@ -68,6 +71,32 @@ Choose **Co-driver** just below **Car** in the Piggyback garage. It’s the same
 | Arthur | Whippet | Isla | Red squirrel |
 | Dai | Dragon | Penny | Penguin |
 | Fabian | Flamingo | Nigel | Walrus |
+
+## Monster trucks
+
+Start with a pickup. Choose **Body** in the garage to see what else fits. Each body brings its own horns and signwriting. Leave **Paint** on **Team** to get its colours too. Paint it yourself and the colours stay on the truck when you change bodies. Each truck remembers its own choice.
+
+* **Stilts** goes up all at once. Let it land and count the bounces. It has the most weight up high. If a wheel comes off the road, steer towards the side it's falling on and give it some power.
+* **Pogo** stands on its back wheels. Without jump help you can stand it on the front ones too. Get moving, then hold the brake and the handbrake together. Let go before the nose meets the road.
+* **Sixpence** takes a step to the right on four back wheels. Steer left when you toot to go the other way. Each pair of back wheels can rock like a seesaw.
+
+| Truck | Bodies after Pickup, in garage order |
+|---|---|
+| Stilts | Truck & Son & Son · Wobbler · Full Fat · Jeepers Sleepers · Spooky Graham · Home Time · Slight Bump · Matador |
+| Pogo | Twice a Day · Big Snooze · Hissy Fit · Little Lamb · Brushweiler |
+| Sixpence | Rallysaurus · Forward Chain · Slipper · Quackers · Count Crocula |
+
+Try **Count Crocula** at dusk. Turn the front wheels to see where he's looking, then play the organ and watch the red lining of his cape.
+
+Fit **Matador** to **Stilts** and the horn lights the afterburner. Tap it for a nudge or hold it for up to four seconds, even with your foot off the pedal. When the nozzle glows red, let it cool for four seconds and press again. Both **R1** and **R3** work, as do **B** on the keyboard and the horn on the screen.
+
+The **Lambkin Matador** in the garage is smaller and takes a co-driver on a rally. Its jet gives one hard shove, even if you let go straight away. The ring takes nine seconds to fill from the moment you press. Press again for another shove. You can use the jet and rear steering on a timed run and keep your medal.
+
+Use the **horn** for the trick. For a tighter turn, press the **left stick** down or press **L**. On a touch screen tap the wheels. Now the back wheels turn a little against the front ones. A picture shows which way they're pointing. Take over with the **right stick**, or hold **J** for left and **K** for right. Let go and they follow the front again. Press the left stick or **L** once more to look round with the right stick. Each run begins with the back wheels straight.
+
+The two seats at the table show the frame and the body. A change during the race waits for the next one. A hard knock can leave a panel hanging by one end, or take half the body with it. The film remembers the knock. The next start puts everything back.
+
+[Make a body of your own](MONSTERS.md) or [look under the bonnet](../src/gfx/monsters/frame.ts).
 
 ## Where you can drive
 

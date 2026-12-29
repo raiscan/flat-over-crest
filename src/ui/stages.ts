@@ -13,8 +13,8 @@ import { roadMedals, type Grade } from '../shared/prizes.ts';
 import { dustTimes } from '../shared/dust.ts';
 import { FOES, foeOf, type Foe } from '../shared/foes.ts';
 import { everywhere, factsOf } from '../shared/places.ts';
-import { forFun, inShed, TRICK } from '../shared/shed.ts';
-import { trickPic } from './shed.ts';
+import { forFun, inShed } from '../shared/shed.ts';
+import { trickFace, trickWord } from './shed.ts';
 import { thumbRow, thumbsFor } from './setup.ts';
 import { Profile, RouteMap } from './route.ts';
 import { fetchBytes } from '../shared/files.ts';
@@ -349,7 +349,7 @@ export class StagesScreen implements Screen {
     if (inShed(car) && forFun(car)) {
       const time = this.ctx.host.shed?.best(car, spec.id);
       row('best', null, CAR_SPEC[car].name, time ? stageTime(time) : 'Just for fun');
-      row('pick', trickPic(car, this.ctx.settings().coDriver), 'The shed', TRICK[car].word).addEventListener('click', () => this.setUp());
+      row('pick', trickFace(this.ctx, car), 'The shed', trickWord(this.ctx, car)).addEventListener('click', () => this.setUp());
       row('pick', null, 'Driving help', HELP_NAME[this.ctx.settings().help]).addEventListener('click', () => this.setHelp()); return;
     }
     row('best', null, this.ctx.settings().real ? 'Real cars' : 'Your best', rec ? stageTime(best) : 'Not driven yet').classList.toggle('none', !rec);
@@ -361,7 +361,7 @@ export class StagesScreen implements Screen {
     row('', medalDisc('gold') as unknown as Node, 'Gold', tm(m?.gold));
     row('', medalDisc('silver') as unknown as Node, 'Silver', tm(m?.silver));
     if (!platinum) row('', medalDisc('bronze') as unknown as Node, 'Bronze', tm(m?.bronze));
-    if (inShed(car)) row('pick', trickPic(car), 'The shed', TRICK[car].word).addEventListener('click', () => this.setUp());
+    if (inShed(car)) row('pick', trickFace(this.ctx, car), 'The shed', trickWord(this.ctx, car)).addEventListener('click', () => this.setUp());
     else {
       const { fit } = this.ctx.settings().cars[car], wrong = fit.tyres !== 'team' && fit.tyres !== suits(spec).tyres;
       const set = row('pick', null, 'Set up', ''); set.lastElementChild!.append(...(wrong ? [thumb(false)] : []), thumbRow(thumbsFor(fit, spec, this.ctx.settings()))); set.addEventListener('click', () => this.setUp());

@@ -43,6 +43,7 @@ interface Hand { id: string; held: boolean[]; state: PadState; known: boolean; o
 
 export class GameInput {
   readonly controls = { ...neutral };
+  private truck = false;
   /** the keys held down, and the page each was pressed on */
   private readonly keys = new Map<string, string>();
   private readonly pads = new Map<number, Hand>();
@@ -104,7 +105,7 @@ export class GameInput {
     if (key === 'Tab' && e.shiftKey && nav) nav = 'up';
     const title = this.ui.screen === 'title';
     if (title && nav) nav = 'ok'; // "press any button" means any
-    if (!nav && !driveKeys.has(key)) {
+    if (!nav && !driveKeys.has(key) && !(driving && this.truck && (key === 'KeyJ' || key === 'KeyK'))) {
       // Tab, and in Firefox a quotation mark or a slash, would take the keys away from the page
       if (menuKeys[key] || e.key.length === 1) e.preventDefault();
       // Enter starts the count-down like any other key
@@ -313,8 +314,9 @@ export class GameInput {
   }
 
   /** how far the view is turned aside: -1 left, 1 right */
-  get lookAside(): number {
-    const { hand } = this; return this.device === 'gamepad' && hand?.known && hand.trust > 0 ? stickCurve(hand.state.rx) : 0;
+  get lookAside(): number { return this.controls.rear === undefined ? this.rightStick('look') : 0; }
+  private rightStick(forWhat: 'look' | 'steer'): number {
+    const { hand } = this; return this.device === 'gamepad' && hand?.known && (forWhat === 'steer' || hand.trust > 0) ? stickCurve(hand.state.rx) : 0;
   }
   /**
    * Some controllers have a pedal where the right stick should be, and that one does not come back to the middle. So whatever is there may turn the view only four times
@@ -342,6 +344,9 @@ export class GameInput {
     return !!(this.hand && this.hand.state.buttons & HORN);
   }
 
+  /** Throw the switch back at a new start. Pausing, coming back to the page or putting the truck back on the road leaves it alone. */
+  newRun(truck = false): void { this.truck = truck; this.controls.rear = undefined; this.aero = false; this.ui.touch.rearTap = false; }
+
   /** `fun`: it is something from the shed, and leaning on the horn does its trick as well: the one button everybody finds, on all devices */
   step(speed: number, dt: number, fun = false): Controls {
     const out = this.controls, keys = this.keys;
@@ -361,7 +366,16 @@ export class GameInput {
       out.brake = Number(keys.has('ArrowDown') || keys.has('KeyS')); out.handbrake = Number(keys.has('Space'));
     }
     out.shiftUp = this.shiftUp; out.shiftDown = this.shiftDown;
-    out.aero = this.aero || fun && (this.horn || this.tooted) || (this.device === 'gamepad' ? !!(this.hand && this.hand.state.buttons & BLADE) : this.device === 'keyboard' && keys.get('KeyL') === 'drive');
+    if (this.truck) {
+      // On these trucks the press of the left stick switches the steering. Only the horn counts as the trick.
+      const on = (out.rear !== undefined) !== (this.aero || !!this.ui.touch.rearTap);
+      out.rear = !on ? undefined : this.device === 'keyboard' ? Number(keys.get('KeyK') === 'drive') - Number(keys.get('KeyJ') === 'drive') : this.rightStick('steer');
+      out.aero = this.horn || this.tooted;
+      this.ui.touch.rearTap = false;
+    } else {
+      if (out.rear !== undefined) out.rear = undefined;
+      out.aero = this.aero || fun && (this.horn || this.tooted) || (this.device === 'gamepad' ? !!(this.hand && this.hand.state.buttons & BLADE) : this.device === 'keyboard' && keys.get('KeyL') === 'drive');
+    }
     this.shiftUp = this.shiftDown = this.aero = this.hornTap = false;
     if (this.ui.touch.hornTap) this.ui.touch.hornTap = false;
     return out;

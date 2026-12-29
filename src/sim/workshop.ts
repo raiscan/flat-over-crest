@@ -218,7 +218,7 @@ export function createOwned(stage: StageData, ground: Ground, m: Build): Owned {
       let gas = 1; if (strain.heat > 1) gas -= saturate((strain.heat-1)/.25)*lerp(1-walk,.6,saturate((v-4)/6));
       damp = Math.max(wet,damp-dt*.28); if (s('wiring') > .1 && damp*s('wiring') > hash01(Math.floor(time*7),stage.spec.seed)*1.6) gas = 0;
       const soft = saturate((strain.discs-1)/.6), shake = s('discs') > .1 && v > 4 ? .5*s('discs')*(.5+.5*(Math.abs(c.wheels[0].spinRate) > 1 ? dsin(c.wheels[0].spin) : 0)) : 0; // a wheel that stands still does not shake
-      hands.steer = controls.steer; hands.throttle = controls.throttle*gas; hands.brake = controls.brake*(1-.45*soft)*(1-shake); hands.handbrake = controls.handbrake; hands.shiftUp = controls.shiftUp; hands.shiftDown = controls.shiftDown; hands.aero = controls.aero;
+      hands.steer = controls.steer; hands.rear = controls.rear; hands.throttle = controls.throttle*gas; hands.brake = controls.brake*(1-.45*soft)*(1-shake); hands.handbrake = controls.handbrake; hands.shiftUp = controls.shiftUp; hands.shiftDown = controls.shiftDown; hands.aero = controls.aero;
       const before = events.length; car.step(dt,hands,events);
       for (let i = before; i < events.length; i++) hit(events[i]!); by = '';
       const km = v*dt/1000, slide = Math.min(8,Math.abs(c.wheels[2].slipLat)+Math.abs(c.wheels[2].slipLong)*.5), hard = c.wheels[0].surface === Surface.Tarmac || c.wheels[0].surface === Surface.WetTarmac ? 1.6 : 1;

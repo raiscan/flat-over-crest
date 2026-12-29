@@ -34,7 +34,7 @@ const closing: Run[] = [
   ['coast','island','oni',.29,1.024],
   ['mainland','island','pip',3.78,4.22],
   ['jarvi','sakura','baram',.72,2.94],
-  ['sakura','outback','moonster',2.4,3.58],
+  ['sakura','outback','turnip',2.4,3.58],
   ['terra','outback','dorata',.15,1.37],
 ];
 export function traffic(only: Land|undefined, cast: Cast) {
@@ -49,7 +49,7 @@ export function traffic(only: Land|undefined, cast: Cast) {
     const order: CarId[] = ['fubuki','oni','citizen','baram'];
     order.forEach((id,i) => cast('sakura',id,31+i,pass(trees,5.8-.457*i,6.74-.457*i,63.25,65.86)));
   }
-  if (!only || only==='outback') cast('outback','moonster',16,pass(lane('sakura','outback'),2.5,3.72,65.88,68.85));
+  if (!only || only==='outback') cast('outback','turnip',16,pass(lane('sakura','outback'),2.5,3.72,65.88,68.85));
   if (!only || only==='terra') {
     const road = lane('outback','terra');
     const order: CarId[] = ['dado','lama','dorata'];

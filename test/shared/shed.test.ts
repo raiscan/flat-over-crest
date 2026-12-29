@@ -18,7 +18,8 @@ test('motorbikes count, everything else in the shed is for fun, and a ghost will
   // The place in the list is written into every ghost. New ones go to the end.
   expect(MOTORBIKES.slice(0, 20)).toEqual(['puddle', 'margherita', 'sidekick', 'billycan', 'conker', 'mousetrap', 'lighthouse', 'elbows', 'carryon', 'organetto', 'teaspoon', 'longweekend', 'fullenglish', 'boilwash', 'kettle', 'toaster', 'settee', 'tembo', 'tabby', 'carousel']);
   for (const id of ALL_CARS) expect([id, motorbike(id), forFun(id)]).toEqual([id, id in FRAME && id !== 'secondwind' || quad(id) || id === 'sidekick', inShed(id) && !motorbike(id)]);
-  expect(SHED.filter(forFun)).toEqual(['runnerbean', 'royal', 'potato', 'fishtank', 'piggyback', ...Object.keys(TWIN) as Dressed[], 'secondwind', 'soletrader']);
+  expect(SHED.filter(forFun)).toEqual(['runnerbean', 'royal', 'potato', 'fishtank', 'piggyback', ...Object.keys(TWIN) as Dressed[], 'secondwind', 'soletrader',
+      'stilts', 'pogo', 'sixpence']);
 });
 
 test('the motorbikes of the garage stand right behind the cars one can buy, slowest first, and no career or championship has them', () => {

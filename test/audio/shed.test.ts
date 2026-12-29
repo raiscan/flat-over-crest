@@ -78,7 +78,7 @@ test('a skid on tracks leaves the sound of the wet road but loses the tyre squea
 });
 
 test('the loose parts have four different takes with a quiet join and room left for the engine', () => {
-  for (const name of ['fire', 'slap', 'pull', 'bounce', 'twang', 'wheel', 'fall', 'page', 'push', 'sprint', 'pizza', 'blub', 'track', 'crawl', 'chain', 'fly', 'grunt', 'squeak', 'flap', 'tread', 'scrape'] as const) {
+  for (const name of ['fire', 'slap', 'pull', 'bounce', 'twang', 'wheel', 'fall', 'page', 'push', 'sprint', 'pizza', 'blub', 'track', 'crawl', 'chain', 'burner', 'fly', 'grunt', 'squeak', 'flap', 'tread', 'scrape'] as const) {
     const seen = new Set<number>();
     for (let i = 0; i < 4; i++) {
       const pcm = strike(name, i);

@@ -1,11 +1,18 @@
-import { vehicleState } from '../../src/game/pose.ts';
 import { expect, test } from 'bun:test';
-import { BIKES, Hit, SHED, Surface, type ShedCar, type SimEvent } from '../../src/contracts.ts';
+import { vehicleState } from '../../src/game/pose.ts';
+import { MONSTERS } from '../../src/shared/monsters.ts';
+import { ALL_CARS, BIKES, CARS, DEALER_ONLY, HOUSE_CARS, Hit, SHED, Surface, TRUCKS, liveryOf, type ShedCar, type SimEvent } from '../../src/contracts.ts';
 import { Purse } from '../../src/game/purse.ts';
 import { DEFAULTS, Records } from '../../src/game/records.ts';
 import { neutral } from '../../src/game/input.ts';
 import { Shed } from '../../src/game/shed.ts';
 import { STAGES } from '../../src/stage/index.ts';
+
+test('the original house and full lists still come first, with Second Wind in its place', () => {
+  const old = ['runnerbean', 'royal', 'potato', 'fishtank', 'puddle', 'margherita', 'longweekend', 'fullenglish', 'boilwash', 'kettle', 'sidekick', 'piggyback', 'dafter', 'marketday', 'greatgrandad', 'centopiedi', 'soupkitchen', 'secondwind'] as const, later = ['soletrader', 'collie', 'buspass'] as const;
+  expect(Array.from(ALL_CARS)).toEqual([...CARS, ...DEALER_ONLY, ...old, ...BIKES, ...TRUCKS, ...later, ...MONSTERS]);
+  expect(HOUSE_CARS).toEqual([...CARS, ...BIKES, ...old, ...TRUCKS, ...later, ...MONSTERS]);
+});
 
 function shelf() {
   const map = new Map<string, string>(), store = () => ({ getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => { map.set(k, v); }, removeItem: (k: string) => map.delete(k) });
@@ -166,4 +173,96 @@ test('two bus stops in a run with a proper drive in between', () => {
   step(10); expect(step(0)).toBeNull();
   step(1); expect(step(0)).toBeNull(); expect(step(0)).toBeNull();
   step(10); expect(step(0)).toBe('buspass');
+});
+
+test('each truck has a deed. A bale can give two keys at once and a bouncy landing still counts once', () => {
+  const { store } = shelf(), s = new Shed(store), car = vehicleState();
+  s.deed('knocks', 29);
+  s.event('tarn', { type: 'impact', kind: Hit.Bale, speed: 6, pos: [0, 0, 0], normal: [0, 0, -1] }, 0);
+  expect(s.fresh).toEqual(['fishtank', 'stilts']);
+  const land = (t: number) => s.event('tarn', { type: 'land', speed: 4.5 }, t);
+  land(1); land(2); s.begin(); land(2); land(2.4); land(2.75); land(3.96);
+  expect(s.has('pogo')).toBeFalse(); expect(land(5)).toBe('pogo');
+  car.gear = 5; expect(s.drove(car, 35, .01)).toBeNull(); car.gear++;
+  expect(s.drove(car, 35, .01)).toBe('sixpence');
+  const again = new Shed(store); expect(MONSTERS.every(id => again.has(id))).toBeTrue();
+});
+
+test('a frame keeps its own body. Earlier saves get three pickups. Newer names survive a save', () => {
+  const { map, store } = shelf(), records = new Records(() => ({ ...store(), clear: () => map.clear(), length: map.size, key: () => null }));
+  map.set('foc.v1.settings', JSON.stringify({ car: 'tarn', cars: { tarn: { body: 'overbite', paint: { primary: '#112233' } } } }));
+  const s = records.settings(); expect(MONSTERS.map(id => s.cars[id].body)).toEqual(['pickup', 'pickup', 'pickup']);
+  expect(liveryOf(s).body).toBeUndefined(); expect(s.cars.tarn.paint.primary).toBe('#112233');
+  s.cars.stilts.body = 'triple'; s.cars.pogo.body = 'overbite'; s.cars.sixpence.body = 'fromtomorrow';
+  records.saveSettings(s);
+  expect(MONSTERS.map(id => liveryOf(records.settings(), id).body)).toEqual(['triple', 'overbite', 'fromtomorrow']);
+  s.cars.pogo.body = '../bad'; records.saveSettings(s); expect(liveryOf(records.settings(), 'pogo').body).toBe('pickup');
+  map.set('foc.v1.shed', JSON.stringify({ v: 1, cars: ['fromtomorrow', 'pogo'], tried: ['fromtomorrow'], knocks: 8, splashes: 1, times: { 'fromtomorrow:glen-1': 70 } }));
+  const shed = new Shed(store); expect(shed.has('pogo')).toBeTrue(); shed.open('stilts');
+  const saved = JSON.parse(map.get('foc.v1.shed')!);
+  expect(saved.cars).toContain('fromtomorrow'); expect(saved.tried).toContain('fromtomorrow'); expect(saved.times['fromtomorrow:glen-1']).toBe(70);
+});
+
+const key = 'foc.v1.shed', cash = 'foc.v1.purse';
+
+test('roses travel with the shed, one per frame and body, even from two simultaneous writes', () => {
+  const { map, store } = shelf(), a = new Shed(store), b = new Shed(store);
+  a.open('pogo'); a.best('pogo', 'jarvi-1', 100); const first = map.get(key)!;
+  expect(a.roses).toBe(0); expect(a.cheatRose()).toBeFalse();
+  expect(a.catchRose('pogo', 'pickup')).toBe(1);
+  map.set(key, first); // the other window read before the first write landed
+  expect(b.catchRose('pogo', 'lordcone')).toBe(1);
+  a.look({ key, newValue: map.get(key)! }); b.look();
+  expect(a.roses).toBe(2); expect(b.roses).toBe(2);
+  expect(b.catchRose('pogo', 'pickup')).toBe('again');
+  expect(a.catchRose('sixpence', 'pickup')).toBe(3);
+  expect(new Shed(store).pending).toBeTrue();
+  b.uncover(); expect(a.look()).toBeTrue(); expect(a.pending).toBeFalse();
+  expect(b.best('pogo', 'jarvi-1')).toBe(100);
+  // The old reader recognises every key and every time.
+  const saved = JSON.parse(map.get(key)!); delete saved.roses;
+  expect(JSON.stringify(saved)).toBe(first);
+  b.reset(); b.open('potato'); a.look({ key, newValue: null });
+  expect(a.roses).toBe(0); expect(a.won).toBeFalse(); expect(a.has('pogo')).toBeFalse();
+});
+
+test('a future truck stays in the book and a damaged flower cannot cost a key', () => {
+  const { map, store } = shelf(), a = new Shed(store);
+  a.open('potato'); a.catchRose('pogo', 'pickup');
+  const saved = JSON.parse(map.get(key)!); saved.roses.trucks.push('newframe/body2', 'pogo/pickup', 12, 'bad'); saved.future = 71;
+  map.set(key, JSON.stringify(saved));
+  const b = new Shed(store); expect(b.roses).toBe(2); expect(b.has('potato')).toBeTrue();
+  b.open('stilts'); expect(JSON.parse(map.get(key)!).future).toBe(71);
+  saved.roses = 'gone'; map.set(key, JSON.stringify(saved));
+  const c = new Shed(store); expect(c.has('potato')).toBeTrue(); expect(c.roses).toBe(0);
+  c.trying = true; c.catchRose('stilts', 'pickup'); expect(c.roses).toBe(0); expect(c.cheatRose()).toBeFalse();
+});
+
+test('the third flower buys nothing, opens both doors and waits through a closed page', () => {
+  const { map, store } = shelf(), a = new Shed(store);
+  const purse = (shed: Shed) => new Purse(STAGES, () => null, store, undefined, undefined, shed);
+  const p = purse(a), coins = p.coins;
+  expect(p.owns('car:moonster')).toBeFalse();
+  for (const body of ['pickup', 'lordcone', 'overbite']) a.catchRose('pogo', body);
+  p.roses();
+  expect(p.owns('car:moonster')).toBeTrue(); expect(a.has('stilts')).toBeTrue();
+  expect(p.coins).toBe(coins); expect(p.fresh).toEqual([]); expect(a.pending).toBeTrue();
+  map.delete(cash); // closed between the two writes
+  const b = new Shed(store); expect(purse(b).owns('car:moonster')).toBeTrue();
+  expect(b.pending).toBeTrue(); b.uncover(); expect(new Shed(store).pending).toBeFalse();
+  p.reset(); a.reset(); const empty = new Shed(store);
+  expect(purse(empty).owns('car:moonster')).toBeFalse(); expect(empty.roses).toBe(0);
+});
+
+test('a key from the old cup is enough. Cheat works only after the first flower', () => {
+  const { store, map } = shelf(), a = new Shed(store);
+  const purse = () => new Purse(STAGES, () => null, store, undefined, undefined, a);
+  map.set(cash, JSON.stringify({ coins: 25, things: ['car:moonster'] }));
+  const p = purse();
+  expect(p.owns('car:moonster')).toBeTrue(); expect(a.has('stilts')).toBeTrue();
+  expect(a.roses).toBe(0); expect(a.pending).toBeFalse();
+  p.reset(); a.reset(); expect(a.cheatRose()).toBeFalse();
+  a.catchRose('sixpence', 'pickup'); expect(a.cheatRose()).toBeTrue();
+  expect(purse().owns('car:moonster')).toBeTrue(); expect(a.pending).toBeTrue();
+  a.uncover(); expect(a.cheatRose()).toBeFalse(); expect(a.pending).toBeFalse();
 });

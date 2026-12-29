@@ -3,12 +3,14 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { close, open, type El } from './page.ts';
 import { CAR_SPEC } from '../../src/contracts.ts';
 import { PRIVATE_CARS } from '../../src/shared/privateer/cars.ts';
-import { Privateer, readMotor } from '../../src/game/privateer.ts';
+import { Privateer, readMotor, type PrivateerResults } from '../../src/game/privateer.ts';
+import { RIVALS, SIGNATURES } from '../../src/shared/privateer/events.ts';
+import { entries, regulars } from '../../src/shared/privateer/field.ts';
 import { bench } from '../../src/sim/workshop.ts';
 import { CalendarPage } from '../../src/ui/privateer/calendar.ts';
 import { Rows, type Shell } from '../../src/ui/privateer/kit.ts';
 import { PaperPage } from '../../src/ui/privateer/paper.ts';
-import { responsible } from '../../src/ui/privateer/programme.ts';
+import { entrant, programme, responsible } from '../../src/ui/privateer/programme.ts';
 import { ServicePage } from '../../src/ui/privateer/service.ts';
 import { untilRaid } from '../../src/shared/privateer/raid.ts';
 import { LinePage } from '../../src/ui/privateer/line.ts';
@@ -80,6 +82,26 @@ test('the same weekend opens to a Club car, waits for payment and shows the next
 test('the bill names the car if the other party was in one', () => {
   expect(responsible('Gran Torque', ['bull'])).toBe('Gran Torque · The Bull');
   expect(responsible('a gate', ['bull'])).toBe('A gate');
+});
+
+test('Mudwina keeps her draw on Kettle and puts on the Matador body only once it is won', () => {
+  const signed = { l: SIGNATURES, c: SIGNATURES, n: SIGNATURES, i: SIGNATURES };
+  const saved = JSON.stringify({ on: true, begun: true, seed: 2, week: 17, signed, motors: [{ id: 'vesper' }] });
+  let won = false;
+  const book = new Privateer(() => ({ getItem: () => saved, setItem() {} }), undefined, undefined, () => won);
+  const { cls, road } = book.cross, cars = entries(cls, 2, 17, 'vesper'), original = regulars(cls, 2, 17, 'vesper');
+  const row = { name: 'Mudwina', who: RIVALS.indexOf('Mudwina'), time: 210 };
+  expect([cls.id, road.id, cars[row.who]]).toEqual(['w', 'kettle-1', 'moonster']);
+  const result = { motor: book.motor, rally: { cars } } as PrivateerResults;
+  for (won of [false, true]) {
+    const name = won ? 'Matador' : 'PICKUP';
+    expect(programme(book, cls).textContent).toContain('Mudwina' + name);
+    expect(entrant(result, row, book).textContent).toBe('Mudwina' + name);
+    expect(responsible('Mudwina', cars, book)).toBe('Mudwina · ' + name);
+    const grid = book.regulars(cls);
+    expect(grid.map(f => f.car)).toEqual(original.map(f => f.car));
+    expect(grid.find(f => f.name === 'Mudwina')!.livery.body).toBe(won ? undefined : 'pickup');
+  }
 });
 
 test('the programme follows the selected car from next weekend onto the start line', () => {

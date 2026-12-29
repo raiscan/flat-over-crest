@@ -89,7 +89,7 @@ export function truckTyres(wheels: Node[], { radius: r, tyre: w }: { radius: num
 }
 
 /** One wheel, in metres. Gravel, its ring, the road ring, road, snow and its ring. */
-export function truckPatterns(r: number, w: number, rim: number, level: number): Part[][] {
+export function truckPatterns(r: number, w: number, rim: number, level: number, gravel?: Part[]): Part[][] {
   const n = [56, 32, 16][level], deep = .042 * r, wall: Point[] = [[.68 * w, rim - .006, 80], [.85 * w, rim + .025, 200], [w, rim + (r - rim) * .43, 235], [w, .82 * r, 235]];
   function rough(snow: boolean) {
     const s = new Shape('tyre'), h = level === 2 ? 0 : deep;
@@ -108,5 +108,5 @@ export function truckPatterns(r: number, w: number, rim: number, level: number):
     }
     return s.part;
   };
-  return [[rough(false)], [ring('gravel')], [ring('road')], [road.part], [rough(true), ladder(r, w, level)], [ring('snow')]];
+  return [gravel ?? [rough(false)], [ring('gravel')], [ring('road')], [road.part], [rough(true), ladder(r, w, level)], [ring('snow')]];
 }

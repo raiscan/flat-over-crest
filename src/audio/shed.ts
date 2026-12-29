@@ -5,6 +5,15 @@ import type { HornSpec } from './horn';
 import type { CarSound } from './mixer';
 import { TRUCK_VOICES } from './trucks';
 
+// A short open pipe for every pot, left bank and right, in firing order. The belt drives the blower even at idle.
+const eight: EngineVoice = {
+  cylinders: 8, runners: [.78, 2.87, 3.02, .73, 2.8, .65, .79, 2.97], transmission: [1.53, .54, .49, 1.55, .61, 1.42, 1.38, .46],
+  pulseMs: 7.5, pressureScale: 1.43, riseMs: .22, decayMs: .57, reboundMs: 2.86, pipeMs: 3.77, shellMs: 3, pipeReflect: .17,
+  collectorDamping: .32, intake: 1.16, jitter: 244, roughness: .39, loadMs: 6, spoolMs: 15, turbos: 0, mesh: .86, bass: .43,
+  blower: true, cough: true, pops: [[.93, .02], [.83, .09], [.42, .22]], crack: 1, shrink: .29, howl: [107, 14, .55, .62],
+  edge: .7, rattle: 1.45, rasp: 1.32, level: .49,
+};
+
 /** A single fires once in two turns, except on the scooter. The twin fires left then right a full turn apart. */
 export const SHED_VOICES: Record<ShedCar | GarageBike, EngineVoice> = {
   secondwind: {
@@ -215,6 +224,9 @@ export const SHED_VOICES: Record<ShedCar | GarageBike, EngineVoice> = {
     cylinders: 0, runners: [], transmission: [], pulseMs: 0, pressureScale: 0, riseMs: 0, decayMs: 0, reboundMs: 0, pipeMs: 0,
     shellMs: 0, pipeReflect: 0, collectorDamping: 0, intake: 0, jitter: 0, roughness: 0, loadMs: 0, spoolMs: 0, turbos: 0, mesh: 0, bass: 0,
   },
+  stilts: { ...eight, runners: [1.64, 5.41, 5.3, 1.23, 4.96, 1.37, 1.5, 5.1], pulseMs: 9.1, pipeMs: 5.9, pipeReflect: .35, jitter: 198, bass: .58, rattle: 2.2, level: .44 },
+  pogo: eight,
+  sixpence: { ...eight, runners: [1.03, 3.84, 1.31, 4.36, 1.66, 3.36, .96, 4.04], transmission: [1.37, .67, 1.3, .52, 1.59, .49, 1.38, .56], shellMs: 4.2, roughness: .3, pipeMs: 4.2, intake: .82, bass: .34, rasp: 1.05, howl: [84, 17, .48, .82] },
 };
 
 /** One squeeze. Even a long press leaves room for the trick. */
@@ -284,6 +296,9 @@ export const SHED_HORNS: Record<ShedCar | GarageBike, HornSpec> = {
   // The bell that calls to dinner.
   soupkitchen: { tune: [[0, 932.3, .07], [.15, 932.3, .07], [.3, 932.3, .07], [.45, 1174.7, .24]], chord: [932.3, 1174.7], flare: 3300, ring: 5, soft: 1, attack: .003, scoop: 1, least: .26, level: .1 },
   soletrader: { tune: [], chord: [196], flare: 821, ring: 2, soft: .7, attack: .028, scoop: 1.3, least: .14, level: .14 },
+  stilts: { tune: [], chord: [122, 163], flare: 890, ring: 3.2, soft: .97, attack: .038, scoop: .74, least: .47, level: .12 },
+  pogo: { tune: [], chord: [239, 361, 482], flare: 1260, ring: 2.6, soft: .91, attack: .016, scoop: .82, least: .23, level: .102 },
+  sixpence: { tune: [], chord: [149, 183, 221], flare: 1060, ring: 4.6, soft: 1, attack: .029, scoop: .72, least: .32, level: .101 },
 };
 
 export const SHED_SOUNDS: Record<ShedCar | GarageBike, CarSound> = {
@@ -324,4 +339,7 @@ export const SHED_SOUNDS: Record<ShedCar | GarageBike, CarSound> = {
   centopiedi: { cabinHz: 1360, cabinTail: 0.8, tail: 1.18, body: 1.12, outsideHz: 6500, free: true, lever: 0.62 },
   soupkitchen: { cabinHz: 1180, cabinTail: 0.86, tail: 1.2, body: 1.16, outsideHz: 5200, free: true, lever: 0.56 },
   soletrader: { cabinHz: 9100, cabinTail: .8, tail: .63, body: .78, outsideHz: 10500, free: true, ground: .91, lever: 0 },
+  stilts: { cabinHz: 1090, cabinTail: .91, tail: 1.21, body: 1.24, outsideHz: 4900, free: true, lever: .61 },
+  pogo: { cabinHz: 2120, cabinTail: .92, tail: 1.3, body: 1.17, outsideHz: 7400, free: true, lever: .51 },
+  sixpence: { cabinHz: 1370, cabinTail: .87, tail: 1.23, body: 1.21, outsideHz: 6000, free: true, lever: .47 },
 };
