@@ -182,7 +182,7 @@ All five count as motorbikes. Each front tyre has its own spring. The rider move
 |---|---|---|---|
 | Kitami Four Candles | 10 coins | 248 kg | A 450 cc single. Both back wheels turn together. Open the throttle to bring the back round |
 | Honcho Bog Standard | 25 coins | 465 kg | A litre of V-twin. Low first gear, both axles locked below 9 m/s. Try it in deep snow |
-| Saetta Hit for Six | 45 coins | 532 kg | The 1.4 litre straight six makes about 270 hp at 13,000 rpm. At the cut, 14,000 rpm, the six pipes beat 700 times a second |
+| Saetta Hit for Six | Prize of the Rallycross World Cup | 532 kg | The 1.4 litre straight six makes about 270 hp at 13,000 rpm. At the cut, 14,000 rpm, the six pipes beat 700 times a second |
 | Wade That’ll Do | Shed | 382 kg | Four driven wheels. Fetch steadies a slide for 1.3 seconds |
 | Tuppence Bus Pass | Shed | 211 kg | A little twin under the seat. Four seconds between presses of the bell |
 
