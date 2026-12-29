@@ -29,6 +29,19 @@ test('a won truck keeps its three colours, number, stickers in the drawer, and t
   expect(saved).toEqual(before);
 });
 
+test('the old Moonster keeps its stickers through hand-back, a save and a fresh load', () => {
+  const saved = new Map([
+    ['foc.v1.purse', JSON.stringify({ things: ['car:moonster'] })],
+    ['foc.v1.settings', JSON.stringify({ car: 'moonster', cars: { moonster: { wrap: 'stars' } } })],
+  ]);
+  const store = () => ({ getItem: (k: string) => saved.get(k) ?? null, setItem: (k: string, v: string) => saved.set(k, v) } as unknown as Storage);
+  const records = new Records(store), purse = new Purse(STAGES, () => null, store);
+  const settings = records.settings();
+  expect(settings.cars.moonster.wrap).toBe('stars');
+  records.saveSettings(purse.handBack(settings, false));
+  expect(new Records(store).settings().cars.moonster.wrap).toBe('stars');
+});
+
 // Four samples made by the old truck before the rear axle and jet were fitted.
 const earlier = 'KgAAAJqZmZmZmbk/zQYAABsAAABPAQAAAAAAAAAAAH8AAP8AAP8AAAAAAAAAAFEBAAAAANT/AAAAf5QBAJQB/5cBA5cBAvf3UwEBAAAADAAAAAB/NAMANAP8NgMFNAMB7e1WAQIAAADf/wH/AX/hBP3nBPTaBAvVBAHn5w==';
 test('the same road, the same input, the same ghost down to the last byte', () => {

@@ -469,12 +469,9 @@ export const DEALER_ONLY = [
   'curvy', 'passe', 'blur', 'chaperone', 'cattlegrid', 'shortcrust', 'tentpeg', 'luggage', 'boxroom', 'treeline',  'knucklebone', 'brolly', 'hedgefund', 'halfstep', 'soprabito', 'foldaway', 'dressrehearsal', 'snowbun', 'quickmarch', 'feedbag',
 ] as const;
 /** Out of the shed behind the garage (src/shared/shed.ts): things with an engine that nobody asked for. They go on every road and round every circuit, and nothing they do counts: no time, no medal, no coin, no cup, no career */
-const FIRST_SHED = ['runnerbean', 'royal', 'potato', 'fishtank', 'puddle', 'margherita', 'longweekend', 'fullenglish', 'boilwash', 'kettle', 'sidekick', 'piggyback', 'dafter', 'marketday', 'greatgrandad', 'centopiedi', 'soupkitchen'] as const;
+const FIRST_SHED = ['runnerbean', 'royal', 'potato', 'fishtank', 'puddle', 'margherita', 'longweekend', 'fullenglish', 'boilwash', 'kettle', 'sidekick', 'piggyback', 'dafter', 'marketday', 'greatgrandad', 'centopiedi', 'soupkitchen', 'secondwind'] as const;
 // Keep every old machine in its place in both complete lists, including the bikes and the desert trucks.
-const MORE_SHED = [
-  'secondwind',
-  ...MONSTERS,
-] as const;
+const MORE_SHED = MONSTERS;
 export const SHED = [...FIRST_SHED, ...MORE_SHED] as const;
 export type ShedCar = (typeof SHED)[number];
 /** Motorbikes that stand in the garage and are bought with coins like a car. They win what a car wins, on every road and every circuit. Neither career and neither championship has a class for them, so they are no CARS */

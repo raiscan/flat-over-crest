@@ -1,12 +1,18 @@
 import { expect, test } from 'bun:test';
 import { vehicleState } from '../../src/game/pose.ts';
 import { MONSTERS } from '../../src/shared/monsters.ts';
-import { BIKES, Hit, SHED, liveryOf, type ShedCar, type SimEvent } from '../../src/contracts.ts';
+import { ALL_CARS, BIKES, CARS, DEALER_ONLY, HOUSE_CARS, Hit, SHED, TRUCKS, liveryOf, type ShedCar, type SimEvent } from '../../src/contracts.ts';
 import { Purse } from '../../src/game/purse.ts';
 import { DEFAULTS, Records } from '../../src/game/records.ts';
 import { neutral } from '../../src/game/input.ts';
 import { Shed } from '../../src/game/shed.ts';
 import { STAGES } from '../../src/stage/index.ts';
+
+test('the original house and full lists still come first, with Second Wind in its place', () => {
+  const old = ['runnerbean', 'royal', 'potato', 'fishtank', 'puddle', 'margherita', 'longweekend', 'fullenglish', 'boilwash', 'kettle', 'sidekick', 'piggyback', 'dafter', 'marketday', 'greatgrandad', 'centopiedi', 'soupkitchen', 'secondwind'] as const;
+  expect(Array.from(ALL_CARS)).toEqual([...CARS, ...DEALER_ONLY, ...old, ...BIKES, ...TRUCKS, ...MONSTERS]);
+  expect(HOUSE_CARS).toEqual([...CARS, ...BIKES, ...old, ...TRUCKS, ...MONSTERS]);
+});
 
 function shelf() {
   const map = new Map<string, string>(), store = () => ({ getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => { map.set(k, v); }, removeItem: (k: string) => map.delete(k) });

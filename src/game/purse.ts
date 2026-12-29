@@ -126,7 +126,7 @@ export class Purse {
     for (const id of HOUSE_CARS) {
       const own = out.cars[id], { fit, paint, plain } = own;
       if (own.wrap === 'gold' ? !this.golden(id) : own.wrap === 'dust' ? !this.arrived(id) : !this.has(`wrap:${own.wrap}`)) own.wrap = 'none';
-      if (!stickers(id)) own.wrap = 'none';
+      if (id !== 'moonster' && !stickers(id)) own.wrap = 'none'; // the old Moonster's stickers stay in the drawer
       if (CAR_SPEC[id].shed) { fit.tyres = 'team'; fit.springs = fit.gears = fit.engine = 0; } // nobody makes parts for them
       while (fit.engine && !this.has(`engine:${id}:${fit.engine}`)) fit.engine--;
       for (const zone of ZONES) { const metal = metalOf(paint[zone]); if (metal >= 0 && !this.has(`paint:${metal as 0 | 1 | 2}`)) paint[zone] = zone === 'primary' ? plain : CAR_SPEC[id].works[zone]; }
