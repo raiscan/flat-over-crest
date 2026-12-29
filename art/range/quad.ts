@@ -11,7 +11,7 @@ const { sin, cos, PI } = Math;
 function wheel(p: Press, hub: string, at: V, s: number, r: number, w: number, racing: boolean) {
   const n = p.count(40, 22, 12), face = mul(X, s), lip = r * (racing ? .657 : .515), tyre = [[-1, .5], [-1, .68], [-.94, .83], [-.78, .923], [-.4, .95], [.4, .95], [.78, .923], [.94, .83], [1, .68], [1, .5]];
   p.node(hub, at);
-  p.lathe(hub, 'tyre', at, face, tyre.map(([x, y]) => [x * w, y * r]), n, (_, u, v) => [u, v / 9]);
+  p.lathe(hub, 'tyre', at, face, tyre.map(([x, y]) => [x * w, y * r]), n, (_, u, v) => [1 - u, v / 9]);
   if (p.lod < 2) for (let i = 0; i < 24; i++) for (const k of sides) {
     const a = (i + k * .14) * PI / 12, out: V = [0, cos(a), sin(a)], along: V = [0, -sin(a), cos(a)];
     const tread = plus(plus(at, out, .949 * r), X, k * w * .43);
