@@ -6,7 +6,7 @@ import { ONESIE } from '../../src/shared/onesies.ts';
 import { Purse } from '../../src/game/purse.ts';
 import { DEFAULTS, Records } from '../../src/game/records.ts';
 import { Shed } from '../../src/game/shed.ts';
-import { frameOf } from '../../src/shared/bikes.ts';
+import { stickers } from '../../src/shared/shed.ts';
 import { STAGES, TRACKS } from '../../src/stage/index.ts';
 import { TrickSign } from '../../src/ui/shed.ts';
 import type { Ctx } from '../../src/ui/core.ts';
@@ -166,11 +166,11 @@ test('the last tile takes them all, then up and down stay in their column', () =
   ui.dispose();
 });
 
-test('the solo bikes and board have numbers and paint, and no stickers', () => {
+test('the solo bikes, quads and board have numbers and paint, and no stickers', () => {
   const { root, ui, shed } = game(); shed.open('all'); ui.go('garage');
   for (const [i, dot] of root.querySelectorAll('.foc-mark').slice(-SHED.length).entries()) {
     dot.click(); const rows = root.querySelectorAll('.foc-row').filter(r => r.style.display !== 'none').map(r => r.querySelector('.k')!.textContent);
-    expect(rows.includes('Stickers')).toBe(!frameOf(SHED[i]!) && SHED[i] !== 'piggyback'); expect(rows).toContain('Start number'); expect(rows).toContain('Paint');
+    expect(rows.includes('Stickers')).toBe(stickers(SHED[i]!)); expect(rows).toContain('Start number'); expect(rows).toContain('Paint');
   }
   ui.dispose();
 });

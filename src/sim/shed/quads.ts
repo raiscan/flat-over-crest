@@ -1,5 +1,6 @@
 /** The tyres lean out under the rider. The rider goes the other way. */
 import { Surface, type SimEvent, type Trick, type VehicleState } from '../../contracts';
+import { CALL } from '../../shared/quads';
 import { TUMBLE } from '../../shared/bikes';
 import { clamp, saturate } from '../../shared/mathx';
 import { dsin } from '../../stage/dmath';
@@ -33,12 +34,19 @@ function lock(car: VehicleState, i: number) {
   a.spin = b.spin = (a.spin + b.spin) * .5;
 }
 
-function ride(): Antics {
+function ride(button?: 'fetch'): Antics {
+  let pressed = false;
   let from = 0, down = 0, falls = 0, safe = 0, air = 0;
   return {
-    reset(car) { car.shed = [1, 0, 0, 0]; down = falls = safe = air = 0; },
-    hands(_b, hands, events) {
+    reset(car) { pressed = false; car.shed = [1, 0, 0, 0]; down = falls = safe = air = 0; },
+    hands({ car, dt, held }, hands, events) {
       from = events.length;
+      if (button) {
+        const state = car.shed!;
+        state[0] = saturate(state[0] + dt / CALL);
+        if (hands.aero && !pressed && !down && !held && state[0] === 1) { state[0] = 0; signal(car, events, button); }
+        pressed = !!hands.aero;
+      }
       if (down) hands.throttle = hands.steer = hands.handbrake = hands.brake = 0;
     },
     push(b) {
@@ -59,6 +67,11 @@ function ride(): Antics {
       const rise = Math.max(0, w[2].travel + w[3].travel - w[0].travel - w[1].travel);
       b.nose -= c.mass * (Math.max(0, b.push / c.mass - 4.8) * help * .49 + Math.max(0, rise - .24) * (4 + 7 * help));
       if (!w[0].contact && !w[1].contact) b.nose -= c.pitchInertia * (Math.max(0, b.pitchRate) * 9 + 14 * Math.max(0, b.pitch - .22));
+      // The dog gathers up a straying tail. No extra speed on the straight.
+      if (button === 'fetch' && state[0] * CALL < 1.3) {
+        b.shove -= c.mass * clamp(b.aside * 2.8, -5, 5);
+        b.turn -= c.yawInertia * 3 * b.yawRate;
+      }
       const weight = 81 * c.gravity;
       b.lean -= weight * .236 * state[2]; b.nose -= weight * .147 * state[3];
       // A locked axle winds up across the road on dry tar and skips as it releases.
@@ -126,8 +139,18 @@ const bog: Changes = {
   driver: { ...racer.driver, paceRange: .36 },
 };
 
+const farm: Changes = {
+  ...bog,
+  chassis: { ...bog.chassis, mass: 382, front: .45, cg: .614, spring: 10500, drag: .716, yawInertia: 195, pitchInertia: 185 },
+  drive: {
+    ...bog.drive, idle: 1120, launch: 3130, resume: 7050, shiftUp: 6670, shiftDown: 3370, speeds: [16, 29, 48, 67, 86, 106],
+    torque: [14, 27, 37, 42, 45, 45, 42, 33, 27], engineBrake: 12, inertia: 1.17, brake: 5110, revRise: 12200,
+  },
+};
+
 export const quads = {
-  bog: { changes: bog, antics: ride },
-  candles: { changes: racer, antics: ride },
-  six: { changes: six, antics: ride },
+  collie: { changes: farm, antics: () => ride('fetch') },
+  bog: { changes: bog, antics: () => ride() },
+  candles: { changes: racer, antics: () => ride() },
+  six: { changes: six, antics: () => ride() },
 } satisfies Record<string, Machine>;

@@ -267,6 +267,11 @@ def bog():
     word(512, 705, "BOG STANDARD", 115, navy)
     sheet('#11161a'); clocks('#12171c', cream, '#929ca2', red, 'H', 9, 160)
 
+def collie():
+    board('WADE', navy, navy)
+    word(512, 705, "THAT'LL DO", 115, navy)
+    sheet('#11161a'); clocks('#12171c', cream, '#929ca2', red, 'W', 8, 120)
+
 def kettle():
     """Hardly any paint on it: the frame, and brass clocks for the steam and the speed."""
     board('TUPPENCE', '#5a3214', '#5a3214')
@@ -311,7 +316,7 @@ def settee():
     way = [(256, 511), (250, 452), (214, 410), (226, 356), (292, 326), (300, 256)]; d.line(way, '#0c0e11', 26, joint='curve'); d.line(way, '#f08a3c', 17, joint='curve')
     d.polygon([(250, 424), (228, 474), (250, 462), (272, 474)], '#ffffff'); d.rounded_rectangle((372, 270, 498, 322), radius=10, fill='#0c0e11'); word(435, 296, 'A 7', 34, '#ffffff')
 
-{'puddle': puddle, 'margherita': margherita, 'billycan': billycan, 'conker': conker, 'mousetrap': mousetrap, 'lighthouse': lighthouse, 'elbows': elbows, 'carryon': carryon, 'organetto': organetto, 'teaspoon': teaspoon, 'longweekend': longweekend, 'fullenglish': fullenglish, 'boilwash': boilwash, 'kettle': kettle, 'toaster': toaster, 'settee': settee, 'tembo': tembo, 'tabby': tabby, 'carousel': carousel, 'bog': bog, 'candles': candles, 'six': six}[bike]()
+{'puddle': puddle, 'margherita': margherita, 'billycan': billycan, 'conker': conker, 'mousetrap': mousetrap, 'lighthouse': lighthouse, 'elbows': elbows, 'carryon': carryon, 'organetto': organetto, 'teaspoon': teaspoon, 'longweekend': longweekend, 'fullenglish': fullenglish, 'boilwash': boilwash, 'kettle': kettle, 'toaster': toaster, 'settee': settee, 'tembo': tembo, 'tabby': tabby, 'carousel': carousel, 'collie': collie, 'bog': bog, 'candles': candles, 'six': six}[bike]()
 mask.save(here / 'livery_mask.png', optimize=True)
 film.save(here / 'livery_decals.webp', lossless=True, method=5)
 panel.save(here / 'dash_col.webp', quality=94, method=5)

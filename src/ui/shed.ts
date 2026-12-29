@@ -70,7 +70,7 @@ export const SHED_CSS = css`
 .foc-shed .shelf { position: absolute; left: 0; top: 100u; bottom: 108u; width: 672u; display: grid; grid-template-columns: repeat(${ACROSS}, 1fr); grid-template-rows: repeat(${Math.ceil(SHED.length / ACROSS)}, minmax(0, 1fr)); grid-auto-rows: 65u; gap: 13u; }
 .foc-shed .tile { position: relative; background: rgba(10,12,13,.84); border: var(--hairline) solid var(--hair); border-radius: 10u; display: flex; flex-direction: column; justify-content: center; align-items: center; transition: transform .2s var(--ease), background .15s; }
 .foc-shed .picture { position: absolute; inset: 0 0 38u; background: center / contain no-repeat; display: grid; place-items: center; }
-.foc-shed .picture .foc-trick-pic { width: 92u; height: 92u; }
+.foc-shed .picture .foc-trick-pic { width: 92u; height: min(92u, 100%); }
 .foc-shed .picture[style*="background-image"] .foc-trick-pic { display: none; }
 .foc-shed .tile b { position: absolute; bottom: 13u; font: 600 29u/1 'FOC Cond', sans-serif; text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; }
 .foc-shed .tile .foc-ico { display: none; position: absolute; top: 12u; right: 12u; width: 26u; height: 26u; }
@@ -230,6 +230,8 @@ export function trickPic(id: ShedCar | 'door' | 'wink', who?: Settings['coDriver
       pic.append(pen('M9 34q3-21 24-21 19 0 22 19l-4 3Z', '#b9a16a', '#b9a16a', 2), pen('M12 33q14-7 34 0 9 1 14 8-23-6-48-8Z', '#8a744a', '#8a744a', 2), pen('M32 13v19M20 17l4 15M45 17l-3 15', 'none', dark, 2), dot(32, 12, 3), pen('M14 52q9 7 18 0 9 7 18 0', 'none', white, 5)); break;
     case 'centopiedi':
       pic.append(...[0, 1, 2, 3].map(i => dot(12 + i * 13, 38 - [0, 9, 9, 0][i]!, 8.5, i % 2 ? '#5fae4e' : '#b9d77a')), pen('M9 48v8m13-17v8m13-8v8m13 1v8', 'none', white, 3), pen('M52 30q1-12 8-15M48 30q-2-13 4-18', 'none', white, 2.5), dot(54, 36, 2, dark)); break;
+    case 'collie':
+      pic.append(pen('M7 7L27 16H37L57 7L53 42L32 58L11 42Z', dark, white, 3), pen('M32 13L37 32L47 43L32 56L17 43L27 32Z', white, white, 2), dot(21, 29, 4, yellow), dot(43, 29, 4, yellow), dot(32, 42, 6, dark), pen('M26 54Q32 65 38 54', red, red, 3)); break;
     case 'soupkitchen':
       pic.append(pen('M10 30h36v14q0 11-11 11H21q-11 0-11-11Z', red, red, 2), pen('M7 29h42', 'none', white, 4), pen('M46 34h13', 'none', white, 5), pen('M20 22q-5-5 0-10m9 10q-5-5 0-10m9 10q-5-5 0-10', 'none', white, 3)); break;
     case 'sidekick':
@@ -280,7 +282,7 @@ export class TrickSign {
   remove(): void { this.el.remove(); toggle(this.horn, 'trick', false); }
 }
 
-export const PASSWORD: Record<ShedCar, string> = { runnerbean: 'mop', royal: 'tilt', potato: 'boing', fishtank: 'blub', puddle: 'zoom', margherita: 'yum', longweekend: 'doze', fullenglish: 'beans', boilwash: 'socks', kettle: 'choo', sidekick: 'boot', piggyback: 'oink', dafter: 'hiss', marketday: 'leek', greatgrandad: 'ahem', centopiedi: 'wave', soupkitchen: 'soup' };
+export const PASSWORD: Record<ShedCar, string> = { runnerbean: 'mop', royal: 'tilt', potato: 'boing', fishtank: 'blub', puddle: 'zoom', margherita: 'yum', longweekend: 'doze', fullenglish: 'beans', boilwash: 'socks', kettle: 'choo', sidekick: 'boot', piggyback: 'oink', dafter: 'hiss', marketday: 'leek', greatgrandad: 'ahem', centopiedi: 'wave', soupkitchen: 'soup', collie: 'woof' };
 export function deed(id: ShedCar, shed: NonNullable<UIHost['shed']>): string {
   switch (id) {
     case 'runnerbean': return 'Yours already.';
@@ -299,6 +301,7 @@ export function deed(id: ShedCar, shed: NonNullable<UIHost['shed']>): string {
     case 'marketday': return 'Drive across the grass for ten seconds.';
     case 'greatgrandad': return 'Finish a road without going over 50 km/h (31 mph). He never does.';
     case 'centopiedi': return 'Drive fifty metres backwards.';
+    case 'collie': return 'Go five metres backwards on the grass.';
     case 'soupkitchen': return 'Finish a road at night. Supper is on the stove.';
   }
 }

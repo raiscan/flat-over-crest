@@ -82,3 +82,12 @@ test('both axles lock for the climb in deep snow', () => {
   run(v, 210, gas());
   expect(v.state.s).toBeGreaterThan(21);
 });
+
+test('a whistle gathers up a skid after the handbrake comes off', () => {
+  const skid = (aero: boolean) => {
+    const v = fixture().vehicle('collie');
+    v.place(0, 0, true, 15); run(v, 41, gas(.8, .59, 0, 1)); run(v, 30, { ...gas(.6), aero });
+    return Math.abs(slipAngle(v.state));
+  };
+  expect(skid(true)).toBeLessThan(.5 * skid(false));
+});

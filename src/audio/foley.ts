@@ -10,7 +10,7 @@ const seconds = {
   sizzle: SPIT + .1,
   spin: SPIN + .5,
   whistle: WHISTLE + .2, match: .7,
-  toss: 1.3, cap: .62, wave: .95, dinner: 1.62, steam: 1.75,
+  fetch: 1.1, toss: 1.3, cap: .62, wave: .95, dinner: 1.62, steam: 1.75,
 };
 export type Noise = keyof typeof seconds;
 
@@ -276,6 +276,14 @@ export function strike(what: Noise, take: number): Float32Array {
       // The lid dances on the steam below the whistle of the horn: tin on copper, faster and faster, and a long breath.
       air(.02, 700, 7600, .7, .26, .5); air(.3, 1800, 9400, .6, .16, .4);
       for (let t = .16, gap = .15; t < WHISTLE - .1; t += gap, gap = Math.max(.045, gap * .93)) { tin(t, (690 + 60 * rand()) * k, .05 + .05 * rand()); }
+      break;
+    case 'fetch':
+      // A short rising whistle, then two barks from the rack.
+      ring(0, 1970 * k, .067, .26, 1180, .063);
+      for (const t of [.32, .61]) {
+        air(t, 510, 1940, .057, .34, .019);
+        for (let i = 1; i <= 7; i++) ring(t, 241 * k * i, .044, .39 / (1 + Math.abs(i - 3)), 513 * k * i, .047);
+      }
       break;
     case 'toss':
       // Leaves through the air, one bunch after the other. The first of them are down before the last sets off.

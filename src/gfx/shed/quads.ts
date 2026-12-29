@@ -1,5 +1,5 @@
-import { CAR_SPEC, type CarId, type Vec3 as V } from '../../contracts.ts';
-import { QUADS, TANDEM, type Quad } from '../../shared/quads.ts';
+import { CAR_SPEC, type CarId, type Quat, type Vec3 as V } from '../../contracts.ts';
+import { CALL, QUADS, TANDEM, type Quad } from '../../shared/quads.ts';
 import { smoothstep } from '../../shared/mathx.ts';
 import { angles, Figure, offset, turn } from './crew.ts';
 import type { Act, Place } from './index.ts';
@@ -11,6 +11,8 @@ export function act(id: CarId): Act {
   const { grip: [x, y, z], hip, peg, mate, rest, dials } = QUADS[id as Quad];
   const rider = new Figure('rider'), reader = new Figure('mate'), bars = pose(), hand: V = [0, 0, 0], up = pose(), part = pose();
   const spin = [0, 0], rocker = [0, 0], point: V = [0, 0, 0], hub = pose(), height = [0, 0], spec = CAR_SPEC[id];
+  const dog = pose(), head = pose(), tail = pose(), turnHead: Quat = [0, 0, 0, 1];
+  dog.at[1] = 1; dog.at[2] = .956;
   const pivot = z - .085;
   bars.at[1] = y; bars.at[2] = pivot;
   let along = false, inside = false, fall = 0, speed = 0, rpm = 0;
@@ -38,6 +40,16 @@ export function act(id: CarId): Act {
       for (let i = 0; i < 4; i++) bump = Math.max(bump, Math.abs(wheels[i].travel));
       const stand = inside ? 0 : smoothstep(2, 8, speed) * Math.max(smoothstep(.058, .145, bump), smoothstep(.015, .18, car.airTime));
       angles(bars.q, steer, 0, 0);
+      if (id === 'collie') {
+        const t = CALL * (state?.[0] ?? 1), call = Math.max(0, 1 - t), wrong = fall || Math.abs(car.d) > 3.4 || car.speed < -1;
+        const wag = Math.sin(13 * m.time) * (.16 + call * .75);
+        angles(dog.q, 0, -.09 * stand, -.29 * side);
+        offset(head.at, dog.at, dog.q, -.247, .373, 0);
+        angles(turnHead, wrong ? -1.14 : -.22 - .59 * call, .12 * side, (wrong ? .43 : 0) + .16 * call * Math.sin(t * 21));
+        turn(head.q, dog.q, turnHead);
+        offset(tail.at, dog.at, dog.q, .203, .324, 0); angles(turnHead, wag, 0, call * .69);
+        turn(tail.q, dog.q, turnHead);
+      }
       rider.pegs(.023 * side, hip[0], hip[1] - .086 * reach, stand, side);
       rider.bank -= .19 * side; rider.lean += .17 * reach + .2 * smoothstep(16, 46, speed); rider.look = -.27 * side;
       for (let s = -1; s <= 1; s += 2) {
@@ -53,6 +65,9 @@ export function act(id: CarId): Act {
         for (let s = -1; s <= 1; s += 2) {
           offset(hand, chest.at, chest.q, s * .16, s < 0 ? .11 : .3, s < 0 ? -.065 : .16);
           reader.hand(s, hand[0], hand[1], hand[2]).foot(s, s * rest[0], rest[1], rest[2]).knee(s, s * .55, .35, -1);
+        }
+        if (id === 'collie') {
+          reader.hand(1, .22 + .06 * side, mate[0] + .12 + .14 * stand, mate[1] - .205).elbow(1, 1, -.5, -.1);
         }
         if (fall) reader.tumble(fall, Math.floor(state![1]) + 1, roll < 0 ? 1 : -1);
         reader.solve(m, false);
@@ -72,6 +87,10 @@ export function act(id: CarId): Act {
         }
         return hub;
       }
+      if (name === 'dog') return dog;
+      if (name === 'dog_head') return head;
+      if (name === 'dog_tail') return tail;
+      if (name === 'lamb') { if (!along) return null; name = 'crew_mate_chest'; }
       if (name === 'bars') return bars;
       if (name === 'needle_rpm' || name === 'needle_speed') {
         const a = 1.135 - 2.27 * Math.min(1, name === 'needle_rpm' ? rpm / dials[0] : speed * 3.6 / dials[1]);

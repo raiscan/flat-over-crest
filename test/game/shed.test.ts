@@ -1,5 +1,6 @@
+import { vehicleState } from '../../src/game/pose.ts';
 import { expect, test } from 'bun:test';
-import { BIKES, Hit, SHED, type ShedCar, type SimEvent } from '../../src/contracts.ts';
+import { BIKES, Hit, SHED, Surface, type ShedCar, type SimEvent } from '../../src/contracts.ts';
 import { Purse } from '../../src/game/purse.ts';
 import { DEFAULTS, Records } from '../../src/game/records.ts';
 import { neutral } from '../../src/game/input.ts';
@@ -131,4 +132,13 @@ test('a machine this version has never heard of stays in the book, and nonsense 
   const { map, store } = shelf(); map.set('foc.v1.shed', JSON.stringify({ v: 1, cars: ['potato', 'hovercraft'], knocks: 1, splashes: 0, times: {} })); const a = new Shed(store);
   expect(a.has('potato')).toBe(true); a.open('royal'); expect(JSON.parse(map.get('foc.v1.shed')!).cars).toEqual(['potato', 'hovercraft', 'royal']);
   for (const cars of [[7], [null], ['<b>']]) { map.set('foc.v1.shed', JSON.stringify({ v: 1, cars, knocks: 0, splashes: 0, times: {} })); expect(new Shed(store).has('potato')).toBe(false); }
+});
+
+test('the dog comes after five metres backwards, with every wheel on the grass in the same run', () => {
+  const s = new Shed(shelf().store), car = vehicleState();
+  for (const w of car.wheels) { w.contact = true; w.surface = Surface.Grass; }
+  car.gear = 1; expect(s.drove(car, 5, 1)).toBeNull();
+  car.gear = -1; car.wheels[0].contact = false; expect(s.drove(car, 5, 1)).toBeNull();
+  car.wheels[0].contact = true; expect(s.drove(car, 4, 1)).toBeNull();
+  s.begin(); expect(s.drove(car, 2, 1)).toBeNull(); expect(s.drove(car, 3, 1)).toBe('collie');
 });
