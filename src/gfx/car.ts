@@ -340,6 +340,7 @@ export class Car implements Drawable {
     this.people = mine?.people ?? new People(r, GHOST);
     this.rig = new Rig(r); this.ghostRig = new Rig(r); this.prog = compileSurface(r.g, SOLID); this.glassP = mine?.glassP ?? r.g.program('car:glass', GLASS_VERTEX, GLASS_FRAGMENT); this.dropsP = mine?.dropsP ?? r.g.program('car:drops', DROPS_VERTEX, DROPS_FRAGMENT); this.ribbons = new Ribbons(mine?.ribbons.paint ?? r.g.program('car:ribbons', GLASS_VERTEX, RIBBON_FRAGMENT(COMMON_CAR)), mine?.ribbons.light ?? r.g.program('car:ribbon light', FULL_VERTEX, RIBBON_LIGHT)); this.glass = { order: 50, draw: c => { this.shine(c); this.drawGlass(c); }, motion: c => this.moveDrops(c) };
   }
+  get clothes() { return this.people.ready; }
   /** fetch the chosen car if it is not here yet; the old one stays until the new one is ready */
   async choose(id: CarId, mate?: CoDriverId) {
     this.want = id; this.reader = mate; this.shell = monsterFrame(id) ? bodyFor(id, this.livery(id).body) : undefined;
@@ -353,7 +354,7 @@ export class Car implements Drawable {
   private async bring() {
     while (!this.chosen()) {
       const id = this.want, mate = this.reader, shell = this.shell, current = () => this.want === id && this.reader === mate && this.shell === shell;
-      const m = await CarModel.load(this.r.g, id, false, this.model || shell ? { look: this.livery(id), current } : undefined, mate)
+      const m = await CarModel.load(this.r.g, id, false, this.model || shell ? { look: this.livery(id), current } : undefined, mate, this.clothes)
         .catch(e => { if (current()) throw e; return null; });
       if (!m) continue;
       if (!current()) { m.dispose(); continue; }
@@ -374,7 +375,7 @@ export class Car implements Drawable {
   async ready(whole = false) {
     do {
       if (!this.chosen()) await (this.loading ?? this.choose(this.want, this.reader));
-      if (whole) { await this.model?.whole; if (this.model?.crew.length) await this.people.ready; }
+      if (whole) await this.model?.whole;
       await this.model?.painted();
     } while (!this.chosen());
   }
@@ -477,7 +478,7 @@ export class Car implements Drawable {
     const mate = id === 'piggyback' ? this.coDriver : undefined; if (this.ghostModel?.id === id && this.ghostModel.mate === mate) return this.ghostModel;
     if (!this.ghostLoading) {
       this.ghostLoading = true;
-      void CarModel.load(this.r.g, id, false, undefined, mate).then(m => {
+      void CarModel.load(this.r.g, id, false, undefined, mate, this.clothes).then(m => {
         m.paint(this.livery(id), this.metal); if (this.ghostModel && this.ghostModel !== this.model) this.ghostModel.dispose(); this.ghostModel = m;
       }, e => {
         console.warn('The ghost drives our own car for now', e); return new Promise<void>(r => setTimeout(r, 5000)); /* asked again with every picture, but the line may rest */

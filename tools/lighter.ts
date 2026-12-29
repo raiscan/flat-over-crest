@@ -206,7 +206,7 @@ export function lightModel(f: string, raw: Buffer, smaller: Buffer[] = []): Prom
     .filter(([, m]) => Object.keys(m.textures ?? {}).length).map(([name]) => name) : null;
   const pairs = f.endsWith('/car.glb') || /^(props|animals|plants|rocks)\//.test(f);
   const car = /^car\/([^/]+)\/car(?:_lod[12])?\.glb$/.exec(f)?.[1] ?? (f.startsWith('onesies/') ? 'piggyback' : undefined);
-  return once(['model', fineness(f), PACKER, pictures, pairs, ...car ? [CREW] : [], ...smaller.length ? [SMALLER] : []], [raw, ...smaller], async () => {
+  return once(['model', fineness(f), PACKER, pictures, pairs, ...car ? [CREW, car] : [], ...smaller.length ? [SMALLER] : []], [raw, ...smaller], async () => {
     const parse = (b: Buffer) => {
       const ns = parseGLB(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer);
       return car ? undress(ns, car) : ns;

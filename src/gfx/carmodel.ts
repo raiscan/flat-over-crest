@@ -188,10 +188,15 @@ export class CarModel {
    * In two steps: first the second level of detail in its paint, less than a third of the megabytes, which from where one stands in the garage looks the same;
    * then (`whole`) what is only seen from close by: every screw, the needles, the bumps in rubber and cloth.
    */
-  static async load(g: Device, id: CarId, guest = false, choice?: Choice, mate?: CoDriverId): Promise<CarModel> {
+  static async load(g: Device, id: CarId, guest = false, choice?: Choice, mate?: CoDriverId, clothes?: Promise<void>): Promise<CarModel> {
     const files = lightFiles(id); expect(files);
     const m = new CarModel(g, id, guest, mate);
-    try { return await m.bring(choice); }
+    try {
+      await m.bring(choice);
+      // Even the first, lighter model would show a helmet with nobody under it.
+      if (m.crew.length && clothes) await clothes;
+      return m;
+    }
     catch (problem) { m.dispose(); throw problem; }
     finally { forget(files); }
   }
@@ -287,7 +292,7 @@ export class CarModel {
 
   /** position f32x3, normal s16x4, uv f32x2, colour u8x4, (part, material, and for tyres `outline`: under, lean) u8x4 */
   private async build(nodes: Node[], level: number, live = true): Promise<Lod> {
-    const hats = !level && this.crew.length && this.id !== 'soletrader' ? roundHelmets(nodes) : null;
+    const hats = !level && !room.small && this.crew.length && this.id !== 'soletrader' ? roundHelmets(nodes) : null;
     const wheel = (n: Node) => WHEELS.indexOf(n.name), all = nodes.filter(n => n.parts.length).sort((a, b) => wheel(a) - wheel(b)), ends: number[] = [], sets: number[] = []; let from = 0;
     const truck = this.truckWheels, wheels = this.shaped ? all.filter(n => wheel(n) >= 0) : [], spec = CAR_SPEC[this.id];
     const own = this.id === 'moonster' ? matadorTyres(wheels, level) : truck ? truckTyres(wheels, spec, spec.radius === .6 ? .33 : .35, level)

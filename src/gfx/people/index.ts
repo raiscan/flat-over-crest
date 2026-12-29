@@ -26,7 +26,7 @@ function once() {
   });
 }
 
-/** The player and guests draw from these same three buffers. Neither changing car nor opening the garage waits on the tailor. */
+/** The player and guests draw from these same three buffers. A car with a crew waits for the first set. There is no more to make on changing car. */
 export class People {
   readonly ready: Promise<void>;
   private programs: SurfacePrograms;
