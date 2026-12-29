@@ -1,0 +1,206 @@
+/** The tyres of a hill bike work along the slope. The wheelbase, not a metre of road in the middle of the hill, says how steep it is. */
+import { Surface, type Aids, type Controls, type Ground, type GroundHit, type SimEvent, type StageData, type Vehicle } from '../contracts.ts';
+import type { Bike } from '../shared/bikes.ts';
+import { hillById, type Hill } from '../shared/climb.ts';
+import { LEVELS } from '../shared/help.ts';
+import { clamp, lerp, saturate, smoothstep } from '../shared/mathx.ts';
+import { vehicleState } from '../shared/pose.ts';
+import { datan, dcos, dsin } from '../stage/dmath.ts';
+import { Powertrain } from './powertrain.ts';
+import { MACHINES } from './shed/index.ts';
+import type { Lean } from './shed/lean.ts';
+import { tuningFor, type Tuning } from './tuning.ts';
+
+const HZ = 120, dt = 1 / HZ;
+export type End = 'top' | 'back' | 'stuck' | 'out' | 'rock';
+
+/** The team puts a big sprocket on the back. The road bikes already have enough torque to spin a knobbly tyre. */
+function forHill(id: Bike, t: Tuning) {
+  const d = t.drive, reduction = id === 'kettle' ? .43 : clamp(Math.max(...d.torque) * d.limit * .377 * d.efficiency / (d.speeds[1] * t.chassis.mass * 11.7), .54, .95);
+  return { ...t, chassis: { ...t.chassis, hz: HZ }, drive: { ...d, speeds: d.speeds.map(k => k * reduction) } };
+}
+
+export class HillBike implements Vehicle {
+  readonly state = vehicleState();
+  readonly hill: Hill;
+  readonly mass: number;
+  readonly tuning: Tuning;
+  private readonly engine: Powertrain;
+  private readonly lean: Lean;
+  private readonly tyre: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, s: 0, d: 0, wet: 0, surface: Surface.Rock };
+  private aids: Aids = LEVELS.medium;
+  private held = false;
+  private accumulator = 0;
+  private request = 0;
+  /** position of the driven tyre */
+  private x = 0;
+  private s = 0;
+  private yaw = 0;
+  private roll = 0;
+  private pitch = 0;
+  private lift = 0;
+  private tip = 0;
+  private spin = 0;
+  private lost = 0;
+  private bounce = 0;
+  private rise = 0;
+  started = false;
+  end: End | null = null;
+  height = 0;
+  markX = 0;
+  markS = 0;
+  time = 0;
+  after = 0;
+
+  constructor(readonly stage: StageData, private readonly ground: Ground, readonly id: Bike, tuning = tuningFor(id)) {
+    this.hill = hillById(stage.spec.id)!;
+    this.tuning = forHill(id, tuning);
+    this.mass = this.tuning.chassis.mass;
+    this.lean = MACHINES[id].lean!(this.tuning);
+    this.engine = new Powertrain(this.tuning);
+    this.place(0);
+  }
+
+  setAids(aids: Aids | null) { this.aids = aids ?? LEVELS.medium; }
+  setAutoGears(auto: boolean) { this.engine.automatic = auto; }
+  setHeld(held: boolean) { this.held = held; }
+  turnOff() {}
+  meet() {} // one rider at a time
+
+  place(s: number, x = 0, again = true, fast = 0) {
+    const car = this.state, { chassis: b, drive } = this.tuning;
+    this.engine.reset();
+    car.shed = [1, 0, 0, 0]; car.gear = 1; car.rpm = drive.idle; car.shifting = car.limiter = false;
+    car.throttle = car.brake = car.handbrake = car.airTime = car.boost = car.handwheel = 0;
+    car.vel.fill(0); car.angVel.fill(0);
+    for (const w of car.wheels) { w.steer = w.travel = w.spin = w.spinRate = w.slipLat = w.slipLong = 0; }
+    this.end = null; this.started = fast > 0 || s > 0; car.speed = fast;
+    this.request = this.accumulator = this.time = this.after = this.lost = this.bounce = this.rise = this.lift = this.tip = this.yaw = this.roll = this.spin = 0;
+    this.markS = this.markX = this.height = 0;
+    this.x = x; this.s = s - b.wheelbase / 2;
+    this.pitch = 0; this.pitch = this.slope();
+    this.publish();
+  }
+
+  step(seconds: number, controls: Controls, events: SimEvent[]) {
+    if (controls.shiftUp || controls.shiftDown) this.request = Number(controls.shiftUp) - Number(controls.shiftDown);
+    this.accumulator += seconds * HZ;
+    while (this.accumulator >= 1 - 1e-10) { this.tick(controls, events); this.accumulator--; }
+  }
+
+  /** Project the wheelbase onto the ground, then take the chord between the two contact patches. */
+  private slope() {
+    const { ground, x, s, yaw } = this, base = this.tuning.chassis.wheelbase, y = ground.height(x, -s);
+    const reach = base * Math.max(.35, dcos(this.pitch - this.lift));
+    return datan((ground.height(x - reach * dsin(yaw), -s - reach * dcos(yaw)) - y) / reach);
+  }
+
+  private finish(end: End, events: SimEvent[]) {
+    this.end = end;
+    if (end === 'top') this.height = this.hill.rise;
+    else {
+      const car = this.state;
+      events.push({ type: 'trick', what: 'fall', pos: [...car.pos], size: end === 'back' ? 1 : .6 });
+      if (end === 'back') this.rise = 2.2;
+    }
+  }
+
+  private tick(hands: Controls, events: SimEvent[]) {
+    if (this.held) return;
+    const car = this.state, { chassis: c, drive: d, tyres, surfaces } = this.tuning;
+    if (this.end) { this.coast(events); return; }
+    if (!this.started) {
+      if (hands.throttle < .04) {
+        this.yaw = clamp(this.yaw - hands.steer * dt * .65, -.63, .63);
+        this.s = -c.wheelbase * dcos(this.yaw) / 2; this.x = c.wheelbase * dsin(this.yaw) / 2;
+        this.publish(); return;
+      }
+      this.started = true;
+    }
+    this.time += dt;
+    const h = this.ground.sample(this.x, -this.s, this.tyre), v = car.speed, g = c.gravity, a = this.slope(), normal = g * dcos(a);
+    const surface = surfaces[h.surface], help = this.aids.slides * .25, line = this.aids.lane * .25;
+    const stick = clamp(hands.steer + line * this.yaw * 2.4 * (1 - .7 * Math.abs(hands.steer)), -1, 1);
+    const rate = this.lean.rate(v, surface[0]), to = datan(-stick * this.lean.top(v, surface[0]) / g), roll = this.roll;
+    this.roll += clamp((to - roll) * this.lean.pull, -rate, rate) * dt;
+    const turn = (g * dsin(this.roll) / dcos(this.roll)) / Math.max(3, v) * (1 - .82 * saturate(this.lift * 2.5));
+    this.yaw = clamp(this.yaw + turn * dt, -1.18, 1.18);
+    car.handwheel = datan(turn * c.wheelbase / Math.max(3, v));
+    car.handbrake = hands.handbrake;
+    const caught = saturate((this.lift + .2 * this.tip) * 5) * help;
+    this.engine.update(car, false, hands.throttle, hands.brake, this.request, caught * .7, events);
+    this.request = 0;
+    const drive = (this.engine.torque(2, car.handbrake) + this.engine.torque(3, car.handbrake)) / (this.mass * c.radius);
+    // A spade tyre cuts into the face. Harder pull transfers weight to the rear until the front has none.
+    const load = clamp(1 - c.front + (drive * c.cg) / (normal * c.wheelbase), .35, 1);
+    const grip = surface[0] * tyres.rearGrip * tyres.traction * 1.79 * normal * load * (1 - .22 * Math.abs(this.roll));
+    const spin = Math.max(0, drive - grip) * (1 - this.aids.spin * .21);
+    this.spin += (spin - this.spin) * 9 * dt;
+    const thrust = clamp(drive, -grip, grip) * (1 - .28 * saturate(this.spin / 6));
+    const loss = normal * (surface[4] + surface[5] * v) * tyres.rolling + c.drag * v * v / c.mass;
+    const brake = (d.brake * car.brake + d.handbrake * car.handbrake) / this.mass;
+    const speed = car.speed = Math.max(0, v + (thrust - g * dsin(a) - loss - brake) * dt);
+    // Moment about the rear axle. Once the bars come up, the centre of mass moves back and it takes less to keep them there.
+    const arm = c.front * c.wheelbase + help * .18, tilt = this.lift;
+    const torque = thrust * (c.cg * dcos(tilt) + arm * dsin(tilt)) - normal * (arm * dcos(tilt) - c.cg * dsin(tilt));
+    this.tip += (torque * c.mass / (c.pitchInertia + c.mass * (arm * arm + c.cg * c.cg)) - 3.1 * this.tip - (6 + 22 * help) * tilt) * dt;
+    this.lift = Math.max(0, tilt + this.tip * dt); if (!this.lift) this.tip = 0;
+    const horizontal = speed * dcos(a), vx = -horizontal * dsin(this.yaw), forward = horizontal * dcos(this.yaw);
+    this.x += vx * dt; this.s += forward * dt;
+    this.pitch = this.slope() + this.lift;
+    car.angVel[0] = this.tip; car.angVel[1] = turn; car.angVel[2] = (this.roll - roll) / dt;
+    car.vel[0] = vx; car.vel[1] = speed * dsin(a); car.vel[2] = -forward;
+    this.publish();
+    const height = this.ground.height(this.x, -this.s);
+    if (height > this.height) { this.height = Math.min(height, this.hill.rise); this.markX = this.x; this.markS = this.s; }
+    this.lost = speed < .45 && (this.s > 30 || this.time > 2) ? this.lost + dt : 0;
+    if (this.lift > .58) this.finish('back', events);
+    else if (Math.abs(this.x) > this.hill.width) this.finish('out', events);
+    else if (this.s >= this.hill.length) this.finish('top', events);
+    else if (this.lost >= .48 || this.time > 65) this.finish('stuck', events);
+  }
+
+  private coast(events: SimEvent[]) {
+    if (this.after >= 6) return;
+    const car = this.state, top = this.end === 'top', g = this.tuning.chassis.gravity;
+    this.after += dt;
+    const t = this.after, slope = this.slope(), was = car.speed;
+    car.throttle = 0; car.rpm = Math.max(this.tuning.drive.idle, car.rpm - dt * this.tuning.drive.revFall);
+    this.spin *= 1 - 6 * dt;
+    if (top) { car.speed = Math.max(0, was - 5 * dt); this.lift *= 1 - 6 * dt; }
+    else {
+      car.shed![1] = Math.min(.71, t * .55);
+      this.roll = lerp(this.roll, 1.32, dt * 5);
+      car.speed = Math.max(-13, was - dt * (g * dsin(slope) + clamp(was * 3, -1, 1) * 2.8));
+      if (this.end === 'back') this.lift = .58 + 5.7 * smoothstep(0, 1.3, t);
+      this.rise -= g * dt; this.bounce += this.rise * dt;
+      if (this.bounce <= 0) {
+        if (this.rise < -1.4) events.push({ type: 'land', speed: -this.rise });
+        this.bounce = 0; this.rise = this.rise < -1 ? -this.rise * .54 : 0;
+      }
+    }
+    const across = car.speed * dcos(slope);
+    car.vel[0] = -across * dsin(this.yaw); car.vel[1] = car.speed * dsin(slope) + this.rise; car.vel[2] = -across * dcos(this.yaw);
+    this.x += car.vel[0] * dt; this.s -= car.vel[2] * dt;
+    this.pitch = slope + this.lift;
+    this.publish();
+  }
+
+  private publish() {
+    const car = this.state, { x, s, yaw, pitch, roll, ground } = this, c = this.tuning.chassis;
+    const q = car.quat, a = dcos(yaw / 2), b = dsin(yaw / 2), u = dcos(pitch / 2), v = dsin(pitch / 2), r = dcos(roll / 2), t = dsin(roll / 2);
+    q[0] = a * v * r + b * u * t; q[1] = b * u * r - a * v * t; q[2] = a * u * t - b * v * r; q[3] = a * u * r + b * v * t;
+    const reach = c.wheelbase * dcos(pitch), dx = -dsin(yaw) * reach, dz = -dcos(yaw) * reach, dy = dsin(pitch) * c.wheelbase;
+    const y = Math.max(ground.height(x, -s), ground.height(x + dx, -s + dz) - dy) + this.bounce;
+    car.d = car.pos[0] = x + dx * .5; car.pos[1] = y + dy * .5; car.pos[2] = -s + dz * .5; car.s = -car.pos[2];
+    for (let i = 0; i < 4; i++) {
+      const front = i < 2, w = car.wheels[i], h = ground.sample(x + (front ? dx : 0), -s + (front ? dz : 0), this.tyre);
+      w.px = x + (front ? dx : 0); w.pz = -s + (front ? dz : 0); w.py = y + (front ? dy : 0);
+      w.surface = h.surface; w.wet = h.wet; w.steer = front ? car.handwheel : 0;
+      w.contact = w.py - h.y < .05;
+      w.load = w.contact ? this.mass * c.gravity * .5 * (front ? c.front : 1 - c.front) : 0;
+      w.slipLong = front || !w.contact ? 0 : Math.min(12, this.spin * 1.4) + car.throttle * car.speed * .07;
+      w.spinRate = (car.speed + w.slipLong) / c.radius; w.spin += w.spinRate * dt;
+    }
+  }
+}

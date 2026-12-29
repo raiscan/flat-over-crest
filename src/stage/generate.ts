@@ -1,5 +1,7 @@
 import type { StageData, StageSpec } from '../contracts.ts';
 import { spawnWorker } from '../shared/files.ts';
+import { hillById } from '../shared/climb.ts';
+import { makeHill } from './climb.ts';
 import { Built } from './built.ts';
 import { Carver, type Plan, type RawTile } from './carve.ts';
 import { createGround } from './ground.ts';
@@ -40,6 +42,7 @@ const breathe = () => new Promise<void>(r => setTimeout(r, 0));
 
 /** Same seed, same stage: with workers or without them. `stop`: nobody wants it any more. `wanted`: it is only foreseen; what would hold up the page waits until somebody has really asked for it */
 export async function generateStage(spec: StageSpec, onProgress: Progress = () => {}, stop?: AbortSignal, wanted?: Promise<void>): Promise<StageData> {
+  if (spec.hill) return makeHill(hillById(spec.id)!);
   const cores = typeof navigator !== 'undefined' && navigator.hardwareConcurrency ? navigator.hardwareConcurrency : 4, crew = helpers(Math.max(2, Math.min(8, cores - 1))); // more of them only get in each other's way
   stop?.addEventListener('abort', () => { for (const h of crew) h.stop(); }); const say: Progress = (done, label) => { if (stop?.aborted) throw new Error('stopped'); onProgress(done, label); };
   try { if (crew.length >= 2) return await withCrew(spec, crew, say, wanted); await wanted; return await alone(spec, say); }

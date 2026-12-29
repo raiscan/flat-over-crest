@@ -46,6 +46,8 @@ export const LOOKS = [
 export type LookId = (typeof LOOKS)[number];
 
 export interface StageSpec {
+  /** A short motorcycle hill climb. The finish is the lip, and the score is height. */
+  hill?: 'sand' | 'grass' | 'rock';
   /** 'glen-1', or 'random-<place>-<seed>' */
   id: string;
   name: string;
