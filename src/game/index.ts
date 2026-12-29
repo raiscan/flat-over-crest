@@ -1203,6 +1203,7 @@ class Rally {
         this.tape.events.push({ time: this.clock, event });
         if (flight && event.type === 'trick') flight.trick(beforeAir);
         if (this.deeds) this.found(this.shed.event(this.activeCar, event, this.clock));
+        else if (event.type === 'trick') this.shed.count(event.what);
         if (event.type === 'flick') this.ui.toast(this.lesson?.goal === 'flicks' ? `Flick ${++this.lesson.flicks}!` : 'Scandi flick!');
         if (event.type !== 'impact') continue;
         if (event.kind !== Hit.Pole && this.lesson?.knock(event.speed)) this.ui.penalty(0, `Bump ${this.lesson.bumps}`);
@@ -1343,7 +1344,7 @@ class Rally {
     if (isRecord) {
       const ghost = standing && !spec.back ? null : packGhost(this.tape, stage.road, spec, this.activeCar);
       const id = recordKey(spec, this.activeReal, this.activeCar);
-      this.memoryGhost = ghost ? { id, data: ghost } : null;
+      if (!this.records.trying) this.memoryGhost = ghost ? { id, data: ghost } : null;
       this.records.save(id, { best: time, medal, ...honour, splits: this.splitTimes.slice() }, ghost);
     } else if (honour && (first || fair !== (record!.fair !== false))) { const id = recordKey(spec, this.activeReal); this.records.save(id, { ...record!, ...honour }, this.records.ghost(id)); } // not the best time, and an honour all the same
     if (!spec.back && standing?.place === 1 && CAR_SPEC[this.activeCar].dots) this.purse.dot();

@@ -247,3 +247,24 @@ test('on the mountain road each machine races its own ghost, and again goes stra
   g.game.settings({ car: 'vesper', real: true }); await g.game.start(NOSE.id); expect(info.ghost).toBe(false);
   expect(page.record(NOSE.id).best).toBeNaN(); page.quit();
 });
+
+test('the mountain counts the tricks of a shed machine without giving out a key', async () => {
+  page.quit(); await rest(); g.game.settings({ car: 'runnerbean', help: 'off' });
+  await g.game.start(NOSE.id); g.game.skipCountdown();
+  g.game.drive({ steer: 0, throttle: 0, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false, aero: true }); pictures(4);
+  g.game.teleport(170); pictures(2);
+  const van = g.game.state.scene.parked.car, speed = Math.sign(van.d) * 18, psi = base.road.psi[Math.round(van.s - base.road.s0)];
+  g.game.teleport(van.s); g.game.state.car.vel[0] = speed * Math.cos(psi); g.game.state.car.vel[2] = -speed * Math.sin(psi); pictures(18);
+  g.game.finish(); pictures(1);
+  expect(results.shed.counts).toMatchObject({ mop: 1, tipped: 1 });
+  expect(g.game.shed.has('royal')).toBe(false); expect(results.found).toBeUndefined();
+  page.retry(); expect(g.game.shed.counts.size).toBe(0); page.quit();
+});
+
+test('a borrowed machine leaves no ghost behind on the next try', async () => {
+  await rest(); g.game.lend('bog'); await g.game.start(NOSE.id); g.game.skipCountdown(); pictures(60);
+  g.game.finish(); pictures(1);
+  expect(page.record(NOSE.id)).toBeNull(); page.retry();
+  expect(info.ghost).toBe(false); until('running'); pictures(3);
+  expect(g.game.state.scene.ghost).toBeNull(); page.quit();
+});
