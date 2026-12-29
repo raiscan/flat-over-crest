@@ -111,6 +111,24 @@ k.skin('primary', rings.map(([z, r]) => Array.from({ length: 8 }, (_, i) => {
 })));
 ```
 
+### Brushwork
+
+![A slanted tuft, a drilled red one, a whole brush and three broad bands of nap](monster-brush.webp)
+
+`k.bundle(colour,root,cut,axis,neck,rim,sides,strays?,hole?)` grows a round bunch from a hole in the backing. Give a hex colour, the centres of both ends, the normal to the backing and both radii. Move the cut sideways to lean the hairs. Both ends stay parallel. Give the last two arguments to let a few hairs escape and draw the dark lip of the hole.
+
+```ts
+const y = k.roof + .1, z = k.cab;
+k.box('primary', [0, y, z], [1.29, .2, .69], .06);
+for (let i = -3; i <= 3; i++) for (let j = -1; j <= 1; j++) {
+  const colour = Math.abs(i) > 2 ? '#cc3545' : Math.abs(i) > 1 ? '#ffb54f' : '#fff0bf';
+  k.bundle(colour, [.173 * i, y + .104, z + .17 * j], [.195 * i, y + .26, z + .23 * j],
+    [0, 1, 0], .062, .103, 7, 2, true);
+}
+```
+
+At a distance, `k.nap('#ffb54f',[.92,0,.52],m => k.box(m,centre,size))` gives one solid the grain of a whole row. The vector sets the repeat across the surface. All colours and both tools share one texture.
+
 ### Common panels
 
 `pickup(k,options?)` makes the whole pickup. `cabin(k,options?)` makes just the cab, glazing, roof, mirrors and window nets. Both take `paint`, `roof`, `back`, `brow`, `half` and `mirrors`. Back and brow measure from the eye to the back wall and the top of the windscreen. Half is half width at the door. The pickup also takes `stripe`, `flanks`, `lights`, `numbers` and `bumpers`. Turn a group off with `false` before fitting your own.
@@ -240,6 +258,8 @@ Keep the source below 30,000 bytes compressed with Brotli. These limits are for 
 | Far | 6,500 | 3,900 |
 
 The following drawings have room for 45,000 / 16,000 / 4,500 triangles, with the same corner limits. Brushweiler (`paws`) has 14,000 bytes, Hissy Fit (`numbernine`) has 20,000 and each jet truck (`blower` and `matador`) has 16,000.
+
+The three drawings together may use 40 materials and eight repeating textures, including the frame. All bristle colours take one slot. Wool and fur share another.
 
 Spend the triangles where the silhouette changes. Reduce counts through `k.pick`, lose screws and bars in the distance, keep distinctive parts at every distance. The checker reports the load time and the full truck count too. Look again at all three sizes on the road.
 

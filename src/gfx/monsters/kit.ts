@@ -170,6 +170,72 @@ export class Kit {
       }
     }
   }
+  /** Sheared bristles packed tightly against a shaped backing, following its local grain. */
+  nap(colour: string, across: V, draw: (mat: string) => void) {
+    const mat = 'bristle_' + colour.slice(1), group = this.batch(mat), first = group.p.length / 3;
+    draw(mat);
+    let bottom = Infinity, top = -Infinity;
+    for (let i = first; i < group.p.length / 3; i++) {
+      bottom = Math.min(bottom, group.p[3 * i + 1]); top = Math.max(top, group.p[3 * i + 1]);
+    }
+    for (let i = first; i < group.p.length / 3; i++) {
+      group.u[2 * i] = across[0] * group.p[3 * i] + across[1] * group.p[3 * i + 1] + across[2] * group.p[3 * i + 2];
+      group.u[2 * i + 1] = .138 + .152 * (group.p[3 * i + 1] - bottom) / (top - bottom || 1);
+    }
+  }
+  /** Both ends lie parallel to the drilled face, even when the stalk leans.
+   * The first 48 rows of the tile run up the fibres. The rest cover the cut. */
+  bundle(colour: string, root: V, cut: V, axis: V, neck: number, rim: number, n: number, stray = 0, hole = false) {
+    const m = this.batch('bristle_' + colour.slice(1)), d = sub(cut, root), z = normal(axis);
+    const x = normal(cross(Math.abs(z[1]) < .9 ? [0, 1, 0] : [0, 0, 1], z)), y = cross(z, x);
+    const phase = tau * Math.sin(root[0] * 413 + root[1] * 817 + root[2] * 1061);
+    const direction = (a: number) => add(add(zero, x, Math.cos(a)), y, Math.sin(a));
+    // Two points on the side, one on the cut, optionally one on the lip.
+    // Only the side needs a second copy of the first edge to wrap the grain.
+    const start = m.p.length / 3, step = hole ? 4 : 3, repeat = n <= 5 ? 1 : 2;
+    for (let i = 0; i <= n; i++) {
+      const u = repeat * i / n + phase, a = tau * (i % n) / n + phase, dir = direction(a);
+      const r = rim * (1 + .047 * Math.sin(a * 5 + phase));
+      const v = add(root, dir, neck), w = add(cut, dir, r);
+      const side = normal(cross(cross(z, dir), sub(w, v)));
+      const p = this.put(m, v, side, .44, u, .016);
+      this.put(m, w, side, 1, u, .332);
+      if (i < n) this.put(m, w, z, 1, .5 + .272 * Math.cos(a), .69 + .272 * Math.sin(a));
+      if (hole && i < n) this.put(m, add(add(root, z, -.005), dir, neck * 1.28), z, .103, u, .016);
+      if (i) {
+        m.quad(p - step, p, p + 1, p + 1 - step);
+        if (hole) m.quad(p - step + 3, i === n ? start + 3 : p + 3, p, p - step);
+        if (i > 1 && i < n) {
+          const k = hole ? 3 : 0;
+          m.tri(start + k, p + k, p + k - step);
+          m.tri(start + 2, p + 2 - step, p + 2);
+        }
+      }
+    }
+    // One bend in each loose strand. On a worn tuft a few stand proud of the cut too.
+    for (let i = 0; i < stray; i++) {
+      const a = phase + i * 2.39996, v = direction(a), w = cross(z, v);
+      const seed = Math.sin(717 * i + phase * 521) * 535.9, split = Math.cos(seed * 32.19);
+      const width = rim * (stray > 25 ? .032 : .056) * (1 + .211 * Math.sin(seed * 8 + 1));
+      const bend = Math.sin(seed * 7.4), broken = Math.cos(seed * 48.1), lean = Math.sin(seed * 3.7);
+      const core = stray > 25 && i % 3 === 2, extent = core ? .501 + .431 * bend : 1.031 + .105 * bend;
+      const f = add(root, v, neck * extent * .876);
+      const g = add(add(cut, v, rim * extent), d, .016 * lean);
+      const join = add(add(g, sub(f, g), (core ? .082 : .247) + .061 * broken), w, rim * .071 * lean);
+      const length = core ? .036 + .022 * split : .053 + .064 * split + .041 * Math.sin(seed * 48);
+      const tip = add(add(add(g, d, length), w, rim * .115 * lean), v, rim * (core ? .037 * bend : .056 + .176 * broken));
+      const u = (1.51 + (i * 19 % 32) * 4) / 128, p = this.put(m, f, v, .54, u, .022);
+      for (let j = 0; j < 3; j++) {
+        const dir = direction(a + j * tau / 3);
+        const l = this.put(m, add(join, dir, width), dir, .89, u, .271);
+        this.put(m, add(tip, dir, width * .779), normal(add(dir, z, .36)), 1, u, .332);
+        const r = j === 2 ? p + 1 : l + 2;
+        m.tri(p, r, l);
+        m.quad(l, r, r + 1, l + 1);
+      }
+      m.tri(p + 2, p + 4, p + 6);
+    }
+  }
   /** A capped round or tapered bar, from one end to the other. */
   tube(mat: string, a: V, b: V, r: number, end = r, sides = this.pick(9, 6, 4)) {
     const m = this.batch(mat), d = sub(b, a), length = Math.hypot(...d);
