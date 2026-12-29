@@ -13,6 +13,7 @@ import nobumping from './bodies/nobumping.ts';
 import overbite from './bodies/overbite.ts';
 import snooze from './bodies/snooze.ts';
 import lamb from './bodies/lamb.ts';
+import paws from './bodies/paws.ts';
 import hedge from './bodies/hedge.ts';
 import movinghouse from './bodies/movinghouse.ts';
 import slipper from './bodies/slipper.ts';
@@ -21,7 +22,7 @@ import ducks from './bodies/ducks.ts';
 export const bodies: readonly Body[] = [
   pickup,
   triple, wobbly, fullfat, unhitched, graham, hometime, nobumping,
-  overbite, snooze, lamb,
+  overbite, snooze, lamb, paws,
   hedge, movinghouse, slipper, ducks,
 ];
 const racks = new Map<string, readonly Body[]>(MONSTERS.map(id => [id, bodies.filter(b => b.frames.includes(id))]));
