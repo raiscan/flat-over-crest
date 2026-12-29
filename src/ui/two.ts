@@ -1,5 +1,6 @@
 /** Two players in one house: the page they meet on, before a race and after it. One of them is just learning to read. */
 
+import { bodyFor } from '../gfx/monsters/rack.ts';
 import { CAR_SPEC } from '../contracts.ts';
 import type { Reward } from '../shared/prizes.ts';
 import type { NavInput, TwoSide, TwoView } from './types.ts';
@@ -28,6 +29,10 @@ export const TWO_CSS = css`
 .foc-two .seat.is-ready { border-bottom-color: var(--good); }
 .foc-two .seat .who { font: 600 34u/1 'FOC Cond', sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--sig); }
 .foc-two .seat .car { font: 600 76u/1 'FOC Cond', sans-serif; text-transform: uppercase; margin-top: 14u; white-space: nowrap; }
+.foc-two .seat.truck .car { font-size: 53u; margin-top: 8u; }
+.foc-two .seat .shell { font: 600 32u/1 'FOC Cond', sans-serif; margin-top: 3u; white-space: nowrap; }
+.foc.compact .foc-two .seat.truck .car { font-size: 37u; margin-top: 5u; }
+.foc.compact .foc-two .seat .shell { font-size: 24u; }
 .foc-two .seat .car.gold { background: linear-gradient(100deg, #b97a1b, #f3c64f 34%, #fff8d2 52%, #e2a53a 78%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .foc-two .seat .time { position: absolute; left: 28u; bottom: 22u; font: 600 60u/1 'FOC Cond', sans-serif; }
 .foc-two .seat .wins { position: absolute; right: 26u; top: 16u; font: 700 104u/1 'FOC Cond', sans-serif; }
@@ -61,13 +66,15 @@ export const TWO_CSS = css`
 
 class SeatCard {
   readonly el: HTMLElement;
-  private car = h('div', 'car');
+  private car = h('div', 'car'); private shell = h('div', 'shell');
   private time = h('div', 'time');
   private wins = h('div', 'wins');
-  constructor(private who: string) { this.el = h('div', 'seat', h('div', 'who', who), this.car, this.time, this.wins, h('div', 'stamp', 'Ready!')); }
+  constructor(private who: string) { this.el = h('div', 'seat', h('div', 'who', who), this.car, this.shell, this.time, this.wins, h('div', 'stamp', 'Ready!')); }
   show(s: TwoSide | null, time: number | null, score: boolean): void {
     toggle(this.el, 'empty', !s); toggle(this.el, 'is-ready', !!s?.ready);
     setText(this.car, !s ? this.who === 'You' ? '' : 'Nobody yet' : s.here ? CAR_SPEC[s.car].name : 'Line broken');
+    const body = s?.here ? bodyFor(s.car, s.body) : undefined;
+    toggle(this.el, 'truck', !!body); setText(this.shell, body?.name ?? '');
     toggle(this.car, 'gold', !!s && s.here && CAR_SPEC[s.car].paint !== 'colours');
     setText(this.time, s && !s.ready && time !== null ? stageTime(time) : ''); setText(this.wins, s && score ? String(s.wins) : '');
   }
