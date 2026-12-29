@@ -7,7 +7,9 @@ import { tile } from '../src/gfx/monsters/surface.ts';
 import { Signs } from '../src/gfx/monsters/sign.ts';
 import { assemble } from '../src/gfx/monsters/coach.ts';
 import { add, cross, sub } from '../src/gfx/monsters/kit.ts';
-import { axleZ } from '../src/gfx/monsters/rig.ts';
+import { vehicleState } from '../src/game/pose.ts';
+import { rotate } from '../src/gfx/mat.ts';
+import { act, axleZ } from '../src/gfx/monsters/rig.ts';
 import type { Node } from '../src/gfx/glb.ts';
 import { bodyKey, prizeScale, prizeTravel, MATADOR, monster, MONSTER_SPEC, onPrize, TRAVEL } from '../src/shared/monsters.ts';
 
@@ -107,6 +109,51 @@ function turn(t: Tri, { spec, axis, pin }: Hinge, f: number) {
     return add(add(add(pin, r, c), cross(axis, r), s), axis, dot(axis, r) * (1 - c));
   }) as Tri;
 }
+// Sight lines in the driver's own view. A hinge is drawn around its pin and a suspension
+// link along local Y, so measuring the raw vertex buffers would miss whole panels.
+function windscreen(id: Monster | 'moonster', nodes: Node[], hinges: Hinge[]) {
+  const rig = act(id, hinges)!, eye = (id === 'moonster' ? MATADOR : MONSTER_SPEC[id]).eye;
+  rig.update({ car: vehicleState(), time: 0, dt: 0, events: [], push: [0, 0, 0], inside: true, parked: false });
+  const rays: { yaw: number; pitch: number; d: V; blocked?: string }[] = [];
+  const aim = (yaw: number, pitch: number) => rays.push({ yaw, pitch, d: [Math.tan(yaw * Math.PI / 180), Math.tan(pitch * Math.PI / 180), -1] });
+  for (let yaw = -40; yaw <= 40; yaw += 2.5) for (let pitch = -10; pitch <= 6; pitch += 2) aim(yaw, pitch);
+  const count = rays.length;
+  for (const pitch of [0, -3]) for (let yaw = -25; yaw <= 25; yaw++) aim(yaw, pitch);
+  for (const node of nodes) {
+    if (node.name.startsWith('crew_')) continue;
+    const pose = rig.pose(node.name, node.rotation, node.translation);
+    if (pose === null) continue;
+    const { q, at, stretch } = pose ?? { q: node.rotation, at: node.translation };
+    for (const { material, position, index } of node.parts) {
+      if (material === 'glass') continue;
+      const v: V[] = [];
+      for (let i = 0; i < position.length; i += 3) {
+        const p: V = [position[i], position[i + 1], position[i + 2]];
+        if (stretch && stretch > 0) p[1] *= stretch;
+        v.push(add(at, rotate(q, p)));
+      }
+      for (let i = 0; i < index.length; i += 3) {
+        const a = v[index[i]], b = v[index[i + 1]], c = v[index[i + 2]];
+        // Reject faces outside the grid, then skip rays that miss the face's width at either depth.
+        const depth = eye[2] - Math.min(a[2], b[2], c[2]);
+        if (depth < .03 || Math.max(a[1], b[1], c[1]) < eye[1] - .18 * depth || Math.min(a[1], b[1], c[1]) > eye[1] + .11 * depth) continue;
+        const lo = Math.min(a[0], b[0], c[0]), hi = Math.max(a[0], b[0], c[0]);
+        const near = Math.max(0, eye[2] - Math.max(a[2], b[2], c[2]));
+        if (lo > eye[0] + .84 * depth || hi < eye[0] - .84 * depth) continue;
+        for (const ray of rays) {
+          if (ray.blocked) continue;
+          const x = ray.d[0];
+          if (lo > eye[0] + x * (x > 0 ? depth : near) || hi < eye[0] + x * (x > 0 ? near : depth)) continue;
+          if (pierce([a, b, c], eye, ray.d) < Infinity) ray.blocked = node.name + '/' + material;
+        }
+      }
+    }
+  }
+  const clear = rays.slice(0, count).filter(r => !r.blocked).length / count;
+  const stop = rays.slice(count).filter(r => r.blocked).sort((a, b) => Math.abs(a.yaw) - Math.abs(b.yaw))[0];
+  return { clear, stop };
+}
+
 export function checkShell(id: Monster | 'moonster', lod: number, body: Body, sheet?: Signs) {
   const start = performance.now(), built = assemble(id, lod, body, sheet), ms = performance.now() - start;
   const { nodes, panels, hinges, table, signs } = built;
@@ -115,8 +162,9 @@ export function checkShell(id: Monster | 'moonster', lod: number, body: Body, sh
   const travel = prize ? prizeTravel : TRAVEL[id];
   const away: V = [eye[0] - .224 * scale, (k.floor + .239) * scale, eye[2] - .477 * scale];
   const near: V = [eye[0] + .224 * scale, eye[1] + .181 * scale, eye[2] + .186 * scale];
-  const rays: V[] = [];
-  for (const x of [-.165, 0, .165]) for (const y of [-.093, 0, .065]) rays.push([x, y, -1]);
+  // Also keep the middle clear as each moving part travels between its stops.
+  const sweepRays: V[] = [];
+  for (const x of [-.165, 0, .165]) for (const y of [-.093, 0, .065]) sweepRays.push([x, y, -1]);
   const names = new Set<string>(), lamps = new Set<string>(), marks = new Set<number>();
   let triangles = 0, corners = 0;
   const fail = (why: string): never => { throw Error(body.id + '/' + id + ' LOD ' + lod + ' — ' + why); };
@@ -144,7 +192,11 @@ export function checkShell(id: Monster | 'moonster', lod: number, body: Body, sh
     if ((h.spec.hz ?? 2) > 9 || (h.spec.hz ?? 2) <= 0 || (h.spec.damping ?? .3) <= 0 || (h.spec.damping ?? .3) > 1) fail('Keep ' + h.name + ' within 0–9 Hz and 0–1 damping.');
   }
   if (!signs.numbered || !panels.some(n => n.parts.some(p => p.material === 'paint'))) fail('Add a start number with k.number.');
-  function verify(t: Tri, material: string, name: string, home: boolean, hub?: number, flame = false) {
+  const { clear, stop } = windscreen(id, nodes, hinges);
+  if (stop) fail('Blocks the road at ' + stop.yaw + '° across, ' + (stop.pitch ? '3° down' : 'on the horizon') + '. ' + stop.blocked);
+  if (clear < .55) fail('Blocks the road. Only ' + (100 * clear).toFixed(1) + '% of the windscreen is clear.');
+  type Panel = { name: string; fixed: boolean; flame: boolean; hub?: number; sight?: V };
+  function verify(t: Tri, material: string, home: boolean, { name, fixed, flame, hub, sight }: Panel) {
     const [a, b, c] = t;
     const minY = Math.min(a[1], b[1], c[1]), minZ = Math.min(a[2], b[2], c[2]), maxZ = Math.max(a[2], b[2], c[2]);
     const at = () => name + '/' + material + ' near ' + a.map(x => x.toFixed(3)).join(', ');
@@ -152,7 +204,7 @@ export function checkShell(id: Monster | 'moonster', lod: number, body: Body, sh
       if (Math.hypot(...cross(sub(b, a), sub(c, a))) < 1e-10) fail('Collapsed triangle in ' + at());
       if (Math.max(...t.map(p => Math.abs(p[0]))) > spec.size[0] / 2 + .001 || Math.max(a[1], b[1], c[1]) > spec.top! + .001
         || minZ < (k.front - .75) * scale || maxZ > (k.tail + .75) * scale + (flame ? 4.5 : 0)) fail('Outside the body limits in ' + at());
-      if (name === 'shell' && minY < k.floor * scale + .035) for (let i = 0; i < pins.length; i++) {
+      if (fixed && minY < k.floor * scale + .035) for (let i = 0; i < pins.length; i++) {
         const d = pierce(t, add(pins[i], [0, -.035, 0]), [0, 1, 0]);
         if (Math.abs(d - .035) < .012) marks.add(i);
       }
@@ -162,8 +214,8 @@ export function checkShell(id: Monster | 'moonster', lod: number, body: Body, sh
     if (minZ < near[2] && maxZ > away[2] && minY < near[1] && inside(t, away, near)) fail('In the driving seat. ' + at());
     if (prize && minZ < near[2] && maxZ > away[2] && minY < near[1]
       && inside(t, [-near[0], away[1], away[2]], [-away[0], near[1], near[2]])) fail('In the second seat. ' + at());
-    if (minZ < eye[2] && material !== 'glass' && minY < eye[1] + .34 && Math.max(a[1], b[1], c[1]) > eye[1] - .4) {
-      for (const ray of rays) if (pierce(t, eye, ray) < Infinity) fail('Blocks the road on sight line ' + ray + '. ' + at());
+    if (!home && sight && minZ < sight[2] && material !== 'glass' && minY < sight[1] + .34 && Math.max(a[1], b[1], c[1]) > sight[1] - .4) {
+      for (const ray of sweepRays) if (pierce(t, sight, ray) < Infinity) fail('Blocks the road on sight line ' + ray + '. ' + at());
     }
     for (const w of tyres) {
       // A brush on a hub sees the same tyre at every height. The other tyres can move independently.
@@ -183,7 +235,10 @@ export function checkShell(id: Monster | 'moonster', lod: number, body: Body, sh
       chain.push(h); const key: string | undefined = h.spec.parent;
       h = key ? hinges.find(p => p.name === 'spring_' + key) : undefined;
     }
-    const hub = chain.at(-1)?.spec.frontHub;
+    const hub = chain.at(-1)?.spec.frontHub, spec = chain[0]?.spec;
+    const fixed = !spec || Object.keys(spec).every(key => key === 'seatOffset' || key === 'outside');
+    const sight = chain.reduce((p, h) => h.spec.seatOffset ? sub(p, h.spec.seatOffset) : p, eye);
+    const panel = { name: node.name, fixed, hub, flame: !!spec?.exhaust, sight: spec?.outside ? undefined : sight };
     for (const p of node.parts) {
       const N = p.position.length / 3;
       if (!N || !p.index.length || p.index.length % 3 || p.index.some(i => i >= N) || !p.position.every(Number.isFinite)
@@ -218,9 +273,9 @@ export function checkShell(id: Monster | 'moonster', lod: number, body: Body, sh
         }
         const t: Tri = [v[p.index[i]], v[p.index[i + 1]], v[p.index[i + 2]]];
         volume[piece] += dot(t[0], cross(t[1], t[2]));
-        verify(t, p.material, node.name, true, hub, !!chain[0]?.spec.exhaust);
+        verify(t, p.material, true, panel);
         const sweep = (points: Tri, depth: number) => {
-          if (depth === chain.length) { if (depth) verify(points, p.material, node.name, false, hub); return; }
+          if (depth === chain.length) { if (depth) verify(points, p.material, false, panel); return; }
           const h = chain[depth], spec = h.spec, { hop } = spec;
           const rotates = !spec.show && (spec.force || spec.wind || spec.throttle || spec.move || spec.flutter || spec.hang || spec.rear || spec.horn || spec.spin || spec.motor);
           // A horn can move the pin itself. The spring lags behind, so test the stops again halfway and all the way up.
@@ -243,7 +298,7 @@ export function checkShell(id: Monster | 'moonster', lod: number, body: Body, sh
   const budget = sculpture.has(body.id) ? [45000, 16000, 4500] : [29000, 12200, 3900];
   if (triangles > budget[lod] || corners > [39000, 18300, 6500][lod]) fail(corners + ' corners, ' + triangles + ' triangles in the body. Simplify with k.pick().');
   const count = (nodes: Node[]) => nodes.reduce((n, q) => n + q.parts.reduce((m, p) => m + p.index.length / 3, 0), 0);
-  return { id, lod, ms, triangles, corners, whole: count(nodes), parts: nodes.length, materials: Object.keys(table).length, finishes: Object.keys(table), hinges: hinges.map(h => h.name), keys: JSON.stringify(hinges) };
+  return { id, lod, ms, clear, triangles, corners, whole: count(nodes), parts: nodes.length, materials: Object.keys(table).length, finishes: Object.keys(table), hinges: hinges.map(h => h.name), keys: JSON.stringify(hinges) };
 }
 export function checkBody(body: Body, bytes: number) {
   const budget = sculpture.get(body.id) ?? 30000;
@@ -270,5 +325,5 @@ if (import.meta.main) for (const arg of Bun.argv.slice(2)) {
     sheet.print();
   }
   console.log(body.name, bytes, 'bytes packed');
-  for (const r of rows) console.log(r.id, 'LOD', r.lod, r.corners, 'corners,', r.triangles, 'triangles in the body,', r.whole, 'in all,', r.ms.toFixed(1), 'ms');
+  for (const r of rows) console.log(r.id, 'LOD', r.lod, r.corners, 'corners,', r.triangles, 'triangles in the body,', r.whole, 'in all,', (r.clear * 100).toFixed(1) + '% clear,', r.ms.toFixed(1), 'ms');
 }

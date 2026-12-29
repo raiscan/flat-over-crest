@@ -41,6 +41,7 @@ export class Kit {
   readonly both = both;
   private here = group('body', zero);
   private groups = [this.here];
+  private exterior?: Group;
   private turn?: Turn;
   private shift: V = zero;
   private shade = 1;
@@ -54,8 +55,17 @@ export class Kit {
 
   pick(near: number, middle: number, far: number) { return this.lod === 0 ? near : this.lod === 1 ? middle : far; }
   finish(): Node[] {
-    return this.groups.map(g => ({ name: g.name, parent: -1, translation: g.at, rotation: [0, 0, 0, 1],
+    return this.groups.filter(g => g !== this.exterior || g.batches.size).map(g => ({ name: g.name, parent: -1, translation: g.at, rotation: [0, 0, 0, 1],
       parts: Array.from(g.batches.values(), b => b.finish()) }));
+  }
+  protected get onPin() { return this.here !== this.groups[0] && !this.onOutside; }
+  protected get onOutside() { return this.here === this.exterior; }
+  /** Keep all the fixed pieces hidden from the driver's seat on one pin. */
+  outside(draw: () => void) {
+    const save = this.here;
+    if (this.onPin) throw Error('Set outside on the hinge itself.');
+    if (!this.exterior) this.groups.push(this.exterior = group('outside', zero));
+    this.here = this.exterior; draw(); this.here = save;
   }
   part(name: string, pivot: V, draw: () => void) {
     const save = this.here;

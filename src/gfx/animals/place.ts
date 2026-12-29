@@ -66,6 +66,7 @@ function solids({ colliders: { circles: c } }: StageData, ground: Ground): Thing
 
 /** The animals of a stage: decided by the stage alone, so that it always has the same ones. */
 export function settle(stage: StageData, ground: Ground, known: (name: string) => boolean = () => true): Placed {
+  if (stage.spec.practice) return { animals: [], groups: [], roosts: [], hides: () => 0 };
   if (stage.grazing) {
     const { grazing, ...rest } = stage, placed = settle({ ...rest, ...grazing }, ground, known);
     for (const g of placed.groups) { g.s = grazing.road.length - g.s; for (const p of g.seen) p[0] = grazing.road.length - p[0]; g.seen.reverse(); }

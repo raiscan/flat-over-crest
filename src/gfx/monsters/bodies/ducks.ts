@@ -26,19 +26,21 @@ function bath(k: BodyKit) {
   const near = !k.lod, far = k.lod === 2;
   k.loft(white, [[-3.724, 2.25, 2.449, .392], [-3.476, 2.128, 2.396, .739], [-2.733, k.floor, 2.233, .894],
     [2.57, k.floor, 2.23, .862], [3.424, 2.174, 2.508, .776], [3.758, 2.594, 3.113, .375]], 1);
-  k.both(s => {
-    const foot = (z: number) => 2.074 + (z < 0 ? .138 : .298) * Math.max(0, Math.abs(z) - 2.68) ** 2;
-    k.loft(wood, sheer.map(([z, w, y]) => [z, foot(z), y, .138, .054, s * (w - .135)]), k.pick(2, 1, 1));
-    if (!far) for (let i = 1; i < 3; i++) {
-      k.path(i === 1 ? '#793618' : '#e3a460', sheer.map(([z, w, y]) =>
-        [s * (w + .004), foot(z) + (y - foot(z)) * i / 3, z]), near ? .011 : .016, 4);
+  k.outside(() => {
+    k.both(s => {
+      const foot = (z: number) => 2.074 + (z < 0 ? .138 : .298) * Math.max(0, Math.abs(z) - 2.68) ** 2;
+      k.loft(wood, sheer.map(([z, w, y]) => [z, foot(z), y, .138, .054, s * (w - .135)]), k.pick(2, 1, 1));
+      if (!far) for (let i = 1; i < 3; i++) {
+        k.path(i === 1 ? '#793618' : '#e3a460', sheer.map(([z, w, y]) =>
+          [s * (w + .004), foot(z) + (y - foot(z)) * i / 3, z]), near ? .011 : .016, 4);
+      }
+      k.path(white, sheer.map(([z, w, y]) => [s * w, y, z]), .096, k.pick(10, 7, 5));
+    });
+    for (const [z, w, y] of [sheer[0], sheer[sheer.length - 1]]) {
+      k.tube(white, [-w, y, z], [w, y, z], .096);
+      k.both(s => k.oval(white, [s * w, y, z], [.096, .096, .096], k.pick(9, 6, 4), k.pick(4, 3, 2)));
     }
-    k.path(white, sheer.map(([z, w, y]) => [s * w, y, z]), .096, k.pick(10, 7, 5));
   });
-  for (const [z, w, y] of [sheer[0], sheer[sheer.length - 1]]) {
-    k.tube(white, [-w, y, z], [w, y, z], .096);
-    k.both(s => k.oval(white, [s * w, y, z], [.096, .096, .096], k.pick(9, 6, 4), k.pick(4, 3, 2)));
-  }
   if (far) return;
   k.both(s => k.box('secondary', [s * .562, 2.381, -.793], [.117, .352, 1.52], near ? .031 : 0));
   k.box('secondary', [0, 2.379, -1.492], [1.146, .321, .078], near ? .027 : 0);
@@ -47,7 +49,7 @@ function bath(k: BodyKit) {
   k.loft(jade, [[-.094, 2.15, 2.667, .823], [2.77, 2.159, 2.672, .83], [3.356, 2.378, 2.687, .632]], 1);
   for (let i = 0; i < 4; i++) {
     const z = berth(i);
-    if (i < 2) k.both(s => k.box(wood, [s * .72, 2.764, z], [.493, .089, .372]));
+    if (i < 2) k.outside(() => k.both(s => k.box(wood, [s * .72, 2.764, z], [.493, .089, .372])));
     else k.box(wood, [0, 2.764, z], [1.905, .089, .372], near ? .028 : 0);
   }
   // The suds gather against the sides of the bath, leaving the middle free.
@@ -128,7 +130,7 @@ function oar(k: BodyKit, s: number, z: number) {
 function bank(k: BodyKit, s: number, late = false) {
   // All four rowlocks share a line along the rim. The last hand needs a pin to himself.
   k.spring(late ? 'late' : 'bank' + s, [s * .982, 3.065, 0], {
-    axis: [0, 0, 1], limit: .443, delay: late ? .193 : .043, duration: .956, hz: 5.6, damping: .56,
+    seatOffset: [s * .389, -.236, 0], axis: [0, 0, 1], limit: .443, delay: late ? .193 : .043, duration: .956, hz: 5.6, damping: .56,
     move: m => stroke(m, s, late),
   }, () => {
     for (let i = late ? 3 : 0; i < (s > 0 && !late ? 3 : 4); i++) {
@@ -328,13 +330,16 @@ export default {
   line: 'They all pull together, which is why it goes sideways.',
   horn: quack, paint: ['#de4338', '#135c7c', '#ffbf38'],
   draw(k) {
-    bath(k); tap(k); fittings(k); towel(k);
+    bath(k); k.outside(() => tap(k)); fittings(k); towel(k);
     k.both(s => {
-      bank(k, s); shields(k, s);
-      for (let i = 0; i < 4; i++) {
-        const z = berth(i);
-        if (k.lod < 2) k.tube(bronze, [s * .985, 2.823, z + .113], [s * .985, 3.070, z + .113], .049);
-      }
+      bank(k, s);
+      k.outside(() => {
+        shields(k, s);
+        for (let i = 0; i < 4; i++) {
+          const z = berth(i);
+          if (k.lod < 2) k.tube(bronze, [s * .985, 2.823, z + .113], [s * .985, 3.070, z + .113], .049);
+        }
+      });
       k.box('secondary', [s * .986, 2.355, .037], [.199, .577, 5.715], .034);
       k.name(face(s), [s * 1.09, 2.355, .037], [5.62, .516], 'ducks', navy);
     });

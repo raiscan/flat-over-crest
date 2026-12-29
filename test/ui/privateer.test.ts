@@ -164,3 +164,30 @@ test('even a tall diary entry stays inside the visible list', () => {
     expect(list.scrollTop + list.clientHeight).toBeGreaterThanOrEqual(449);
   }
 });
+
+test('Church Crest and the camp recommend short gears for the Pip and long ones for the Vesper', () => {
+  for (const [id, gears, word] of [['pip', -1, 'Short'], ['vesper', 1, 'Long']] as const) {
+    const { shell, book } = visit({ l: 2 }), line = new LinePage(shell), camp = new ServicePage(shell);
+    const m = book.motors[0] = readMotor({ id, parts: { gearbox: 1, guard: 1 } })!;
+    m.fit.gears = gears; line.on = { kind: 'test', id: 'c4' }; line.enter();
+    const start = line.el as unknown as El; expect(start.textContent).toContain('Church Crest');
+    expect(start.textContent).toContain('GearsRight for this road' + word);
+    m.fit.gears = 0; book.week += untilRaid(book.seed, book.week); book.enter('raid', 'c');
+    book.event!.times.push(130); book.event!.service = { spent: 0, done: [] };
+    camp.enter(); camp.nav('up'); camp.nav('up'); camp.nav('ok'); camp.nav('down'); camp.nav('down');
+    const page = camp.el as unknown as El;
+    expect(page.textContent).toContain('For this road: ' + word.toLowerCase());
+    expect(page.querySelector('.pv-press')!.textContent).toBe(word + ', 8 min');
+  }
+});
+
+test('the job card quotes no extra minutes for a new set after changing compound', () => {
+  const { shell, book } = visit({ l: 2 }), camp = new ServicePage(shell);
+  book.motors[0] = readMotor({ id: 'vesper', parts: { tyres: 2, guard: 1 }, ills: { tyres: .3 } })!;
+  book.week += untilRaid(book.seed, book.week); book.enter('raid', 'c');
+  book.event!.times.push(130); book.event!.service = { spent: 0, done: [] };
+  expect(book.service({ kind: 'tyres', tyre: 'road' })).toBe(true);
+  camp.enter(); const page = camp.el as unknown as El;
+  expect(page.querySelector('.pv-press')!.textContent).toContain('no extra time');
+  expect(page.querySelector('.pv-body')!.textContent).toContain(' · 0 min');
+});

@@ -49,6 +49,15 @@ export const CLASS_COLOUR = { l: 0xda3624, c: 0x08725c, n: 0x2669ad, i: 0x8a4486
 export function weekend(page: Visit) {
   const k = new Kit();
   for (const spot of page.spots) {
+    if (spot.kind === 'track') {
+      // A cone on the lane behind the garage, with one chequered flag.
+      const [x, z] = spot.at, y = foot(spot);
+      k.box(x, y, z, .29, .045, .29, 0xd54d1d);
+      k.lathe(x, y + .044, z, .13, .29, .03, 0xf36320);
+      k.lathe(x, y + .15, z, .098, .064, .076, 0xfff7d3);
+      k.lathe(x, y + .3, z, .017, .54, .017, GOLD, Material.Brass);
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) k.box(x + .06 + .11 * i, y + .51 + j * .11, z, .111, .111, .035, (i+j)%2 ? 0x211e19 : 0xfff7d3);
+    }
     if (!spot.flag) continue;
     const [x, z] = spot.at, y = pole(spot), paint = CLASS_COLOUR[spot.flag.cls.id];
     k.lathe(x, 0, z, 0.018, y, 0.018, GOLD, Material.Brass);

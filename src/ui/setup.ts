@@ -4,13 +4,18 @@ import { CAR_SPEC, isTruck, TYRES, type CarId, type Fit, type Settings, type Sta
 import { quad } from '../shared/quads.ts';
 import { suits, type Want } from '../shared/fit.ts';
 import type { NavInput } from './types.ts';
-import { Prompts, pageHead, type Ctx, type Screen } from './core.ts';
+import { Prompts, keyGlyph, pageHead, type Ctx, type Screen } from './core.ts';
 import { css } from './css.ts';
 import { clear, h, s, svg, toggle } from './dom.ts';
 import { machineWord, whereabouts } from './format.ts';
 import { INK, SIGNAL, thumb } from './glyphs.ts';
 
 export const SETUP_CSS = css`
+.foc-fit-tools { display: flex; align-items: center; }
+.foc-fit-key { display: flex; align-items: center; gap: 5u; padding: 6u 14u; margin: -14u 24u -10u 0; border: var(--hairline) solid var(--hair); pointer-events: auto; }
+.foc-fit-key:hover { border-color: var(--sig); }
+.foc-fit-key > svg { width: 58u; height: 38u; }
+.foc.compact .foc-fit-key > svg { width: 46u; height: 30u; }
 .foc-setup .col { width: 960u; }
 .foc-setup .title { margin-bottom: 14u; }
 .foc-setup .next { display: flex; align-items: center; gap: 14u; height: 48u; margin-bottom: 26u; font: 500 28u/1 'FOC Cond', sans-serif; letter-spacing: .1em; text-transform: uppercase; }
@@ -163,6 +168,17 @@ const likes = (kit: Kit, f: Chosen, want: Want): boolean => { const i = kit.get(
 export const thumbsFor = (f: Chosen, spec: StageSpec, x?: Settings): number => { const want = suits(spec, x?.car, x?.real); return KITS.filter(k => likes(k, f, want)).length; };
 /** three thumbs to collect, `n` of them lit */
 export function thumbRow(n: number, el: HTMLElement = h('div', 'foc-got', ...KITS.map(() => thumb(true)))): HTMLElement { [...el.children].forEach((t, i) => t.classList.toggle('on', i < n)); return el; }
+
+/** One more button would fill the row on the results page. Keep the first press for driving. */
+export class SetupKey {
+  readonly el = h('button', 'foc-fit-key', h('span', ''), tyrePic('gravel'), springPic(0), gearPic(0));
+  constructor(private ctx: Ctx) {
+    this.el.type = 'button'; this.el.setAttribute('aria-label','Set up');
+    this.el.addEventListener('click', () => ctx.press('tabL'));
+  }
+  refresh(): void { this.el.firstElementChild!.replaceChildren(keyGlyph(this.ctx,'tabL')); }
+  open(road: StageSpec): void { this.ctx.host.sound('select'); this.ctx.consider(road); this.ctx.open('setup',true); }
+}
 
 export class SetupScreen implements Screen {
   readonly el: HTMLElement;

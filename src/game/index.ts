@@ -28,6 +28,8 @@ import { CLASSES, classOf } from '../shared/privateer/events.ts';
 import { BREAKS, TROUBLE } from '../shared/privateer/faults.ts';
 import { fitOf, ill, travelled, type Motor } from '../shared/privateer/motor.ts';
 import { lookOf } from '../shared/privateer/parts.ts';
+import { Practice } from './practice.ts';
+import { SPARE_MILE, loopAt, pit } from '../shared/privateer/track.ts';
 import { aidsFor } from '../shared/privateer/tech.ts';
 import { createBot, createVehicle, homeward } from '../sim/index.ts';
 import { CEILINGS, bench, createOwned, kilowatts, type Owned } from '../sim/workshop.ts';
@@ -250,6 +252,7 @@ class Rally {
   private topSpeed = 0;
   /** what this run is about, when it is a test of the career */
   private lesson: Lesson | null = null;
+  private practice?: Practice;
   /** with all the help the car steers itself: nobody could learn the flick like that */
   private get aids(): Aids {
     if (this.motor) return aidsFor(this.motor);
@@ -425,7 +428,7 @@ class Rally {
       },
       teleport(s) { if (rally.vehicle) rally.place(s, true); },
       skipCountdown() { if (rally.phase === 'intro' || rally.phase === 'countdown') rally.go(); },
-      finish() { if (rally.phase === 'running' && !rally.current?.stage.spec.hill) rally.finish(Math.max(STEP, rally.clock)); },
+      finish() { if (rally.phase === 'running' && !rally.current?.stage.spec.hill && !rally.current?.stage.spec.practice) rally.finish(Math.max(STEP, rally.clock)); },
       replay() { if (rally.phase === 'finished') rally.watchReplay(); },
       setCamera(mode) {
         if (rally.phase === 'replay') {
@@ -609,6 +612,11 @@ class Rally {
       bay: (look, run) => { this.showroom.bay = look; this.rollers = run && { drive: run.drive, pressure: new Pressure(), time: 0 }; },
       opening: () => this.playOpening(),
       leave: () => { this.undress(); tractor(this.purse, this.privateer.village); }, // on the way out he looks whether it is due
+      practise: test => {
+        if (p.noPicture || p.look() || !p.on || !p.motor || p.event) { this.ui.go('privateer'); return; }
+        this.practice = new Practice(p.motor, test ? testOf(test) : undefined);
+        this.dress(p.motor); void this.start(SPARE_MILE, { ghost: false, privateer: true });
+      },
       drive: () => { if (p.noPicture) { this.ui.toast('Reload before driving'); return; } const road = p.drive(); if (!road) { this.ui.go('privateer'); return; } this.dress(p.event!.motor); const { grid } = p; void this.start(road, { ghost: false, privateer: true, ...(p.event!.kind === 'cross' && { cross: { heat: grid === null, grid: grid ?? 5 } }) }); },
     };
   }
@@ -632,7 +640,7 @@ class Rally {
     this.vehicle!.setAids(this.aids); if (this.owned && this.pack.length) this.owned.strain.who = this.pack.map(f => f.name); if (p.late) this.ui.toast(kind === 'cross' ? 'Not ready in time: the last row' : `${p.late} seconds added for being late`);
   }
   /** what the drive has done to the car so far */
-  private get toll(): Toll { const s = this.owned!.strain; return { ills: { ...s.ills }, side: s.side, metres: s.metres, seconds: this.ticks * STEP, spilt: s.spilt, blame: s.blame }; }
+  private get toll(): Toll { const s = this.owned!.strain; return { ills: { ...s.ills }, side: s.side, metres: s.metres, seconds: this.ticks * STEP, hot: s.hot, spilt: s.spilt, blame: s.blame }; }
 
   /** what the other computer needs to know about our car */
   private entry(): Entry { const s = this.settings; return { car: s.car, livery: liveryOf(s), metal: s.metal, tyres: this.fit.tyres, horn: s.horn, real: s.real, mate: mateOf(s.coDriver), ways: true }; }
@@ -644,6 +652,8 @@ class Rally {
       const there = stageById(spec.id.slice(0, -5));
       if (!there || !this.openWay(there)) { this.ui.toast('Win a medal first'); return; }
     }
+    if (spec.practice && (!options.privateer || !this.motor || !this.practice || this.privateer.event)) return;
+    if (!spec.practice) this.practice = undefined;
     if (!options.privateer) this.undress();
     if (spec.hill) {
       if (this.duel?.racing || !hillById(spec.id)) return;
@@ -859,6 +869,13 @@ class Rally {
     this.results = null; this.scene.hillMark = null; this.scene.hill = undefined;
     this.replayCut = false;
     this.saluteAt = Infinity; this.coast = 0; this.showSalute = false;
+    if (stage.spec.practice) {
+      this.deeds = this.justForFun = false; this.greeting = [];
+      this.record = this.ghost = this.calls = this.passer = null;
+      this.ui.stageReady({ spec: stage.spec, practice: this.practice, dials: this.dials, preview, notes: [], record: null, ghost: false });
+      this.phase = 'running'; this.countdown = 0; this.input.straighten();
+      this.place(pit(this.practice!.home)); this.audio.music('none'); this.ui.go('drive'); return;
+    }
     if (this.vehicle instanceof HillBike) {
       this.round = new Round();
       this.deeds = this.justForFun = false; this.greeting = [];
@@ -910,7 +927,7 @@ class Rally {
 
   private quit(two = !!this.duel?.racing, to: 'two' | 'ready' | 'stages' | 'random' | 'privateer' | 'career' | 'rwc' | 'rxwc' | 'dust' | 'tracks' | 'hills' | 'menu' = two ? 'two' : this.door): void {
     const running = this.phase === 'running';
-    const lost = this.hired && (running || this.privateer.event?.kind === 'trial') && !this.privateer.retire(running ? this.toll : undefined);
+    const lost = this.hired && !this.requested?.spec.practice && (running || this.privateer.event?.kind === 'trial') && !this.privateer.retire(running ? this.toll : undefined);
     if (this.duel?.racing) { if (this.phase === 'finished') this.duel.drop(); else this.duel.out(); }
     this.changeCar(); if (two) this.mount();
     if (two || this.against || this.pack.length) { void this.world?.rival(null); for (let i = 0; i < 4; i++) this.vehicle?.meet(null, undefined, 0, i); }
@@ -931,7 +948,7 @@ class Rally {
     if (this.vehicle && this.current && this.stale()) this.installCar(this.build(this.current));
     if (this.vehicle) { this.vehicle.setHeld(false); this.place(0); }
     this.audio.music('menu');
-    this.ui.go(to); if (lost) this.ui.toast(MOVED);
+    this.practice = undefined; this.ui.go(to); if (lost) this.ui.toast(MOVED);
     if (!this.current) void this.queue(STAGES[0], this.request, false);
   }
 
@@ -1044,6 +1061,14 @@ class Rally {
   private resetCar(why = 'Back on the road'): void {
     if (this.vehicle instanceof HillBike && (this.phase === 'running' || this.phase === 'finished')) { this.climb(this.vehicle); return; }
     if (this.phase !== 'running') return;
+    if (this.practice && this.current) {
+      const loop = loopAt(this.vehicle!.state.s), changed = this.practice.dirty;
+      if (changed) this.dress(this.practice.motor);
+      this.practice.reset(loop); this.input.straighten(); this.airDistance = 0; this.installCar(this.build(this.current), pit(loop));
+      if (this.dials) { this.dials.odometer = travelled(this.practice.motor); this.dials.running = this.practice.motor.running ?? 0; }
+      if (changed) this.ui.stageReady({ spec: this.current.stage.spec, practice: this.practice, dials: this.dials, preview: this.current.preview, notes: [], record: null, ghost: false });
+      return;
+    }
     this.place(this.lesson?.goal === 'stop' ? Math.min(this.resetAt, this.current!.stage.road.length - 40) : this.resetAt, false, this.rolling(this.resetAt));
     this.remark('reset');
     if (this.lesson?.knock(99)) this.ui.penalty(0, `Bump ${this.lesson.bumps}`);
@@ -1129,7 +1154,7 @@ class Rally {
         this.pressing = !!controls.aero;
       }
       this.ticks++;
-      this.trip = this.owned ? this.owned.strain.metres : this.trip + Math.abs(car.speed) * STEP;
+      this.trip = this.practice ? 0 : this.owned ? this.owned.strain.metres : this.trip + Math.abs(car.speed) * STEP;
       const time = this.clock;
       this.clock = this.ticks * STEP;
       // The marshals have to light the flares while the driver can still see the arch.
@@ -1149,6 +1174,12 @@ class Rally {
         if (this.lesson?.goal === 'jump' && this.airDistance > 4) this.ui.toast(`${Math.floor(this.airDistance)} metres!`);
         if (this.deeds && this.airDistance >= JUMP && !this.shed.has('sidekick')) this.found(this.shed.deed('jump'));
         this.longestJump = Math.max(this.longestJump, this.airDistance); this.airDistance = 0;
+      }
+      if (this.practice) {
+        const arch = this.practice.step(this.clock, this.previous.pos[2], car, speed, !car.airTime && beforeAir > 0 ? flown : 0, this.events, fromEvents, vehicle.gauges?.flick);
+        if (arch !== undefined) this.missedStop(arch);
+        else if (car.upsideDown || Math.abs(car.d) > 95) this.resetCar();
+        return;
       }
       const partner = this.settings.coDriver;
       if (partner !== 'off') {
@@ -1176,7 +1207,7 @@ class Rally {
       if (this.hired && this.owned?.strain.news.length && this.clock >= this.newsAt) { const f = this.owned.strain.news.shift()!; this.ui.toast(BREAKS[f]); this.newsAt = this.clock + 1.8; if (f === 'exhaust') this.applyVolumes(); }
       const there = this.lesson?.step(STEP, car.s - stage.road.length, speed, text => this.ui.toast(text));
       if (there === 'there') { this.finish(this.clock); return; }
-      if (there === 'again') { this.place(stage.road.length - 70); this.ui.toast('Too far! Once more.'); return; }
+      if (there === 'again') { this.missedStop(stage.road.length); return; }
       const finish = arrived(stage.road, car) && this.lesson?.goal !== 'stop';
       if (this.parts.length && !finish && car.s >= this.parts[0]![0]) { let name = ''; while (this.parts.length && car.s >= this.parts[0]![0]) name = this.parts.shift()![1]; this.ui.toast(name); }
       if (!finish) this.recovery(controls, beforeS);
@@ -1210,6 +1241,8 @@ class Rally {
       if (this.saluteAt < Infinity && this.coast < 4 / STEP && ++this.coast % 2 === 0) this.tape.push(car, this.clock + this.coast * STEP);
     }
   }
+
+  private missedStop(arch: number): void { this.place(arch - 70); this.ui.toast('Too far! Once more.'); }
 
   private found(id: ShedCar | null): void { if (id) this.ui.found?.(id); }
 
@@ -1414,10 +1447,10 @@ class Rally {
     h.s = car.s; h.time = displayTime; h.race = this.field && this.laps ? this.race : null; if (h.race && this.field && this.laps) { const { race, laps } = this; race.place = this.field.place(car.s); race.of = this.field.drivers.length + 1; race.lap = laps.lap; race.laps = laps.of; race.joker = this.current!.stage.joker ? laps.jokers > 0 : null; }
     h.climb = this.vehicle instanceof HillBike ? this.vehicle : undefined;
     if (h.climb) h.climbTry = this.round.tries.length + 1;
-    h.countdown = h.climb || this.phase === 'intro' ? -10 : this.phase === 'countdown' ? this.countdown : -displayTime;
+    h.countdown = this.practice || h.climb || this.phase === 'intro' ? -10 : this.phase === 'countdown' ? this.countdown : -displayTime;
     h.wrongWay = this.timeWrong >= 2;
     h.resetPrompt = this.rescue.hint;
-    h.photoHint = this.phase === 'running' && car.speed < 0.2 && this.clock > 8 && !h.resetPrompt && !this.duel?.racing;
+    h.photoHint = !this.practice && this.phase === 'running' && car.speed < 0.2 && this.clock > 8 && !h.resetPrompt && !this.duel?.racing;
     h.ghostGap = this.duel?.racing ? this.phase === 'running' ? this.duel.gap(car.s, displayTime) : NaN : this.foe ? this.phase === 'running' ? this.foe.gap(car.s, displayTime) : NaN : this.ghost && this.phase === 'running' ? displayTime - this.ghost.atDistance(car.s) : NaN;
     if (h.climb?.down) h.ghostGap = NaN;
     h.ghostS = this.scene.rival?.car.s ?? this.ghost?.s ?? NaN;
