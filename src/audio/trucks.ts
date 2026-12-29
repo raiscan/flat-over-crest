@@ -11,7 +11,7 @@ export const diesel: EngineVoice = {
 };
 
 export const TRUCK_VOICES: Record<(typeof TRUCKS)[number], EngineVoice> = {
-  // Two sixes, each as large as a wardrobe, that never quite agree on the beat. Four turbochargers over them, and a sneeze at every gear.
+  // Two sixes, each as large as a wardrobe, that never quite agree on the beat. Three turbochargers over each, and a sneeze at every gear. (`turbos: 4` is how several of them whistle together.)
   daft: {
     ...diesel, cylinders: 6, runners: [2.1, 2.34, 1.98, 2.28, 2.06, 2.41], transmission: [1.12, 0.9, 1.08, 0.88, 1.1, 0.92],
     pulseMs: 14, pressureScale: 1.06, riseMs: 0.06, decayMs: 2.3, reboundMs: 4.2, pipeMs: 11.5, shellMs: 5.2, pipeReflect: 0.36,

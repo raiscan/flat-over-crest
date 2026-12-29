@@ -3,7 +3,7 @@ import type { TRUCKS } from '../contracts';
 import type { Changes } from './tuning';
 
 export const TRUCK_CHANGES: Record<(typeof TRUCKS)[number], Changes> = {
-  // Ten and a half tons, two diesels of a thousand horsepower each, and a box as tall as a house. All that is heavy lies between the axles, down in the frame.
+  // Ten and a half tons, two diesels of 11.6 litres with three turbochargers and a thousand horsepower each, one for the front axle and one for the rear, and a box as tall as a house. All that is heavy lies between the axles, down in the frame.
   daft: {
     chassis: {
       mass: 10500, front: .48, cg: .94, belly: .62, yawInertia: 54500, pitchInertia: 57100, rollInertia: 11500,
@@ -19,7 +19,7 @@ export const TRUCK_CHANGES: Record<(typeof TRUCKS)[number], Changes> = {
     },
     tyres: { frontGrip: .8, rearGrip: .84, rolling: .5 },
     steering: { rate: 2.6, lock: .58, liftStart: 45, liftFull: 75, liftStick: 1.4 }, // in a long bend its foot stays down: a moment without it, and the pressure is gone
-    driver: { minPace: .3, paceRange: .31, sprint: 56, braking: 1 }, // 84 m/s, more than it will ever do
+    driver: { minPace: .3, paceRange: .27, sprint: 56, braking: .8 }, // 84 m/s, more than it will ever do; and with that much power a calmer hand
   },
   // The small one: short, light on its feet for six tons, and out of breath as soon as the road is straight.
   leek: {
@@ -103,5 +103,5 @@ export const DAFTER: Changes = {
     bumpRate: 1920000, fastCompression: 96000, peakLoad: 472000,
   },
   drive: { ...drive, speeds: [20, 66, 97, 138, 190, 255, 340], torque: drive!.torque!.map(nm => Math.round(nm * 1.12)), rearShare: .64, spool: 6, brake: 74000, handbrake: 44200 },
-  tyres: { ...tyres, frontGrip: .84, rearGrip: .92, traction: 1.2 }, steering, driver: { ...driver, paceRange: .27 },
+  tyres: { ...tyres, frontGrip: .84, rearGrip: .92, traction: 1.2 }, steering, driver,
 };

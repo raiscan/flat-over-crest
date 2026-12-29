@@ -30,9 +30,9 @@ They salute, in general terms: the small four-wheel-drive lorries that finish de
 | Grandad | 7,400 | 11 litres, six in a row, turbo diesel out of something younger | 270 (367 hp) at 2000 | 139 |
 | Millepiedi | 9,400 | 13 litres, V8, turbo diesel | 330 (448 hp) at 2000 | 154 |
 | Kitchen Sink | 9,800 | 12 litres, six in a row, turbo diesel | 353 (481 hp) at 1800 | 138 |
-| **Daft** | 10,300 | **2 x 17 litres**, two sixes in a row, four turbos | **1,490 (2 x 1,000 hp)** from 1600 to 2250 | **300** |
+| **Daft** | 10,300 | **2 x 11.6 litres**, two sixes in a row with three turbos each, six in all; one drives the front axle, the other the rear | **1,490 (2 x 1,000 hp)** from 1600 to 2250 | **300** |
 
-The four have 34 to 36 W for each kilogram with their crews, the Daft has 142. It is to do by its own engine what it does when it comes past on the salt, 76 m/s (170 mph; `test/stage/salt.test.ts`), and a box of this size could not: so its drag is that of something much lower. The longest straight there is 1.4 km, and the computer gets to 156 mph on it. Six long gears change under load (`through` in `tuning.ts`: three quarters of the pull get through, and the pressure stays up), and in a long bend its foot stays down (`liftStart`, `liftFull`, `liftStick`), where the usual help takes the power away from sixty miles an hour on. Before that the turbochargers were asleep half the time, and it was no quicker than a small hatchback.
+The four have 34 to 36 W for each kilogram with their crews, the Daft has 142. It is to do by its own engine what it does when it comes past on the salt, 76 m/s (170 mph; `test/stage/salt.test.ts`), and a box of this size could not: so its drag is that of something much lower. The longest straight there is 1.4 km, and the computer gets to 154 mph on it. Six long gears change under load (`through` in `tuning.ts`: three quarters of the pull get through, and the pressure stays up), and in a long bend its foot stays down (`liftStart`, `liftFull`, `liftStick`), where the usual help takes the power away from sixty miles an hour on. Before that the turbochargers were asleep half the time, and it was no quicker than a small hatchback.
 
 In the terms of `CAR_SPEC` and `tuning.ts` (`mass` with a crew of two and their tools; limit, idle, launch, gear changes and torque stand in `machines.json`):
 
@@ -59,7 +59,7 @@ They drive like any other vehicle. What the fancy dress has that moves (scales, 
 | Grandad | Long nose, everything takes its time, but it never gets stuck: the most pull at the lowest revs | A slow deep six, straight gears that sing in every ratio |
 | Millepiedi | The serious one: the fastest of the four on the straight and over holes, will not turn round in one go | V8 at 90 degrees, 1-5-4-2-6-3-7-8: a burble that grows into a drone |
 | Kitchen Sink | Tall and heavy, sways like a boat. It has a spare for everything, and one feels each of them | A long-legged six, muffled by the house behind the cab |
-| Daft | Turns like a building. Between corners nothing on four wheels has a right to be that quick, and nothing with that much roof | Two sixes a little apart in speed, so they beat against each other. Low roar, four turbos whistling an octave above, a great sneeze at every change |
+| Daft | Turns like a building. Between corners nothing on four wheels has a right to be that quick, and nothing with that much roof | Two sixes a little apart in speed, so they beat against each other. Low roar, six turbos whistling an octave above, a great sneeze at every change |
 
 ## What they share
 
