@@ -155,7 +155,7 @@ function screen(k: BodyKit) {
       }
       // The pleats hang inside the folding glass. Suction draws just the free hems in.
       const top: V = [s * .917, 3.428, -1.672];
-      k.spring('net' + s, top, { axis: [0, 0, -s], low: 0, limit: .486, horn: .959, duration: 1.19, hz: 5.1, damping: .39 }, () => {
+      k.spring('net' + s, top, { outside: true, axis: [0, 0, -s], low: 0, limit: .486, horn: .959, duration: 1.19, hz: 5.1, damping: .39 }, () => {
         const n = k.pick(12, 6, 3);
         for (let j = 0; j < n; j++) {
           const f = (j + .5) / n, a = j % 2, z = -1.668 + .024 * a;
@@ -169,12 +169,14 @@ function screen(k: BodyKit) {
         }
         if (k.lod !== 2) k.box(plum, [s * .917, 2.919, -1.67], [.221, .051, .062], .011);
       });
-      k.box(cream, [s * 1.065, 3.042, -1.747], [.112, .939, .1], .032);
-      k.box(seal, [s * 1.008, 3.042, -1.761], [.042, .889, .043]);
-      if (k.lod !== 2) {
-        k.box(bright, [s * .667, 3.042, -1.775], [.024, .855, .028]);
-        k.box(bright, [s * 1.06, 3.042, -1.801], [.023, .912, .024]);
-      }
+      k.outside(() => {
+        k.box(cream, [s * 1.065, 3.042, -1.747], [.112, .939, .1], .032);
+        k.box(seal, [s * 1.008, 3.042, -1.761], [.042, .889, .043]);
+        if (k.lod !== 2) {
+          k.box(bright, [s * .667, 3.042, -1.775], [.024, .855, .028]);
+          k.box(bright, [s * 1.06, 3.042, -1.801], [.023, .912, .024]);
+        }
+      });
     });
   });
 }

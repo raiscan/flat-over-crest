@@ -237,11 +237,12 @@ function bobble(k: BodyKit) {
   const c: V = [.91, 3.298, -1.947], n = k.pick(24, 16, 10);
   const seat: V = [c[0], 2.948, c[2]];
   const tilt: V = [-.08, 0, .434];
-  k.rotate(seat, tilt, () => {
+  k.outside(() => k.rotate(seat, tilt, () => {
     k.tube(plum, add(seat, [0, -.309, 0]), add(seat, [0, -.01, 0]), .213, .413, n);
     if (k.lod < 2) k.tube(gold, add(seat, [0, -.039, 0]), add(seat, [0, .006, 0]), .412, .422, n);
-  });
+  }));
   k.spring('pompom', c, {
+    seatOffset: [.379, -.484, .239],
     axis: [.22, .12, 1], hz: 2.72, damping: .21, limit: .193, force: [-.231, .095, -.118], flutter: .133,
     hop: [.098, .262, -.116], rear: -.068, move: m => -.19 * Math.sin(2 * tau * m.horn),
     lose: 13, toss: [3.81, 2.96, -4.737], roll: .598,
@@ -266,7 +267,7 @@ function bobble(k: BodyKit) {
       });
     }
   });
-  k.reveal('pompom', () => {
+  k.outside(() => k.reveal('pompom', () => {
     k.rotate(seat, tilt, () => {
       const b = add(seat, [0, .156, 0]);
       k.tube('#ae5826', seat, b, .447, .461, n);
@@ -278,7 +279,7 @@ function bobble(k: BodyKit) {
         k.tube('#ae5826', dot, add(dot, [0, .007, 0]), .032, .024, 5);
       }
     });
-  });
+  }));
 }
 
 function heel(k: BodyKit) {
@@ -375,11 +376,10 @@ export default {
     [.93, .712, 146, 48, .64, 'horn'], [1.043, .583, 84, 36, .394, 'thump'], [1.561, .176, 470, 129, .218, 'noise']],
   draw(k) {
     sole(k);
-    upper(k);
-    names(k);
+    k.outside(() => { upper(k); names(k); });
     bobble(k);
     heel(k);
     lights(k);
-    hole(k);
+    k.outside(() => hole(k));
   },
 } satisfies Body;

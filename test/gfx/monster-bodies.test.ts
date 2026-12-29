@@ -32,6 +32,21 @@ test('a low mudguard, a hidden floor and an obstructed windscreen all fail the b
   expect(() => checkShell('pogo', 2, draw(k => k.box('trim', [0, 2.81, .031], [2, .1, .02])))).toThrow('driving seat');
   expect(() => checkShell('pogo', 2, { ...pickup, draw(k) { k.number('back', [0, 2.53, 2]); k.lights(); } })).toThrow('Missed pin');
 });
+
+test('a narrow post on the bend, a low blind and a high dashboard each spoil the view', () => {
+  const pole = (y: number) => draw(k => k.spring('post', [.45, y, -1.2], {}, () => k.box('trim', [.45, y, -1.2], [.041, .031, .018])));
+  expect(() => checkShell('pogo', 2, pole(2.81))).toThrow('Blocks the road');
+  expect(() => checkShell('pogo', 2, pole(2.754))).toThrow('Blocks the road');
+  expect(() => checkShell('pogo', 2, draw(k => k.outside(() => {
+    k.box('trim', [0, 2.81, -1.2], [2, .5, .02]);
+    k.spring('lid', [0, 2.81, -1], { horn: .5 }, () => k.box('trim', [0, 2.81, -1], [.3, .2, .01]));
+  })))).not.toThrow();
+  expect(() => checkShell('pogo', 2, draw(k => {
+    k.box('trim', [0, 2.674, -1.2], [2, .116, .02]);
+    k.box('trim', [0, 2.893, -1.2], [2, .101, .02]);
+  }))).toThrow('windscreen');
+});
+
 test('a sign keeps its colours, the number changes and a plain door has no digits', () => {
   const k = new BodyKit('pogo', 0); pickup.draw(k);
   const a = k.signs.print(14), b = k.signs.print(25), c = k.signs.print(25, true);

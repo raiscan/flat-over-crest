@@ -436,7 +436,7 @@ export default {
       move: m => -.0032 * m.knockSpeed * Math.max(0, 1 - m.knock / .091),
     }, () => bumper(k));
     k.spring('tub', [0, 2.374, 0], {
-      parent: 'ring', axis: [1, 0, -.24], force: [.012, -.013, -.014], hz: 2.61, damping: .241, limit: .024,
+      parent: 'ring', seatOffset: [0, -.16, 0], axis: [1, 0, -.24], force: [.012, -.013, -.014], hz: 2.61, damping: .241, limit: .024,
       move: m => -.0046 * m.knockSpeed * Math.max(0, 1 - m.knock / .154),
     }, () => tub(k));
     slot(k);

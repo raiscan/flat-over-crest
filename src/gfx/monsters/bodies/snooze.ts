@@ -56,7 +56,7 @@ function quilt(k: BodyKit) {
     return [(1.309 - .504 * cut + puff + .153 * f.lift) * x,
       2.413 + (.785 + .404 * Math.sin(v * Math.PI) + puff) * y - .18 * f.lift, z];
   };
-  k.spring('quilt', [0, 2.453, -1.627], { axis: [-1, 0, 0], lose: clip, toss: [-4.7, 6, 3.7], float: true, force: [0, .04, 0],
+  k.spring('quilt', [0, 2.453, -1.627], { seatOffset: [0, 0, .226], axis: [-1, 0, 0], lose: clip, toss: [-4.7, 6, 3.7], float: true, force: [0, .04, 0],
     wind: .018, flutter: .034, horn: .178, low: -.025, limit: .296, hz: 2.8, damping: .36,
     move: m => Math.min(.28, m.air * 1.33) + .012 * Math.sin(3.8 * m.time), off: [[0, .48, 912, 68, .38, 'noise']] }, () => {
     k.drape(cloth(across, along, spot), [1.2, .84], '#4e2135', patchwork, .066);
@@ -81,14 +81,16 @@ function bed(k: BodyKit) {
   k.both(s => {
     const x = s * 1.32;
     k.box(cream, [s * .806, 2.27, -.26], [1.003, .27, .89]);
-    for (const [z, top] of [[-2.8, 2.89], [2.72, 3.42]]) {
-      k.tube(brass, [x, 2.05, z], [x, top, z], .069, .069, n);
-      k.oval(gold, [x, top, z], [.132, .143, .132], n);
-      if (k.lod < 2) {
-        for (const y of [2.112, 2.42, top - .154]) k.tube(gold, [x, y - .031, z], [x, y + .031, z], .084, .107, n);
-        k.tube(brass, [x, top + .11, z], [x, top + .177, z], .059, .017, n);
+    k.outside(() => {
+      for (const [z, top] of [[-2.8, 2.89], [2.72, 3.42]]) {
+        k.tube(brass, [x, 2.05, z], [x, top, z], .069, .069, n);
+        k.oval(gold, [x, top, z], [.132, .143, .132], n);
+        if (k.lod < 2) {
+          for (const y of [2.112, 2.42, top - .154]) k.tube(gold, [x, y - .031, z], [x, y + .031, z], .084, .107, n);
+          k.tube(brass, [x, top + .11, z], [x, top + .177, z], .059, .017, n);
+        }
       }
-    }
+    });
     for (const y of [2.067, 2.414]) k.tube(brass, [x, y, -2.8], [x, y, 2.72], .039, .039, n);
     k.box('primary', [x, 2.24, -.037], [.112, .338, 5.49]);
     if (near) for (let j = 0; j < 12; j++) {
@@ -387,7 +389,7 @@ export default {
     quilt(k);
     bed(k);
     sleeper(k);
-    socks(k);
+    k.outside(() => socks(k));
     alarm(k);
     stuffing(k);
   },

@@ -65,7 +65,7 @@ The two back wheels each side of Sixpence ride on a beam. Allow another .19 up a
 | Sixpence | −3.57 / 3.57 | 2.10 | 2.519 | 3.32 | 2.87 / −.65 | 3.26 |
 
 - Four pins, `k.pins`, are at X ±.52, Y `k.floor`, Z `k.cab ± .52`. Put the underside of a fixed part on them. The roof figures are for the cab. A decoration can go as high as 3.92. Keep the ends within .75 of the drawing.
-- The driver sits in the middle. Keep the space within .224 of centre clear from `floor + .239` to `eye Y + .181`, .477 ahead of the eye to .186 behind it. The test casts nine rays through the windscreen, including down to the road about thirty metres away. Give the driver more room to see in a bend.
+- The driver sits in the middle. Keep the space within .224 of centre clear from `floor + .239` to `eye Y + .181`, .477 ahead of the eye to .186 behind it. The checker looks out from the seat at all three distances. Leave at least 55% of a 33 by 9 grid clear, from 40° left to 40° right and from 10° down to 6° up. At the horizon and 3° below it, keep every degree clear out to 25° on both sides. Glass and the driver don’t count.
 - Keep big things out of the way of the wheels. The checker clips triangles against the swept tread, including the whole suspension stroke, a growing tyre, full steering in both directions and the walking beams. It inflates the tyre between steering samples. It checks a hinge at rest, both stops and halfway to each. With several hinges in a chain it tries the combinations of rest and both stops. A pin with `hop` gets the same checks at half and full travel. Look at moving parts in between too.
 
 ## Shapes and fittings
@@ -98,6 +98,7 @@ The [kit](../src/gfx/monsters/kit.ts) closes the solids, shades the corners and 
 | `k.drape(rows,[w,h],back,draw,thickness?)` | Print a sign across folds. Give a rectangular grid of points, top row first, left to right as you face it. Thickness goes behind it, .004 m by default. It has a back and a hem on every edge. |
 | `k.flag(key,pin,[w,h],m?)` | A springy pennant. Pin its top corner to a pole. |
 | `k.flap(side,pin,w?,h?,m?)` | A rubber flap hanging down from its top edge. |
+| `k.outside(draw)` | Hide a whole group from its own driver. All the fixed pieces share one extra part. Include the trim and any hinges that go with it. |
 | `k.spring(key,pin,settings,draw)` | Hinge a group of solid parts. See below. |
 
 `k.both(s => …)` draws once for −1 and again for +1. `face(s)` from `body.ts` gives the corresponding side of a sign. `k.rotate(pin,[x,y,z],draw)` rotates everything drawn in the callback about the pin, X then Y then Z. `k.dark(.68,draw)` shades a recess. `k.pick(16,9,5)` picks a count for the near, middle and far model. `k.lod` is 0, 1 or 2.
@@ -226,6 +227,7 @@ k.reveal('lid', () => k.box('accent', [0, k.floor + .23, k.tail - .8], [.32, .16
 - `lose: 8, hit: 3` breaks the fastener on the third knock of at least 8 m/s. Leave `hit` out for the first. For several parts to come off in order give each its own hinge and use the same speed with increasing `hit`. `k.reveal(key, draw)` draws what's under a lost part, only after it's gone. Use the original hinge key. A second knock on the same post counts only after .16 s.
 - `drift: [1, 1.2, 2]` lets a leaf or feather blow clear while the truck is moving. The numbers give its initial speed across, up and back. It returns after 1.42 seconds. Stagger a few with different keys.
 - Give `toss: [x,y,z]` in m/s to see the part fall away. This velocity is added to that of the truck. `float: true` for a light sheet. `roll: .3` for a ball with that radius. Give an upright bottle a pin at its centre, its rolling radius and `lay: Math.PI / 2` to turn it onto its side by the first bounce. Positive puts the top on the left as it rolls away. Without a toss the part simply goes. The next start puts everything back.
+- Set `outside: true` on a hinge to hide it from the driver. For a high bonnet, `seatOffset: [0, -.2, 0]` lowers it and the parts riding on it by .2 m in the driving view. Check the result with `--views seat`. Keep the roof, and give every edge something to fasten to.
 - Keep the keys, settings and pin positions identical at the three distances. Count one moving part for a reveal, too. Aim at a handful. There is space for up to 72 pieces, including the things you can only see after a crash, for a truck that sheds its load one item at a time. Keep the frame and shell within 128 together.
 
 ### Fields in the drawing file
