@@ -1,4 +1,7 @@
-import { expect, test } from 'bun:test';
+import { expect, setSystemTime, test } from 'bun:test';
+import { camp, raidEntry } from '../../tools/drivers.ts';
+import { Hit } from '../../src/contracts.ts';
+import { knock, PER_KM } from '../../src/shared/privateer/faults.ts';
 import { CLASSES, checks, classOf } from '../../src/shared/privateer/events.ts';
 import { CAMP, RAID_EVERY, minutesFor, raidOf, untilRaid } from '../../src/shared/privateer/raid.ts';
 import { LATE, MOST_LATE } from '../../src/shared/privateer/service.ts';
@@ -34,4 +37,67 @@ test('what breaks comes along, the camp is short, and whoever is late starts lat
 
 test('going home early costs the entry and nothing else, and an older book opens as it was', () => {
   const { p, s } = career(), money = p.money; p.enter('raid', cls.id); p.drive(); p.retire(nothing); expect(p.event).toBeNull(); expect(p.money).toBe(money - p.raid!.entry); expect(p.raids.runs).toBe(0); const old = JSON.parse(s.getItem('foc.v1.privateer')!); delete old.raids; s.setItem('foc.v1.privateer', JSON.stringify(old)); expect(new Privateer(() => s).raids).toEqual({ runs: 0, best: 0 }); expect(new Privateer(() => s).money).toBe(p.money);
+});
+
+test('a night in camp and a week away cost no extra minutes, money or roads', () => {
+  try {
+    setSystemTime('2027-01-01T23:59:00Z');
+    const { p, s } = career(); p.enter('raid', cls.id); p.drive();
+    p.finish(run, { ...nothing, ills: { tyres: .7, steering: .85, radiator: .6 } });
+    expect(p.service({ kind: 'mend', fault: 'steering' })).toBe(true);
+    expect(p.service({ kind: 'bodge', fault: 'radiator' })).toBe(true);
+    setSystemTime('2027-01-02T00:01:00Z');
+    const q = new Privateer(() => s); expect(q.event!.service).toEqual(p.event!.service); expect(q.late).toBe(3 * LATE);
+    expect(q.motor!.ills).toEqual({ tyres: .7, radiator: .33 }); expect(q.drive()).toEqual(roads[1]);
+    setSystemTime('2027-01-16T12:00:00Z');
+    const r = new Privateer(() => s); expect(r.drive()).toEqual(roads[1]); expect(r.week).toBe(p.week); expect(r.money).toBe(p.money);
+    expect(r.finish(run, nothing)!.late).toBe(q.late); expect(q.finish(run, nothing)).toBeNull(); expect(q.road).toEqual(roads[2]);
+    expect(q.event!.times).toEqual([run.time, run.time + 3 * LATE]); expect(q.late).toBe(0);
+  } finally { setSystemTime(); }
+});
+
+test('a second window cannot write an old camp over a repair or a finish', () => {
+  const { p, s } = career(); p.save(); const other = new Privateer(() => s);
+  p.enter('raid', cls.id); p.drive(); p.finish(run, { ...nothing, ills: { tyres: .7 } });
+  expect(other.enter('raid', cls.id)).toBeNull();
+  const q = new Privateer(() => s);
+  expect(p.service({ kind: 'mend', fault: 'tyres' })).toBe(true);
+  expect(q.drive()).toBeNull(); expect(q.money).toBe(p.money); expect(q.motor!.ills).toEqual({});
+  p.drive(); p.finish(run, nothing);
+  expect(q.service({ kind: 'tea' })).toBe(false); expect(new Privateer(() => s).road).toEqual(roads[2]);
+});
+
+test('a reader that does not know the event still opens the rest of the book', () => {
+  const { p, s } = career(); p.enter('raid', cls.id); p.drive(); p.finish(run, { ...nothing, ills: { tyres: .7 } });
+  const key = 'foc.v1.privateer', data = JSON.parse(s.getItem(key)!); data.event.kind = 'unknown'; s.setItem(key, JSON.stringify(data));
+  const q = new Privateer(() => s); expect(q.event).toBeNull(); expect(q.money).toBe(p.money); expect(q.week).toBe(p.week);
+  expect(q.motors).toEqual(p.motors); expect(q.diary).toEqual(p.diary); expect(q.open).toBe(p.open);
+});
+
+test('saving with the last pre-raid book costs the event but keeps earlier results', () => {
+  const { p, s } = career(); p.raids = { runs: 2, best: 3 }; p.enter('raid', cls.id); p.drive();
+  p.finish(run, { ...nothing, ills: { tyres: .7 } });
+  // The old writer knew neither the event nor its roads. It kept only marks for roads it knew.
+  const key = 'foc.v1.privateer', old = JSON.parse(s.getItem(key)!);
+  delete old.raids; delete old.marks[roads[0].id]; old.event = null; s.setItem(key, JSON.stringify(old));
+  const q = new Privateer(() => s); expect(q.event).toBeNull(); expect(q.money).toBe(p.money); expect(q.week).toBe(p.week);
+  expect(q.motors).toEqual(p.motors); expect(q.diary).toEqual(p.diary); expect(q.open).toBe(p.open);
+  expect(q.marks).toEqual(p.marks); expect(q.raids).toEqual(p.raids);
+  old.seed++; s.setItem(key, JSON.stringify(old)); expect(new Privateer(() => s).raids.runs).toBe(0);
+});
+
+test('the plain car gets home in every class, on time with wear, late after a wall', () => {
+  for (const cls of CLASSES.slice(1)) for (const crash of [false, true]) {
+    const p = raidEntry(cls); let late = 0;
+    for (const spec of roads) {
+      expect(p.drive()).toBe(spec);
+      const m = p.motor!, ills = { ...m.ills };
+      ills.tyres = (ills.tyres ?? 0) + PER_KM.tyres * spec.length / 1000;
+      if (crash && spec === roads[0]) knock(Hit.Wall, 16, 1, 1, { guard: !!m.parts.guard, cage: !!m.parts.cage, suspension: 0 }, (f, x) => { ills[f] = x; });
+      const out = p.finish(run, { ...nothing, ills })!; late += out.late;
+      if (p.event) camp(p);
+      else expect(out.rally!.rows.find(row => row.who < 0)!.time).toBe(roads.length * run.time + late);
+    }
+    expect(p.raids.runs).toBe(1); expect(late > 0).toBe(crash);
+  }
 });

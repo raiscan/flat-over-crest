@@ -1,6 +1,8 @@
 /**
  * The career for grown-ups, measured.
  *   bun tools/privateer.ts --times [l1,cr2] [--check] [--jobs 3]   the bot drives the reference car of every class over every road and writes src/shared/privateer/pace.ts; after any change to roads, driving or src/sim/workshop.ts
+ *   bun tools/privateer.ts --raid [--class c]   Dust Run with three drivers in the cheapest eligible car. --rally for the ordinary rally beside it
+ *   bun tools/privateer.ts --raid --faults [--on pass-1,dunes-1]   every fault at its worst, alone and together. Seconds and rescues
  *   bun tools/privateer.ts --cars            what every car does, from the dealer's to the works machine
  *   bun tools/privateer.ts --parts [vesper] [--on cr1,nr3,ir1]   what every single part brings on the clock, put on the dealer's car, and taken off the works machine
  *   bun tools/privateer.ts --gains [pip,dado] [--jobs 3]    the same for every car, on gravel, tarmac and snow, and writes src/shared/privateer/gains.ts for the parts page
@@ -10,17 +12,21 @@
  */
 import { writeFileSync } from 'node:fs';
 import type { SimEvent, StageSpec } from '../src/contracts.ts';
-import { van } from '../src/game/privateer.ts';
+import { Passer, VAN, VAN_SHAPE } from '../src/game/passer.ts';
+import { arrived, Rescue, room } from '../src/game/rescue.ts';
+import { lineTime, STEP } from '../src/game/rules.ts';
+import { aidsFor } from '../src/shared/privateer/tech.ts';
+import { readMotor, van, type Toll } from '../src/game/privateer.ts';
 import { LEVELS, ROADS } from '../src/shared/career.ts';
 import { LINES } from '../src/shared/privateer/cars.ts';
 import { CLASSES, delivered, wage } from '../src/shared/privateer/events.ts';
-import { FAULTS, TROUBLE, repairPrice, type Ills } from '../src/shared/privateer/faults.ts';
-import { newFit } from '../src/shared/privateer/motor.ts';
+import { FAULTS, TROUBLE, canHave, repairPrice, type Ills } from '../src/shared/privateer/faults.ts';
+import { newFit, type Motor } from '../src/shared/privateer/motor.ts';
 import { GAINS } from '../src/shared/privateer/gains.ts';
 import { BEST, REF } from '../src/shared/privateer/pace.ts';
 import { FULL, GROUPS, steps, type GroupId } from '../src/shared/privateer/parts.ts';
 import { createBot } from '../src/sim/index.ts';
-import { bench, createOwned, tuned, type Build } from '../src/sim/workshop.ts';
+import { bench, CEILINGS, createOwned, tuned, type Build } from '../src/sim/workshop.ts';
 import { createGround, generateStage } from '../src/stage/index.ts';
 import { makePlan } from '../src/stage/plan.ts';
 import { EVERY, MEASURED, TRACKS } from '../src/stage/stages.ts';
@@ -46,12 +52,91 @@ async function drive(spec: StageSpec, m: Build, skill: number, flat = false) {
   return { time: Infinity, far, top, bumps, strain: car.strain };
 }
 
-if (has('one')) {
+// A driver who stays on the track, one in a hurry and one who keeps forgetting to lift.
+// As in clumsy.ts the last one also steers a quarter of a second late while flat out.
+const styles = { careful: .3, normal: .85, wild: 1 };
+type Style = keyof typeof styles;
+function leg({ stage, ground }: Awaited<ReturnType<typeof make>>, m: Motor, style: Style, ceiling?: number) {
+  const { road } = stage, v = createOwned(stage, ground, { ...m, ceiling }), c = v.state, bot = createBot(stage, styles[style], m.id, v.tuning);
+  const van = stage.props.find(p => p.type === 'passer'), passer = van && new Passer(road, ground, van.s, Math.sign(van.d) || 1);
+  const events: SimEvent[] = [], rescue = new Rescue(), delay = new Float64Array(Math.round(.25 / STEP));
+  let resetAt = 0, resets = 0, off = 0, best = 0, since = 0;
+  v.setAids(aidsFor(m)); v.place(0);
+  for (let f = 1; ; f++) {
+    const before = c.s, seconds = f * STEP, hands = bot.control(c, STEP), j = f % delay.length, steer = delay[j];
+    delay[j] = hands.steer;
+    if (style === 'wild' && seconds % 17 < 5) { hands.steer = steer; hands.throttle = 1; hands.brake = hands.handbrake = 0; }
+    if (passer) { passer.step(STEP, c, seconds); v.meet(passer.here ? passer.car : null, undefined, 0, 0, VAN.mass, VAN_SHAPE); }
+    events.length = 0; v.step(STEP, hands, events);
+    if (arrived(road, c)) {
+      const { ills, side, metres, spilt, blame, knocks } = v.strain, toll: Toll = { ills, side, metres, seconds, spilt, blame };
+      return { time: lineTime(before, c.s, road.length, seconds - STEP, STEP), bumps: knocks, toll, resets, off };
+    }
+    if (c.s > best + 5) { best = c.s; since = seconds; }
+    if (!Number.isFinite(c.s) || seconds - since > 60) throw Error(`${m.id} stuck on ${stage.spec.id} at ${c.s} m, ${resets} rescues`);
+    const lane = c.joker && stage.joker || road, at = Math.max(0, Math.min(road.count - 1, Math.round(c.s - road.s0)));
+    if (Math.abs(c.d) > room(lane, at, c.d)) off += STEP;
+    else if (!c.upsideDown && !c.airTime) resetAt = c.s;
+    if (rescue.step(c, hands, lane, ground, STEP) !== 'no') {
+      resets++; v.place(resetAt, 0, false, road.wide ? 14 : 0); rescue.clear(); delay.fill(0);
+    }
+  }
+}
+
+async function raids() {
+  const { raidEntry, camp } = await import('./drivers.ts');
+  const rally = has('rally'), selected = opt('class', 'cniw'), drivers = CLASSES.slice(1).filter(c => selected.includes(c.id)).flatMap(c =>
+    (Object.keys(styles) as Style[]).filter(s => !rally || s === 'normal').map(style => {
+      const p = raidEntry(c, rally), { kind, id } = p.event!;
+      return { p, cls: c, style, lines: [`${c.name} ${style} ${p.motor!.id} ${kind} £${p.fee(kind, id)}`], late: 0, seconds: 0, bumps: 0 };
+    }));
+  if (!drivers.length) throw Error('Expected --class c|n|i|w');
+  // Share just this road. Every driver has a separate car, entry and book.
+  while (drivers.some(d => d.p.event)) {
+    const spec = drivers.find(d => d.p.event)!.p.road!, here = await make(spec);
+    for (const d of drivers) {
+      const { p, cls, style, lines } = d;
+      if (p.road?.id !== spec.id) continue;
+      if (p.drive() !== spec) throw Error('Wrong road at ' + spec.id);
+      const { time, bumps, toll, resets, off } = leg(here, p.motor!, style, CEILINGS[CLASSES.indexOf(cls)]);
+      const out = p.finish({ time, bumps, jump: 0, speed: 0, flicks: 0 }, toll)!, r = out.rally!;
+      d.seconds += time; d.late += out.late; d.bumps += bumps;
+      lines.push(`${short(spec)} ${time.toFixed(2)}s +${out.late}s late #${r.place}, ${bumps} bumps, ${off.toFixed(1)}s off, ${resets} rescues, broke ${out.bill.map(b => b.fault).join(', ') || '-'}; ${r.over ? 'home' : camp(p)}`);
+      if (!r.over) continue;
+      const bill = -(p.sums.mending ?? 0), hours = (d.seconds + 150 + 25 * r.roads + 120 * (r.roads - 1)) / 3600;
+      lines.push(`Total ${(d.seconds + d.late).toFixed(2)}s including ${d.late}s late, #${r.place}, ${d.bumps} bumps, repairs £${bill}, prize £${r.prize} + £${r.purist}, ${hours.toFixed(3)}h`);
+      console.log(lines.join('\n'));
+      if (!rally && (style === 'careful' && d.late || style === 'wild' && (!d.late || !d.bumps))) process.exitCode = 1;
+    }
+  }
+}
+
+async function faults() {
+  for (const spec of journey(EVERY)) {
+    if (has('on') && !opt('on', '').split(',').includes(spec.id)) continue;
+    const here = await make(spec);
+    for (const id of ['pip', 'dripper', 'halfstep'] as const) {
+      const bad = FAULTS.filter(f => canHave(id, f));
+      for (const fault of [...bad, 'all']) {
+        const ills = Object.fromEntries((fault === 'all' ? bad : [fault]).map(f => [f, 1]));
+        try {
+          const { time, resets } = leg(here, readMotor({ id, ills })!, 'careful');
+          console.log(spec.id, id, fault, time.toFixed(2), resets);
+          if (resets > 1) process.exitCode = 1;
+        } catch (error) { console.error(spec.id, id, fault, error); process.exitCode = 1; }
+      }
+    }
+  }
+}
+
+if (has('raid')) {
+  if (has('faults')) await faults(); else await raids();
+} else if (has('one')) {
   const spec = find(opt('one', '')), test = LEVELS.flatMap(l => l.tests).find(t => t.road.id === spec.id), out: number[] = []; let best = 0;
   for (const [i, c] of CLASSES.entries()) { const r = await drive(spec, build(c.ref), 1), { road: { length, lap } } = (await road(spec)).stage; out.push(r2(lap ? (r.time + JOKER) * lap / length : r.time)); if (test && LEVELS[i]!.tests.includes(test)) best = test.goal === 'speed' ? r.top : test.goal === 'jump' ? (await drive(spec, build(c.ref), 1, true)).far : 0; }
   console.log(JSON.stringify([spec.id, out, test?.id, Math.round(best * 10) / 10]));
 } else if (has('times')) {
-  const some = opt('times', '').split(',').filter(Boolean), todo = some.length ? some : ALL.map(short), rows = new Map<string, number[]>(Object.entries(REF).map(([k, v]) => [k, [...v]])), best: Record<string, number> = { ...BEST }; let off = 0;
+  const some = opt('times', '').split(',').filter(Boolean), todo = some.length ? [...some] : ALL.map(short), rows = new Map<string, number[]>(Object.entries(REF).map(([k, v]) => [k, [...v]])), best: Record<string, number> = { ...BEST }; let off = 0;
   await Promise.all(Array.from({ length: Number(opt('jobs', '3')) }, async () => { for (let id = todo.shift(); id; id = todo.shift()) { const p = Bun.spawn(['bun', '--smol', import.meta.path, '--one', id], { stdout: 'pipe', stderr: 'inherit' }), [key, times, test, far] = JSON.parse(await new Response(p.stdout).text()) as [string, number[], string | undefined, number], was = rows.get(key);
     if (!was || times.some((t, i) => Math.abs(t - was[i]!) > 0.011) || far && Math.abs(far - (best[test!] ?? 0)) > 0.11) off++; rows.set(key, times); if (far) best[test!] = far; console.log(id.padEnd(5), times.map(t => pad(t.toFixed(2), 8)).join(''), far || ''); } }));
   if (!has('check')) writeFileSync(new URL('../src/shared/privateer/pace.ts', import.meta.url), `/** How long the best (our bot) needs on every road, and for a lap of every circuit, with the reference car of each class, Novice to World, and how far or how fast it gets where a test asks for that. Written by tools/privateer.ts --times */
@@ -116,5 +201,5 @@ ${Object.keys(LINES).filter(id => rows.has(id)).map(id => `  ${id}: ${JSON.strin
     }));
     console.log(out.join('').trimEnd());
   }
-} else console.log('bun tools/privateer.ts --times | --cars | --wear | --builds | --careers');
+} else console.log('bun tools/privateer.ts --times | --raid | --cars | --wear | --builds | --careers');
 

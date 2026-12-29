@@ -395,3 +395,20 @@ test('a late job before the final costs a grid place, without a time penalty', (
   expect(book.grid).toBe(1); key('ok'); expect(book.grid).toBe(5);
   book.drive(); expect(book.finish(road, toll)?.late).toBe(0);
 });
+
+test('Dust Run in the career leaves the ordinary journey and its prizes alone', async () => {
+  switchOn(); press('Career');
+  const { book } = host.privateer, { dust } = host, store = later.localStorage;
+  book.motors = [readMotor({ id: 'pip', parts: { guard: 1 } })!]; (book as any).signed.l = 2;
+  while (!book.raid) book.week++;
+  const outside = () => JSON.parse(others()).filter(([k]: string[]) => k !== 'foc.v1.privateer.raids');
+  const before = outside(), reads = spyOn(store, 'getItem'), writes = spyOn(store, 'setItem');
+  try {
+    book.enter('raid', 'c'); host.privateer.drive(); await until(() => screen() === 'drive'); game.skipCountdown(); game.finish();
+    expect(results.at(-1)).toMatchObject({ medal: null, reward: null, record: false, privateer: { kind: 'raid' } });
+    expect(results.at(-1)!.dust).toBeUndefined();
+    for (const spy of [reads, writes]) expect(spy.mock.calls.map(([key]) => key)).not.toContain('foc.v1.dust');
+    expect(dust.roadsOpen || dust.trucksEarned || dust.arrived.car || dust.marks.car.some(Boolean)).toBeFalsy();
+    expect(outside()).toEqual(before);
+  } finally { reads.mockRestore(); writes.mockRestore(); }
+});
