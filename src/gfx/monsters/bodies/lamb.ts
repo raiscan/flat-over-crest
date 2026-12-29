@@ -2,6 +2,7 @@ import type { Body, BodyKit, Step, V } from '../body.ts';
 import { face } from '../body.ts';
 import { gull } from '../gull.ts';
 
+const name = 'LITTLE LAMB';
 const coal = '#35343d', wool = 'primary', brass = 'bronze', gold = '#f9bb35', chrome = 'metal_bright', ink = 'trim';
 const bone = '#ca995a';
 
@@ -86,9 +87,11 @@ function ear(k: BodyKit, s: number) {
     });
     if (s < 0) return;
     k.rotate(p, [0, -.34, .045], () => {
-      k.box(gold, [x, 2.583, -2.423], [.096, .202, .032]);
-      k.box(gold, [x, 2.479, -2.423], [.674, .199, .053], .027);
-      k.plate('front', [x, 2.48, -2.454], 'BAA 4X4', .655);
+      // A blank yellow tag, square at the bottom, narrowing to a round stud.
+      k.rotate([x, 2.529, -2.446], [-Math.PI / 2, 0, 0], () => {
+        const rows = [[-2.59, .118], [-2.56, .153], [-2.455, .153], [-2.367, .072], [-2.303, .063], [-2.283, .035]];
+        k.loft(gold, rows.map(([z, r]) => [z, 2.502, 2.553, r, .017, x]), k.lod ? 1 : 2);
+      });
       k.bolt([x, 2.645, -2.472], [0, 0, -1], .034);
     });
   });
@@ -219,21 +222,21 @@ function jacket(k: BodyKit, s: number) {
     [2.45, 2.267, 3.154, .504, .334, s * .506], [2.589, 2.383, 3.064, .428, .206, s * .431]]);
   for (let i = 0; i < 6; i++) {
     const z = -.537 + i * .549, r = .342 + .029 * Math.sin(2 * i + s), d = .019 * i * i;
-    lock(k, [s * (1.168 - d * .258), 3.025 - d * .272, z + .095], s, r, i * 2.73 + s, .15);
+    lock(k, [s * (1.168 - d * .258), 3.068 - d * .243, z + .095], s, r, i * 2.73 + s, .15);
     lock(k, [s * (.776 - i * .042), 3.373 - d * .454, z + .084], s, r * 1.071, i * 2, 1.069);
-    if (k.lod < 2) k.oval(wool, [s * (1.022 - d * .091), 2.237, z + .076 - .155 * d], [.226, .187, .319], k.pick(9, 6, 4), k.pick(4, 3, 2));
+    if (k.lod < 2) k.oval(wool, [s * (1.022 - d * .091), 2.228, z + .076 - .155 * d], [.226, .187, .319], k.pick(9, 6, 4), k.pick(4, 3, 2));
   }
   if (k.lod < 2) for (let i = 0; i < 4; i++) {
     k.oval(wool, [s * .211, 3.318 - i * .082, .562 + i * .528], [.259, .25, .362], k.pick(8, 6, 4), k.pick(4, 3, 2));
   }
   raddle(k, s);
-  k.box('secondary', [s * 1.179, 2.401, .709], [.287, .364, 2.685], .051);
-  k.words(face(s), [s * 1.327, 2.399, .709], [2.616, .314], s < 0 ? '100% WOOL' : '0% PATIENCE', '#094951', '#fff9db');
-  if (!k.lod) k.both(end => k.bolt([s * 1.332, 2.399, .709 + end * 1.264], [s, 0, 0], .026));
+  k.box('secondary', [s * 1.188, 2.41, .917], [.386, .534, 3.114], .057);
+  k.words(face(s), [s * 1.386, 2.41, .917], [2.976, .482], name, '#094951', '#fff9db');
+  if (!k.lod) k.both(end => k.bolt([s * 1.384, 2.41, .917 + end * 1.519], [s, 0, 0], .022));
 }
 
 export default {
-  id: 'lamb', name: 'Battering Lamb', frames: ['pogo'],
+  id: 'lamb', name, frames: ['pogo'],
   paint: ['#fff1cb', '#236661', '#f5b843'],
   line: 'It was a very small lamb when we named it.', horn: baa,
   draw(k) {
