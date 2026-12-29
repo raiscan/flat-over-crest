@@ -42,12 +42,13 @@ export class Smash {
     const tiles = row.tiles, tile = tiles[i], time = this.time;
     if (tile.direct) return;
     tile.direct = true;
-    // The bumper can catch something already on its way down. Finish the fall under the wheel.
-    if (tile.start <= time) return;
-    tile.start = time; tile.direction = forwards ? 1 : -1; tile.speed = speed;
+    // Each time the bumper catches the wave the next one goes a little earlier.
+    if (tile.start > time) { tile.start = time; tile.direction = forwards ? 1 : -1; }
+    tile.speed = speed;
+    const delay = row.loo ? .188 : .112, first = Math.min(delay, (row.loo ? 1.7 : 1.26) / speed);
     for (let way = -1; way <= 1; way += 2) {
       for (let j = i + way; j >= 0 && j < tiles.length; j += way) {
-        const t = tiles[j], when = time + Math.abs(j - i) * (row.loo ? .225 : .168);
+        const t = tiles[j], when = time + first + (Math.abs(j - i) - 1) * delay;
         if (t.start <= when) break;
         t.start = when; t.direction = way; t.speed = 3.6;
       }
@@ -55,10 +56,18 @@ export class Smash {
     row.last = Math.max(0, row.last);
   }
 
-  private tip(t: Tile, last: boolean, loo: boolean) {
-    const p = saturate((this.time - t.start) / duration(t));
-    const rest = last ? Math.PI * .5 : loo ? .991 : 1.336;
-    t.tilt = t.direction * (rest * Math.min(1, p * (.68 + p * 1.24)) - .034 * Math.max(0, 1 - Math.abs(p - .78) * 5));
+  /** The leading edge of the top just reaches the back of the next one. Measuring the gap perpendicular to that face
+   * works both while the next one stands still and as it tips away. Only the very last one goes flat. */
+  private tip(t: Tile, next: Tile | undefined, loo: boolean) {
+    if (!next || next.direction !== t.direction) {
+      const p = saturate((this.time - t.start) / duration(t));
+      t.tilt = t.direction * Math.PI / 2 * Math.min(1, p * (.68 + p * 1.24)); return;
+    }
+    const x = t.x - next.x, z = t.z - next.z, a = Math.abs(next.tilt);
+    const gap = saturate((Math.sqrt(x*x + z*z) * dcos(a) - (loo ? 1.15 : .34)) / (loo ? 2.4 : 2.5));
+    const angle = a + datan2(gap, Math.sqrt(1 - gap * gap));
+    const p = this.time >= next.start ? 1 : (this.time - t.start) / (next.start - t.start);
+    t.tilt = t.direction * Math.min(loo ? .991 : 1.336, angle * p * (.62 + p * .38));
   }
 
   private row(row: Line, c: VehicleState, speed: number, events: SimEvent[], view?: View) {
@@ -83,8 +92,9 @@ export class Smash {
       const t = tiles[i]; row.till = Math.max(row.till, t.start + duration(t));
       if (t.start > this.time) continue;
       if (!t.tipped) { t.tipped = true; this.hit(events, t.hit, t.speed, t.direct); row.last = this.time; }
-      if (this.time - t.start < FALL + .05) this.tip(t, i + t.direction < 0 || i + t.direction === n, row.loo);
     }
+    for (let i = 0; i < n; i++) if (tiles[i].tipped && tiles[i].direction < 0) this.tip(tiles[i], tiles[i - 1], row.loo);
+    for (let i = n - 1; i >= 0; i--) if (tiles[i].tipped && tiles[i].direction > 0) this.tip(tiles[i], tiles[i + 1], row.loo);
     this.falling ||= this.time < row.till;
   }
 

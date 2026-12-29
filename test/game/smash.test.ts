@@ -36,13 +36,35 @@ test('a tap in the middle sends a row both ways, to the last tile. None stands u
   const events = () => log.filter(e => e.type === 'smash' && e.kind === Hit.Domino);
   const eye = newCamera(); eye.pos = [0, 4, 15]; eye.back = [0, 0, 1];
   const wait = (ticks: number) => { for (let j = 0; j < ticks; j++) smash.step(c, STEP, log, eye); };
-  smash.strike(row, mid, 5, true); wait(28);
+  smash.strike(row, mid, 5, true); wait(24);
   expect(events().map(e => e.type === 'smash' && e.nth)).toEqual([mid, mid - 1, mid + 1]);
   expect(row.tiles[mid - 1].tilt).toBeLessThan(0); expect(row.tiles[mid + 1].tilt).toBeGreaterThan(0);
-  expect(smash.falling).toBeTrue(); wait(351); expect(smash.falling).toBeTrue();
-  wait(20); expect(smash.falling).toBeFalse(); expect(events().length).toBe(row.tiles.length);
+  expect(smash.falling).toBeTrue(); wait(229); expect(smash.falling).toBeTrue();
+  wait(29); expect(smash.falling).toBeFalse(); expect(events().length).toBe(row.tiles.length);
   wait(8 * 120); expect(row.tiles.every(t => t.tipped)).toBeTrue();
   eye.back[2] = -1; wait(1); expect(row.tiles.every(t => !t.tipped && !t.tilt)).toBeTrue();
+});
+
+test('the top of each domino rests on the next face as they fall, even when the bumper catches up', () => {
+  for (const sign of [1, -1]) {
+    const { smash, log, c } = start(0, 10), row = floor.rows[0];
+    const t = row.tiles.slice(); if (sign < 0) t.reverse();
+    let through = 0, before = 0;
+    const strike = (i: number, speed: number) => smash.strike(row, sign > 0 ? i : t.length - i - 1, speed, sign > 0);
+    strike(0, 5);
+    for (let i = 0; i < 520; i++) {
+      if (i % 7 === 0 && i < 176) strike(i / 7, 21);
+      smash.step(c, STEP, log);
+      for (let j = 1; j < t.length; j++) {
+        const a = t[j - 1], b = t[j], gap = Math.hypot(a.x - b.x, a.z - b.z);
+        if (Math.abs(b.tilt) < 1.31)
+          through = Math.max(through, 2.5 * Math.sin((a.tilt - b.tilt) * sign) + .34 - gap * Math.cos(b.tilt));
+        if (!b.tipped) before = Math.max(before, Math.abs(a.tilt));
+      }
+    }
+    expect(through).toBeLessThan(.005); expect(before).toBeGreaterThan(.36);
+    expect(t.at(-1)!.tilt).toBeCloseTo(sign * Math.PI * .5);
+  }
 });
 
 test('a fast drive up the row can overtake the wave without scoring twice, even with a wave coming the other way', () => {
