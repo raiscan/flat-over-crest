@@ -9,9 +9,11 @@ import { carpet, course, slope } from './carpet.ts';
 import { Mason } from './masonry.ts';
 import { gorge, wall } from './nose-gorge.ts';
 import { gardens, orchard } from './nose-lake.ts';
+import { high } from './nose-high.ts';
 import { pass } from './pass.ts';
 
-const LONG = 6727, DAM = 264;
+const LONG = 6727, DAM = 264, TARN = 587;
+const ice = (x: number, z: number) => ((x - 949) / 60) ** 2 + ((z + 3084) / 37) ** 2;
 /** The flooded valley behind the dam. Its straight edge is the only straight shore in the hills. */
 const reservoir = [
   [-365, 2196, 15], [-293, 2146, 39], [-256, 2056, 51], [-165, 2008, 86], [-72, 1930, 105],
@@ -81,6 +83,17 @@ function land(_: StageSpec, N: Noise2, M: Noise2) {
       const peak = 190 + 480 * smoothstep(520, 2500, n) + 750 * ridge * (.58 + .47 * M.at(x / 1320, n / 1410)) + rough * 85;
       h = lerp(h, peak, smoothstep(0, 770, beyond));
     }
+    // An open bowl of cloud surrounds the spur. The nearest peaks stand on their own, a long way back.
+    const bay = smoothstep(2280, 2630, n + Math.max(0, Math.abs(x) - 480)) * smoothstep(920, 1750, n) * smoothstep(5600, 4700, n) * smoothstep(3010, 1970, Math.abs(x - 430));
+    if (bay > 0) {
+      const east = Math.abs(x - 2120) * .57 + Math.abs(n - 3570 + .26 * (x - 2120)) * .84;
+      const west = Math.abs(x + 486) * .72 + Math.abs(n - 3090 - .44 * (x + 486)) * 1.09;
+      const south = Math.abs(x - 1406) * 1.06 + Math.abs(n - 1740 + .29 * (x - 1406)) * .88;
+      const ridge = Math.max(0, 620 - east, 720 - west, 515 - south) + 3 * rough;
+      const scarp = M.at(x / 188, n / 178) * 61 + 79 * rough;
+      const islands = 127 + 132 * N.at(x / 780, n / 620) + ridge + scarp * smoothstep(63, 147, ridge);
+      h = lerp(h, islands, bay);
+    }
     if (far < 305) {
       const foot = Math.max(0, far - 6), hill = smoothstep(0, 20, foot), gallery = smoothstep(1830, 1960, s) * smoothstep(2580, 2480, s);
       let near = high + hill * (1.8 * rough - .14 * side * far);
@@ -99,8 +112,16 @@ function land(_: StageSpec, N: Noise2, M: Noise2) {
         near = lerp(near, high + 1.8 * rough * hill + .58 * fall, ladder);
       }
       const blade = smoothstep(4830, 5010, s) * smoothstep(5670, 5540, s);
-      if (blade > 0) near = lerp(near, high - Math.min(310, 2.22 * Math.max(0, far - 4.2)) * (.96 + .19 * rough), blade);
+      if (blade > 0) {
+        const crack = Math.abs(N.at(x / 25, n / 23)) + .45 * Math.abs(M.at(x / 8, n / 9)), rib = (.35 - crack) * smoothstep(4, 9, foot);
+        near = lerp(near, high - Math.min(310, (2.26 + .21 * rib) * Math.max(0, far - 4.2)) * (.99 + .14 * rough) + 4 * rib, blade);
+      }
       if (s > 5580) near += smoothstep(5580, 5780, s) * hill * (6.8 * rough + Math.min(100, .54 * foot) * lerp(-side, .4, smoothstep(6280, 6420, s)));
+      // The shelf narrows on the run to the flag. Leave room only where the telescopes stand.
+      if (s > 6320) {
+        const finish = smoothstep(6650, 6708, s), ledge = Math.max(0, far - 6 - finish * 64);
+        near = lerp(near, high + rough * hill * 1.8 - .96 * ledge, smoothstep(6320, 6500, s));
+      }
       const span = 118 + 94 * Math.max(gallery, ladder, blade, smoothstep(5540, 6040, s));
       h = lerp(near, h, smoothstep(12 + 44 * Math.max(gallery, ladder), span, far));
     }
@@ -117,23 +138,21 @@ function land(_: StageSpec, N: Noise2, M: Noise2) {
       h = lerp(h, -.38, smoothstep(13, 6, river) * smoothstep(5, 10, far));
     }
     if (x > 328 && n > 1730 && n < 1870) h += (74 + rough * 45) * smoothstep(329, 348, x) * smoothstep(1730, 1780, n) * smoothstep(1870, 1820, n);
+    if (n > 3010 && n < 3160 && x > 834 && x < 1065) {
+      const d = ice(x, z);
+      h = lerp(h, TARN + smoothstep(.99, 1.35, d) * (3 + 2.4 * rough), smoothstep(2.75, 1.39, d) * smoothstep(6, 15, far));
+    }
     return h;
   };
 }
 
-/** The silhouettes that ought to tell you where you have come from, even from a kilometre away. */
+/** These silhouettes show where you have come from, even from a kilometre away. */
 function dress(k: Kit, when: 'first' | 'last') {
   if (when === 'last') return;
-  const m = new Mason(k), plain = { stuff: 'concrete', tone: .58, solid: false, level: true } as const;
+  const m = new Mason(k);
   gardens(k, m);
   gorge(k, m); wall(k, m, DAM);
-  // The dome at the end of the road.
-  const top = k.at(LONG + 66, -24);
-  m.put(top.x, -top.z, 0, 32, 19, 32, { ...plain, up: 704, shape: 'round' });
-  m.put(top.x, -top.z, 0, 33, 16.5, 33, { ...plain, up: 723, shape: 'dome', stuff: 'paint', tone: .95 });
-  // The ridge is unguarded. On the ladder keep the inside free for someone cutting a corner.
-  for (const side of [-1, 1]) k.take(4930, 5600, side);
-  for (const [s, side] of [[4075, 1], [4270, -1], [4465, 1], [4660, -1], [4830, 1]] as const) k.take(s - 43, s + 43, side);
+  high(k, m);
   m.done(true);
 }
 
@@ -146,7 +165,7 @@ export const nose: Later = {
   wood: (N, x, z) => smoothstep(-540, -600, z) * smoothstep(-1510, -1210, z) * smoothstep(30, -180, x) * saturate(.72 + N.at(x / 124, z / 111)),
   water: () => [{ s: 2820, side: -1, ford: false, y: DAM - 3.5, count: reservoir.length,
     x: Float32Array.from(reservoir, q => q[0]!), z: Float32Array.from(reservoir, q => -q[1]!), half: Float32Array.from(reservoir, q => q[2]!), box: [-440, -2230, 440, -1809] }],
-  drawn: { leads: true, route: () => road().route, half: width, height: level, surface, bank: (s, b) => b * (1 + .84 * smoothstep(4580, 4630, s) * smoothstep(4750, 4700, s)),
+  drawn: { verge: (x, y, z, usual) => y > 570 ? ice(x, z) < .98 ? Surface.Ice : Surface.DeepSnow : y > 390 ? Surface.Rock : usual, leads: true, route: () => road().route, half: width, height: level, surface, bank: (s, b) => b * (1 + .84 * smoothstep(4580, 4630, s) * smoothstep(4750, 4700, s)),
     bridge: () => 295, crests: () => [[295, 18, .58], [1670, 36, .8], [5112, 48, 1.08], [5345, 56, 1.26], [5504, 42, .72]],
     splits: () => parts.slice(1).map(([s]) => s), names: () => parts, track: () => false, park: () => false },
   dress,

@@ -136,7 +136,9 @@ export interface Later {
   /** a road drawn by hand, that comes back to where it began: its line; half its width; where a humpback bridge throws the car up; crests on which it goes light (middle, half length, height); where the clock is read on the way; what its parts are called and where they begin */
   drawn?: { route(): Route; /** it goes from here to there, and does not come back */ leads?: true; half(s: number): number;
     /** A surveyed height, a change of surface or extra banking on a particular bend. */
-    height?(s: number): number; surface?(s: number): SurfaceId; bank?(s: number, usual: number): number;
+    height?(s: number): number; surface?(s: number): SurfaceId;
+    /** a change of going off the road as well */ verge?(x: number, y: number, z: number, usual: SurfaceId): SurfaceId;
+    bank?(s: number, usual: number): number;
     bridge?(): number; /** other places where it throws the car up: metre, how hard */ jumps?(): [s: number, size: number][]; crests(): [number, number, number][]; splits(): number[]; names(): [s: number, name: string][]; /** may a side track leave the road here, and may somebody have made room to park? */ track(s: number): boolean; park(s: number): boolean; /** a town: beside the road lies the same trodden earth as on it, as far as the walls */ firm?: true; /** metres outside the town, below zero inside, and how deep water stands somewhere in it, 0..1 */ town?(x: number, n: number): number; water?(x: number, n: number): number };
   /** a rallycross circuit: a short lap that is driven several times, with its loose stretches and the longer way round one corner */ circuit?: Circuit;
   /** open country (docs/DUST-RUN.md): the drawn road leads from here to there and is only a faint track. `wide`: beside it lies a band, so many metres to the left and to the right, in which everybody may go where they like; `soft`: how soft the sand is, 0 firm .. 1 a car ploughs in it; `tufts`: how much grass grows; `jumps`: where the track itself throws the car up, and how hard. And a second track, for part of the way: a fork */
