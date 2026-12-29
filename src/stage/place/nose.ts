@@ -7,6 +7,7 @@ import type { Later } from '../places.ts';
 import type { Kit } from '../props.ts';
 import { carpet, course, slope } from './carpet.ts';
 import { Mason } from './masonry.ts';
+import { gardens, orchard } from './nose-lake.ts';
 import { pass } from './pass.ts';
 
 const LONG = 6727, DAM = 264;
@@ -82,6 +83,10 @@ function land(_: StageSpec, N: Noise2, M: Noise2) {
     if (far < 305) {
       const foot = Math.max(0, far - 6), hill = smoothstep(0, 20, foot), gallery = smoothstep(1830, 1960, s) * smoothstep(2580, 2480, s);
       let near = high + hill * (1.8 * rough - .14 * side * far);
+      if (s > 420 && s < 1190 && far > 7 && far < 78 && side < 0) {
+        const d = (far - 7.38) / 9.9, edge = d - Math.floor(d);
+        near += (smoothstep(.78, .99, edge) - edge + .39) * 1.25 * smoothstep(7, 12, far) * smoothstep(78, 42, far);
+      }
       // The wet wall of the gorge to the left. A drop of more than a hundred metres on the other side.
       if (gallery > 0) near = lerp(near, high - side * (Math.min(180, 2.1 * foot) + 8 * hill * rough), gallery);
       const opening = smoothstep(2540, 2670, s) * smoothstep(3090, 2980, s);
@@ -103,6 +108,13 @@ function land(_: StageSpec, N: Noise2, M: Noise2) {
         407 - x + 105 * rough, 448 - n + 55 * rough, n + 832 + 90 * rough);
       h = lerp(h, -.4, smoothstep(-4, 2, beach));
     }
+    // The flat stones in front of the church. The mill race runs under the humped bridge and into the lake.
+    if (n > 88 && n < 268 && x > -112 && x < 28) {
+      const court = Math.min(x + 84, -x - 3, n - 99, 182 - n);
+      h = lerp(h, 3.7, smoothstep(0, 9, court));
+      const river = Math.max(Math.abs(n - 193 - 1.3 * Math.max(0, -47 - x)), -x - 77);
+      h = lerp(h, -.38, smoothstep(13, 6, river) * smoothstep(5, 10, far));
+    }
     return h;
   };
 }
@@ -111,12 +123,7 @@ function land(_: StageSpec, N: Noise2, M: Noise2) {
 function dress(k: Kit, when: 'first' | 'last') {
   if (when === 'last') return;
   const m = new Mason(k), plain = { stuff: 'concrete', tone: .58, solid: false, level: true } as const;
-  // The quay and the bell tower above it.
-  for (const [x, n] of [[-22, 36], [-31, 79], [-62, 71], [-66, 129], [-108, 85], [-132, 119], [-116, 167], [-173, 186]] as const) {
-    m.house(x, n, 0, 13, 8, 18, { stuff: 'plaster', windows: 'tall', tone: .74 }, { shape: 'hip', stuff: 'tile', high: 4 });
-  }
-  const y = m.put(-32, 147, 0, 9, 26, 9, { stuff: 'stone', windows: 'tall' });
-  m.put(-32, 147, 0, 11, 14, 11, { ...plain, stuff: 'slate', up: y + 26, shape: 'cone' });
+  gardens(k, m);
   // The dam. Lamps and handrails can come later, but it needs to be a wall already.
   m.put(84, 1793, 0, 444, 203.8, 25, { ...plain, up: 60 });
   for (let x = -101; x <= 277; x += 42) m.put(x, 1779, 0, 9, 197, 27, { ...plain, up: 60, shape: 'wedge' });
@@ -137,7 +144,7 @@ function dress(k: Kit, when: 'first' | 'last') {
 export const nose: Later = {
   params: { ...pass.params, half: [4.4, 3.65], maxGrade: .218, topSpeed: 58, grip: 7.1, cutSlope: 2.1, fillSlope: 16, ditch: .05,
     treeline: () => 335, density: .026, homes: 0, bluff: 0, stones: .28, skirts: .26, onward: .62 },
-  species: pass.species,
+  species: { ...pass.species, ...orchard },
   roads: [{ id: 'nose-1', name: 'The Nosebleed', look: 'nose_cloud', seed: 923, length: LONG, difficulty: .76 }],
   looks: ['nose_cloud'], names: [['The'], ['Nosebleed']], gap: ' ', sheer: 'exact', sea: 0, land,
   wood: (N, x, z) => smoothstep(-540, -600, z) * smoothstep(-1510, -1210, z) * smoothstep(30, -180, x) * saturate(.72 + N.at(x / 124, z / 111)),
