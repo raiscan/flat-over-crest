@@ -3,6 +3,7 @@ import type { AudioFrame, CarId, RivalFrame, StageSpec } from '../../src/contrac
 import { makePreview } from '../../src/game/rules.ts';
 import { Stages } from '../../src/game/stages.ts';
 import { limitOf } from '../../src/contracts.ts';
+import { NOSE, noseKey } from '../../src/shared/ascent.ts';
 import { REAL_SILVER } from '../../src/shared/prizes.ts';
 import { FOES } from '../../src/shared/foes.ts';
 import { testStage } from '../../src/game/teststage.ts';
@@ -128,4 +129,33 @@ test('play the whole fall straight away and take the next run on the same hill',
   g.game.settings({ help: 'custom' }); page.hillBook.help = 'full'; g.game.settings({ aids: { ...g.game.settings({}).aids }, units: 'kmh' }); expect(page.hillBook.help).toBe('full');
   g.game.settings({ aids: { ...g.game.settings({}).aids, lane: 3 } }); expect(page.hillBook.help).toBeUndefined();
   page.quit(); await rest(); expect(shown.at(-1)).toBe('hills');
+});
+
+test('on the mountain road each machine races its own ghost, and again goes straight to the lights', async () => {
+  page.quit(); await rest(); pictures(2);
+  g.game.settings({ real: false, car: 'vesper' });
+  const coins = page.purse.coins;
+  await g.game.start(NOSE.id); until('running'); pictures(60); expect(info.ghost).toBe(false);
+  g.game.finish(); pictures(1); expect(shown.at(-1)).toBe('results');
+  expect(results.found).toBeUndefined(); expect(results.medal).toBe('gold'); expect(results.ascent.board).toHaveLength(8); expect(results.ascent.board[0].who).toBe(-1);
+  expect(page.purse.coins).toBe(coins); expect(page.record(NOSE.id).best).toBe(results.time);
+  expect(kept.has('foc.v1.ghost.' + noseKey('vesper'))).toBe(true);
+  const ground = g.game.state.data;
+  page.retry(); expect(g.game.state.phase).toBe('countdown'); expect(g.game.state.data).toBe(ground);
+  expect(info.ghost).toBe(true); expect(g.game.state.car.s).toBeCloseTo(0, 2);
+  until('running'); pictures(6); expect(g.game.state.scene.ghost).not.toBeNull();
+  page.quit(); await rest(); expect(shown.at(-1)).toBe('hills');
+  for (const car of ['conker', 'daft'] as const) {
+    page.purse.things.add('car:' + car); g.game.settings({ car });
+    await g.game.start(NOSE.id); until('running'); pictures(90);
+    expect(info.ghost).toBe(false); expect(page.record(NOSE.id)).toBeNull();
+    g.game.finish(); pictures(1);
+    expect(results.ascent.car).toBe(car); expect(results.ascent.board).toHaveLength(8); expect(results.medal).toBe('gold');
+    expect(kept.has('foc.v1.ghost.' + noseKey(car))).toBe(true);
+    page.retry(); expect(info.ghost).toBe(true);
+    page.quit(); await rest();
+  }
+  expect(page.purse.coins).toBe(coins);
+  g.game.settings({ car: 'vesper', real: true }); await g.game.start(NOSE.id); expect(info.ghost).toBe(false);
+  expect(page.record(NOSE.id).best).toBeNaN(); page.quit();
 });
