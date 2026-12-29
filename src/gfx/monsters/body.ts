@@ -1,7 +1,8 @@
 /** A shell has no say in the driving. Its only moving parts are pins with a spring or a breakaway strap on them. */
 import type { BodySound, Step, Steps } from '../../shared/monster-sound.ts';
 import { add, Kit, normal, sub, tau, type V, type Pair, type Monster } from './kit.ts';
-import { paper, Signs, type Sign } from './sign.ts';
+import { outline, paper, Signs, type Sign } from './sign.ts';
+import { bumpLights, marks, type Name } from './names.ts';
 
 export type { V, Pair, Monster, Sign, Step, Steps };
 export interface Body extends BodySound {
@@ -94,6 +95,7 @@ export class BodyKit extends Kit {
     const i = this.labels.length;
     this.labels.push(this.signs.reserve(back, size, draw));
     this.rotate(at, turns[side], () => this.box('sign_' + i, at, [size[0], size[1], .004]));
+    return this.labels[i];
   }
   /** Lay a print across folds. Rows from the top down, each from the left as one looks at it. */
   drape(rows: V[][], size: Pair, back: string, draw: (pen: Sign) => void, thickness = .004) {
@@ -103,7 +105,35 @@ export class BodyKit extends Kit {
   number(side: Face, at: V, width = .36, back = 'primary') {
     this.sign(side, at, [width, width * .693], back, pen => { pen.numbered = true; });
   }
-  /** A flap seen from behind, a name on a door, or a rectangle of writing on the bonnet. */
+  /** Width for a new sign, width and height for an existing one. Shape gives the rise in metres
+   * from a grid in fractions of the panel, or 'cut' for a board on two brackets. */
+  name(side: Face, at: V, width: number | Pair, id: Name, back = 'primary', shape?: 'cut' | ((u: number, v: number) => number)) {
+    const size: Pair = typeof width === 'number' ? [width, width / marks[id][0]] : width;
+    const draw = (p: Sign) => p.name(id);
+    if (shape) return this.rotate(at, turns[side], () => {
+      const job = this.signs.reserve(back, size, draw), [x, y, z] = at;
+      const steps = shape === 'cut' ? this.pick(96, 48, 24) : this.pick(32, 20, 10);
+      const cut = shape === 'cut' ? outline(job, steps) : undefined, down = cut ? 1 : this.pick(6, 4, 2);
+      const rows = Array.from({ length: down + 1 }, (_, j) => Array.from({ length: steps + 1 }, (_, i): V => {
+        const u = i / steps, v = cut ? cut[j][i] : j / down;
+        return [x + (u - .5) * size[0], y + (.5 - v) * size[1], z + (shape === 'cut' ? 0 : shape(u, v))];
+      }));
+      this.cloth(rows, cut ? .036 : .004, job.x / paper, job.y / paper, job.w / paper, job.h / paper, cut);
+      if (cut) this.both(s => this.box('metal_dark', [x + s * size[0] * .27, y, z - .094], [.064, size[1] * .13, .136]));
+    });
+    const sign = this.sign(side, at, size, back, draw);
+    if (id === 'nobumping') {
+      const [, a, b, w, h] = sign.art.mark!, [x, y, z] = at, r = Math.min(size[0] * .005, size[1] * .03);
+      this.rotate(at, turns[side], () => this.rotate(at, [Math.PI / 2, 0, 0], () => {
+        bumpLights().forEach(([u, v], i) => {
+          if (this.lod === 2 && i % 4) return;
+          const l = x + ((a + u * w) / 100 - .5) * size[0], t = z + ((b + v * h) / 100 - .5) * size[1];
+          this.oval('bulb_fff3bb', [l, y + .004, t], [r, .009, r], this.pick(6, 5, 3), this.lod ? 2 : 3);
+        });
+      }));
+    }
+  }
+  /** A flap seen from behind or a rectangle of writing on the bonnet. */
   words(side: Face, at: V, size: Pair, words: string, back = 'primary', ink = 'secondary') {
     this.sign(side, at, size, back, pen => pen.text(ink, words, 4.5, 16, 91, 68, .064, 1.61));
   }

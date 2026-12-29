@@ -1,6 +1,8 @@
 /** A little signwriter. The same strokes go into the masks on the card and into the pictures from the command line.
  * A point is in hundredths of the sign, from its top left. Letters are single strokes, in tenths of a cap height. */
 import type { Pair } from './kit.ts';
+import { marks, type Name } from './names.ts';
+import { Press } from './press.ts';
 
 // A pair of digits is one point. A space lifts the brush.
 const letters: Record<string, string> = {
@@ -14,13 +16,20 @@ const letters: Record<string, string> = {
   9: '1969787160100103146473', '-': '1464', '.': '4849', '!': '4046 4849', "'": '4032', '/': '0970', '+': '4147 1464',
   '(': '50112859', ')': '10515819', ',': '484928', '%': '0970 1021221110 5768685957', '£': '7160211128180979 0464', '?': '011060717345 4849', ':': '4243 4748', '&': '79574413205061431308196975', ' ': '',
 };
-type Stroke = [ink: string, width: number, points: Pair[]];
+// A null width fills a box between two corners. Zero fills a polygon.
+type Stroke = [ink: string, width: number | null, points: Pair[]];
 export class Sign {
   numbered = false;
+  mark?: [Name, number, number, number, number];
+  /** In hundredths of the panel. The name goes on last, over the paint or pattern. */
+  name(id: Name, x = 2, y = 4, w = 96, h = 92) {
+    if (this.mark || x < 0 || y < 0 || w <= 0 || h <= 0 || x + w > 100 || y + h > 100) throw Error('Leave room for one whole name.');
+    this.mark = [id, x, y, w, h];
+  }
   readonly strokes: Stroke[] = [];
   line(ink: string, width: number, ...points: Pair[]) { this.strokes.push([ink, width, points]); }
   fill(ink: string, ...points: Pair[]) { this.line(ink, 0, ...points); }
-  box(ink: string, x: number, y: number, w: number, h: number) { this.fill(ink, [x, y], [x + w, y], [x + w, y + h], [x, y + h]); }
+  box(ink: string, x: number, y: number, w: number, h: number) { this.strokes.push([ink, null, [[x, y], [x + w, y + h]]]); }
   disc(ink: string, x: number, y: number, rx: number, ry = rx) {
     this.fill(ink, ...Array.from({ length: 32 }, (_, i): Pair => [x + rx * Math.cos(i * Math.PI / 16), y + ry * Math.sin(i * Math.PI / 16)]));
   }
@@ -41,24 +50,72 @@ export class Sign {
   }
 }
 
-type Print = { x: number; y: number; w: number; h: number; back: string; art: Sign };
+type Print = { x: number; y: number; w: number; h: number; back: string; art: Sign; proof?: Image };
+
+type Image = { name: Name; left: number; top: number; cols: number; rows: number; src: Uint8ClampedArray };
+
+function impression({ x, y, w, h, art }: Print, last?: Image): Image {
+  const [name, a, b, width, height] = art.mark!;
+  const left = x + Math.round(w * a / 100), top = y + Math.round(h * b / 100);
+  const cols = Math.round(w * width / 100), rows = Math.round(h * height / 100);
+  // The two faces of the milk float's light box have the same letters on different grounds.
+  if (last?.name === name && last.cols === cols && last.rows === rows) return { ...last, left, top };
+  const p = new Press();
+  marks[name][1](p);
+  return { name, left, top, cols, rows, src: p.run(cols, rows) };
+}
+
+/** Cut around the painted silhouette. Leave a narrow bridge through the gaps between letters.
+ * Each cut has to clear the ink in both adjoining strips, even on the coarsest model. */
+export function outline(job: Print, steps: number) {
+  const { left, top, cols, rows, src } = job.proof ??= impression(job);
+  const hi = Array(steps + 1).fill(.42), lo = Array(steps + 1).fill(.58);
+  for (let x = 0; x < cols; x++) {
+    let a = 0, b = rows;
+    while (a < b && !src[(a * cols + x) * 4 + 3]) a++;
+    if (a === b) continue;
+    while (!src[((b - 1) * cols + x) * 4 + 3]) b--;
+    const k = Math.floor((left - job.x + x + .5) * steps / job.w);
+    for (let i = k; i <= k + 1; i++) {
+      hi[i] = Math.min(hi[i], (top - job.y + a) / job.h - .035);
+      lo[i] = Math.max(lo[i], (top - job.y + b) / job.h + .035);
+    }
+  }
+  return [hi, lo] as number[][];
+}
+
 export const paper = 1024;
 const gap = 6;
 /** The three daubs at the foot are for plain painted parts. Everything else is cut to fit the lettering. */
 export class Signs {
   private jobs = new Map<string, Print>();
   get numbered() { return Array.from(this.jobs.values()).some(j => j.art.numbered); }
-  private x = 0; private y = 0; private row = 0;
+  private rows: { x: number; y: number; height: number }[] = [];
+  private top = 0;
+  private foot = paper - 32;
   reserve(back: string, [width, height]: Pair, draw: (pen: Sign) => void) {
     const art = new Sign(); draw(art);
-    const key = JSON.stringify([back, width, height, art.numbered, art.strokes]);
+    const key = JSON.stringify([back, width, height, art.numbered, art.strokes, art.mark]);
     let job = this.jobs.get(key);
     if (!job) {
-      const scale = Math.min(440, 480 / Math.max(width, height)), w = Math.max(48, Math.round(width * scale)), h = Math.max(32, Math.round(height * scale));
-      if (this.x + w + 2 * gap > paper) { this.y += this.row; this.x = this.row = 0; }
-      if (this.y + h + 2 * gap > paper - 32) throw Error('The sheet is full. Reuse a sign or make it smaller.');
-      job = { x: this.x + gap, y: this.y + gap, w, h, back, art };
-      this.jobs.set(key, job); this.x += w + 2 * gap; this.row = Math.max(this.row, h + 2 * gap);
+      // Names take the width of the sheet from the foot up. A later level of detail
+      // can still add small signs at the top without moving any existing UVs.
+      if (art.mark) {
+        const [id, , , a, b] = art.mark, ratio = marks[id][0];
+        const w = Math.ceil(Math.min(896, width * 360, 232 * ratio)), h = Math.round(w * a / (b * ratio));
+        this.foot -= h + 2 * gap;
+        job = { x: gap, y: this.foot + gap, w, h, back, art };
+      } else {
+        const scale = Math.min(440, 480 / Math.max(width, height)), w = Math.max(48, Math.round(width * scale)), h = Math.max(32, Math.round(height * scale));
+        const right = paper - w - 2 * gap, tall = h + 2 * gap;
+        let row = this.rows.find(r => r.x <= right && r.height >= tall) ?? this.rows.at(-1);
+        if (!row || row.x > right) this.rows.push(row = { x: 0, y: this.top, height: 0 });
+        job = { x: row.x + gap, y: row.y + gap, w, h, back, art };
+        row.x += w + 2 * gap; row.height = Math.max(row.height, tall);
+        this.top = Math.max(this.top, row.y + row.height);
+      }
+      if (this.top > this.foot) throw Error('The sheet is full. Reuse a sign or make it smaller.');
+      this.jobs.set(key, job);
     }
     return job;
   }
@@ -80,13 +137,24 @@ export class Signs {
       mask[i] = dye === 1 ? 255 : 0; mask[i + 1] = dye === 2 ? 255 : 0; mask[i + 2] = dye === 3 ? 255 : 0; mask[i + 3] = 255;
       decals[i] = r; decals[i + 1] = g; decals[i + 2] = b; decals[i + 3] = dye ? 0 : 255;
     }
-    for (let x = 0; x < paper; x++) {
-      colour(['primary', 'secondary', 'accent'][Math.floor(3 * x / paper)]);
-      for (let y = paper - 32; y < paper; y++) put(x, y);
+    const inks = new Uint32Array(decals.buffer), sheets = new Uint32Array(mask.buffer);
+    function wash(x: number, y: number, w: number, h: number) {
+      if (w <= 0 || h <= 0) return;
+      put(x, y);
+      const i = y * paper + x;
+      for (let j = i; j < i + h * paper; j += paper) {
+        inks.fill(inks[i], j, j + w); sheets.fill(sheets[i], j, j + w);
+      }
     }
-    for (const { x, y, w, h, back, art } of this.jobs.values()) {
+    for (let m = 0, x = 0; m < 3; m++) {
+      const end = Math.ceil((m + 1) * paper / 3);
+      colour(['primary', 'secondary', 'accent'][m]); wash(x, paper - 32, end - x, 32); x = end;
+    }
+    let last: Image | undefined;
+    for (const job of this.jobs.values()) {
+      const { x, y, w, h, back, art } = job;
       colour(back);
-      for (let j = y - gap; j < y + h + gap; j++) for (let i = x - gap; i < x + w + gap; i++) put(i, j);
+      wash(x - gap, y - gap, w + 2 * gap, h + 2 * gap);
       let drawing = art;
       if (art.numbered) {
         if (plain) continue;
@@ -98,28 +166,68 @@ export class Signs {
       for (const [paint, size, path] of drawing.strokes) {
         colour(paint);
         const pts = path.map(([a, b]): Pair => [x + a * w / 100, y + b * h / 100]);
-        if (size === 0) {
-          for (let j = y; j < y + h; j++) {
-            const edges: number[] = [];
+        if (size === null) {
+          const [[a, b], [u, v]] = pts;
+          const left = Math.max(x, Math.round(Math.min(a, u))), right = Math.min(x + w, Math.round(Math.max(a, u)));
+          const top = Math.max(y, Math.ceil(Math.min(b, v) - .5)), bottom = Math.min(y + h, Math.ceil(Math.max(b, v) - .5));
+          wash(left, top, right - left, bottom - top);
+        } else if (size === 0) {
+          const edges: number[] = [];
+          let low = y + h, high = y;
+          for (const [, b] of pts) { low = Math.min(low, b); high = Math.max(high, b); }
+          high = Math.min(y + h, Math.ceil(high - .5));
+          for (let j = Math.max(y, Math.ceil(low - .5)); j < high; j++) {
+            edges.length = 0;
             for (let p = 0; p < pts.length; p++) {
               const [a, b] = pts[p], [u, v] = pts[(p + 1) % pts.length];
               if ((b > j + .5) !== (v > j + .5)) edges.push(Math.round(a + (j + .5 - b) * (u - a) / (v - b)));
             }
-            edges.sort((a, b) => a - b);
+            if (edges.length === 2) {
+              if (edges[0] > edges[1]) { const a = edges[0]; edges[0] = edges[1]; edges[1] = a; }
+            } else edges.sort((a, b) => a - b);
             for (let p = 0; p + 1 < edges.length; p += 2) {
-              for (let i = Math.max(x, edges[p]); i < Math.min(x + w, edges[p + 1]); i++) put(i, j);
+              const start = Math.max(x, edges[p]), end = Math.min(x + w, edges[p + 1]);
+              if (end > start) wash(start, j, end - start, 1);
             }
           }
         } else {
           const radius = Math.max(.7, (size < 0 ? Math.min(-size * w, h * 17) : size * h) / 200);
           for (let p = 1; p < pts.length; p++) {
-            const [a, b] = pts[p - 1], [u, v] = pts[p], dx = u - a, dy = v - b, d = dx * dx + dy * dy || 1;
-            const left = Math.max(x, Math.floor(Math.min(a, u) - radius)), right = Math.min(x + w, Math.ceil(Math.max(a, u) + radius));
+            // Each row of a round stroke is one run, bounded by two caps and two straight edges.
+            const [a, b] = pts[p - 1], [u, v] = pts[p], dx = u - a, dy = v - b, f = radius / (Math.hypot(dx, dy) || 1);
             const low = Math.max(y, Math.floor(Math.min(b, v) - radius)), high = Math.min(y + h, Math.ceil(Math.max(b, v) + radius));
-            for (let j = low; j < high; j++) for (let i = left; i < right; i++) {
-              const f = i + .5 - a, g = j + .5 - b, t = Math.max(0, Math.min(1, (f * dx + g * dy) / d));
-              if ((f - t * dx) ** 2 + (g - t * dy) ** 2 <= radius * radius) put(i, j);
+            for (let j = low; j < high; j++) {
+              const da = j + .5 - b, db = j + .5 - v, r = radius * radius;
+              let l = x + w, t = x;
+              if (da * da <= r) {
+                const d = Math.sqrt(r - da * da); l = a - d; t = a + d;
+              }
+              if (db * db <= r) {
+                const d = Math.sqrt(r - db * db); l = Math.min(l, u - d); t = Math.max(t, u + d);
+              }
+              if (dy) for (let s = -1; s <= 1; s += 2) {
+                const q = (da - s * dx * f) / dy;
+                if (q < 0 || q > 1) continue;
+                const p = a + q * dx - s * dy * f; l = Math.min(l, p); t = Math.max(t, p);
+              }
+              const start = Math.max(x, Math.ceil(l - .5)), end = Math.min(x + w, Math.floor(t + .5));
+              if (end > start) wash(start, j, end - start, 1);
             }
+          }
+        }
+      }
+      if (art.mark) {
+        last = job.proof ?? impression(job, last);
+        const { left, top, cols, rows, src } = last;
+        job.proof = undefined;
+        for (let j = 0, i = 0; j < rows; j++) for (let k = 0, d = ((top + j) * paper + left) * 4; k < cols; k++, i += 4, d += 4) {
+          const alpha = src[i + 3];
+          if (!alpha) continue;
+          // Keep coverage over the player's paint. Over a solid backing, blend here.
+          if (alpha < 255 && decals[d + 3]) {
+            for (let c = 0; c < 3; c++) decals[d + c] = Math.round(decals[d + c] + (src[i + c] - decals[d + c]) * alpha / 255);
+          } else {
+            decals[d] = src[i]; decals[d + 1] = src[i + 1]; decals[d + 2] = src[i + 2]; decals[d + 3] = alpha;
           }
         }
       }
