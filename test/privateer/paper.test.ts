@@ -1,13 +1,13 @@
 import { expect, test } from 'bun:test';
 import { Privateer } from '../../src/game/privateer.ts';
 import { LINES } from '../../src/shared/privateer/cars.ts';
-import { worth } from '../../src/shared/privateer/motor.ts';
-import { lookFee, printPaper } from '../../src/shared/privateer/paper.ts';
+import { nameOf, worth } from '../../src/shared/privateer/motor.ts';
+import { lookFee, printPaper, quote } from '../../src/shared/privateer/paper.ts';
 
 const key = 'foc.v1.privateer';
-function reader(raw: string) {
+function reader(raw: string, hasMatador?: () => boolean) {
   const store = new Map([[key, raw]]);
-  const open = () => new Privateer(() => ({ getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }));
+  const open = () => new Privateer(() => ({ getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }), undefined, undefined, hasMatador);
   return { open, data: () => JSON.parse(store.get(key)!) };
 }
 
@@ -27,8 +27,9 @@ test('the first dealer paper keeps the handshake on the very same Turnip, down t
   expect(open().money).toBe(24);
 });
 
-test('the paper with four dealer models keeps the inspection on the Moonster, including the last two digits', () => {
+test('the paper with four dealer models keeps the inspection on the Matador, including the last two digits', () => {
   const { open } = reader(moonster), p = open();
+  expect(nameOf(p.ads[5].motor.id)).toBe('Lambkin Matador');
   expect(p.ads[5]).toMatchObject({ motor: { id: 'moonster', year: 2001, miles: 111017 }, seen: true });
   expect(p.inspect(5)).toBeNull();
   expect(p.money).toBe(243);
@@ -147,4 +148,26 @@ test('two vans can come to market together without telling the same joke or movi
   const ads = printPaper(46, 2, 500);
   expect(ads.map(a => [a.motor.id, a.ask])).toEqual([['bull',365], ['dripper',2300], ['dripper',2850], ['pip',385], ['errand',1025], ['pip',75]]);
   expect(ads[5]).toMatchObject({ owner: 'Mr Ogilvy', motor: { miles: 169288 } });
+});
+
+test('the surprise stays out of new papers and dealer tickets until it is won', () => {
+  let won = false;
+  const raw = JSON.stringify({ on: true, begun: true, seed: 106, week: 26, money: 25000 });
+  const readerWithPurse = reader(raw, () => won), p = readerWithPurse.open();
+  (p as unknown as { turn(): void }).turn();
+  const full = printPaper(106, 27, 25000);
+  expect(full.at(-1)!.motor.id).toBe('moonster');
+  expect(p.ads.slice(0, -1)).toEqual(full.slice(0, -1));
+  expect(p.ads.at(-1)!.motor.id).toBe('cabbage');
+  const ticket = quote('moonster', false, p.seed, p.week)!;
+  p.save(); expect(p.borrow(ticket)).toBeFalse(); expect(p.take(ticket)).toBeFalsy();
+  won = true;
+  const same = readerWithPurse.open(); expect(same.ads).toEqual(p.ads);
+  const other = reader(raw, () => won).open();
+  (other as unknown as { turn(): void }).turn(); expect(other.ads).toEqual(full);
+  expect(same.take(ticket)).toBeTruthy();
+  won = false;
+  const kept = readerWithPurse.open();
+  expect(kept.motor?.id).toBe('moonster'); expect(kept.money).toBe(25000 - ticket.price);
+  expect(kept.motor).toEqual(same.motor);
 });

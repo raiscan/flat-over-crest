@@ -54,7 +54,7 @@ export class MapPage implements Page, Visit {
       return { id, k: flag.name, cls: 'race', v: badge, note: `${route.join(' · ')}   /   ${pounds(flag.entry)} in, ${pounds(flag.first)} first`, ok: () => sh.go('calendar', later + '/' + id) };
     }
     if (spot.kind === 'dealer') {
-      const maker = MAKERS.find(m => m.name === id)!, prices = carsOf(maker).map(c => {
+      const maker = MAKERS.find(m => m.name === id)!, prices = carsOf(maker).filter(id => book.offered(id)).map(c => {
         const old = quote(c, true, book.seed, book.week);
         return old && !book.gone(old) ? Math.min(old.price, listPrice(c)) : listPrice(c);
       });
