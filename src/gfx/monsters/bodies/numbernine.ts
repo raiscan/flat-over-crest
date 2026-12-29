@@ -3,6 +3,7 @@ import type { Body, BodyKit, V } from '../body.ts';
 import { face } from '../body.ts';
 import { gull } from '../gull.ts';
 
+const name = 'HISSY FIT';
 const shell = 'primary', water = 'secondary', seat = 'accent', bill = '#ff700d', black = 'trim', chrome = 'metal_bright';
 const cream = '#fff8dc', ink = '#073a40';
 
@@ -53,9 +54,9 @@ function fan(k: BodyKit, s: number) {
     : [[0, .103], [.22, .212], [.41, .253], [.61, .227], [.76, .167], [.873, .103], [.961, .065], [1, .012]];
   const short = [[0, .106], [.41, .17], [.76, .164], [.94, .111], [1, .043]];
   for (let layer = 0; layer < k.pick(3, 2, 1); layer++) for (let i = 0; i < 6; i++) {
-    const f = i / 5, z = -.894 + f * .47, y = 2.555 + f * .036;
+    const f = i / 5, z = -.894 + f * .47, y = 2.681 + f * .119;
     const length = 1.39 + 1.94 * Math.sin(1.323 * f) - .1 * f;
-    const rise = 1.302 - 1.147 * f ** 1.65;
+    const rise = 1.176 - 1.043 * f ** 1.65;
     const row: V[][] = [], ridge: V[] = [];
     for (const [u, w] of layer ? short : long) {
       const t = u * (layer ? .568 - .162 * (layer - 1) : 1);
@@ -73,7 +74,7 @@ function fan(k: BodyKit, s: number) {
 
 function roundel(k: BodyKit, s: number) {
   const n = k.pick(32, 17, 12), far = k.lod === 2;
-  const p = (d: number, u = 0, v = 0): V => [s * (1.365 + d), 2.811 + v, -.914 - s * u];
+  const p = (d: number, u = 0, v = 0): V => [s * (1.365 + d), 3.048 + v, -.914 - s * u];
   k.oval(shell, p(-.251, 0, -.072), [.236, .352, .528], k.pick(14, 9, 6));
   k.tube(water, p(-.103), p(.009), .362, .414, n);
   k.tube(cream, p(.009), p(.033), .386, .374, n);
@@ -86,8 +87,11 @@ function roundel(k: BodyKit, s: number) {
 }
 
 function wing(k: BodyKit, s: number) {
-  k.spring('sail' + s, [s * 1.142, 2.57, -.88], {
-    axis: [-.241, s * .88, -s * .412], horn: .745, hz: 3.1, damping: .36, low: -.074, limit: .781,
+  const pin: V = [s * 1.142, 2.701, -.88];
+  k.tube(water, [s * 1.091, 2.398, -.786], pin, .177, .119, k.pick(14, 8, 5));
+  if (k.lod < 2) k.tube(chrome, [s * 1.114, 2.547, -.832], [s * 1.126, 2.594, -.846], .156, .147);
+  k.spring('sail' + s, pin, {
+    axis: [-.302, s * .88, -s * .375], horn: .745, hz: 3.1, damping: .36, low: -.074, limit: .781,
     force: [s * .088, .038, -.023], wind: .045, ...(s > 0 && { lose: 10, toss: [3, 2.1, 1.2], float: true }),
   }, () => {
     fan(k, s);
@@ -110,9 +114,13 @@ function hull(k: BodyKit) {
     k.loft(shell, [[-1.96, 2.174, 2.495, .131, .071, s * 1.007], [-1.527, 2.119, 2.518, .146, .093, s * 1.046],
       [-.238, 2.089, 2.449, .145, .096, 1.047 * s], [1.42, 2.119, 2.487, .145, .097, 1.047 * s],
       [2.207, 2.189, 2.53, .153, .087, .967 * s]], cuts);
-    k.box(water, [s * 1.178, 2.234, 0], [.093, .286, 3.501], near ? .041 : 0);
-    k.words(face(s), [1.228 * s, 2.228, 0], [3.331, .234], s < 0 ? 'HIRE BY THE HALF HOUR' : 'OUT SINCE 1987', ink, cream);
-    if (near) for (const z of [-1.678, 1.678]) k.bolt([s * 1.226, 2.234, z], [s, 0, 0], .022);
+    // The moulding turns under the bow and stern. Leave a flat face between the screws.
+    k.loft(water, [[-2.682, 2.277, 2.414, .109, .057, s * .839],
+      [-2.422, 2.143, 2.501, .168, .079, s * 1.083], [-2.288, 2.046, 2.555, .151, .046, s * 1.137],
+      [2.288, 2.046, 2.555, .151, .046, s * 1.137], [2.427, 2.142, 2.524, .158, .084, s * 1.096],
+      [2.627, 2.262, 2.487, .118, .082, s * .946]], cuts);
+    k.words(face(s), [1.293 * s, 2.301, 0], [4.486, .462], name, ink, cream);
+    if (near) for (const z of [-2.266, 2.266]) k.bolt([s * 1.288, 2.301, z], [s, 0, 0], .02);
     const lamp = (z: number): V => [s * .655, 2.329, z], n = k.pick(19, 11, 6);
     k.tube(water, lamp(-2.684), lamp(-2.96), .161, .147, n);
     if (!far) k.tube(chrome, lamp(-2.954), lamp(-2.986), .142, .134, n);
@@ -124,7 +132,6 @@ function hull(k: BodyKit) {
       k.box('lamp_indicator', [s * .836, 2.346, 2.709], [.061, .166, .064]);
     }
   });
-  k.plate('back', [0, 2.373, 2.711], 'H1SSSS', .812);
   // The bottom slat on the duckboard is still green from the pond.
   k.box(ink, [0, 2.321, -2.914], [1.247, .329, .108], .037);
   if (!far) {
@@ -232,25 +239,25 @@ function stern(k: BodyKit) {
 function floats(k: BodyKit) {
   k.reveal('sail1', () => {
     const blue = '#29bde1', n = k.pick(12, 8, 5);
-    k.oval(blue, [1.135, 2.491, .44], [.312, .055, 1.096], n, 3);
+    k.oval(blue, [1.135, 2.59, .44], [.312, .043, 1.096], n, 3);
     if (k.lod < 2) for (const z of [-.589, .96, 1.55]) {
-      k.oval(blue, [1.258, 2.462, z], [.131, .081, .165], k.pick(8, 5, 4), 3);
-      k.oval(cream, [1.366, 2.496, z], [.013, .019, .057], 5, 2);
+      k.oval(blue, [1.258, 2.59, z], [.131, .053, .165], k.pick(8, 5, 4), 3);
+      k.oval(cream, [1.366, 2.609, z], [.013, .019, .057], 5, 2);
     }
     for (const z of [.013, .846]) {
-      const p: V = [1.079, 2.683, z];
+      const p: V = [1.079, 2.771, z];
       k.rotate(p, [z > .1 ? .218 : -.262, 0, 0], () => {
         k.oval(bill, p, [.22, .223, .42], n);
         k.tube(cream, [p[0], p[1], z - .059], [p[0], p[1], z + .059], .229, .229, n);
-        if (k.lod < 2) k.hoop(ink, 'x', [1.078, 2.683, z + .428], .056, .025, k.pick(9, 6, 5));
+        if (k.lod < 2) k.hoop(ink, 'x', [1.078, 2.771, z + .428], .056, .025, k.pick(9, 6, 5));
       });
     }
   });
 }
 
 export default {
-  id: 'numbernine', name: 'Come In No. 9', frames: ['pogo'],
-  line: "They've been calling it in for forty years. You go and get it.",
+  id: 'numbernine', name, frames: ['pogo'],
+  line: "They've been calling it in for forty years.",
   say: 'Number six, are you in trouble?', paint: ['#fff9dd', '#087165', '#23c8c1'],
   horn: [[0, .106, 562, 97, .43, 'clack'], [.073, .127, 1260, 6180, .356, 'noise'],
     [.147, .722, 7790, 2430, .615, 'noise'], [.219, .583, 881, 486, .092, 'whine'], [.821, .317, 2400, 334, .41, 'noise']],
