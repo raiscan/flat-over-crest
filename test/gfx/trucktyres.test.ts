@@ -5,6 +5,9 @@ import { Car } from '../../src/gfx/car.ts';
 import { CarModel, MAX_MATERIALS } from '../../src/gfx/carmodel.ts';
 import { Device } from '../../src/gfx/gl.ts';
 import { parseGLB, type Part } from '../../src/gfx/glb.ts';
+import { assemble } from '../../src/gfx/monsters/coach.ts';
+import { matadorTyres } from '../../src/gfx/monsters/wheel.ts';
+import { MONSTERS } from '../../src/shared/monsters.ts';
 import { truckPatterns, truckTyres } from '../../src/gfx/trucktyres.ts';
 import { plugIn, unplug } from './fakecard.ts';
 
@@ -69,14 +72,47 @@ test('the same mould takes a wide tyre on a smaller rim', () => {
   }
 });
 
+test('the short Matador keeps its chevrons, an unbroken ring seat and the old rolling radius on all three sets', () => {
+  const { radius, tyre } = CAR_SPEC.moonster;
+  for (const level of [0, 1, 2]) {
+    const wheels = assemble('moonster', level).nodes.filter(n => n.name.startsWith('wheel_'));
+    const sets = matadorTyres(wheels, level);
+    expect(wheels).toHaveLength(4);
+    expect(sets[0][0].parts[0]).toBe(wheels[0].parts.find(p => p.material === 'tyre')!);
+    expect(sets[4][0].parts).toHaveLength(2);
+    for (const [i, group] of sets.entries()) {
+      expect(group.map(n => n.name)).toEqual(wheels.map(n => n.name));
+      const ring = i === 1 || i === 2 || i === 5;
+      for (const p of group[0].parts) {
+        closed(p);
+        let far = 0, wide = 0, low = Infinity;
+        for (let j = 0; j < p.position.length; j += 3) {
+          const r = Math.hypot(p.position[j + 1], p.position[j + 2]), x = Math.abs(p.position[j]);
+          far = Math.max(far, r); wide = Math.max(wide, x); low = Math.min(low, r);
+          if (ring) expect(Math.abs(x - tyre)).toBeLessThan(.003);
+        }
+        // The body checker sweeps this cylinder from full droop to the stop and at both locks.
+        expect(wide).toBeLessThanOrEqual(tyre + (p.material === 'metal_bright' ? .04 : .0021));
+        if (ring) { expect(low).toBeGreaterThan(.75 * radius); expect(far).toBeLessThan(.80 * radius); }
+        else expect(far).toBeCloseTo(radius, 6);
+        if (p.material === 'tyre') expect(low).toBeLessThan(.245);
+      }
+    }
+  }
+});
+
 test('the rims and the chosen tread make one run of triangles, with or without a ring', async () => {
   const device = new Device(plugIn());
   try {
-    for (const id of TRUCKS) {
+    for (const id of MONSTERS) {
+      const m = await CarModel.load(device, id); await m.whole;
+      expect(m.lods.every(l => !l.sets.length)).toBeTrue(); m.dispose();
+    }
+    for (const id of [...TRUCKS, 'moonster'] as const) {
       const model = await CarModel.load(device, id); await model.whole;
       expect(model.names.length).toBeLessThanOrEqual(MAX_MATERIALS);
       const draws: number[][] = [], rig = { copies: 3 }, ghostRig = { copies: 2 };
-      const car = Object.assign(Object.create(Car.prototype), { ghostRig, r: { g: { draw(_mesh: unknown, ...args: number[]) { draws.push(args); } } } });
+      const car = Object.assign(Object.create(Car.prototype), { ghostRig, r: { g: { cull() {}, draw(_mesh: unknown, ...args: number[]) { draws.push(args); } } } });
       for (const [level, { wheels, sets, belly }] of model.lods.entries()) {
         expect(sets[0]).toBe(wheels[0]); expect(sets.at(-1)).toBe(belly[0]);
         expect(sets[6] - sets[5]).toBe(wheels.at(-1)! - wheels[0]);

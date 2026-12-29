@@ -39,14 +39,15 @@ test('changing vehicles changes the snow picture and the spoken note together', 
   open();
   try {
     const settings = structuredClone(DEFAULTS), screen = new SetupScreen({ device: 'keyboard', settings: () => settings, mind: () => STAGES[0], consider() {}, host: {} } as unknown as Ctx);
-    for (const id of ['vesper', ...TRUCKS, 'settee', 'bull', 'pip'] as const) {
-      settings.car = id; const fit = settings.cars[id].fit, chains = id === 'bull' || TRUCKS.some(t => t === id);
+    for (const id of ['vesper', ...TRUCKS, 'moonster', 'settee', 'bull', 'pip'] as const) {
+      settings.car = id; const fit = settings.cars[id].fit, ribs = id === 'moonster' || TRUCKS.some(t => t === id), chains = id === 'bull' || ribs;
       fit.tyres = 'snow'; screen.enter();
       const snow = screen.el.querySelectorAll('.foc-tile')[3].firstElementChild!;
       expect(screen.says()[2]).toContain(chains ? 'chains' : 'spikes');
       expect(!!snow.querySelector('circle')).toBe(!chains);
       expect([...snow.querySelectorAll('ellipse')].some(e => e.getAttribute('stroke-dasharray'))).toBe(chains);
-      fit.tyres = 'road'; expect(screen.says()[2].includes('ribs')).toBe(TRUCKS.some(t => t === id));
+      fit.tyres = 'road'; expect(screen.says()[2].includes('ribs')).toBe(ribs);
+      fit.tyres = 'gravel'; expect(screen.says()[2].includes('bars')).toBe(id === 'bull' || id === 'moonster');
     }
   } finally { close(); }
 });

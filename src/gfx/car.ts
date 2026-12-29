@@ -1,4 +1,4 @@
-import { CAR_SPEC, TYRES, isTruck, type Ground, type Livery, type CarId, type CoDriverId, type CarPose, type PlaceId, type Quat, type SceneFrame, type Settings, type SimEvent, type VehicleState } from '../contracts.ts';
+import { CAR_SPEC, TYRES, type Ground, type Livery, type CarId, type CoDriverId, type CarPose, type PlaceId, type Quat, type SceneFrame, type Settings, type SimEvent, type VehicleState } from '../contracts.ts';
 import { knockSpeed } from '../shared/monster-impact.ts';
 import { monsterFrame } from '../shared/monsters.ts';
 import type { Body } from './monsters/body.ts';
@@ -517,7 +517,7 @@ export class Car implements Drawable {
   }
   private bindBody(p: Program, m: CarModel, rig: Rig, eye: ArrayLike<number>, ghost: boolean) {
     const round = !ghost && this.tyres[0] === 1 && CAR_SPEC[m.id].bike;
-    const plain = ghost || m.springs || isTruck(m.id) || m.shaped && (!!CAR_SPEC[m.id].rear || this.tyres[0] !== m.fitted); // the tread and ring are in the mesh
+    const plain = ghost || m.springs || m.truckWheels || m.shaped && (!!CAR_SPEC[m.id].rear || this.tyres[0] !== m.fitted); // the tread and ring are in the mesh
     const at = rig.pos, was = rig.was, pe = this.r.view.prevPos; p.t('uParts', rig.table).f('uAt', at[0] - eye[0], at[1] - eye[1], at[2] - eye[2], this.scraped && !ghost ? 1 : 0).f('uWas', was[0] - pe[0], was[1] - pe[1], was[2] - pe[2], 0).f('uBodyQuat', ...rig.quat).v('uMat', m.materials).f('uDirt', ...(ghost ? [0, 0, 0, 0] : this.dirt) as [number, number, number, number]).f('uDirtCol', ...this.dirtColor, ghost ? 0.18 / this.r.air.exposure : 0).v('uDent', ghost ? NONE : this.dents).f('uTyre', round ? (m.fitted ? 3 : 4) : plain ? 0 : this.tyres[0], m.tread[0], m.tread[1], m.springs ? 2 : plain ? 0 : this.tyres[1]).f('uTyreBack', m.tread[2], m.tread[3]);
     if (!ghost) { this.lampGlow.set(rig.blur, 8); p.v('uGlow', this.lampGlow); } else { GHOST_GLOW.set(rig.blur, 8); p.v('uGlow', GHOST_GLOW); }
     p.v('uRed', this.red).v('uTripAt', this.trip.at).v('uTripInk', this.trip.ink).t('uLivery', m.livery).t('uFine', m.paintBumps ?? m.livery).t('uCols', m.colors).t('uBumps', m.bumps).v('uDots', m.dots).i('uDotN', ghost || !CAR_SPEC[m.id].dots ? 0 : Math.min(MOST_DOTS, this.dots)).f('uLook', ghost ? this.ghostLook() : 0, m.paintBumps ? 1 : 0, ghost ? 0 : this.snow);
@@ -531,7 +531,7 @@ export class Car implements Drawable {
       if (dark) lod = Math.min(2, lod + 1);
       this.r.g.cull('back');
     }
-    const l = m.lods[lod], g = this.r.g, copies = (rig as Rig & { copies?: number }).copies ?? 1; p.f('uBlur', 0, 1, 0, 0); g.draw(l.solid, 1, 0, l.wheels[0]); if (dark) g.draw(l.solid, 1, ...l.belly); const last = l.wheels[l.wheels.length - 1]; if (last > l.wheels[0]) { p.f('uBlur', 0, copies, m.index.get('wheel_FL') ?? 0, 1); if (!isTruck(m.id)) g.draw(l.solid, copies, l.wheels[0], last - l.wheels[0]); }
+    const l = m.lods[lod], g = this.r.g, copies = (rig as Rig & { copies?: number }).copies ?? 1; p.f('uBlur', 0, 1, 0, 0); g.draw(l.solid, 1, 0, l.wheels[0]); if (dark) g.draw(l.solid, 1, ...l.belly); const last = l.wheels[l.wheels.length - 1]; if (last > l.wheels[0]) { p.f('uBlur', 0, copies, m.index.get('wheel_FL') ?? 0, 1); if (!m.truckWheels) g.draw(l.solid, copies, l.wheels[0], last - l.wheels[0]); }
     if (l.sets.length) { const ghost = rig === this.ghostRig, [a, b] = m.pieces[ghost ? m.fitted : this.tyres[0]]![ghost ? 0 : this.tyres[1]]!; g.draw(l.solid, copies, l.sets[a], l.sets[b] - l.sets[a]); }
     if (m.springs) g.cull('none');
   }

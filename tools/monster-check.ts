@@ -59,8 +59,9 @@ function wheels(id: Monster | 'moonster') {
   for (let i = 0; i < (beam ? 3 : 2); i++) for (const s of [-1, 1]) {
     const limit = i === 0 ? lock : rear, n = Math.ceil(limit / .015);
     // Inflate by the full arc between a checked angle and its halfway point. The cylinder encloses both shoulder and lugs.
-    const arc = Math.hypot(r + .021, tyre + .02) * limit / n;
-    const w = tyre + .02 + arc, radius = r + .021 + arc, end = beam && i ? .19 : 0;
+    const width = tyre + .02 + (id === 'moonster' ? .04 : 0); // spread at the foot, plus a chain on the garage car
+    const arc = Math.hypot(r + .021, width) * limit / n;
+    const w = width + arc, radius = r + .021 + arc, end = beam && i ? .19 : 0;
     const lo = r - droop - end, hi = r + bump + end;
     const angles = Array.from({ length: n + 1 }, (_, j) => {
       const a = limit * (2 * j / n - 1); return { a, c: Math.cos(a), s: Math.sin(a) };

@@ -1,4 +1,5 @@
 import { monsterFrame } from '../shared/monsters.ts';
+import { matadorTyres } from './monsters/wheel.ts';
 import { proxyTruck } from './monsters/build.ts';
 import { assemble } from './monsters/coach.ts';
 import { bodyFor } from './monsters/rack.ts';
@@ -151,7 +152,8 @@ export class CarModel {
   /** closed simple shape for ray tracing: nine numbers per triangle, car space */ proxy = new Float32Array(0); /** where its spots go, when it has any (dots.ts) */ dots = NO_DOTS; private proxyUv = new Float32Array(0); /** r g b, kind: 0..1 = how shiny, 2 and up = KIND of a lamp */ proxyColor = new Float32Array(0);
   /** the driver's arms, and what moves them; null: a car nobody holds the wheel of */ arms: Arms | null = null;
   /** the tyres: how far out their tread lies, half their width; the same behind */ tread: [number, number, number, number] = [0.325, 0.1, 0.325, 0.1];
-  /** For tyres of their own shape: which pieces belong to which, and which of them they were drawn with (0 gravel, 1 road) */ get shaped() { return isTruck(this.id) || !!frameOf(this.id) || (CAR_SPEC[this.id].rear?.[0] ?? 0) > 0.5; /* not a car that is only wider behind */ } get pieces() { return isTruck(this.id) ? TRUCK_PIECES : frameOf(this.id) ? BIKE_PIECE_OF : PIECE_OF; } get fitted() { return frameOf(this.id)?.road ? 1 : 0; }
+  get truckWheels() { return isTruck(this.id) || this.id === 'moonster'; }
+  /** For tyres of their own shape: which pieces belong to which, and which of them they were drawn with (0 gravel, 1 road) */ get shaped() { return this.truckWheels || !!frameOf(this.id) || (CAR_SPEC[this.id].rear?.[0] ?? 0) > 0.5; /* not a car that is only wider behind */ } get pieces() { return this.truckWheels ? TRUCK_PIECES : frameOf(this.id) ? BIKE_PIECE_OF : PIECE_OF; } get fitted() { return frameOf(this.id)?.road ? 1 : 0; }
   /** counts repaints, so that the ray tracer knows when to fetch the colours again */ changed = 0;
   private metals: { gold: RGB; silver: RGB; bronze: RGB } = { gold: [0.88, 0.55, 0.17], silver: [0.80, 0.81, 0.83], bronze: [0.62, 0.30, 0.13] };
   /** the car this one borrows shape and pictures from: only the paint is its own */ of: CarModel | null = null;
@@ -279,8 +281,8 @@ export class CarModel {
   /** position f32x3, normal s16x4, uv f32x2, colour u8x4, (part, material, and for tyres `outline`: under, lean) u8x4 */
   private async build(nodes: Node[], level: number, live = true): Promise<Lod> {
     const wheel = (n: Node) => WHEELS.indexOf(n.name), all = nodes.filter(n => n.parts.length).sort((a, b) => wheel(a) - wheel(b)), ends: number[] = [], sets: number[] = []; let from = 0;
-    const truck = isTruck(this.id), wheels = this.shaped ? all.filter(n => wheel(n) >= 0) : [], spec = CAR_SPEC[this.id];
-    const own = truck ? truckTyres(wheels, spec, spec.radius === .6 ? .33 : .35, level)
+    const truck = this.truckWheels, wheels = this.shaped ? all.filter(n => wheel(n) >= 0) : [], spec = CAR_SPEC[this.id];
+    const own = this.id === 'moonster' ? matadorTyres(wheels, level) : truck ? truckTyres(wheels, spec, spec.radius === .6 ? .33 : .35, level)
       : frameOf(this.id) ? bikeTyres(wheels, spec, this.fitted, level) : this.shaped ? tyreSets(wheels, level) : [];
     const bare = own.length ? all.map(n => wheel(n) < 0 ? n : { ...n, parts: n.parts.filter(p => p.material !== 'tyre') }) : all, first = new Map(own.map((g, i) => [g[0], i])), sorted = [...bare, ...own.flat()];
     const panes = CAR_SPEC[this.id].doors ? [] /* doors that swing up bring their own windows */ : this.panes;
