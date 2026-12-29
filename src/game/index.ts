@@ -979,8 +979,8 @@ class Rally {
     this.clock = bike.time; this.trip += car.speed * STEP;
     for (let i = from; i < this.events.length; i++) this.tape.events.push({ time, event: this.events[i] });
     const finish = bike.end && this.phase === 'running';
-    // Never blend a pedal angle with the place where the rider landed.
-    const dismount = bike.id === 'secondwind' && !!car.shed?.[1] && !this.previous.shed?.[1];
+    // On the first step off the bike, two spare numbers (or the pedal stroke) become a landing point.
+    const dismount = (bike.id === 'secondwind' || !!bike.down?.fallen) && !!car.shed?.[1] && !this.previous.shed?.[1];
     if (dismount) copyCar(this.previous, car);
     if (finish || dismount || !(this.ticks % 2)) this.tape.push(car, time, dismount);
     if (finish) {

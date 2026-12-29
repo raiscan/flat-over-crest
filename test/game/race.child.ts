@@ -189,5 +189,18 @@ test('get over Hard Cheese, race back down and keep the two ghosts apart', async
   page.replay({ type: 'exit' }); page.retry(); pictures(216);
   expect(state.scene.ghost.pos[2]).toBeCloseTo(state.scene.car.pos[2], 0);
   expect(hud.ghostGap).toBeNaN();
+  // Turn into the giant. Half a step before the fall the camera must still see a rider on the bike.
+  page.retry();
+  const hands = { throttle: 1, brake: 0, steer: -1, handbrake: 0, shiftUp: false, shiftDown: false };
+  g.game.drive(hands); pictures(182); hands.steer = 0; until('finished');
+  page.watchReplay(); page.replay({ type: 'step', seconds: 0 }); pictures(1);
+  const fall = state.scene.reel.events.find((e: { event: { what?: string } }) => e.event.what === 'fall').time;
+  page.replay({ type: 'seek', time: fall - 1 / 240 }); pictures(1);
+  expect(state.scene.car.shed[1]).toBe(0);
+  page.replay({ type: 'seek', time: fall }); pictures(1);
+  const car = state.scene.car;
+  expect(car.shed[1]).toBeGreaterThan(0);
+  expect(car.shed[2]).toBeCloseTo(car.pos[0], 4); expect(car.shed[3]).toBeCloseTo(car.pos[2], 4);
+  page.replay({ type: 'exit' });
   page.quit(); await rest();
 }, 10000);
