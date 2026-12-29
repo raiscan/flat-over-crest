@@ -65,3 +65,33 @@ test('a matched pair shares one print across all three models and keeps its soft
   expect(opaque).toBeGreaterThan(1000);
   expect(() => sheet.reserve('primary', [3, .47], p => p.name('triple', 10, 0, 95, 80))).toThrow('whole name');
 });
+
+test('the small umbrella panels use the gaps left by the large ones without moving a print', () => {
+  const sheet = new Signs();
+  const name = sheet.reserve('#914eba', [3.98, .936], p => p.name('graham', 4, 11, 92, 78));
+  const pieces = [[.65, .393], [.748, .184], [2, .245], [.455, .314], [.748, .4], [1.5, .5], [.23, .31], [.23, .31], [.136, .078]];
+  const jobs = pieces.map(([w, h], i) => sheet.reserve(i % 2 ? 'primary' : 'accent', [w, h], () => {}));
+  expect(jobs[6].y).toBeLessThan(jobs[5].y);
+  for (const a of jobs) {
+    expect(a.y + a.h).toBeLessThan(name.y);
+    for (const b of jobs) if (a !== b) {
+      expect(a.x >= b.x + b.w || b.x >= a.x + a.w || a.y >= b.y + b.h || b.y >= a.y + a.h).toBeTrue();
+    }
+  }
+});
+
+test('a wash of paint stops at the same edge as the outline, including past the edge of the sign', () => {
+  function sample(box: boolean) {
+    const sheet = new Signs();
+    sheet.reserve('secondary', [.23, .32], p => {
+      for (const [x, y, w, h] of [[-.5, 80, 110, 43], [11, 73, 20, -50], [50, 17, 30, 21]]) {
+        if (box) p.box('#1975b5', x, y, w, h);
+        else p.fill('#1975b5', [x, y], [x + w, y], [x + w, y + h], [x, y + h]);
+      }
+    });
+    return sheet.print();
+  }
+  const a = sample(true), b = sample(false);
+  expect(Buffer.compare(a.decals, b.decals)).toBe(0);
+  expect(Buffer.compare(a.mask, b.mask)).toBe(0);
+});

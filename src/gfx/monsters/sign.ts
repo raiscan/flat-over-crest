@@ -16,7 +16,8 @@ const letters: Record<string, string> = {
   9: '1969787160100103146473', '-': '1464', '.': '4849', '!': '4046 4849', "'": '4032', '/': '0970', '+': '4147 1464',
   '(': '50112859', ')': '10515819', ',': '484928', '%': '0970 1021221110 5768685957', '£': '7160211128180979 0464', '?': '011060717345 4849', ':': '4243 4748', '&': '79574413205061431308196975', ' ': '',
 };
-type Stroke = [ink: string, width: number, points: Pair[]];
+// A null width fills a box between two corners. Zero fills a polygon.
+type Stroke = [ink: string, width: number | null, points: Pair[]];
 export class Sign {
   numbered = false;
   mark?: [Name, number, number, number, number];
@@ -28,7 +29,7 @@ export class Sign {
   readonly strokes: Stroke[] = [];
   line(ink: string, width: number, ...points: Pair[]) { this.strokes.push([ink, width, points]); }
   fill(ink: string, ...points: Pair[]) { this.line(ink, 0, ...points); }
-  box(ink: string, x: number, y: number, w: number, h: number) { this.fill(ink, [x, y], [x + w, y], [x + w, y + h], [x, y + h]); }
+  box(ink: string, x: number, y: number, w: number, h: number) { this.strokes.push([ink, null, [[x, y], [x + w, y + h]]]); }
   disc(ink: string, x: number, y: number, rx: number, ry = rx) {
     this.fill(ink, ...Array.from({ length: 32 }, (_, i): Pair => [x + rx * Math.cos(i * Math.PI / 16), y + ry * Math.sin(i * Math.PI / 16)]));
   }
@@ -56,7 +57,9 @@ const gap = 6;
 export class Signs {
   private jobs = new Map<string, Print>();
   get numbered() { return Array.from(this.jobs.values()).some(j => j.art.numbered); }
-  private x = 0; private y = 0; private row = 0; private foot = paper - 32;
+  private rows: { x: number; y: number; height: number }[] = [];
+  private top = 0;
+  private foot = paper - 32;
   reserve(back: string, [width, height]: Pair, draw: (pen: Sign) => void) {
     const art = new Sign(); draw(art);
     const key = JSON.stringify([back, width, height, art.numbered, art.strokes, art.mark]);
@@ -65,16 +68,20 @@ export class Signs {
       // Names take the width of the sheet from the foot up. A later level of detail
       // can still add small signs at the top without moving any existing UVs.
       if (art.mark) {
-        const [id, , , a, b] = art.mark, w = Math.min(896, Math.ceil(width * 360)), h = Math.round(w * a / (b * marks[id][0]));
+        const [id, , , a, b] = art.mark, ratio = marks[id][0];
+        const w = Math.ceil(Math.min(896, width * 360, 232 * ratio)), h = Math.round(w * a / (b * ratio));
         this.foot -= h + 2 * gap;
         job = { x: gap, y: this.foot + gap, w, h, back, art };
       } else {
         const scale = Math.min(440, 480 / Math.max(width, height)), w = Math.max(48, Math.round(width * scale)), h = Math.max(32, Math.round(height * scale));
-        if (this.x + w + 2 * gap > paper) { this.y += this.row; this.x = this.row = 0; }
-        job = { x: this.x + gap, y: this.y + gap, w, h, back, art };
-        this.x += w + 2 * gap; this.row = Math.max(this.row, h + 2 * gap);
+        const right = paper - w - 2 * gap, tall = h + 2 * gap;
+        let row = this.rows.find(r => r.x <= right && r.height >= tall) ?? this.rows.at(-1);
+        if (!row || row.x > right) this.rows.push(row = { x: 0, y: this.top, height: 0 });
+        job = { x: row.x + gap, y: row.y + gap, w, h, back, art };
+        row.x += w + 2 * gap; row.height = Math.max(row.height, tall);
+        this.top = Math.max(this.top, row.y + row.height);
       }
-      if (this.y + this.row > this.foot) throw Error('The sheet is full. Reuse a sign or make it smaller.');
+      if (this.top > this.foot) throw Error('The sheet is full. Reuse a sign or make it smaller.');
       this.jobs.set(key, job);
     }
     return job;
@@ -99,15 +106,16 @@ export class Signs {
     }
     const inks = new Uint32Array(decals.buffer), sheets = new Uint32Array(mask.buffer);
     function wash(x: number, y: number, w: number, h: number) {
+      if (w <= 0 || h <= 0) return;
       put(x, y);
       const i = y * paper + x;
       for (let j = i; j < i + h * paper; j += paper) {
         inks.fill(inks[i], j, j + w); sheets.fill(sheets[i], j, j + w);
       }
     }
-    for (let x = 0; x < paper; x++) {
-      colour(['primary', 'secondary', 'accent'][Math.floor(3 * x / paper)]);
-      for (let y = paper - 32; y < paper; y++) put(x, y);
+    for (let m = 0, x = 0; m < 3; m++) {
+      const end = Math.ceil((m + 1) * paper / 3);
+      colour(['primary', 'secondary', 'accent'][m]); wash(x, paper - 32, end - x, 32); x = end;
     }
     for (const { x, y, w, h, back, art } of this.jobs.values()) {
       colour(back);
@@ -123,16 +131,28 @@ export class Signs {
       for (const [paint, size, path] of drawing.strokes) {
         colour(paint);
         const pts = path.map(([a, b]): Pair => [x + a * w / 100, y + b * h / 100]);
-        if (size === 0) {
-          for (let j = y; j < y + h; j++) {
-            const edges: number[] = [];
+        if (size === null) {
+          const [[a, b], [u, v]] = pts;
+          const left = Math.max(x, Math.round(Math.min(a, u))), right = Math.min(x + w, Math.round(Math.max(a, u)));
+          const top = Math.max(y, Math.ceil(Math.min(b, v) - .5)), bottom = Math.min(y + h, Math.ceil(Math.max(b, v) - .5));
+          wash(left, top, right - left, bottom - top);
+        } else if (size === 0) {
+          const edges: number[] = [];
+          let low = y + h, high = y;
+          for (const [, b] of pts) { low = Math.min(low, b); high = Math.max(high, b); }
+          high = Math.min(y + h, Math.ceil(high - .5));
+          for (let j = Math.max(y, Math.ceil(low - .5)); j < high; j++) {
+            edges.length = 0;
             for (let p = 0; p < pts.length; p++) {
               const [a, b] = pts[p], [u, v] = pts[(p + 1) % pts.length];
               if ((b > j + .5) !== (v > j + .5)) edges.push(Math.round(a + (j + .5 - b) * (u - a) / (v - b)));
             }
-            edges.sort((a, b) => a - b);
+            if (edges.length === 2) {
+              if (edges[0] > edges[1]) { const a = edges[0]; edges[0] = edges[1]; edges[1] = a; }
+            } else edges.sort((a, b) => a - b);
             for (let p = 0; p + 1 < edges.length; p += 2) {
-              for (let i = Math.max(x, edges[p]); i < Math.min(x + w, edges[p + 1]); i++) put(i, j);
+              const start = Math.max(x, edges[p]), end = Math.min(x + w, edges[p + 1]);
+              if (end > start) wash(start, j, end - start, 1);
             }
           }
         } else {
