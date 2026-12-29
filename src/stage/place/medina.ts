@@ -7,6 +7,7 @@ import type { Later } from '../places.ts';
 import type { Kit } from '../props.ts';
 import { Town, type Earth, type Paint, type Point } from './earth.ts';
 import { Builder, metres, type Plan, type Quarter, type Watcher } from './medina-house.ts';
+import { kerbs, wares } from './medina-market.ts';
 import { ALLEYS, GARDEN, GATE, LONG, PARTS, RAMPART, SQUARE, edge, ground, half, outside, room, water, PONDS } from './medina-map.ts';
 
 /**
@@ -204,7 +205,7 @@ function roofs(d: Dresser): void {
 }
 
 function dress(k: Kit, when: 'first' | 'last'): void {
-  if (when === 'last') return; const d = new Dresser(k), { t } = d, { rng } = k; for (const e of [-1, 1]) k.take(GATE - 6, LONG + 190, e); // whoever stands here has been put here
+  if (when === 'last') { wares(k); return; } const d = new Dresser(k), { t } = d, { rng } = k; for (const e of [-1, 1]) k.take(GATE - 6, LONG + 190, e); // whoever stands here has been put here
   gate(d);
   // ---- streets, one part after the other
   d.row(-1, 82, 494, MARKET, { must: [['tower', 'carved'], null, ['shop', 'bay'], null, null, ['gate'], ['shop'], null, ['tower', 'shop'], null, ['balcony'], null, ['gate'], ['shop'], ['bay'], null, null, ['tower']] }); d.row(1, 82, 494, MARKET, { must: [null, ['shop', 'awning'], ['tower', 'twin'], ['gate'], null, ['shop', 'balcony'], null, ['shop'], ['bay'], null, ['tower'], ['gate'], ['shop'], null, ['tower', 'balcony'], ['shop'], null, ['bay']] }); market(d);
@@ -223,7 +224,7 @@ function dress(k: Kit, when: 'first' | 'last'): void {
   for (const e of [-1, 1]) for (let s = GATE + 4; s < 2930; s += 5) { const a = d.line(s, e, 0.75), c = d.line(s + 5, e, 0.75); k.out.segment(a[0], -a[1], c[0], -c[1], 0.3, Math.max(t.height(...a), t.height(...c)) + 3, Hit.Building); }
   // whoever sells something stands behind it
   for (const o of d.b.doors) if (rng.chance(o.what.startsWith('shop') ? 0.85 : o.what === 'door_open' ? 0.5 : 0)) { const inside = o.what.startsWith('shop') ? 1.02 : 0.42, x = o.x + dsin(o.yaw) * inside, n = o.n - dcos(o.yaw) * inside; d.watch.push({ x, n, y: o.foot, yaw: o.yaw, many: 1 }); }
-  void [ALLEYS, GREAT]; d.lookers(); t.done(k.rng);
+  void [ALLEYS, GREAT]; d.lookers(); kerbs(k, t); t.done(k.rng);
 }
 
 const PALM = [sp('thorn_scrub_01', 1, 0.6, 1.2, 0, 0.69, 0.04)];
