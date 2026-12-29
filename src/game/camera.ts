@@ -1,4 +1,5 @@
 import { CAR_SPEC, Hit, type CarId, type CameraMode, type Ground, type SceneFrame, type StageData, type Vec3, type VehicleState } from '../contracts.ts';
+import { FIRST, LOW, outside, RISE, TREAD } from '../shared/bullring.ts';
 import { frameOf, type Frame } from '../shared/bikes.ts';
 import { clamp, damp, lerp, saturate, smoothstep, wrapPi } from '../shared/mathx.ts';
 import { factsOf } from '../shared/places.ts';
@@ -271,7 +272,8 @@ export class CameraRig {
     xAxis[0] = 1 - 2 * (y * y + z * z); xAxis[1] = 2 * (x * y + z * w); xAxis[2] = 2 * (x * z - y * w);
     yAxis[0] = 2 * (x * y - z * w); yAxis[1] = 1 - 2 * (x * x + z * z); yAxis[2] = 2 * (y * z + x * w);
     zAxis[0] = 2 * (x * z + y * w); zAxis[1] = 2 * (y * z - x * w); zAxis[2] = 1 - 2 * (x * x + y * y);
-    const nose = Math.atan2(zAxis[0], zAxis[2]);
+    const arena = !!this.stage.spec.arena, nose = Math.atan2(zAxis[0], zAxis[2]);
+    if (arena) shake = 0;
     const drift = car.speed > 1 ? clamp(wrapPi(Math.atan2(-v[0], -v[2]) - nose), -0.95, 0.95) * 0.78 * saturate((speed - 2) / 9) : 0;
     const travel = nose + drift;
     const isOnboard = mode === 'bonnet' || mode === 'cockpit' || mode === 'bumper';
@@ -289,11 +291,12 @@ export class CameraRig {
     } else this.aside = this.turning = 0;
     const aside = this.aside;
     let cut = this.mustCut;
-    this.heading = cut ? travel : this.heading + wrapPi(travel - this.heading) * damp(11, dt);
+    const turn = wrapPi(travel - this.heading);
+    this.heading = cut ? travel : this.heading + (arena ? clamp(turn * damp(8, dt), -dt * 2.4, dt * 2.4) * (car.airTime ? .23 : 1) : turn * damp(11, dt));
     this.speed = cut ? speed : lerp(this.speed, speed, damp(3, dt));
     this.rideY = cut ? p[1] : lerp(this.rideY, p[1], damp(car.airTime > 0 ? 10 : 14, dt));
     const road = this.stage.road, si = clamp(Math.round(car.s + 8 + speed * 0.22 - road.s0), 0, road.count - 1);
-    const corner = clamp(wrapPi(road.psi[si] - nose), -0.65, 0.65);
+    const corner = arena ? 0 : clamp(wrapPi(road.psi[si] - nose), -0.65, 0.65);
     this.hit *= Math.exp(-dt * 6);
     if (this.car === CAR_SPEC.fishtank && isOnboard && car.shed && car.shed[0] < .025) this.bump(.83);
     this.bob = cut ? 0 : lerp(this.bob, clamp(v[1] * -0.018, -0.09, 0.09), damp(8, dt));
@@ -372,6 +375,15 @@ export class CameraRig {
       aim[0] = head[0] + v[0] * 0.09; aim[1] = head[1]; aim[2] = head[2] + v[2] * 0.09;
       const d = Math.hypot(arm[0] - aim[0], arm[1] - aim[1], arm[2] - aim[2]);
       fov = fixed ? clamp(2 * Math.atan((4.4 + long * 1.3) / Math.max(3, d)) / RAD, 15, 58) : 45;
+    } else if (arena) {
+      const far = mode === 'far', side = lookBack ? -1 : 1, distance = far ? 14 : 10.7;
+      round = aside;
+      const sx = side * Math.sin(this.heading - round), sz = side * Math.cos(this.heading - round);
+      arm[0] = p[0] + distance * sx; arm[2] = p[2] + distance * sz;
+      const row = (outside(arm[0], arm[2]) - FIRST) / TREAD;
+      arm[1] = Math.max(this.rideY + (far ? 8.2 : 6.3), LOW + 3.2 + row * RISE);
+      aim[0] = p[0] - sx * 5; aim[1] = this.rideY + Math.max(.9, bodyHeight * .4); aim[2] = p[2] - sz * 5;
+      fov = far ? 52 : 54;
     } else {
       const far = mode === 'far', side = lookBack ? -1 : 1, lag = clamp((speed - this.speed) * (0.10 + 0.4 * brawn), -0.7, 0.9 + brawn); // it runs away from the camera
       // Leave sky above the reader even when he stands up on the driver's shoulders.
@@ -391,6 +403,7 @@ export class CameraRig {
     }
 
     if (isOnboard || mode === 'chase' || mode === 'far') fov += 7 * kick * shake;
+    if (arena && isOnboard) bank = 0;
     const dx = arm[0] - aim[0], dy = arm[1] - aim[1], dz = arm[2] - aim[2];
     const a = Math.atan2(dx, dz) + round, b = Math.atan2(dy, Math.hypot(dx, dz));
     const panDamp = cut ? 1 : damp(mode === 'menu' || mode === 'replay' ? 10 : 24, dt);

@@ -61,6 +61,8 @@ export interface StageSpec {
   difficulty: number;
   /** how high the biggest ramp is; 1.12 is the usual one */
   leap?: number;
+  /** Free of clocks, roads and medals. The place and look still say what the sand and sunlight are made of. */
+  arena?: 'drive';
 }
 
 /** What a tyre (or a boot) is touching. */
@@ -370,7 +372,7 @@ export interface Vehicle {
   readonly gauges?: { kw: number; abs: boolean; tc: boolean; stability: boolean };
   readonly state: VehicleState;
   /** put the car on the road at s, standing still and facing along it. `again`: a new run, with everything beside the road standing again (the default); false = what was knocked down stays down. `fast`: already rolling at so many m/s */
-  place(s: number, d?: number, again?: boolean, fast?: number): void;
+  place(s: number, d?: number, again?: boolean, fast?: number, heading?: number): void;
   /** null, as at the beginning: what the computer drives with. The medal times come from there */
   setAids(aids: Aids | null): void;
   /** on a circuit: the help with steering and braking goes the longer way at the next fork */

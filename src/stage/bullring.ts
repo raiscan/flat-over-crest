@@ -1,0 +1,61 @@
+/** No route to follow. The diameter gives us a start line and a pair of coordinates for putting a wheel back where it was. */
+import { LEVEL_CELL, Surface, TILE_CELLS, TILE_N, type PropPlacement, type RoadData, type StageData, type StageSpec } from '../contracts.ts';
+import { BANK, BULLRING, EAST, FIRST, LOW, outside, RAMPS, RISE, ROWS, SOUTH, START, TREAD } from '../shared/bullring.ts';
+import { clamp, saturate } from '../shared/mathx.ts';
+import type { RawTile } from './carve.ts';
+import { datan2, dcos, dsin } from './dmath.ts';
+import { assemble } from './tiles.ts';
+
+function diameter(): RoadData {
+  const count = 2 * 96 + 1, row = (n = 0) => new Float32Array(count).fill(n);
+  return { count, s0: START - 96, length: 2 * START, x: row().map((_, i) => i - 96), z: row(), y: row(), psi: row(-Math.PI / 2),
+    grade: row(), k: row(), bank: row(), halfL: row(3), halfR: row(3), surface: new Uint8Array(count).fill(Surface.FirmSand) };
+}
+
+/** Shoulders on the ramps, so there is a way off to either side even at walking pace. */
+function sand(x: number, z: number): number {
+  let y = 2.3 * saturate(outside(x, z) / BANK) ** 2;
+  for (const r of RAMPS) {
+    const dx = x - r.x, dz = z - r.z, s = dx * r.fx + dz * r.fz;
+    if (s < 0 || s > r.length + 4) continue;
+    const d = Math.abs(dz * r.fx - dx * r.fz) - r.width / 2, t = Math.min(1, s / r.length);
+    const h = r.height * t * (1 - r.curve + r.curve * t);
+    y = Math.max(y, h - .88 * Math.max(0, d, s - r.length));
+  }
+  return y;
+}
+
+function tile(level: number, ix: number, iz: number): RawTile {
+  const cell = LEVEL_CELL[level], n = TILE_N * TILE_N, height = new Float32Array(n), d = new Float32Array(n), s = new Float32Array(n), mask = new Uint8Array(n * 4);
+  for (let j = 0, o = 0; j < TILE_N; j++) for (let i = 0; i < TILE_N; i++, o++) {
+    const x = (ix * TILE_CELLS + i - 1) * cell, z = (iz * TILE_CELLS + j - 1) * cell;
+    s[o] = clamp(x, -96, 96) + START; d[o] = clamp(z, -100, 100);
+    if (Math.abs(x) > 84 || Math.abs(z) > 66) continue;
+    const u = (x + 41) / 10.5, v = (z - 14) / 7, mud = saturate((1 - u * u - v * v + .11 * dsin(1.6 * x + z) + .13 * dsin(.83 * z)) * 3);
+    height[o] = sand(x, z) - .12 * mud;
+    mask[4 * o] = 230 * mud;
+    mask[4 * o + 1] = (1 - mud) * (92 + 34 * dsin(.32 * x - .41 * z));
+  }
+  return { level, ix, iz, height, d, s, mask };
+}
+
+function stands() {
+  const props: PropPlacement[] = [], blocks = 48, step = 2 * Math.PI / blocks;
+  for (let row = 0; row < ROWS; row++) for (let i = 0; i < blocks; i++) {
+    const r = FIRST + (row + .46) * TREAD, y = LOW + row * RISE, a = (i + .5) * step;
+    const x = (EAST + r) * dcos(a), z = (SOUTH + r) * dsin(a), path: number[] = [];
+    for (let k = -1; k <= 1; k++) path.push((EAST + r) * dcos(a + .44 * k * step), y, (SOUTH + r) * dsin(a + .44 * k * step));
+    props.push({ type: 'crowd', x, y, z, s: x + START, d: z, yaw: datan2(x, z), floor: y, path, n: 6 + (i * 7 + row) % 3 });
+  }
+  return props;
+}
+
+export function bullring(spec = BULLRING): StageData {
+  const raw: RawTile[] = [];
+  for (let l = 0; l < LEVEL_CELL.length; l++) {
+    const w = l === 0 ? 5 : l === 1 ? 2 : 1, h = l === 0 ? 4 : l === 1 ? 2 : 1;
+    for (let z = -h; z < h; z++) for (let x = -w; x < w; x++) raw.push(tile(l, x, z));
+  }
+  return { spec, road: diameter(), terrain: assemble(raw), scatter: [], props: stands(), notes: [], cameras: [], splits: [],
+    medals: { bronze: 0, silver: 0, gold: 0 }, colliders: { circles: new Float32Array(), segments: new Float32Array() } };
+}

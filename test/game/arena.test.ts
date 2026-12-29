@@ -1,0 +1,77 @@
+import { expect, test } from 'bun:test';
+import { Surface, type GroundHit, type SimEvent } from '../../src/contracts.ts';
+import { ArenaRun } from '../../src/game/arena.ts';
+import { CameraRig, newCamera } from '../../src/game/camera.ts';
+import { neutral } from '../../src/game/input.ts';
+import { STEP } from '../../src/game/rules.ts';
+import { BANK, BULLRING, EAST, FIRST, LOW, outside, RAMPS, RISE, START, TREAD } from '../../src/shared/bullring.ts';
+import { LEVELS } from '../../src/shared/help.ts';
+import { MONSTERS } from '../../src/shared/monsters.ts';
+import { arenaTuning } from '../../src/sim/arena.ts';
+import { tuningFor } from '../../src/sim/tuning.ts';
+import { createVehicle } from '../../src/sim/vehicle.ts';
+import { bullring } from '../../src/stage/bullring.ts';
+import { createGround, EVERY } from '../../src/stage/index.ts';
+
+const stage = bullring(), ground = createGround(stage);
+
+test('the ring has no stage, split or medal to win', () => {
+  expect(EVERY.some(s => s.id === BULLRING.id)).toBeFalse();
+  expect(stage.notes).toHaveLength(0); expect(stage.splits).toHaveLength(0);
+  expect(stage.medals).toEqual({ bronze: 0, silver: 0, gold: 0 });
+  const hit = {} as GroundHit;
+  expect(ground.sample(-41, 14, hit).surface).toBe(Surface.Mud);
+  expect(ground.sample(-START, 0, hit).surface).toBe(Surface.FirmSand);
+  expect(ground.height(EAST + BANK, 0)).toBeGreaterThan(2.23);
+  expect(ground.height(EAST + BANK + .25, 0)).toBeCloseTo(2.3);
+  for (const r of RAMPS) expect(ground.height(r.x + r.fx * r.length, r.z + r.fz * r.length)).toBeCloseTo(r.height, 0);
+});
+
+test('the short gears stay here', () => {
+  for (const id of MONSTERS) {
+    const t = tuningFor(id), gears = t.drive.speeds.slice(), ring = arenaTuning(id, t);
+    expect(ring.drive.speeds.at(-1)).toBeLessThan(gears.at(-1)!);
+    expect(t.drive.speeds).toEqual(gears);
+    expect(ring.steering.lock).toBeGreaterThan(t.steering.lock);
+  }
+  const car = tuningFor('vesper');
+  expect(arenaTuning('vesper', car)).toBe(car);
+});
+
+test('the horn and the rear axle work before and after putting the truck back on its wheels', () => {
+  const v = createVehicle(stage, ground, 'pogo'), c = v.state, run = new ArenaRun(), log: SimEvent[] = [];
+  v.setHeld(false); v.setAids(LEVELS.medium); v.place(28, 14);
+  const x = c.pos[0], z = c.pos[2]; c.quat[0] = 1; c.quat[1] = c.quat[2] = c.quat[3] = 0;
+  for (let i = 0; i < 95; i++) run.step(v, STEP);
+  expect(c.vel[1]).toBe(0);
+  for (let i = 0; i < 8; i++) run.step(v, STEP);
+  expect(c.vel[1]).toBeGreaterThan(1); expect(c.quat[0]).toBeCloseTo(0); expect(c.pos[0]).toBeCloseTo(x, 3); expect(c.pos[2]).toBeCloseTo(z, 3);
+  expect(c.wheels[2].steer).toBe(0);
+  v.step(STEP, { ...neutral, aero: true, rear: 1 }, log);
+  expect(log.some(e => e.type === 'trick')).toBeTrue(); expect(c.wheels[2].steer).toBeLessThan(0);
+});
+
+test('just the throttle takes every frame over the jump, back off the bank and away', () => {
+  for (const id of MONSTERS) {
+    const v = createVehicle(stage, ground, id), c = v.state, run = new ArenaRun(), log: SimEvent[] = [];
+    const view = newCamera(), camera = new CameraRig(stage, ground, view);
+    camera.setCar(id); v.setAids(LEVELS.medium); v.setHeld(false);
+    const gas = { ...neutral, throttle: 1 };
+    let height = 0, air = 0, edge = -100, clear = 100, roll = 0, stuck = 0, still = 0, crossed = false, back = false;
+    for (let i = 0; i < 120 * 45; i++) {
+      log.length = 0; v.step(STEP, gas, log); run.step(v, STEP, gas);
+      const [x, y, z] = c.pos;
+      edge = Math.max(edge, outside(x, z)); height = Math.max(height, y); air = Math.max(air, c.airTime);
+      crossed ||= x > START; back ||= crossed && x < START - 5;
+      still = Math.hypot(c.vel[0], c.vel[2]) < 1 ? still + STEP : 0; stuck = Math.max(stuck, still);
+      if (i % 2) continue;
+      camera.update(c, 'chase', false, 1, 2 * STEP);
+      const [cx, cy, cz] = view.pos, row = (outside(cx, cz) - FIRST) / TREAD;
+      if (row >= 0) clear = Math.min(clear, cy - LOW - row * RISE);
+      roll = Math.max(roll, Math.abs(view.right[1]));
+    }
+    expect(height).toBeGreaterThan(3.5); expect(air).toBeGreaterThan(.3);
+    expect(edge).toBeLessThan(BANK - 2); expect(back).toBeTrue(); expect(stuck).toBeLessThan(2);
+    expect(clear).toBeGreaterThan(2); expect(roll).toBe(0);
+  }
+});
