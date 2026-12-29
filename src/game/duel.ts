@@ -176,6 +176,6 @@ export class Duel {
     const me = side(this.side), other = side(1 - this.side); if (me && this.home !== null) { me.time = this.home; me.out = false; } if (other && this.alone) other.out = false; // this table never saw our race, so it cannot say who gave up
     // nobody has won anything yet, or our line was away for so long that the table gave us up, though we are home now
     const open = !t || this.alone || t.phase !== 'lobby' || !(t.wins[0] + t.wins[1]) || this.home !== null && t.seats[this.side]!.time === null, won = open ? null : winner(t!);
-    return { line: this.line, addresses: this.addresses, me, other, stage: t?.stage ?? null, real: !!t && realAt(t), phase: t?.phase ?? 'lobby', won: won === null ? null : won === this.side ? 'me' : 'other' };
+    return { old: !!other && !t?.seats[1 - this.side]?.entry.ways, line: this.line, addresses: this.addresses, me, other, stage: t?.stage ?? null, real: !!t && realAt(t), phase: t?.phase ?? 'lobby', won: won === null ? null : won === this.side ? 'me' : 'other' };
   }
 }

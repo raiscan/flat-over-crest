@@ -199,6 +199,8 @@ const fine = (road: RoadData) => (road.count > 13_000 ? 2 : 5);
 
 /** the number a car has on a ghost: its place in CARS; the trucks have a row of their own further on, so that both lists can grow */
 
+/** The same piece of land has the same seed. A ghost only fits its own direction. */
+const ghostSeed = (s: StageSpec) => s.back ? ~s.seed >>> 0 : s.seed;
 export function packGhost(tape: RunTape, road: RoadData, spec: StageSpec, id: CarId = 'vesper'): string | null {
   // A shed ride on a hill has no ghost. Its landing point cannot go in a ghost's pedal track.
   if (spec.hill && id === 'secondwind') return null;
@@ -207,7 +209,7 @@ export function packGhost(tape: RunTape, road: RoadData, spec: StageSpec, id: Ca
   const stride = STRIDE + (motorbike(id) ? RIDER : 0), end = HEADER + count * stride;
   const bytes = new Uint8Array(end + (id === 'moonster' ? count * BURNER : 0)), data = new DataView(bytes.buffer), car = vehicleState();
   let extended = false;
-  data.setUint32(0, spec.seed, true); data.setFloat64(4, tape.duration, true);
+  data.setUint32(0, ghostSeed(spec), true); data.setFloat64(4, tape.duration, true);
   data.setUint32(12, road.count, true);
   data.setUint32(16, codeOf(id), true);
   for (let i = 0; i < count; i++) {
@@ -262,7 +264,7 @@ export class Ghost {
     if (!text || text.length > 2_400_032) return null;
     try {
       const data = new DataView(base64ToBytes(text).buffer);
-      if (data.getUint32(0, true) !== spec.seed || data.getUint32(12, true) !== road.count) return null;
+      if (data.getUint32(0, true) !== ghostSeed(spec) || data.getUint32(12, true) !== road.count) return null;
       const duration = data.getFloat64(4, true), count = Math.ceil(duration * HZ) + 1, code = data.getUint32(16, true);
       const stride = STRIDE + (code >= FIRST_BIKE ? RIDER : 0), extra = data.byteLength - HEADER - count * stride;
       if (!(duration > 0) || count > 60_000 || extra !== 0 && !(code === codeOf('moonster') && extra === count * BURNER)) return null;

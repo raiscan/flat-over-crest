@@ -14,7 +14,7 @@ import { Stages, type LoadedStage } from '../../src/game/stages.ts';
 import * as files from '../../src/shared/files.ts';
 import { mateOf } from '../../src/shared/onesies.ts';
 import type { Purse } from '../../src/game/purse.ts';
-import { STAGES } from '../../src/stage/index.ts';
+import { STAGES, otherWay } from '../../src/stage/index.ts';
 import * as ui from '../../src/ui/index.ts';
 import type { GameUI, UIHost } from '../../src/ui/types.ts';
 import { serve } from '../../tools/lan.ts';
@@ -137,8 +137,16 @@ test('home after the table was started again: nobody is said to have stopped who
   await until(() => game.duel!.view().line === 'on' && other.view().line === 'on' && game.duel!.view().other); game.finish(); await until(() => text().includes('You are home!')); expect(text()).not.toContain('stopped');
 }, 15_000);
 
+test('the other way needs both copies up to date, then the invitation brings both to the same start', async () => {
+  await meet(); pages.at(-1)!.go('two'); const stage = otherWay(STAGES[2]!);
+  game.duel!.look({ ...entry, car: 'vesper', ways: true }); other.pick(stage);
+  await until(() => text().includes('Update the game on the other computer first')); expect(game.duel!.racing).toBe(0);
+  other.look({ ...entry, ways: true }); await until(() => !game.duel!.view().old && !other.view().old);
+  await off_we_go(stage); other.loaded(400); await until(() => game.state.phase === 'running'); expect(game.state.stage!.id).toBe(stage.id);
+}, 15_000);
+
 test('both choose a stage in the same moment: both pages end up with the one the table took', async () => {
-  await meet(); pages.at(-1)!.go('two'); await nap(50); const name = () => root.querySelectorAll('.road')[0].textContent, ours = game.duel!.view().stage!;
+  await meet(); pages.at(-1)!.go('two'); await nap(50); const name = () => root.querySelectorAll('.road')[0].querySelector('.name')!.textContent, ours = game.duel!.view().stage!;
   key('right'); await nap(60); expect(name()).not.toEndWith(ours.name); other.pick(STAGES[4]); await until(() => game.duel!.view().stage!.id === STAGES[4].id); await nap(700); expect(name()).toEndWith(STAGES[4].name);
 }, 15_000);
 
