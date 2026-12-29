@@ -148,14 +148,16 @@ export const BASE_CSS = css`
 .foc-swatches.metal { gap: 26u; margin-right: 12u; }
 .foc-swatches.metal .foc-swatch { width: 48u; height: 48u; border-color: rgba(0,0,0,.4); }
 .foc-row .v .txt.name { min-width: 130u; text-align: right; }
-.foc-marks { display: flex; align-items: center; justify-content: center; gap: 20u; min-width: 200u; }
-.foc-marks.full { gap: 9u; }
-.foc-mark { width: 30u; height: 30u; padding: 0; pointer-events: auto; color: var(--ink); opacity: .4; transition: transform .2s var(--ease), opacity .2s; }
-.foc-mark .foc-ico { display: block; width: 100%; height: 100%; }
-.foc-mark.gold { color: var(--gold); opacity: .6; }
-.foc-mark.on { opacity: 1; transform: scale(1.55); }
-.foc-marks.full .foc-mark { width: 25u; height: 25u; }
-.foc-marks.crowd { gap: 7u; } .foc-marks.crowd .foc-mark { width: 20u; height: 20u; } /* eight-and-twenty of them still stand in one line, and on a small screen in two */
+.foc-row.choices .v { gap: 0; }
+.foc-row.choices .chev { width: 44u; height: 50u; display: grid; place-items: center; opacity: .7; }
+.foc-row.choices.is-focus .chev { opacity: 1; }
+.foc-row.choices .position { font: 500 23u/1 'FOC Cond', sans-serif; color: var(--dim); }
+.foc-marks { display: grid; grid-template-columns: repeat(16, 34u); }
+.foc-mark { height: 48u; padding: 0; pointer-events: auto; color: var(--ink); opacity: .58; }
+.foc-mark .foc-ico { width: 24u; height: 24u; margin: auto; }
+.foc-mark.gold { color: var(--gold); opacity: .85; }
+.foc-mark.on { opacity: 1; }
+.foc-mark.on .foc-ico { outline: max(1px, 2u) solid currentColor; outline-offset: 2u; border-radius: 50%; }
 .foc-input {
   background: none; border: 0; border-bottom: max(2px, 2u) solid var(--sig); outline: none; width: 300u; text-align: center;
   font: 600 33u/1.3 'FOC Cond', sans-serif; letter-spacing: .14em; text-transform: uppercase; pointer-events: auto; user-select: text; -webkit-user-select: text;
@@ -171,11 +173,11 @@ export const BASE_CSS = css`
 .foc.compact .foc-list { --row: 80u; --mark: 50u; --name: 62u; }
 .foc.compact .foc-list.small { --row: 64u; --mark: 40u; --name: 48u; }
 .foc.compact .foc-list.many { --row: 57u; --mark: 36u; --name: 45u; } .foc.compact .foc-list.most { --row: 51u; --mark: 33u; --name: 42u; }
-.foc.compact .foc-marks { gap: 13u; }
-.foc.compact .foc-marks.many { flex-wrap: wrap; justify-content: flex-start; width: 352u; gap: 9u 14u; } /* two short lines: one long one would run out of the page */
-.foc.compact .foc-marks.many .foc-mark { width: 26u; height: 26u; }
-.foc.compact .foc-marks.full { gap: 9u 10u; } .foc.compact .foc-marks.full .foc-mark { width: 22u; height: 22u; }
-.foc.compact .foc-marks.crowd { gap: 12u 8u; } .foc.compact .foc-marks.crowd .foc-mark { width: 16u; height: 16u; }
+.foc.compact .foc-row.choices .k { margin-bottom: 26u; }
+.foc.compact .foc-row.choices .position { position: absolute; left: 26u; top: 45u; }
+.foc.compact .foc-row.choices .chev { height: 74u; }
+.foc.compact .foc-marks { grid-template-columns: repeat(8, 46u); }
+.foc.compact .foc-mark { height: 37u; }
 .foc.compact .foc-head { padding-bottom: 12u; }
 .foc.compact .foc-head .foc-emblem { width: 28u; height: 28u; }
 .foc.compact .foc-tabs { margin-bottom: 12u; gap: 36u; }
