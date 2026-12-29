@@ -1,7 +1,7 @@
 /** The tyres of a hill bike work along the slope. The wheelbase, not a metre of road in the middle of the hill, says how steep it is. */
 import { Surface, type Aids, type Controls, type Ground, type GroundHit, type SimEvent, type StageData, type Vehicle, type VehicleState } from '../contracts.ts';
 import type { Bike } from '../shared/bikes.ts';
-import { hillById, type Hill } from '../shared/climb.ts';
+import { hillById, summit, type Hill } from '../shared/climb.ts';
 import { LEVELS } from '../shared/help.ts';
 import { clamp, lerp, saturate, smoothstep } from '../shared/mathx.ts';
 import { vehicleState } from '../shared/pose.ts';
@@ -165,7 +165,9 @@ export class HillBike implements Vehicle {
     const spin = Math.max(0, drive - grip) * (1 - this.aids.spin * .21);
     this.spin += (spin - this.spin) * 9 * dt;
     const thrust = clamp(drive, -grip, grip) * (1 - .28 * saturate(this.spin / 6));
-    const loss = normal * (surface[4] + surface[5] * v) * tyres.rolling + c.drag * v * v / c.mass;
+    // A fast knobbly tyre has to throw a lot of sand out of the way. The hollows take the most speed out of it.
+    const digging = h.surface === Surface.FirmSand ? .0075 : h.surface === Surface.SoftSand ? .015 : 0;
+    const loss = normal * (surface[4] + surface[5] * v) * tyres.rolling + (c.drag / c.mass + digging) * v * v;
     const speed = car.speed = Math.max(0, v + (thrust - g * dsin(a) - loss - this.drive.brake) * dt);
     // Moment about the rear axle. Once the bars come up, the centre of mass moves back and it takes less to keep them there.
     const arm = c.front * c.wheelbase + help * .18, tilt = this.lift;
@@ -179,11 +181,11 @@ export class HillBike implements Vehicle {
     car.vel[0] = vx; car.vel[1] = speed * dsin(a); car.vel[2] = -forward;
     this.publish();
     const height = this.ground.height(this.x, -this.s);
-    if (height > this.height) { this.height = Math.min(height, this.hill.rise); this.markX = this.x; this.markS = this.s; }
+    if (height > this.height) { this.height = Math.min(height, this.hill.rise - .01); this.markX = this.x; this.markS = this.s; }
     this.lost = speed < .45 && (this.s > 30 || this.time > 2) ? this.lost + dt : 0;
     if (this.lift > .58) this.finish('back', events);
     else if (Math.abs(this.x) > this.hill.width) this.finish('out', events);
-    else if (this.s >= this.hill.length) this.finish('top', events);
+    else if (this.s >= summit(this.hill, this.x)) this.finish('top', events);
     else if (this.lost >= .48 || this.time > 65) this.finish('stuck', events);
   }
 

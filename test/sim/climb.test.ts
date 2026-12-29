@@ -1,9 +1,10 @@
 import { expect, test } from 'bun:test';
-import { BIKES, type SimEvent } from '../../src/contracts.ts';
-import { HILLS } from '../../src/shared/climb.ts';
+import { BIKES, Surface, type SimEvent } from '../../src/contracts.ts';
+import { HILLS, summit } from '../../src/shared/climb.ts';
 import { LEVELS } from '../../src/shared/help.ts';
 import { HillBike } from '../../src/sim/climb.ts';
 import { createGround, generateStage, EVERY } from '../../src/stage/index.ts';
+import { ride } from '../../tools/climb.ts';
 import { gas } from './fixture.ts';
 
 const hill = HILLS[0], stage = await generateStage(hill), ground = createGround(stage);
@@ -12,7 +13,16 @@ const tick = 1 / 120, full = gas();
 test('the hill is separate, flat for thirty metres, with a real face and a level summit', () => {
   expect(EVERY.some(s => s.id === hill.id)).toBe(false);
   expect(ground.height(0, -30)).toBe(0);
-  expect(ground.height(0, -hill.length)).toBeCloseTo(hill.rise);
+  expect(summit(hill, -42) - summit(hill, 0)).toBeGreaterThan(35);
+  for (let x = -50; x <= 50; x += 2) {
+    const s = summit(hill, x);
+    expect(ground.height(x, -s)).toBeCloseTo(hill.rise, 1);
+    expect(ground.height(x, -s - 6)).toBeCloseTo(hill.rise);
+  }
+  const tyre = { y: 0, nx: 0, ny: 1, nz: 0, s: 0, d: 0, wet: 0, surface: Surface.FirmSand };
+  const patches = new Set<number>();
+  for (let x = -24; x <= 24; x++) patches.add(ground.sample(x, -64, tyre).surface);
+  expect(patches).toEqual(new Set([Surface.FirmSand, Surface.SoftSand]));
   expect(ground.height(0, -96) - ground.height(0, -86)).toBeGreaterThan(10);
 });
 
@@ -58,6 +68,18 @@ test('shutting the throttle costs height and full help catches the front', () =>
   const height = v.height; v.place(0);
   for (let i = 0; i < 3600 && !v.end; i++) v.step(tick, full, events);
   expect(v.height).toBeGreaterThan(height + 15); expect(v.end).not.toBe('back');
+});
+
+test('there is a way up for every garage bike, and an unsteady hand can still win bronze', () => {
+  for (const id of BIKES) {
+    const bike = new HillBike(stage, ground, id);
+    const up = [-47, -35, 0, 27.4].some(line => ride(bike, line, 'flat out').why === 'top' || ride(bike, line, 'feather').why === 'top');
+    expect(up, id).toBe(true);
+  }
+  const loan = new HillBike(stage, ground, 'conker');
+  const rides = Array.from({ length: 10 }, (_, i) => ride(loan, hill.width * (i / 9 - .5) * 1.6, 'child', i));
+  expect(rides.filter(r => r.height >= hill.bronze)).toHaveLength(10);
+  expect(rides.filter(r => r.why === 'top').length).toBeWithin(1, 3);
 });
 
 test('a drive can start on either trigger, with no engine or gears', () => {
