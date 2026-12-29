@@ -4,7 +4,7 @@ import type { VehicleState } from '../contracts.ts';
 export type Step = readonly [at: number, length: number, from: number, to: number, amount: number, voice: 'horn' | 'sine' | 'whine' | 'noise' | 'clack' | 'ring' | 'thump'];
 export type Steps = readonly Step[];
 export interface BodySound {
-  horn?: Steps; engine?: 'hum';
+  horn?: Steps; engine?: 'hum'; jet?: true;
   /** Pick an existing sound. Speed along the road and down onto it, in m/s. */
   bend?(speed: number): Steps | undefined;
   landing?(speed: number): Steps | undefined;

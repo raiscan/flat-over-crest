@@ -1,4 +1,4 @@
-/** A shell has no say in the driving. Its only moving parts are pins with a spring or a breakaway strap on them. */
+/** The shell clips onto the frame. On Stilts it can also carry a working turbine. */
 import type { BodySound, Step, Steps } from '../../shared/monster-sound.ts';
 import { add, Kit, normal, sub, tau, type V, type Pair, type Monster } from './kit.ts';
 import { outline, paper, Signs, type Sign } from './sign.ts';
@@ -18,6 +18,8 @@ export interface Body extends BodySound {
 }
 export type Face = 'left' | 'right' | 'front' | 'back' | 'top';
 export interface Motion {
+  /** Thrust and temperature at the nozzle, both 0 to 1. */
+  burn: number; heat: number;
   /** Seconds. Rear is +1 for full lock left, −1 right. Horn is 0 at rest and 0 to 1 through a trick. Spin is wheel angle in radians. */
   /** Metres above rest at the two front hubs. */
   frontLeft: number; frontRight: number;
@@ -40,6 +42,8 @@ export type Spring = {
   rear?: number; horn?: number; delay?: number; duration?: number;
   /** Any extra pull on the spring. For a freely turning wheel give a ratio as well. */
   move?: (m: Readonly<Motion>) => number; spin?: number; motor?: number; hop?: V;
+  /** Steam or flame. Return 0 to hide it or a fraction of hop to show it. */
+  exhaust?: (m: Readonly<Motion>) => number;
   /** A leaf or feather that keeps blowing away. Displacement in a second, right, up, back. */ drift?: V;
   /** Optional lower stop, e.g. 0 for a lid. The upper one is limit. Rattle when hitting a stop, chime on the way out. */
   low?: number; stop?: Steps; off?: Steps;
