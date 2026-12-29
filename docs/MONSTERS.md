@@ -99,6 +99,18 @@ The [kit](../src/gfx/monsters/kit.ts) closes the solids, shades the corners and 
 
 `k.both(s => …)` draws once for −1 and again for +1. `face(s)` from `body.ts` gives the corresponding side of a sign. `k.rotate(pin,[x,y,z],draw)` rotates everything drawn in the callback about the pin, X then Y then Z. `k.dark(.68,draw)` shades a recess. `k.pick(16,9,5)` picks a count for the near, middle and far model. `k.lod` is 0, 1 or 2.
 
+![The same rings with crisp and smooth edges, then a printed fold, a trailing lead and a gull](monster-fittings.webp)
+
+In the first two pictures the eight points of each ring are identical. The difference is how each corner takes the light. Try this on a roof. Use `rail` in place of `skin` for the hard folds.
+
+```ts
+const rings = [[-.46, .18], [-.34, .28], [-.04, .342], [.27, .27], [.48, .093]];
+k.skin('primary', rings.map(([z, r]) => Array.from({ length: 8 }, (_, i) => {
+  const a = (i + .5) * Math.PI / 4;
+  return [r * Math.cos(a), k.roof + .10 + r * Math.sin(a) + .155 * z, k.cab + z];
+})));
+```
+
 ### Common panels
 
 `pickup(k,options?)` makes the whole pickup. `cabin(k,options?)` makes just the cab, glazing, roof, mirrors and window nets. Both take `paint`, `roof`, `back`, `brow`, `half` and `mirrors`. Back and brow measure from the eye to the back wall and the top of the windscreen. Half is half width at the door. The pickup also takes `stripe`, `flanks`, `lights`, `numbers` and `bumpers`. Turn a group off with `false` before fitting your own.
