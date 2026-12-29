@@ -348,12 +348,17 @@ class Fx implements Effects {
   private marks(car: VehicleState, now: number, them: RivalFrame | null) {
     const other = them?.car; this.tracks.begin(car.pos[0], car.pos[2], now); this.press(car, 0, this.car); this.furrow(this.towed, 8);
     // the picture of the ground reaches 24 m each way and then begins again: marks from further off would lie in the wrong place
-    if (other && Math.max(Math.abs(other.pos[0] - car.pos[0]), Math.abs(other.pos[2] - car.pos[2])) < 21) { this.press(other, 4, CAR_SPEC[them!.id]); this.furrow(this.guestTowed, 10); } else for (const i of [4, 5, 6, 7, 10, 11]) this.tracks.lift(i);
+    if (other && Math.max(Math.abs(other.pos[0] - car.pos[0]), Math.abs(other.pos[2] - car.pos[2])) < 21) { this.press(other, 4, CAR_SPEC[them!.id]); this.furrow(this.guestTowed, 10, CAR_SPEC[them!.id]); } else for (const i of [4, 5, 6, 7, 10, 11]) this.tracks.lift(i);
     this.tracks.end();
   }
   /** two narrow furrows where something is dragged along */
-  private furrow(m: Load | null, first: number) {
-    for (const k of [0, 1]) { const w = m?.wheels[k]; if (!w?.contact || this.car === CAR_SPEC.soletrader && w.slipLong >= 0 || w.surface === Surface.Tarmac || w.surface === Surface.WetTarmac) this.tracks.lift(first + k); else this.tracks.mark(first + k, w.px, w.pz, m!.way, 0.034, w.surface === Surface.Ice ? 0.15 : 0.75, 0.4, 0.6, 0.35); }
+  private furrow(m: Load | null, first: number, spec = this.car) {
+    const heels = spec === CAR_SPEC.soletrader;
+    for (let k = 0; k < 2; k++) {
+      const w = m?.wheels[k];
+      if (!w?.contact || heels && w.slipLong >= 0 || w.surface === Surface.Tarmac || w.surface === Surface.WetTarmac) this.tracks.lift(first + k);
+      else this.tracks.mark(first + k, w.px, w.pz, m!.way, heels ? .069 : .034, w.surface === Surface.Ice ? .15 : .75, .4, .6, .35);
+    }
   }
   private press(car: VehicleState, first: number, spec: CarSpec) {
     const t = this.tracks, single = spec === CAR_SPEC.piggyback ? this.tread.under(car.wheels) : null;

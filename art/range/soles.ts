@@ -48,7 +48,7 @@ export function legs(p: Press, s: number) {
     if (p.lod < 2) p.lathe(shin, 'honey', O, down, [[.38, .055], [.396, .055]], n);
     bare(p, prefix + 'boot' + end, skin, side);
   }
-  // One more heel passing each sill, then five in a circle. The gaps between strokes stay open.
+  // One more heel passing each sill, then six in a circle. The gaps between strokes stay open.
   const echo = 'rush_echo' + tag(s), fan = 'rush_fan' + tag(s);
   bare(p, echo, skin, s, true);
   p.lathe(echo, skin, O, Y, [[-.01, .042], [.083, .049], [.21, .002]], 6);
@@ -78,7 +78,7 @@ export function legs(p: Press, s: number) {
     const across = (m: string, r: number, x: number, width: number, b: number, length: number) => {
       p.skin(fan, m, p.count(10, 7, 4), [-1, 1], (u, v) => {
         const t = a + b + length * u;
-        return [side * (x + v * width * sin(PI * u)), -r * cos(t), -r * sin(t)];
+        return [side * (x + v * Math.max(.001, width * sin(PI * u))), -r * cos(t), -r * sin(t)];
       }, u => [0, -cos(a + b + length * u), -sin(a + b + length * u)]);
     };
     across('honey', .423, .066, .025, .49, 1.04);
@@ -87,9 +87,9 @@ export function legs(p: Press, s: number) {
     for (let i = 0; i < 3; i++) {
       const r = [.432, .401, .269][i], width = [.006, .013, .031][i];
       p.skin(fan, i === 0 ? bone : i === 1 ? 'honey' : 'sole', p.count(12, 7, 4), [-1, 1], (t, v) => {
-        const b = a + .17 + t * (1.62 - .13 * i) + i * .32, k = r + v * width * sin(PI * t);
+        const b = a + .17 + t * (1.62 - .13 * i) + i * .32, k = r + v * Math.max(.001, width * sin(PI * t));
         return [side * (.177 + .006 * i), -k * cos(b), -k * sin(b)];
-      }, mul(X, side));
+      }, () => mul(X, side));
     }
   }
 }

@@ -48,7 +48,7 @@ class Foot {
     angles(p.q, -.075 * side + .22 * car.wheels[0].steer, pitch, -.035 * side * air);
     put(p.at, x, y, z);
     const hold = moving > .99 && !heels && (car.shed?.[3] ?? 0) <= 0;
-    if (!ground || airTime || car.upsideDown) { this.release(); }
+    if (!ground || m.parked || airTime || car.upsideDown) { this.release(); }
     else {
       offset(flat.at, pos, q, x, 0, z);
       const h = ground.sample(flat.at[0], flat.at[2], this.hit);
@@ -88,12 +88,17 @@ class Runner {
   private readonly feet = [new Foot(), new Foot()];
   readonly streak = pose();
   readonly wheel = pose();
+  readonly cheeks = pose();
+  readonly mouth = pose();
+  readonly head: Place;
+  puffing = false;
   pace = 0;
   private readonly hubs: Place[];
 
   constructor(private readonly side: number) {
     const who = side > 0 ? 'pilot' : 'scribe';
     this.body = new Figure(who, true);
+    this.head = this.body.pose('crew_' + who + '_head')!;
     this.hubs = ['L', 'R'].map(k => this.body.pose('crew_' + who + '_thigh_' + k)!);
   }
   reset() { this.feet[0].release(); this.feet[1].release(); }
@@ -104,9 +109,11 @@ class Runner {
     const hot = heels * (1 - smoothstep(.06, .65, abs(car.speed)));
     const beat = (state?.[1] ?? 0) + (driver ? 0 : partner(pace)), x = SEAT * s;
     const q = car.quat, hill = smoothstep(.07, .18, 2 * (q[3] * q[0] - q[1] * q[2])) * (1 - smoothstep(5, 14, pace));
-    const glance = smoothstep(.65, 1.8, pace) * (1 - smoothstep(3, 5, pace));
+    const glance = smoothstep(.65, 1.8, car.speed) * (1 - smoothstep(3, 5, pace));
     const look = smoothstep(.33, .58, air), back = smoothstep(.15, 1.85, -car.speed);
-    const f = this.body.seated(x, HIP + .018 * tired * sin(10 * time + s), .04);
+    const brace = driver ? 0 : hill * (1 - heels);
+    const f = this.body.seated(x - .117 * brace, HIP + .018 * tired * sin(10 * time + s) + .087 * brace, .04 + .028 * brace);
+    f.bank = .29 * brace;
     f.lean = .1 + hill * .31 + .4 * hot + .08 * tired - heels * .19 + .08 * Math.max(0, on);
     f.look = s * (.85 * glance + look - back * 1.36);
     f.twist = -.43 * s * back;
@@ -115,22 +122,34 @@ class Runner {
       for (let k = -1; k <= 1; k += 2) offset(f.handTarget(k), yoke.at, yoke.q, k * .205, .046, 0);
     } else {
       const chip = Math.max(0, sin(12 * time)) ** 3;
-      f.nod += .29 * wait * (1 - glance) * (1 - back);
-      f.hand(-1, x - .175, 1.19, -.357);
-      f.hand(1, x + .108, 1.246 + .067 * chip, -.259 + .046 * chip);
-      put(notes.at, x, 1.198, -.36); angles(notes.q, 0, -.62, 0);
-      put(point.at, ...f.handTarget(1)); angles(point.q, 0, -.2 + .39 * chip, -.43);
+      f.nod += .29 * wait * (1 - glance) * (1 - back) * (1 - smoothstep(9, 22, pace));
+      put(notes.at, x - .089 * brace, 1.198 + .097 * brace, -.36);
+      angles(notes.q, 0, -.62, .19 * brace);
+      offset(f.handTarget(-1), notes.at, notes.q, -.174, -.045, .012);
+      // Work backwards from the mark on the slab to the fingers that hold the chisel.
+      offset(point.at, notes.at, notes.q, .067 + .03 * sin(2 * time), -.039, .024 + .084 * chip);
+      angles(point.q, 0, .84 + .36 * chip, -.33);
+      offset(point.at, point.at, point.q, 0, .124, 0);
+      f.hand(1, ...point.at);
     }
     for (let i = 0; i < 2; i++) this.feet[i].reach(m, inv, f, i * 2 - 1, x, beat + i * .5, pace, hill);
-    f.solve(m, driver);
+    // The crew stay in the car when the sheet comes off. The garage floor is already at zero.
+    f.solve(m.parked ? undefined : m, driver);
     for (let i = 0; i < 2; i++) {
       const a = f.boots[i].q, b = this.feet[i].here.q;
       for (let j = 0; j < 4; j++) a[j] = b[j];
     }
+    const wind = smoothstep(14, 33, pace);
+    this.puffing = tired > .55 || hot > .42;
+    const puff = .5 + .5 * sin(15 * time + s);
+    const head = this.head;
+    offset(this.cheeks.at, head.at, head.q, 0, wind * .009 * sin(47 * time + s), wind * (.018 + .015 * sin(36 * time + s)));
+    offset(this.mouth.at, head.at, head.q, 0, -.006 * puff, .004 * sin(25 * time + s));
+    for (let i = 0; i < 4; i++) this.cheeks.q[i] = this.mouth.q[i] = head.q[i];
     this.pace = (1 - heels) * wait * pace;
     // The first after-image has its own heel and toes. Above it, a whole turning fan of them.
     const angle = beat * tau;
-    put(this.streak.at, x + .173 * s, .352 - .236 * cos(angle + 2), .04 + .422 * sin(angle + 2));
+    put(this.streak.at, x + .173 * s, .382 - .236 * cos(angle + 2), .04 + .422 * sin(angle + 2));
     angles(this.streak.q, 0, -.72 * sin(angle + 2), 0);
     if (this.pace > 23) {
       // For this one exposure the two stationary knees are the axle. Hide everything below them.
@@ -144,7 +163,9 @@ class Runner {
 export function act(): Act {
   const one = new Runner(1), two = new Runner(-1), inv: Quat = [0, 0, 0, 1];
   const yoke = pose(), notes = pose(), point = pose();
-  let parked = true;
+  const hides = [pose(), pose()], rollers = [pose(), pose(), pose(), pose()];
+  const travel = [0, 0, 0, 0], names = ['wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR'];
+  let parked = true, inside = false, mate = '', face = '';
   const marks: NonNullable<Act['marks']> = {
     quat: [0, 0, 0, 1], vel: [0, 0, 0], way: 0, knock: 0,
     wheels: [0, 1].map(() => ({ contact: false, surface: Surface.Gravel, wet: 0, px: 0, py: 0, pz: 0, slipLong: 0, slipLat: 0, load: 0 })),
@@ -154,9 +175,17 @@ export function act(): Act {
     marks,
     reset() { one.reset(); two.reset(); marks.way = 0; },
     update(m) {
-      parked = m.parked;
+      parked = m.parked && !m.standing; inside = m.inside;
+      const who = m.mate ?? 'rory';
+      if (who !== mate) { mate = who; face = 'face_' + who; }
       put(yoke.at, SEAT, 1.193, -.408); angles(yoke.q, 0, -.31, parked ? 0 : m.car.handwheel);
       const { car, ground, dt } = m, speed = abs(car.speed), spin = car.shed?.[3] ?? 0;
+      const flap = parked ? 0 : smoothstep(4, 24, paceOf(car));
+      for (let i = 0; i < 4; i++) {
+        const w = car.wheels[i]; travel[i] = w.travel;
+        angles(rollers[i].q, w.steer, -(w.spin % tau), .024 * sin(w.spin + i * 2));
+        if (i < 2) angles(hides[i].q, 0, -flap * (.12 + .114 * sin(22 * m.time + i * 2) + .08 * sin(13 * m.time + i)), 0);
+      }
       marks.quat = car.quat; marks.vel = car.vel; marks.way += speed * dt;
       for (let i = 0; i < 2; i++) {
         const w = marks.wheels[i], braking = spin < -.25 && speed > .6;
@@ -172,8 +201,21 @@ export function act(): Act {
       const q = m.car.quat; inv[0] = -q[0]; inv[1] = -q[1]; inv[2] = -q[2]; inv[3] = q[3];
       one.update(m, inv, yoke, notes, point); two.update(m, inv, yoke, notes, point);
     },
-    pose(name) {
+    pose(name, _, at) {
       if (name === 'yoke') return yoke;
+      if (name.startsWith('wheel_')) {
+        const i = names.indexOf(name), roller = rollers[i];
+        put(roller.at, at[0], at[1] + travel[i], at[2]); return roller;
+      }
+      if (name.startsWith('hide_')) {
+        const tail = hides[+(name === 'hide_R')]; tail.at = at; return tail;
+      }
+      if (name.startsWith('face_')) return !parked && name === face ? two.head : null;
+      if (name.startsWith('wind_') || name.startsWith('pant_')) {
+        const runner = name.endsWith('_R') ? one : two;
+        if (parked || inside && runner === one) return null;
+        return name.startsWith('wind_') ? runner.cheeks : runner.puffing ? runner.mouth : null;
+      }
       if (parked) return name.startsWith('crew_') || name === 'notes' || name === 'chisel' || name.startsWith('rush_') ? null : undefined;
       if (name === 'notes') return notes;
       if (name === 'chisel') return point;
