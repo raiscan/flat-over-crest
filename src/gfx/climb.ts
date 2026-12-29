@@ -1,6 +1,7 @@
 /** A line of upright measuring poles. All the signs on a hill share one sheet and one draw. */
-import type { Ground, StageData } from '../contracts.ts';
+import type { Ground, SceneFrame, StageData } from '../contracts.ts';
 import { hillById, type Hill } from '../shared/climb.ts';
+import { FOES } from '../shared/foes.ts';
 import { ATTR, type Mesh, type Tex } from './gl.ts';
 import type { Extra } from './place/index.ts';
 import type { Renderer } from './renderer.ts';
@@ -13,15 +14,22 @@ export class HillPosts implements Extra {
   private hill!: Hill;
   private ground!: Ground;
   private feet = false;
+  private best: SceneFrame['hillMark'];
   constructor(private r: Renderer, private imperial: () => boolean) {
     this.programs = compileSurface(r.g, {
       name: 'hill posts', twoSided: true, varyings: ['vec2 vUV', 'float vHeight'],
       vertexHead: 'layout(location=0) in vec4 aPosition; layout(location=1) in vec3 aNormal; layout(location=3) in vec2 aUV;',
       vertex: `rel = aPosition.xyz - uCam.xyz; prevRel = rel + uCamDelta.xyz;
-        normal = aNormal; vUV = aUV; vHeight = aPosition.w;`,
+        normal = aNormal; vUV = aUV; vHeight = aPosition.w;
+        if (aPosition.w < -.5) {
+          float reach = -aPosition.w - 1., phase = aPosition.z + 7.5 * reach - 6.8 * uTime.x;
+          float wave = .15 * reach * sin(phase);
+          rel.z += wave; prevRel.z += .15 * reach * sin(phase + 6.8 * uTime.y);
+          normal.x -= .45 * reach * cos(phase);
+        }`,
       surfaceHead: 'uniform sampler2D uBoards;',
       surface: `if (dot(vRel, vRel) < 16.) discard;
-        vec3 ink = texture(uBoards, vUV).rgb;
+        vec3 ink = texture(uBoards, vec2(s.front ? vUV.x : 1.0 - vUV.x, vUV.y)).rgb;
         vec3 pole = mod(vHeight, 0.5) < .24 ? vec3(.93, .16, .02) : vec3(.88);
         s.albedo = vUV.x < 0.0 ? pole : ink; s.rough = .67;`,
     });
@@ -31,7 +39,11 @@ export class HillPosts implements Extra {
     this.hill = hillById(stage.spec.id)!; this.ground = ground;
     this.make();
   }
-  update() { if (this.feet !== this.imperial()) this.make(); }
+  update(scene: SceneFrame) {
+    if (this.feet !== this.imperial() || this.best !== scene.hillMark) {
+      this.best = scene.hillMark; this.make();
+    }
+  }
 
   private make() {
     this.unload();
@@ -39,24 +51,35 @@ export class HillPosts implements Extra {
     const page = new OffscreenCanvas(256, 2048), c = page.getContext('2d')!;
     const v: number[] = [], index: number[] = [];
     // Work up each line until the ground meets this mark. The flat line across a map would get every rib wrong.
-    const post = (x: number, y: number, row: number) => {
-      let lo = 25, hi = hill.length + 1;
+    const post = (x: number, y: number, row: number, flag = false, at?: number) => {
+      let lo = at ?? 25, hi = at ?? hill.length + 1;
       for (let i = 0; i < 16; i++) { const m = (lo + hi) / 2; if (ground.height(x, -m) < y) lo = m; else hi = m; }
       const z = -(lo + hi) / 2;
+      if (at !== undefined) y = ground.height(x, z);
       if (Math.abs(ground.height(x, z) - y) > .08) return;
       const quad = () => { const i = v.length / 9; index.push(i, i + 1, i + 2, i, i + 2, i + 3); };
       for (let k = 0; k < 6; k++) {
-        const a = Math.PI * k / 3, b = a + Math.PI / 3;
+        const a = Math.PI * k / 3, b = a + Math.PI / 3, top = flag ? 2.52 : 1.66;
         quad();
-        for (const [t, h] of [[a, -.15], [b, -.15], [b, 2.52], [a, 2.52]]) {
+        for (const [t, h] of [[a, -.15], [b, -.15], [b, top], [a, top]]) {
           const sx = Math.sin(t), sz = Math.cos(t);
           v.push(x + sx * .045, y + h, z + sz * .045, h, sx, 0, sz, -1, 0);
         }
       }
       const yaw = -.31 * Math.sign(x), sx = Math.sin(yaw), sz = Math.cos(yaw);
+      if (flag) {
+        for (let part = 0; part < 12; part++) {
+          quad();
+          for (const [k, b] of [[0, -1], [1, -1], [1, 1], [0, 1]]) {
+            const u = (part + k) / 12, reach = .04 + 2.3 * u;
+            v.push(x + reach * sz, y + 2.03 + b * .47 - u * .09, z - reach * sx, -1 - u, sx, 0, sz, .01 + u * .98, (row + .5 - b * .48) / 16);
+          }
+        }
+        return;
+      }
       quad();
       for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-        const out = .17 + .12 * b;
+        const out = .12 * (1 + b);
         v.push(x + a * .72 * sz + out * sx, y + 2.05 + b * .43, z - a * .72 * sx + out * sz, 0, sx, -.28, sz, .5 + a * .49, (row + .5 - b * .48) / 16);
       }
     };
@@ -69,6 +92,22 @@ export class HillPosts implements Extra {
       post(side * 5.2, i * spacing, row);
       if (hill.width > 27) for (const edge of [-1, 1]) post(edge * 29 + side * 4, i * spacing, row);
     }
+    const flag = (name: string, colour: string, row: number, x: number, height: number, at?: number) => {
+      const y = row * 128;
+      c.fillStyle = colour; c.fillRect(0, y, 256, 128);
+      c.fillStyle = '#fff7dd'; c.fillRect(0, y + 5, 256, 5); c.fillRect(0, y + 118, 256, 5);
+      c.textAlign = 'center'; c.font = '600 61px "FOC Cond", sans-serif';
+      c.fillText(name, 128, y + 65, 226);
+      c.font = '600 46px "FOC Cond", sans-serif';
+      c.fillText(Math.floor(height / (feet ? .3048 : 1)) + (feet ? ' ft' : ' m'), 128, y + 109, 196);
+      post(x, height, row, true, at);
+    };
+    const across = Math.min(1, hill.width / 28);
+    flag(FOES[0].name, '#895326', 11, -3.2, hill.bronze);
+    flag(FOES[2].name, '#9d2346', 12, 8 * across, (hill.bronze + hill.silver) / 2);
+    flag(FOES[3].name, '#345c81', 13, -10 * across, hill.silver);
+    flag(FOES[6].name, '#005e50', 14, 3, Math.floor(hill.rise * .84));
+    if (this.best) flag('Your best', '#bf4214', 15, this.best.x, this.best.height, this.best.s);
     const image = page.transferToImageBitmap();
     this.words = g.texture({ width: image.width, height: image.height, format: 'srgb8a', filter: 'mip', levels: 0 });
     g.upload(this.words, image); image.close(); g.mips(this.words);

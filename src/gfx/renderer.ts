@@ -1,5 +1,6 @@
-import type { PlaceId, StageData } from '../contracts.ts';
+import type { PlaceId, StageData, StageSpec } from '../contracts.ts';
 import { AIR_BLUR_FRAGMENT, AIR_FRAGMENT, AIR_REACH, noise3D } from './air.ts';
+import { DUNE } from './banks.ts';
 import { FrameBlock, View } from './frame.ts';
 import { prepare } from './folded.ts';
 import { Device, type Program, type Target, type Tex } from './gl.ts';
@@ -106,18 +107,18 @@ export class Renderer {
   private snowLine = 0;
 
   /** The compiler gets what draws the land of a place while its road is still being made. The ground alone can take it a second. Returns those that `load` uses at once */
-  foresee(place: PlaceId): Program[] {
-    const { g } = this, look = GROUNDS[place]; g.freeTarget(g.target([g.texture({ width: 1, height: 1, format: 'rg8' })], null)); // `target` asks about a kind of picture once, and in the middle of loading the answer takes a fifth of a second (maps.ts)
+  foresee(place: PlaceId, hill?: StageSpec['hill']): Program[] {
+    const { g } = this, look = hill === 'sand' ? DUNE : GROUNDS[place]; g.freeTarget(g.target([g.texture({ width: 1, height: 1, format: 'rg8' })], null)); // `target` asks about a kind of picture once, and in the middle of loading the answer takes a fifth of a second (maps.ts)
     compileSurface(g, terrainSurface(look)); floraPrograms(g, look.defines); return [flatProgram(g), ...mapPrograms(g), ...bakePrograms(g)];
   }
 
   async load(stage: StageData, layerSize: number, step: (done: number) => void) {
     this.air = AIRS[stage.spec.look];
     if (stage.spec.hill) this.air = { ...this.air, sunSide: -1.88 };
-    const look = this.soil = GROUNDS[stage.spec.place]; this.wind[0] = 0.8; this.wind[1] = 0.6;
+    const look = this.soil = stage.spec.hill === 'sand' ? DUNE : GROUNDS[stage.spec.place]; this.wind[0] = 0.8; this.wind[1] = 0.6;
     // the soil of a place weighs 90 MB: two stages of one place share it, and it goes when another place comes
     const old = this.layers, drop = (l: { color: Tex; normal: Tex }) => { this.g.freeTexture(l.color); this.g.freeTexture(l.normal); }, fresh = old && this.layersOf === look ? null : loadLayers(this.g, look, layerSize, d => step(d * 0.6));
-    const [layers] = await Promise.all([fresh ?? old!, this.sky.load(this.air, roadAhead(stage)), this.g.linked(this.foresee(stage.spec.place))]).catch(problem => { fresh?.then(drop, () => {}); throw problem; }); this.layers = layers; this.layersOf = look;
+    const [layers] = await Promise.all([fresh ?? old!, this.sky.load(this.air, roadAhead(stage)), this.g.linked(this.foresee(stage.spec.place, stage.spec.hill))]).catch(problem => { fresh?.then(drop, () => {}); throw problem; }); this.layers = layers; this.layersOf = look;
     this.snowLine = stage.road.y.reduce((a, b) => Math.max(a, b), -1e9) + (look.snow ?? 120);
     this.terrain?.dispose(); this.terrain = null; if (old && old !== layers) drop(old); this.terrain = new Terrain(this.g, stage, look, layers); await breathe();
     this.things.length = 0; const t = this.terrain, slots: { base: number; count: number }[] = [];
