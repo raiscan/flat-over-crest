@@ -1,4 +1,5 @@
 import { CARS, CAR_SPEC, CO_DRIVERS, HELP_LEVELS, HOUSE_CARS, HORN_KINDS, INSTRUMENTS, NAVIGATION, TRUCKS, TYRES, WRAPS, isTruck, type Aids, type AidId, type CarId, type CarPose, type OwnCar, type RoadData, type Settings, type StageSpec } from '../contracts.ts';
+import { noseKey } from '../shared/ascent.ts';
 import { CO_DRIVER } from '../shared/codrivers.ts';
 import { base64ToBytes } from '../shared/files.ts';
 import { LEVELS } from '../shared/help.ts';
@@ -19,7 +20,9 @@ export const DEFAULTS: Settings = {
 const PREFIX = 'foc.v1.';
 /** the help used to have four levels, by number */
 const OLD_LEVELS = ['off', 'light', 'strong', 'full'] as const;
-const RECORDS = PREFIX + 'records';
+const RECORDS = PREFIX + 'records', ASCENT = PREFIX + 'ascent', MOUNTAIN = noseKey('');
+const bookOf = (id: string) => id.startsWith(MOUNTAIN) ? ASCENT : RECORDS;
+const emptyBooks = (): Record<string, Record<string, StageRecord>> => ({ [RECORDS]: Object.create(null), [ASCENT]: Object.create(null) });
 const SETTINGS = PREFIX + 'settings';
 /** when the graphics card last gave up */
 const SHAKY = PREFIX + 'graphics-lost';
@@ -42,18 +45,18 @@ function sane<T extends object>(saved: unknown, normal: T): T {
 }
 
 export class Records {
-  private entries: Record<string, StageRecord> = Object.create(null);
+  private books = emptyBooks();
 
-  constructor(private readonly storage: () => Storage = () => localStorage) { this.look(); }
+  constructor(private readonly storage: () => Storage = () => localStorage) { this.look(RECORDS); this.look(ASCENT); }
 
   /** takes in what lies in the store: at the start, and before every write, for the game may be open twice. The faster run stays */
-  private look(): void {
+  private look(key: string): void {
     try {
-      const data: unknown = JSON.parse(this.storage().getItem(RECORDS) ?? '{}');
+      const entries = this.books[key]!, data: unknown = JSON.parse(this.storage().getItem(key) ?? '{}');
       if (!data || typeof data !== 'object') return;
       for (const [id, value] of Object.entries(data)) {
-        const r = value as StageRecord | null, mine = this.entries[id];
-        if (r && Number.isFinite(r.best) && r.best >= 0 && Array.isArray(r.splits) && r.splits.every(t => Number.isFinite(t) && t >= 0) && (!mine || r.best < mine.best)) this.entries[id] = r;
+        const r = value as StageRecord | null, mine = entries[id];
+        if (r && Number.isFinite(r.best) && r.best >= 0 && Array.isArray(r.splits) && r.splits.every(t => Number.isFinite(t) && t >= 0) && (!mine || r.best < mine.best)) entries[id] = r;
       }
     } catch { /* Storage may be blocked or contain older data. */ }
   }
@@ -128,7 +131,7 @@ export class Records {
     return [...(Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string' && x !== id) : []), id].slice(-MOST_RANDOM);
   }
 
-  get(id: string): StageRecord | null { return this.entries[id] ?? null; }
+  get(id: string): StageRecord | null { return this.books[bookOf(id)]![id] ?? null; }
   /** for the menus: the time with the cars as they are set now, NaN when there is none, and the better medal of both kinds. null: nobody has driven here yet */
   shown(id: string, real: boolean): StageRecord | null {
     const mine = this.get(kept(id, real)), other = this.get(kept(id, !real)); if (!other) return mine;
@@ -137,13 +140,15 @@ export class Records {
   }
 
   save(id: string, record: StageRecord, ghost: string | null): void {
-    const before = this.entries[id]; this.look(); const now = this.entries[id];
+    if (this.trying) return;
+    const book = bookOf(id), entries = this.books[book]!;
+    const before = entries[id]; this.look(book); const now = entries[id];
     if (now && now !== before && now.best <= record.best) return; // a faster run from another tab, with its own ghost
-    this.entries[id] = gradeOf(now?.medal) > gradeOf(record.medal) ? { ...record, medal: now!.medal } : record; // won is won, also when the times to beat were easier then
+    entries[id] = gradeOf(now?.medal) > gradeOf(record.medal) ? { ...record, medal: now!.medal } : record; // won is won, also when the times to beat were easier then
     try {
       const storage = this.storage(), key = ghostKey(id);
       storage.removeItem(key);
-      this.write(RECORDS, JSON.stringify(this.entries));
+      this.write(book, JSON.stringify(entries));
       if (!ghost) return;
       if (id.startsWith(RANDOM)) this.forget(this.recent(id));
       this.write(key, ghost);
@@ -155,10 +160,10 @@ export class Records {
   }
 
   reset(): void {
-    this.entries = Object.create(null);
+    this.books = emptyBooks();
     try {
       const storage = this.storage();
-      storage.removeItem(RECORDS);
+      storage.removeItem(RECORDS); storage.removeItem(ASCENT);
       for (let i = storage.length - 1; i >= 0; i--) {
         const key = storage.key(i);
         if (key?.startsWith(ghostKey(''))) storage.removeItem(key);

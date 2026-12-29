@@ -1,6 +1,7 @@
 /** The clock to the observatory is kept separately for each machine and each set of engines. */
 import { expect, test } from 'bun:test';
 import { HOUSE_CARS } from '../../src/contracts.ts';
+import { Records, kept } from '../../src/game/records.ts';
 import { knownMedals, platinumOf } from '../../src/game/medals.ts';
 import { awardMedal } from '../../src/game/rules.ts';
 import { NOSE, noseKey } from '../../src/shared/ascent.ts';
@@ -39,4 +40,32 @@ test('gold beats all seven in the same class, and changing my time leaves theirs
     expect(first.slice(1).map(r => r.name).sort()).toEqual([...OTHERS[classOf(id)]].sort());
     expect(first.every((r, i) => !i || r.time >= first[i - 1]!.time)).toBe(true);
   }
+});
+
+test('a time on the mountain leaves the old roads and the three hills untouched', () => {
+  const marks = new Map([['foc.v1.climb', '{"sand":{"height":65}}'], ['foc.v1.records', '{"glen-1":{"best":145,"medal":"silver","splits":[145]}}']]);
+  const original = new Map(marks);
+  const storage = {
+    get length() { return marks.size; }, key: (n: number) => [...marks.keys()][n] ?? null,
+    getItem: (k: string) => marks.get(k) ?? null, setItem: (k: string, v: string) => { marks.set(k, v); },
+    removeItem: (k: string) => { marks.delete(k); }, clear: () => marks.clear(),
+  };
+  const a = new Records(() => storage), b = new Records(() => storage);
+  const id = noseKey('vesper'), real = kept(id, true), film = 'foc.v1.ghost.' + id;
+  const save = (r: Records, at: string, best: number) => r.save(at, { best, medal: 'silver', splits: [best] }, 'film ' + best);
+  save(a, id, 345); save(b, id, 351); save(b, real, 380);
+  for (const [key, val] of original) expect(marks.get(key)).toBe(val);
+  expect(Object.keys(JSON.parse(marks.get('foc.v1.ascent')!)).sort()).toEqual([id, real]);
+  const saved = marks.get('foc.v1.ascent');
+  expect(marks.get(film)).toBe('film 345');
+  save(b, 'glen-1', 144); marks.set('foc.v1.climb', '{}');
+  expect(marks.get('foc.v1.ascent')).toBe(saved);
+  const c = new Records(() => storage);
+  expect([c.get(id)?.best, c.get(real)?.best, c.get('glen-1')?.best]).toEqual([345, 380, 144]);
+  c.trying = true; save(c, id, 335); c.trying = false;
+  expect(c.get(id)?.best).toBe(345); expect(marks.get(film)).toBe('film 345'); expect(marks.get('foc.v1.ascent')).toBe(saved);
+  marks.set('foc.v1.ascent', '{bad');
+  expect(new Records(() => storage).get('glen-1')?.best).toBe(144);
+  c.reset(); expect(c.get(id)).toBeNull(); expect(marks.has('foc.v1.ascent')).toBe(false);
+  expect(marks.has(film)).toBe(false); expect(marks.get('foc.v1.climb')).toBe('{}');
 });

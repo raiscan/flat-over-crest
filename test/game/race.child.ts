@@ -140,6 +140,8 @@ test('on the mountain road each machine races its own ghost, and again goes stra
   expect(results.found).toBeUndefined(); expect(results.medal).toBe('gold'); expect(results.ascent.board).toHaveLength(8); expect(results.ascent.board[0].who).toBe(-1);
   expect(page.purse.coins).toBe(coins); expect(page.record(NOSE.id).best).toBe(results.time);
   expect(kept.has('foc.v1.ghost.' + noseKey('vesper'))).toBe(true);
+  expect(JSON.parse(kept.get('foc.v1.ascent')!)[noseKey('vesper')].best).toBe(results.time);
+  expect(kept.get('foc.v1.records') ?? '').not.toContain(noseKey('vesper'));
   const ground = g.game.state.data;
   page.retry(); expect(g.game.state.phase).toBe('countdown'); expect(g.game.state.data).toBe(ground);
   expect(info.ghost).toBe(true); expect(g.game.state.car.s).toBeCloseTo(0, 2);
