@@ -226,3 +226,19 @@ test('all the coats on a rack can be tried on in turn and the pickup comes round
     ui.dispose();
   }
 });
+
+test('the horn on Stilts shows what that body will do, including on the touch button', () => {
+  const settings = structuredClone(DEFAULTS);
+  function finger(body: string) {
+    settings.cars.stilts.body = body;
+    const seat = new El('div'), horn = new El('button');
+    const ctx = { settings: () => settings, host: {}, device: 'keyboard' } as Ctx;
+    const sign = new TrickSign(ctx, 'stilts', seat as unknown as HTMLElement, horn as unknown as HTMLElement);
+    const face = (where: El) => JSON.stringify(where.querySelector('.foc-trick-pic')!.kids.map(e => [...e.attrs]));
+    const pic = face(seat);
+    expect(seat.textContent).toContain(body === 'matador' ? 'Hold for jet' : 'Hop');
+    ctx.device = 'touch'; sign.device(); expect(face(horn)).toBe(pic); sign.remove();
+    return pic;
+  }
+  expect(finger('matador')).not.toBe(finger('pickup'));
+});

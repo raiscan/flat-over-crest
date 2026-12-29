@@ -176,7 +176,7 @@ export function shedResult(d: ResultsData, who?: Settings['coDriver']): HTMLElem
     h('div', 'foc-label sig', where + '  ·  ' + d.spec.name),
     h('div', 'clock', h('div', 'time', stageTime(d.time)), h('div', 'order', order, rival ? h('small', '', `By ${rival.by.toFixed(1)} s`) : d.penalty ? h('small', '', `No joker  +${d.penalty} s`) : null)),
     h('div', 'record' + (better ? '' : ' lost'), better ? `New best for the ${name}` : `Best for the ${name}  ·  ${stageTime(before)}`),
-    h('div', 'figures', stat(counts[trick.event] ?? 0, trick.plural, trick.one, trickPic(car, who)), second()),
+    h('div', 'figures', stat(counts[trick.event] ?? 0, trick.plural, trick.one, trickPic(d.shed!.jet ? 'jet' : car, who)), second()),
     h('p', '', 'Just for fun. The record book never hears of this.'));
 }
 
@@ -189,7 +189,7 @@ export function bikeRows({ car, counts }: NonNullable<ResultsData['bike']>): HTM
 
 // ------------------------------------------------------------------------------------------------ little drawings
 
-export function trickPic(id: ShedCar | 'door' | 'wink', who?: Settings['coDriver']): SVGSVGElement {
+export function trickPic(id: ShedCar | 'jet' | 'door' | 'wink', who?: Settings['coDriver']): SVGSVGElement {
   if (id === 'piggyback') return readerFace(mateOf(who));
   const white = 'currentColor', dark = '#151718', yellow = '#ffbb1b', red = '#fa5545';
   const pen = (d: string, fill = 'none', stroke = white, width = 3.5) => s('path', { d, fill, stroke, 'stroke-width': width, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
@@ -228,6 +228,9 @@ export function trickPic(id: ShedCar | 'door' | 'wink', who?: Settings['coDriver
       pic.append(pen('M10 6h44q4 0 4 4v44q0 4-4 4H10q-4 0-4-4V10q0-4 4-4Z', white, white, 2), pen('M12 14h14', 'none', dark, 4), dot(47, 14, 4.500, '#3f7fb0'), dot(32, 37, 17, '#bcd3de', dark), pen('M32 24q3 9 12 19-9 3-12 3t-12-3q9-10 12-19Z', '#3f7fb0', '#3f7fb0', 3), dot(32, 38, 3, yellow), pen('M19 50q-7 5-4 11', 'none', red, 6)); break;
     case 'kettle':
       pic.append(pen('M17 56q-6-22 7-31h16q13 9 7 31Z', '#c4662c', '#c4662c', 3), pen('M46 44q9-2 9-16l5-4', 'none', '#c4662c', 6), pen('M18 27Q32 2 46 27', 'none', white, 4), pen('M21 25h22', 'none', yellow, 4), dot(32, 20, 3.500, yellow), pen('M20 40h24', 'none', yellow, 3), pen('M57 17q-4-4 0-8m-9 6q-4-4 0-8', 'none', white, 2.8)); break;
+    case 'jet':
+      pic.append(pen('M29 23 40 17H55Q61 32 55 47H40L29 41Z', white, white, 2), pen('M25 23V41M46 24V40M52 24V40', 'none', dark, 3),
+        pen('M20 24 9 25 14 30 3 34 14 35 8 42 20 40Z', red, red, 2), pen('M21 28 11 33 21 37Z', yellow, yellow, 2), pen('M26 23V41')); break;
     case 'stilts':
       pic.append(pen('M8 56h48M32 36V6L21 18m11-12 11 12', 'none', white, 4), dot(16, 32, 10, dark, yellow), dot(48, 32, 10, dark, yellow), pen('M16 46v4m32-4v4', 'none', yellow, 3)); break;
     case 'pogo':
@@ -263,7 +266,8 @@ export class TrickSign {
   private reader?: Settings['coDriver'];
   constructor(private ctx: Ctx, id: ShedCar, private seat: HTMLElement, private horn: HTMLElement) {
     if (id === 'piggyback') { this.reader = mateOf(ctx.settings().coDriver); this.el.classList.add('reader'); }
-    this.face.appendChild(trickPic(id, this.reader));
+    const sign = bodyFor(id, ctx.settings().cars[id].body)?.jet ? 'jet' : id;
+    this.face.appendChild(trickPic(sign, this.reader));
     if (!ctx.host.shed?.tried(id)) this.word.textContent = trickWord(ctx, id);
     this.device();
   }
