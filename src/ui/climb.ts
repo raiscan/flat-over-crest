@@ -2,7 +2,7 @@
 import { CAR_SPEC } from '../contracts.ts';
 import type { Bike } from '../shared/bikes.ts';
 import { HILLS, solo } from '../shared/climb.ts';
-import { inShed, MOTORBIKES } from '../shared/shed.ts';
+import { inGarage, inShed, MOTORBIKES } from '../shared/shed.ts';
 import { ribbon, type Mark, type HillResult } from '../game/climb.ts';
 import { stageTime } from './format.ts';
 import { ActionBar, pageHead, Prompts, type Ctx, type Screen } from './core.ts';
@@ -184,7 +184,8 @@ export class HillScore implements Screen {
   show({ hill, ride, round, record }: HillResult) {
     const { units } = this.ctx.settings(), { host } = this.ctx;
     const medal = inShed(ride.bike) ? null : ribbon(hill, ride);
-    const next = inShed(ride.bike) ? 'Just for fun' : medal === 'gold' ? ride.time! < hill.beat ? 'Time beaten!' : 'Beat ' + stageTime(hill.beat)
+    const target = inGarage(ride.bike) ? hill.beat[ride.bike] : 0;
+    const next = !target ? 'Just for fun' : medal === 'gold' ? ride.time! < target ? 'Time beaten!' : 'Beat ' + stageTime(target)
       : medal === 'silver' ? 'Gold at the top' : medal === 'bronze' ? 'Silver at ' + altitude(hill.silver, units) : 'Bronze at ' + altitude(hill.bronze, units);
     clear(this.board); clear(this.round);
     this.board.append(h('div', 'foc-label', result[ride.end]),

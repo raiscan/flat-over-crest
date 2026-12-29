@@ -1,14 +1,16 @@
 /**
  * Ride every line with each bike. T = top, B = on your back, S = stuck, R = rock, X = outside the tape.
- *   bun tools/climb.ts [--hill sand] [--bike conker] [--shed] [--lines 25] [--map folder]
+ *   bun tools/climb.ts [--hill sand] [--bike conker] [--shed] [--check] [--lines 25] [--map folder]
  * The maps show the face as seen from below. Each dot is where the back tyre got to.
+ * With --check, fail if a garage bike can't beat its time or the clumsy rider is getting nowhere.
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BIKES, type SimEvent } from '../src/contracts.ts';
+import { BIKES, Surface, type GroundHit, type SimEvent, type StageData } from '../src/contracts.ts';
 import { neutral, smoothSteering } from '../src/game/input.ts';
 import { FRAME, type Bike } from '../src/shared/bikes.ts';
-import { HILLS, type Hill } from '../src/shared/climb.ts';
+import { HILLS, room, rut, shelf, type Hill } from '../src/shared/climb.ts';
+import { inGarage } from '../src/shared/shed.ts';
 import { LEVELS } from '../src/shared/help.ts';
 import { clamp } from '../src/shared/mathx.ts';
 import { HillBike, type End } from '../src/sim/climb.ts';
@@ -26,7 +28,14 @@ export function ride(v: HillBike, line: number, way: Way, go = 0): Ride {
   const child = way === 'child', manual = way === 'short shift';
   v.setAids(child ? LEVELS.full : LEVELS.off); v.setAutoGears(!manual); v.place(0);
   const delay = Math.round((.28 + .14 * go / 9) / dt), watch = new Float64Array(delay);
-  const want = (s: number) => line * Math.min(1, s / hill.length);
+  const want = (s: number) => {
+    if (hill.hill === 'rock') return shelf(s) + line / hill.width * room(s) * Math.min(1, s / 48);
+    if (hill.hill === 'grass') {
+      const across = line * 1.5 / hill.width, side = Math.round(across);
+      return rut(s, side) + (across - side) * Math.min(s / 6, 8);
+    }
+    return line * Math.min(1, s / hill.length);
+  };
   if (!child) {
     hands.steer = clamp(Math.atan(want(25) / 25) / .65, -1, 1);
     for (let i = 0; i < 120; i++) v.step(dt, hands, events);
@@ -54,12 +63,45 @@ export function ride(v: HillBike, line: number, way: Way, go = 0): Ride {
 
 const best = (a: Ride, b: Ride) => Number(b.why === 'top') - Number(a.why === 'top') || b.height - a.height || a.time - b.time;
 const show = (r: Ride) => code[r.why] + (r.why === 'top' ? r.time.toFixed(2) + 's' : r.height.toFixed(1) + 'm');
-function map(hill: Hill, rides: Ride[]) {
+function map(hill: Hill, stage: StageData, rides: Ride[]) {
   const svg = ['<svg width="1080" height="744" xmlns="http://www.w3.org/2000/svg" fill="#ede9dd" font-family="sans-serif" font-size="18"><rect width="100%" height="100%" fill="#181b1c"/>'];
   const y = (h: number) => (645 - h / hill.rise * 540).toFixed(1), x = (d: number) => (556 + d * 455 / hill.width).toFixed(1);
   svg.push(`<text x="48" y="52" font-weight="bold" font-size="30">${hill.name}</text><text x="1020" y="52" text-anchor="end">${rides.length} rides · ${rides.filter(r => r.why === 'top').length} over the top</text>`);
-  for (let h = 0; h < hill.rise + 1; h += 10) svg.push(`<text x="38" y="${y(h)}">${h}m</text><path stroke="#3b4142" d="M96 ${y(h)}h920"/>`);
-  for (let d = -1; d <= 1; d += .25) svg.push(`<path stroke="#303334" d="M${x(d * hill.width)} 104v540"/>`);
+  const strips = new Map<string, string[]>(), ground = createGround(stage);
+  const hit: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, s: 0, d: 0, wet: 0, surface: Surface.Grass };
+  const tone = (d: number, s: number) => {
+    if (hill.hill === 'rock') {
+      const side = (d - shelf(s)) / room(s);
+      return side < -1 ? '#282c30' : side > 1 ? '#131518' : Math.abs(side) > .65 ? '#404143' : '#5c5b59';
+    }
+    const surface = ground.sample(d, -s, hit).surface;
+    if (hill.hill === 'sand') return surface === Surface.FirmSand ? '#694f37' : '#49382b';
+    if ([-1, 0, 1].some(side => Math.abs(d - rut(s, side)) < .6)) return '#70634b';
+    return surface === Surface.Mud ? '#4d352b' : surface === Surface.Grass ? '#324633' : '#4a4a49';
+  };
+  // Walk each column from the gate upwards. At the first crossing of a height, paint what the tyre finds there.
+  for (let i = 0; i < 182; i++) {
+    const d = hill.width * ((i + .5) / 91 - 1);
+    let s = 29, paint = '', start = 0;
+    for (let j = 1; j <= 181; j++) {
+      while (s < hill.length && ground.height(hill.hill === 'rock' ? shelf(s) : d, -s) < (j - .5) * hill.rise / 180) s += .2;
+      const now = j > 180 ? '' : tone(d, s);
+      if (now !== paint) {
+        if (paint) {
+          if (!strips.has(paint)) strips.set(paint, []);
+          strips.get(paint)!.push(`M${103.5 + i * 5} ${648 - start * 3}v-${3 * (j - start)}`);
+        }
+        start = j; paint = now;
+      }
+    }
+  }
+  for (const [ink, paths] of strips) svg.push(`<path d="${paths.join('')}" fill="none" stroke="${ink}" stroke-width="5.1"/>`);
+  const rocks = stage.colliders.circles;
+  svg.push('<clipPath id="bank"><rect x="101" y="105" width="910" height="540"/></clipPath><g clip-path="url(#bank)">');
+  for (let i = 0; i < rocks.length; i += 5) svg.push(`<ellipse cx="${x(rocks[i])}" cy="${y(ground.height(rocks[i], rocks[i + 1]))}" rx="${rocks[i + 2] * 455 / hill.width}" ry="${rocks[i + 2] * 540 / hill.rise}" fill="#17191c" stroke="#797876"/>`);
+  svg.push('</g>');
+  for (let h = 0; h < hill.rise + 1; h += 10) svg.push(`<text x="38" y="${y(h)}">${h}m</text><path stroke="#bdbdb6" opacity=".36" d="M101 ${y(h)}h910"/>`);
+  for (let d = -1; d <= 1; d += .25) svg.push(`<path stroke="#bbb" opacity=".17" d="M${x(d * hill.width)} 104v540"/>`);
   for (const r of rides) svg.push(`<circle cx="${x(r.x)}" cy="${y(r.height)}" r="${r.way === 'child' ? 7 : 3}" opacity=".75" stroke="${r.way === 'child' ? 'white' : 'none'}" fill="${ink[r.why]}"><title>${r.id}, ${r.way}, line ${r.line.toFixed(1)}, x ${r.x.toFixed(1)}, s ${r.s.toFixed(1)}, ${show(r)}</title></circle>`);
   Object.entries(ink).forEach(([why, fill], i) => svg.push(`<text x="${65 + i * 150}" y="706" fill="${fill}">● ${why}</text>`));
   return svg.join('\n') + '<text x="896" y="706">◯ child</text></svg>';
@@ -70,7 +112,7 @@ if (import.meta.main) {
   const hills = HILLS.filter(h => !get('--hill') || get('--hill') === h.hill), lines = Math.max(3, Number(get('--lines') ?? 25) | 0);
   const bikes = (args.includes('--shed') ? Object.keys(FRAME) as Bike[] : BIKES).filter(b => !get('--bike') || get('--bike') === b);
   if (!hills.length || !bikes.length) throw new Error('No such hill or motorbike');
-  const folder = get('--map'); if (folder) mkdirSync(folder, { recursive: true });
+  const check = args.includes('--check'), folder = get('--map'); if (folder) mkdirSync(folder, { recursive: true });
   const tops = new Set<Bike>();
   for (const hill of hills) {
     const stage = await generateStage(hill), ground = createGround(stage), rides: Ride[] = [];
@@ -86,14 +128,22 @@ if (import.meta.main) {
         return line;
       });
       const first = group.sort(best)[0], n = group.filter(r => r.why === 'top').length;
+      const target = inGarage(id) ? hill.beat[id] : 0;
+      if (check && target && (first.why !== 'top' || first.time >= target)) {
+        console.error(hill.name, id, 'could not beat', target, 'seconds'); process.exitCode = 1;
+      }
       if (n) tops.add(id); rides.push(...group);
       console.log(id.padEnd(14), String(n).padStart(3), show(first).padEnd(9), first.line.toFixed(1).padStart(6), first.way.padEnd(12), waysUp.join(' '));
     }
     const loan = new HillBike(stage, ground, 'conker');
     const children = Array.from({ length: 10 }, (_, i) => ride(loan, hill.width * (i / 9 - .5) * 1.6, 'child', i));
+    const bronze = children.filter(r => r.height >= hill.bronze).length, gold = children.filter(r => r.why === 'top').length;
+    if (check && (bronze < 9 || gold < 1 || gold > 3)) {
+      console.error(hill.name, 'child with full help', bronze, 'bronze or better,', gold, 'gold'); process.exitCode = 1;
+    }
     rides.push(...children);
     console.log('Child, full help', children.map(show).join(' '));
-    if (folder) { await Bun.write(join(folder, hill.hill + '.svg'), map(hill, rides)); await Bun.write(join(folder, hill.hill + '.json'), JSON.stringify(rides)); }
+    if (folder) { await Bun.write(join(folder, hill.hill + '.svg'), map(hill, stage, rides)); await Bun.write(join(folder, hill.hill + '.json'), JSON.stringify(rides)); }
   }
   console.log(tops.size + '/' + bikes.length, 'up, still trying:', bikes.filter(b => !tops.has(b)).join(' ') || 'none');
 }

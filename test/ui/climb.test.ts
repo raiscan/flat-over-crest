@@ -56,6 +56,11 @@ test('again comes first on the third try too, with the highest mark picked out',
   round.tries.push(ride); round.best = ride;
   score.show({ round, ride, hill, record: true });
   expect(el.textContent).toContain('0:13.45'); expect(el.textContent).toContain('New best!');
+  expect(el.textContent).toContain('Time beaten!');
+  score.show({ round, ride: { ...ride, time: 31 }, hill, record: true });
+  expect(el.textContent).toContain('Beat 0:22.00');
+  score.show({ round, ride: { ...ride, bike: 'carousel', time: 13.45 }, hill, record: false });
+  expect(el.textContent).toContain('Beat 0:10.00');
   score.nav('ok'); expect(actions.at(-1)).toBe('again');
   score.show({ round, ride: { ...ride, bike: 'puddle' }, hill, record: false });
   expect(el.textContent).toContain('Just for fun');
