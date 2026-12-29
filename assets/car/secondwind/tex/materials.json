@@ -178,15 +178,6 @@
    "roughness": "interior_rgh.webp"
   }
  },
- "helmet": {
-  "base": [
-   0.84,
-   0.81,
-   0.7
-  ],
-  "roughness": 0.27,
-  "clearcoat": 0.8
- },
  "visor": {
   "base": [
    0.009,
@@ -258,6 +249,22 @@
   ],
   "roughness": 0.82,
   "clearcoat": 0
+ },
+ "worsted": {
+  "base": [
+   0.019,
+   0.137,
+   0.089
+  ],
+  "roughness": 0.94
+ },
+ "calf": {
+  "base": [
+   0.144,
+   0.051,
+   0.021
+  ],
+  "roughness": 0.56
  },
  "cane": {
   "base": [

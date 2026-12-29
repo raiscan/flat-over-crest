@@ -223,6 +223,12 @@ With a co-driver chosen, somebody sits behind on every solo bike, holds on round
 * `bun art/range/look.ts conker --pillion` shows two.
 * They don't wear the onesies yet. For that `CarModel.suit` and `World.reader` would have to ask for more than the board, the parts of a suit are called `crew_pig_` and the co-driver's here `crew_mate_`, and the habits in `gfx/shed/onesies` need a `Fitting` with `spread` 0 and somebody sitting.
 
+The Kettle asks for `helmets: ['basin', 'jet']`, rider first. Second Wind borrows `helmets: ['colander', 'bowl']` from the kitchen. The reader sits in the basket, so the scarf has short ends to keep them out of the rider's goggles.
+
+A drawing that calls [crew](../art/range/crew.ts) itself can give each person a `helmet`, a `stripe` from the paint and, for the reader, `passenger: true`. Add `helmetMaterials` to the crew colours and keep `metal_bright` and `lamp_glass` from the kit. Set `tails` if the coat carries a moving `scarf` joint. For another shape, add a word to `Helmet` in [helmets.ts](../art/range/helmets.ts) and adapt the nearest crown and opening. Redraw all three sizes and look from both ends with `--pillion`.
+
+![From left to right, basin, dune and cross above club, race and flip](helmets.webp)
+
 For another bike, follow "Adding one" and then:
 
 1. Spread the figures you want to keep: `{ ...both, chassis: { ...both.chassis, mass: 140 } }`. `solo()` takes its `FRAME` and a `Style`: how far it leans at most, and what the button does. How quickly it leans follows from weight, wheels, bars and fork; try it, and only then reach for `quick`. A trick of its own needs a branch there. The torque row has an entry every 1000 rpm and needs one beyond `limit`, or the physics runs into nothing at full revs.

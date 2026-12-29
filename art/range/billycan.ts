@@ -6,7 +6,7 @@ import { arm, axes, bars, body, bright, clocks, coil, crosser, cycle, dark, driv
 const { sin, cos, PI } = Math, head: V = [0, 1.006, -.475], tail: V = [0, .662, 1.062];
 /** the blue from the side, so that lettering reads on both */
 const enamel: UV = ([x, y, z]) => [.25 - .6 * z * Math.sign(x || 1), .04 + (1.03 - y) * .6 + (x < 0 ? .3 : 0)];
-const make: Make = { ...crosser, blocks: [.008, 50, .019, .029], legs: [.09, .53, .0255, .0182, bright], drums: [.076, .083], stand: .3, clothes: 'cross', mate: 'wax', block: [.42, .7], rim: { base: [.62, .62, .61], metallic: .92, roughness: .3 },
+const make: Make = { ...crosser, helmets: ['dune', 'scramble'], blocks: [.008, 50, .019, .029], legs: [.09, .53, .0255, .0182, bright], drums: [.076, .083], stand: .3, clothes: 'cross', mate: 'wax', block: [.42, .7], rim: { base: [.62, .62, .61], metallic: .92, roughness: .3 },
   own: { alloy: { base: [.5, .5, .49], roughness: .42, metallic: .85 }, soot: { base: [.028, .028, .03], roughness: .5, metallic: .3 } } };
 await cycle('billycan', make, head, tail, p => {
   const fine = !p.lod, far = p.lod === 2, n = p.count(28, 14, 8);
