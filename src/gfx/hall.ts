@@ -227,7 +227,7 @@ export class Hall implements Drawable {
     const bull = this.car.model?.shell?.id === 'matador', leaving = bull && !this.car.chosen();
     const ticket = shed?.red ? 'matador' : shed?.id;
     const here = shed && shed.id === id && !leaving && (!shed.red || bull) && (!this.room || this.room.guest);
-    const covered = shed && shed.pull !== undefined && shed.pull <= 0;
+    const covered = shed && shed.pull !== undefined && shed.pull <= (shed.red ? .64 : 0);
     const fit = here && car && covered && ticket && sheets && !sheets.has(ticket);
     if (leaving || dealer && dealer !== id || shed && (!here || covered && !fit)) scene.car = null;
     try { this.car.update(scene); } finally { scene.car = car; }

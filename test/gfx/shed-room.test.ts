@@ -105,12 +105,17 @@ test('the two coats on one frame need separate sheets, and a late delivery canno
     expect(fit.mock.calls).toHaveLength(2); expect(world.car.where.on).toBeFalse();
     room.reveal('stilts',true);
     for (let i=0; i<150 && !draw(); i++) await rest(5);
-    expect(draw()).toBeGreaterThan(0); expect(world.car.where.on).toBeTrue();
+    expect(draw()).toBeGreaterThan(0); expect(world.car.where.on).toBeFalse();
     expect(fire).not.toHaveBeenCalled();
     const outside = [...world.r.veils];
+    const cape = world.car.model!.panels.find(p => p.name === 'spring_cape')!.parts;
+    const smallCape = () => world.car.underSheet().some(p => p.parts === cape);
     for (let i = 0; i < 71; i++) draw();
+    expect(world.car.where.on).toBeTrue(); expect(smallCape()).toBeFalse();
     expect(fire).toHaveBeenCalled();
     expect(world.r.veils).toEqual(outside);
+    for (let i = 0; i < 90; i++) draw();
+    expect(smallCape()).toBeTrue();
     fire.mockClear();
     world.drive(null); room.shed('stilts',false); draw();
     expect(world.car.where.on).toBeFalse();

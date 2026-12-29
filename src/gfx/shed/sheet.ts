@@ -247,7 +247,7 @@ export class Sheets implements Drawable {
     const t = Math.max(0,shed.pull ?? 0);
     this.pull[1] = cut || next !== this.now ? t : this.pull[0]; this.pull[0] = t;
     this.pull[2] = shed.red ? 1 : 0;
-    this.now = shed.red && t >= 2.44 ? undefined : next; return shed.pull === undefined || this.has(id) && this.shelf.get(id) !== null;
+    this.now = shed.caught ? undefined : next; return shed.pull === undefined || this.has(id) && this.shelf.get(id) !== null;
   }
   draw(pass: 'g' | 'shadow' | 'probe', index: number) {
     if (!this.now || pass === 'probe' || index>1) return;

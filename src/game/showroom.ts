@@ -88,6 +88,8 @@ export class Showroom {
     const t = shed.pull ?? -1, red = shed.red && t >= 0;
     const walk = red ? smoothstep(.19, 2.63, t) : 0;
     if (red) {
+      // The big cover and the little cape trade places on the same frame.
+      shed.caught = t >= 2.44;
       // Walk round from the horns to the tail. Nothing burns on the rack.
       this.circle = Math.PI + .34 + 1.224 * walk + .038 * smoothstep(2.63, 4, t);
       const s = car.shed = this.burner;

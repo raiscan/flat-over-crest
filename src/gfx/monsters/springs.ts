@@ -163,7 +163,8 @@ export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
       }
       const parent = pins[p.parent];
       if (p.cover >= 0 && pins[p.cover].gone > time || parent && !parent.visible) { p.visible = false; continue; }
-      p.visible = true;
+      // Keep the hinge moving while the big red sheet is on its way down.
+      p.visible = !(p.name === 'spring_cape' && m.race?.shed?.red && !m.race.shed.caught && motion.burn);
       if (p.fixed) {
         if (parent) {
           for (let i = 0; i < 3; i++) out.at[i] = pin[i] - parent.pin[i];

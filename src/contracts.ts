@@ -730,7 +730,7 @@ export interface SceneFrame {
   /** In a maker’s window. Omitted everywhere else, including the normal garage. */
   dealer?: CarId;
   /** The shed. No sheet unless pull is set. Negative keeps it on, 0 waits for the first picture, then seconds since the tug. */
-  shed?: { id: CarId; pull?: number; red?: boolean; standing?: boolean; /** how much larger than usual the room is drawn */ big?: number; shown(): void };
+  shed?: { id: CarId; pull?: number; red?: boolean; /** the flying cover has reached its hook */ caught?: boolean; standing?: boolean; /** how much larger than usual the room is drawn */ big?: number; shown(): void };
   /** spots on the car, when it is one that has them: finals won in it */ dots?: number;
   /** seconds since the last picture; 0 while time stands still (the picture still settles and sharpens) */
   dt: number;
