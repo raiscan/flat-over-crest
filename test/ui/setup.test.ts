@@ -1,8 +1,11 @@
+import { close, open } from './page.ts';
+import { TRUCKS } from '../../src/contracts.ts';
+import type { Ctx } from '../../src/ui/core.ts';
 import { expect, test } from 'bun:test';
 import { suits } from '../../src/shared/fit.ts';
 import { STAGES } from '../../src/stage/stages.ts';
 import { DEFAULTS } from '../../src/game/records.ts';
-import { fitWords, thumbsFor } from '../../src/ui/setup.ts';
+import { fitWords, thumbsFor, SetupScreen } from '../../src/ui/setup.ts';
 
 test('three thumbs to collect on every road; the team starts with one', () => {
   for (const spec of STAGES) {
@@ -18,4 +21,20 @@ test('a set-up in a word or two', () => {
   expect(fitWords({ tyres: 'team', springs: 0, gears: 0 })).toBe('Team');
   expect(fitWords({ tyres: 'snow', springs: -1, gears: 1 })).toBe('Snow \u00b7 Soft \u00b7 Fast');
   expect(fitWords({ tyres: 'team', springs: 1, gears: 0 })).toBe('Hard');
+});
+
+test('changing vehicles changes the snow picture and the spoken note together', () => {
+  open();
+  try {
+    const settings = structuredClone(DEFAULTS), screen = new SetupScreen({ device: 'keyboard', settings: () => settings, mind: () => STAGES[0], consider() {}, host: {} } as unknown as Ctx);
+    for (const id of ['vesper', ...TRUCKS, 'settee', 'bull', 'pip'] as const) {
+      settings.car = id; const fit = settings.cars[id].fit, chains = id === 'bull' || TRUCKS.some(t => t === id);
+      fit.tyres = 'snow'; screen.enter();
+      const snow = screen.el.querySelectorAll('.foc-tile')[3].firstElementChild!;
+      expect(screen.says()[2]).toContain(chains ? 'chains' : 'studs');
+      expect(!!snow.querySelector('circle')).toBe(!chains);
+      expect([...snow.querySelectorAll('ellipse')].some(e => e.getAttribute('stroke-dasharray'))).toBe(chains);
+      fit.tyres = 'road'; expect(screen.says()[2].includes('ribs')).toBe(TRUCKS.some(t => t === id));
+    }
+  } finally { close(); }
 });
