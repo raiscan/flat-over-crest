@@ -1,4 +1,5 @@
-import { Surface, type Controls, type Ground, type GroundHit, type PropPlacement, type RoadData, type StageData, type VehicleState } from '../contracts.ts';
+import { Surface, type Controls, type Ground, type GroundHit, type PropPlacement, type RoadData, type StageData, type StageSpec, type VehicleState } from '../contracts.ts';
+import { ICE } from '../shared/nose.ts';
 import { isShut } from '../stage/circuit.ts';
 
 /** how far from the middle of the road one may be, on the side on which `d` lies: to its edge, or in open country to the end of the band beside the track */
@@ -12,6 +13,10 @@ export const offLimits = (stage: StageData, { s, d }: Pick<VehicleState, 's' | '
 
 /** A car can come to rest on the face of the ridge well inside the usual twenty metres. */
 export const overEdge = (stage: StageData, car: VehicleState, at: number): boolean => stage.spec.place === 'nose' && car.pos[1] < stage.road.y[at]! - 4 && Math.abs(car.d) > room(stage.road, at, car.d);
+
+/** Half the garage can't move off on the blue ice. Put everybody back on the snow below it, already rolling. */
+export const icy = (spec: StageSpec, s: number): boolean => spec.place === 'nose' && s > ICE[0] - 40 && s < ICE[1];
+export const beforeIce = (spec: StageSpec, s: number): number => icy(spec, s) ? Math.min(s, ICE[0] - 10) : s;
 
 /** seconds until the car is put back, and in a lake */
 const WAIT = 3, SINK = 1.7;

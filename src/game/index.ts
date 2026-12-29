@@ -76,7 +76,7 @@ import { slideWithBike, tremor } from '../shared/cheese.ts';
 import { HillBook, Round, crowd, ribbon } from './climb.ts';
 import { Ghost, kept, packGhost, Records } from './records.ts';
 import { horn, Passer, VAN, VAN_SHAPE, wreck } from './passer.ts';
-import { Rescue, arrived, offLimits, overEdge, room, tooHot } from './rescue.ts';
+import { Rescue, arrived, beforeIce, icy, offLimits, overEdge, room, tooHot } from './rescue.ts';
 import { Revving } from './revving.ts';
 import { Showroom } from './showroom.ts';
 import { PLATINUM_PAY, gradeOf, roadMedals, circuitPrizes, secrets } from '../shared/prizes.ts';
@@ -146,9 +146,9 @@ function forHeat(loaded: LoadedStage): LoadedStage { const stage = heatOf(loaded
 
 class Rally {
   private readonly records = new Records();
-  private readonly hillBook = new HillBook();
+  private readonly hillBook = new HillBook(() => this.records.nook);
   private round = new Round();
-  private readonly shed = new Shed();
+  private readonly shed = new Shed(() => this.records.nook);
   /** Fixed at the start, even if the other player leaves the table. */
   private verge: Verge | null = null;
   private justForFun = false; private deeds = false; private pressing = false;
@@ -996,7 +996,7 @@ class Rally {
 
   /** how fast one may be let go here: no faster than the next bends allow */
   private rolling(s: number): number {
-    const { stage: { road, spec } } = this.current!, i = Math.round(s - road.s0); let v = factsOf(spec.place)?.lap?.roll ?? (road.wide ? 14 : 0);
+    const { stage: { road, spec } } = this.current!, i = Math.round(s - road.s0); let v = factsOf(spec.place)?.lap?.roll ?? (road.wide || icy(spec, s) ? 14 : 0);
     if (v) for (let k = i; k < Math.min(road.count, i + 70); k++) v = Math.min(v, Math.sqrt(6 / Math.max(1e-6, Math.abs(road.k[k]!)) + 8 * (k - i)));
     return v;
   }
@@ -1081,7 +1081,8 @@ class Rally {
       if (changed) this.ui.stageReady({ spec: this.current.stage.spec, practice: this.practice, dials: this.dials, preview: this.current.preview, notes: [], record: null, ghost: false });
       return;
     }
-    this.place(this.lesson?.goal === 'stop' ? Math.min(this.resetAt, this.current!.stage.road.length - 40) : this.resetAt, false, this.rolling(this.resetAt));
+    const { spec, road } = this.current!.stage, at = beforeIce(spec, this.resetAt);
+    this.place(this.lesson?.goal === 'stop' ? Math.min(at, road.length - 40) : at, false, this.rolling(at));
     this.remark('reset');
     if (this.lesson?.knock(99)) this.ui.penalty(0, `Bump ${this.lesson.bumps}`);
     this.ui.toast(++this.rescues % 4 === 3 && this.settings.help !== 'full' && !this.hired ? 'There is more driving help under Pause, Options' : why);
@@ -1204,7 +1205,7 @@ class Rally {
         this.tape.events.push({ time: this.clock, event });
         if (flight && event.type === 'trick') flight.trick(beforeAir);
         if (this.deeds) this.found(this.shed.event(this.activeCar, event, this.clock));
-        else if (event.type === 'trick') this.shed.count(event.what);
+        else this.shed.tally(event);
         if (event.type === 'flick') this.ui.toast(this.lesson?.goal === 'flicks' ? `Flick ${++this.lesson.flicks}!` : 'Scandi flick!');
         if (event.type !== 'impact') continue;
         if (event.kind !== Hit.Pole && this.lesson?.knock(event.speed)) this.ui.penalty(0, `Bump ${this.lesson.bumps}`);

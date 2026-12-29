@@ -66,6 +66,9 @@ export class Records {
     } catch { /* Storage may be blocked or contain older data. */ }
   }
 
+  /** For the small books of the hills and the shed. Only the long mountain films make room for them. */
+  readonly nook: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> = { getItem: key => this.storage().getItem(key), setItem: (key, text) => this.put(key, text), removeItem: key => this.storage().removeItem(key) };
+
   /** the store for others who keep something there: they get room made for them as well */
   readonly store: Pick<Storage, 'getItem' | 'setItem'> = { getItem: key => this.storage().getItem(key), setItem: (key, text) => this.write(key, text) };
 
@@ -105,7 +108,7 @@ export class Records {
     if (this.trying) return;
     try {
       const text = JSON.stringify(settings);
-      if (CAR_SPEC[settings.car]?.shed) this.storage().setItem(SETTINGS, text); // even a full shed may not displace a ghost
+      if (CAR_SPEC[settings.car]?.shed) this.put(SETTINGS, text); // even a full shed may not displace a ghost
       else this.write(SETTINGS, text);
     } catch { /* Keep the live settings. */ }
   }
@@ -115,12 +118,20 @@ export class Records {
   private write(key: string, text: string): void {
     if (this.trying) return;
     const storage = this.storage();
-    try { storage.setItem(key, text); return; } catch { /* Full. */ }
-    try { this.forget(MOUNTAIN); storage.setItem(key, text); return; } catch (full) { if (key.startsWith(ghostKey(MOUNTAIN))) throw full; }
+    try { this.put(key, text); return; } catch (full) { if (key.startsWith(ghostKey(MOUNTAIN))) throw full; }
     try { this.forget(RANDOM); storage.setItem(key, text); return; } catch (full) { if (key.startsWith(ghostKey(''))) throw full; }
     const ghosts = Array.from({ length: storage.length }, (_, i) => storage.key(i)!).filter(k => k.startsWith(ghostKey(''))), size = (k: string) => storage.getItem(k)!.length;
     if (ghosts.length) storage.removeItem(ghosts.reduce((a, b) => (size(b) < size(a) ? b : a)));
     storage.setItem(key, text);
+  }
+
+  /** Everything else comes before the long films from the mountain. They only take the place of one another. */
+  private put(key: string, text: string): void {
+    try { this.storage().setItem(key, text); }
+    catch (full) {
+      if (key.startsWith(ghostKey(MOUNTAIN))) throw full;
+      this.forget(MOUNTAIN); this.storage().setItem(key, text);
+    }
   }
 
   /** Only drop ghosts in this list. An older game may have left films outside the book. */
@@ -163,7 +174,7 @@ export class Records {
       if (!prefix) return this.write(key, ghost);
       const recent = this.recent(prefix, id);
       while (recent.length) {
-        try { this.forget(prefix, recent); storage.setItem(key, ghost); return; }
+        try { this.forget(prefix, recent); this.put(key, ghost); return; }
         catch { recent.shift(); } // trade only the oldest film on the same list
       }
     } catch { /* A full store should never interrupt results. */ }

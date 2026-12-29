@@ -1,5 +1,5 @@
 import { afterAll, expect, mock, test } from 'bun:test';
-import type { AudioFrame, CarId, RivalFrame, StageSpec } from '../../src/contracts.ts';
+import { Hit, type AudioFrame, type CarId, type RivalFrame, type StageSpec } from '../../src/contracts.ts';
 import { HILLS } from '../../src/shared/climb.ts';
 import { rider } from '../../tools/climb.ts';
 import { makePreview } from '../../src/game/rules.ts';
@@ -268,7 +268,13 @@ test('the mountain counts the tricks of a shed machine without giving out a key'
   g.game.finish(); pictures(1);
   expect(results.shed.counts).toMatchObject({ mop: 1, tipped: 1 });
   expect(g.game.shed.has('royal')).toBe(false); expect(results.found).toBeUndefined();
-  page.retry(); expect(g.game.shed.counts.size).toBe(0); page.quit();
+  page.retry(); expect(g.game.shed.counts.size).toBe(0); page.quit(); await rest();
+  // A fence right across the road for the machine that flattens things.
+  const { road, colliders } = base, i = 200 - road.s0, x = road.x[i], z = road.z[i], c = Math.cos(road.psi[i]) * 3, q = Math.sin(road.psi[i]) * 3;
+  colliders.segments = Float32Array.of(x - c, z + q, x + c, z - q, .05, road.y[i] + 1.1, Hit.Fence);
+  g.game.shed.open('fishtank'); g.game.settings({ car: 'fishtank' }); await g.game.start(NOSE.id); g.game.skipCountdown(); colliders.segments = new Float32Array(0);
+  g.game.teleport(170); g.game.drive('bot'); pictures(500); g.game.finish(); pictures(1);
+  expect(results.shed.counts.knocks).toBeGreaterThan(0); expect(g.game.shed.knocks).toBe(0); page.quit();
 });
 
 test('a borrowed machine leaves no ghost behind on the next try', async () => {

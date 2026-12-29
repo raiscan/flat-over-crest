@@ -3,7 +3,10 @@ import { expect, test } from 'bun:test';
 import { HOUSE_CARS } from '../../src/contracts.ts';
 import { carTimes, openWay } from '../../src/game/carmedals.ts';
 import { EVERY, STAGES, TRACKS, otherWay, stageById } from '../../src/stage/index.ts';
+import { HillBook } from '../../src/game/climb.ts';
 import { Records, kept } from '../../src/game/records.ts';
+import { Shed } from '../../src/game/shed.ts';
+import { HILLS } from '../../src/shared/climb.ts';
 import { knownMedals, platinumOf } from '../../src/game/medals.ts';
 import { awardMedal } from '../../src/game/rules.ts';
 import { NOSE, noseKey } from '../../src/shared/nose.ts';
@@ -95,6 +98,32 @@ test('a mountain film can only displace another mountain film, and those make ro
   expect(records.ghost(random)).toBeNull(); expect(records.ghost(road)?.length).toBe(1200);
   const next = new Records(() => storage);
   for (const id of [road, random, a, b]) expect(next.get(id)).toEqual(run);
+});
+
+test('a full store gives up its mountain films before a medal on a hill, a key in the shed or the film of a random road', () => {
+  const marks = new Map<string, string>(), storage = shelf(marks), records = new Records(() => storage), run = { best: 405, splits: [405], medal: null };
+  const mountain = noseKey('vesper'), roads = Array.from({ length: 22 }, (_, i) => 'road-' + i), cheese = HILLS.find(h => h.hill === 'cheese')!;
+  const fill = () => {
+    marks.delete('foc.v1.ghost.last'); records.save(mountain, run, 'm'.repeat(420_000));
+    let used = 0; for (const [k, v] of marks) used += k.length + v.length;
+    storage.setItem('foc.v1.ghost.last', 'r'.repeat(5 * 1024 * 1024 - used - 40)); expect(records.ghost(mountain)).not.toBeNull();
+  };
+  for (const id of roads) records.save(id, run, 'r'.repeat(195_000));
+  fill();
+  expect(new HillBook(() => records.nook).keep(cheese, { bike: 'conker', height: cheese.rise, x: 0, s: cheese.length, time: 23 }, () => 'f'.repeat(18_000))).toBe(true);
+  expect(records.ghost(mountain)).toBeNull(); fill(); new Shed(() => records.nook).open('fishtank'); fill();
+  const book = new HillBook(() => records.nook);
+  expect(book.medal(cheese)).toBe('gold'); expect(book.best(cheese)?.ghost).toHaveLength(18_000); expect(book.down.open).toBe(true);
+  expect(new Shed(() => records.nook).has('fishtank')).toBe(true);
+  for (const id of [...roads, 'last']) expect(records.ghost(id)).not.toBeNull();
+});
+
+test('a new random road takes the place of a mountain film and not of an older random road', () => {
+  const storage = shelf(new Map(), 5000), records = new Records(() => storage), run = { best: 320, splits: [320], medal: null };
+  const film = (id: string, size: number) => records.save(id, run, 'x'.repeat(size));
+  film('glen-1', 1200); film('random-glen-1', 1000); film(noseKey('vesper'), 1500); film('random-glen-2', 1100);
+  expect(records.ghost(noseKey('vesper'))).toBeNull();
+  for (const [id, size] of [['glen-1', 1200], ['random-glen-1', 1000], ['random-glen-2', 1100]] as const) expect(records.ghost(id)).toHaveLength(size);
 });
 
 test('a time on the mountain leaves the old roads and the four hills untouched', () => {

@@ -57,11 +57,11 @@ Choose the road on the right. Bring a car, a motorbike, a quad or a truck. On **
 
 On the cobbles, turn left at the church square. Take the hump of the bridge straight. The long right among the vines tightens. Once through the trees, listen for the bend in the tunnel. There's water on the left of the dam and a long way down on the right. Brake before you reach the rock at the far end.
 
-The gravel starts at High Pasture. Follow the poles through the cloud. When the sun comes out, count the five hairpins across the hollow. The third is cobbled. The fourth has a bank to lean on. After the fifth comes Knife Edge. Take the crests straight. Slow down on the snow before you see blue ice. One more hairpin and the last pitch is one in five.
+The gravel starts at High Pasture. Follow the poles through the cloud. When the sun comes out, count the five hairpins across the hollow. The third is cobbled. The fourth has a bank to lean on. After the fifth comes Knife Edge. Take the crests straight. Slow down on the snow before you see blue ice, then keep rolling. Half the garage can't move off on it. If you stop there, you go back to the snow below for a run-up. One more hairpin and the last pitch is one in five.
 
 You get one set of tyres. The team fits gravel. Try stiff springs and short gears. On the last pitch an engine without a turbo is down seven per cent on power. A turbo loses a little over two per cent. An electric motor pulls just as hard at the top.
 
-Race the seven other drivers in your class and your own best ghost. Each machine that races for medals has its own times, as in Dust Run. The five quads race in the bike class. The three monster trucks in the shed run for fun, whichever body you choose. Times live in `foc.v1.ascent`. Real cars keep a separate record. The race only goes uphill. **Again** takes you straight back to the lights. Times here earn no coins and count towards no cup or career.
+Race the seven other drivers in your class and your own best ghost. Each machine that races for medals has its own times, as in Dust Run. The five quads race in the bike class. The three monster trucks in the shed run for fun, whichever body you choose. Times live in `foc.v1.ascent`. Real cars keep a separate record. The last five machines keep their ghosts. When the browser's store is full, those long films are the first to go. The race only goes uphill. **Again** takes you straight back to the lights. Times here earn no coins and count towards no cup or career.
 
 ## How to try the hills
 

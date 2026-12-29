@@ -1,6 +1,6 @@
 /** One road from the lake to the observatory. Coordinates here are east and north, the third number the radius of the bend. */
 import { Surface, type StageSpec } from '../../contracts.ts';
-import { NOSE, NOSE_PARTS as parts } from '../../shared/nose.ts';
+import { ICE, NOSE, NOSE_PARTS as parts } from '../../shared/nose.ts';
 import { lerp, saturate, smoothstep } from '../../shared/mathx.ts';
 import type { Noise2 } from '../../shared/noise.ts';
 import { dsin } from '../dmath.ts';
@@ -55,7 +55,7 @@ function surface(s: number) {
   if (s < 1280) return Surface.Tarmac;
   if (s < 2520) return Surface.WetTarmac;
   if (s < 3120 || s >= 4420 && s <= 4510) return Surface.Tarmac;
-  if (s >= 5580 && s < 6430) return s > 5970 && s < 6015 ? Surface.Ice : Surface.Snow;
+  if (s >= 5580 && s < 6430) return s > ICE[0] && s < ICE[1] ? Surface.Ice : Surface.Snow;
   return Surface.Gravel;
 }
 

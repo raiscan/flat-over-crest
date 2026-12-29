@@ -7,7 +7,7 @@ import { layOut } from '../../src/gfx/props/layout.ts';
 import { smoothSteering } from '../../src/game/input.ts';
 import { RunTape, vehicleState } from '../../src/game/pose.ts';
 import { Ghost, packGhost } from '../../src/game/records.ts';
-import { overEdge, Rescue } from '../../src/game/rescue.ts';
+import { beforeIce, icy, overEdge, Rescue } from '../../src/game/rescue.ts';
 import { LEVELS } from '../../src/shared/help.ts';
 import { planVoice, stageBank, VOICE_COMMON, type VoiceSheet } from '../../src/audio/voice.ts';
 import { Calls, Welcome } from '../../src/game/rules.ts';
@@ -132,6 +132,21 @@ test('a car stranded just below the ridge gets the same three seconds as one far
   }
   expect(fallen).toBeGreaterThan(0); expect((caught - fallen) * dt).toBeWithin(2.95, 3.1);
   expect(c.d).toBeWithin(5, 19.99);
+});
+
+test('whoever comes to a stop on the blue ice is over it after one run-up from the snow', () => {
+  expect([5929, 5931, 6014, 6016].map(s => icy(spec, s))).toEqual([false, true, true, false]);
+  expect([5900, 5940, 5995, 6016].map(s => beforeIce(spec, s))).toEqual([5900, 5940, 5960, 6016]); expect(beforeIce(stageById('fjell-1')!, 5995)).toBe(5995);
+  const dt = 1 / 120;
+  for (const id of ['pip', 'conker', 'errand', 'tabby'] as const) {
+    const fit = { ...TEAM, ...suits(spec, id) }, v = createVehicle(stage, g, id, fit), c = v.state, bot = createBot(stage, .8, id, fit), rescue = new Rescue();
+    let saves = 0; v.setAids(LEVELS.strong); v.place(5990);
+    for (let i = 0; i < 30 / dt && c.s < 6040; i++) {
+      const hands = bot.control(c, dt); v.step(dt, hands, []);
+      if (rescue.step(c, hands, r, g, dt) !== 'no') { saves++; v.place(beforeIce(spec, c.s), 0, false, 14); rescue.clear(); }
+    }
+    expect([id, saves, c.s > 6040]).toEqual([id, 1, true]);
+  }
 });
 
 test('even a key held down all the way does not steer a beginner off the ridge', () => {
