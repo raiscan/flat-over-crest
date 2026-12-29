@@ -51,11 +51,11 @@ test('empty cars end up with creased roofs at the height the tyres feel', async 
 test('each truck sends crockery high above the shop, the pieces land and settle, retry clears them', () => {
   for (const id of MONSTERS) {
     const loose = new Loose([], floor, stage.colliders, [], false, { shed() {}, sway() {}, hide() {}, thud() {} });
-    const run = new ArenaRun(floor, id), v = createVehicle(stage, floor, id), log: SimEvent[] = [], pedal = { ...neutral, throttle: 1 };
+    const v = createVehicle(stage, floor, id), run = new ArenaRun(floor, id, v), log: SimEvent[] = [], pedal = { ...neutral, throttle: 1 };
     v.setHeld(false); v.setAids(LEVELS.medium); v.place(START - 40, 4, true, 0, 0);
     let most = 0, top = 0, low = 0;
     for (let i = 0; i < 120 * 20; i++) {
-      if (i < 540) { v.step(STEP, pedal, log); run.step(v, STEP, pedal, log); }
+      if (i < 540) { v.step(STEP, pedal, log); run.step(STEP, pedal, log); }
       if (!(i % 2)) continue;
       wares.scatter(loose, { events: log, car: v.state }); log.length = 0;
       loose.live(STEP * 2, i < 540 ? v.state : null, id);

@@ -8,6 +8,7 @@ import { fromEdge, HIGH, POINTS, SETS } from '../../src/shared/arena-set.ts';
 import { START } from '../../src/shared/bullring.ts';
 import { LEVELS } from '../../src/shared/help.ts';
 import { MONSTERS } from '../../src/shared/monsters.ts';
+import { Contact } from '../../src/sim/smash.ts';
 import { createVehicle } from '../../src/sim/vehicle.ts';
 import { ArenaGround } from '../../src/stage/arena-ground.ts';
 import { bullring } from '../../src/stage/bullring.ts';
@@ -16,9 +17,9 @@ import { createGround } from '../../src/stage/ground.ts';
 const ring = bullring(POINTS), floor = createGround(ring) as ArenaGround;
 const pedal = { ...neutral, throttle: 1 };
 function start(x: number, z: number, heading = 0, id: CarId = 'pogo') {
-  const v = createVehicle(ring, floor, id), c = v.state, run = new ArenaRun(floor, id), log: SimEvent[] = [];
+  const v = createVehicle(ring, floor, id), c = v.state, run = new ArenaRun(floor, id, v), log: SimEvent[] = [];
   v.setHeld(false); v.setAids(LEVELS.medium); v.place(x + START, z, true, 0, heading);
-  const tick = () => { v.step(STEP, pedal, log); run.step(v, STEP, pedal, log); };
+  const tick = () => { v.step(STEP, pedal, log); run.step(STEP, pedal, log); };
   return { c, tick, log, smash: run.smash };
 }
 test('the set is a list. Just drive has no row or shop and a different game can bring its own row', () => {
@@ -32,10 +33,10 @@ test('the set is a list. Just drive has no row or shop and a different game can 
 });
 
 test('a tap in the middle sends a row both ways, to the last tile. None stands up while it can be seen', () => {
-  const { smash, log, c } = start(0, 10), row = floor.rows[1], mid = row.tiles.length >> 1;
+  const { smash, log } = start(0, 10), row = floor.rows[1], mid = row.tiles.length >> 1;
   const events = () => log.filter(e => e.type === 'smash' && e.kind === Hit.Domino);
   const eye = { lookBack: false, lookAside: 0 };
-  const wait = (ticks: number) => { for (let j = 0; j < ticks; j++) smash.step(c, STEP, log, eye); };
+  const wait = (ticks: number) => { for (let j = 0; j < ticks; j++) smash.step(STEP, log, eye); };
   smash.strike(row, mid, 5, true); wait(24);
   expect(events().map(e => e.type === 'smash' && e.nth)).toEqual([mid, mid - 1, mid + 1]);
   expect(row.tiles[mid - 1].tilt).toBeLessThan(0); expect(row.tiles[mid + 1].tilt).toBeGreaterThan(0);
@@ -47,14 +48,14 @@ test('a tap in the middle sends a row both ways, to the last tile. None stands u
 
 test('the top of each domino rests on the next face as they fall, even when the bumper catches up', () => {
   for (const sign of [1, -1]) {
-    const { smash, log, c } = start(0, 10), row = floor.rows[0];
+    const { smash, log } = start(0, 10), row = floor.rows[0];
     const t = row.tiles.slice(); if (sign < 0) t.reverse();
     let through = 0, before = 0;
     const strike = (i: number, speed: number) => smash.strike(row, sign > 0 ? i : t.length - i - 1, speed, sign > 0);
     strike(0, 5);
     for (let i = 0; i < 520; i++) {
       if (i % 7 === 0 && i < 176) strike(i / 7, 21);
-      smash.step(c, STEP, log);
+      smash.step(STEP, log);
       for (let j = 1; j < t.length; j++) {
         const a = t[j - 1], b = t[j], gap = Math.hypot(a.x - b.x, a.z - b.z);
         if (Math.abs(b.tilt) < 1.31)
@@ -107,10 +108,10 @@ test('trucks get up the kerb on all sides, a rally car turns away', () => {
 });
 test('the loos rock over in sequence from either end, the first clack low, then up', () => {
   for (const backwards of [true,false]) {
-    const { smash, log, c } = start(0, 10), row = floor.rows.find(r => r.loo)!;
+    const { smash, log } = start(0, 10), row = floor.rows.find(r => r.loo)!;
     const n = row.tiles.length;
     smash.strike(row, backwards ? n - 1 : 0, 6, !backwards);
-    for (let i = 0; i < 120 * 3; i++) smash.step(c, STEP, log);
+    for (let i = 0; i < 120 * 3; i++) smash.step(STEP, log);
     const heard = log.filter(e => e.type === 'smash' && e.kind === Hit.Loo);
     expect(heard).toHaveLength(n); expect(smash.falling).toBeFalse();
     for (let i = 0; i < n; i++) {
@@ -128,7 +129,7 @@ test('the shelves, garden and house stand on the flat. A truck can break each on
     expect(floor.height(p.x,p.z), p.what).toBeCloseTo(HIGH, 2);
     c.pos[0] = p.x; c.pos[1] = HIGH + .52; c.pos[2] = p.z;
     c.vel[2] = 6;
-    smash.step(c, STEP, log);
+    smash.step(STEP, log);
     expect(p.broken).toBeGreaterThan(0);
     expect(log.filter(e => e.type === 'smash' && e.target === p.hit)).toHaveLength(1);
   }
@@ -137,9 +138,9 @@ test('the shelves, garden and house stand on the flat. A truck can break each on
 
 test('two waves meeting in the middle leave a tent, also when one gets there first', () => {
   for (const row of floor.rows) {
-    const { smash, log, c } = start(0, 10), t = row.tiles;
+    const { smash, log } = start(0, 10), t = row.tiles;
     smash.strike(row, 0, 6, true); smash.strike(row, t.length - 1, 6, false);
-    for (let i = 0; i < 480; i++) smash.step(c, STEP, log);
+    for (let i = 0; i < 480; i++) smash.step(STEP, log);
     const j = t.findIndex(tile => tile.direction < 0), a = t[j - 1], b = t[j];
     const reach = (row.loo ? 2.4 : 2.5) * (Math.sin(a.tilt) - Math.sin(b.tilt)) + (row.loo ? 1.15 : .34);
     expect(a.tilt).toBeGreaterThan(0); expect(b.tilt).toBeLessThan(0);
@@ -159,7 +160,7 @@ test('a roof stands up on the same tick at 30, 60 and 144 pictures a second', ()
       const half = Math.max(0, Math.PI / 2 - i * STEP * .7);
       c.quat[1] = Math.sin(half); c.quat[3] = Math.cos(half);
       if (picture <= i * STEP) { rig.update(c, 'chase', false, 1, 1 / hz); picture += 1 / hz; }
-      smash.step(c, STEP, log, eye);
+      smash.step(STEP, log, eye);
       if (!p.flat) return i;
     }
     throw Error('The car stayed flat');
@@ -172,7 +173,30 @@ test('looking over the shoulder keeps a car flat, even on a straight', () => {
   const { smash, c, log } = start(0, 10), p = floor.cars[0];
   c.pos[0] = p.x - 25; c.pos[2] = p.z - 23;
   p.flat = p.pressure = 1; p.touched = 1; smash.time = 15;
-  smash.step(c, STEP, log, { lookBack: true, lookAside: 0 }); expect(p.flat).toBe(1);
-  smash.step(c, STEP, log, { lookBack: false, lookAside: 1 }); expect(p.flat).toBe(1);
-  smash.step(c, STEP, log, { lookBack: false, lookAside: 0 }); expect(p.flat).toBe(0);
+  smash.step(STEP, log, { lookBack: true, lookAside: 0 }); expect(p.flat).toBe(1);
+  smash.step(STEP, log, { lookBack: false, lookAside: 1 }); expect(p.flat).toBe(1);
+  smash.step(STEP, log, { lookBack: false, lookAside: 0 }); expect(p.flat).toBe(0);
+});
+
+test('a second vehicle brings its own width and shares the clock, the fallen row and the weight on one roof', () => {
+  const { c, smash, log } = start(-32, 2, 0, 'vesper'), other = createVehicle(ring, floor, 'pogo').state;
+  const row = floor.rows[0], p = floor.stock[0];
+  smash.strike(row, 0, 5, true);
+  c.pos[0] = p.x + p.r + 1.4; c.pos[2] = p.z; c.vel[0] = 2;
+  smash.step(STEP, log); expect(p.broken).toBe(-1);
+  other.pos = [...c.pos]; other.vel = [...c.vel]; other.quat = [...c.quat];
+  smash.drivers.push(new Contact('pogo', other));
+  smash.step(STEP, log); expect(p.broken).toBeCloseTo(2 * STEP, 6);
+  expect(row.fallen).toBe(1); expect(smash.time).toBe(2 * STEP);
+  const roof = floor.cars[0];
+  for (const car of [c, other]) {
+    car.pos[0] = roof.x; car.pos[2] = roof.z;
+    for (const w of car.wheels) w.contact = false;
+    Object.assign(car.wheels[0], { px: roof.x, pz: roof.z, load: 600, contact: true });
+  }
+  smash.step(STEP, log);
+  expect(roof.flat).toBeCloseTo(1.6 * STEP, 7); expect(roof.touched).toBe(3 * STEP);
+  expect(log.filter(e => e.type === 'smash' && e.target === roof.hit)).toHaveLength(1);
+  for (let i = 0; i < 600; i++) smash.step(STEP, log);
+  expect(row.fallen).toBe(row.tiles.length);
 });

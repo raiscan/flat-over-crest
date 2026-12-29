@@ -55,12 +55,12 @@ test('the short gears stay here', () => {
 });
 
 test('the horn and the rear axle work before and after putting the truck back on its wheels', () => {
-  const v = createVehicle(stage, ground, 'pogo'), c = v.state, run = new ArenaRun(ground, 'pogo'), log: SimEvent[] = [];
+  const v = createVehicle(stage, ground, 'pogo'), c = v.state, run = new ArenaRun(ground, 'pogo', v), log: SimEvent[] = [];
   v.setHeld(false); v.setAids(LEVELS.medium); v.place(28, 14);
   const x = c.pos[0], z = c.pos[2]; c.quat[0] = 1; c.quat[1] = c.quat[2] = c.quat[3] = 0;
-  for (let i = 0; i < 95; i++) run.step(v, STEP, neutral, log);
+  for (let i = 0; i < 95; i++) run.step(STEP, neutral, log);
   expect(c.vel[1]).toBe(0);
-  for (let i = 0; i < 8; i++) run.step(v, STEP, neutral, log);
+  for (let i = 0; i < 8; i++) run.step(STEP, neutral, log);
   expect(c.vel[1]).toBeGreaterThan(1); expect(c.quat[0]).toBeCloseTo(0); expect(c.pos[0]).toBeCloseTo(x, 3); expect(c.pos[2]).toBeCloseTo(z, 3);
   expect(c.wheels[2].steer).toBe(0);
   v.step(STEP, { ...neutral, aero: true, rear: 1 }, log);
@@ -69,13 +69,13 @@ test('the horn and the rear axle work before and after putting the truck back on
 
 test('just the throttle takes every frame over the jump, back off the bank and away', () => {
   for (const id of MONSTERS) {
-    const v = createVehicle(stage, ground, id), c = v.state, run = new ArenaRun(ground, id), log: SimEvent[] = [];
+    const v = createVehicle(stage, ground, id), c = v.state, run = new ArenaRun(ground, id, v), log: SimEvent[] = [];
     const view = newCamera(), camera = new CameraRig(stage, ground, view);
     camera.setCar(id); v.setAids(LEVELS.medium); v.setHeld(false);
     const gas = { ...neutral, throttle: 1 };
     let height = 0, air = 0, edge = -100, clear = 100, roll = 0, stuck = 0, still = 0, crossed = false, back = false;
     for (let i = 0; i < 120 * 45; i++) {
-      log.length = 0; v.step(STEP, gas, log); run.step(v, STEP, gas, log);
+      log.length = 0; v.step(STEP, gas, log); run.step(STEP, gas, log);
       const [x, y, z] = c.pos;
       edge = Math.max(edge, outside(x, z)); height = Math.max(height, y); air = Math.max(air, c.airTime);
       crossed ||= x > START; back ||= crossed && x < START - 5;
@@ -124,7 +124,7 @@ test('only full help chooses something to hit and it lets the driver turn away',
 
 test('the bicycle, quads and stone wheels turn here and a fall puts the rider back where they came off', () => {
   for (const id of ['secondwind', 'buspass', 'collie', 'six', 'bog', 'candles', 'soletrader', 'billycan'] as const) {
-    const v = createVehicle(stage, ground, id), run = new ArenaRun(ground, id);
+    const v = createVehicle(stage, ground, id), run = new ArenaRun(ground, id, v);
     const events: SimEvent[] = [], hands = { ...neutral }, p = v.state.pos;
     v.setAids(LEVELS.medium); v.setHeld(false); v.place(0);
     let across = 0, step = 0, remount = false;
@@ -133,7 +133,7 @@ test('the bicycle, quads and stone wheels turn here and a fall puts the rider ba
       hands.steer = i > 450 && i < 690 ? .65 : i > 1060 && i < 1300 ? -.75 : 0;
       hands.brake = id === 'secondwind' && Math.floor(i / 51) % 2 === 0 ? 1 : 0;
       hands.throttle = 1 - hands.brake;
-      events.length = 0; v.step(STEP, hands, events); run.step(v, STEP, hands, events);
+      events.length = 0; v.step(STEP, hands, events); run.step(STEP, hands, events);
       for (const e of events) if (e.type === 'trick' && e.what === 'mount') remount = true;
       step = Math.max(step, Math.hypot(x - p[0], z - p[2])); across = Math.max(across, Math.abs(p[2]));
     }
@@ -144,15 +144,15 @@ test('the bicycle, quads and stone wheels turn here and a fall puts the rider ba
 });
 
 test('rescue by hand or after a roll cannot pay for the hop or keep the clock going', () => {
-  const v = createVehicle(stage, ground, 'stilts'), run = new ArenaRun(ground, 'stilts', true), log: SimEvent[] = [];
+  const v = createVehicle(stage, ground, 'stilts'), run = new ArenaRun(ground, 'stilts', v, true), log: SimEvent[] = [];
   v.setHeld(false); v.setAids(LEVELS.medium);
   const c = v.state, board = run.chain!;
   c.quat[0] = 1; c.quat[1] = c.quat[2] = c.quat[3] = 0; c.airTime = .6;
-  for (let i = 0; i < 100; i++) run.step(v, STEP, neutral, log);
+  for (let i = 0; i < 100; i++) run.step(STEP, neutral, log);
   expect(c.vel[1]).toBeGreaterThan(2);
   for (let i = 0; i < 10800 - 100; i++) {
-    if (i && !(i % 120)) run.right(v);
-    log.length = 0; v.step(STEP, neutral, log); run.step(v, STEP, neutral, log);
+    if (i && !(i % 120)) run.right();
+    log.length = 0; v.step(STEP, neutral, log); run.step(STEP, neutral, log);
   }
   expect(board.score).toBe(0); expect(board.done).toBeTrue();
 });

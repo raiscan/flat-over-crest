@@ -886,7 +886,7 @@ class Rally {
     }
     this.tape.prepare(Math.min(stage.medals.bronze + 30, 720));
     // In a race of two even an ordinary car can get a shove from a tank.
-    this.arena = stage.spec.arena ? new ArenaRun(loaded.ground, this.activeCar, stage.spec.arena === 'points') : null;
+    this.arena = stage.spec.arena ? new ArenaRun(loaded.ground, this.activeCar, this.vehicle!, stage.spec.arena === 'points') : null;
     const fun = this.justForFun = !!this.arena || forFun(this.activeCar) || !!this.duel?.racing && forFun(this.duel.theirCar);
     const { rwc, rxwc, dust } = this.requested!.options;
     this.deeds = !this.arena && !this.records.trying /* a gift that is gone tomorrow is none */ && !this.job && !this.hired && !this.duel?.racing && rwc === undefined && rxwc === undefined && dust === undefined;
@@ -1065,7 +1065,7 @@ class Rally {
   private resetCar(why = 'Back on the road'): void {
     if (this.vehicle instanceof HillBike && (this.phase === 'running' || this.phase === 'finished')) { this.climb(this.vehicle); return; }
     if (this.phase !== 'running') return;
-    if (this.arena) { this.arena.right(this.vehicle!); this.syncPose(); return; }
+    if (this.arena) { this.arena.right(); this.syncPose(); return; }
     this.place(this.lesson?.goal === 'stop' ? Math.min(this.resetAt, this.current!.stage.road.length - 40) : this.resetAt, false, this.rolling(this.resetAt));
     this.remark('reset');
     if (this.lesson?.knock(99)) this.ui.penalty(0, `Bump ${this.lesson.bumps}`);
@@ -1156,7 +1156,7 @@ class Rally {
       this.clock = this.ticks * STEP;
       if (this.arena) {
         const run = this.arena.chain, roses = run?.roses;
-        this.arena.step(vehicle, STEP, controls, this.events, this.input, fromEvents);
+        this.arena.step(STEP, controls, this.events, this.input, fromEvents);
         if (run) {
           const flowers = run.roses - roses!, shout = this.clock >= this.oleUntil ? run.shout : '';
           if (flowers && (!this.roseAt || this.clock - this.roseAt > CHEER)) this.roseAt = this.clock;

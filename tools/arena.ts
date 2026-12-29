@@ -27,7 +27,7 @@ type Driver = 'lap' | 'pedal' | 'bank' | 'bank+horn' | 'clumsy' | 'horn' | 'aim'
 function trial(id: Monster, who: Driver, seed = 0) {
   const lap = who === 'lap', bank = who === 'bank' || who === 'bank+horn';
   const { stage, ground } = lap ? empty : set;
-  const run = new ArenaRun(ground, id, !lap), board = run.chain!, v = createVehicle(stage, ground, id), c = v.state;
+  const v = createVehicle(stage, ground, id), c = v.state, run = new ArenaRun(ground, id, v, !lap), board = run.chain!;
   const events: SimEvent[] = [], pedal: Controls = { ...neutral }, flight = new Flight();
   const rx = lap ? 56 : EAST + 1.4, rz = lap ? 40 : SOUTH + 1.4;
   v.setAids(LEVELS.medium); v.setHeld(false);
@@ -67,7 +67,7 @@ function trial(id: Monster, who: Driver, seed = 0) {
       if (distance < 5 || distance < 9 && Math.abs(error) > 1.28 || t - since > 6) { target++; since = t; }
     }
     if (pedal.aero) tapped = t;
-    events.length = 0; v.step(STEP, flight.hands(c,pedal), events); run.step(v, STEP, pedal, events); ticks++;
+    events.length = 0; v.step(STEP, flight.hands(c,pedal), events); run.step(STEP, pedal, events); ticks++;
     metres += pace * STEP; speed = Math.max(speed, pace);
     if (lap) continue;
     for (const e of events) if (e.type === 'smash') hits++;
