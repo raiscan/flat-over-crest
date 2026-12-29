@@ -59,8 +59,8 @@ export class Shed {
   }
   private still = 0; private rolling = 0;
   private wet = -1;
-  begin(): void { this.counts.clear(); this.fresh.length = 0; this.wet = -1; this.offAgain = false; this.stops = this.rounding = this.whirl = this.back = this.field = 0; this.moved(); }
-  moved(): void { this.still = this.rolling = 0; }
+  begin(): void { this.counts.clear(); this.fresh.length = 0; this.wet = -1; this.stops = this.rounding = this.whirl = this.back = this.field = 0; this.moved(); }
+  moved(): void { this.offAgain = false; this.still = this.rolling = 0; }
 
   coast(dt: number, rolling: boolean): ShedCar | null {
     if (this.has('secondwind')) return null;
