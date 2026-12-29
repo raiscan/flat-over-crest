@@ -30,8 +30,9 @@ const SHAKY = PREFIX + 'graphics-lost';
 const ghostKey = (id: string) => PREFIX + 'ghost.' + id;
 /** under which name a stage's best time and its ghost are kept: real cars have their own */
 export const kept = (id: string, real: boolean) => (real ? id + '.real' : id);
-/** the random stages whose ghosts are kept, newest last */
-const RECENT = PREFIX + 'random', MOST_RANDOM = 5, RANDOM = 'random-';
+/** Separate lists for random roads and the mountain, newest last. */
+const MOST_RECENT = 5, RANDOM = 'random-';
+const recentKey = (prefix: string) => prefix === MOUNTAIN ? ASCENT + '.ghosts' : PREFIX + 'random';
 
 /** what was stored, as far as it is of the right kind; the normal value everywhere else */
 function sane<T extends object>(saved: unknown, normal: T): T {
@@ -110,31 +111,32 @@ export class Records {
   }
 
   /** somebody only tries a car that is not theirs (`lend` in index.ts): nothing that happens now is kept */ trying = false;
-  /** times, options, coins and careers matter more than ghosts: when the store is full, those of random stages make room, and after them the shortest of the others */
+  /** Times, options, coins and careers come first. The long mountain films make room, then the random roads, then the shortest of the others. */
   private write(key: string, text: string): void {
     if (this.trying) return;
     const storage = this.storage();
     try { storage.setItem(key, text); return; } catch { /* Full. */ }
-    try { this.forget([]); storage.setItem(key, text); return; } catch (full) { if (key.startsWith(ghostKey(''))) throw full; }
+    try { this.forget(MOUNTAIN); storage.setItem(key, text); return; } catch (full) { if (key.startsWith(ghostKey(MOUNTAIN))) throw full; }
+    try { this.forget(RANDOM); storage.setItem(key, text); return; } catch (full) { if (key.startsWith(ghostKey(''))) throw full; }
     const ghosts = Array.from({ length: storage.length }, (_, i) => storage.key(i)!).filter(k => k.startsWith(ghostKey(''))), size = (k: string) => storage.getItem(k)!.length;
     if (ghosts.length) storage.removeItem(ghosts.reduce((a, b) => (size(b) < size(a) ? b : a)));
     storage.setItem(key, text);
   }
 
-  /** drops the ghosts of all random stages but these */
-  private forget(keep: string[]): void {
-    const storage = this.storage(), kept = new Set(keep.map(ghostKey));
+  /** Only drop ghosts in this list. An older game may have left films outside the book. */
+  private forget(prefix: string, keep: string[] = []): void {
+    const storage = this.storage(), list = recentKey(prefix), kept = new Set(keep.map(ghostKey));
     for (let i = storage.length - 1; i >= 0; i--) {
       const key = storage.key(i);
-      if (key?.startsWith(ghostKey(RANDOM)) && !kept.has(key)) storage.removeItem(key);
+      if (key?.startsWith(ghostKey(prefix)) && !kept.has(key)) storage.removeItem(key);
     }
-    storage.setItem(RECENT, JSON.stringify(keep));
+    if (keep.length) storage.setItem(list, JSON.stringify(keep)); else storage.removeItem(list);
   }
 
-  private recent(id: string): string[] {
+  private recent(prefix: string, id: string): string[] {
     let list: unknown;
-    try { list = JSON.parse(this.storage().getItem(RECENT) ?? '[]'); } catch { /* Start a new list. */ }
-    return [...(Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string' && x !== id) : []), id].slice(-MOST_RANDOM);
+    try { list = JSON.parse(this.storage().getItem(recentKey(prefix)) ?? '[]'); } catch { /* Start a new list. */ }
+    return [...(Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string' && x.startsWith(prefix) && x !== id) : []), id].slice(-MOST_RECENT);
   }
 
   get(id: string): StageRecord | null { return this.books[bookOf(id)]![id] ?? null; }
@@ -157,8 +159,13 @@ export class Records {
       storage.removeItem(key);
       this.write(book, JSON.stringify(entries));
       if (!ghost) return;
-      if (id.startsWith(RANDOM)) this.forget(this.recent(id));
-      this.write(key, ghost);
+      const prefix = book === ASCENT ? MOUNTAIN : id.startsWith(RANDOM) ? RANDOM : null;
+      if (!prefix) return this.write(key, ghost);
+      const recent = this.recent(prefix, id);
+      while (recent.length) {
+        try { this.forget(prefix, recent); storage.setItem(key, ghost); return; }
+        catch { recent.shift(); } // trade only the oldest film on the same list
+      }
     } catch { /* A full store should never interrupt results. */ }
   }
 
@@ -170,7 +177,7 @@ export class Records {
     this.books = emptyBooks();
     try {
       const storage = this.storage();
-      storage.removeItem(RECORDS); storage.removeItem(ASCENT);
+      storage.removeItem(RECORDS); storage.removeItem(ASCENT); storage.removeItem(recentKey(MOUNTAIN)); storage.removeItem(recentKey(RANDOM));
       for (let i = storage.length - 1; i >= 0; i--) {
         const key = storage.key(i);
         if (key?.startsWith(ghostKey(''))) storage.removeItem(key);

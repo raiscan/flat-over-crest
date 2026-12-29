@@ -54,14 +54,53 @@ test('gold beats all seven in the same class, and changing my time leaves theirs
   }
 });
 
+function shelf(marks: Map<string, string>, room = 5 * 1024 * 1024): Storage {
+  return {
+    get length() { return marks.size; }, key: (n: number) => [...marks.keys()][n] ?? null,
+    getItem: (k: string) => marks.get(k) ?? null, removeItem: (k: string) => { marks.delete(k); }, clear: () => marks.clear(),
+    setItem(k: string, v: string) {
+      let size = k.length + v.length;
+      for (const [key, value] of marks) if (key !== k) size += key.length + value.length;
+      if (size > room) throw new Error('QuotaExceeded');
+      marks.set(k, v);
+    },
+  };
+}
+
+test('in five MiB the last five mountain films fit beside the other roads, and every machine keeps its medal', () => {
+  const storage = shelf(new Map()), records = new Records(() => storage), run = { best: 386, splits: [386], medal: 'silver' as const };
+  const road = 'glen-1', random = 'random-glen-8.8000.0.5.glen_mist', ids = garage.map(noseKey);
+  for (const id of [road, random]) records.save(id, run, 'r'.repeat(240_000));
+  for (const id of ids) records.save(id, run, 'm'.repeat(350_000));
+  const next = new Records(() => storage);
+  for (const id of [road, random]) expect(next.ghost(id)?.length).toBe(240_000);
+  for (const id of ids) expect(next.get(id)).toEqual(run);
+  expect(ids.filter(id => next.ghost(id))).toEqual(ids.slice(-5));
+  const again = ids.at(-5)!, real = kept(again, true);
+  next.save(again, { ...run, best: 385 }, 'better'); next.save(real, run, 'real');
+  expect(next.ghost(again)).toBe('better'); expect(next.ghost(real)).toBe('real'); expect(next.ghost(ids.at(-4)!)).toBeNull();
+});
+
+test('a mountain film can only displace another mountain film, and those make room for a career first', () => {
+  const storage = shelf(new Map(), 5000), records = new Records(() => storage), run = { best: 320, splits: [320], medal: null };
+  const road = 'glen-1', random = 'random-glen-1', a = noseKey('vesper'), b = noseKey('conker');
+  const film = (id: string, size: number) => records.save(id, run, 'x'.repeat(size));
+  film(road, 1200); film(random, 1000); film(a, 1500); film(b, 1800);
+  expect(records.ghost(a)).toBeNull(); expect(records.ghost(b)?.length).toBe(1800);
+  film(noseKey('six'), 250); expect(records.ghost(b)?.length).toBe(1800);
+  records.store.setItem('foc.v1.privateer', 'x'.repeat(2000));
+  expect(records.ghost(b)).toBeNull(); expect(records.ghost(random)?.length).toBe(1000);
+  film(a, 900); expect(records.ghost(a)).toBeNull(); expect(records.ghost(random)?.length).toBe(1000);
+  records.store.setItem('foc.v1.privateer', 'x'.repeat(3000));
+  expect(records.ghost(random)).toBeNull(); expect(records.ghost(road)?.length).toBe(1200);
+  const next = new Records(() => storage);
+  for (const id of [road, random, a, b]) expect(next.get(id)).toEqual(run);
+});
+
 test('a time on the mountain leaves the old roads and the four hills untouched', () => {
   const marks = new Map([['foc.v1.climb', '{"sand":{"height":65}}'], ['foc.v1.climb.cheese', '{"height":64}'], ['foc.v1.cheese', '{"open":true}'], ['foc.v1.carmedals', '{"vesper":{"glen-1":[3,143,140]}}'], ['foc.v1.records', '{"glen-1":{"best":145,"medal":"silver","splits":[145]}}']]);
   const original = new Map(marks);
-  const storage = {
-    get length() { return marks.size; }, key: (n: number) => [...marks.keys()][n] ?? null,
-    getItem: (k: string) => marks.get(k) ?? null, setItem: (k: string, v: string) => { marks.set(k, v); },
-    removeItem: (k: string) => { marks.delete(k); }, clear: () => marks.clear(),
-  };
+  const storage = shelf(marks);
   const a = new Records(() => storage), b = new Records(() => storage);
   const id = noseKey('vesper'), real = kept(id, true), film = 'foc.v1.ghost.' + id;
   const save = (r: Records, at: string, best: number) => r.save(at, { best, medal: 'silver', splits: [best] }, 'film ' + best);
