@@ -28,7 +28,7 @@ export class Flight {
   // Firing the jack straight away could turn a kerb into a jump of its own.
   button(car: VehicleState, pressed: boolean): boolean {
     const front = !car.wheels[0].contact && !car.wheels[1].contact;
-    if (pressed && !this.down && front && !car.airTime && !car.shed?.[1]) this.held = true;
+    if (pressed && !this.down && front && !car.airTime && (!car.shed || car.shed[0] === 1)) this.held = true;
     this.down = pressed;
     if (!this.held) return pressed;
     if (front && !car.airTime) return false;

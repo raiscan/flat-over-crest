@@ -115,3 +115,11 @@ test('only Pogo can use the run up to a wheelie, and only if the back wheels rea
   expect(drive(true, .03)).toBe(0);
   expect(drive(false, .13)).toBe(0);
 });
+
+test('after a charge, the garage jet still takes an early tap on the next jump', () => {
+  const { car, flight, wheels } = attempt();
+  car.shed = [1, 4, 0, 0]; // fully charged, with the previous shot still on the clock
+  wheels(false, true); expect(flight.button(car, true)).toBe(false);
+  wheels(false, false); car.airTime = STEP;
+  expect(flight.button(car, false)).toBe(true);
+});

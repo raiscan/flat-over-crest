@@ -245,6 +245,7 @@ class Rally {
   private cheer = 0;
   private flowers = false;
   private oleUntil = 0;
+  private roseAt = 0;
   private airDistance = 0;
   private longestJump = 0;
   private rumbleAt = 0;
@@ -828,7 +829,7 @@ class Rally {
     const { rwc, rxwc, dust } = this.requested!.options;
     this.deeds = !this.records.trying /* a gift that is gone tomorrow is none */ && !this.job && !this.hired && !this.duel?.racing && rwc === undefined && rxwc === undefined && dust === undefined;
     this.flowers = (monster(this.activeCar) || this.activeCar === 'moonster') && (this.deeds || !!this.duel?.racing && !this.records.trying);
-    this.oleUntil = 0;
+    this.oleUntil = this.roseAt = 0;
     this.shed.begin(); this.pressing = false; this.hud.presses = 0; this.record = this.job || fun ? null : this.records.get(id);
     const { help } = this.settings; // whoever cannot be seen does not race
     const comes = stage.props.find(p => p.type === 'passer'); this.passer = comes && !this.against && !this.pack.length && !this.duel?.racing && Passer.comesFor(this.activeCar) ? new Passer(stage.road, loaded.ground, comes.s, Math.sign(comes.d) || 1, legend()) : null;
@@ -1074,6 +1075,7 @@ class Rally {
       if (!finish) this.recovery(controls, beforeS);
       if (flight?.step(car, beforeAir, flown, speed, this.activeCar === 'pogo')) {
         if (!this.shed.rose) {
+          this.roseAt = this.clock;
           this.purse.roses();
           const frame = this.activeCar, body = bodyFor(frame, this.activeTruck?.body);
           this.shed.rose = monster(frame) && body && !this.purse.owns('car:moonster') ? this.shed.catchRose(frame, body.id) : 'cheer';
@@ -1326,7 +1328,7 @@ class Rally {
     scene.car = car; scene.pillion = this.settings.coDriver !== 'off' && !this.current?.stage.road.lap; // round a circuit everybody is alone
     if (replay) { this.reel.time = this.playback.time; scene.reel = this.reel; } else scene.reel = null;
     const ghostTime = Math.max(0, this.clock - STEP + this.accumulator);
-    scene.rose = state === 'running' && this.oleUntil ? ghostTime - this.oleUntil + CHEER : undefined;
+    scene.rose = state === 'running' && this.roseAt ? ghostTime - this.roseAt : undefined;
     if (this.verge) scene.parked = state === 'menu' ? null : this.verge.show(car, replay ? this.playback.time : ghostTime);
     scene.ghost = this.ghost && state === 'running' && ghostTime <= this.ghost.duration ? this.ghost.sample(ghostTime) : null;
     scene.lens = isPhoto || replay && this.replayView === 0 ? this.lens : null;

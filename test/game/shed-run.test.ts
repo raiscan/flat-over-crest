@@ -362,6 +362,26 @@ test('only the driver who just landed gets the flower, never the film or the res
   }
 });
 
+test('two good jumps in a run get two cheers but the first rose stays in the tread', async () => {
+  host.resetProgress(); game.shed.open('stilts'); game.settings({ car: 'stilts' });
+  await game.start('glen-1'); game.skipCountdown(); game.drive(gas()); pictures(3);
+  const c = game.state.car!;
+  const jump = () => {
+    c.vel[1] = 5; c.vel[2] = -28; pictures(2);
+    game.drive({ ...gas(), aero: true }); pictures(1); game.drive(gas()); pictures(33);
+    expect(root.querySelector('.foc-ole')?.textContent).toBe('OLÉ!');
+    return game.state.scene.rose!;
+  };
+  const first = jump(), cheer = root.querySelector('.foc-ole');
+  expect(first).toBeGreaterThan(1.32);
+  pictures(24); expect(c.shed![1]).toBe(0);
+  const second = jump();
+  expect(root.querySelector('.foc-ole')).not.toBe(cheer);
+  expect(second).toBeGreaterThan(first + 4);
+  expect(game.shed.roses).toBe(1);
+  game.finish(); game.replay(); pictures(1); expect(game.state.scene.rose).toBeUndefined(); menus.nav('back'); host.quit();
+});
+
 test('one rose per truck, kept even when the winning run stops short', async () => {
   host.resetProgress(); game.shed.open('all');
   for (const [body, expected] of [['pickup', 1], ['pickup', 'again'], ['hometime', 2], ['nobumping', 3], ['pickup', 'cheer']] as const) {
