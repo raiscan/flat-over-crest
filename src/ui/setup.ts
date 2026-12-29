@@ -136,7 +136,7 @@ const KITS: Kit[] = [
     { word: 'Team', note: 'The team picks the tyres for you.', pic: teamPic },
     { word: 'Gravel', note: 'Big blocks. They bite into stones and dirt.', farm: 'Big bars. They dig into soft ground.', pic: () => tyrePic('gravel') },
     { word: 'Road', note: 'Smooth. They stick to a hard road, even in the rain.', truck: 'Smooth ribs. The grooves let the rain out.', pic: () => tyrePic('road') },
-    { word: 'Snow', note: 'Steel studs. They hold on to snow and ice.', farm: 'Steel chains. They hold on to snow and ice.', truck: 'Steel chains on every wheel for snow and ice.', pic: () => tyrePic('snow') },
+    { word: 'Snow', note: 'Little steel spikes. They hold on to snow and ice.', farm: 'Steel chains. They hold on to snow and ice.', truck: 'Steel chains on every wheel for snow and ice.', pic: () => tyrePic('snow') },
   ], get: f => (f.tyres === 'team' ? 0 : TYRES.indexOf(f.tyres) + 1), set: (f, i) => { f.tyres = i ? TYRES[i - 1]! : 'team'; }, best: w => TYRES.indexOf(w.tyres) + 1 },
   three('springs', 'Springs', [
     { word: 'Soft', note: 'The car can bounce. Good on a bumpy road.', pic: () => springPic(-1) },

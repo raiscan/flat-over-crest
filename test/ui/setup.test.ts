@@ -31,7 +31,7 @@ test('changing vehicles changes the snow picture and the spoken note together', 
       settings.car = id; const fit = settings.cars[id].fit, chains = id === 'bull' || TRUCKS.some(t => t === id);
       fit.tyres = 'snow'; screen.enter();
       const snow = screen.el.querySelectorAll('.foc-tile')[3].firstElementChild!;
-      expect(screen.says()[2]).toContain(chains ? 'chains' : 'studs');
+      expect(screen.says()[2]).toContain(chains ? 'chains' : 'spikes');
       expect(!!snow.querySelector('circle')).toBe(!chains);
       expect([...snow.querySelectorAll('ellipse')].some(e => e.getAttribute('stroke-dasharray'))).toBe(chains);
       fit.tyres = 'road'; expect(screen.says()[2].includes('ribs')).toBe(TRUCKS.some(t => t === id));
