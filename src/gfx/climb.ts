@@ -7,6 +7,23 @@ import type { Extra } from './place/index.ts';
 import type { Renderer } from './renderer.ts';
 import { bindShadow, compileSurface, type SurfacePrograms } from './surface.ts';
 
+/** Follow the ground up to the mark. A line across the map would get every rib wrong.
+ * The ledge is too narrow for a flag in the rider's tracks. Let it fly out over the drop. */
+export function hillPost(hill: Hill, ground: Ground, x: number, y: number, flag: boolean, at?: number) {
+  const rock = hill.hill === 'rock', hand = rock ? (flag ? 1 : -1) : Math.sign(x);
+  if (rock) at = undefined;
+  const nearEdge = (s: number) => rock ? shelf(s) + (flag ? room(s) - .14 : -room(s)) : x;
+  let lo = at ?? 25, hi = at ?? (rock ? hill.length : hill.length + 1);
+  for (let i = 0; i < 16; i++) {
+    const m = (lo + hi) / 2;
+    if (ground.height(nearEdge(m), -m) < y) lo = m; else hi = m;
+  }
+  const z = -(lo + hi) / 2; x = nearEdge(-z);
+  if (at !== undefined) y = ground.height(x, z);
+  if (Math.abs(ground.height(x, z) - y) > .08) return;
+  return { x, y, z, hand };
+}
+
 export class HillPosts implements Extra {
   private readonly programs: SurfacePrograms;
   private boards?: Mesh;
@@ -52,39 +69,40 @@ export class HillPosts implements Extra {
     const { hill, ground, r: { g } } = this, feet = this.feet = this.imperial(), spacing = feet ? 30 * .3048 : 10;
     const page = new OffscreenCanvas(256, 2048), c = page.getContext('2d')!;
     const v: number[] = [], index: number[] = [];
-    // Work up each line until the ground meets this mark. The flat line across a map would get every rib wrong.
-    const post = (x: number, y: number, row: number, flag = false, at?: number) => {
-      const nearEdge = (s: number) => hill.hill === 'rock' && at === undefined ? shelf(s) + Math.sign(x) * (room(s) - (flag ? .37 : .25)) : x;
-      let lo = at ?? 25, hi = at ?? hill.length + 1;
-      for (let i = 0; i < 16; i++) { const m = (lo + hi) / 2; if (ground.height(nearEdge(m), -m) < y) lo = m; else hi = m; }
-      const z = -(lo + hi) / 2, hand = Math.sign(x); x = nearEdge(-z);
-      if (at !== undefined) y = ground.height(x, z);
-      if (Math.abs(ground.height(x, z) - y) > .08) return;
+    const rock = hill.hill === 'rock';
+    let above = 0;
+    const post = (line: number, height: number, row: number, flag = false, at?: number) => {
+      const mark = hillPost(hill, ground, line, height, flag, at);
+      if (!mark) return;
+      const { x, y, z, hand } = mark;
+      // If the two flags are at the same height, fly ours above the rival's.
+      if (rock && flag && at === undefined && this.best && Math.abs(y - this.best.height) < 1.2) above = 1.2 + Math.max(0, y - this.best.height);
+      const extra = at === undefined ? 0 : above;
       const centre = flag ? x + 1 : x;
       const quad = () => { const i = v.length / 12; index.push(i, i + 1, i + 2, i, i + 2, i + 3); };
       for (let k = 0; k < 6; k++) {
-        const a = Math.PI * k / 3, b = a + Math.PI / 3, top = flag ? 2.52 : 1.66;
+        const a = Math.PI * k / 3, b = a + Math.PI / 3, top = flag ? 2.52 + extra : 1.66;
         quad();
         for (const [t, h] of [[a, -.15], [b, -.15], [b, top], [a, top]]) {
           const sx = Math.sin(t), sz = Math.cos(t);
           v.push(x + sx * .045, y + h, z + sz * .045, h, sx, 0, sz, -1, 0, centre, y + 1.5, z);
         }
       }
-      const yaw = -.31 * (hill.hill === 'rock' ? hand : Math.sign(x)), sx = Math.sin(yaw), sz = Math.cos(yaw);
+      const yaw = -.31 * hand, sx = Math.sin(yaw), sz = Math.cos(yaw);
       if (flag) {
         for (let part = 0; part < 12; part++) {
           quad();
           for (const [k, b] of [[0, -1], [1, -1], [1, 1], [0, 1]]) {
-            const u = (part + k) / 12, reach = .04 + (hill.hill === 'rock' ? 1.6 : 2.3) * u;
-            v.push(x + reach * sz, y + 2.03 + b * .47 - u * .09, z - reach * sx, -1 - u, sx, 0, sz, .01 + u * .98, (row + .5 - b * .48) / 16, centre, y + 1.5, z);
+            const u = (part + k) / 12, reach = .04 + (rock ? 1.6 : 2.3) * u;
+            v.push(x + reach * sz, y + 2.03 + extra + b * .47 - u * .09, z - reach * sx, -1 - u, sx, 0, sz, .01 + u * .98, (row + .5 - b * .48) / 16, centre, y + 1.5, z);
           }
         }
         return;
       }
       quad();
       for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-        const out = .12 * (1 + b);
-        v.push(x + a * .72 * sz + out * sx, y + 2.05 + b * .43, z - a * .72 * sx + out * sz, 0, sx, -.28, sz, .5 + a * .49, (row + .5 - b * .48) / 16, centre, y + 1.5, z);
+        const out = .12 * (1 + b), side = a * (rock ? .61 : .72);
+        v.push(x + side * sz + out * sx, y + 2.05 + b * .43, z - side * sx + out * sz, 0, sx, -.28, sz, .5 + a * .49, (row + .5 - b * .48) / 16, centre, y + 1.5, z);
       }
     };
     for (let i = 1; i * spacing < hill.rise - 1; i++) {

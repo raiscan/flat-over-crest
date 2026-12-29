@@ -1,4 +1,7 @@
 import { expect, test } from 'bun:test';
+import { hillPost } from '../../src/gfx/climb.ts';
+import { HILLS, shelf } from '../../src/shared/climb.ts';
+import { createGround, generateStage } from '../../src/stage/index.ts';
 import { Tracks, TRACK_SIZE } from '../../src/gfx/fx/tracks.ts';
 import type { Renderer } from '../../src/gfx/renderer.ts';
 
@@ -22,4 +25,17 @@ test('the same picture keeps the grooves up the whole hill, and no stroke joins 
   expect(clears).toBe(2);
   tracks.stage(); roll(0); roll(144); tracks.clear(); roll(144);
   expect(clears).toBe(5); expect(rect.at(-1)).toEqual([2, -144, 1 / TRACK_SIZE, 1]);
+});
+
+test('on the ledge even a best mark at the top flies over the drop, with the boards against the wall', async () => {
+  const rock = HILLS.find(h => h.hill === 'rock')!, g = createGround(await generateStage(rock));
+  for (const height of [rock.bronze, rock.silver, 66, 71, rock.rise]) {
+    const board = hillPost(rock, g, 5, height, false)!;
+    expect(board.x - shelf(-board.z)).toBeLessThan(-1.2);
+    for (const s of [undefined, 80]) {
+      const flag = hillPost(rock, g, -3, height, true, s)!;
+      expect(flag.x - shelf(-flag.z)).toBeGreaterThan(1.1);
+      expect(g.height(flag.x, flag.z)).toBeCloseTo(height, 2);
+    }
+  }
 });
