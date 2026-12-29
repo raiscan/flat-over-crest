@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { brotliCompressSync } from 'node:zlib';
 import { BodyKit, type Body, type Monster, type V, type Steps, type Hinge } from '../src/gfx/monsters/body.ts';
+import { tile } from '../src/gfx/monsters/surface.ts';
 import { Signs } from '../src/gfx/monsters/sign.ts';
 import { assemble } from '../src/gfx/monsters/coach.ts';
 import { add, cross, sub } from '../src/gfx/monsters/kit.ts';
@@ -218,7 +219,9 @@ export function checkBody(body: Body, bytes: number) {
   return body.frames.flatMap(id => {
     // The three distances share their print and the same forty material slots. Check the actual packing order.
     const sheet = new Signs(), row = [1, 2, 0].map(lod => checkShell(id, lod, body, sheet)).sort((a, b) => a.lod - b.lod);
-    if (new Set(row.flatMap(r => r.finishes)).size > 40) throw Error(body.id + ' uses more than 40 materials between the three distances.');
+    const finishes = new Set(row.flatMap(r => r.finishes));
+    if (new Set([...finishes].map(tile).filter(Boolean)).size > 8) throw Error(body.id + ' uses more than 8 textures between the three distances.');
+    if (finishes.size > 40) throw Error(body.id + ' uses more than 40 materials between the three distances.');
     sheet.print();
     for (const i of [1, 2]) {
       if (row[i].triangles >= row[i - 1].triangles) throw Error(body.id + ' needs a simpler shape at distance ' + i);

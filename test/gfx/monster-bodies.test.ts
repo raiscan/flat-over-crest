@@ -388,3 +388,32 @@ test('a tooth breaks away from the moving jaw, then starts at its pin after a re
   s.update(m);
   expect(tooth().at).toEqual([0, 3, -1]); expect(tooth().q[3]).toBe(1);
 });
+
+test('bristles in two colours share one layer and leave the plain pickup alone', async () => {
+  const g = new Device(plugIn()), original = pickup.draw;
+  let model: CarModel | undefined;
+  try {
+    model = await CarModel.load(g, 'pogo');
+    expect(model.names.some(n => n.startsWith('bristle_'))).toBe(false);
+    model.dispose(); model = undefined;
+    const stub = spyOn(pickup, 'draw').mockImplementation(k => {
+      original(k);
+      k.bundle('#d89452', [0, k.roof, 0], [.06, k.roof + .24, 0], [0, 1, 0], .05, .08, 7, 4, true);
+      k.nap('#762812', [1, 0, 0], m => k.box(m, [.26, k.roof, 0], [.3, .12, .26]));
+    });
+    try { model = await CarModel.load(g, 'pogo'); } finally { stub.mockRestore(); }
+    const layer = (name: string) => model!.materials[model!.names.indexOf(name) * 8 + 7];
+    const strand = layer('bristle_d89452');
+    expect(strand).toBeGreaterThanOrEqual(0); expect(strand).toBeLessThan(8);
+    expect(strand).toBe(layer('bristle_762812'));
+    expect(strand).not.toBe(layer('rubber'));
+  } finally { model?.dispose(); unplug(); }
+});
+
+test('the ninth texture fails the bench even if only used at a distance', () => {
+  const tooMany = draw(k => {
+    const names = k.lod ? ['wood', 'scales', 'fur', 'privet', 'torch'] : ['fabric', 'matt', 'rubber', 'bristle_631b13'];
+    names.forEach((m, i) => k.box(m, [.16 * i, k.roof, k.cab], [.11, .12, .24]));
+  });
+  expect(() => checkBody(tooMany, 0)).toThrow('8 textures');
+});
