@@ -183,7 +183,7 @@ class Rally {
   };
   private readonly splitEvent: SplitEvent = { index: 0, finish: false, time: 0, delta: NaN, against: 'none' };
   private readonly reel: Reel = ((tape: RunTape, race: Rally) => ({
-    time: 0, events: tape.events, get duration() { return tape.duration; }, sample: (time: number, out: VehicleState) => tape.sample(time, out),
+    time: 0, events: tape.events, repairs: tape.repairs, get duration() { return tape.duration; }, sample: (time: number, out: VehicleState) => tape.sample(time, out),
     get rival() { return race.current?.stage.spec.place === 'medina' && race.world?.company ? race.foe : null; },
   }))(this.tape, this);
   private readonly playback: ReplayFrame = { time: 0, duration: 0, playing: false, speed: 1, cameraName: REPLAY_VIEWS[0].name };

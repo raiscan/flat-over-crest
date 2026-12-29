@@ -782,6 +782,8 @@ export interface Reel {
   /** The other driver in this race, never a personal ghost. */
   rival?: { sampleCar(time: number, out: VehicleState): CarId | null } | null;
   time: number; readonly duration: number; sample(time: number, out: VehicleState): unknown;
+  /** Back on the road repairs the car. The first event after each repair, in tape order. */
+  readonly repairs?: readonly { time: number; first: number }[];
   /** To put what has already landed back in its place after winding through a throw. */
   readonly events?: readonly { time: number; event: SimEvent }[];
 }

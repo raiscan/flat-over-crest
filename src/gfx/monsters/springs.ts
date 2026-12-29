@@ -130,7 +130,12 @@ export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
   function update(m: Moment) {
     const time = motion.time = m.reel?.time ?? m.time, tape = m.reel?.events, { car } = m;
     const still = m.parked && !(m.race?.shed?.red && car.shed?.[2]);
-    if (time < when || still || (tape && time > when + .24)) reset();
+    if (time < when || still || m.reel && (time > when + .24 || !m.dt && time !== when)) reset();
+    const seek = m.reel && when < 0;
+    if (seek && m.reel?.repairs) for (const repair of m.reel.repairs) {
+      if (repair.time > time) break;
+      cursor = repair.first;
+    }
     bend.start(car, time, when >= 0 && time > when && time - when < .16);
     motion.bend = time - bend.when; motion.bendSpeed = bend.speed;
     when = time;
@@ -184,6 +189,8 @@ export function springs(hinges: readonly Hinge[], id: Monster = 'pogo') {
         + (spec.horn ?? 0) * up + (spec.move?.(motion) ?? 0)
         + (spec.flutter ? spec.flutter * speed * (Math.sin(time * omega + p.phase) + .38 * Math.cos(time * omega * 1.63)) : 0);
       const goal = still ? 0 : Math.max(low, Math.min(limit, p.broken ? limit * .91 + .52 * swing : target));
+      // The first picture after winding the film can stay on screen for ever.
+      if (seek) p.angle = goal;
       for (let i = 0; i < n; i++) {
         p.rate += (omega * omega * (goal - p.angle) - 2 * (spec.damping ?? .32) * omega * p.rate) * h;
         p.angle = Math.max(low, Math.min(limit, p.angle + h * p.rate));
