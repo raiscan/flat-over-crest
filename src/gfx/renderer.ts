@@ -117,7 +117,7 @@ export class Renderer {
     this.air = AIRS[stage.spec.look];
     if (stage.spec.hill === 'grass') this.air = { ...this.air, rain: .46, wet: .82, lampPower: 2.4, fog: { ...this.air.fog, banks: .036, density: .00061, haze: .0003 } };
     else if (stage.spec.hill) this.air = { ...this.air, sunSide: stage.spec.hill === 'sand' ? -1.88 : 1.94 };
-    if (stage.spec.practice) this.air = { ...this.air, sunSide: -1.25, sunElevation: .32 };
+    if (stage.spec.practice) this.air = { ...this.air, sunSide: -1.25, sunElevation: .32, wet: 0, fog: { ...this.air.fog, banks: 0 } };
     const look = this.soil = stage.spec.practice ? PRACTICE : stage.spec.hill ? BANKS[stage.spec.hill] : GROUNDS[stage.spec.place]; this.wind[0] = 0.8; this.wind[1] = 0.6;
     // the soil of a place weighs 90 MB: two stages of one place share it, and it goes when another place comes
     const old = this.layers, drop = (l: { color: Tex; normal: Tex }) => { this.g.freeTexture(l.color); this.g.freeTexture(l.normal); }, fresh = old && this.layersOf === look ? null : loadLayers(this.g, look, layerSize, d => step(d * 0.6));
@@ -131,6 +131,8 @@ export class Renderer {
       draw: (pass, i, ids) => { const s = slots[slot(pass === 'g' ? 'main' : pass, i)]; t.draw(pass, ids, s.base, s.count, p => { this.underfoot?.(p); if (pass === 'probe') bindShadow(this.g, p, this.shadows.target.depth); else if (pass === 'g') { if (this.marks) this.marks.bind(p); else p.t('uTrackMap', this.black); } }); },
     });
     this.flora?.dispose(); this.flora = new Flora(this.g, look.defines, () => this.shadows.target.depth); this.flora.walls = look.walls ?? null; await this.flora.load(stage.scatter, this.library, layerSize, d => step(0.6 + d * 0.4), lateLook(stage.spec.place)?.sight);
+    // All three woods are in view from the pits. Let the distant trees turn into pictures sooner here.
+    if (stage.spec.practice) this.flora.kinds = this.flora.kinds.map(k => ({ ...k, ends: k.ends.map(d => d * .58) }));
     if (stage.spec.hill === 'rock') {
       // The whole wall is in view at once. Keep its outline, but reserve the fine stone for the few metres by the wheels.
       this.flora.kinds = this.flora.kinds.map(k => {

@@ -5,7 +5,7 @@ import { moose } from './moose.ts';
 
 /** The same program and eight layers as the circuit. The last hard surface here is packed snow. */
 const base = moose.ground;
-export const PRACTICE = ground(base.back, base.open, base.layers.map((l, i) => i === 6 ? { name: 'snow_packed', size: 2.5, bump: 1, road: true, tint: [.60, .72, .87] } : i === 4 || i === 5 ? { name: 'snow_fresh', size: 2.2, bump: 1 } : l), base.head, base.defines);
+export const PRACTICE = ground(base.back, base.open, base.layers.map((l, i) => i === 6 ? { name: 'noel_fresh', size: 2.5, bump: 1, road: true, tint: [.57, .675, .80] } : i === 4 || i === 5 ? { name: 'snow_fresh', size: 2.2, bump: 1 } : l), base.head, base.defines);
 
 const white: [number, number, number] = [.86, .94, 1];
 export function cannon(floor: number): OwnAir {

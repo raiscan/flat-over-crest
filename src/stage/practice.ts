@@ -102,7 +102,7 @@ function cut(road: RoadData, noise: Noise2, near: ReturnType<typeof survey>) {
 
 function wood(out: Collector, h: (x: number, z: number) => number, noise: Noise2, near: ReturnType<typeof survey>) {
   const rng = new Rng(SPARE_MILE.seed, 401);
-  for (let i = 0; i < 23500; i++) {
+  for (let i = 0; i < 6800; i++) {
     const x = rng.range(-645, 645), z = rng.range(-680, 590), p = near(x, z), d = Math.abs(p.d), yard = lane(x, z);
     const cold = snow(x, z) > .64, trees = cold ? EARLY.fjell : EARLY.jarvi;
     if (d < 12 || yard < 8 || (x - CANNON.x) ** 2 + (z - CANNON.z) ** 2 < 230) continue;
