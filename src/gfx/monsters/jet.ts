@@ -334,14 +334,14 @@ export const ignition = [
 ] as const;
 
 /** The soft plume belongs to the exhaust effects. Keep the sight line through
- * the nozzle open, with only four little shock diamonds on its axis. */
+ * the nozzle open, with three pale shock diamonds on its axis. */
 export function afterburner(k: BodyKit) {
   const far = k.lod === 2, n = k.pick(14, 8, 5);
-  const colours = ['bulb_fffbe2', 'bulb_ffe677', fire, hot];
+  const colours = ['bulb_d5f4ff', 'bulb_fffbe2', 'bulb_ffce80'];
   const profile = far ? [[-1, .035], [0, 1], [1, .026]] :
     [[-1, .016], [-.132, .94], [0, 1], [.132, .94], [1, .013]];
   for (let i = 0; i < colours.length; i++) {
-    const z = 3.649 + .944 * i - .032 * i * i, length = .306 - .04 * i, r = .091 - .014 * i;
+    const z = 3.592 + .751 * i, length = .248 - .035 * i, r = .082 - .013 * i;
     const phase = i * 2.14, x = Math.cos(phase), y = Math.sin(phase);
     // Two overlapping lobes swell apart as the burner opens. Even the first
     // stays under 20 cm across. Successive compressions move a little further aft.

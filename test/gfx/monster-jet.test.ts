@@ -14,7 +14,7 @@ import { plugIn, unplug } from './fakecard.ts';
 
 const mount: Place = { at: [0, outlet.height, outlet.pivot], q: [0, 0, 0, 1] };
 
-test('one burst, a hollow stream faster than the truck, then the last tongues', () => {
+test('the jet stays on axis, overshoots, then leaves a short blue core inside a longer flame', () => {
   const car = vehicleState(), nozzle = new Burner(), jets: number[][] = [];
   const specks = { add: (...a: number[]) => jets.push(a) } as unknown as Specks;
   car.shed = [1, 0, 0, 0]; car.vel[2] = -44;
@@ -25,15 +25,22 @@ test('one burst, a hollow stream faster than the truck, then the last tongues', 
   }
   expect(frame(0, 0)).toBe(0);
   expect(frame(1, 1)).toBe(10);
-  for (const [at, kind, x, y, z, , , vz, , , life] of jets) {
-    expect(kind).toBe(SPECK.Flame);
-    expect(Math.hypot(x, y - outlet.height)).toBeCloseTo(.6 * outlet.radius);
-    expect(z + car.vel[2] * (1 / 60 - at)).toBeCloseTo(outlet.z, 5);
-    expect(vz).toBeGreaterThan(0);
-    expect((vz - car.vel[2]) * life).toBeCloseTo(3.84, 1);
-  }
+  const reach = (p: number[]) => (p[7] - car.vel[2]) * p[10];
+  expect(Math.max(...jets.map(reach))).toBeGreaterThan(4.2);
   expect(frame(2, 1)).toBe(2);
-  expect(frame(3, 0)).toBe(4);
+  const cold = jets.find(p => p[17] > p[15])!, warm = jets.find(p => p[17] <= p[15])!;
+  expect(reach(cold)).toBeGreaterThan(1.4); expect(reach(cold)).toBeLessThan(2);
+  expect(reach(warm)).toBeGreaterThan(3.4); expect(reach(warm)).toBeLessThan(4.1);
+  expect(warm[9]).toBeGreaterThan(outlet.radius * .85); expect(cold[9]).toBeLessThan(warm[9] * .6);
+  for (const [at, kind, x, y, z, , , vz] of jets) {
+    expect(kind).toBe(SPECK.Flame);
+    expect(Math.hypot(x, y - outlet.height)).toBeLessThan(.07);
+    expect(z + car.vel[2] * (2 / 60 - at)).toBeCloseTo(outlet.z, 5);
+    expect(vz).toBeGreaterThan(0);
+  }
+  car.shed![2] = 0; jets.length = 0;
+  const smoke = nozzle.draw(specks, car, mount, [7, 2, 3], 3 / 60, 1 / 60, false, () => .5);
+  expect(smoke).toBeTruthy(); expect(jets).toHaveLength(3);
   expect(frame(4, 0)).toBe(0);
 });
 
@@ -44,7 +51,7 @@ test('no second of button taps costs more than three sets of exhaust flames on t
     const specks = { add: () => count++ } as unknown as Specks;
     for (let i = 1; i <= 5 * hz; i++) {
       car.shed = [1, 0, i % 2, 0];
-      nozzle.draw(specks, car, mount, [7, 2, 3], i / hz, 1 / hz, false, () => .5);
+      if (nozzle.draw(specks, car, mount, [7, 2, 3], i / hz, 1 / hz, false, () => .5)) count++;
       peak = Math.max(peak, count - (history[i - hz] ?? 0)); history.push(count);
     }
     expect(peak).toBeGreaterThan(90);
@@ -78,7 +85,7 @@ test('the moving engine, the replay, a second seat and a pale ghost each have th
     expect(first.some(c => c[2] < -6 && c[14] < .4)).toBeTrue();
     expect(player.tailGlow).toBeGreaterThan(1);
     ghost.pos[2] -= .5;
-    expect(tick().some(c => c[2] < -6 && c[7] > 25 && c[7] < 40)).toBeTrue();
+    expect(tick().some(c => c[2] < -6 && c[7] > 15 && c[7] < 28)).toBeTrue();
     scene.ghost = null; scene.rival = { ...rival, ghost: true };
     scene.events = [{ type: 'impact', speed: 17, kind: Hit.Wall, pos: car.pos, normal: [0, 0, 1] }]; tick();
     scene.events = [];

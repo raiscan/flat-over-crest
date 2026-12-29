@@ -344,7 +344,8 @@ class Fx implements Effects {
       if (!car.shed?.[2]) return;
       this.burners.set(mount, fire = new Burner());
     }
-    fire.draw(this.specks, car, mount, eye, now, dt, faint, () => this.rnd());
+    const tail = fire.draw(this.specks, car, mount, eye, now, dt, faint, () => this.rnd(), !!this.air.stars || !!this.air.aurora);
+    if (tail) this.puff(now, tail.x, tail.y, tail.z, tail.vx, tail.vy, tail.vz, tail.y - 3, GREY, .32, .83, .47, .37, 0, 3, .4);
   }
 
   /** two pipes that point at the sky: small flames as long as it bellows, and one with every bang when the foot comes off */
