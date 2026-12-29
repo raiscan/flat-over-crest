@@ -36,10 +36,10 @@ export class ServicePage extends Split {
     const all = book.tasks, find = (kind: Job['kind'], f?: FaultId) => all.find(t => t.job.kind === kind && (!('fault' in t.job) || t.job.fault === f)), press = (t: Task, label: string): Press => ({ label: t.price > book.money ? `${pounds(t.price - book.money)} short` : book.can(t) ? `${label}, ${t.minutes < 0 ? -t.minutes+' min back' : t.minutes ? t.minutes+' min' : 'no extra time'}${t.price ? `, ${pounds(t.price)}` : ''}` : `${label}, too late`, plan: t.minutes, step: raid || (t.job.kind === 'mend' && t.job.fault === 'tyres'), off: !book.can(t), ...(book.can(t) && penalty(e.service!.spent + t.minutes, minutes) > book.late ? { sure: laps ? 'Last row of the grid. Still?' : `+${penalty(e.service!.spent + t.minutes, minutes)} s on the ${raid ? 'stage' : 'road'}. Still?` } : {}), act: () => { if (!book.service(t.job)) { this.redraw(); return; } const pool = HOLDS[t.job.kind]; this.said = pool[(e.service!.done.length + e.week) % pool.length]!; ctx.host.sound('medal'); sh.show(null); this.redraw(); if (!this.setting && t.job.kind !== 'tea' && !this.rows.line?.id.startsWith('fault-')) this.rows.at('setup'); } });
     if (this.setting) return this.settings(m,road,all,press);
     const used = e.service.arrival ? setupMinutes(e.service.arrival,asIs(m)) : 0, done = [...e.service.done, ...(used ? ['Set-up, '+used+' min'] : [])];
-    const want = suits(road).tyres;
+    const want = suits(road, m.id, true).tyres;
     const faults = [...new Set(all.flatMap(t => ('fault' in t.job ? [t.job.fault] : [])))];
     return [{ head: raid ? 'The camp' : `Job card: ${nameOf(m.id)}`, right: raid ? stageOf(n) : faults.length ? '' : 'Clean' }, ...faults.map((f): Row => { const sev = ill(m, f), bad = sev >= TROUBLE, mend = find('mend', f)!, quick = find('bodge', f), blame = book.blame?.[f]; return { id: 'fault-'+f, k: called(m, f), note: f === 'tyres' && !bad ? tread(m) : blame ? `${atService(blame.by, book, cls)}, ${distance(blame.at, units)} in` : bad ? undefined : 'Only wear', cls: bad ? '' : 'mild', v: h('span', '', h('i', bad ? 'bad' : '', WEAR_WORD(sev)), ` ${mend.minutes} min`),
-        card: () => ({ body: [title(called(m, f), capital(WEAR_WORD(sev))), ...(f === 'tyres' ? [say(newSet(sh,m),'sig'), say(keepTyres(m))] : bad ? [say(feelOf(m, f)), say(FAULT[f].why)] : [say('Not a fault yet. It will be.')]), quick ? say(`Or the quick way: ${quick.name.toLowerCase()}. ${quick.line}`, 'dim') : null, this.quote()], buttons: [press(mend, 'Put it right'), ...(quick ? [press(quick, 'Quick')] : [])] }) }; }),
+        card: () => ({ body: [title(called(m, f), capital(WEAR_WORD(sev))), ...(f === 'tyres' ? [say(newSet(sh,m,mend.minutes),'sig'), say(keepTyres(m))] : bad ? [say(feelOf(m, f)), say(FAULT[f].why)] : [say('Not a fault yet. It will be.')]), quick ? say(`Or the quick way: ${quick.name.toLowerCase()}. ${quick.line}`, 'dim') : null, this.quote()], buttons: [press(mend, 'Put it right'), ...(quick ? [press(quick, 'Quick')] : [])] }) }; }),
       { head: 'And' },
       { id: 'setup', k: 'Set-up', note: `For ${road.name}`, v: used ? used+' min' : 'Open', card: () => ({ body: [title('Set-up',road.name), say(`The road wants ${RACK[want].toLowerCase()}. ${tread(m)}.`), say('Only changes from the way it came in take time. Put it back and the minutes come back too.', 'dim')], buttons: [{ label: 'Set up the car', act: () => this.open(true) }] }) },
       { id: 'tea', k: 'A cup of tea', note: 'Mends nothing. Never has', v: '2 min', card: () => ({ body: [title('A cup of tea'), say('The flask is on the bonnet. The bonnet is warm.'), this.quote()], buttons: [press(find('tea')!, 'Put the kettle on')] }) },
@@ -58,7 +58,7 @@ export class ServicePage extends Split {
     return p;
   }
   private settings(m: Motor, road: StageSpec, all: Task[], press: (t: Task, label: string) => Press): Row[] {
-    const { sh } = this, want = suits(road), changed = () => this.redraw();
+    const { sh } = this, want = suits(road, m.id, true), changed = () => this.redraw();
     const rows = [...fittings(sh,m,changed,road), ...controls(sh,m,changed,true)];
     const priced = rows.map((l): Row => {
       if (!('id' in l)) return l;

@@ -20,7 +20,7 @@ for (const [i, cls] of CLASSES.entries()) test.skipIf(!some.includes(cls.id))(`$
   const level = LEVELS[i]!, { roads } = level.rally, { id, year, parts } = BRING[cls.id]!, paint = { primary: '#a3342b', secondary: '#a3342b', accent: '#a3342b' };
   kept.set('foc.v1.privateer', JSON.stringify({ on: true, begun: true, seed: 77, week: 9, money: 30000, motors: [{ id, year, parts, miles: 60000, paint, ills: {}, known: [], paid: 900, side: 1 }], chosen: 0, done: LEVELS.slice(0, i + 1).flatMap(l => l.tests.map(t => t.id)), signed: Object.fromEntries(CLASSES.slice(0, i).map(c => [c.id, 2])) }));
   elsewhere(); const { book } = host.privateer; press('Career'); expect(book.open).toBe(i + 1); expect(checks(cls, book.motor!).filter(c => !c.ok)).toEqual([]); while (book.bar('rally', level.rally.id) === 'date') book.week++;
-  const { week } = book, prizes = book.prizes('rally', level.rally.id), car = book.motor!, forRoad = (n: number) => fitOf({ parts:car.parts, fit:{ ...car.fit, ...suits(roads[n]!) } });
+  const { week } = book, prizes = book.prizes('rally', level.rally.id), car = book.motor!, forRoad = (n: number) => fitOf({ parts:car.parts, fit:{ ...car.fit, ...suits(roads[n]!, car.id, true) } });
   const settings = ['tyres','springs','gears'] as const;
   book.setup(car,forRoad(0));
   expect(book.enter('rally', level.rally.id)).toBeTruthy(); play.real = true; let all = 0;
