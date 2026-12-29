@@ -25,7 +25,7 @@ let other: RivalFrame | null = null, here = true, close = Infinity, /** nobody b
 mock.module('../../src/gfx/index.ts', () => ({ createWorld: () => new Proxy({ prepare: async () => {}, carReady: async () => {}, rival: async (look: any) => { rivals.push(look?.id ?? null); }, rivals: async (looks: unknown[]) => looks.map(() => true), get company() { return here && rivals.at(-1) != null; }, standing: 'vesper', thuds: [], load: async () => {}, settled: () => new Promise<void>(ok => { drawn = ok; }), garage: () => false, shut: (it: boolean) => { shut.push(it); },
   frame: (scene: any) => { alone = scene.alone; other = scene.rival; if (other && scene.car) close = Math.min(close, Math.hypot(other.car.pos[0] - scene.car.pos[0], other.car.pos[2] - scene.car.pos[2])); } } as any, { get: (o, k) => k in o ? o[k] : () => {} }) }));
 const base = testStage(); base.notes = []; base.splits = [300];
-(Stages.prototype as any).generate = async function (spec: StageSpec) { const stage = spec.id === 'soggy-1' ? await generateStage(spec) : { ...base, spec }, made = { stage, ground: createGround(stage), preview: makePreview(stage.road, [], stage.medals) }; if (spec.id === 'glen-1') this.glen = made; return made; };
+(Stages.prototype as any).generate = async function (spec: StageSpec) { const stage = spec.hill || spec.id === 'soggy-1' ? await generateStage(spec) : { ...base, spec }, made = { stage, ground: createGround(stage), preview: makePreview(stage.road, [], stage.medals) }; if (spec.id === 'glen-1') this.glen = made; return made; };
 
 const glen = STAGES[0]!, pictures = (n: number) => { for (let i = 0; i < n; i++) frame(now += 1000 / 60); }, until = (phase: string, most = 60 * 200) => { for (let i = 0; i < most && g.game.state.phase !== phase; i++) pictures(1); expect(g.game.state.phase).toBe(phase); };
 const start = async (against?: string) => { page.startStage(glen, { ghost: false, against }); await rest(60); expect(shown.at(-1)).toBe('drive'); };
@@ -99,3 +99,26 @@ test('from the heat to the final, and into the heat again, with a controller: it
   await press(page.retry); home(); expect(results.standing.heat).toBe(true); expect(shut.at(-1)).toBe(true); await press(page.final); expect(shut.at(-1)).toBe(false); expect(g.game.state.length).toBe(4000); expect(info.roads.joker).toBeDefined(); home(); expect(results.standing.heat).toBe(false); expect(hud.race).toMatchObject({ laps: 4, joker: false }); expect(results.penalty).toBe(10);
   ear = null; Object.defineProperty(g.navigator, 'getGamepads', { value: () => [], configurable: true }); page.quit(); await rest(); expect(full).toBeGreaterThan(300); expect(headless).toBe(0); expect(g.game.state.error).toBeFalsy();
 }, 60000);
+
+test('play the whole fall straight away and take the next run on the same hill', async () => {
+  page.quit(); await rest();
+  g.game.settings({ help: 'off', car: 'vesper' });
+  await g.game.start('climb-sand'); until('running'); pictures(2);
+  const state = g.game.state, ground = state.data, coins = page.purse.coins;
+  expect(state.scene.hill).toBe('sand'); expect(hud.climbTry).toBe(1); expect(hud.climb.id).toBe('conker');
+  const saved = new Map(kept);
+  g.game.drive({ throttle: 1, brake: 0, steer: 0, handbrake: 0, shiftUp: false, shiftDown: false }); until('finished');
+  const time = g.game.now(), mark = JSON.parse(kept.get('foc.v1.climb')!)['climb-sand'];
+  expect(shown.at(-1)).toBe('hillScore'); expect(mark.time).toBeNull(); expect(mark.height).toBeGreaterThan(35);
+  page.watchReplay(); pictures(1);
+  expect(state.phase).toBe('replay'); expect(state.replay.duration - time).toBeCloseTo(6, 1);
+  page.replay({ type: 'seek', time: time + 3 }); pictures(2);
+  expect(state.scene.car.shed[1]).toBeCloseTo(3, 1);
+  page.replay({ type: 'exit' });
+  page.retry(); pictures(1);
+  expect(state.data).toBe(ground); expect(state.screen).toBe('drive'); expect(state.scene.car.s).toBeCloseTo(0, 2); expect(hud.climbTry).toBe(2);
+  pictures(90); expect(state.scene.ghost).not.toBeNull(); expect(state.scene.hillMark.height).toBe(mark.height);
+  expect(page.purse.coins).toBe(coins);
+  for (const [key, value] of saved) if (key !== 'foc.v1.climb') expect(kept.get(key), key).toBe(value);
+  page.quit(); await rest(); expect(shown.at(-1)).toBe('hills');
+});

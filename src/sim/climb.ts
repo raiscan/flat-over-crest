@@ -12,6 +12,8 @@ import type { Lean } from './shed/lean.ts';
 import { tuningFor, type Tuning } from './tuning.ts';
 
 const HZ = 120, dt = 1 / HZ;
+/** Seconds of sliding or waving at the crowd after the mark. */
+export const RUN_OUT = 6;
 export type End = 'top' | 'back' | 'stuck' | 'out' | 'rock';
 
 /** The team puts a big sprocket on the back. The road bikes already have enough torque to spin a knobbly tyre. */
@@ -237,7 +239,7 @@ export class HillBike implements Vehicle {
   }
 
   private coast(events: SimEvent[]) {
-    if (this.after >= 6) return;
+    if (this.after >= RUN_OUT) return;
     const car = this.state, top = this.end === 'top', g = this.tuning.chassis.gravity;
     this.after += dt;
     const t = this.after, slope = this.slope(), was = car.speed;

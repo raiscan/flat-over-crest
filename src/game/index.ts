@@ -8,7 +8,7 @@ import { createWorld } from '../gfx/index.ts';
 import { AIRS } from '../gfx/places.ts';
 import { Popup } from '../gfx/popup.ts';
 import { hillById, solo } from '../shared/climb.ts';
-import { HillBike } from '../sim/climb.ts';
+import { HillBike, RUN_OUT } from '../sim/climb.ts';
 import { CO_DRIVER } from '../shared/codrivers.ts';
 import { mateOf } from '../shared/onesies.ts';
 import { factsOf } from '../shared/places.ts';
@@ -957,7 +957,7 @@ class Rally {
   }
 
   private ride(bike: HillBike, from: number) {
-    if (this.phase === 'menu' || bike.after >= 6) return;
+    if (this.phase === 'menu' || bike.after >= RUN_OUT) return;
     const car = bike.state, hands = this.phase === 'finished' || this.gameControls === 'bot' ? neutral : this.gameControls ?? this.input.step(car.speed, STEP, CAR_SPEC[bike.id].shed);
     bike.step(STEP, hands, this.events);
     if (!bike.started) return;
@@ -1217,7 +1217,14 @@ class Rally {
   }
 
   private watchReplay(): void {
-    if ((!this.results && !(this.vehicle instanceof HillBike)) || this.tape.count < 2) return;
+    if (this.tape.count < 2) return;
+    if (this.vehicle instanceof HillBike) {
+      if (this.phase !== 'finished') return;
+      // Even a very quick press deserves the whole fall. Only the film wants these last few thumps.
+      const from = this.events.length;
+      for (let i = Math.round((RUN_OUT - this.vehicle.after) / STEP); i > 0; i--) this.ride(this.vehicle, this.events.length);
+      this.events.length = from;
+    } else if (!this.results) return;
     this.phase = 'replay';
     this.playback.speed = 1;
     this.playback.duration = this.tape.duration;
