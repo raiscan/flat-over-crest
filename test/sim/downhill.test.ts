@@ -55,6 +55,19 @@ test('there is a winner between steps, a soft wheel short of the line and a catc
   expect(tremor(race.live, v.state)).toBe(0);
 });
 
+test('the Kettle changes back to its old gearing and dives under braking on the way down', () => {
+  const v = new HillBike(stage, ground, 'kettle'), events: SimEvent[] = [], brake = gas(0, 0, 1);
+  v.setAids(LEVELS.medium); v.place(0); v.descend();
+  for (let i = 0; i < 300; i++) v.step(dt, go, events);
+  for (let i = 0; i < 16; i++) v.step(dt, brake, events);
+  // This is the run made before the climb changed. Both the motor and the fork use the downhill drive.
+  expect(v.state.rpm).toBeCloseTo(795.69, 2);
+  expect(v.state.wheels[0].travel).toBeCloseTo(-.02714913, 7);
+  for (let i = 0; i < 4; i++) v.step(dt, brake, events);
+  for (let i = 0; i < 1000 && !v.end; i++) v.step(dt, go, events);
+  expect(v.end).toBe('home'); expect(v.time).toBeCloseTo(6.25276017, 6);
+});
+
 test('lock the brakes, roll over the line and see the same winning wheel after a rewind', () => {
   function slide(hz: number) {
     const v = new HillBike(stage, ground, 'conker'), e: SimEvent[] = [];

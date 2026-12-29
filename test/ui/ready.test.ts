@@ -4,7 +4,7 @@ import { Career } from '../../src/game/career.ts';
 import { Purse } from '../../src/game/purse.ts';
 import { Records } from '../../src/game/records.ts';
 import { LEVELS } from '../../src/shared/career.ts';
-import { NOSE } from '../../src/shared/ascent.ts';
+import { NOSE } from '../../src/shared/nose.ts';
 import { suits } from '../../src/shared/fit.ts';
 import { HILLS } from '../../src/shared/climb.ts';
 import { BIKES, CAR_SPEC, type CarId } from '../../src/contracts.ts';

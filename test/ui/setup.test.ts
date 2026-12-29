@@ -1,5 +1,5 @@
 import { close, open } from './page.ts';
-import { NOSE } from '../../src/shared/ascent.ts';
+import { NOSE } from '../../src/shared/nose.ts';
 import { TRUCKS } from '../../src/contracts.ts';
 import type { Ctx } from '../../src/ui/core.ts';
 import { expect, test } from 'bun:test';

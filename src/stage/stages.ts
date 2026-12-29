@@ -1,6 +1,6 @@
 import type { LookId, PlaceId, StageSpec } from '../contracts.ts';
 import { CIRCUITS, OPEN, RANDOM, UNFINISHED } from '../contracts.ts';
-import { NOSE } from '../shared/ascent.ts';
+import { NOSE } from '../shared/nose.ts';
 import { factsOf } from '../shared/places.ts';
 import { Rng, seedFromText } from '../shared/rng.ts';
 import { LATER, type OldPlace } from './places.ts';

@@ -1,5 +1,5 @@
 import { CARS, CAR_SPEC, CO_DRIVERS, HELP_LEVELS, HOUSE_CARS, HORN_KINDS, INSTRUMENTS, NAVIGATION, TRUCKS, TYRES, WRAPS, isTruck, type Aids, type AidId, type CarId, type CarPose, type OwnCar, type RoadData, type Settings, type StageSpec } from '../contracts.ts';
-import { noseKey } from '../shared/ascent.ts';
+import { noseKey } from '../shared/nose.ts';
 import { MONSTERS, bodyKey, monster } from '../shared/monsters.ts';
 import { CO_DRIVER } from '../shared/codrivers.ts';
 import { base64ToBytes } from '../shared/files.ts';

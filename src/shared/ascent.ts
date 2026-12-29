@@ -1,8 +1,14 @@
-/** The road on the hills page. Names mark the beginning of each part. */
-import type { StageSpec } from '../contracts.ts';
+/** Lines on the face, in metres along the ground from the gate. */
+import { smoothstep } from './mathx.ts';
 
-export const NOSE: StageSpec = { id: 'nose-1', place: 'nose', name: 'The Nosebleed', look: 'nose_cloud', seed: 923, length: 6727, difficulty: .76 };
-export const NOSE_PARTS: [number, string][] = [[0, 'The quay'], [470, 'The vines'], [1300, 'Beech Wood'], [1880, 'The gallery'], [2625, 'The dam'],
-  [3100, 'High Pasture'], [3910, 'The ladder'], [4940, 'Knife Edge'], [5640, 'The tarn'], [6350, 'Last pitch']];
+/** The dark spine steps left and back across the dune. Its neighbours fan out either side of it. */
+export function spine(s: number, side = 0) {
+  return side * .27 * s + 4.9 * smoothstep(0, 55, s) - 9 * smoothstep(54, 79, s) + 7.8 * smoothstep(79, 103, s);
+}
 
-export const noseKey = (id: string) => NOSE.id + '.' + id;
+/** The breaks between three outcrops, from the bog to the crown. */
+export const GAP = [[67, -4.4, 3.65], [84, 3.39, 1.56], [104, -5.45, 1.36]] as const;
+export const SILL = 79.3;
+export const SLAB = 65, SLAB_GATES = [56, SLAB - 1.4, 85.75, 94] as const;
+export const STEP = 72, STEP_BOARDS = [STEP - 1.4, -1.2, 3.15] as const;
+export const LIP = 75, DUNE_GATES = [[55, 4.3], [LIP - 1.4, 3.8], [100, 2.2]] as const;

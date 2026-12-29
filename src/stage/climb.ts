@@ -1,6 +1,7 @@
 /** A hill has no road to cut into it. The tape runs up -Z and the mark is vertical metres, wherever the rider chooses to go. */
 import { Hit, LEVEL_CELL, Surface, TILE_CELLS, TILE_N, type PropPlacement, type RoadData, type StageData } from '../contracts.ts';
 import { room, rut, shelf, summit, type Hill } from '../shared/climb.ts';
+import { GAP, LIP, SLAB, spine, STEP } from '../shared/ascent.ts';
 import { clamp, smoothstep } from '../shared/mathx.ts';
 import type { RawTile } from './carve.ts';
 import { Rng } from '../shared/rng.ts';
@@ -16,18 +17,16 @@ function ramp(s: number, from: number, to: number) {
   return s < from ? 0 : s > to ? s - (from + to) / 2 : (s - from) * (s - from) / (2 * (to - from));
 }
 
-// Wind scours long fingers of hard sand. Two smaller tongues join the main rib on the way up.
+// On the face the tops of three long ribs break to either side. Beyond the tape the wind takes over.
 function rib(x: number, s: number) {
-  const f = x * 100 / (62 + clamp(s, 0, 170) * .49);
-  const comb = .398 * f + .85 * dsin(s * .068 + .083 * f) + .54 * dsin(.15 * s - .043 * f);
-  const waves = .68 * dcos(comb) + .21 * dsin(comb * 1.82 + .067 * s) + .11 * dsin(.23 * x + .17 * s);
-  // On the right the wind has left one narrow spine all the way to the top.
-  const spine = x - .198 * s - 1.78 * dsin(.11 * s);
-  return Math.max(waves, .8 - 1.5 * smoothstep(0, 3.15, Math.abs(spine)));
+  const d = Math.min(Math.abs(x - spine(s)), Math.abs(x - spine(s, 1)), Math.abs(x - spine(s, -1)));
+  const wind = .64 * dsin(.36 * x + .19 * s) + .36 * dsin(.51 * x - .23 * s);
+  const width = 4.3 - 1.1 * smoothstep(54, 82, s) - 1.75 * smoothstep(84, 98, s);
+  return .89 - 1.78 * smoothstep(width - 1.8, width + 1.8, d + .4 * wind) + .16 * wind;
 }
 
 function soft(x: number, s: number) {
-  return smoothstep(26, 41, s) * (.96 - .91 * smoothstep(-.5, .3, rib(x, s)));
+  return smoothstep(26, 43, s) * (.96 - .91 * smoothstep(-.52, .52, rib(x, s)));
 }
 
 function dune(t: number) {
@@ -40,8 +39,8 @@ function sand(hill: Hill, x: number, s: number) {
   const side = smoothstep(52, 135, Math.abs(x)), behind = smoothstep(top + 53, top + 157, s);
   const away = Math.max(smoothstep(51, 112, Math.abs(x)), smoothstep(22, 121, -s), behind);
   // A glassy lip smooths out just as the back wheel goes over. No two lines share a contour.
-  const flutes = 1.53 * rib(x, s) * smoothstep(30, 55, t) * (1 - smoothstep(88, 108, t));
-  const face = hill.rise * dune(t) / dune(108) + flutes;
+  const flutes = .81 * rib(x, s) * smoothstep(30, 55, t) * (1 - smoothstep(95, 108, t));
+  const face = (hill.rise - .78) * dune(t) / dune(108) + flutes + .78 * smoothstep(LIP - .6, LIP + .6, s);
   const wind = x + 45 * dsin(.013 * s), far = 6 * dsin(wind * .033 + .012 * s) + 4 * dsin(.029 * s + .016 * x) + 9 * dsin(.0031 * x - .008 * s);
   return face * (1 - side) * (1 - behind) + away * far;
 }
@@ -57,15 +56,15 @@ function hollow(x: number, s: number) {
 function fell(hill: Hill, x: number, s: number, d: number) {
   const t = Math.min(s, hill.length);
   const dip = .28 * smoothstep(1.8, 3.9, d) - .18 * (1 - smoothstep(.08, .76, d)) + .036 * dsin(10 * d + .12 * s) * (1 - smoothstep(1, 2.6, d));
-  const shoulder = 3.9 * smoothstep(13, 28, Math.abs(x)) + .62 * dsin(.44 * x + .24 * t) + .36 * dsin(.37 * x - .21 * t);
+  const shoulder = 3.9 * smoothstep(13, 28, Math.abs(x)) + .32 * dsin(.44 * x + .24 * t) + .22 * dsin(.37 * x - .21 * t);
   const step = (.044 * dsin(.62 * x - 1.5 * t) + .032 * dsin(1.4 * x + 2.1 * t)) * smoothstep(56, 84, t);
-  return hill.rise * bank(t) / bank(hill.length) + (dip + shoulder + step) * smoothstep(30, 51, t) * (1 - smoothstep(87, 112, t));
+  return (hill.rise - .51) * bank(t) / bank(hill.length) + .51 * smoothstep(STEP - .6, STEP + .6, t) + (dip + shoulder + step) * smoothstep(30, 51, t) * (1 - smoothstep(87, 112, t));
 }
 
 function scarp(hill: Hill, x: number, s: number) {
   const t = Math.min(s, hill.length), d = x - shelf(t);
-  const ledge = room(t), steps = plate(x, t, 49, .18) + plate(x, t, 65, .29) + plate(x, t, 72, .2) + plate(x, t, 83, .36) + plate(x, t, 91, .36) + plate(x, t, 96, .42);
-  const face = hill.rise * (grade(t) + steps) / (grade(hill.length) + 1.81);
+  const ledge = room(t), steps = plate(x, t, 49, .18) + .48 * smoothstep(SLAB - .6, SLAB + .6, t) + plate(x, t, 72, .2) + plate(x, t, 83, .36) + plate(x, t, 91, .36) + plate(x, t, 96, .42);
+  const face = hill.rise * (grade(t) + steps) / (grade(hill.length) + 2);
   const scar = smoothstep(30, 59, t) * (1 - smoothstep(99, 104, t));
   const joints = .057 * dsin(1.49 * t + .83 * x) + .035 * dsin(.94 * x - .84 * t);
   const cliff = Math.max(0, -d - ledge), edge = Math.max(0, d - ledge);
@@ -79,7 +78,7 @@ function scarp(hill: Hill, x: number, s: number) {
   const lips = 4.7 * smoothstep(.2, .76, cleft) + 3.1 * smoothstep(-.65, -.38, cleft);
   const drop = Math.min(66 + spur + .44 * edge, edge * 4.16) + (strata + lips - 4.9) * smoothstep(1.1, 7, edge);
   const abyss = 1 - lip * (1 - smoothstep(9 + 1.1 * cleft, 19 + .3 * spur, x));
-  return face + scar * joints + base * (left * (1 - lip) - drop * abyss);
+  return face + scar * (joints - .09 * clamp(d, -ledge, ledge)) + base * (left * (1 - lip) - drop * abyss);
 }
 
 function plate(x: number, s: number, when: number, height: number) {
@@ -113,7 +112,7 @@ function groundCover(hill: Hill, mask: Uint8Array, k: number, x: number, s: numb
   if (hill.hill === 'rock') {
     const left = Math.abs(x - shelf(s));
     mask[k + 2] = 255;
-    mask[k + 1] = Math.round(255 * smoothstep(.45, room(s) + .8, left));
+    mask[k + 1] = Math.round(255 * smoothstep(.33, room(s) + .42, left));
     return;
   }
   const speck = dsin(1.6 * x + 1.25 * s) + dsin(3.4 * x - 1.36 * s);
@@ -211,12 +210,12 @@ function meeting(hill: Hill) {
     }
     if (hill.hill === 'sand') for (let i = 0; i < 3; i++) {
       const s = 37 + 25 * i + side * 4;
-      queue(side, side * (13 + i % 2 * 5), s, 8, 6, false);
+      queue(side, side * (23 + i * 8), s, 8, 6, false);
       queue(side, side * 42, s + 6, 14, 14);
       put('flags', side * 43, s + 4, .24, 2);
     }
     for (let i = 0; i < (hill.hill === 'sand' ? 4 : 2); i++) {
-      const x = side * (5 + i * 12), top = summit(hill, x);
+      const x = side * ((hill.hill === 'grass' ? 13.5 : 5) + i * 12), top = summit(hill, x);
       put('flags', x, top + .7, .16, i ? 1 : 2);
       const line: number[] = [];
       for (let j = 0; j < 9; j++) {
@@ -232,16 +231,20 @@ function meeting(hill: Hill) {
 /** The open gates at the foot, the track pinched by the rocks at the head. */
 function pasture(hill: Hill, out: Collector) {
   const rng = new Rng(hill.seed, 318), glen = EARLY.glen;
-  const rocks = [
-    [-14.9, 71, 1.8], [-10.8, 74, 1.4], [-5.2, 75, 1.5], [-2.6, 79, 1.19], [3.2, 76, 1.6], [9.6, 74, 1.1], [13.7, 69, 1.71],
-    [-8.7, 84, 1.21], [-3.6, 87, 1.48], [2.55, 83, 1.22], [7.4, 82, 1.48], [3.52, 87, 1.18], [-10.8, 90, 1.96], [-3.8, 94, 1.51],
-    [2.15, 94, 1.1], [9.85, 91, 1.81], [5.13, 100, 1.55], [-5.1, 101, 1.28],
-  ];
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < 17; i++) {
-      const x = (16.8 + i % 3 * 2.95) * side + rng.range(-.75, .75);
-      rocks.push([x, 67 + i * 2 + rng.range(-1, 1), rng.range(1.35, 2.3)]);
+  const rocks: number[][] = [];
+  // Let every rut end at a shoulder of stone. Break out through the gap before the next outcrop.
+  for (const [at, centre, width] of GAP) {
+    for (const side of [-1, 1]) {
+      let x = centre + width * side;
+      while (x * side < hill.width) {
+        const r = rng.range(1.32, 2.06), s = at + rng.range(-.82, .82) + .85 * dsin(.7 * x);
+        rocks.push([x + r * side, s, r]);
+        x += side * (2 * r - .28);
+      }
     }
+  }
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 7; i++) rocks.push([side * rng.range(15, 21), rng.range(71, 101), rng.range(1.47, 2.25)]);
     const wall = (x0: number, s0: number, x1: number, s1: number) => {
       const dx = x1 - x0, ds = s1 - s0, n = Math.round(Math.sqrt(dx * dx + ds * ds) * .5);
       for (let i = 0; i < n; i++) {
@@ -283,11 +286,12 @@ function quarry(hill: Hill, out: Collector) {
     const scale = rng.range(.8, 1.45), x = wall - 4.4 * scale;
     out.add(rng.pick(CLIFFS), x, height(hill, wall, s) - 3, -s, 1.37, scale, .34, 0, rng.next());
     for (let i = 0; i < 12; i++) {
-      const p = wall - rng.range(.48, 3.2), q = s + rng.range(-2, 2);
+      const back = rng.range(.67, 3.2), q = s + rng.range(-2, 2), p = shelf(q) - room(q) - back;
       out.add(rng.pick(stone), p, height(hill, p, q) - .48, -q, rng.range(0, 6.28), rng.range(.64, 1.4), .55, 0, rng.next());
     }
     for (let i = 0; i < 48; i++) {
-      const p = at + (i % 2 ? -1 : 1) * rng.range(.6, 1.08) * ledge, q = s + rng.range(-2, 2);
+      const edge = (i % 2 ? -1 : 1) * rng.range(.69, 1.08), q = s + rng.range(-2, 2);
+      const p = shelf(q) + edge * room(q);
       out.add(stone[2], p, height(hill, p, q) - .057, -q, rng.range(0, 6.28), rng.range(.12, .47), .8, 0, rng.next());
     }
   }

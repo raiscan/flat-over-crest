@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { close, open, type El } from './page.ts';
 import { DEFAULTS } from '../../src/game/records.ts';
 import { CAR_SPEC } from '../../src/contracts.ts';
-import { NOSE, NOSE_PARTS } from '../../src/shared/ascent.ts';
+import { NOSE, NOSE_PARTS } from '../../src/shared/nose.ts';
 import { standings } from '../../src/shared/dust.ts';
 import { FOES } from '../../src/shared/foes.ts';
 import { SPARE_MILE } from '../../src/shared/privateer/track.ts';

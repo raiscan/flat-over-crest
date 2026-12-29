@@ -5,6 +5,7 @@ import { LEVELS } from '../../src/shared/help.ts';
 import { CheeseRun } from '../../src/sim/cheese.ts';
 import { HillBike } from '../../src/sim/climb.ts';
 import { createGround, EVERY, generateStage } from '../../src/stage/index.ts';
+import { rider, trial } from '../../tools/climb.ts';
 import { gas } from './fixture.ts';
 
 const hill = HILLS.find(h => h.hill === 'cheese')!, stage = await generateStage(hill), ground = createGround(stage);
@@ -90,7 +91,8 @@ test('the little ones skip and then slide, a blue steers and the soft one stays 
 test('a soft wheel costs speed but leaves the rider on the bike, including in the film', () => {
   const v = new HillBike(stage, ground, 'conker'), race = v.cheese!, events: SimEvent[] = [];
   v.setAids(LEVELS.off);
-  for (let i = 0; i < 16; i++) v.step(dt, gas(0, -1), events);
+  // Go straight off the line, then cross left into the gully as the soft one comes through.
+  for (let i = 0; i < 44; i++) v.step(dt, gas(1, -1), events);
   let speed = 0;
   for (let i = 0; i < 1200 && !v.end && race.live.smell < 0; i++) {
     speed = v.state.speed; v.step(dt, go, events);
@@ -113,13 +115,28 @@ test('the same shove sends the little one back and hardly moves the giant', () =
   expect(big.vx).toBeLessThan(1); expect(small.side).toBe(-1);
 });
 
-test('the loan bike can dodge a row with help. The rider can still turn across its path', () => {
-  const v = new HillBike(stage, ground, 'conker'), events: SimEvent[] = [];
+test('one sweep of the bars at a steady throttle cannot win Hard Cheese', () => {
+  const bike = new HillBike(stage, ground, 'carryon');
+  for (const help of Object.keys(LEVELS) as (keyof typeof LEVELS)[]) for (let row = 0; row < 3; row++) {
+    expect(trial(bike, 'once', help, row).why).not.toBe('top');
+    expect(trial(bike, 'once', help, row + 3).why).not.toBe('top');
+  }
+  expect(trial(new HillBike(stage, ground, 'toaster'), 'once', 'strong', 6).why).not.toBe('top');
+  expect(trial(new HillBike(stage, ground, 'carousel'), 'once', 'extra', 11).why).toBe('back');
+});
+
+test('the giant takes the line chosen at the gate on every row, even with full help', () => {
+  const v = new HillBike(stage, ground, 'conker'), events: SimEvent[] = [], race = v.cheese!;
+  for (const row of [0, 1, 2]) {
+    expect(trial(v, 'open', 'full', row, .11).why).toBe('cheese');
+    expect(race.live.hit).toBe(row);
+    expect(race.show(race.live.tick / 120).wheels).toEqual(race.live.wheels);
+    // A change of line dodges the cheese, a lift keeps the front down on the steep grass.
+    expect(trial(v, 'wide', 'medium', row).why).toBe('back');
+    expect(trial(v, 'exact', 'medium', row).why).toBe('top');
+    expect(race.show(race.live.tick / 120).wheels).toEqual(race.live.wheels);
+  }
   v.setAids(LEVELS.full);
-  for (let i = 0; i < 3300 && !v.end; i++) v.step(dt, go, events);
-  expect(v.end).toBe('top');
-  const race = v.cheese!;
-  expect(race.show(v.time).wheels).toEqual(race.live.wheels);
   v.place(0);
   for (let i = 0; i < 1200 && !v.end; i++) v.step(dt, gas(1, 1), events);
   expect(v.end).not.toBe('top'); expect(v.state.d).toBeGreaterThan(4);
@@ -174,8 +191,9 @@ test('both tyres come back to earth after clearing the brow in the air', () => {
 
 test('hold a brake and wait for a gap without stopping the cheese', () => {
   const bike = new HillBike(stage, ground, 'conker'), events: SimEvent[] = [], brake = gas(0, 0, 1);
-  bike.setAids(LEVELS.full);
-  for (let i = 0; i < 900 && bike.state.s < 42; i++) bike.step(dt, go, events);
+  const route = rider(hill, bike.id, 'exact', 'medium');
+  bike.setAids(LEVELS.medium); bike.step(1, route.gate, events);
+  for (let i = 0; i < 150 && bike.state.s < 42; i++) bike.step(.05, route.ride(bike.state), events);
   expect(bike.state.s).toBeGreaterThanOrEqual(42);
   for (let i = 0; i < 300 && bike.state.speed >= .35; i++) bike.step(dt, brake, events);
   const race = bike.cheese!.live, then = race.tick, at = bike.state.s;
@@ -183,6 +201,6 @@ test('hold a brake and wait for a gap without stopping the cheese', () => {
   expect(race.tick - then).toBe(139);
   expect(bike.state.s - at).toBeLessThan(.05);
   expect(bike.end).toBeNull();
-  for (let i = 0; i < 3200 && !bike.end; i++) bike.step(dt, go, events);
+  for (let i = 0; i < 900 && !bike.end; i++) bike.step(.05, route.ride(bike.state), events);
   expect(bike.end).toBe('top');
 });

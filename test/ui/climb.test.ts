@@ -3,7 +3,7 @@ import { close, open, type El } from './page.ts';
 import { ALL_CARS, CAR_SPEC, type CarId, type StageSpec } from '../../src/contracts.ts';
 import { DEFAULTS } from '../../src/game/records.ts';
 import { FRAME } from '../../src/shared/bikes.ts';
-import { NOSE } from '../../src/shared/ascent.ts';
+import { NOSE } from '../../src/shared/nose.ts';
 import { CLIMBERS, HILLS, solo } from '../../src/shared/climb.ts';
 import { HillBook, Round, type Try } from '../../src/game/climb.ts';
 import { altitude, HillScore, HillsScreen } from '../../src/ui/climb.ts';
@@ -15,14 +15,28 @@ import type { HudFrame, StartOptions } from '../../src/ui/types.ts';
 
 beforeAll(open); afterAll(close);
 
-function rider(car: CarId, owns: CarId[]) {
+function rider(car: CarId, owns: CarId[], saved?: string) {
   const starts: StartOptions[] = [], where: string[] = [], settings = { ...DEFAULTS, car };
-  const hillBook = new HillBook(() => ({ getItem: () => null, setItem() {}, removeItem() {} }));
+  const hillBook = new HillBook(() => ({ getItem: k => k === 'foc.v1.climb' ? saved ?? null : null, setItem() {}, removeItem() {} }));
   const host = { hillBook, record() { return null; }, sound() {}, purse: { has: (key: string) => owns.includes(key.slice(4) as CarId) }, startStage: (hill: StageSpec, options: StartOptions) => { starts.push(options); where.push(hill.id); } };
   const page = new HillsScreen({ host, suit() {}, ready(plan: Plan) { where.push(plan.from!); plan.go(); }, device: 'keyboard', signs: 'letters', settings: () => settings, open: (screen: string) => where.push(screen) } as unknown as Ctx);
   page.enter();
   return { page, starts, where, settings, hillBook, el: page.el as unknown as El };
 }
+
+test('a medal on the old hill shows on the card without an old clock', () => {
+  const hill = HILLS[0], old = { bike: 'carryon', s: hill.length, x: -40, height: hill.rise, time: 8 };
+  const { el, page, hillBook, settings } = rider('conker', [], JSON.stringify({ [hill.id]: old }));
+  settings.units = 'kmh';
+  expect(el.querySelector('.lapel')!.textContent).toBe('Gold');
+  for (const [height, word] of [[hill.silver, 'Silver'], [hill.bronze, 'Bronze']] as const) {
+    const saved = { ...old, height, time: null };
+    const other = rider('conker', [], JSON.stringify({ [hill.id]: saved }));
+    expect(other.el.querySelector('.lapel')!.textContent).toBe(word);
+  }
+  hillBook.keep(hill, { ...old, bike: 'conker', height: 20, time: null }, () => null); page.enter();
+  expect(el.querySelector('.lapel')!.textContent).toContain('20 m'); expect(hillBook.medal(hill)).toBe('gold');
+});
 
 test('a car driver can ride at once and keeps the car', () => {
   const { page, where, starts, el, settings } = rider('vesper', ['vesper']);
@@ -169,12 +183,21 @@ test('again comes first on the third try too, with the highest mark picked out',
   expect(el.textContent).toContain('0:13.45'); expect(el.textContent).toContain('New best!');
   expect(el.textContent).toContain('Time beaten!'); expect(score.says()).toEqual(['gold', 'Again']);
   score.show({ round, ride: { ...ride, time: 31 }, hill, record: true }); score.enter();
-  expect(el.textContent).toContain('Beat 0:22.00');
-  score.show({ round, ride: { ...ride, bike: 'carousel', time: 13.45 }, hill, record: false }); score.enter();
-  expect(el.textContent).toContain('Beat 0:10.00');
+  expect(el.textContent).toContain('Beat 0:24.00');
+  score.show({ round, ride: { ...ride, bike: 'carousel', time: 15.45 }, hill, record: false }); score.enter();
+  expect(el.textContent).toContain('Beat 0:14.00');
   score.nav('ok'); expect(actions.at(-1)).toBe('again');
   score.show({ round, ride: { ...ride, bike: 'puddle' }, hill, record: false }); score.enter();
   expect(el.textContent).toContain('Just for fun'); expect(score.says()).toEqual(['Again']);
+});
+
+test('full help on the meadow still calls for a lift', () => {
+  const { page, settings, el } = rider('conker', []);
+  settings.help = 'extra'; page.enter();
+  page.nav('left'); page.nav('left'); page.nav('up');
+  expect(page.says()[0]).toBe('Hard Cheese');
+  expect(el.textContent).toContain('The first cheese takes your line.');
+  expect(el.textContent).toContain('Ease off at yellow.');
 });
 
 test('the fourth card opens a race back down, with the same controls and a separate best', () => {

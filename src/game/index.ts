@@ -7,7 +7,7 @@ import { CarModel } from '../gfx/carmodel.ts';
 import { createWorld } from '../gfx/index.ts';
 import { AIRS } from '../gfx/places.ts';
 import { Popup } from '../gfx/popup.ts';
-import { NOSE, noseKey } from '../shared/ascent.ts';
+import { NOSE, noseKey } from '../shared/nose.ts';
 import { noseTable, noseTimes } from '../shared/ascent-clock.ts';
 import { hillById, solo } from '../shared/climb.ts';
 import { HillBike, RUN_OUT } from '../sim/climb.ts';

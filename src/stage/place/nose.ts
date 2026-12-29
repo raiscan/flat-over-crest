@@ -1,6 +1,6 @@
 /** One road from the lake to the observatory. Coordinates here are east and north, the third number the radius of the bend. */
 import { Surface, type StageSpec } from '../../contracts.ts';
-import { NOSE, NOSE_PARTS as parts } from '../../shared/ascent.ts';
+import { NOSE, NOSE_PARTS as parts } from '../../shared/nose.ts';
 import { lerp, saturate, smoothstep } from '../../shared/mathx.ts';
 import type { Noise2 } from '../../shared/noise.ts';
 import { dsin } from '../dmath.ts';

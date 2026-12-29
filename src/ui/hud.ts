@@ -4,7 +4,7 @@
  * changed. Every block has a fixed size and `contain`, so a changed number never makes the browser lay out anything else.
  */
 
-import { NOSE_PARTS } from '../shared/ascent.ts';
+import { NOSE_PARTS } from '../shared/nose.ts';
 import { RUNNERS } from '../shared/cheese.ts';
 import { hillTarget } from '../shared/climb.ts';
 import { inShed } from '../shared/shed.ts';

@@ -9,7 +9,7 @@ import { lessonOf } from './career.ts';
 import { pointed } from './aloud.ts';
 import { ActionBar, Form, Prompts, cycle, pageHead, type Ctx, type FormRow, type Screen } from './core.ts';
 import { css } from './css.ts';
-import { NOSE_PARTS } from '../shared/ascent.ts';
+import { NOSE_PARTS } from '../shared/nose.ts';
 import { hillById, hillTarget } from '../shared/climb.ts';
 import { Payout, PurseTag, confetti } from './cups.ts';
 import { clear, h, toggle } from './dom.ts';

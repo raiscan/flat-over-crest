@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { close, open, type El } from './page.ts';
-import { NOSE, NOSE_PARTS } from '../../src/shared/ascent.ts';
+import { NOSE, NOSE_PARTS } from '../../src/shared/nose.ts';
 import { Hud } from '../../src/ui/hud.ts';
 import type { Ctx } from '../../src/ui/core.ts';
 import { vehicleState } from '../../src/game/pose.ts';

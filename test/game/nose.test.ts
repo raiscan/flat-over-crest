@@ -6,7 +6,7 @@ import { EVERY, STAGES, TRACKS, otherWay, stageById } from '../../src/stage/inde
 import { Records, kept } from '../../src/game/records.ts';
 import { knownMedals, platinumOf } from '../../src/game/medals.ts';
 import { awardMedal } from '../../src/game/rules.ts';
-import { NOSE, noseKey } from '../../src/shared/ascent.ts';
+import { NOSE, noseKey } from '../../src/shared/nose.ts';
 import { noseTable, noseTimes } from '../../src/shared/ascent-clock.ts';
 import { classOf, goes, OTHERS } from '../../src/shared/dust.ts';
 import { NOSE_TIMES } from '../../src/shared/nose-times.ts';

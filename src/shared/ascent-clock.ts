@@ -1,6 +1,6 @@
 /** Each machine gets its own clock, best time, ghost and field of seven. */
 import type { CarId } from '../contracts.ts';
-import { NOSE } from './ascent.ts';
+import { NOSE } from './nose.ts';
 import { classOf, standings } from './dust.ts';
 import { NOSE_TIMES } from './nose-times.ts';
 
