@@ -39,6 +39,9 @@ A circuit is a place like any other, listed in `CIRCUITS` instead of `OPEN`: no 
 - **What it is made of.** `earth`, `damp` and `ruts` in the plan are for its loose parts; `pond`, `bridge` and `floor` put water, planks or a house on the longer way. `beside()` in `src/stage/place/circuit-land.ts` tells the land and the wood how far they are from the road. `tarred()` and `loosened()` in `src/gfx/place/circuit.ts` lay tar over a loose road, or earth over a hard one, without touching the shader of the place it is borrowed from.
 - Afterwards: `bun tools/medals.ts --circuits` (the computer’s time for a whole race: from it the others learn how quick somebody is), `bun tools/privateer.ts --times <id>` (a lap in every class of the career), `bun tools/circuit.ts <id>` (pretended people race: is it good company? With `heat` at the end: over the one lap), `test/stage/circuit.test.ts`.
 
+## The club's test track
+The Spare Mile (`src/stage/practice.ts`) lays three rings on one piece of ground. Tarmac, gravel and snow meet in the pits, 57 metres behind the lines. Each ring has its own run of metres in the road table. The survey wraps round the ends of that ring, so a wheel never gets sent across the yard at the line. `src/shared/privateer/track.ts` gives the clock and the scenery the same positions for the lines, flags, jump and speed traps. The track borrows the light of Moose Loop and keeps a list of its own trees. Only the grown-ups' career can send a car here.
+
 ## Open country
 Four of the eight stages of Dust Run (`dunes-1`, `salt-1`, `storm-1`, and `gorge-1` between its walls): a faint track, and beside it a band in which everybody may go where they like. `src/stage/place/open.ts` has the tools to draw such a stage with, `dunes.ts`, `salt.ts` and `storm.ts` are the examples.
 
