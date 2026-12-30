@@ -22,7 +22,7 @@ import { CLOSE, FAR, Rows, type Seat } from './rows.ts';
 import { patterns, type People } from '../people/index.ts';
 import { faces as keepFaces } from './faces.ts';
 import { figures } from './figure.ts';
-import { equip, gripTable, sizeByte } from './handmesh.ts';
+import { equip, gripTable, skinned } from './handmesh.ts';
 import { dress, racks, tailor, type Wardrobe } from './tailor.ts';
 import { Poses, POSE_WIDTH, flagged, inHand } from './pose.ts';
 
@@ -109,21 +109,6 @@ function resources(g: Device, state: StageProps) {
   g.freeTexture(state.folk);
 }
 
-/**
- * People keep their skin weights in the vertex colour, which the packed models store byte by byte: red = how open to the sky,
- * green = the two joints (upper and lower half), blue = share of the second one, alpha = what it is made of.
- */
-function person(part: Part, model: string): [Part, Uint8Array] {
-  const size = sizeByte(Number(model.slice(6).split('/')[0]));
-  const from = part.color!, color = new Uint8Array(from.length), extra = new Uint8Array(from.length);
-  for (let i = 0; i < from.length; i += 4) {
-    color[i] = color[i + 1] = color[i + 2] = from[i]; color[i + 3] = from[i + 3];
-    extra[i] = from[i + 1] >> 4; extra[i + 1] = from[i + 1] & 15; extra[i + 2] = from[i + 2];
-    if (extra[i] > 11) { color[i + 1] = size; color[i + 2] = from[i + 3] === 64 ? 0 : 255; } // a hand, or what it holds
-  }
-  return [{ ...part, color }, extra];
-}
-
 /** At a distance one man, one woman (for the children too) and one marshal stand for everybody, in three draws. */
 const SLIGHT = new Set([1, 4, 5, 7, 9, 10, 12, 14, 19]);
 /** Whose waterproof has a hood to put up, and when they do. */
@@ -168,7 +153,7 @@ function buildBatch(g: Device, instances: Instance[], models: Node[], crowdBatch
     for (const model of models) {
       const part = model.parts.length === 1 ? model.parts[0] : mergeParts(model.parts);
       // The shared shader needs an integer stream even for static meshes.
-      const [body, extra] = human ? person(part, model.name) : [part, new Uint8Array(part.position.length / 3 * 4)] as const;
+      const [body, extra] = human ? skinned(part, Number(model.name.slice(6).split('/')[0])) : [part, new Uint8Array(part.position.length / 3 * 4)] as const;
       batch.lods.push(uploadPart(g, body, extra));
     }
   } catch (error) {
@@ -355,13 +340,11 @@ export function createProps(r: Renderer, cloth: People): Props {
           || p.x !== p.homeX || p.z !== p.homeZ || p.jump || p.duck || p.hold || p.escaping || p.look > .001 || p.speed > .001 || Math.abs(p.head) > .001 || Math.abs(p.yaw - p.homeYaw) > .001) {
           updateSpectator(p, s.ground, dt, car, car === own ? ownHorn : other?.horn);
         }
-        if (cheese) {
-          direct(p, cheese, car, s.ground, dt);
-          // The hats and aprons have their own draw and can come into view before a shirt.
-          if (p.duty) s.poses.show(i, 60, true, r.reset);
-        }
+        if (cheese) direct(p, cheese, car, s.ground, dt);
       }
       s.jostle.step(s.ground);
+      // The hats and aprons of the helpers have their own draw and can come into view before a shirt.
+      if (cheese) for (let i = 0; i < s.people.length; i++) if (s.people[i].duty) s.poses.show(i, 60, true, r.reset);
     },
 
     collect(kind, index, view, ids) {

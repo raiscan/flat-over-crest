@@ -103,23 +103,38 @@ export function grasp(side: number, w: number, grip: Grip) {
   else if (was >= then) { wish[o + 1] = grip; wish[o + 2] = w / (was + w); }
   else { wish[o] = b; wish[o + 1] = grip; wish[o + 2] = w / (then + w); }
 }
-/** The hand goes where it holds a thing: the middle of it here, its own two axes that way. */
-export function carry(side: number, w: number, style: number, grip: Grip, ox: number, oy: number, oz: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number, ex: number, ey: number, ez: number) {
-  if (w <= 0) return;
+/** How a hand turns (left in Q) that holds a thing with these two axes, and the way from its wrist to the middle of the thing (in V). */
+function seize(style: number, grip: Grip, ax: number, ay: number, az: number, bx: number, by: number, bz: number) {
   const seat = SEATS[grip] as Seat, k = handSize(style); let l = 1 / sqrt(ax * ax + ay * ay + az * az); ax *= l; ay *= l; az *= l;
   const d = ax * bx + ay * by + az * bz; bx -= d * ax; by -= d * ay; bz -= d * az; l = 1 / sqrt(bx * bx + by * by + bz * bz);
   turnFrame(seat.a[0], seat.a[1], seat.a[2], seat.b[0], seat.b[1], seat.b[2], ax, ay, az, bx * l, by * l, bz * l);
   rotate(Q, 0, seat.o[0] * k, seat.o[1] * k, seat.o[2] * k);
-  reach(side, w, ox - V[0], oy - V[1], oz - V[2], ex, ey, ez); towards(side, w); grasp(side, w, grip);
+}
+/** The hand goes where it holds a thing: the middle of it here, its own two axes that way. */
+export function carry(side: number, w: number, style: number, grip: Grip, ox: number, oy: number, oz: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number, ex: number, ey: number, ez: number) {
+  if (w <= 0) return;
+  seize(style, grip, ax, ay, az, bx, by, bz); reach(side, w, ox - V[0], oy - V[1], oz - V[2], ex, ey, ez); towards(side, w); grasp(side, w, grip);
 }
 
-/** A thing for both hands, one at either end, has to stay where the left one gets to: leaves in V where that is. The way out and the two axes are those of carry(). */
-export function shared(style: number, grip: Grip, ox: number, oy: number, oz: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number) {
-  const { o, a, b } = SEATS[grip] as Seat, k = handSize(style), i = style * ARM; let l = 1 / sqrt(ax * ax + ay * ay + az * az); ax *= l; ay *= l; az *= l;
-  const d = ax * bx + ay * by + az * bz; bx -= d * ax; by -= d * ay; bz -= d * az; l = 1 / sqrt(bx * bx + by * by + bz * bz); bx *= l; by *= l; bz *= l;
-  const u = k * (o[0] * a[0] + o[1] * a[1] + o[2] * a[2]), v = k * (o[0] * b[0] + o[1] * b[1] + o[2] * b[2]), w = -k * (o[0] * (a[1] * b[2] - a[2] * b[1]) + o[1] * (a[2] * b[0] - a[0] * b[2]) + o[2] * (a[0] * b[1] - a[1] * b[0]));
-  const x = ox - u * ax - v * bx - w * (ay * bz - az * by) + arms[i], y = oy - u * ay - v * by - w * (az * bx - ax * bz) - arms[i + 1], z = oz - u * az - v * bz - w * (ax * by - ay * bx) - arms[i + 2];
-  const far = sqrt(x * x + y * y + z * z), over = max(0, 1 - .985 * armLength(style) / far); V[0] = ox - x * over; V[1] = oy - y * over; V[2] = oz - z * over;
+/**
+ * A thing for both hands has to be where both get to: with their arms, and beside the neighbours. First what each of them holds, that far
+ * from the middle of the thing (x outwards for either, as in carry()); then shared() moves the middle there and leaves it in V.
+ */
+const pair = new Float64Array(14);
+export function half(side: number, style: number, grip: Grip, x: number, y: number, z: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number) {
+  const o = 7 * side, s = side ? 1 : -1; seize(style, grip, ax, ay, az, bx, by, bz); pair[o] = s * (x - V[0]); pair[o + 1] = y - V[1]; pair[o + 2] = z - V[2]; pair[o + 6] = .045 + (WIDE[grip] ?? 0);
+  rotate(Q, 0, 0, FINGERS * handSize(style), 0); pair[o + 3] = s * V[0]; pair[o + 4] = V[1]; pair[o + 5] = V[2];
+}
+export function shared(style: number, x: number, y: number, z: number) {
+  const i = style * ARM, full = armLength(style);
+  for (let pass = 0; pass < 6; pass++) for (let side = 0; side < 2; side++) {
+    const o = 7 * side, dx = x + pair[o] - (side ? 1 : -1) * arms[i], dy = y + pair[o + 1] - arms[i + 1], dz = z + pair[o + 2] - arms[i + 2], d = sqrt(dx * dx + dy * dy + dz * dz) + 1e-6, k = 1 - max(NEAR * full, min(.985 * full, d)) / d; x -= dx * k; y -= dy * k; z -= dz * k;
+    for (let j = 0; j < 4 * many; j += 4) {
+      const a = borders[j], b = borders[j + 1], c = borders[j + 2], over = a * (x + pair[o]) + b * (y + pair[o + 1]) + c * (z + pair[o + 2]) + max(0, a * pair[o + 3] + b * pair[o + 4] + c * pair[o + 5]) + pair[o + 6] - borders[j + 3];
+      if (over > 0) { x -= a * over; y -= b * over; z -= c * over; }
+    }
+  }
+  V[0] = x; V[1] = y; V[2] = z;
 }
 
 /** The head's own turn in the trunk. Then a way or a point in front of the face, seen from the neck and coming along with it (x to the right). */
@@ -165,6 +180,8 @@ export function border(x: number, y: number, z: number, far: number, beside: num
   if (many === 12 || far > 1.05) return; far = max(far, sqrt(x * x * wide * wide + z * z * deep * deep) + y * high + beside);
   borders[4 * many] = x; borders[4 * many + 1] = y; borders[4 * many + 2] = z; borders[4 * many++ + 3] = far;
 }
+/** Half as thick as a sleeve: so far an elbow stays out of the own chest. How far fingers reach on from the wrist. How near a wrist comes to its shoulder, in arms. */
+const CHEST = .05, FINGERS = .18, NEAR = .30;
 /** What sticks out beside the hand that holds it. */
 const WIDE: Partial<Record<Grip, number>> = { [Grip.Side]: .06, [Grip.Pole]: .02, [Grip.Can]: .02, [Grip.Wave]: .03 };
 
@@ -200,7 +217,7 @@ export function arm(data: Float32Array, base: number, style: number, side: numbe
   let hx = wish[w] - sx, hy = wish[w + 1] - sy, hz = wish[w + 2] - sz, d = sqrt(hx * hx + hy * hy + hz * hz);
   if (many) {
     // Fingers that are turned to something reach on from the wrist. Others go the way of the arm, and that turns when the wrist gives way.
-    const g = w + GRIP, held = wish[w + HELD], long = .18 * arms[o + 20], thick = .045 + (WIDE[wish[g] as Grip] ?? 0) * (1 - wish[g + 2]) + (WIDE[wish[g + 1] as Grip] ?? 0) * wish[g + 2], on = 1 + (1 - held) * long / (d + .01);
+    const g = w + GRIP, held = wish[w + HELD], long = FINGERS * arms[o + 20], thick = .045 + (WIDE[wish[g] as Grip] ?? 0) * (1 - wish[g + 2]) + (WIDE[wish[g + 1] as Grip] ?? 0) * wish[g + 2], on = 1 + (1 - held) * long / (d + .01);
     rotate(wish, w + TURN, 0, long * held, 0); const lx = V[0], ly = V[1], lz = V[2];
     for (let pass = 0; pass < 2; pass++) for (let i = 0; i < many; i++) {
       const x = s * borders[4 * i], y = borders[4 * i + 1], z = borders[4 * i + 2], left = borders[4 * i + 3] - x * sx - y * sy - z * sz - max(0, x * lx + y * ly + z * lz) - thick;
@@ -213,7 +230,7 @@ export function arm(data: Float32Array, base: number, style: number, side: numbe
     if (far > MOVE * passed) { const k = MOVE * passed / far; hx = x + (hx - x) * k; hy = y + (hy - y) * k; hz = z + (hz - z) * k; d = sqrt(hx * hx + hy * hy + hz * hz); }
   }
   if (d < 1e-4) { hy = -full; hx = hz = 0; d = full; }
-  const len = min(full * .994, max(full * .30, d)); hx /= d; hy /= d; hz /= d;
+  const len = min(full * .994, max(full * NEAR, d)); hx /= d; hy /= d; hz /= d;
   let px = wish[w + 3], py = wish[w + 4], pz = wish[w + 5]; const along = px * hx + py * hy + pz * hz;
   px -= along * hx; py -= along * hy; pz -= along * hz; const pl = sqrt(px * px + py * py + pz * pz) || 1; px /= pl; py /= pl; pz /= pl;
   const u = (len * len + a * a - b * b) / (2 * len), h = sqrt(max(0, a * a - u * u));
@@ -224,10 +241,16 @@ export function arm(data: Float32Array, base: number, style: number, side: numbe
     x += t * vx; y += t * vy; z += t * vz; const k = x * hx + y * hy + z * hz; x -= k * hx; y -= k * hy; z -= k * hz; const l = sqrt(x * x + y * y + z * z);
     if (l > .003) { lx = x / l; ly = y / l; lz = z / l; }
   }
-  if (h > .01) for (let i = 0; i < many; i++) { // the elbow turns round the line from shoulder to wrist until it is on its own side
-    const x = s * borders[4 * i], y = borders[4 * i + 1], z = borders[4 * i + 2], k = x * hx + y * hy + z * hz; let qx = x - k * hx, qy = y - k * hy, qz = z - k * hz; const ql = sqrt(qx * qx + qy * qy + qz * qz);
+  if (h > .01) for (let i = 0; i <= many; i++) { // the elbow turns round the line from shoulder to wrist until it is on its own side, and an arm across the chest until it lies before it, not in it
+    let x = 0, y = 0, z = 0, far = 0, least = -.35;
+    if (i < many) { x = s * borders[4 * i]; y = borders[4 * i + 1]; z = borders[4 * i + 2]; far = borders[4 * i + 3] - .055; }
+    else {
+      const a = sx + hx * u + px * h, b = sz + hz * u + pz * h, w = wide + CHEST, d = deep + CHEST; if (a > .8 * wide || hy * u + py * h > .06 || a * a / (w * w) + b * b / (d * d) >= 1) break;
+      x = -a / (w * w); z = max(.02, -b) / (d * d); const l = sqrt(x * x + z * z); x /= l; z /= l; far = -sqrt(x * x * w * w + z * z * d * d); least = -1;
+    }
+    const k = x * hx + y * hy + z * hz; let qx = x - k * hx, qy = y - k * hy, qz = z - k * hz; const ql = sqrt(qx * qx + qy * qy + qz * qz);
     if (ql < .1) continue; qx /= ql; qy /= ql; qz /= ql;
-    const most = max(-.35, (borders[4 * i + 3] - .055 - x * (sx + hx * u) - y * (sy + hy * u) - z * (sz + hz * u)) / (h * ql)), now = px * qx + py * qy + pz * qz; if (now <= most) continue;
+    const most = max(least, (far - x * (sx + hx * u) - y * (sy + hy * u) - z * (sz + hz * u)) / (h * ql)), now = px * qx + py * qy + pz * qz; if (now <= most) continue;
     // Two ways lead round. The last one stays until the other is clearly shorter.
     const rx = hy * qz - hz * qy, ry = hz * qx - hx * qz, rz = hx * qy - hy * qx, rest = sqrt(1 - most * most) * (px * rx + py * ry + pz * rz + .5 * (lx * rx + ly * ry + lz * rz) < 0 ? -1 : 1);
     px = qx * most + rx * rest; py = qy * most + ry * rest; pz = qz * most + rz * rest;

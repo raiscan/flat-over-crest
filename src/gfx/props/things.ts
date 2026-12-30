@@ -18,9 +18,11 @@ const enum Paint { Pole, Can, Cap, Horn, Handle, Board, Middle, Phone, Screen, C
 const { sin, cos, PI, hypot } = Math;
 const mix = (o: V3, ...by: [V3, number][]): V3 => { let [x, y, z] = o; for (const [v, k] of by) { x += v[0] * k; y += v[1] * k; z += v[2] * k; } return [x, y, z]; };
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-/** Flag and board leave their pole that way, in its own axes. Then the way out of the cloth in those of the hand, for the wind (material.ts). */
+/** Flag and board leave their pole that way, in its own axes. Then the same in those of the hand and the way out of the cloth, for the wind (material.ts). */
 const HANG: V3 = [0, -.5, -.866];
-export const CLOTH = (({ a, b }) => cross(a, mix([0, 0, 0], [b, HANG[1]], [cross(a, b), HANG[2]])))(SEATS[Grip.Pole]!);
+export const ALONG = (({ a, b }) => mix([0, 0, 0], [b, HANG[1]], [cross(a, b), HANG[2]]))(SEATS[Grip.Pole]!), CLOTH = cross(SEATS[Grip.Pole]!.a, ALONG);
+/** How long the cloth is. */
+export const LONG = .56;
 
 class Bench {
   private p: number[] = []; private n: number[] = []; private uv: number[] = []; private c: number[] = []; private ix: number[] = [];
@@ -67,7 +69,7 @@ class Bench {
   cloth(top: number, long: number, high: number, n: number, m: number) {
     for (const s of [1, -1]) {
       const first = this.p.length / 3;
-      for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { const u = i / n, v = j / m, bulge = .025 * sin(u * 7) * u; this.corner(top - v * high - .05 * u, u * long, bulge + s * .001, 0, -.175 * cos(u * 7) * u * s, s, 1 - u, v); }
+      for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { const u = i / n, v = j / m, bulge = .025 * sin(u * 7) * u, steep = .025 * (sin(u * 7) + 7 * u * cos(u * 7)) / long; this.corner(top - v * high - .05 * u, u * long, bulge + s * .001, 0, -steep * s, s, 1 - u, v); }
       for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = first + i * (m + 1) + j; this.face(a, a + 1, a + m + 1); this.face(a + 1, a + m + 2, a + m + 1); }
     }
     return this;
@@ -93,7 +95,7 @@ export function things(what: 'cheer' | 'flag' | 'horn' | 'board' | 'camera', lod
   }
   if (what === 'flag') {
     out.push(new Bench(Tile.Pole, seat(Grip.Pole)).turned(near ? 7 : 4, [[-.16, .0095, Paint.Pole], [.92, .008, Paint.Pole]], near ? 3 : 0));
-    out.push(new Bench(Tile.Flag, seat(Grip.Pole)).at([0, 0, 0], [1, 0, 0], HANG).cloth(.905, .56, .38, near ? 8 : 3, near ? 3 : 1));
+    out.push(new Bench(Tile.Flag, seat(Grip.Pole)).at([0, 0, 0], [1, 0, 0], HANG).cloth(.905, LONG, .38, near ? 8 : 3, near ? 3 : 1));
   }
   if (what === 'horn') {
     const b = new Bench(Tile.Gear, seat(Grip.Can)); out.push(b);

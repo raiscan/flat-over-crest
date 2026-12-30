@@ -4,6 +4,7 @@ import { direct } from '../../src/gfx/props/fair.ts';
 import { Grip } from '../../src/gfx/props/grip.ts';
 import { layOut } from '../../src/gfx/props/layout.ts';
 import { inHand, POSE_STRIDE, writePose } from '../../src/gfx/props/pose.ts';
+import { Jostle } from '../../src/gfx/props/room.ts';
 import { HILLS } from '../../src/shared/climb.ts';
 import { CameraRig, newCamera } from '../../src/game/camera.ts';
 import { act, KNOT } from '../../src/gfx/shed/bikes.ts';
@@ -245,4 +246,19 @@ test('the scarf stays on the rider when the push bike goes down on its side', ()
   }
   expect(bike.down!.fallen).toBeGreaterThan(1);
   expect(loose).toBeLessThan(1e-6);
+});
+
+test('two helpers never stand in one place, whichever wheels they are after', () => {
+  let least = 9, met = 0;
+  for (const [row,down] of [[1,false],[0,true]] as const) {
+    const { people } = layOut(stage, ground), race = new CheeseRun(hill, ground), jostle = new Jostle(people), team = people.filter(p => p.duty); race.reset(row, down);
+    for (let frame = 0; frame < 1200; frame++) {
+      race.step(0, false); race.step(0, false);
+      for (const p of people) { updateSpectator(p, ground, 1 / 60, null); direct(p, race.live, null, ground); }
+      jostle.step(ground);
+      for (const [i, p] of team.entries()) for (const q of team.slice(i + 1)) { const d = Math.hypot(p.x - q.x, p.z - q.z) / (p.scale + q.scale); if (d < .5) met++; least = Math.min(least, d); }
+    }
+  }
+  expect(met).toBeGreaterThan(100);
+  expect(least).toBeGreaterThan(.22);
 });

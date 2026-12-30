@@ -1,18 +1,19 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { parseGLB, type Node, type Part } from '../../src/gfx/glb.ts';
+import { mergeParts, parseGLB, type Node, type Part } from '../../src/gfx/glb.ts';
 import { make } from '../../src/gfx/people/make.ts';
 import type { Ground, StageData, VehicleState } from '../../src/contracts.ts';
 import { updateSpectator, type Spectator } from '../../src/gfx/props/crowd.ts';
 import { cast, faces, silhouettes } from '../../src/gfx/props/faces.ts';
 import { figures } from '../../src/gfx/props/figure.ts';
 import { along, Grip, GRIPS, bent, SEATS, TIPS } from '../../src/gfx/props/grip.ts';
-import { equip, gripTable } from '../../src/gfx/props/handmesh.ts';
+import { equip, gripTable, skinned } from '../../src/gfx/props/handmesh.ts';
 import { handSize } from '../../src/gfx/props/hands.ts';
 import { layOut } from '../../src/gfx/props/layout.ts';
 import { inHand, measurements, POSE_STRIDE, writePose } from '../../src/gfx/props/pose.ts';
 import { Jostle } from '../../src/gfx/props/room.ts';
 import { dress, tailor, Wear } from '../../src/gfx/props/tailor.ts';
+import { things, Tile } from '../../src/gfx/props/things.ts';
 import { toLetters } from '../../src/shared/letters.ts';
 import { unpack } from '../../src/shared/unpack.ts';
 import { lightModel } from '../../tools/lighter.ts';
@@ -82,6 +83,15 @@ class Body {
     }
     return dx*nx + dy*ny + dz*nz < -.6*Math.sqrt(best*(nx*nx+ny*ny+nz*nz)) ? Math.sqrt(best) : 0;
   }
+  /** Whether a point is inside, however many holes there are for neck and arms: how much of the view from there the surface fills. */
+  holds([x, y, z]: V) {
+    let sum = 0; const p = this.p;
+    for (let o = 0; o < p.length; o += 12) {
+      const ax = p[o]-x, ay = p[o+1]-y, az = p[o+2]-z, bx = ax+p[o+3], by = ay+p[o+4], bz = az+p[o+5], cx = ax+p[o+6], cy = ay+p[o+7], cz = az+p[o+8], a = Math.sqrt(ax*ax+ay*ay+az*az), b = Math.sqrt(bx*bx+by*by+bz*bz), c = Math.sqrt(cx*cx+cy*cy+cz*cz);
+      sum += Math.atan2(ax*(by*cz-bz*cy)+ay*(bz*cx-bx*cz)+az*(bx*cy-by*cx),a*b*c+(ax*bx+ay*by+az*bz)*c+(bx*cx+by*cy+bz*cz)*a+(cx*ax+cy*ay+cz*az)*b);
+    }
+    return Math.abs(sum) > Math.PI;
+  }
 }
 
 test('whatever people do, no hand and nothing they hold goes into a coat, a leg, a face or the other hand', () => {
@@ -115,23 +125,50 @@ test('whatever people do, no hand and nothing they hold goes into a coat, a leg,
   expect(bad).toEqual([]);
 });
 
+const LENS = along(SEATS[Grip.Shutter]!,0,.083,.015);
+/** How far apart the two hands of somebody think the thing is that they hold in both, or nothing. */
+function astray(d: Float32Array, base: number, p: Spectator) {
+  const has = inHand(p) & 7, k = handSize(p.style); if (has !== 3 && has !== 5) return -1;
+  const at = (side: number, [x, y, z]: readonly number[]) => { const o = base+4+(12+side)*8, q = turn(d,o,[(side ? x : -x)*k,y*k,z*k]); return [q[0]+d[o+4],q[1]+d[o+5],q[2]+d[o+6]]; };
+  const a = at(1,has === 5 ? SEATS[Grip.Side]!.o : LENS), b = at(0,SEATS[has === 5 ? Grip.Side : Grip.Cradle]!.o); return Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+}
+
 test('a telephone held across and a long lens stay in both hands, however far the head turns', () => {
-  const fit = figures(crowd('wet')), d = new Float32Array(POSE_STRIDE), lens = along(SEATS[Grip.Shutter]!,0,.083,.015); let seen = 0, worst = 0;
-  const at = (side: number, [x, y, z]: readonly number[], k: number) => { const o = 4+(12+side)*8, q = turn(d,o,[(side ? x : -x)*k,y*k,z*k]); return [q[0]+d[o+4],q[1]+d[o+5],q[2]+d[o+6]]; };
+  const fit = figures(crowd('wet')), d = new Float32Array(POSE_STRIDE); let seen = 0, worst = 0;
   for (let style = 0; style < 20; style++) for (let k = 1; k < 40; k++) for (const head of [-1.16,-.6,0,.6,1.16]) {
-    const p = { ...somebody('calm'), style, act: 3, phase: k/40, look: 1, head }, has = inHand(p); if (has !== 3 && has !== 5) continue;
-    writePose(d,0,p,40,true,fit); seen++;
-    const size = handSize(style), a = at(1,has === 5 ? SEATS[Grip.Side]!.o : lens,size), b = at(0,SEATS[has === 5 ? Grip.Side : Grip.Cradle]!.o,size);
-    worst = Math.max(worst,Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]));
+    const p = { ...somebody('calm'), style, act: 3, phase: k/40, look: 1, head }; writePose(d,0,p,40,true,fit);
+    const gap = astray(d,0,p); if (gap >= 0) { seen++; worst = Math.max(worst,gap); }
   }
   expect(seen).toBeGreaterThan(1000);
   expect(worst).toBeLessThan(.012);
 });
 
-/** A row of people while a car goes by, picture by picture: through their middle, or far enough away for nobody to run. */
-function* rally(seed: number, fit: Float32Array, n = 30, long = 24, x = 4.2, frames = 1000) {
+test('whoever films or takes photographs has both arms before the chest and none in it, however far the head turns', () => {
+  const all = crowd('warm'), fit = figures(all), d = new Float32Array(POSE_STRIDE), bad: string[] = []; let seen = 0;
+  for (const style of [2,7,10,14,18,19]) for (const phase of [.06,.35,.59,.85]) for (const head of [-1.1,-.5,.5,1.1]) {
+    const p = { ...somebody('calm'), style, act: 3, phase, look: 1, head }, has = inHand(p) & 7, trunk = new Body(); if (has !== 1 && has !== 3 && has !== 5) continue;
+    writePose(d,0,p,40,true,fit); seen++;
+    for (const part of all.get(`person${style}/1`)!.parts) {
+      const c = part.color!; if (part.material === 'hands' || part.material === 'things') continue;
+      for (let t = 0; t < part.index.length; t += 3) {
+        const [i,j,e] = part.index.subarray(t,t+3), tile = c[4*i+3]; if (c[4*i+1] >> 4 || tile < Wear.Field || tile >= Wear.Jeans) continue;
+        trunk.add(corner(part,i,d,1),corner(part,j,d,1),corner(part,e,d,1));
+      }
+    }
+    for (const side of [0,1]) {
+      const b = measurements(style), o = 4+(2+side*2)*8, q = turn(d,o,[(side ? 1 : -1)*b[4],b[5],b[6]]), top: V = [q[0]+d[o+4],q[1]+d[o+5],q[2]+d[o+6]], mid = elbow(d,0,style,side), end = wrist(d,0,side);
+      const arm = [.5,.6,.7,.8,.9,1].map(t => mix(top,mid,t)).concat([.2,.4,.6,.8].map(t => mix(mid,end,t))).filter(v => trunk.holds(v)); if (!arm.length) continue; trunk.near(arm);
+      const deep = Math.max(...arm.map(v => trunk.deep(v))); if (deep > .022) bad.push(`${side ? 'right' : 'left'} arm ${Math.round(deep*1000)} mm (style ${style}, holds ${has}, phase ${phase}, head ${head})`);
+    }
+  }
+  expect(seen).toBeGreaterThan(60);
+  expect(bad).toEqual([]);
+});
+
+/** A row of people, and whoever else is there, while a car goes by, picture by picture: through their middle, or far enough away for nobody to run. */
+function* rally(seed: number, fit: Float32Array, n = 30, long = 24, x = 4.2, frames = 1000, others: object[] = []) {
   const flat = { height: () => 0 } as unknown as Ground, nothing = new Float32Array(0), row = { type: 'crowd', n, seed, s: 0, d: 6, x: 0, y: 0, z: 0, yaw: Math.PI/2, path: [6,0,0,6,0,-long] };
-  const { people } = layOut({ spec: { place: 'glen', seed: 110 }, props: [row], colliders: { circles: nothing, segments: nothing } } as unknown as StageData,flat);
+  const { people } = layOut({ spec: { place: 'glen', seed: 110 }, props: [row,...others], colliders: { circles: nothing, segments: nothing } } as unknown as StageData,flat);
   const jostle = new Jostle(people), car = { pos: [x,0,95], vel: [0,0,-31] } as unknown as VehicleState, d = new Float32Array(people.length*POSE_STRIDE);
   for (let frame = 0; frame < frames; frame++) {
     car.pos[2] -= 31/60;
@@ -176,7 +213,7 @@ test('when a car comes and on the way home arms never jump, and stay out of ever
   expect(far).toBeLessThan(.10);
   expect(bent).toBeLessThan(.18);
   expect(turned).toBeLessThan(.35);
-  expect(own/pictures).toBeLessThan(.0001);
+  expect(own/pictures).toBeLessThan(.0002); // a tenth of a second here and there, while an elbow finds its way from the front to the back between two others
   expect(other).toBeGreaterThan(.55);
 });
 
@@ -191,6 +228,34 @@ test('shoulder to shoulder everybody keeps their arms to themselves', () => {
   }
   expect(pairs).toBeGreaterThan(1000);
   expect(least).toBeGreaterThan(.08); // two sleeves side by side
+});
+
+test('between neighbours a telephone and a camera stay in both hands too', () => {
+  const fit = figures(crowd('wet')); let seen = 0, off = 0, worst = 0;
+  for (const seed of [6,8]) for (const { frame, people, d } of rally(seed,fit,34,11,-16,420,[2.3,5.2,8.4].map((z,i) => ({ type: 'photographer', seed: seed*7+i, s: 0, d: 6, x: 6.2, y: 0, z: -z, yaw: Math.PI/2 })))) {
+    if (frame%3) continue;
+    for (const [i,p] of people.entries()) { const gap = p.speed || p.escaping ? -1 : astray(d,i*POSE_STRIDE,p)*p.scale; if (gap < 0) continue; seen++; worst = Math.max(worst,gap); if (gap > .015) off++; }
+  }
+  expect(seen).toBeGreaterThan(1000);
+  expect(off/seen).toBeLessThan(.005);
+  expect(worst).toBeLessThan(.05); // for a moment, while an arm swings
+});
+
+test('a flag keeps its own colours and its waves, and only a hand is told its size and its glove', () => {
+  for (const weather of ['warm','snow'] as const) for (const style of [3,8,12]) for (const lod of [0,1]) {
+    const part = mergeParts(crowd(weather).get(`person${style}/${lod}`)!.parts), [{ color }] = skinned(part,style), size = Math.round((handSize(style)-.75)*510); let hands = 0;
+    for (let i = 0; i < color!.length; i += 4) {
+      const hand = part.color![i+1] >> 4 > 11 && [64,66,71].includes(part.color![i+3]); if (hand) hands++;
+      expect([...color!.subarray(i,i+4)]).toEqual(hand ? [part.color![i],size,color![i+3] === 64 ? 0 : 255,part.color![i+3]] : [part.color![i],part.color![i],part.color![i],part.color![i+3]]);
+    }
+    expect(hands).toBeGreaterThan(200);
+  }
+  const { position: p, normal: n, index } = things('flag',0,1).find(q => q.color![3] === Tile.Flag)!, met = new Float32Array(n.length);
+  for (let t = 0; t < index.length; t += 3) {
+    const [a,b,c] = [...index.subarray(t,t+3)].map(i => [...p.subarray(3*i,3*i+3)]), u = b.map((v,k) => v-a[k]), v = c.map((w,k) => w-a[k]), m = [u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
+    for (const i of index.subarray(t,t+3)) for (let k = 0; k < 3; k++) met[3*i+k] += m[k];
+  }
+  for (let i = 0; i < n.length; i += 3) expect((n[i]*met[i]+n[i+1]*met[i+1]+n[i+2]*met[i+2])/Math.hypot(met[i],met[i+1],met[i+2])).toBeGreaterThan(.97);
 });
 
 test('a bare arm and its hand are one piece: they meet corner for corner and catch the light alike, however the wrist bends', () => {

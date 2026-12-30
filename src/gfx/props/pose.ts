@@ -109,10 +109,12 @@ function neighbours(p: Spectator, people: readonly Spectator[], data: Float32Arr
     x /= d; z /= d; const a = x * c - z * s, b = x * s + z * c; // that way in their own axes, then in those of the trunk, which leans
     const tx = 2 * qy * b, ty = 2 * (qz * a - qx * b), tz = -2 * qy * a;
     border(a + qw * tx + qy * tz - qz * ty, qw * ty + qz * tx - qx * tz, b + qw * tz + qx * ty - qy * tx,
-      half(p, q, x, z, d, figures) / p.scale - a * data[trunk + 4] - b * data[trunk + 6], Math.max(.03, Math.min(.10, .60 - d)));
+      half(p, q, x, z, d, figures) / p.scale - a * data[trunk + 4] - b * data[trunk + 6], Math.max(.03, Math.min(.10, .60 - 2 * d / (p.scale + q.scale))));
   }
 }
 
+/** How fast the upper body turns on the hips at most, in radians a second. */
+const TWIST = 4;
 /** How wide the mouth opens for it. */
 const SHOUT = [.8, 1, .45, .12, .2, .65, 1];
 
@@ -151,7 +153,7 @@ export function writePose(data: Float32Array, id: number, p: Spectator, time: nu
   const m = mood, clap = kind === CLAP || kind === HOP && own <= .5;
   m.has = inHand(p); m.own = own; m.own2 = own2; m.own3 = own3; m.swing = swing; m.wave = wave; m.sway = sway; m.level = level; m.step = step;
   m.still = still; m.walk = walk; m.run = run; m.leap = leap; m.joy = joy; m.thrill = thrill;
-  m.film = kind === FILM ? m.has === 3 ? still : 1 : 0; m.clap = clap ? Math.min(1, thrill * 1.3) : 0; m.point = kind === POINT ? thrill : 0; m.one = kind === ONE_ARM ? thrill : 0;
+  m.film = kind === FILM ? m.has === 3 ? Math.max(0, 1 - 2 * gait) : 1 : 0; m.clap = clap ? Math.min(1, thrill * 1.3) : 0; m.point = kind === POINT ? thrill : 0; m.one = kind === ONE_ARM ? thrill : 0;
   m.both = kind === BOTH_ARMS || kind === HOP && !clap ? thrill : 0;
   const leaning = (kind === LEAN ? .36 : .04) * thrill;
   const idle = m.idle = still * (1 - jump) * (1 - knee), bears = own < .5 ? -1 : 1;
@@ -162,9 +164,12 @@ export function writePose(data: Float32Array, id: number, p: Spectator, time: nu
   data[base + 2] = p.z;
   data[base + 3] = p.yaw;
   const pelvisY = BODIES[B], pelvisZ = BODIES[B + 1];
-  bone(data, base, 0, -1, 0, pelvisY, pelvisZ, -.20 * run - .04 * walk - .12 * jump - leaning + knee * .11 + .012 * breath, .06 * sway * idle + .10 * step * gait + (own3 - .5) * .22 * idle,
+  // Who looks to the side turns the chest too, most of all with something before the eyes: then both arms reach it. But never all of a sudden, not even to run.
+  const loose = .06 * sway * idle + .10 * step * gait + (own3 - .5) * .22 * idle, was = 2 * Math.atan2(data[base + ROOT + 1], data[base + ROOT + 3]);
+  const twist = Math.max(was - TWIST * passed, Math.min(was + TWIST * passed, loose + p.head * (kind === FILM ? .55 : .2) * still)) - loose; m.head = p.head - twist;
+  bone(data, base, 0, -1, 0, pelvisY, pelvisZ, -.20 * run - .04 * walk - .12 * jump - leaning + knee * .11 + .012 * breath, loose + twist,
     -bears * (.03 + .035 * own2) * idle + .012 * sway * idle, hipShift);
-  bone(data, base, 1, 0, 0, BODIES[B + 2], BODIES[B + 3], .06 * p.look + .10 * run - .10 * knee + .8 * leaning - .04 * breath * idle + .14 * joy + .05 * m.both, p.head - (own3 - .5) * .22 * idle,
+  bone(data, base, 1, 0, 0, BODIES[B + 2], BODIES[B + 3], .06 * p.look + .10 * run - .10 * knee + .8 * leaning - .04 * breath * idle + .14 * joy + .05 * m.both, m.head - (own3 - .5) * .22 * idle,
     bears * .05 * idle + .035 * sway * idle);
 
   head(Q, BODIES[B + 2], BODIES[B + 3]);
@@ -176,17 +181,18 @@ export function writePose(data: Float32Array, id: number, p: Spectator, time: nu
   const words = Math.max(0, Math.sin(swing * .31 + own * 40) - .55) * idle * (1 - level) * (p.style > 15 ? .3 : .9);
   data[base + MOUTH] = Math.min(1, SHOUT[kind] * thrill * (.72 + .28 * Math.sin(swing * 2.3 + own2 * 9)) + words * Math.abs(Math.sin(swing * 3.7)) + leap * .8);
 
-  // Legs: the feet stay where they are while the hips move over the leg that carries.
+  // Legs: the feet stay where they are while the hips move over the leg that carries, and while they turn with the chest.
   const hipX = BODIES[B + 13], hipY = BODIES[B + 14], hipZ = BODIES[B + 15], kneeX = BODIES[B + 16], kneeY = BODIES[B + 17], kneeZ = BODIES[B + 18], footX = BODIES[B + 19], footY = BODIES[B + 20], footZ = BODIES[B + 21];
-  const strideLength = .42 * walk + .89 * run, tilt = Math.atan2(hipShift, hipY - footY);
+  const strideLength = .42 * walk + .89 * run, long = hipY - footY, turn = twist * (1 - knee), ct = Math.cos(turn), st = Math.sin(turn);
   for (let side = 0; side < 2; side++) {
     const s = side ? 1 : -1, j = 6 + side * 3, forward = side ? -step : step, rests = s === bears ? 0 : idle;
+    const aside = s * hipX * (ct - 1) + (hipZ - pelvisZ) * st + hipShift, behind = (hipZ - pelvisZ) * (ct - 1) - s * hipX * st;
     const shin = -Math.max(0, side ? step : -step) * (.60 * walk + 1.14 * run) - (side ? .41 : .56) * jump - (side ? .88 : 1.16) * knee - rests * (.16 + .20 * own) - .05 * idle;
-    const thigh = forward * strideLength + (side ? .13 : .43) * jump + (side ? 1.48 : -.38) * knee + rests * (.10 + .16 * own) + .025 * idle;
-    const inward = -s * (.075 - .05 * own3 * idle - rests * .07 * own2) - tilt;
-    bone(data, base, j, -1, s * hipX, hipY, hipZ, thigh, (side ? -1 : 1) * (.06 + rests * .22 * own2), inward, hipShift);
-    bone(data, base, j + 1, j, s * kneeX, kneeY, kneeZ, shin, 0, 0);
-    bone(data, base, j + 2, j + 1, s * footX, footY, footZ, -(thigh + shin) * (rests ? 1 : .62 + knee * .38) - (rests ? 0 : 0), 0, -inward * .8);
+    const thigh = forward * strideLength + (side ? .13 : .43) * jump + (side ? 1.48 : -.38) * knee + rests * (.10 + .16 * own) + .025 * idle + behind / long;
+    const inward = -s * (.075 - .05 * own3 * idle - rests * .07 * own2) - Math.atan2(aside, long);
+    bone(data, base, j, -1, s * hipX, hipY, hipZ, thigh, (side ? -1 : 1) * (.06 + rests * .22 * own2) + .9 * turn, inward, aside, 0, behind);
+    bone(data, base, j + 1, j, s * kneeX, kneeY, kneeZ, shin, -.4 * turn, 0);
+    bone(data, base, j + 2, j + 1, s * footX, footY, footZ, -(thigh + shin) * (rests ? 1 : .62 + knee * .38), -.5 * turn, -inward * .8);
   }
   if (reset) data.copyWithin(base + FRAME, base, base + FRAME);
 }

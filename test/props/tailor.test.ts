@@ -90,7 +90,7 @@ test('the next visit reuses the cloth and keeps the three triangle budgets', () 
 });
 
 test('hands and all, whatever somebody may hold is there, within the budget, and only faces open and close', () => {
-  const what: Record<number, number> = { 1: 76, 2: 20, 3: 78, 4: 80, 5: 75, 6: 72, 7: 73 };
+  const what: Record<number, number[]> = { 1: [76], 2: [20,77], 3: [78], 4: [80], 5: [75], 6: [72], 7: [73] };
   for (const { weather, models } of all) for (const n of equip([...models, ...hands], weather === 'snow')) {
     if (!n.name.startsWith('person')) continue;
     const [style, lod] = n.name.slice(6).split('/').map(Number), tiles = new Set<number>();
@@ -101,7 +101,7 @@ test('hands and all, whatever somebody may hold is there, within the budget, and
       if (material !== 'hands' && joint !== 1 && joint === (color![i+1] & 15) && color![i+2]) throw new Error(`${weather} ${n.name}: a mouth at joint ${joint}`);
     }
     if (lod < 2) for (let k = 0; k < 97; k++) {
-      const has = inHand({ style, phase: k/97, act: k%6 } as Spectator); if (has && !tiles.has(what[has])) throw new Error(`${weather} ${n.name} may hold ${has} and has none`);
+      const has = inHand({ style, phase: k/97, act: k%6 } as Spectator); if (has && !what[has].every(t => tiles.has(t))) throw new Error(`${weather} ${n.name} may hold ${has} and has none`);
     }
   }
 });

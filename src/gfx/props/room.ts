@@ -7,14 +7,16 @@ import { keepClear, type Spectator } from './crowd.ts';
  * the part of the space between two people that belongs to its owner (hands.ts).
  */
 const FRONT = .46, SIDE = .31; export const BACK = .21;
-/** The body alone, for when they squeeze past each other: less than any two of them have at home, or somebody could not get back there. */
-const BODY = .25;
+/** The body alone, for when they squeeze past each other. Whose homes are closer than that comes as close as those, or somebody could not get back there. */
+const BODY = .29;
 /** Shoulder to shoulder on a stand or a balcony. */
 export const SHOULDERS = .58;
 /** What somebody keeps between them and a wall or a tree. */
 const WALL = .30;
 /** How far one looks round for neighbours, and how many count. */
 const ROUND = 2.6, MANY = 10;
+/** How often a crowd on the run is gone through until everybody has room. */
+const PASSES = 24;
 
 /** How much of the way from one to another belongs to the first, in metres. The way is a unit vector. */
 export function share(p: Spectator, x: number, z: number) {
@@ -28,18 +30,24 @@ export interface Row { ax: number; az: number; from: number; to: number; bx: num
 const cell = (v: number) => Math.floor(v / 2) + 32768, key = (x: number, z: number) => cell(x) * 65536 + cell(z);
 const far = (p: Spectator) => (p.x - p.homeX) ** 2 + (p.z - p.homeZ) ** 2;
 const away = (p: Spectator) => p.escaping || p.x !== p.homeX || p.z !== p.homeZ;
+/** On a stand nobody moves. A catcher at the foot of the cheese hill has a floor too, but goes to every wheel. */
+const seated = (p: Spectator) => p.floor !== undefined && !p.duty;
+/** Whoever does not give way: a helper at work, and at a wall whoever stands at home. */
+const still = (p: Spectator) => !!p.duty || !!p.walled && !away(p);
+/** After a push: out of the car's way again, and on the ground. */
+const settle = (p: Spectator, ground: Ground) => { if (p.car) keepClear(p, p.car); p.y = ground.height(p.x, p.z); };
 
 /** Nobody runs through anybody. When all have made their step and before they are drawn, whoever has left their place goes round the others. */
 export class Jostle {
   private readonly homes = new Map<number, number[]>(); private readonly out: number[] = []; private readonly met: number[] = [];
   constructor(private people: readonly Spectator[]) {
-    people.forEach((p, i) => { if (p.floor !== undefined) return; const k = key(p.homeX, p.homeZ), there = this.homes.get(k); if (there) there.push(i); else this.homes.set(k, [i]); });
+    people.forEach((p, i) => { if (seated(p)) return; const k = key(p.homeX, p.homeZ), there = this.homes.get(k); if (there) there.push(i); else this.homes.set(k, [i]); });
   }
   step(ground: Ground) {
     const { people, out, met } = this; out.length = 0;
     for (const i of met) people[i].beside!.length = 0; met.length = 0;
-    for (let i = 0; i < people.length; i++) if (people[i].floor === undefined && away(people[i])) out.push(i);
-    for (let pass = 0; pass < 8; pass++) if (!this.round(.56, ground)) break;
+    for (let i = 0; i < people.length; i++) if (!seated(people[i]) && away(people[i])) out.push(i);
+    for (let pass = 0; pass < PASSES; pass++) if (!this.round(.56, ground)) break;
     this.round(0, ground);
   }
   /** Sees to everybody within this distance of somebody who is out. Without a distance they only learn who is beside them now. */
@@ -63,14 +71,15 @@ export class Jostle {
   }
   /** In a hurry the one further from the car makes room; otherwise whoever has the shorter way home steps aside, to the right, and waits a moment, unless there is a wall. */
   private part(p: Spectator, q: Spectator, ground: Ground) {
-    let x = q.x - p.x, z = q.z - p.z, d = Math.sqrt(x * x + z * z); const short = BODY * (p.scale + q.scale) - d; if (short <= .001) return false;
+    let x = q.x - p.x, z = q.z - p.z, d = Math.sqrt(x * x + z * z); if (d >= BODY * (p.scale + q.scale)) return false;
+    const short = Math.min(BODY * (p.scale + q.scale), Math.sqrt((q.homeX - p.homeX) ** 2 + (q.homeZ - p.homeZ) ** 2)) - d; if (short <= .001) return false;
     if (d < 1e-3) { x = Math.cos(p.homeYaw); z = -Math.sin(p.homeYaw); d = 1; } x /= d; z /= d;
-    const scared = p.escaping || q.escaping, slip = scared ? .15 : .5, still = (o: Spectator) => !!o.duty || !scared && !!o.walled && !away(o);
+    const scared = p.escaping || q.escaping, slip = scared ? .15 : .5;
     const mine = still(p) ? still(q) ? .5 : 0 : still(q) ? 1 : scared ? (p.clear ?? 0) > (q.clear ?? 0) ? .85 : .15 : far(p) < far(q) ? .85 : .15;
     if (!scared) { const w = mine > .5 ? p : q; if (!w.duty) w.hold = Math.max(w.hold, .2); }
     p.x -= (x - z * slip) * short * mine; p.z -= (z + x * slip) * short * mine;
     q.x += (x - z * slip) * short * (1 - mine); q.z += (z + x * slip) * short * (1 - mine);
-    for (const o of [p, q]) { if (o.car) keepClear(o, o.car); o.y = ground.height(o.x, o.z); }
+    settle(p, ground); settle(q, ground);
     return true;
   }
 }

@@ -42,22 +42,35 @@ test('a balcony holds as many as can stand side by side, at its rail and nowhere
   for (const p of people) { expect(p.x).toBeCloseTo(6.1,9); expect(p.z).toBeLessThan(0); expect(p.z).toBeGreaterThan(-9); }
 });
 
+/** A car goes by at 110 km/h, with so many pictures a second. How many ran at once, and how near two of them came: a half for each, in metres. */
+function rush(people: Spectator[], x: number, hz: number) {
+  const jostle = new Jostle(people), car = { pos: [x,0,90], vel: [0,0,-31] } as unknown as VehicleState; let ran = 0, least = 9;
+  for (let frame = 0; frame < 25*hz; frame++) {
+    car.pos[2] -= 31/hz;
+    for (const p of people) updateSpectator(p,flat,1/hz,car.pos[2] > -200 ? car : null);
+    jostle.step(flat);
+    ran = Math.max(ran,people.filter(p => p.escaping).length);
+    for (let i = 0; i < people.length; i++) for (let j = i+1; j < people.length; j++) {
+      const p = people[i], q = people[j]; least = Math.min(least,Math.hypot(p.x-q.x,p.z-q.z)/(p.scale+q.scale));
+    }
+  }
+  return { ran, least };
+}
+
 test('when a car comes nobody runs through anybody, and they all find their way back', () => {
   for (const seed of [5,7,18,43]) {
-    const people = lay([crowd(0,-24,30,seed)]), jostle = new Jostle(people), car = { pos: [4.2,0,90], vel: [0,0,-31] } as unknown as VehicleState;
-    let ran = 0, least = 9;
-    for (let frame = 0; frame < 1500; frame++) {
-      car.pos[2] -= 31/60;
-      for (const p of people) updateSpectator(p,flat,1/60,car.pos[2] > -200 ? car : null);
-      jostle.step(flat);
-      ran = Math.max(ran,people.filter(p => p.escaping).length);
-      for (let i = 0; i < people.length; i++) for (let j = i+1; j < people.length; j++) {
-        const p = people[i], q = people[j]; least = Math.min(least,Math.hypot(p.x-q.x,p.z-q.z)/(p.scale+q.scale));
-      }
-    }
+    const people = lay([crowd(0,-24,30,seed)]), { ran, least } = rush(people,4.2,60);
     expect(ran).toBeGreaterThan(8);
-    expect(least).toBeGreaterThan(.2); // two adults come no nearer than 40 cm, not for a single picture
+    expect(least).toBeGreaterThan(.22); // two adults come no nearer than 44 cm, not for a single picture
     for (const p of people) expect(Math.hypot(p.x-p.homeX,p.z-p.homeZ)).toBeLessThan(.01);
+  }
+});
+
+test('nor do two rows of them on a slow computer', () => {
+  for (const [seed,hz,x] of [[63,30,5.4],[69,30,5.4],[70,20,4.2],[99,20,5.4]]) {
+    const { ran, least } = rush(lay([crowd(0,-24,30,seed),crowd(2,-20,15,seed+100,{ d: 7.6, path: [7.6,0,2,7.6,0,-20] })]),x,hz);
+    expect(ran).toBeGreaterThan(8);
+    expect(least).toBeGreaterThan(.22);
   }
 });
 
@@ -74,4 +87,24 @@ test('whoever stands at a wall stays there when others squeeze past on their way
     }
     expect([q.x,q.z]).toEqual([q.homeX,q.homeZ]);
   }
+});
+
+test('whoever runs from a car pushes nobody through the wall behind them', () => {
+  let ran = 0, pictures = 0, most = 0;
+  for (const seed of [1,5]) for (const x of [.9,2]) {
+    const people = lay([crowd(0,-9,18,seed)],[],[7,3,7,-12,.1,2,Hit.Wall]), jostle = new Jostle(people), car = { pos: [x,0,90], vel: [0,0,-31] } as unknown as VehicleState, fled = new Set<Spectator>();
+    for (let frame = 0; frame < 700; frame++) {
+      car.pos[2] -= 31/60;
+      for (const p of people) updateSpectator(p,flat,1/60,car.pos[2] > -200 ? car : null);
+      jostle.step(flat);
+      for (const p of people) {
+        if (p.escaping) { fled.add(p); ran++; } else if (p.x === p.homeX && p.z === p.homeZ) fled.delete(p);
+        if (!p.walled || fled.has(p)) continue;
+        pictures++; most = Math.max(most,Math.abs(p.homeX-7)-(p.x-7)*Math.sign(p.homeX-7));
+      }
+    }
+  }
+  expect(ran).toBeGreaterThan(500);
+  expect(pictures).toBeGreaterThan(5000);
+  expect(most).toBeLessThan(.01);
 });

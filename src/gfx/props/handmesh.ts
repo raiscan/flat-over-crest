@@ -73,5 +73,17 @@ export function equip(nodes: readonly Node[], gloves: boolean): Node[] {
   });
 }
 
-/** Two spare bytes of a corner on the way to the card: how large the hand is, from .75 to 1.25, and whether there is a glove on it (material.ts). */
-export const sizeByte = (style: number) => round((handSize(style) - .75) * 510);
+/**
+ * People keep their skin weights in the vertex colour, which the packed models store byte by byte: red = how open to the sky,
+ * green = the two joints (upper and lower half), blue = share of the second one, alpha = what it is made of. On the way to the card all
+ * three colours say how open it is. Only a hand has two of them for how large it is, from .75 to 1.25, and whether it wears a glove (material.ts).
+ */
+export function skinned(part: Part, style: number): [Part, Uint8Array] {
+  const size = round((handSize(style) - .75) * 510), from = part.color!, color = new Uint8Array(from.length), extra = new Uint8Array(from.length);
+  for (let i = 0; i < from.length; i += 4) {
+    const tile = color[i + 3] = from[i + 3]; color[i] = color[i + 1] = color[i + 2] = from[i];
+    extra[i] = from[i + 1] >> 4; extra[i + 1] = from[i + 1] & 15; extra[i + 2] = from[i + 2];
+    if (extra[i] > 11 && (tile === 64 || tile === 66 || tile === 71)) { color[i + 1] = size; color[i + 2] = tile === 64 ? 0 : 255; }
+  }
+  return [{ ...part, color }, extra];
+}

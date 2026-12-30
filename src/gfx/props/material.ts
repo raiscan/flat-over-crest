@@ -2,7 +2,7 @@ import { IDS_GLSL } from '../ids.ts';
 import type { SurfaceDef } from '../surface.ts';
 import { Grip, SEATS, type V3 } from './grip.ts';
 import { POSE_PREVIOUS } from './pose.ts';
-import { CLOTH, PAINTS } from './things.ts';
+import { ALONG, CLOTH, LONG, PAINTS } from './things.ts';
 
 const vec3 = (v: V3) => `vec3(${v.map(x => x.toFixed(4)).join()})`;
 
@@ -54,6 +54,12 @@ export const propSurface: SurfaceDef = {
       float u = 1.0 - aUv.x; // how far from the pole, so that the front reads from left to right
       return u * (.02 * sin(t * 5.1 + seed * 12.0 - u * 6.0) * ${vec3(SEATS[Grip.Pole]!.a)} + .068 * sin(t * 6.6 + seed * 9.0 - u * 8.0) * ${vec3(CLOTH)});
     }
+    // and which way the cloth faces there, as steep as its waves are
+    vec3 crease(int kind, float t, float seed) {
+      if (kind != 20) return aNormal;
+      float u = 1.0 - aUv.x, a = t * 6.6 + seed * 9.0 - u * 8.0;
+      return aNormal - ${(.068/LONG).toFixed(4)} * (sin(a) - 8.0 * u * cos(a)) * dot(aNormal, ${vec3(CLOTH)}) * ${vec3(ALONG)};
+    }
 
     vec3 windOffset(vec3 p, float t, float seed, float width) {
       if (uMode == 2) {
@@ -94,7 +100,7 @@ export const propSurface: SurfaceDef = {
         vec4 at = grip(shift.w, 0), way = grip(shift.w, 1);
         light = at.w; n = way.xyz; rest = handSize(at.xyz, n);
         weight = way.w; parent = joint - (aExtra.x == 12u ? 18 : 16); // as much of it as belongs to the forearm
-      } else rest = away ? vec3(0.0, 1.0, 0.0) : place + flutter(kind, uTime.x, extra.x) + mouth(shift.w);
+      } else { rest = away ? vec3(0.0, 1.0, 0.0) : place + flutter(kind, uTime.x, extra.x) + mouth(shift.w); n = crease(kind, uTime.x, extra.x); }
       p = qrot(q, rest) + shift.xyz;
       vec3 bent = qrot(q, n);
       if (weight > 0.0) {
@@ -196,7 +202,7 @@ export const propSurface: SurfaceDef = {
     float texLuma = luma(texel);
     float bump = texLuma * (tile == 3 || tile == 6 || tile == 2 ? .005 : tile == 5 || tile == 56 || tile == 57 ? .007 : tile >= 58 && tile <= 62 ? 0.0 : tile == 64 ? .0013 : tile == 70 ? .0006 : tile == 65 ? .004 : folk ? .003 : .00085);
     vec3 dpx = dFdx(s.rel), dpy = dFdy(s.rel);
-    if (tile == 20 || tile == 21) {
+    if (tile == 21 || tile == 20 && !person) {
       vec3 folded = normalize(cross(dpx, dpy));
       s.geo = dot(folded, s.geo) > 0.0 ? folded : -folded;
     }
