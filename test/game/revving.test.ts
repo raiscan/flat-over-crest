@@ -64,3 +64,9 @@ test('revving the Plinth works up from a walk to a wheel of feet with the roller
   hold(0, .7); expect(engine.running).toBe(false); expect(car.shed![3]).toBe(0);
   hold(0, .1, 'vesper'); expect(car.shed).toBeUndefined();
 });
+
+test('on the limiter the throttle is shut exactly as long as the spark is cut, or the foot would seem to have come off', () => {
+  const { car, hold } = stand('peregrine'); hold(1, 1.5); let cut = 0;
+  for (let n = 0; n < 240; n++) { hold(1, 1 / 144, 'peregrine', 1 / 144); expect(car.throttle).toBe(car.limiter ? 0 : 1); if (car.limiter) cut++; }
+  expect(cut).toBeWithin(20, 220);
+});

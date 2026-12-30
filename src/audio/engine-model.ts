@@ -45,6 +45,8 @@ export interface EngineVoice {
   /** a bang at an upshift under boost */ bang?: number;
   /** a crack at every upshift */ crack?: number;
   /** a gearbox so quick that half of the cylinders go off late at every upshift: how hard, seconds */ brap?: [number, number];
+  /** a limiter that only holds the spark back: no beat goes missing, and this much of the load stays, 0 to 1 */ soft?: number;
+  /** the pipes blend into one note as the revs climb: from this rpm, all the way at this one, and how far, 0 to 1 */ blend?: [number, number, number];
   /** an electric motor on the gearbox: how loud it whines */ motor?: number;
   /** no turbocharger in the way: from so many rpm on, under load, the pulses tear. rpm, how much */ tear?: [number, number];
   /** how loud valves, chain and everything loose clatter */ rattle?: number;
@@ -439,12 +441,14 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     collectorDamping: 0.36, intake: 0.95, jitter: 34, roughness: 0.045, loadMs: 4, spoolMs: 65, turbos: 0, mesh: 0.7, bass: 0,
     pops: [[0.5, 0.015], [0.32, 0.09]], crack: 0.7, edge: 0.85, shrink: 0.3, howl: [560, 175, 0.85, 0.32], rasp: 0.9, level: 0.6,
   },
-  // Ten in a row of fives on two turbochargers, up to eighteen thousand: it does not roar, it tears the sky.
+  // Ten in two banks of five on two turbochargers, up to eighteen thousand: five beats a turn scream, and an octave below them each bank
+  // roars two and a half. No two pipes are quite alike, or at these revs nothing would be left but a whistle.
   peregrine: {
-    cylinders: 10, runners: [0.56, 0.56, 0.56, 0.56, 0.56, 0.56, 0.56, 0.56, 0.56, 0.56], transmission: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], // every pipe as long as the next: one clean note
-    pulseMs: 1.5, pressureScale: 1.15, riseMs: 0.04, decayMs: 0.5, reboundMs: 0.4, pipeMs: 2.6, shellMs: 1.05, pipeReflect: 0.38,
-    collectorDamping: 0.34, intake: 0.7, jitter: 26, roughness: 0.04, loadMs: 3.5, spoolMs: 40, turbos: 1, mesh: 0.9, bass: 0,
-    valve: [1.1, 2300, 0.2], pops: [[0.6, 0.015], [0.45, 0.08], [0.3, 0.14]], crack: 1, bang: 0.8, edge: 0.95, shrink: 0.28, howl: [420, 150, 0.8, 0.35], whistle: [600, 3200, 0.03, 140, 500], rasp: 1.1, level: 0.55,
+    cylinders: 10, runners: [.56, .78, .68, .7, .5, .86, .64, .74, .53, .82], transmission: [1.6, .7, 1.05, .5, 1.75, .85, 1.1, .45, 1.45, .6],
+    pulseMs: 2.6, pressureScale: 1.3, riseMs: .06, decayMs: .75, reboundMs: .7, pipeMs: 3.9, shellMs: 1.45, pipeReflect: .4,
+    collectorDamping: .5, intake: .8, jitter: 40, roughness: .09, loadMs: 3.5, spoolMs: 40, turbos: 1, mesh: .6, bass: .3,
+    valve: [1.1, 2300, .2], pops: [[.6, .015], [.45, .08], [.3, .14]], crack: 1, bang: .8, edge: .8, shrink: .2, howl: [40, 42, .7, .3], whistle: [600, 3200, .02, 140, 500], rasp: 1.3, level: .56,
+    soft: .7, blend: [15000, 17500, .65],
   },
 };
 
@@ -465,7 +469,8 @@ export function makeEngineModel(rate: number, voice: EngineVoice, extras = false
   const pulseLength = Math.round(rate * voice.pulseMs * 0.001);
   const soft = new Float32Array(pulseLength * fine + 2);
   const hard = new Float32Array(soft.length);
-  const { level = 1, edge = 0, shrink = 0, lean = 0, rasp = 1, howl, pops, bang = 0, crack = 0, brap, motor = 0, rattle = 1, tear, cam, twin } = voice;
+  const { level = 1, edge = 0, shrink = 0, lean = 0, rasp = 1, howl, pops, bang = 0, crack = 0, brap, motor = 0, rattle = 1, tear, cam, twin, soft: spark = 0, blend } = voice;
+  const middle = voice.runners.reduce((a, b) => a + b, 0) / voice.runners.length;
   const [whistleLow, whistleHigh, whistleLevel, whistleUp, whistleDown] = voice.whistle ?? [440, 2550, 0.031, voice.spoolMs, voice.spoolMs];
   const pipeDelay = Math.round(rate * voice.pipeMs * 0.001);
   const shellDelay = Math.round(rate * voice.shellMs * 0.001);
@@ -631,7 +636,7 @@ export function makeEngineModel(rate: number, voice: EngineVoice, extras = false
       thumpPhase = 0;
     }
     if (extras && !(late > 0)) return;
-    let amount = brap && late > 0 ? (row ? 1 + brap[0] : 0.1) : limit && (skipped++ & 7) < 4 ? 0.09 : 1;
+    let amount = brap && late > 0 ? (row ? 1 + brap[0] : 0.1) : limit && !spark && (skipped++ & 7) < 4 ? 0.09 : 1;
     if (voice.twoStroke || voice.cough) {
       // A two-stroke on little throttle often needs two charges to catch. A missed beat clears it.
       missed = !missed && load < .29 && (voice.twoStroke ? rev < 3600 && variation < .41 - load * 3 : rev < 1440 && variation < -.974);
@@ -651,10 +656,12 @@ export function makeEngineModel(rate: number, voice: EngineVoice, extras = false
     // Longer runners disperse more of the pressure front before it reaches the collector.
     const boostPressure = turbos ? 0.13 * spool : 0;
     const lostHeat = 1 + variation * (voice.roughness - load * voice.roughness * 0.46);
-    const pressure = (0.18 + 0.61 * (brap && late > 0 ? 0.9 : load) + boostPressure) * voice.transmission[local] *
+    const one = blend ? blend[2] * Math.max(0, Math.min(1, (rev - blend[0]) / (blend[1] - blend[0]))) : 0;
+    const share = voice.transmission[local] + (1 - voice.transmission[local]) * one, runner = voice.runners[local] + (middle - voice.runners[local]) * one;
+    const pressure = (0.18 + 0.61 * (brap && late > 0 ? 0.9 : load) + boostPressure) * share *
       lostHeat * amount * voice.pressureScale * (cam ? 1 + cam[2] * wild : 1);
-    const travel = Math.round(rate * voice.runners[local] * (1 - 0.13 * load) * 0.001);
-    const echo = Math.round(rate * voice.runners[local] * 0.00125);
+    const travel = Math.round(rate * runner * (1 - 0.13 * load) * 0.001);
+    const echo = Math.round(rate * runner * 0.00125);
     const start = head + travel;
     const speed = shrink ? Math.max(0.6, Math.min(1.9, (rev / 3600) ** shrink)) : 1;
     const steep = Math.min(1, edge + wild * 0.7 + torn * 0.5) * load * (0.6 + 0.4 * Math.max(spool, 1 - turbos));
@@ -744,7 +751,7 @@ export function makeEngineModel(rate: number, voice: EngineVoice, extras = false
       const boostTarget = voice.blower && !(note & 15) ? throttle : turbos || kind ? boost : 0;
       for (let n = 0; n < exterior.length; n++) {
         rev += (rpm - rev) * rpmRate;
-        load += (throttle - load) * loadRate;
+        load += ((limit && throttle < spark ? spark : throttle) - load) * loadRate;
         spool += (boostTarget - spool) * spoolRate;
         teethHz += (gearHz - teethHz) * rpmRate;
         distanceRate += (doppler - distanceRate) * rpmRate;

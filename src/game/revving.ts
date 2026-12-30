@@ -62,7 +62,7 @@ export class Revving {
       const goal = idle + (d.limit * 1.06 - idle) * gas ** 0.85, up = 0.58 * d.revRise * (d.turboShare ? 0.65 + 0.5 * car.boost : 1), fall = 0.5 * d.revFall;
       car.rpm += h * (goal > car.rpm ? up * Math.min(1, (goal - car.rpm) / 700) : -fall * Math.min(1, (car.rpm - goal) / 500));
       if (car.rpm >= d.limit) { car.rpm = d.limit; car.limiter = true; } else if (car.rpm < d.limit - 280) car.limiter = false;
-      car.throttle = gas;
+      car.throttle = car.limiter ? 0 : pedal; // both at once, or it sounds as if the foot had come off
     }
     this.twist = dt > 0 ? Math.max(-1, Math.min(1, (car.rpm - before) / dt / 9000)) : 0;
     return starts;
