@@ -87,11 +87,12 @@ export function outside(level: number) {
       return stitch([s*(.097+r*sin(a)),-d-.009*sin(2*a),.009-r*cos(a)], a/tau, d, shin, shin, 0,
         i === turn.length-1 ? .51 : .9);
     },s<0);
-    const boot = near ? [[.045,.044,.058], [.107,.063,.083], [.157,.066,.076], [.273,.081,.086], [.335,.087,.089], [.341,.089,.092], [.349,.052,.056]] :
-      [[.059,.058,.067],[.129,.066,.073],[.339,.08,.091]];
+    // The last ring lies inside the trouser leg, or one could look down past the leg and through the boot. The first goes with the foot, or the heel would tear off.
+    const boot = near ? [[.045,.044,.058], [.107,.063,.083], [.157,.066,.076], [.273,.081,.086], [.335,.087,.089], [.343,.086,.089], [.327,.03,.033]] :
+      [[.059,.058,.067],[.339,.08,.091],[.324,.03,.033]];
     k.sew(Piece.Riding, Panel.Boot, samples(near ? 8 : 6,-PI,PI), boot.map((_,i)=>i), (a,i) => {
       const [h,w,d] = boot[i];
-      return stitch([.092*s+w*sin(a),sole+h,.003-d*cos(a)],.076*a,h,shin,shin,0,i === 0 ? .67 : .95);
+      return stitch([.092*s+w*sin(a),sole+h,.003-d*cos(a)],.076*a,h,shin,shin+1,i ? near && i === 1 ? .5 : 0 : 1,i === boot.length-1 ? .4 : i ? .95 : .67);
     },true);
   }
   if (near) {

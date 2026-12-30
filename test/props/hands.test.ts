@@ -94,42 +94,49 @@ class Body {
   }
 }
 
-for (const weather of ['warm', 'wet', 'snow'] as const) test(`${weather}: a thigh that comes up lifts the skirt of the coat with it, and nobody can see through under the back of it`, () => {
+for (const weather of ['warm', 'wet', 'snow'] as const) test(`${weather}: a thigh that comes up lifts the skirt of the coat with it, and nobody can see through anybody from the hips down`, () => {
   type Face = [V, V, V];
   const less = (a: V, b: V): V => [a[0]-b[0], a[1]-b[1], a[2]-b[2]], dot = (a: V, b: V) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
   const cross = (a: V, b: V): V => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
-  /** which side of the first of these faces one sees from here, and how far off it is */
+  /** how far off the first of these faces is from here */
   const see = (faces: Face[], from: V, way: V) => {
-    let far = Infinity, side = 0;
+    let far = Infinity;
     for (const [a, b, c] of faces) {
       const u = less(b,a), v = less(c,a), h = cross(way,v), det = dot(u,h); if (Math.abs(det) < 1e-12) continue;
       const o = less(from,a), s = dot(o,h)/det, q = cross(o,u), t = dot(way,q)/det, d = dot(v,q)/det;
-      if (s >= 0 && t >= 0 && s+t <= 1 && d > 0 && d < far) { far = d; side = Math.sign(det); }
+      if (s >= 0 && t >= 0 && s+t <= 1 && d > 0) far = Math.min(far, d);
     }
-    return { far, side };
+    return far;
   };
-  const all = crowd(weather), fit = figures(all), d = new Float32Array(POSE_STRIDE), runner = { ...somebody('run'), speed: 4 };
-  let out = 0, open = 0, looks = 0, pictures = 0;
-  for (let style = 0; style < 18; style += 2) for (const stride of style % 4 ? [0, 1.6] : [.7, 2.3]) {
-    const node = all.get(`person${style}/0`)!, hip = measurements(style)[0], coat: Face[] = [], legs: Face[] = []; pictures++;
-    writePose(d, 0, { ...runner, style, stride }, 40, true, fit);
-    for (const part of node.parts) if (part.material !== 'hands') for (let t = 0; t < part.index.length; t += 3) {
-      const c = part.color!, three = [...part.index.subarray(t, t+3)], tile = c[4*three[0]+3], high = Math.max(...three.map(i => part.position[3*i+1]));
+  const people = crowd(weather), fit = figures(people), d = new Float32Array(POSE_STRIDE), cell = .0125, wide = 96, high = 80, seen = new Uint8Array(wide*high);
+  let out = 0, open = 0, runners = 0, pictures = 0;
+  // Each at four moments of a stride, and three of them together at twelve. Then on the way down to one knee.
+  for (let style = 0; style < 18; style += 2) for (let step = style/2%3; step < 18; step += 3) {
+    const node = people.get(`person${style}/0`)!, hip = measurements(style)[0], coat: Face[] = [], legs: Face[] = [], all: Face[] = [], run = step < 12;
+    const p = run ? { ...somebody('run'), speed: 5, stride: step*Math.PI/6 } : { ...somebody('calm'), act: 3, duty: { bend: step < 15 ? .5 : 1, role: 'roller', wheel: null, signal: 0 } } as unknown as Spectator;
+    writePose(d, 0, { ...p, style }, 40, true, fit);
+    for (const part of node.parts) if (part.material === 'cloth') for (let t = 0; t < part.index.length; t += 3) {
+      const c = part.color!, three = [...part.index.subarray(t, t+3)], tile = c[4*three[0]+3], top = Math.max(...three.map(i => part.position[3*i+1]));
       const cloth = tile >= Wear.Field && tile < Wear.Jeans && tile%2 || tile === Wear.Cuff || tile === Wear.Fold;
-      if (high < hip+.2 && high > hip-.3 && (cloth && c[4*three[0]+1] < 16 || tile === Wear.Jeans)) (cloth ? coat : legs).push(three.map(i => corner(part, i, d, 1)) as Face);
+      if (top > hip+.2 || c[4*three[0]+1] >> 4 > 1 && c[4*three[0]+1] >> 4 < 6) continue; // from the hips down, without the arms
+      const face = three.map(i => corner(part, i, d, 1)) as Face; all.push(face); if (top > hip-.3) (cloth ? coat : tile === Wear.Jeans ? legs : []).push(face);
     }
-    for (const [a, b, c] of legs) {
+    if (run) for (const [a, b, c] of legs) {
       const n = cross(less(b,a), less(c,a)), size = Math.hypot(...n), way = n.map(x => x/size) as V, spot = [0,1,2].map(k => (a[k]+b[k]+c[k])/3) as V;
-      if (see(coat, spot, way.map(x => -x) as V).far < .04 && see(coat, spot, way).far > .3) out += size/2;
+      if (see(coat, spot, way.map(x => -x) as V) < .06 && see(coat, spot, way) > .3) out += size/2;
     }
-    // From behind, from the height of the seat: under the hem one sees a leg or the lining, never the back of the cloth in front.
-    for (let i = -9; i <= 9; i++) for (let j = 0; j < 12; j++) {
-      const from: V = [i*.02, hip+.02-j*.02, 2], first = see([...coat, ...legs], from, [0, 0, -1]); if (first.far > 3) continue;
-      looks++; if (first.side < 0) open++;
+    runners += +run; pictures++; seen.fill(0);
+    // Runners from behind, the others from the front. The backs of faces are not drawn: where there is nothing else, one looks through.
+    for (const [a, b, c] of all) {
+      const [x, y, z, v, u, w] = [a, b, c].flatMap(q => [(run ? q[0] : -q[0])/cell + wide/2, q[1]/cell]), size = (z-x)*(w-y)-(u-x)*(v-y); if (!size) continue;
+      for (let j = Math.max(0, Math.ceil(Math.min(y,v,w))); j <= Math.min(high-1, (hip+.02)/cell, Math.max(y,v,w)); j++) for (let i = Math.max(0, Math.ceil(Math.min(x,z,u))); i <= Math.min(wide-1, Math.max(x,z,u)); i++) {
+        const s = ((z-i)*(w-j)-(u-i)*(v-j))/size, t = ((u-i)*(y-j)-(x-i)*(w-j))/size; if (s >= 0 && t >= 0 && s+t <= 1) seen[j*wide+i] |= size > 0 ? 1 : 2;
+      }
     }
+    for (const s of seen) if (s === 2) open += cell*cell;
   }
-  expect(1e4*out/pictures).toBeLessThan(3);
-  expect(open/looks).toBeLessThan(.01);
+  expect(1e4*out/runners).toBeLessThan(2);
+  expect(1e4*open/pictures).toBeLessThan(.8);
 });
 
 test('whoever ducks or goes down on one knee has both feet on the ground all the way, tall or short', () => {

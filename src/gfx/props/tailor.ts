@@ -29,7 +29,7 @@ export type Wardrobe = keyof typeof racks;
 // with the shortest turn from vertical, shortening the arm between them, never across it.
 function fitting(style: number, weather: Wardrobe) {
   const b = measurements(style), top = racks[weather][style], broad = style === 2 || style === 8 || style === 15;
-  const slight = b[4] < .175, child = style === 4 || style === 10 || style === 14;
+  const slight = b[4] < .175, child = style === 4 || style === 10 || style === 14, hips = max(0,1.4*b[13]/b[4]-.84);
   const size = slight ? .89 : broad ? 1.12 : 1, width = b[4]/.19, height = (b[5]-b[0])/.45;
   const hot = weather === 'warm', snow = weather === 'snow', short = top === Tee || top === Polo, hand = handSize(style);
   const light = short || top === Shirt, cropped = hot && (child || style === 5);
@@ -66,7 +66,7 @@ function fitting(style: number, weather: Wardrobe) {
       const big = (broad ? .18 : child ? .075 : 0) * hill((h-.196)*5);
       const ease = (light ? .044 : slight ? .057 : .098)*hill((h-.178)*8);
       const full = (seat ? .97 : 1+padding+ease) + big;
-      const X = width*full + skirt*(.054 + (slight ? .056 : 0)), Z = size*full + skirt*(.107 + .243*min(1,abs(x)*6));
+      const X = width*full + skirt*(.054 + (slight ? .056 : 0) + hips), Z = size*full + skirt*(.107 + .243*min(1,abs(x)*6));
       const long = length*hang;
       out[i] += normal ? weight*x/X : weight*x*X;
       out[i+1] += normal ? weight*y/height : weight*(b[0] + h*height*(seat ? .67 : 1) - long);
@@ -162,8 +162,8 @@ function fitting(style: number, weather: Wardrobe) {
       }
       if (panel === Panel.Scarf) { x *= .95; z *= .95; y -= .008; }
       if (panel === Panel.Tape) x *= .82;
-      if (panel === Panel.Edge && t < .021) { // The inside of the hem goes on up the back and the sides as a lining. One can see in there when a leg goes forward.
-        const far = max(unit(8*z+.5),unit(12*abs(x)-1)); x *= 1-.1*far; z *= 1-.1*far; t = y += .1*far;
+      if (panel === Panel.Edge && t < .021) { // The inside of the hem goes on up to the hips as a lining. One can see in there when a leg goes forward or a knee comes up.
+        x *= .4; z *= .5; t = y += .16;
       }
       const arm = panel === Panel.Sleeve, leg = panel === Panel.Trouser || panel === Panel.Seat;
       const tile = panel === Panel.Skin ? Wear.Bare : panel === Panel.Stripe ? Wear.Turn : panel === Panel.Collar ? Wear.Rib :
@@ -197,7 +197,7 @@ function fitting(style: number, weather: Wardrobe) {
         color[4*j+1] = x < 0 ? 6 : 9;
         // A thigh that comes up lifts the front with it, or it would come out through the cloth. The back hangs more loosely.
         const front = unit(.5-8*z);
-        color[4*j+2] = Math.round((170+60*front)*unit((.19-y)*5.6)*unit(abs(x)*(6+8*front)));
+        color[4*j+2] = Math.round((170+40*front)*unit((.19-y)*(5.6+4*front))*unit(abs(x)*(6+12*front)));
       }
     }
     const part = { material: 'cloth', position, normal, uv, color, index: Uint32Array.from(ix) };

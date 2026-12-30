@@ -85,6 +85,7 @@ test('the next visit reuses the cloth and keeps the three triangle budgets', () 
       expect(p.index.every(v => v*3 < p.position.length) && p.position.every(Number.isFinite) &&
         p.normal.every(Number.isFinite) && p.uv?.every(Number.isFinite)).toBe(true);
       expect(p.color?.every((c,j) => j%4 !== 1 || c >> 4 < 12 && (c & 15) < 12)).toBe(true);
+      expect(p.color?.some((c,j) => c === Wear.Pocket && j%4 === 3 && p.position[(j-3)/4*3+2] > .05)).toBe(false); // the belt loops on the back of the drivers' jacket stay behind
     }
   }
 });
