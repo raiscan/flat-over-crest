@@ -38,10 +38,28 @@ test('the computer drives with the old gearbox, and so does whoever has no tract
 });
 
 test('soft sand makes nobody change up and down without end', () => {
-  // The van with the big engine: its second gear is too long for this sand, and the limiter would ask for it again and again.
-  const v = fixture(Surface.SoftSand).vehicle('dripper', tuningFor('dripper', { tyres: 'team', springs: 0, gears: 0, engine: 2 }, true)), events: SimEvent[] = [];
-  v.setAids(LEVELS.medium); v.setAutoGears(true, true); for (let i = 0; i < 720; i++) v.step(dt, gas(), events);
-  expect(events.flatMap(e => e.type === 'shift' ? [[e.from, e.to]] : [])).toEqual([[1, 2], [2, 1]]);
+  // With the big engine their second gear is too long for this sand, and the limiter would ask for it again and again: the van's flat out, the coupe's at half throttle.
+  for (const [id, help, pedal] of [['dripper', LEVELS.medium, 1], ['soprabito', LEVELS.light, .5]] as const) {
+    const v = fixture(Surface.SoftSand).vehicle(id, tuningFor(id, { tyres: 'team', springs: 0, gears: 0, engine: 2 }, true)), events: SimEvent[] = [];
+    v.setAids(help); v.setAutoGears(true, true); for (let i = 0; i < 720; i++) v.step(dt, gas(pedal), events);
+    expect(events.flatMap(e => e.type === 'shift' ? [[e.from, e.to]] : [])).toEqual([[1, 2], [2, 1]]);
+  }
+});
+
+test('a gear that had to come out waits for the road, unless the driver took it out', () => {
+  const tuning = tuned(motor(1)), { drive: d } = tuning, c = fixture().vehicle('citizen').state, box = new Powertrain(tuning); box.eager = true;
+  for (const w of c.wheels) w.contact = true;
+  /** half a second with spinning wheels while the road goes by at this speed */
+  const go = (speed: number, pedal = 1, brake = 0, hand = 0) => { for (let i = 0; i < 60; i++) { Object.assign(c, { speed, rpm: d.limit, limiter: true, handbrake: hand }); box.update(c, false, pedal, brake, 0, 0, []); } return c.gear; };
+  const third = d.speeds[3]! / 3.6, soon = .88 * third, asked = 1.02 * third * d.shiftUp / d.limit, slow = .98 * d.speeds[4]! / 3.6 * d.shiftDown / d.limit;
+  const again = (between: () => void) => { box.reset(); c.gear = 3; expect(go(soon)).toBe(4); between(); return go(soon); };
+  expect(again(() => { expect(go(slow)).toBe(3); })).toBe(3);
+  expect(again(() => { expect(go(slow, .3)).toBe(3); })).toBe(3);
+  expect(again(() => { go(slow); expect(go(asked)).toBe(4); expect(go(slow)).toBe(3); })).toBe(4); // the road asked for it in between
+  expect(again(() => { expect(go(asked)).toBe(4); expect(go(slow)).toBe(3); })).toBe(4);           // it had proved itself before it came out
+  expect(again(() => { expect(go(slow, 0, 1)).toBe(3); })).toBe(4);                                // braking
+  expect(again(() => { expect(go(slow, 1, 0, 1)).toBe(3); })).toBe(4);                             // a handbrake turn
+  expect(again(() => { go(slow); go(0, 0, 1); expect(go(0, 0, 1)).toBe(-1); c.gear = 3; })).toBe(4); // reverse
 });
 
 test('what keeps the gear in: grip, a bend, the air, or a next gear that would come straight back out', () => {

@@ -10,8 +10,8 @@ export class Powertrain {
   automatic = true;
   /** The limiter may ask for the next gear too, see `ahead`. For the player's own car: rivals and the drivers who set the medal times do without it. */
   eager = false;
-  /** A gear had to come out again with the foot down, as in deep sand. The next one waits for the road. */
-  private lost = false;
+  /** 1: the limiter asked for the gear that is in, and the road hasn't caught up with it yet. 2: such a gear had to come out again, as in deep sand. The next one waits for the road. */
+  private early = 0;
   private shift = 0;
   private reverse = 0;
   private blip = 0;
@@ -29,7 +29,7 @@ export class Powertrain {
   }
 
   reset() {
-    this.shift = this.reverse = this.blip = this.driveTorque = this.slipping = 0; this.lost = false;
+    this.shift = this.reverse = this.blip = this.driveTorque = this.slipping = this.early = 0;
     this.transfer.fill(0); this.pressure?.reset();
   }
 
@@ -50,14 +50,15 @@ export class Powertrain {
         if (pedal > 0 && speed < d.reverseThreshold) next = 1;
       } else if (speed < d.reverseThreshold && brake > 0 && !pedal) {
         this.reverse += dt;
-        if (this.reverse > d.reverseDelay) next = -1;
+        if (this.reverse > d.reverseDelay) { next = -1; this.early = 0; }
       } else {
         this.reverse = 0;
         const roadRPM = speed*ratios[gear]*rpmPerRad/b.radius;
         if (!gear) next = 1;
-        else if (gear < last && roadRPM > d.shiftUp) { next++; this.lost = false; }
-        else if (gear < last && this.eager && !this.lost && this.ahead(car, roadRPM, roadRPM*ratios[gear+1]/ratios[gear])) next++;
-        else if (gear > 1 && roadRPM < d.shiftDown) { next--; this.lost = pedal > .5; }
+        else if (gear < last && roadRPM > d.shiftUp) { next++; this.early = 0; }
+        else if (gear < last && this.eager && this.early < 2 && this.ahead(car, roadRPM, roadRPM*ratios[gear+1]/ratios[gear])) { next++; this.early = 1; }
+        else if (gear > 1 && roadRPM < d.shiftDown) { next--; this.early = this.early && pedal > brake+car.handbrake ? 2 : 0; }
+        else if (this.early === 1 && roadRPM*ratios[gear-1] > d.shiftUp*ratios[gear]) this.early = 0;
       }
     }
     if (next !== gear) {
