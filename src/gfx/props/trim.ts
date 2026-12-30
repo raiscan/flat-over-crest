@@ -1,6 +1,7 @@
 import { Cut, Panel, Piece, samples, sole, stitch, tau } from '../people/cut.ts';
 import { coat } from '../people/body.ts';
 import { wrap } from '../people/scarf.ts';
+import { straps } from './straps.ts';
 
 const { abs, max, sin, cos, PI, sign } = Math;
 
@@ -48,12 +49,13 @@ export function outside(level: number) {
     p.v += .059*t; p.shade = .74-.22*t;
     return p;
   },true);
-  const bag = near ? [[.064,.088,.039], [.087,.151,.071], [.131,.158,.081], [.336,.144,.078], [.40,.143,.077], [.451,.116,.065], [.471,.076,.042]] :
-    [[.08,.122,.061], [.15,.159,.075], [.361,.147,.076], [.456,.111,.061]];
+  const bag = near ? [[.064,.088,.039], [.087,.151,.071], [.131,.158,.081], [.336,.144,.078], [.40,.143,.077], [.451,.116,.065], [.471,.076,.042], [.476,.066,0]] :
+    [[.08,.122,.061], [.15,.159,.075], [.361,.147,.076], [.456,.111,.061], [.468,.09,0]];
   k.sew(Piece.Harness, Panel.Hump, samples(near ? 10 : 6,-PI,PI), bag.map((_,i)=>i), (a,i) => {
     const [y,w,d] = bag[i], round = (s: number) => sign(s)*abs(s)**.68;
     return stitch([w*round(sin(a)),y,.16-d*round(cos(a))],.125*a,y,0,0,0,.84-.14*cos(a));
   },true);
+  straps(k,near);
   for (const s of [-1,1]) {
     // The open jacket has two turned points. Cut them on the chest itself so
     // that the lower edge clears the shirt from the throat to the shoulder.
@@ -67,15 +69,6 @@ export function outside(level: number) {
       const h = lower + (.561-lower)*t;
       const p = coat(a,h,lift);
       p.u = a*.13; p.v = t*.10; p.shade = i === 0 ? .52 : .88+.085*t;
-      return p;
-    },s>0,false);
-    const strap = near ? [.147,.20,.269,.34,.392,.44,.465,.486,.5,.513,.518,.486,.45,.404] : [.14,.277,.401,.47,.511,.512,.426];
-    k.sew(Piece.Harness, Panel.Webbing, samples(near ? 2 : 1,-1,1), strap.map((_,i)=>i), (u,i) => {
-      const h = strap[i], back = i >= strap.length - (near ? 4 : 2);
-      const a = (h < .269 && !back ? .794+4.04*(.269-h) : .794) + .138*u;
-      const p = coat((back ? PI-a : a)*s,h,.021 + (h >= .26 && h <= .443 && !back ? .008 : 0) - .004*u*u);
-      if (h>.48) { p.p[0] = (.129+.019*u)*s; p.p[2] *= .78; }
-      p.shade = .88-.147*u*u; p.v = back ? 1.03-h : h; p.u = .026*u;
       return p;
     },s>0,false);
     // Finish both open ends of a summer suit. The forearm and the calf

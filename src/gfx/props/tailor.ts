@@ -3,6 +3,7 @@ import { bind, hill, Panel, Piece, sole, stride, tau, unit, type Pattern } from 
 import { UPPER, THIGH } from '../shed/crew.ts';
 import { handSize } from './hands.ts';
 import { measurements } from './pose.ts';
+import { inner, lay, standing, trunk } from './straps.ts';
 import { cuff, HEM, outside, outline } from './trim.ts';
 
 // Each top has two cutting directions, across the back and down the sleeve.
@@ -78,6 +79,7 @@ function fitting(style: number, weather: Wardrobe) {
         const arm = (joint-1)%5 < 2;
         radius *= arm ? .829 : .89;
         if (arm) { // The arm reaches the first ring of the hand and turns in there, so that the wrist bends in the hand alone.
+          y = min(y,.31); // and it starts just inside the hem: further up it would come out through the cap of a sleeve that gives way
           const slim = unit((.045-y)*10.5), wrist = unit((-y-.050)*14.5), end = unit((-y-.119)*77), own = 1-wrist;
           radius = radius*(1-.09*slim)*own + hand*(.0265-.0090*end)*wrist/Math.hypot(x-m.x,z-m.z);
           y = y*own + (hand*(.050-.006*end)/Math.hypot(m.dx,m.dy,m.dz)-.132)*wrist;
@@ -103,7 +105,7 @@ function fitting(style: number, weather: Wardrobe) {
   const pack = style >= 18 || weather !== 'market' && (style === 6 || style === 7 && !snow || style === 11 || style === 13);
   const scarf = !hot && weather !== 'market' && (style === 1 || style === 5 || style === 9 || style === 10 || style === 15 || style === 19 || snow && style === 2);
   const boots = snow || weather === 'wet' && (style === 1 || style === 2 || style === 4 || style === 5 || style === 10 || style === 12 || style === 17);
-  return (cut: Pattern, extra = false, far = false): Part => {
+  return (cut: Pattern, extra = false, far = false, worn?: Part): Part => {
     const { vertices: v, starts, index } = cut, bytes = new Int8Array(v.buffer, v.byteOffset, v.byteLength), f = new Float32Array(v.buffer, v.byteOffset, v.length/4);
     const from: number[] = [], at = new Int32Array(v.length/stride), ix: number[] = [];
     function add(start: Piece, end: Piece, only?: Panel) {
@@ -114,7 +116,7 @@ function fitting(style: number, weather: Wardrobe) {
           const p = index[k]*8, q = index[k+1]*8, r = index[k+2]*8;
           const low = min(f[p+5],f[q+5],f[r+5]);
           if (cropped && panel === Panel.Trouser && low > .56) continue;
-          if (panel === Panel.Skin && (start === Piece.Runner ? v[index[k]*stride+28] % 5 !== 1 : low > .81 || low < .46)) continue;
+          if (panel === Panel.Skin && (start === Piece.Runner ? v[index[k]*stride+28] % 5 !== 1 : low > .81 || low < .53)) continue; // the bare calf starts inside the turn-up
           if (panel === Panel.Tape && top === Field && low > .23 || panel === Panel.Sleeve && low > .563) continue;
           if (panel === Panel.Seat && low > -.025 || panel === Panel.Trouser && max(f[p+5],f[q+5],f[r+5]) < .04) continue;
           if (start === Piece.Wax && !(panel === Panel.Tape || panel === Panel.Pocket && (low < .13 || low > .23))) continue;
@@ -193,7 +195,18 @@ function fitting(style: number, weather: Wardrobe) {
         color[4*j+2] = Math.round(154*unit((.19-y)*5.6)*unit(abs(x)*9));
       }
     }
-    return { material: 'cloth', position, normal, uv, color, index: Uint32Array.from(ix) };
+    const part = { material: 'cloth', position, normal, uv, color, index: Uint32Array.from(ix) };
+    if (worn && pack) {
+      const corners: number[] = [], chest = new Float32Array(3*n), off = new Float32Array(n);
+      for (let j = 0; j < n; j++) if (color[4*j+3] === Wear.Strap) {
+        const i = from[j]*stride, q = i/4;
+        fit(chest,3*j,...inner(f[q],f[q+1]),0,1,Panel.Webbing,false);
+        corners.push(j); off[j] = standing(v[i+25]);
+      }
+      const loose = (tile: number) => tile === Wear.Strap || tile === Wear.Bag || tile === Wear.Scarf;
+      lay(part,corners,chest,off,trunk(worn,loose),trunk(part,loose));
+    }
+    return part;
   };
 }
 
@@ -203,7 +216,7 @@ export function tailor(levels: Pattern[], weather: Wardrobe) {
   const extra = [outside(1), outside(2)], far = outline();
   return racks[weather].map((_,i) => {
     const fit = fitting(i,weather);
-    const sizes = extra.map((trim,lod) => [fit(levels[lod]),fit(trim,true)]);
+    const sizes = extra.map((trim,lod) => { const worn = fit(levels[lod]); return [worn,fit(trim,true,false,worn)]; });
     if (i === 0 || i === 1 || i === 16) sizes.push([fit(far,false,true)]);
     return sizes;
   });
