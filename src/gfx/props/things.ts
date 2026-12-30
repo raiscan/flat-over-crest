@@ -100,7 +100,7 @@ export function things(what: 'cheer' | 'flag' | 'horn' | 'board' | 'camera', lod
   if (what === 'horn') {
     const b = new Bench(Tile.Gear, seat(Grip.Can)); out.push(b);
     b.turned(n, near ? [[-.090, .024, Paint.Can], [-.086, .027, Paint.Can], [.030, .027, Paint.Can], [.036, .021, Paint.Cap], [.048, .016, Paint.Cap]] : [[-.090, .027, Paint.Can], [.036, .021, Paint.Cap], [.048, .016, Paint.Cap]]);
-    b.at([.052, .012, 0], [.10, .995, 0], [.995, -.10, 0]).turned(n, near ? [[-.004, .008, Paint.Horn], [.045, .011, Paint.Horn], [.095, .021, Paint.Horn], [.128, .040, Paint.Horn], [.130, .036, Paint.Lid], [.10, .012, Paint.Lid]] : [[0, .009, Paint.Horn], [.128, .040, Paint.Horn]], near ? 1 : 3);
+    b.at([.052, .012, 0], [.10, .995, 0], [.995, -.10, 0]).turned(n, near ? [[-.004, .008, Paint.Horn], [.045, .011, Paint.Horn], [.095, .021, Paint.Horn], [.128, .040, Paint.Horn], [.130, .036, Paint.Lid], [.10, .012, Paint.Phone], [.10, 0, Paint.Phone]] : [[0, .009, Paint.Horn], [.128, .040, Paint.Horn]], near ? 1 : 3);
   }
   if (what === 'board') {
     const b = new Bench(Tile.Board, seat(Grip.Pole)); b.turned(near ? 7 : 4, [[-.075, .0095, Paint.Handle], [.13, .0095, Paint.Handle]], near ? 3 : 0);
