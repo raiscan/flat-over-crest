@@ -37,6 +37,15 @@ test('the first row switches counters, a quiet road or a slow model cannot delay
   press('back'); rows()[0]!.click(); expect(el.dataset.sheet).toBe('ticket'); expect(page.nav('back')).toBe(false);
 });
 
+test('a Midge or a Peregrine is only ever new, and a used Gale waits for the World class', () => {
+  const { book, card, queue, to, rows } = visit(), names = () => rows().map(e => e.textContent).join();
+  for (const [maker, name] of [['Thimble', 'Midge'], ['Updraught', 'Peregrine']] as const) {
+    to(maker); expect(card()).toContain(name); rows()[0]!.click(); expect(card()).toContain('Second-hand'); expect(card()).not.toContain(name); expect(card()).toContain(queue.at(-1)!.m.year + '');
+    expect(names()).not.toMatch(/Thimble|Updraught|Fairweather/); rows()[0]!.click(); expect(names()).toMatch(/Fairweather.*Thimble.*Updraught/);
+  }
+  Object.assign((book as unknown as { signed: object }).signed, { l: 9, c: 9, n: 9, i: 9 }); rows()[0]!.click(); expect(names()).toContain('Fairweather'); expect(names()).not.toMatch(/Thimble|Updraught/);
+});
+
 test('a long row reaches the rallycross model, the old car is named and changing the exchange cancels confirmation', () => {
   const { page, book, pages, el, card, queue, press, to } = visit(), allow = dealer(book.motor!), next = COLOURS[(shownIn('cabbage') + 1) % COLOURS.length]!;
   press('right', 'right', 'right'); expect(queue.at(-1)!.m.id).toBe('cabbage');

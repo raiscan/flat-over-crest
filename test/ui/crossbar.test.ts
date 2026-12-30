@@ -21,11 +21,10 @@ test('new things on the shelves: whoever was somewhere is still there, and a cli
   const { b, ok } = bar(); b.go('c', 'c1'); b.set(shelves()); expect(b.tile!.id).toBe('c1'); b.set(shelves(1)); expect(b.tile!.id).toBe('c0'); b.set(shelves()); const el = b.el as unknown as import('./page.ts').El;
   el.querySelectorAll('.pv-row')[0]!.click(); expect(b.shelf!.id).toBe('a'); el.querySelectorAll('.cross-tile')[2]!.click(); expect(b.tile!.id).toBe('a2'); expect(ok).toEqual([]); el.querySelectorAll('.cross-tile')[2]!.click(); expect(ok).toEqual(['a2']);
 });
-test('the shed, the trucks and the motorbikes stay off the dealers’ shelves, every car for sale has a home and every place lies in a land', () => {
+test('the shed stays off the dealers’ shelves, every car for sale has a home and every place lies in a land', () => {
   const sold = new Set<string>(MAKERS.flatMap(carsOf));
   for (const id of ALL_CARS) {
-    if (CAR_SPEC[id].shed || CAR_SPEC[id].bike || isTruck(id)) expect(sold.has(id)).toBe(false); // some share a maker with the cars for sale
-    else if (CAR_SPEC[id].fan) expect(makerOf(id)).toBeUndefined();
+    if (CAR_SPEC[id].shed) expect(sold.has(id)).toBe(false); else if (CAR_SPEC[id].bike || isTruck(id)) expect([id, sold.has(id)]).toEqual([id, true]); // some share a maker with the cars for sale
     else expect(LANDS).toContain(makerOf(id)!.home);
   }
   for (const m of MAKERS) expect(carsOf(m).length).toBeGreaterThan(0);

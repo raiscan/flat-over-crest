@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
-import { CROSS_CARS, RALLY_CARS, DEALER_ONLY, CAR_SPEC, GARAGE, METAL_PAINT, type StageSpec } from '../../src/contracts.ts';
+import { BIKES, TRUCKS, CROSS_CARS, RALLY_CARS, DEALER_ONLY, CAR_SPEC, GARAGE, METAL_PAINT, type StageSpec } from '../../src/contracts.ts';
 import { parseGLB } from '../../src/gfx/glb.ts';
 import { LEVELS, ROADS } from '../../src/shared/career.ts';
 import { Rng } from '../../src/shared/rng.ts';
-import { PRIVATE_CARS, LINES, ROOM, forSale, lineOf, known } from '../../src/shared/privateer/cars.ts';
+import { PRIVATE_CARS, LINES, ROOM, forSale, lineOf, known, odd, saddled } from '../../src/shared/privateer/cars.ts';
 import { CLASSES, CONES, EXAM, ONLY, checks, delivered, levelFor, passMark, rival, roundOf, sprintOf, table, wage } from '../../src/shared/privateer/events.ts';
 import { FAULT, FAULTS, TROUBLE, canHave, repairPrice, type FaultId } from '../../src/shared/privateer/faults.ts';
 import { called, card, gain, ill, mile, newFit, troubles, withPart, withoutPart, worth, type Motor } from '../../src/shared/privateer/motor.ts';
@@ -22,7 +22,7 @@ const nothing: Toll = { ills: {}, side: 1, metres: 0, spilt: 0, blame: {} };
 const car = (id: Wired['id'], year: number): Wired => ({ id, year, fitted: [], set: {} });
 
 describe('the tables', () => {
-  test('every car players can see has a line, and there is always a humble one', () => { for (const id of GARAGE) expect(known(id), id).toBe(!CAR_SPEC[id].fan); expect(Object.keys(LINES).sort()).toEqual([...RALLY_CARS, ...CROSS_CARS, ...DEALER_ONLY].sort()); expect(readMotor({ id: 'gale', year: 2024 })).toBeNull(); expect(forSale().some(id => lineOf(id).humble)).toBe(true); });
+  test('every car players can see has a line, and there is always a humble one', () => { for (const id of GARAGE) expect(known(id), id).toBe(true); expect(Object.keys(LINES).sort()).toEqual([...RALLY_CARS, ...CROSS_CARS, ...DEALER_ONLY, ...BIKES, ...TRUCKS, 'midge', 'gale', 'peregrine'].sort()); expect(readMotor({ id: 'potato', year: 2024 })).toBeNull(); expect(forSale().some(id => lineOf(id).humble)).toBe(true); });
   test('every road of the career has a time for every class, quicker from class to class, and every test its examiner', () => {
     for (const r of ROADS) { const t = REF[r.id]!; expect(t).toHaveLength(5); expect(t[4]!).toBeLessThan(t[0]!); } for (const l of LEVELS) for (const t of l.tests) { expect(EXAM[t.id]).toBeDefined(); if (t.goal === 'jump' || t.goal === 'speed') expect(BEST[t.id]).toBeGreaterThan(5); }
   });
@@ -134,7 +134,7 @@ describe('what can be seen of it', () => {
   });
   test('every last step of the bodywork is called what it is: a wing only where there is one', () => { for (const id of PRIVATE_CARS) if (existsSync(`assets/car/${id}/car.glb`)) expect([id, groupOf(id, 'body').steps[2]!.name === 'Wing']).toEqual([id, nodes(id).some(n => n.name === 'wing') && !lineOf(id).last]); });
   test('an electric car has motors, a battery and one gear: other words, the same money', () => {
-    const PETROL = /\b(engine|exhaust|clutch|cams?|injectors?|oil|petrol|fuel|radiator|sump|gearbox|cylinders?|pistons?|plugs|revs?|idles?|synchros)\b/i; for (const id of PRIVATE_CARS) for (const g of GROUPS) { const own = groupOf(id, g), all = GROUP[g]; expect(own.steps.map(s => [s.price, s.share, s.light])).toEqual(all.steps.map(s => [s.price, s.share, s.light])); if (!CAR_SPEC[id].electric) { if (lineOf(id).diesel) expect(own.steps.map(s => s.name + s.line).join(' ')).not.toMatch(/petrol|plugs|cams|chip|spark/i); else if (id !== 'baram') expect(own.name).toBe(all.name); continue; } for (const s of own.steps) expect([own.name, s.name, s.line].join(' ')).not.toMatch(PETROL); }
+    const PETROL = /\b(engine|exhaust|clutch|cams?|injectors?|oil|petrol|fuel|radiator|sump|gearbox|cylinders?|pistons?|plugs|revs?|idles?|synchros)\b/i; for (const id of PRIVATE_CARS) for (const g of GROUPS) { const own = groupOf(id, g), all = GROUP[g]; expect(own.steps.map(s => [s.price, s.share, s.light])).toEqual(all.steps.map(s => [s.price, s.share, s.light])); if (!CAR_SPEC[id].electric) { if (lineOf(id).diesel) expect(own.steps.map(s => s.name + s.line).join(' ')).not.toMatch(/petrol|plugs|cams|chip|spark/i); else if (id !== 'baram' && !saddled(id)) expect(own.name).toBe(all.name); continue; } for (const s of own.steps) expect([own.name, s.name, s.line].join(' ')).not.toMatch(PETROL); }
     for (const id of PRIVATE_CARS) if (CAR_SPEC[id].electric) for (const f of FAULTS) if (canHave(id, f)) { const { name, feel, why, bodge, hints } = FAULT[f]; expect([name, feel, why, bodge?.how, ...hints].join(' ')).not.toMatch(PETROL); }
   });
   test('gold is called gold, whatever the paper would like it to be', () => { for (let seed = 1; seed < 80; seed++) for (const { motor: { id, paint } } of printPaper(seed, 3, 60000)) { const gold = id === 'trophee' || id === 'dorata'; expect([id, paint.primary === METAL_PAINT[0]]).toEqual([id, gold]); expect(colourOf(paint) === 'golden').toBe(gold); } });
@@ -236,7 +236,7 @@ describe('for those who come back', () => {
 test('the mantelpiece: every pound has a purpose, every car a photograph, and all of it is there again tomorrow', () => {
   const { p, s } = career(0.21), asks = p.ads.map(a => a.ask); p.buy(asks.indexOf(Math.min(...asks))); const m = p.motor!; p.money += 5000; for (const t of levelFor(CLASSES[0]!).tests) { p.enter('test', t.id); p.drive(); p.finish({ time: passMark(CLASSES[0]!, t) - 0.01, bumps: 0, jump: 0, speed: 0, flicks: 0 }, { ...nothing, metres: 1609.344 }); } expect(p.news).toContain('Novice licence');
   p.repairAll(m); p.fit(m, 'body'); p.enter('round', 'l'); p.drive(); p.finish({ time: 60, bumps: 0, jump: 0, speed: 0, flicks: 0 }, { ...nothing, metres: 900 }); rally(p); for (let i = 0; i < 3; i++) { p.drive(); p.finish({ time: 20, bumps: 0, jump: 0, speed: 0, flicks: 0 }, { ...nothing, ills: { ...m.ills }, metres: 1609.344 }); }
-  expect(p.news).toContain('Village Cup won by a'); expect(p.won.l).toBe(1); expect(p.best.l).toBe(1); expect(p.album[m.id]).toBeCloseTo(7, 5); expect(Object.keys(p.album)).toHaveLength(1); p.sell(m);
+  expect(p.news).toContain('Village Cup won by a'); expect(p.won.l).toBe(1); expect(p.best.l).toBe(1); expect(p.album[m.id]).toBeCloseTo(7, 5); expect(Object.keys(p.album)).toHaveLength(2); p.sell(m);
   expect(p.money).toBe(START + 5000 + Object.values(p.sums).reduce((a, b) => a + b, 0)); for (const k of ['prizes', 'wages'] as const) expect(p.sums[k]!).toBeGreaterThan(0); for (const k of ['fees', 'parts'] as const) expect(p.sums[k]!).toBeLessThan(0);
   const q = new Privateer(() => s, () => 0.5); expect([q.sums, q.album, q.won, q.news]).toEqual([p.sums, p.album, p.won, p.news]); q.begin(); expect([q.sums, q.album, q.won, q.news]).toEqual([{}, {}, {}, '']);
 });
@@ -246,7 +246,7 @@ test('the patron of a class gives once, for the first time among the first three
   expect(given).toEqual([0, CLASSES[0]!.patron.sum, 0]);
 });
 test('what a part is worth on the clock: a table for every car, and nothing that is out of this world', () => {
-  for (const id of forSale()) { const road = mile(id, {}), works = mile(id, FULL); for (const [i, t] of road.entries()) { expect(t).toBeGreaterThan(55); expect(t).toBeLessThan(130); expect(works[i]!).toBeLessThan(t * 0.97); expect(works[i]!).toBeGreaterThan(t * 0.6); } expect(gain(id, {}, 'tyres')![0]!).toBeGreaterThan(1); expect(gain(id, {}, 'tyres')![1]!).toBeLessThan(0); expect(gain(id, {}, 'cage')).toBeNull(); expect(gain(id, FULL, 'engine')).toBeNull(); }
+  for (const id of forSale()) { const road = mile(id, {}), works = mile(id, FULL); for (const [i, t] of road.entries()) { expect(t).toBeGreaterThan(55); expect(t).toBeLessThan(odd(id) ? 140 : 130); expect(works[i]!).toBeLessThan(t * (CAR_SPEC[id].fan ? 0.99 : 0.97)); /* those leave the works nearly finished */ expect(works[i]!).toBeGreaterThan(t * 0.6); } expect(gain(id, {}, 'tyres')![0]!).toBeGreaterThan(1); expect(gain(id, {}, 'tyres')![1]!).toBeLessThan(0); expect(gain(id, {}, 'cage')).toBeNull(); expect(gain(id, FULL, 'engine')).toBeNull(); }
 });
 
 test('the page for trying things out can hand over a second biscuit tin, and it stands on the statement', () => { const { p, s } = career(), had = p.money; p.tin(); expect(p.money).toBe(had + 5000); expect(p.diary.at(-1)!.sum).toBe(5000); expect(new Privateer(() => s).money).toBe(had + 5000); });

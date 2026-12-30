@@ -496,7 +496,8 @@ export const BIKES = ['billycan', 'conker', 'mousetrap', 'lighthouse', 'elbows',
 export type GarageBike = (typeof BIKES)[number];
 /** Trucks for the desert (art/trucks/README.md). They come with their class or are bought once it is open (src/shared/prizes.ts), and are never lent; careers, medals, prices and ghosts, which go by CARS, know nothing of them. */
 export const TRUCKS = ['daft', 'leek', 'grandad', 'millepiedi', 'kitchensink'] as const;
-export const isTruck = (id: string): id is (typeof TRUCKS)[number] => (TRUCKS as readonly string[]).includes(id);
+export type Truck = (typeof TRUCKS)[number];
+export const isTruck = (id: string): id is Truck => (TRUCKS as readonly string[]).includes(id);
 export const ALL_CARS = [...NORMAL, ...DEALER_ONLY, ...FIRST_SHED, ...BIKES, ...TRUCKS, ...MORE_SHED] as const;
 export type CarId = (typeof ALL_CARS)[number];
 export const CARS: readonly CarId[] = NORMAL;
@@ -555,7 +556,7 @@ export interface CarSpec {
   /** doors that swing up (hinges in the model's car.json); shown off in the garage */ doors?: true;
   /** a blade on the tail that comes up with speed or with a button (src/gfx/popup.ts; how far stands in the model's car.json) */ pops?: true;
   /** the colours it left the works in */ works: Paint;
-  /** fans under it, or a floor that sucks: far quicker than all the others. Such a car is won, never bought and never lent, is nobody's measure for a medal, and does not go into the careers */ fan?: true;
+  /** fans under it, or a floor that sucks: far quicker than all the others. In the normal game such a car is won, never bought and never lent (the career for grown-ups sells it), is nobody's measure for a medal, and does not go into the careers */ fan?: true;
   /** it gets a black spot on its paint for every final that is won in it (src/gfx/dots.ts) */ dots?: true;
   /** made for rallycross: it races on the circuits, and on the roads of the rallies only for whoever has finished the RWC (mayRace in src/shared/rwc.ts) */ cross?: true;
   /** nobody fits in beside the driver: whoever calls the corners sits in the service tent and talks by radio (src/audio/radio.ts) */ radio?: true;
@@ -674,7 +675,8 @@ export const limitOf = (id: CarId, real = false): number => real && CAR_SPEC[id]
 export type CrossCar = 'biscuit' | 'flatpack' | 'cricket' | 'turnip' | 'ladybird' | 'cabbage' | 'moonster';
 export const CROSS_CARS: readonly CrossCar[] = CARS.filter((id): id is CrossCar => !!CAR_SPEC[id].cross);
 /** all but those and the three with the fans: the ones that medals, rivals and tests go by */
-export type RallyCar = Exclude<(typeof NORMAL)[number], 'midge' | 'gale' | 'peregrine' | CrossCar>;
+export type FanCar = 'midge' | 'gale' | 'peregrine';
+export type RallyCar = Exclude<(typeof NORMAL)[number], FanCar | CrossCar>;
 export const RALLY_CARS: readonly RallyCar[] = CARS.filter((id): id is RallyCar => !CAR_SPEC[id].fan && !CAR_SPEC[id].cross);
 /** whose fans can be turned up, down and off with the aero button (src/sim/aero.ts) */ export const DIAL: readonly CarId[] = ['midge', 'gale'];
 /** the cars players can see */

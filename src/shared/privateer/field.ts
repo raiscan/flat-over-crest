@@ -1,12 +1,14 @@
 /** The regulars' sheds, in order from Novice to World. Each has a choice of
- * their own in every class, so only one driver ever needs the spare. */
+ * their own in every class, so only one driver ever needs the spare. None of
+ * them has saved up for one with a fan. */
 import type { LevelId } from '../career.ts';
 import { foeOf, type Foe } from '../foes.ts';
-import { hash32 } from '../rng.ts';
+import { hash32, seedFromText } from '../rng.ts';
 import { pack } from './calendar.ts';
-import type { PrivateCar } from './cars.ts';
-import { CLASSES, RIVALS, type Class } from './events.ts';
-import { lookOf, type Parts } from './parts.ts';
+import { solo } from '../climb.ts';
+import { PRIVATE_CARS, lineOf, type PrivateCar } from './cars.ts';
+import { CLASSES, NEED, RIVALS, type Class } from './events.ts';
+import { fits, lookOf, type Parts } from './parts.ts';
 
 type Shed = readonly [PrivateCar, PrivateCar, ...PrivateCar[]];
 export const SHEDS: Record<Foe['name'], Record<LevelId, Shed>> = {
@@ -34,6 +36,20 @@ const EXTRA: Partial<Record<LevelId, Partial<Record<PrivateCar, Parts>>>> = {
   n: { tentpeg: { engine: 3 }, treeline: { engine: 3 }, knucklebone: { engine: 2 } },
 };
 export const trim = (cls: Class, id: PrivateCar): Parts => ({ ...cls.ref.parts, ...(cls.id === 'c' || cls.id === 'n' ? { tyres: 2 } : {}), ...EXTRA[cls.id]?.[id] });
+
+/** The car that comes with a cup the first time it is won: one of the plainer ones that are driven in this class, and if possible one that is not in the garage yet */
+export function prizeCar(cls: Class, cup: string, seed: number, mine: readonly PrivateCar[], may: (id: PrivateCar) => boolean): PrivateCar {
+  const all = [...new Set(Object.values(SHEDS).flatMap(s => s[cls.id]))].filter(may).sort((a, b) => lineOf(a).price - lineOf(b).price || (a < b ? -1 : 1));
+  const plain = all.slice(0, Math.ceil(all.length / 2)), other = plain.filter(id => !mine.includes(id)), from = other.length ? other : plain;
+  return from[(hash32(seed, seedFromText(cup)) >>> 0) % from.length]!;
+}
+/** on the hill they all come on motorbikes */
+const RIDES = PRIVATE_CARS.filter(id => solo(id)).sort((a, b) => lineOf(a).price - lineOf(b).price || (a < b ? -1 : 1));
+export const riders = (seed: number): PrivateCar[] => RIVALS.map((_, i) => RIDES[((hash32(seed, 41) >>> 0) + i * 3) % RIDES.length]!);
+/** and the Tall Ladder brings one of those, dearer from class to class */
+export const prizeBike = (cls: Class, mine: readonly PrivateCar[]): PrivateCar => { const from = RIDES.slice(CLASSES.indexOf(cls)); return from.find(id => !mine.includes(id)) ?? from[0]!; };
+/** and what the scrutineer wants to see is in it already */
+export const prizeParts = (cls: Class, id: PrivateCar): Parts => Object.fromEntries(cls.needs.flatMap(n => { const { part } = NEED[n]; return part && fits(id, part) ? [[part, 1]] : []; }));
 
 /** Two wall calendars make a season. The draw is independent of invitations,
  * the player's choice and the order in which the pages are visited. */

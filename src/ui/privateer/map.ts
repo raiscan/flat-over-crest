@@ -3,7 +3,7 @@ import { AHEAD } from '../../shared/privateer/calendar.ts';
 import { CUPS, SILVER, nextRound, region } from '../../shared/privateer/events.ts';
 import { MAKERS, carsOf, crest } from '../../shared/privateer/makers.ts';
 import { listPrice, quote } from '../../shared/privateer/paper.ts';
-import { GREEN, SURVEY, LANDS, clubAt, neighbour, offset, sites, type Direction, type Isle, type Point, type Spot } from '../../shared/privateer/world.ts';
+import { GREEN, SURVEY, LANDS, doorOf, neighbour, offset, sites, type Direction, type Isle, type Point, type Spot } from '../../shared/privateer/world.ts';
 import { height } from '../../gfx/atlas/relief.ts';
 import { CLASS_COLOUR, pole, type Lens, type Visit } from '../../gfx/atlas/visit.ts';
 import type { PlaceId } from '../../contracts.ts';
@@ -61,15 +61,15 @@ export class MapPage implements Page, Visit {
       });
       return { id, k: id, note: name(land), v: prices.length ? 'from ' + pounds(Math.min(...prices)) : '', ok: () => sh.go('dealer', id) };
     }
-    if (spot.kind === 'region' && region(land)) {
-      const s = book.cabinet[land];
-      return { id, k: name(land), note: SILVER[land][0], v: s?.won ? 'Won' : 'Round ' + (1 + nextRound(s)), ok: () => sh.go('cups', land) };
+    if (spot.kind === 'region' && region(id)) {
+      const s = book.cabinet[id];
+      return { id, k: PLACE_NAME[id], note: SILVER[id][0], v: s?.won ? 'Won' : 'Round ' + (1 + nextRound(s)), ok: () => sh.go('cups', id) };
     }
     return { id, k: PLACE_NAME[id as PlaceId], note: name(land) + ' · Rallycross', ok: () => sh.go('cups', 'cross') };
   }
   private draw(row: string) {
     const { sh, desk, later } = this, { book } = sh, w = book.weekend(later), tip = desk.next();
-    this.spots = sites(w, canPractise(sh)); this.won = CUPS.filter(region).filter(c => book.cabinet[c]?.won).map(clubAt);
+    this.spots = sites(w, canPractise(sh)); this.won = CUPS.filter(region).filter(c => book.cabinet[c]?.won).map(doorOf);
     if (book.cabinet.cross?.won) this.won.push(GREEN.cups);
     this.car = book.motor?.paint.primary;
     this.next = book.event?.kind === 'raid' ? 'raid' : tip.tab === 'paper' || tip.tab === 'garage' || tip.tab === 'tuner' ? tip.tab : tip.tab === 'calendar' ? tip.row! : tip.row === 'round' ? 'frost' : 'club';
@@ -106,12 +106,12 @@ export class MapPage implements Page, Visit {
       this.signs.appendChild(el); this.labels.push({ spot, el, at, y, far, x: 0, top: 0, half: 0, show: false });
     };
     for (const land of LANDS) {
-      const spot = this.spots.find(s => s.land === land && (land === 'village' ? s.id === 'club' : land === 'mainland' ? s.kind === 'dealer' : s.kind === 'region'))!;
+      const spot = this.spots.find(s => s.land === land && (land === 'village' ? s.id === 'club' : land === 'mainland' ? s.kind === 'dealer' : s.id === land))!;
       if (spot) add(spot, name(land), offset(land, land === 'lava' ? 0.57 : 0, SURVEY[land][3] * 0.93), 0.04, true, 'plaque');
     }
     for (const s of this.spots) {
       const { flag, at, kind, land } = s;
-      if (flag) add(s, flag.kind === 'sprint' ? 'Sprint' : flag.kind === 'cross' ? 'RX' : flag.name, [at[0] + 0.24, at[1]], pole(s) + 0.48, false, 'flag');
+      if (flag) add(s, flag.kind === 'sprint' ? 'Sprint' : flag.kind === 'cross' ? 'RX' : flag.kind === 'climb' ? 'Climb' : flag.name, [at[0] + 0.24, at[1]], pole(s) + 0.48, false, 'flag');
       else add(s, kind === 'dealer' ? s.id : kind === 'region' ? 'Cup' : kind === 'circuit' ? 'RX' : short[kind as keyof typeof short], [at[0], at[1] + (kind === 'dealer' ? 0 : 0.33)], height(land, ...at) + (kind === 'dealer' ? 0.74 : -0.05), false, 'door');
     }
   }
@@ -157,13 +157,13 @@ export class MapPage implements Page, Visit {
     for (const label of this.labels) {
       const { spot: s, el, far } = label;
       toggle(el, 'chosen', far ? s === spot && s.kind === 'region' : s === spot);
-      toggle(el, 'visible', label.show = far ? !near : near ? s.land === spot?.land : !!s.flag || s === spot && s.kind !== 'region');
+      toggle(el, 'visible', label.show = far ? !near : near ? s.land === spot?.land : !!s.flag || s === spot && s.id !== s.land);
     }
     toggle(this.el, 'close', near);
     if (near && spot) {
       const { flag, kind, land } = spot, button = h('button', 'pv-press is-focus', flag ? 'See the entry' : kind === 'dealer' ? 'To the dealers' : kind === 'region' || kind === 'circuit' ? 'See the cup' : 'Go in');
       button.type = 'button'; button.addEventListener('click', () => { this.sh.ctx.host.sound('select'); l.ok?.(); });
-      const more = flag ? listed(flag.roads.map(s => s.name)) : kind === 'dealer' ? MAKERS.find(m => m.name === id)?.line : kind === 'region' && region(land) ? SILVER[land][2] : '';
+      const more = flag ? listed(flag.roads.map(s => s.name)) : kind === 'dealer' ? MAKERS.find(m => m.name === id)?.line : kind === 'region' && region(id) ? SILVER[id][2] : '';
       const heading = h('div', 'pv-place', this.fold, h('small', '', flag ? flag.cls.name + ' · ' + WHEN[this.later] : name(land)));
       this.note.replaceChildren(heading, h('b', '', l.k), h('p', '', l.note, typeof l.v === 'string' && l.v ? ' · ' + l.v : ''), flag?.kind === 'cross' ? programme(this.sh.book, flag.cls, this.sh.book.week + this.later) : h('em', '', more), button); this.note.scrollTop = 0;
     }

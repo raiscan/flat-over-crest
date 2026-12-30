@@ -197,8 +197,8 @@ export const PRIVATEER_CSS = CLUB_CSS + css`
 .pv-journey .past { color: var(--dim); } .pv-journey .here, .pv-journey .here span { color: var(--sig); }
 .foc.compact .pv-card:has(.pv-journey), .foc.compact .pv-service .pv-card { width: min(620u, calc(100% - var(--by))); }
 .foc.compact .pv-journey { font-size: 22u; column-gap: 16u; } .foc.compact .pv-journey li { gap: 6u; } .foc.compact .pv-journey small { font-size: 18u; }
-.pv-weeks .sheet:has(.raid) span { font: 600 22u/1 'FOC Cond',sans-serif; flex: 1; }
-.foc.compact .pv-weeks .sheet:has(.raid) span { font-size: 17u; }
+.pv-weeks .sheet:has(.raid, span:nth-of-type(5)) span { font: 600 22u/1 'FOC Cond',sans-serif; flex: 1; }
+.foc.compact .pv-weeks .sheet:has(.raid, span:nth-of-type(5)) span { font-size: 17u; }
 /* the wall calendar: four sheets, the one that is chosen in front */
 .pv-weeks { position: absolute; left: var(--by); right: 0; top: 0; height: 158u; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16u; pointer-events: auto; }
 .pv-weeks .sheet { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0 16u 4u; text-align: left; position: relative; color: #3a352e; background: #a39c8c; border: 0; border-radius: 4u; cursor: pointer; font: 500 23u/1.12 'FOC Text', sans-serif; overflow: hidden; } .pv-weeks .sheet.is-on { color: #2a2622; background: #f3ecdb; box-shadow: 0 0 0 4u var(--ink); }

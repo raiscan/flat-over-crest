@@ -1,7 +1,7 @@
 /** The club works from picture postcards. All the important things are much too big. */
 import type { Vec3 } from '../../contracts.ts';
 import { MAKERS } from '../../shared/privateer/makers.ts';
-import { CIRCUIT_IN, LANDS, clubAt, offset, trackAt, works, type Isle } from '../../shared/privateer/world.ts';
+import { CIRCUIT_IN, LANDS, clubAt, doorOf, offset, trackAt, works, type Isle } from '../../shared/privateer/world.ts';
 import { Kit, Material, tau } from './kit.ts';
 import { bend } from './village.ts';
 const { sin, cos } = Math;
@@ -147,6 +147,10 @@ export function* landmarks(k: Kit, height: Profile, small: boolean) {
       k.box(x, y - 0.11, z, 0.294, 0.242, 0.203, white);
       k.box(x, y + 0.132, z, 0.333, 0.108, 0.23, 0x9e2921, 0, 0.047);
       k.box(x, y, z + 0.104, 0.071, 0.109, 0.025, 0x75492d);
+    }
+    if (id === 'col') { // the observatory at the top of the Nosebleed
+      const [x, z] = doorOf('nose'), y = height(id, x, z);
+      k.lathe(x, y - 0.1, z, 0.13, 0.26, 0.12, white); k.lathe(x, y + 0.16, z, 0.13, 0.11, 0.03, 0x9fb4bd);
     }
     const plants = MAKERS.filter(m => m.home === id);
     for (let i = 0; i < plants.length; i++) {

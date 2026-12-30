@@ -5,6 +5,7 @@ import { foeOf } from '../../shared/foes.ts';
 import type { PrivateCar } from '../../shared/privateer/cars.ts';
 import { RIVALS, type Class, type Row } from '../../shared/privateer/events.ts';
 import { entries } from '../../shared/privateer/field.ts';
+import { CLOCK } from '../../shared/privateer/arcade.ts';
 import { css } from '../css.ts';
 import { h } from '../dom.ts';
 import { capital } from './kit.ts';
@@ -23,9 +24,10 @@ export function programme(book: Privateer, cls: Class, week = book.week) {
 }
 
 export function entrant(r: PrivateerResults, q: Row, book: Privateer) {
+  if (q.who === CLOCK) return h('span', 'k pv-entry', colours({ primary: '#ffc72c', secondary: '#fff1bf', accent: '#ffc72c' }), h('span', '', q.name), h('span', 'pv-model', ''));
   const mine = q.who < 0, id = mine ? r.motor.id : r.rally!.cars[q.who]!;
   const paint = mine ? r.motor.paint : foeOf(RIVALS[q.who])!.livery;
-  return h('span', 'k pv-entry', colours(paint), h('span', '', mine ? 'You' : q.name), h('span', 'pv-model', model(id, mine ? undefined : book)), q.mishap ? h('small', '', q.mishap) : null);
+  return h('span', 'k pv-entry', colours(paint), h('span', '', mine ? 'You' : q.name), h('span', 'pv-model', r.down && !mine ? 'Cheese' : model(id, mine ? undefined : book)), q.mishap ? h('small', '', q.mishap) : null);
 }
 
 /** A hedge, for instance, has no car. */

@@ -1,8 +1,10 @@
 import { expect, test } from 'bun:test';
 import { OPEN } from '../../src/contracts.ts';
-import { CUPS, RIVALS, SILVER, nextRound, paceFor, region, score, standings, type Cabinet } from '../../src/shared/privateer/events.ts';
-import { Privateer, type Toll } from '../../src/game/privateer.ts';
+import { CLASSES, CUPS, RIVALS, checks, SILVER, nextRound, paceFor, region, score, standings, type Cabinet } from '../../src/shared/privateer/events.ts';
+import { Privateer, type PrivateerResults, type Toll } from '../../src/game/privateer.ts';
 import { REF } from '../../src/shared/privateer/pace.ts';
+import { ROOM, lineOf } from '../../src/shared/privateer/cars.ts';
+import { SHEDS } from '../../src/shared/privateer/field.ts';
 import { MEASURED } from '../../src/stage/stages.ts';
 
 const key = 'foc.v1.privateer', road = { time: 45, bumps: 0, jump: 0, speed: 0, flicks: 0 }, bill: Toll = { ills: {}, side: 1, metres: 1200, spilt: 0, blame: {} };
@@ -14,7 +16,7 @@ function old() {
 }
 test('a club in every land offers a measured road in place of the sprint, even when the cabinet is empty', () => {
   const { p } = old(), ordinary = p.weekend();
-  expect([...OPEN].sort()).toEqual(CUPS.filter(region).sort());
+  expect([...OPEN, 'nose'].sort()).toEqual(CUPS.filter(region).sort()); // and one for the mountain
   for (const spec of MEASURED) { expect(REF[spec.id]).toHaveLength(5); expect(REF[spec.id]!.every(t => t > 40 && t < 400)).toBe(true); }
   for (const club of CUPS.filter(region)) {
     p.invite(club); const s = p.sprint;
@@ -68,4 +70,16 @@ test('after losing the picture nobody takes a fee and the book still opens after
   p.noPicture = true; p.invite('col'); expect(p.enter('sprint', 'l')).toBeNull();
   expect(p.event).toBeNull(); expect(p.money).toBe(money);
   const q = read(); expect(q.club).toBe('col'); expect(q.noPicture).toBe(false); expect(q.money).toBe(money);
+});
+
+test('the first win of a cup brings a plain new car of that class, ready for the scrutineer, even to a full garage, and only once', () => {
+  for (const cls of CLASSES) {
+    const { p, read } = old(); p.motors = Array.from({ length: ROOM }, () => structuredClone(p.motors[0]!)); p.money = 9000; p.save();
+    const win = (cup: string) => { const r = { cls } as PrivateerResults; (p as unknown as { present(r: PrivateerResults, cup: string, name: string): void }).present(r, cup, 'The cup'); return r.gift; };
+    const { money } = p, id = win('glen')!, m = p.motors.at(-1)!; expect(m.id).toBe(id); expect(m.id).not.toBe('pip'); expect(p.motors).toHaveLength(ROOM + 1); expect(p.money).toBe(money);
+    expect([m.miles, m.ills]).toEqual([0, {}]); expect(checks(cls, m).every(c => c.ok)).toBe(true);
+    const there = [...new Set(Object.values(SHEDS).flatMap(s => s[cls.id]))].map(c => lineOf(c).price).sort((a, b) => a - b); expect(there).toContain(lineOf(id).price); expect(lineOf(id).price).toBeLessThanOrEqual(there[Math.ceil(there.length / 2) - 1]!);
+    expect(win('glen')).toBeUndefined(); p.save(); const q = read(); expect(q.motors.map(x => x.id)).toEqual(p.motors.map(x => x.id)); expect([...q.gifts]).toEqual(['glen']);
+    for (const cup of [...CLASSES.map(c => c.id), ...CUPS]) win(cup); p.save(); expect(read().motors).toHaveLength(ROOM + CLASSES.length + CUPS.length); p.begin(); expect(p.gifts.size).toBe(0);
+  }
 });

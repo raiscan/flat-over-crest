@@ -1,6 +1,6 @@
 /** From the dealer's car to the works machine: what can be bolted on, in groups, each step on top of the one before. What a step does to the car is reckoned by src/sim/workshop.ts from `share`. */
-import { CAR_SPEC } from '../../contracts.ts';
-import { lineOf, type PrivateCar } from './cars.ts';
+import { CAR_SPEC, isTruck } from '../../contracts.ts';
+import { lineOf, saddled, type PrivateCar } from './cars.ts';
 import type { FaultId } from './faults.ts';
 
 export const GROUPS = ['engine', 'gearbox', 'diffs', 'suspension', 'brakes', 'body', 'tyres', 'lamps', 'guard', 'cage', 'harness', 'extinguisher'] as const;
@@ -103,10 +103,38 @@ const SPOTS = {
 };
 const MODULES = { name: 'Long-range headlamps', line: 'Brighter modules behind the old glass. The owls have complained.' };
 const STRIP = { name: 'Strip it down', line: 'A lighter seat, fewer brackets and a box of bits to take home.' };
+/** and for whatever has a saddle */
+const SADDLE: typeof MAINS = {
+  gearbox: { name: 'Gearbox', steps: [
+    { name: 'Close gears, short pedal', line: 'The gears lie nearer together, and you may choose the final drive.' },
+    { name: 'Quick-shifter', line: 'It holds the spark back for a blink, and the next gear is in. Your left hand can have a rest.' },
+  ] },
+  suspension: { name: 'Suspension', steps: [
+    { name: 'Fresh oil and firmer springs', line: 'Stiffer, and it stops nodding.' },
+    { name: 'Forks with knobs', line: 'Now springs can be chosen soft or hard for every road.' },
+    { name: 'Works forks', line: 'A second valve opens on a hard landing. It can climb a sharp bump without throwing you over the bars.' },
+  ] },
+  brakes: { name: 'Brakes', steps: [
+    { name: 'Grooved discs, hard pads', line: 'They go on working when they are hot.' },
+    { name: 'Big discs, steel hoses', line: 'Bigger discs give the pads more leverage. Steel hoses do not swell when you pull hard.' },
+  ] },
+  body: { name: 'Body', steps: [
+    { name: 'Mirrors and mudguards off', line: 'Off with the rack, the stand and the bell. An afternoon with one spanner.' },
+    { name: 'Light panels and a paint job', line: 'Side panels and a seat that weigh nothing. It comes back in colours of your own.' },
+    { name: 'Screen and hand guards', line: 'The wind goes round you now, and so do the brambles.' },
+  ] },
+  lamps: { name: 'Lamps', steps: [{ name: 'Brighter headlamp', line: 'A new bulb and a clean bowl. The owls have complained.' }] },
+  guard: { name: 'Bash plate', steps: [{ name: 'Bash plate', line: 'A thick plate under the engine. Stones hit that instead.' }] },
+};
+/** nobody bolts a cage or an axle with plates in it onto a motorbike */
+const INDOORS: ReadonlySet<GroupId> = new Set(['diffs', 'cage', 'harness', 'extinguisher']);
+export const fits = (id: PrivateCar, g: GroupId): boolean => !(saddled(id) && INDOORS.has(g));
 /** a group of parts, in the words that fit this car */
 export function groupOf(id: PrivateCar, g: GroupId): Group {
-  const all = GROUP[g];
+  const all = GROUP[g], seat = saddled(id) && SADDLE[g];
+  if (seat) return { ...all, name: seat.name, steps: all.steps.map((s, i) => ({ ...s, ...seat.steps[i] })) };
   if (g === 'lamps') {
+    if (isTruck(id)) return { ...all, steps: [{ ...all.steps[0]!, name: 'Work lamps', line: 'For loading in the dark, and for the long way home.' }] };
     const spots = CAR_SPEC[id].cross ? 0 : lineOf(id).spots;
     return spots === undefined ? all : { ...all, steps: [{ ...all.steps[0]!, ...(!spots && lineOf(id).years[0] >= 2010 ? MODULES : SPOTS[spots]) }] };
   }
@@ -131,7 +159,7 @@ export const allParts = (id: PrivateCar, parts: Parts): number => GROUPS.reduce(
 export const FULL: Parts = Object.fromEntries(GROUPS.map(g => [g, steps(g)]));
 export const share = (parts: Parts, g: GroupId): number => { const n = parts[g] ?? 0; return n ? GROUP[g].steps[n - 1]!.share : 0; };
 /** how far the car is on its way from the dealer's weight (0) to that of the machine (1) */
-export const lightness = (parts: Parts): number => GROUPS.reduce((sum, g) => sum + GROUP[g].steps.slice(0, parts[g] ?? 0).reduce((n, s) => n + (s.light ?? 0), 0), 0) / 100;
+export const lightness = (parts: Parts): number => Math.min(1, GROUPS.reduce((sum, g) => sum + GROUP[g].steps.slice(0, parts[g] ?? 0).reduce((n, s) => n + (s.light ?? 0), 0), 0) / 100);
 
 /** what can be seen of it from outside */
 export interface Look { /** what it has not got, by the beginning of its name in the model */ bare: string[]; /** no number, no sponsors, one colour: a car like any other */ plain: boolean }

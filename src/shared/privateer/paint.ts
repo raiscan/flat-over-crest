@@ -17,7 +17,7 @@ export function asSold(id: PrivateCar, hex: string): Paint {
   const { trim } = lineOf(id), primary = CAR_SPEC[id].paint === 'colours' ? hex : METAL_PAINT[0]; return { primary, secondary: trim?.[0] ?? primary, accent: trim?.[1] ?? primary };
 }
 /** A new one stands at the dealer's in the colour of its works car, or the nearest on the chart. These would look like a neighbour on the same floor, or the chart has nothing near */
-const SHOWN: Partial<Record<PrivateCar, string>> = { dripper: 'pale blue', tarn: 'blue', rattlebag: 'red', knucklebone: 'yellow', passe: 'grey', teatime: 'grey', bousculade: 'orange', lama: 'yellow', pietrisco: 'green', treeline: 'green' };
+const SHOWN: Partial<Record<PrivateCar, string>> = { dripper: 'pale blue', tarn: 'blue', rattlebag: 'red', knucklebone: 'yellow', passe: 'grey', teatime: 'grey', bousculade: 'orange', lama: 'yellow', pietrisco: 'green', treeline: 'green', kitchensink: 'green', leek: 'yellow', lighthouse: 'orange', settee: 'maroon' };
 const rgb = (hex: string): number[] => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
 export function shownIn(id: PrivateCar): number {
   const word = SHOWN[id], works = rgb(CAR_SPEC[id].works.primary), far = (hex: string): number => rgb(hex).reduce((sum, v, k) => sum + (v - works[k]!) ** 2, 0);

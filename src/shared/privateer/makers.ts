@@ -8,7 +8,7 @@ export interface Maker {
   since: number; ink: string; light: string; /** the same 64 unit cut-out on the enamel badge and on the wall */ sign: string;
   prop: string; seller: string; /** new, second-hand, why the difference, handing over the keys */ says: readonly [string, string, string, string];
 }
-/** in the order in which they stand on the left of the dealer's page. The three with one car and a fan are missing: nobody sells those */
+/** in the order in which they stand on the left of the dealer's page. The last three build one car each, with a fan */
 export const MAKERS: readonly Maker[] = [
   { name: 'Wade', home: 'village', line: 'Everybody has had one. Nobody remembers buying it.',
     since: 1908, ink: '#813b28', light: '#ffc86d', sign: 'M8 37 Q19 42 30 26 Q33 23 38 24 Q31 12 41 9 Q46 7 49 12 L58 15 L47 17 L43 15 Q40 16 45 24 Q50 38 34 41 L34 52 H41 V56 H29 V42 Q17 42 8 37 Z M19 48 H24 V52 H9 Z',
@@ -58,6 +58,21 @@ export const MAKERS: readonly Maker[] = [
   { name: 'Sorak', home: 'sakura', line: 'Came late to rallying, and has been early ever since.',
     since: 1967, ink: '#3c3b77', light: '#a2ddff', sign: 'M14 18 L36 6 L54 23 L29 41Z M34 13 L31 32 L46 23 Z M25 39 Q30 50 16 45 L12 50 Q33 59 30 41 Z M12 41 L21 50 L9 56 Z',
     prop: 'windsock', seller: 'Min', says: ['The clock over the door’s five minutes fast.', 'I’ve put the dates in order for you.', 'The first mile costs more than the next thousand.', 'Plenty of time. That clock’s fast.'] },
+  { name: 'Fairweather', home: 'island', line: 'They weighed every screw, and sent some of them back.',
+    since: 2017, ink: '#2f4a58', light: '#ffd76a', sign: 'M18 35 A14 14 0 0 1 46 35 Z M30 6 H34 V16 H30Z M10 14 L13 11 L20 18 L17 21Z M54 14 L51 11 L44 18 L47 21Z M7 41 Q19 34 32 41 T57 41 V46 Q45 53 32 46 T7 46Z M15 54 H49 V58 H15Z',
+    prop: 'weather house', seller: 'Gil', says: ['Put your keys down first. We weigh everything.', 'You sit in the middle. Everybody else has to look past you.', 'The old one weighs the same. We checked.', 'It’s meant to stay dry until four.'] },
+  { name: 'Thimble', home: 'coast', line: 'One small car, two big fans, and a lawn that will never be the same.',
+    since: 2016, ink: '#23262e', light: '#c9f24b', sign: 'M20 46 L24 19 Q32 5 40 19 L44 46Z M15 49 H49 V57 H15Z M27 21h4v4h-4z M34 21h4v4h-4z M26 29h4v4h-4z M34 29h4v4h-4z M25 37h4v4h-4z M35 37h4v4h-4z',
+    prop: 'thimble', seller: 'Hettie', says: ['Hold on to your hat. I mean that.', 'Look underneath. That’s where the clever part is.', 'It comes with a very good vacuum cleaner. It is one.', 'Not near the gravel, please. Not again.'] },
+  { name: 'Updraught', home: 'lava', line: 'They wanted to build an aeroplane, and forgot to let it take off.',
+    since: 2009, ink: '#4a3327', light: '#ffb163', sign: 'M32 5 L47 23 H38 Q37 43 55 57 Q29 54 27 23 H17Z M11 28 L19 38 H15 Q16 49 24 57 Q8 53 7 38 H4Z',
+    prop: 'kite', seller: 'Wren', says: ['Please don’t start it indoors. We like the windows.', 'Everything on it is there for a reason. So is the ladder.', 'Somebody was brave before you. That’s what you save on.', 'Breathe out. Then the belt.'] },
+  { name: 'Grumbold', home: 'outback', line: 'Two big cylinders and a long straight road.',
+    since: 1911, ink: '#3d2a24', light: '#ffa55c', sign: 'M32 6 L58 30 L32 54 L6 30Z M32 17 L19 30 L32 43 L45 30Z M29 24 H35 V36 H29Z',
+    prop: 'saddle', seller: 'Marge', says: ['You will hear it before you see it.', 'It shakes because it is happy.', 'He only sold it because of the neighbours.', 'Hold on with your knees.'] },
+  { name: 'Plinth', home: 'mainland', line: 'If it does not fit in, they build it bigger.',
+    since: 1948, ink: '#33424a', light: '#ffd35c', sign: 'M8 46 H56 V56 H8Z M14 34 H50 V43 H14Z M20 10 H44 V31 H20Z M26 16 V25 H38 V16Z',
+    prop: 'packing case', seller: 'Bram', says: ['Mind your head. No, the other way.', 'It will not fit in your garage. We asked.', 'The ladder is included.', 'It has moved a piano. The piano is fine.'] },
 ];
 export const makerOf = (id: CarId): Maker | undefined => MAKERS.find(m => m.name === CAR_SPEC[id].maker);
 /** its cars, in the order of the garage */

@@ -3,13 +3,15 @@
  * (src/shared/career.ts); fees, prizes, rivals and scrutineers are its elder brother's.
  */
 import { CAR_SPEC, DUST, type StageSpec } from '../../contracts.ts';
-import type { PrivateCar } from './cars.ts';
+import { saddled, type PrivateCar } from './cars.ts';
 import { LEVELS, RIVALS, more, type Goal, type Level, type LevelId, type Test } from '../career.ts';
 import { factsOf } from '../places.ts';
 import { Rng, hash01, hash32 } from '../rng.ts';
 import { TROUBLE, canHave, type FaultId, type Ills } from './faults.ts';
 import { ill, type Motor } from './motor.ts';
-import { GROUPS, steps, type GroupId, type Parts } from './parts.ts';
+import { clamp } from '../mathx.ts';
+import type { Hill } from '../climb.ts';
+import { GROUPS, fits, steps, type GroupId, type Parts } from './parts.ts';
 import { REF, BEST } from './pace.ts';
 import { purist } from './tech.ts';
 
@@ -96,6 +98,24 @@ export function table(cls: Class, seed: number, roads: readonly StageSpec[], tim
   rows.push({ name: you, who: -1, time: times.reduce((s, x) => s + x, 0) });
   return rows.sort((a, b) => a.time - b.time || a.who - b.who);
 }
+/** On a hill the highest is first, and of those who come over the top the quickest. One number for both, the smaller the better: seconds for whoever got over, and for all the others a thousand less the metres */
+export const reached = (m: { height: number; time: number | null }): number => m.time ?? 1000 - m.height;
+export const height = (value: number): number | null => value > 500 ? 1000 - value : null;
+export function climbTable(cls: Class, seed: number, hill: Hill, mine: number, you = 'YOU'): Row[] {
+  const rows: Row[] = RIVALS.map((name, who) => {
+    const luck = hash01(hill.seed * 31 + who, 77, seed) - 0.5, far = 1.14 - cls.ease * BEHIND[who]! * 1.1 + 0.3 * luck;
+    return { name, who, time: reached({ height: Math.round(hill.rise * clamp(far, 0.12, 0.97) * 10) / 10, time: far < 1 ? null : hill.beat.billycan * (1.02 + cls.ease * BEHIND[who]! * 1.6 - 0.14 * luck) }) };
+  });
+  rows.push({ name: you, who: -1, time: mine });
+  return rows.sort((a, b) => a.time - b.time || a.who - b.who);
+}
+/** Down the hill it is a real race, and the place is what it was on the road: only who was where is drawn here. Without a time one is still up there, and last */
+export const STUCK = 60;
+export function downTable(seed: number, place: number, time: number, you = 'YOU'): Row[] {
+  const all = RIVALS.map((name, who) => ({ name, who, draw: hash01(seed, who, 83) })).sort((a, b) => a.draw - b.draw || a.who - b.who), at = time >= STUCK ? RIVALS.length : place - 1, base = time >= STUCK ? 17 : time;
+  const rows: Row[] = all.map(({ name, who, draw }, i) => { const k = i < at ? i - at : i - at + 1; return { name, who, time: base + .38 * k + .12 * draw * Math.sign(k) }; });
+  rows.splice(at, 0, { name: you, who: -1, time }); return rows;
+}
 /** nothing on the car has helped its driver: the old hands pay a tenth more for that */
 export const PURIST = 0.1;
 
@@ -110,10 +130,10 @@ export const NEED: Record<NeedId, { name: string; /** what the scrutineer says w
   extinguisher: { name: 'Extinguisher', no: 'And what do you do if it burns? Blow?', part: 'extinguisher' },
 };
 /** the same in front of this car */
-export const needOf = (id: NeedId, car: PrivateCar): { name: string; no: string } => (id === 'guard' && CAR_SPEC[car].electric ? { name: 'Battery guard', no: 'There are stones here. They look forward to meeting your battery.' } : NEED[id]);
+export const needOf = (id: NeedId, car: PrivateCar): { name: string; no: string } => (id === 'guard' && CAR_SPEC[car].electric ? { name: 'Battery guard', no: 'There are stones here. They look forward to meeting your battery.' } : id === 'guard' && saddled(car) ? { ...NEED[id], name: 'Bash plate' } : NEED[id]);
 /** 'unsure': something is wrong with it that its owner has not noticed; the page says "as far as you know" */
 export interface Check { id: NeedId; ok: boolean; unsure: boolean }
-export const checks = (cls: Class, m: Motor): Check[] => cls.needs.filter(id => { const { fault } = NEED[id]; return !fault || canHave(m.id, fault); }).map(id => { const { part, fault } = NEED[id], loud = id === 'exhaust' && m.kit?.tail === 'open', ok = part ? !!m.parts[part] : !loud && ill(m, fault!) < TROUBLE; return { id, ok, unsure: !ok && !loud && !!fault && !m.known.includes(fault) }; });
+export const checks = (cls: Class, m: Motor): Check[] => cls.needs.filter(id => { const { fault, part } = NEED[id]; return part ? fits(m.id, part) : !fault || canHave(m.id, fault); }).map(id => { const { part, fault } = NEED[id], loud = id === 'exhaust' && m.kit?.tail === 'open', ok = part ? !!m.parts[part] : !loud && ill(m, fault!) < TROUBLE; return { id, ok, unsure: !ok && !loud && !!fault && !m.known.includes(fault) }; });
 
 // ------------------------------------------------------------------------------------------------ every week something small
 
@@ -172,12 +192,14 @@ export const SILVER = {
   lava: ['The Brass Kettle', 'Ash Green', 'The hot water comes out of the ground.'],
   outback: ['The Red Shovel', 'Sandy Banks', 'Most of the paint is still on the handle.'],
   island: ['The Ferry Cup', 'Miles Quay', 'It comes home on the last boat.'],
+  nose: ['The Handkerchief', 'Al Pine', 'Clean when it was presented.'],
+  climb: ['The Tall Ladder', '', 'It leans on the club house. Nobody has asked what it is for.'],
   cross: ['The Joker', '', 'The five clubs asked for a cup. The sixth sent a tyre.'],
 } as const;
 export type Cup = keyof typeof SILVER;
-export type Region = Exclude<Cup, 'cross'>;
+export type Region = Exclude<Cup, 'cross' | 'climb'>;
 export const CUPS = Object.keys(SILVER) as Cup[];
-export const region = (p: unknown): p is Region => typeof p === 'string' && p !== 'cross' && Object.hasOwn(SILVER, p);
+export const region = (p: unknown): p is Region => typeof p === 'string' && p !== 'cross' && p !== 'climb' && Object.hasOwn(SILVER, p);
 /** Each result is an order at the line. -1 is the player. A driver who missed a meeting scores nothing. */
 export interface Season { rounds: number[][]; won: number; best?: number }
 export type Cabinet = Partial<Record<Cup, Season>>;
@@ -187,7 +209,7 @@ export function standings(cup: Cup, s?: Season) {
   const rounds = s?.rounds ?? [], field = [...new Set(rounds.flat())];
   return field.map(who => {
     const places = rounds.map(r => r.indexOf(who));
-    return { who, name: who < 0 ? 'You' : !who && cup !== 'cross' ? SILVER[cup][1] : RIVALS[who]!,
+    return { who, name: who < 0 ? 'You' : !who && region(cup) ? SILVER[cup][1] : RIVALS[who]!,
       points: places.reduce((n, i) => n + (POINTS[i] ?? 0), 0), places };
   }).sort((a, b) => {
     if (a.points !== b.points) return b.points - a.points;

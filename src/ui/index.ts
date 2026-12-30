@@ -227,7 +227,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       case 'loading': return loading;
       case 'results': return results;
       case 'hillScore': return hillScore;
-      case 'replay': return (replayScreen = new ReplayScreen(ctx, () => { if (race?.spec.hill) show('hillScore'); else if (results.data) show('results'); else host.quit(); }));
+      case 'replay': return (replayScreen = new ReplayScreen(ctx, () => { if (race?.spec.hill && !host.privateer.driving) show('hillScore'); else if (results.data) show('results'); else host.quit(); }));
       default: return null; // 'drive' has no screen: the HUD is its own layer
     }
   }
@@ -240,7 +240,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     arrows = letters = '';
     // No machine, no motorbike and no truck in either career's save, even as the car that was left outside.
     const car = ctx.settings().car;
-    if ((inShed(car) && next === 'shop') || (inShed(car) || inGarage(car) || isTruck(car)) && (next === 'rwc' || next === 'rxwc' || next === 'career' || next === 'privateer')) {
+    if ((inShed(car) && next === 'shop') || !(next === 'privateer' && host.privateer.inside) && (inShed(car) || inGarage(car) || isTruck(car)) && (next === 'rwc' || next === 'rxwc' || next === 'career' || next === 'privateer')) {
       parked = car; ctx.change(s => { s.car = host.purse.has(`car:${normal}`) ? normal : 'vesper'; });
     }
     if (next === 'privateer') host.privateer.enter(); else if (next === 'menu' || next === 'race') { host.privateer.leave(); if (grown !== host.privateer.on) { grown = host.privateer.on; delete made.race; } }
