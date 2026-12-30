@@ -458,7 +458,8 @@ export class Car implements Drawable {
       if (m.popup) this.pop.update(f.dt, car.pos, car.speed, this.parked ? car.throttle > 0.04 || car.rpm > CAR_SPEC[m.id].limit * 0.5 : car.blade); if (this.acting !== m) { this.acting = m; this.act = special(m.id) || m.id === 'moonster' ? actOf(m.id, m.springs) : null; } if (this.act) { const o = this.moment; o.race = f; o.host = this.mine?.shown ? this.mine.moment.car : null; o.events = f.events; o.dt = f.dt; o.time = this.time; o.push = this.bodyLean; o.parked = this.parked; o.mate = mate; o.standing = m.id === 'soletrader' ? this.parked && (f.shed?.pull ?? 1) > .48 : f.shed?.standing; o.inside = this.inside; o.pillion = f.pillion; o.hill = f.hill; o.ground = this.ground; o.camera = this.mine ? undefined : f.camera; o.aspect = this.r.view.aspect; o.reel = this.mine ? null : f.reel; this.act.update(o); } this.pose(this.rig, m, car.pos, car.quat, car.wheels, car, f.dt, false);
       const b = this.r.main; void b;
     }
-    const g = f.ghost, other = g && this.ghostFor(g); this.ghostOn = other;
+    const g = f.ghost, other = g && this.ghostFor(g); if (other !== this.ghostOn) this.ghostRig.restart(); // another machine's parts have not come from where these were
+    this.ghostOn = other;
     if (g && other) {
       this.ghostPop.update(f.dt, g.pos, null, CAR_SPEC[other.id].fan ? false : undefined);
       if (other.id === 'piggyback') this.ghostReader(other, g, f.dt); else this.haunt(f, g, other);

@@ -84,7 +84,7 @@ export function act(frame: CarId, hinges?: Hinge[]): Act | null {
   const head = place(), loose = hinges?.length ? springs(hinges, id) : null;
   const flower = place();
   let seen = false, caught = false, turnAtCatch = 0;
-  const wheel = place(), motor = place(), flap = place(), pulley = place(), rpm = place(), speed = place();
+  const cab = place(), wheel = place(), motor = place(), flap = place(), pulley = place(), rpm = place(), speed = place();
   const centre = prize ? onPrize(crank(id)) : crank(id), fence: V = [0, centre[1] + .457 * scale, centre[2] - .223 * scale];
   const pulleyAt: V = [0, centre[1] + .252 * scale, centre[2] - .334 * scale];
   let parked = false, seat = false, phase = 0, rock = 0;
@@ -164,6 +164,7 @@ export function act(frame: CarId, hinges?: Hinge[]): Act | null {
     pose(name, _q, at) {
       if (seat && name === 'outside') return null;
       if (name === 'rose') return seen ? flower : null;
+      if (name === 'cab') return cab;
       if (name === 'motor') return motor;
       if (name === 'mouth') return flap;
       if (name === 'belt') return pulley;
