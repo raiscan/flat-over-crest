@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { close, open, type El } from './page.ts';
 import { ALL_CARS, type CarId, type StageSpec } from '../../src/contracts.ts';
 import { DEFAULTS } from '../../src/game/records.ts';
+import { makePreview } from '../../src/game/rules.ts';
 import { PLANKS } from '../../src/shared/ascent.ts';
 import { FRAME } from '../../src/shared/bikes.ts';
 import { CLIMBERS, HILLS, solo } from '../../src/shared/climb.ts';
@@ -10,6 +11,7 @@ import { altitude, HillScore, HillsScreen } from '../../src/ui/climb.ts';
 import type { Ctx } from '../../src/ui/core.ts';
 import { PauseScreen } from '../../src/ui/menus.ts';
 import { Hud } from '../../src/ui/hud.ts';
+import { generateStage } from '../../src/stage/index.ts';
 import { wantGhost } from '../../src/ui/stages.ts';
 import type { HudFrame, StartOptions } from '../../src/ui/types.ts';
 
@@ -150,6 +152,21 @@ test('the planks call for a lift until the rider has once been well past them', 
   hud.frame(frame); expect(lit()).toBeFalse();
   Object.assign(ctx, { device: 'gamepad' }); hud.drawPrompts(); expect(sign.textContent).toContain('RT');
   hud.setCar('secondwind'); hud.drawPrompts(); expect(sign.textContent).toBe('Stop pedalling!');
+});
+
+test('leaving a hill puts the sign out, and a bike from the shed learns the planks for this visit', async () => {
+  const book = new HillBook(() => ({ getItem: () => null, setItem() {}, removeItem() {} })), hill = HILLS[0], { road } = await generateStage(hill);
+  const hud = new Hud({ device: 'keyboard', signs: 'letters', host: { hillBook: book, sound() {}, resetCar() {} } } as unknown as Ctx);
+  const sign = (hud.el as unknown as El).querySelector('.foc-climb-ease')!, lit = () => sign.classList.contains('is-in');
+  hud.setUnits('kmh'); hud.setCar('puddle');
+  const climb = { hill, id: 'puddle' as const, height: 28, time: 5, end: null, started: true, ease: true, markS: PLANKS.sand as number };
+  const frame = { climb, climbTry: 1, speed: 9, gear: 2, rpm: 5000, rpmMax: 0, rpmRedline: 0, time: 5, countdown: -1, ghostGap: NaN } as HudFrame;
+  hud.frame(frame); expect(lit()).toBeTrue();
+  hud.begin({ spec: hill, roads: { road }, notes: [], ghost: false, record: null, preview: makePreview(road) }); expect(lit()).toBeFalse();
+  hud.frame(frame); expect(lit()).toBeTrue();
+  climb.markS = PLANKS.sand + 20; hud.frame(frame); expect(lit()).toBeFalse();
+  climb.markS = PLANKS.sand; hud.frame(frame); expect(lit()).toBeFalse();
+  hud.frame({ ...frame, climb: { ...climb, hill: HILLS[1] } }); expect(lit()).toBeTrue();
 });
 
 test('the board says why the front wheel came up, and says nothing after any other fall', () => {

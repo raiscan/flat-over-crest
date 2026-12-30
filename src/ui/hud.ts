@@ -240,8 +240,8 @@ export class Hud {
   // clock
   private rise = h('b', ''); private hillWord = h('div', 'foc-label'); private high = -1;
   private gate = h('div', 'foc-plate-d foc-climb-go');
-  /** Shown until the rider has once been well past the planks on this hill. */
-  private ease = h('div', 'foc-climb-ease'); private easing = false;
+  /** Shown until the rider has once been well past the planks on this hill. The bikes from the shed leave no mark, so that counts for this visit. */
+  private ease = h('div', 'foc-climb-ease'); private easing = false; private past = new Set<string>();
   private tryWord = h('div', 'foc-label');
   private goal = h('div', 'goal');
   private personal = h('div', 'personal');
@@ -406,7 +406,7 @@ export class Hud {
     this.club = info.practice && new ClubHud(info.practice, info.preview);
     if (this.club) this.el.firstElementChild!.appendChild(this.club.el);
     const raid = standing(this.ctx.host.privateer); toggle(this.el, 'raid', !!raid); this.clockLabel.textContent = raid || 'Stage time';
-    toggle(this.el, 'hill', !!info.spec.hill); this.high = this.target = -1;
+    toggle(this.el, 'hill', !!info.spec.hill); this.high = this.target = -1; toggle(this.ease, 'is-in', this.easing = false);
     this.dials = info.dials; this.fit(); if (info.spec.hill) this.drawPrompts(); this.signals.begin(!!info.dials?.blown);
     this.roads = info.roads; this.silver = info.preview.medals.silver; this.navigate();
     this.tripText.data = '';
@@ -500,7 +500,8 @@ export class Hud {
           this.goal.append(fun ? icon('flag') : medalDisc(which === 1 ? 'bronze' : which === 2 ? 'silver' : 'gold', undefined, 'bike'), h('span', '', hillTarget(next, feet)));
         }
       }
-      const ease = !!f.climb.ease && !(best && (best.time !== null || best.s > PLANKS[hill.hill] + 14));
+      const past = PLANKS[hill.hill] + 14; if ((f.climb.markS ?? 0) > past) this.past.add(hill.id);
+      const ease = !!f.climb.ease && !this.past.has(hill.id) && !(best && (best.time !== null || best.s > past));
       if (ease !== this.easing) { this.easing = ease; toggle(this.ease, 'is-in', ease); }
       if (timed && Math.floor(f.time * 10) !== 10 * this.lSec + this.lTenth) this.goal.lastChild!.textContent = stageTime(f.time).slice(0, -1);
       if (code !== this.high) {

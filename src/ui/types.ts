@@ -193,7 +193,7 @@ export interface StartOptions {
  * and allocates nothing.
  */
 export interface HudFrame {
-  climb?: Pick<HillBike, 'id' | 'height' | 'time' | 'hill' | 'end' | 'started' | 'down'> & { ease?: boolean };
+  climb?: Pick<HillBike, 'id' | 'height' | 'time' | 'hill' | 'end' | 'started' | 'down'> & { ease?: boolean; markS?: number };
   climbTry?: number;
   /** m/s along the car's nose (the interface converts to the chosen units) */
   speed: number;

@@ -90,7 +90,7 @@ export class Round {
   next() { if (this.tries.length >= 3) { this.tries.length = 0; this.best = null; } }
   finish(bike: HillBike): Try {
     const { end, height, markX: x, markS: s } = bike;
-    const ride: Try = { bike: bike.id, end: end ?? 'stuck', height, x, s, time: end === 'top' ? bike.time : null, planks: end === 'back' && bike.rearing };
+    const ride: Try = { bike: bike.id, end: end ?? 'stuck', height, x, s, time: end === 'top' ? bike.time : null, planks: end === 'back' && bike.tipped };
     this.tries.push(ride);
     if (higher(ride, this.best)) this.best = ride;
     return ride;

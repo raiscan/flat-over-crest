@@ -118,6 +118,10 @@ export class HillBike implements Vehicle {
   private bounce = 0;
   /** The planks have thrown the front wheel up and the throttle is still open. */
   rearing = false;
+  /** They have thrown it up, and it has not been down since. */
+  tipped = false;
+  /** Where the rear tyre meets them. */
+  private readonly planks: number;
   private rise = 0;
   private side = 1;
   started = false;
@@ -130,7 +134,7 @@ export class HillBike implements Vehicle {
   private ticks = 0;
 
   constructor(readonly stage: StageData, private readonly ground: Ground, readonly id: Bike, tuning = tuningFor(id), drive?: HillDrive) {
-    this.hill = hillById(stage.spec.id)!;
+    this.hill = hillById(stage.spec.id)!; this.planks = PLANKS[this.hill.hill] - .2;
     if (this.hill.hill === 'cheese') this.cheese = new CheeseRun(this.hill, ground);
     if (!drive && id === 'secondwind') drive = new Pedals(this.hill.hill === 'rock' ? 1.1 : 1);
     const steam = this.hill.hill === 'rock' ? .24 : this.hill.hill === 'sand' ? .43 : .29;
@@ -148,7 +152,7 @@ export class HillBike implements Vehicle {
   private get bucks() { return !!this.cheese || this.aids.lane < 4 && this.id !== 'kettle'; }
   /** Time to let go: the planks are just ahead, or have lifted the front wheel, and the throttle is still open. */
   get ease() {
-    const left = PLANKS[this.hill.hill] - this.s;
+    const left = this.planks - this.s;
     return this.started && !this.end && !this.down && this.bucks && this.pull >= EASED && (this.rearing || left > 0 && left < Math.max(1.5, this.state.speed * WARN));
   }
   setAids(aids: Aids | null) { this.aids = aids ?? LEVELS.medium; }
@@ -165,7 +169,7 @@ export class HillBike implements Vehicle {
     for (const w of car.wheels) { w.steer = w.travel = w.spin = w.spinRate = w.slipLat = w.slipLong = 0; }
     this.end = null; this.started = fast > 0 || s > 0; car.speed = fast;
     this.ticks = this.request = this.accumulator = this.time = this.after = this.lost = this.bounce = this.rise = this.lift = this.tip = this.yaw = this.aimed = this.roll = this.spin = this.pull = 0;
-    this.markS = this.markX = this.height = 0; this.rearing = false;
+    this.markS = this.markX = this.height = 0; this.rearing = this.tipped = false;
     this.down = undefined; this.cheese?.reset(0);
     this.drive.reset(car);
     this.x = x; this.s = s - b.wheelbase / 2;
@@ -311,14 +315,14 @@ export class HillBike implements Vehicle {
     const pressure = this.cheese ? lerp(press, 1, smoothstep(.5, .6, press + .2 * smoothstep(3.5, 6, v))) : press;
     this.pull += (pressure - this.pull) * 9 * dt;
     // The planks throw the front wheel up and an open throttle keeps it climbing.
-    if (this.pull < EASED) this.rearing = false;
+    if (this.pull < EASED || !this.bucks) this.rearing = false;
     if (this.rearing) this.tip = Math.max(this.tip, REAR);
-    this.lift = Math.max(0, tilt + this.tip * dt); if (!this.lift) this.tip = 0;
+    this.lift = Math.max(0, tilt + this.tip * dt); if (!this.lift) { this.tip = 0; this.tipped &&= this.rearing; }
     const jump = this.cheese?.takeOff(car, speed, a);
     const horizontal = jump ? jump.across : speed * dcos(a), vx = -horizontal * dsin(this.yaw), forward = horizontal * dcos(this.yaw);
-    const planks = PLANKS[this.hill.hill] - .2, before = this.s <= planks;
+    const before = this.s <= this.planks;
     this.x += vx * dt; this.s += forward * dt;
-    if (before && this.s > planks) { this.rearing = this.bucks; events.push({ type: 'land', speed: 4.5 }); }
+    if (before && this.s > this.planks) { this.rearing = this.tipped = this.bucks; events.push({ type: 'land', speed: 4.5 }); }
     const height = this.ground.height(this.x, -this.s), slope = this.slope();
     if (jump) this.bounce = jump.land(height, slope, g, car, events);
     this.pitch = (jump ? jump.pitch : slope) + this.lift;

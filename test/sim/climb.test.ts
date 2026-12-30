@@ -6,6 +6,7 @@ import { LEVELS } from '../../src/shared/help.ts';
 import { tuningFor } from '../../src/sim/tuning.ts';
 import { HillBike } from '../../src/sim/climb.ts';
 import { createGround, generateStage, EVERY } from '../../src/stage/index.ts';
+import { Round } from '../../src/game/climb.ts';
 import { rider, trial } from '../../tools/climb.ts';
 import { gas } from './fixture.ts';
 
@@ -127,6 +128,31 @@ test('the front wheel comes up on the planks and there is half a second to let g
       expect(events.filter(e => e.type === 'land' && e.speed === 4.5).length, what).toBe(1);
     }
   }
+});
+
+test('whoever lets go too late is told why, and a soft crossing asks for nothing', () => {
+  const planks = PLANKS.sand;
+  /** Rides the marked line. `hand` may change the throttle, for each tick with the ticks since the planks threw the wheel up. */
+  const ride = (hand: (up: number, v: HillBike) => number, watch?: (v: HillBike, up: number) => void) => {
+    const v = new HillBike(stage, ground, 'conker'), hands = rider(hill, 'conker', 'wide', 'medium'); let up = 0, control = hands.gate;
+    v.setAids(LEVELS.medium); v.step(1, hands.gate, []);
+    for (let i = 0; i < 120 * 20 && !v.end && v.state.s < planks + 14; i++) {
+      if (i % 6 === 0) control = { ...hands.ride(v.state) };
+      if (v.rearing || up) up++;
+      v.step(tick, { ...control, throttle: hand(up, v) }, []); watch?.(v, up);
+    }
+    return v;
+  };
+  const late = ride(up => up > 86 ? 0 : 1); // the front is past saving
+  expect(late.end).toBe('back'); expect(late.rearing).toBeFalse(); expect(new Round().finish(late).planks).toBeTrue();
+  const saved = ride(up => up > 40 && up < 100 ? 0 : 1);
+  expect(saved.end).toBeNull(); expect(saved.tipped).toBeFalse(); expect(new Round().finish(saved).planks).toBeFalse();
+  const back = PLANKS.sand - .2, rear = (v: HillBike) => v['s'];
+  let after = 0;
+  const soft = ride((_, v) => rear(v) > back - 1.8 && rear(v) < back + .05 ? .5 : 1, v => { if (rear(v) > back && !v.rearing) { after++; expect(v.ease).toBeFalse(); } });
+  expect(after).toBeGreaterThan(20); expect(soft.end).toBeNull();
+  const helped = ride(() => 1, (v, up) => { if (up === 12) v.setAids(LEVELS.full); if (up > 13) expect(v.rearing).toBeFalse(); });
+  expect(helped.end).toBeNull();
 });
 
 test('the steam bike chugs over the planks with the throttle open', async () => {

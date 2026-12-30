@@ -13,7 +13,7 @@ Left and right choose a hill. The shoulders of the controller, or **Q** and **E*
 
 **Up and down** change the help for this visit to the hills. The help on the road stays as you left it. Open the throttle with the right trigger or **↑**. Even with full help, steer for the gaps.
 
-Striped planks lie across every hill, between yellow **EASE OFF** boards. Ride over them with the gas on and the front wheel comes up. Let go, even half way, and it drops again. You have about half a second. Hold on and you'll be sitting in the sand watching your bike come down. Let go too early and it may never get up there. The game shows you when, until you've once been well past the planks on that hill. On the first three, full help keeps the front down for you.
+Striped planks lie across every hill, between yellow **EASE OFF** boards. Ride over them with the gas on and the front wheel comes up. Let go and it drops again. You have about half a second. Hold on and you'll be sitting in the sand watching your bike come down. Let go too early and it may never get up there. The game shows you when, until you've once been well past the planks on that hill. On the first three, full help keeps the front down for you.
 
 On **Mount Sandwich**, follow a dark ridge through the blue flags. Start turning left before the first pair. The pale bowls catch a spinning wheel. Ease off just before the yellow boards and get back on the gas as the front wheel comes over the lip. Turn right for the last pair of blue flags. A quick bike needs to start each turn sooner.
 
