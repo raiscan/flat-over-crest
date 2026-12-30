@@ -146,7 +146,7 @@ test('a fresh pair of pedals at the gate, even with a foot still down', async ()
   for (let i = 0; i < 24 && state.phase === 'running'; i++) {
     const foot = i % 2 ? 'ArrowUp' : 'KeyS';
     // Two short bursts leave air in the bag when the lip throws the rider.
-    if (i === 10 || i === 14) key('keydown', 'KeyB');
+    if (i === 10 || i === 16) key('keydown', 'KeyB');
     if (i === 12) key('keyup', 'KeyB');
     key('keydown', foot); pictures(36); key('keyup', foot);
     if (i === 10) expect(state.car.shed[3]).toBeGreaterThan(.5);

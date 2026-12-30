@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { hillPost } from '../../src/gfx/climb.ts';
+import { hillPost, planks } from '../../src/gfx/climb.ts';
+import { PLANKS } from '../../src/shared/ascent.ts';
 import { HILLS, room, shelf } from '../../src/shared/climb.ts';
 import { createGround, generateStage } from '../../src/stage/index.ts';
 import { Tracks, TRACK_SIZE } from '../../src/gfx/fx/tracks.ts';
@@ -37,5 +38,22 @@ test('on the ledge even a best mark at the top flies over the drop, with the boa
       expect(flag.x - shelf(-flag.z)).toBeCloseTo(room(-flag.z) - .14, 3);
       expect(g.height(flag.x, flag.z)).toBeCloseTo(height, 2);
     }
+  }
+});
+
+test('the planks lie on the ground from edge to edge, wherever the front wheel comes up', async () => {
+  for (const hill of HILLS) {
+    const g = createGround(await generateStage(hill)), v: number[] = [], index: number[] = [], at = PLANKS[hill.hill];
+    planks(hill, g, v, index);
+    expect(Math.max(...index)).toBe(v.length / 12 - 1);
+    let left = Infinity, right = -Infinity;
+    for (let i = 0; i < v.length; i += 12) {
+      const [x, y, z] = v.slice(i, i + 3), above = y - g.height(x, z);
+      expect(above, hill.name).toBeGreaterThan(-.13); expect(above, hill.name).toBeLessThan(.07);
+      expect(Math.abs(-z - at), hill.name).toBeLessThan(hill.hill === 'cheese' ? 1.25 : .65);
+      left = Math.min(left, x); right = Math.max(right, x);
+    }
+    const middle = hill.hill === 'rock' ? shelf(at) : 0, half = hill.hill === 'rock' ? room(at) : hill.width - .5;
+    expect(left, hill.name).toBeLessThan(middle - half + .1); expect(right, hill.name).toBeGreaterThan(middle + half - .1);
   }
 });
