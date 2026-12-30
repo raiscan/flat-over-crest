@@ -6,7 +6,7 @@
  * For looking for mistakes: --check (names every graphics call that the driver refuses; slow), --slow-menus (they come through memory, as where the driver cannot take them over), --hidden.
  * What it needs from outside (native/package.json) is fetched the first time.
  */
-import { existsSync } from 'node:fs';
+import { copyFileSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { serve, upToDate } from '../tools/lan.ts';
 import { keep } from '../tools/keep.ts';
@@ -20,7 +20,8 @@ export async function engine(): Promise<string> {
   for (const job of [['bun', 'install'], ['bunx', 'install-electron']]) if (await Bun.spawn(job, { cwd: HERE, stdout: 'inherit', stderr: 'inherit' }).exited) throw new Error(`"${job.join(' ')}" did not work in ${HERE}`); return at;
 }
 export async function bundled(): Promise<string> {
-  for (const [name, entry] of [['main', 'main.ts'], ['page', 'page.ts']] as const) { const made = await Bun.build({ entrypoints: [join(HERE, entry)], target: 'node', format: 'cjs', external: ['electron', 'koffi'], outdir: OUT, naming: `${name}.cjs` }); if (!made.success) throw new Error(made.logs.join('\n')); } return join(OUT, 'main.cjs');
+  for (const [name, entry] of [['main', 'main.ts'], ['page', 'page.ts']] as const) { const made = await Bun.build({ entrypoints: [join(HERE, entry)], target: 'node', format: 'cjs', external: ['electron', 'koffi'], outdir: OUT, naming: `${name}.cjs` }); if (!made.success) throw new Error(made.logs.join('\n')); }
+  for (const f of ['icon.ico', 'icon.png']) copyFileSync(join(HERE, 'icon', f), join(OUT, f)); return join(OUT, 'main.cjs');
 }
 /** starts it; what it says goes to `hear` */
 export async function start(args: string[], hear: ((line: string) => void) | null = null, env: Record<string, string> = {}) {
