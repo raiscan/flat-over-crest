@@ -21,7 +21,7 @@ const jacket = [0,.26, 1,.20, 2,.15, 6,.20, 7,.15, 12,.19, 13,.19];
 const wheel = [Piece.Wheel, Piece.Wheel + 1, Piece.Upper, Piece.Arms + 1];
 
 let work: Promise<Wardrobe> | undefined;
-function once() {
+export function patterns() {
   return work ??= new Promise<Wardrobe>((done, fail) => {
     const worker = spawnWorker('people');
     // Some file: pages disallow workers. Give the first paint of the garage its turn.
@@ -41,7 +41,7 @@ export class People {
 
   constructor(private r: Renderer, ghost: string) {
     const g = r.g; this.programs = compileSurface(g, surface(ghost));
-    this.ready = once().then(({ tiles, levels, relief }) => {
+    this.ready = patterns().then(({ tiles, levels, relief }) => {
       this.cloth = g.texture({ name: 'cloth', width, height: width, kind: 'array', format: 'rgba8', depth: Cloth.Count, levels: 0, wrap: 'repeat', filter: 'mip', aniso: 4 });
       g.upload(this.cloth, tiles, { depth: Cloth.Count }); g.mips(this.cloth);
       this.relief = g.texture({ name: 'folds', width: across, height: along, kind: 'array', format: 'rg8', depth: rolls.length, levels: 0, wrap: 'repeat', wrapT: 'clamp', filter: 'mip' });
@@ -53,6 +53,8 @@ export class People {
       ] }] }) }));
     });
   }
+
+  threads(p: Program) { return p.t('uThread', this.cloth).t('uFolds', this.relief); }
 
   draw(crew: Outfit[], rig: Rig, lod: number, eye: ArrayLike<number>, shadow: Program | null, probe: boolean, ghost: number, dirt: number[], soil: number[], behind = false) {
     const g = this.r.g;
@@ -77,7 +79,7 @@ export class People {
         else {
           p = (probe ? this.programs.probe : this.programs.g).use();
           const at = rig.pos, was = rig.was, prev = this.r.view.prevPos;
-          p.t('uParts', rig.table).t('uThread', this.cloth).t('uFolds', this.relief).f('uAt', at[0]-eye[0], at[1]-eye[1], at[2]-eye[2], 0).f('uWas', was[0]-prev[0], was[1]-prev[1], was[2]-prev[2], 0);
+          this.threads(p).t('uParts', rig.table).f('uAt', at[0]-eye[0], at[1]-eye[1], at[2]-eye[2], 0).f('uWas', was[0]-prev[0], was[1]-prev[1], was[2]-prev[2], 0);
           p.v('uDirt', dirt).f('uDirtCol', soil[0], soil[1], soil[2], ghost ? .18 / this.r.air.exposure : 0);
           if (probe) bindShadow(g, p, this.r.shadows.target.depth);
         }

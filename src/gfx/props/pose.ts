@@ -38,6 +38,7 @@ const BODIES = [
   .906, -.018, 1.486, -.019, .164, 1.352, -.025, .330, 1.171, -.029, .446, 1.044, -.173, .101, .876, -.018, .142, .485, -.050, .176, .085, -.031,
 ];
 const STYLES = BODIES.length / ROW;
+export function measurements(style: number) { return BODIES.slice(style * ROW, (style + 1) * ROW); }
 
 /** For each person and arm: shoulder, elbow, wrist, both lengths, and the axes of upper arm and forearm (length, hinge). */
 const ARM = 23, arms = new Float64Array(STYLES * 2 * ARM);
@@ -134,7 +135,7 @@ function arm(data: Float32Array, base: number, style: number, side: number) {
   place(data, base, joint + 1, 0, arms[o + 3], arms[o + 4], arms[o + 5], sx + ex, sy + ey, sz + ez);
 }
 
-const flagged = (style: number) => style === 3 || style === 12;
+export const flagged = (style: number) => style === 3 || style === 12;
 const horned = (style: number) => style === 8 || style === 15;
 
 /** What the shader shows in the right hand: 1 a telephone, 2 a flag, 3 the camera with the long lens. */

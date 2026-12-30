@@ -10,7 +10,7 @@ import { bindShadow, compileSurface, type SurfacePrograms } from './surface.ts';
 /** On the green, the two teams wear hoops. Up on the hill, waistcoats and a buttonhole.
  * The seed also tells the tailor whose shirt this is. Ordinary spectators have seeds below one. */
 export const sundayClothes = `
-    if (vSeed >= 2. && (tile == 68 || tile == 66 || tile == 75)) {
+    vec3 sunday(bool starter) {
       vec3 navy = vec3(.018,.039,.092), red = vec3(.66,.043,.018), cream = vec3(.91,.86,.68);
       bool dark = mod(floor(vSeed),2.) < .5;
       vec3 cloth = dark ? navy : red;
@@ -19,13 +19,31 @@ export const sundayClothes = `
         float blur = max(.025, fwidth(band));
         cloth = mix(cloth, cream, smoothstep(-blur, blur, band));
       } else if (vLocal.z < -.035) {
-        float flap = abs(vLocal.x) - .32 * (vLocal.y - 1.18);
-        if (flap < .018) cloth = flap < 0. ? cream : .35 * cloth;
-        if (vLocal.y > 1.23 && abs(vLocal.x) < .019) cloth = dark ? red : navy;
+        // Each side of the hill has a different cut. Measure down from the neck.
+        float x = abs(vLocal.x), h = (starter ? 1.552 : dark ? 1.499 : 1.521) - vLocal.y;
+        float px = max(.0008, fwidth(x) + .5 * fwidth(h));
+        float flap = x - .32 * (vLocal.y - 1.18);
+        float lapel = 1. - smoothstep(.023-px,.024+px,flap);
+        cloth *= 1. - lapel * (.18 + .41 * smoothstep(.006,.024,flap));
+        vec3 shirt = cream * (.59 + .31 * smoothstep(0.,.023,-flap));
+
+        // Pointed collar, with a shadow under the turned edge and the small knot.
+        float neck = h + .16*x;
+        float wing = max(max(.022 + .49*h - x, x - .089 + .57*h), -neck);
+        shirt *= .62 + .38 * smoothstep(-.003,.010,wing);
+        shirt = mix(shirt,cream,1. - smoothstep(-px,px,wing));
+        shirt *= .56 + .44 * smoothstep(0.,.006+px,abs(neck));
+        float knot = max(x - .028 + .35*h, abs(h-.019) - .019);
+        float tie = min(knot,max(x - .012 - .041*h,max(.033-h,h-.285)));
+        shirt *= .67 + .33 * smoothstep(0.,.008+px,tie);
+        vec3 silk = (dark ? red : navy) * (.75 + .62 * smoothstep(.0,.019,-tie));
+        silk *= .57 + .43 * smoothstep(0.,.006+px,abs(h-.038));
+        shirt = mix(shirt,silk,1. - smoothstep(-px,px,tie));
+        cloth = mix(cloth,shirt,1. - smoothstep(-px,px,flap));
         float flower = length(vLocal.xy - vec2(-.119,1.39));
         if (flower < .030) cloth = flower < .013 ? vec3(.93,.38,.01) : cream;
       }
-      color = cloth * mix(.62,1.,vTint.r);
+      return cloth;
     }`;
 
 function sewing(g: Device, site: Site, top: number, high: number) {

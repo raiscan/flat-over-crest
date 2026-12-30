@@ -1,7 +1,5 @@
-import { LAMP_GLSL } from '../glsl.ts';
 import { IDS_GLSL } from '../ids.ts';
 import type { SurfaceDef } from '../surface.ts';
-import { sundayClothes } from '../sunday.ts';
 import { POSE_PREVIOUS } from './pose.ts';
 
 export const propSurface: SurfaceDef = {
@@ -29,6 +27,19 @@ export const propSurface: SurfaceDef = {
       if (aExtra.x != aExtra.y) return vec3(0.0);
       float k = float(aExtra.z), down = min(k, 127.0) / 127.0 * .036, up = max(0.0, k - 128.0) / 127.0 * .012;
       return vec3(0.0, k > 128.0 ? up : -down, k > 128.0 ? 0.0 : down * .25) * open;
+    }
+
+    // A hand in a pocket curls the fingers inside the coat. Keep the palm at
+    // the wrist, and leave a hand holding something or reaching out alone.
+    vec3 pocket(vec3 p, vec4 q, vec3 shift, int held) {
+      if (aExtra.w == 0u || (aExtra.x == 5u && (held & 7) != 0)) return p;
+      vec3 pin = vec3(sign(aPosition.x)*(.4+.255*aColor.g), .97+.255*aColor.b, -.001*float(aExtra.w));
+      vec3 wrist = qrot(q,pin)+shift;
+      vec3 d = abs(wrist - vec3(0.,pin.y-.036,-.023)) / vec3(.257,.105,.107);
+      float nearPocket = 1.-smoothstep(.82,1.,max(d.x,max(d.y,d.z)));
+      float reach = wrist.z-p.z;
+      p.z += nearPocket * smoothstep(.009,.08,reach) * .78 * reach;
+      return p;
     }
 
     bool putAway(int kind, int has) {
@@ -76,9 +87,9 @@ export const propSurface: SurfaceDef = {
       vec4 root = texelFetch(uPoses, ivec2(0, person), 0);
       vec4 q = texelFetch(uPoses, ivec2(joint, person), 0);
       vec4 shift = texelFetch(uPoses, ivec2(joint + 1, person), 0);
-      bool away = putAway(int(aColor.a * 255.0 + .5), int(extra.z)) || aExtra.w > 0u && int(aExtra.w) != int(extra.w);
+      bool away = putAway(int(aColor.a * 255.0 + .5), int(extra.z));
       int kind = int(aColor.a * 255.0 + .5); // with the hood up, hair and hat stay inside it
-      vec3 place = aPosition; if ((kind == 65 || kind == 71) && extra.z > 7.5 && aExtra.w == 0u) place.z = min(place.z, .02);
+      vec3 place = aPosition; if ((kind == 65 || kind == 71) && extra.z > 7.5) place.z = min(place.z, .02);
       vec3 rest = away ? vec3(0.0, 1.0, 0.0) : place + handFlag(aPosition, uTime.x, extra.x) + mouth(shift.w);
       p = qrot(q, rest) + shift.xyz;
       vec3 bent = qrot(q, n);
@@ -91,6 +102,7 @@ export const propSurface: SurfaceDef = {
         bent = mix(bent, qrot(parentQ, n), weight);
       }
       normal = yawTurn(bent, root.w);
+      p = pocket(p, q, shift.xyz, int(extra.z));
       rel = root.xyz - uCam.xyz + yawTurn(p * scale.xyz, root.w);
       #ifdef PASS_G
       root = texelFetch(uPoses, ivec2(${POSE_PREVIOUS}, person), 0);
@@ -103,6 +115,7 @@ export const propSurface: SurfaceDef = {
         vec3 parentT = texelFetch(uPoses, ivec2(parent + ${POSE_PREVIOUS + 1}, person), 0).xyz;
         before = mix(before, qrot(parentQ, rest) + parentT, weight);
       }
+      before = pocket(before, q, shift.xyz, int(extra.z));
       prevRel = root.xyz - uCam.xyz + uCamDelta.xyz + yawTurn(before * scale.xyz, root.w);
       #endif
     } else {
@@ -133,7 +146,6 @@ export const propSurface: SurfaceDef = {
     #define SNOWED (uSnowProps > .5)
     #define SNOW_UP s.geo.y /* a thing that has fallen over still has its snow where its top was: loosedraw.ts */
     uniform float uHomely; // how bright the rooms behind the windows are
-    ${LAMP_GLSL}
 
     vec3 garment(float a) {
       // linear palette, from worn navy and olive through waterproof red and cobalt
@@ -149,16 +161,9 @@ export const propSurface: SurfaceDef = {
         vec3(.36,.32,.25), vec3(.11,.155,.195), vec3(.060,.064,.068), vec3(.125,.019,.015), vec3(.22,.175,.12));
       return colors[min(9, int(a * 10.0))];
     }
-
-    vec3 shirt(float a) {
-      // lighter, for shirts and summer hats: white, sand, sky, sage, brick, mustard, navy, rose, grey, teal
-      const vec3 colors[10] = vec3[10](vec3(.80,.79,.75), vec3(.55,.45,.31), vec3(.30,.46,.66), vec3(.34,.42,.29), vec3(.47,.14,.09),
-        vec3(.62,.40,.10), vec3(.07,.11,.20), vec3(.62,.35,.33), vec3(.36,.38,.40), vec3(.08,.30,.31));
-      return colors[min(9, int(a * 10.0))];
-    }
   `,
   surface: `
-    int tile = vTile; bool pane = tile == 40; if (pane) tile = 15; if (tile == 79) tile = 68; if (tile == 80) tile = 74;
+    int tile = vTile; bool pane = tile == 40; if (pane) tile = 15; if (tile == 80) tile = 74;
     vec2 uv = vUV;
     vec2 tileAt = vec2(float(tile & 7), float(tile >> 3));
     vec2 scale = vec2(244.0 / 2048.0);
@@ -168,15 +173,11 @@ export const propSurface: SurfaceDef = {
     bool person = vMode == 1, folk = person && tile >= 64;
     vec3 texel, color = vTint;
     if (folk) {
-      // 64 skin 65 hair 66 cloth 67 knitted top 68 jacket 69 leather, rubber 70 eyes, teeth 71 knitted hat 72 trousers 73 bright vest 74 gear 75 shirt 76 telephone 77 flagpole 78 camera 79 hood, as the jacket 80 cup, as gear
+      // 64 skin, 65 hair, 66 hat or glove, 70 eyes and teeth, 71 knit, 74 gear, 76 phone, 77 flagpole, 78 camera
       vec4 seen = textureGrad(uPeople, uv, alongX, alongY); texel = seen.rgb;
       if (tile == 65 && seen.a < mix(.46, .20, smoothstep(5.0, 22.0, length(s.rel)))) discard; // the ragged edge of the hair
       color = vec3(mix(.62, 1.0, vTint.r));
-      if (tile == 67 || tile == 68) color *= garment(vSeed) * 1.12;
       if (tile == 71) color *= garment(fract(vSeed * 5.37 + .31)) * 1.35;
-      if (tile == 75) color *= shirt(fract(vSeed * 7.71 + .13));
-      if (tile == 72) color *= mix(vec3(.80, .84, .90), vec3(1.16, 1.08, .98), fract(vSeed * 4.739));
-      ${sundayClothes}
       if (tile == 64 || tile == 65) color *= mix(.90, 1.06, fract(vSeed * 9.13));
     } else texel = textureGrad(uPropAtlas, tex, alongX * scale, alongY * scale).rgb;
     if (tile == 32) color *= garment(vSeed);
@@ -190,7 +191,7 @@ export const propSurface: SurfaceDef = {
     if (tile == 5 || tile == 56) color *= mix(vec3(.80,.80,.82), vec3(.95,.92,.86), fract(vSeed * 3.71)); // straw that has been out for a while
 
     float texLuma = luma(texel);
-    float bump = texLuma * (tile == 3 || tile == 6 || tile == 2 ? .005 : tile == 5 || tile == 56 || tile == 57 ? .007 : tile >= 58 && tile <= 62 ? 0.0 : tile == 64 ? .0013 : tile == 70 ? .0006 : tile == 65 ? .004 : tile == 68 ? .006 : folk ? .003 : .00085);
+    float bump = texLuma * (tile == 3 || tile == 6 || tile == 2 ? .005 : tile == 5 || tile == 56 || tile == 57 ? .007 : tile >= 58 && tile <= 62 ? 0.0 : tile == 64 ? .0013 : tile == 70 ? .0006 : tile == 65 ? .004 : folk ? .003 : .00085);
     vec3 dpx = dFdx(s.rel), dpy = dFdy(s.rel);
     if (tile == 20 || tile == 21) {
       vec3 folded = normalize(cross(dpx, dpy));
@@ -210,24 +211,10 @@ export const propSurface: SurfaceDef = {
     if (tile == 12) s.rough = .69;
     if (folk) {
       s.ao = vTint.r;
-      if (tile == 66 || tile == 67 || tile == 71 || tile == 72 || tile == 75) { s.rough = .86; s.model = MODEL_CLOTH; s.param = tile == 71 || tile == 67 ? .28 : .14; }
-      if (tile == 68) { s.rough = .56; s.model = MODEL_CLOTH; s.param = .05; }
+      if (tile == 66 || tile == 71) { s.rough = .86; s.model = MODEL_CLOTH; s.param = tile == 71 ? .28 : .14; }
       if (tile == 64) s.rough = .66;
       if (tile == 65) s.rough = .58;
-      if (tile == 69) s.rough = .46;
       if (tile == 70) s.rough = .16;
-      if (tile == 73) {
-        // the vest's reflective bands lie where they are on the body, straight and equally wide on every mesh
-        vec2 q = vec2(abs(vLocal.x), vLocal.y), soft = max(fwidth(q), vec2(.0008));
-        vec2 low = vec2(.985, 1.105); float round_ = min(abs(q.y - low.x), abs(q.y - low.y)), over = q.y > low.y ? abs(q.x - .108) : 1.0;
-        float edge = 1.0 - smoothstep(-soft.y, soft.y, round_ - .034), band = 1.0 - smoothstep(-soft.y, soft.y, round_ - .025);
-        band = max(band, 1.0 - smoothstep(-soft.x, soft.x, over - .025)); edge = max(edge, band);
-        s.albedo = mix(mix(s.albedo, vec3(.80,.86,.10) * vTint.r, edge), vec3(.47,.49,.50) * vTint.r, band); s.rough = mix(.66, .34, band);
-        if (band > .5 && uLampCol.w > 0.0) { // thrown straight back at whoever sits behind the lamps
-          vec3 L; float back = luma(lampAt(s.rel, L)); back *= smoothstep(.80, .99, dot(normalize(-s.rel), L)) * smoothstep(.02, .35, dot(s.normal, L));
-          if (back > .004) { s.model = MODEL_GLOW; s.albedo = vec3(.92, .97, 1.0); s.param = clamp(back * .10, 0.0, .11); }
-        }
-      }
       if (tile == 74 || tile == 78) s.rough = .40;
       if (tile == 76) s.rough = .20;
       if (tile == 77) s.rough = .60;
