@@ -34,3 +34,30 @@ export function dyes(people: Spectator[], props: PropInstance[], coats: number[]
   }
   return choices;
 }
+
+// The colours are linear. Keep the waterproofs as they are, but use
+// vermilion, lemon and cherry in place of the three cotton dyes that
+// turn peach or brown in the light at the end of the day.
+export const waterproof = [
+  [.035,.109,.281], [.045,.146,.100], [.474,.036,.021],
+  [.761,.189,.023], [.078,.235,.337], [.287,.034,.087],
+  [.081,.071,.149], [.037,.158,.165], [.712,.366,.044],
+  [.302,.337,.342], [.411,.077,.049], [.035,.059,.099],
+];
+export const cotton = waterproof.slice();
+cotton[3] = [.437,.047,.026]; cotton[8] = [.826,.630,.043]; cotton[10] = [.444,.035,.067];
+export const skin = [[.63,.297,.178],[.268,.127,.073]];
+
+// White, sand, sky, sage, brick, mustard, navy, rose, grey and teal.
+// Some pairs look like bare arms when mixed. Take the first thread in
+// the row if the usual one is missing. See the colour check in clothes.test.ts.
+export const shirts = [
+  [.80,.79,.75], [.55,.45,.31], [.30,.46,.66], [.34,.42,.29], [.47,.14,.09],
+  [.62,.40,.10], [.07,.11,.20], [.62,.35,.33], [.36,.38,.40], [.08,.30,.31],
+];
+const cool = [2,0,1,3,6,8,9], deep = [2,0,3,6,8,9];
+const pairs = [cool, cool, [2,4], [4], cool, [6], deep, cool, [...cool,5], [9,0,1,2,3,4,6,8], [6,4], deep];
+export function thread(dye: number, wanted = Math.floor((dye+.5)*shirts.length/cotton.length)) {
+  const choices = pairs[dye];
+  return shirts[choices.includes(wanted) ? wanted : choices[0]];
+}

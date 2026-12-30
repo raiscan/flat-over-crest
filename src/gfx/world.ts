@@ -16,8 +16,7 @@ import { Atlas } from './atlas/index.ts';
 import { Hall } from './hall.ts';
 import { Backlog, Pace, firstScale, remember, remembered } from './pace.ts';
 import { LooseThings } from './loosedraw.ts';
-import { createProps, crowdClothes, type Props } from './props/index.ts';
-import { crowdWardrobe } from './props/layout.ts';
+import { createProps, crowdClothes, crowdFiles, type Props } from './props/index.ts';
 import { frameYield, shownOn } from '../shared/card.ts';
 import { expect, fetchAhead, forget, listing, Overtaken, overtake, plenty, room } from '../shared/files.ts';
 import { kindsOf, woodOf, type Wood } from '../stage/species.ts';
@@ -53,7 +52,7 @@ const RICHNESS: Record<Quality, { cover: number; flora: number; mirror: number; 
 const roomOver = (id: CarId | undefined): number => { const { size, top = size[1] } = CAR_SPEC[id ?? 'vesper']; return top > 3.4 ? top - 3.15 : 0; };
 const ownThings = (t: LaterLook['things']) => (t ? [t.models, ...[t.also ?? []].flat()].map(f => `props/${f}.glb`).concat(`props/${t.picture}.webp`) : []);
 /** what a stage is made of, as far as its place and its weather say so: all but a few hundred kilobytes */
-const stageFiles = (s: StageSpec): string[] => ['plants/plants.json', 'rocks/rocks.json', ...listing('plants/').filter(f => /^plants\/models\./.test(f) || /^plants\/[\w-]+\.txt$/.test(f) && f.slice(7, -4).split('-').some(p => s.practice ? p === 'jarvi' || p === 'fjell' : p === s.place)), ...(s.practice ? ['props/practice.glb'] : []), ...new Set((s.practice ? PRACTICE : GROUNDS[s.place]).layers.flatMap(l => groundFiles(l.name))), 'ground/ground.json', 'sky/sky.json', ...listing(`sky/${AIRS[s.look].sky}_`), 'props/surfaces.webp', 'props/people.webp', 'props/dressing.glb', `props/crowd-${crowdWardrobe(s.place)}.glb`, ...ownThings(lateLook(s.place)?.things), ...(s.place === 'medina' ? listing('props/medina') : [])].filter(f => listing(f).length);
+const stageFiles = (s: StageSpec): string[] => ['plants/plants.json', 'rocks/rocks.json', ...listing('plants/').filter(f => /^plants\/models\./.test(f) || /^plants\/[\w-]+\.txt$/.test(f) && f.slice(7, -4).split('-').some(p => s.practice ? p === 'jarvi' || p === 'fjell' : p === s.place)), ...(s.practice ? ['props/practice.glb'] : []), ...new Set((s.practice ? PRACTICE : GROUNDS[s.place]).layers.flatMap(l => groundFiles(l.name))), 'ground/ground.json', 'sky/sky.json', ...listing(`sky/${AIRS[s.look].sky}_`), 'props/surfaces.webp', 'props/people.webp', 'props/dressing.glb', ...crowdFiles(s.place), ...ownThings(lateLook(s.place)?.things), ...(s.place === 'medina' ? listing('props/medina') : [])].filter(f => listing(f).length);
 
 export class World implements WorldView {
   readonly r: Renderer; readonly car: Car; readonly cover: Cover; readonly fx: Effects; readonly props: Props; readonly loose: LooseThings; readonly animals: Animals; private hall: Hall; private joined: ReturnType<typeof addCar>; readonly stats = { fps: 0, scale: 1 }; private width = 0; private height = 0; private scale = 1;
@@ -131,7 +130,7 @@ export class World implements WorldView {
     if (place === 'medina' && !this.made.has(place)) this.made.set(place, lateLook(place)!.extras!(r));
     const city = this.made.get(place)?.find(x => x instanceof City);
     if (city) this.extras.push(city);
-    await Promise.all([r.load(stage, room.small ? 1024 : 2048, d => progress(d * 0.7, 'Painting the hills')), city?.load(stage, ground), crowdClothes(place)]); wanted(); r.flora!.reach = this.rich.flora;
+    await Promise.all([r.load(stage, room.small ? 1024 : 2048, d => progress(d * 0.7, 'Painting the hills')), city?.load(stage, ground), stage.props.some(p => p.type === 'crowd') && crowdClothes(place)]); wanted(); r.flora!.reach = this.rich.flora;
     progress(0.72, 'Growing the grass'); await this.cover.load(stage); wanted(); r.things.push(this.cover);
     await this.props.load(stage, ground, d => progress(0.74 + d * 0.14, 'Setting out the stage')); wanted(); this.loose.load(stage, ground, this.props.site); r.things.push(this.props, this.loose);
     await this.animals.load(stage, ground).then(() => r.things.push(this.animals), e => { wanted(); console.warn('No animals today', e); }); wanted();

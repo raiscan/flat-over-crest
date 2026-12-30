@@ -1,0 +1,38 @@
+import { expect, test } from 'bun:test';
+import { Rows, type Seat } from '../../src/gfx/props/rows.ts';
+
+const group = (counts: number[]) => ({
+  lods: counts.map(triangles => ({ triangles })), selected: new Uint32Array(counts.length),
+  scratch: counts.map(() => new Uint32Array(3000)),
+});
+
+test('the last family in a full stand still gets faces in a close photograph', () => {
+  const rows = new Rows(), near = group([6940,1850]), family = group([6250,1690]), far = group([290]);
+  const stand: Seat[] = Array.from({ length: 3000 }, (_, id) => ({ id, far }));
+  for (const zoom of [1,2]) {
+    for (const b of [near,family,far]) b.selected.fill(0);
+    for (const p of stand) {
+      const last = p.id >= 2994, distance = last ? 2+p.id%6 : 11+p.id%28;
+      rows.enter(p,last ? family : near, distance*distance*zoom*zoom,zoom);
+    }
+    rows.pick();
+    expect(family.selected[0]).toBe(6);
+    let triangles = 0;
+    const all = new Set<number>();
+    for (const b of [near,family,far]) for (let i = 0; i < b.selected.length; i++) {
+      if (b !== far) triangles += b.lods[i].triangles*b.selected[i];
+      for (const id of b.scratch[i].subarray(0,b.selected[i])) all.add(id);
+    }
+    expect(all.size).toBe(3000);
+    expect(triangles).toBeLessThanOrEqual(385000);
+    expect(near.selected[0]).toBeGreaterThan(0);
+    expect(near.selected[1]).toBeGreaterThan(0);
+  }
+  near.selected.fill(0);
+  rows.enter(stand[0],near,19*19,2);
+  rows.enter(stand[1],near,35*35,2);
+  rows.pick();
+  expect(Array.from(near.selected)).toEqual([1,1]);
+  rows.pick();
+  expect(Array.from(near.selected)).toEqual([1,1]);
+});

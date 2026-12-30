@@ -4,6 +4,15 @@ import { wrap } from '../people/scarf.ts';
 
 const { abs, max, sin, cos, PI, sign } = Math;
 
+// Cut both pieces on the same circle. The riding sleeve goes much further
+// under the arm than over it, so a straight cuff alone would cut through.
+export const HEM = .16;
+const RIM = .066;
+export function cuff(s: number, a: number, d = HEM, width = RIM): [number,number,number] {
+  const r = width + .002*sin(3*a+.23) + .001*sin(4*a-2);
+  return [s*(.19+r*sin(a)),.45-d,-.005-r*cos(a)];
+}
+
 /** Street clothes. A collar which turns up against the rain, not the one under a crash helmet.
  * The two cuffs turn back into the sleeve round the wrist, even when the palm is towards the camera. */
 export function outside(level: number) {
@@ -16,6 +25,20 @@ export function outside(level: number) {
     const y = h - .042*front**4 + .008*sin(a+.9) + .52*pleat;
     return stitch([(w+pleat)*sin(a),y,-.012-(r+pleat)*cos(a)],a*.125,y,0,0,0,
       i === 0 || i === collar.length-1 ? .53 : .93 + 9*pleat);
+  },true);
+  // A ribbed neck lies flat on the shirt. Its last row goes back inside.
+  const binding = near ? [[.543,-.003],[.546,.005],[.559,.006],[.566,.003],[.565,-.019]] : [[.54,.003],[.565,.008],[.561,-.019]];
+  k.sew(Piece.Belly, Panel.Collar, samples(near ? 16 : 10,-PI,PI), binding.map((_,i)=>i), (a,i) => {
+    const p = coat(a,binding[i][0],binding[i][1]);
+    p.u = a*.093; p.shade = i === binding.length-1 ? .47 : .9;
+    return p;
+  },true);
+  // Turn in the last ring of the open shirt. The lapels alone leave a
+  // small sight of the background between the back of the collar and the neck.
+  k.sew(Piece.Upper, Panel.ShirtEdge, samples(near ? 24 : 12, -PI, PI), [0,1], (a,t) => {
+    const p = coat(a,.565,-.056*t);
+    p.p[1] -= .012*t; p.u = a*.13; p.v = .10+.046*t; p.shade = .70-.31*t;
+    return p;
   },true);
   // Without a helmet you can see the inside of the last turn of wool.
   k.sew(Piece.Tails, Panel.Scarf, samples(near ? 20 : 10,-PI,PI), near ? [0,.2,.61,1] : [0,1], (u,t) => {
@@ -50,12 +73,27 @@ export function outside(level: number) {
     k.sew(Piece.Harness, Panel.Webbing, samples(near ? 2 : 1,-1,1), strap.map((_,i)=>i), (u,i) => {
       const h = strap[i], back = i >= strap.length - (near ? 4 : 2);
       const a = (h < .269 && !back ? .794+4.04*(.269-h) : .794) + .138*u;
-      const p = coat((back ? PI-a : a)*s,h,.021-.004*u*u);
+      const p = coat((back ? PI-a : a)*s,h,.021 + (h >= .26 && h <= .443 && !back ? .008 : 0) - .004*u*u);
       if (h>.48) { p.p[0] = (.129+.019*u)*s; p.p[2] *= .78; }
       p.shade = .88-.147*u*u; p.v = back ? 1.03-h : h; p.u = .026*u;
       return p;
     },s>0,false);
-    const shin = s<0 ? 4 : 9;
+    // Finish both open ends of a summer suit. The forearm and the calf
+    // run inside the turn-up so a lifted hand shows the inside of the hem.
+    const arm = s<0 ? 1 : 6, shin = arm+3;
+    const short = near ? [[HEM,RIM],[.162,.071],[.166,.072],[.185,.071],[.189,.061],[.178,.037]] :
+      [[HEM,RIM],[.19,.071],[.184,.036]];
+    k.sew(Piece.Tweed, Panel.Piping, samples(near ? 12 : 8,-PI/2,1.5*PI), short.map((_,i)=>i), (a,i) => {
+      const [d,r] = short[i];
+      return stitch(cuff(s,a,d,r), a/tau, d, arm, arm, 0, i === short.length-1 ? .46 : i ? .94 : .75);
+    },s<0);
+    const turn = near ? [[.539,.059],[.551,.081],[.564,.083],[.604,.08],[.608,.074],[.603,.038]] :
+      [[.541,.081],[.606,.084],[.602,.043]];
+    k.sew(Piece.Calf, Panel.Stripe, samples(near ? 10 : 6,-PI,PI), turn.map((_,i)=>i), (a,i) => {
+      const [d,r] = turn[i];
+      return stitch([s*(.097+r*sin(a)),-d-.009*sin(2*a),.009-r*cos(a)], a/tau, d, shin, shin, 0,
+        i === turn.length-1 ? .51 : .9);
+    },s<0);
     const boot = near ? [[.045,.044,.058], [.107,.063,.083], [.157,.066,.076], [.273,.081,.086], [.335,.087,.089], [.341,.089,.092], [.349,.052,.056]] :
       [[.059,.058,.067],[.129,.066,.073],[.339,.08,.091]];
     k.sew(Piece.Riding, Panel.Boot, samples(near ? 8 : 6,-PI,PI), boot.map((_,i)=>i), (a,i) => {
@@ -87,6 +125,7 @@ export function outside(level: number) {
       p.shade = .89+.08*sin(4*u+6*v); p.u = u*.055; p.v = h;
       return p;
     },true,false);
+    for (const h of [.138,.229,.32,.411]) k.oval(Piece.Chef, Panel.Button, 0, coat(0,h,.009).p, [.008,.008,.005],5);
     // The slider and its pull sit proud of the teeth.
     for (const [h,w,r] of [[.423,.008,.011],[.406,.005,.017]]) {
       k.oval(Piece.Wax, Panel.Buckle, 0, coat(0,h,.017).p, [w,r,.005],6);

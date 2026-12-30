@@ -1,7 +1,8 @@
 import { cityKit, marketModels } from '../loosemarket.ts';
 import type { Ground, LookId, RivalFrame, SimEvent, StageData, VehicleState } from '../../contracts.ts';
-import { fetchImage } from '../../shared/files.ts';
+import { fetchImage, spawnWorker } from '../../shared/files.ts';
 import { sphereVisible } from '../frame.ts';
+import { REAR_VIEW } from '../rear.ts';
 import type { Device, Mesh, Tex } from '../gl.ts';
 import { loadGLB, mergeParts, uploadPart, type Node, type Part } from '../glb.ts';
 import type { IdList } from '../ids.ts';
@@ -16,10 +17,11 @@ import { lateLook } from '../place/index.ts';
 import { AIRS } from '../places.ts';
 import { withCrowd } from './outdoors.ts';
 import { dyes } from './dyes.ts';
+import { CLOSE, FAR, Rows, type Seat } from './rows.ts';
 import { patterns, type People } from '../people/index.ts';
-import { faces as keepFaces, silhouettes } from './faces.ts';
-import { coats, dress, tailor } from './tailor.ts';
-import { Poses, POSE_WIDTH, inHand } from './pose.ts';
+import { faces as keepFaces } from './faces.ts';
+import { dress, racks, tailor, type Wardrobe } from './tailor.ts';
+import { Poses, POSE_WIDTH, inHand, measurements } from './pose.ts';
 
 /** A row of happy customers, just as the pizza comes down. */
 function cheer(people: Spectator[], events: readonly SimEvent[]) {
@@ -45,8 +47,7 @@ export interface Props extends Drawable {
   update(dt: number, time: number, car: VehicleState | null, horn?: boolean, other?: RivalFrame | null, events?: readonly SimEvent[], cheese?: import('../../shared/cheese.ts').CheeseFrame): void;
 }
 
-interface Instance extends PropInstance {
-  id: number;
+interface Instance extends PropInstance, Seat {
   d2: number;
   far?: Batch;
   boundsY: number;
@@ -72,6 +73,7 @@ interface StageProps {
   snowy: boolean;
   look: LookId;
   batches: Batch[];
+  rows: Rows;
   people: Spectator[];
   poses: Poses;
   poseTex: Tex;
@@ -86,13 +88,11 @@ interface StageProps {
 const VIEWS = 13;
 const LEVELS = 3;
 const PEOPLE_RANGE = 160;
-const PEOPLE_FAR = 39;
 /** where somebody has the lights on: how bright the windows of the houses are, against middle grey */
 const HOMELY: Partial<Record<LookId, number>> = { fjell_night: 7, fjell_dusk: 5, col_storm: 3.4, glen_rain: 2.6, glen_mist: 2.2 };
 const PROP_RECORD_WIDTH = 4;
 const PROP_RECORDS_PER_ROW = 32;
 const PROP_WIDTH = PROP_RECORD_WIDTH * PROP_RECORDS_PER_ROW;
-const CAP_MAIN_TRIANGLES = 385000;
 
 function resources(g: Device, state: StageProps) {
   for (const batch of state.batches) for (const mesh of batch.lods) g.freeMesh(mesh);
@@ -107,11 +107,19 @@ function resources(g: Device, state: StageProps) {
  * People keep their skin weights in the vertex colour, which the packed models store byte by byte: red = how open to the sky,
  * green = the two joints (upper and lower half), blue = share of the second one, alpha = what it is made of.
  */
-function person(part: Part): [Part, Uint8Array] {
+function person(part: Part, model: string): [Part, Uint8Array] {
+  const b = measurements(Number(model.slice(6).split('/')[0]));
   const from = part.color!, color = new Uint8Array(from.length), extra = new Uint8Array(from.length);
   for (let i = 0; i < from.length; i += 4) {
     color[i] = color[i + 1] = color[i + 2] = from[i]; color[i + 3] = from[i + 3];
     extra[i] = from[i + 1] >> 4; extra[i + 1] = from[i + 1] & 15; extra[i + 2] = from[i + 2];
+    // Hands and mittens use three spare bytes for the wrist in millimetres.
+    const tile = from[i + 3];
+    if ((extra[i] === 3 || extra[i] === 5) && (tile === 64 || tile === 66 || tile === 71)) {
+      color[i + 1] = Math.round(1000*b[10])-400;
+      color[i + 2] = Math.round(1000*b[11])-970;
+      extra[i + 3] = Math.round(-1000*b[12]);
+    }
   }
   return [{ ...part, color }, extra];
 }
@@ -124,8 +132,11 @@ const HOODED = new Set([3, 5, 10, 12, 13, 16]);
 function buildBatch(g: Device, instances: Instance[], models: Node[], crowdBatch: Batch['crowdBatch'] = 'regular') {
   const near = models[0];
   if (!near) throw new Error('Missing props mesh: ' + instances[0].model);
-  let x = 0, z = 0, bottom = Infinity, top = -Infinity;
-  for (const part of near.parts) {
+  const mode = instances[0].mode, human = mode === Motion.Person;
+  // All three cuts and the shadow share a sphere, scaled with the person.
+  // Otherwise the last hat fitted moves its centre for every view.
+  let x = 0, z = 0, bottom = human ? 0 : Infinity, top = human ? 1.8 : -Infinity;
+  if (!human) for (const part of near.parts) {
     const p = part.position;
     for (let j = 0; j < p.length; j += 3) {
       x = Math.max(x, Math.abs(p[j]));
@@ -134,8 +145,6 @@ function buildBatch(g: Device, instances: Instance[], models: Node[], crowdBatch
       top = Math.max(top, p[j + 1]);
     }
   }
-  const mode = instances[0].mode;
-  const human = mode === Motion.Person;
   const center = (top + bottom) * .5, yh = (top - bottom) * .5;
   for (const p of instances) {
     p.boundsY = center * p.sy;
@@ -159,7 +168,7 @@ function buildBatch(g: Device, instances: Instance[], models: Node[], crowdBatch
     for (const model of models) {
       const part = model.parts.length === 1 ? model.parts[0] : mergeParts(model.parts);
       // The shared shader needs an integer stream even for static meshes.
-      const [body, extra] = human ? person(part) : [part, new Uint8Array(part.position.length / 3 * 4)] as const;
+      const [body, extra] = human ? person(part, model.name) : [part, new Uint8Array(part.position.length / 3 * 4)] as const;
       batch.lods.push(uploadPart(g, body, extra));
     }
   } catch (error) {
@@ -174,14 +183,16 @@ function makeStage(g: Device, stage: StageData, ground: Ground, layout: ReturnTy
   const { people, props } = layout, groups = new Map<string, Instance[]>();
   const rows = Math.max(1, Math.ceil(props.length / PROP_RECORDS_PER_ROW));
   const placements = new Float32Array(PROP_WIDTH * rows * 4);
-  const poses = new Poses(people), batches: Batch[] = [], colours = dyes(people, props, coats);
+  const rack = racks[clothesAt(stage.spec.place)];
+  const poses = new Poses(people), batches: Batch[] = [], colours = dyes(people, props, rack);
 
   for (let id = 0; id < props.length; id++) {
     const p = props[id], offset = id * PROP_RECORD_WIDTH * 4;
     placements.set([p.x, p.y, p.z, p.yaw, p.sx, p.sy, p.sz, p.rise, p.seed, p.person, p.leftFoot, p.rightFoot], offset);
     if (p.mode === Motion.Person) {
-      placements[offset + 11] = coats[people[p.person].style] + colours[p.person]/16;
-      placements[offset + 10] = inHand(people[p.person]) + (AIRS[stage.spec.look].rain > 0 && HOODED.has(people[p.person].style) ? 8 : 0);
+      const style = people[p.person].style;
+      placements[offset + 11] = rack[style] + colours[p.person]/16 + (style === 8 || style === 14 ? 1/32 : 0);
+      placements[offset + 10] = inHand(people[p.person]) + (rack === racks.wet && AIRS[stage.spec.look].rain > 0 && HOODED.has(style) ? 8 : 0);
     }
     const instance = { ...p, id, d2: 0, boundsY: 0, radius: 0 };
     const group = groups.get(p.model);
@@ -242,7 +253,7 @@ function makeStage(g: Device, stage: StageData, ground: Ground, layout: ReturnTy
     const site: Site = { props, people, joints: poseTex, shut: layout.shut, catalog, snowy: PLACE[stage.spec.place].snow, atlas, gone, sway(id, feet) {
       placements.set(feet, id * PROP_RECORD_WIDTH * 4 + 12); row.y = Math.floor(id / PROP_RECORDS_PER_ROW); g.upload(placed, placements.subarray(row.y * PROP_WIDTH * 4, (row.y + 1) * PROP_WIDTH * 4), row);
     } };
-    return { ground, site, snowy: site.snowy, look: stage.spec.look, batches, people, poses, poseTex, placementTex, atlas, own, folk };
+    return { ground, site, snowy: site.snowy, look: stage.spec.look, batches, people, rows: new Rows(), poses, poseTex, placementTex, atlas, own, folk };
   } catch (error) {
     for (const batch of batches) for (const mesh of batch.lods) g.freeMesh(mesh);
     g.freeTexture(placementTex); g.freeTexture(poseTex); g.freeTexture(atlas); g.freeTexture(own); g.freeTexture(folk);
@@ -254,10 +265,37 @@ function viewSlot(kind: 'main' | 'shadow' | 'probe', index: number): number {
   return (kind === 'main' ? 0 : kind === 'shadow' ? 1 + index : 6 + index) * LEVELS;
 }
 
+type Place = StageData['spec']['place'];
+function clothesAt(place: Place): Wardrobe {
+  return place === 'turnip' || place === 'sakura' ? 'market' : crowdWardrobe(place);
+}
+
+export function crowdFiles(place: Place) {
+  const weather = crowdWardrobe(place), files = ['props/crowd-wet.glb'];
+  if (weather !== 'wet') files.push('props/crowd-' + weather + '.glb');
+  return files;
+}
+
 // Start while the landscape is loading. A second player can use the same cuts.
-let rain: Promise<ReturnType<typeof tailor>> | undefined;
-export function crowdClothes(place: StageData['spec']['place']) {
-  return place === 'glen' ? rain ??= patterns().then(({ levels }) => tailor(levels)) : null;
+const ready = new Map<Wardrobe, Promise<ReturnType<typeof tailor>>>();
+export function crowdClothes(place: Place) {
+  const weather = clothesAt(place);
+  if (!ready.has(weather)) ready.set(weather, patterns().then(rolls => {
+    // The driver's two smaller patterns already have knees, elbows and cuffs.
+    // Send copies so a second trip to the workshop never detaches the crew.
+    const levels = rolls.levels.slice(1), worker = spawnWorker('crowd');
+    if (!worker) return tailor(levels, weather);
+    return new Promise<ReturnType<typeof tailor>>((done, fail) => {
+      worker.onmessage = e => { worker.terminate(); done(e.data); };
+      const local = () => {
+        worker.terminate();
+        try { done(tailor(levels, weather)); } catch (e) { fail(e); }
+      };
+      worker.onerror = worker.onmessageerror = local;
+      try { worker.postMessage({ levels, weather }); } catch { local(); }
+    });
+  }));
+  return ready.get(weather)!;
 }
 
 export function createProps(r: Renderer, cloth: People): Props {
@@ -273,9 +311,9 @@ export function createProps(r: Renderer, cloth: People): Props {
       if (layout.props.some(p => p.mode !== Motion.Person && p.model !== 'barn' && p.model !== 'cabin')) stageFiles.push(loadGLB('props/dressing.glb'));
       if (layout.props.some(p => p.model === 'barn' || p.model === 'cabin')) stageFiles.push(loadGLB('props/homes-' + (look?.homes ?? stage.spec.place) + '.glb'));
       if (layout.people.length) {
-        const cast = loadGLB('props/crowd-' + crowdWardrobe(stage.spec.place) + '.glb').then(silhouettes);
-        const cuts = crowdClothes(stage.spec.place);
-        stageFiles.push(cuts ? Promise.all([cast, cuts]).then(([nodes, suits]) => dress(keepFaces(nodes), suits)) : cast);
+        const place = stage.spec.place, cast = Promise.all(crowdFiles(place).map(f => loadGLB(f)));
+        stageFiles.push(Promise.all([cast, crowdClothes(place)]).then(([[nodes, hats], suits]) =>
+          dress(keepFaces(nodes, crowdWardrobe(place), hats), suits)));
       }
       const img = fetchImage('props/surfaces.webp'), ownModels = things ? Promise.all([things.models, ...[things.also ?? []].flat()].map(f => loadGLB(`props/${f}.glb`))).then(l => l.flat()) : Promise.resolve([]), ownPicture = things?.picture ? fetchImage(`props/${things.picture}.webp`) : Promise.resolve(null);
       let done = 0;
@@ -326,18 +364,18 @@ export function createProps(r: Renderer, cloth: People): Props {
       if (!state) return;
       const slot = viewSlot(kind, index), main = kind === 'main', probe = kind === 'probe';
       const cx = view.pos[0], cy = view.pos[1], cz = view.pos[2], eye = r.view.pos, zoom = main ? Math.min(2, r.view.zoom) : 1;
-      let triangles = 0;
       for (const b of state.batches) b.selected.fill(0);
       for (const b of state.batches) {
         const human = b.mode === Motion.Person;
         b.counts.fill(0, slot, slot + LEVELS);
-        if (human && (b.crowdBatch === 'shadow' ? kind !== 'shadow' : !main)) continue;
-        if (probe && !b.big || kind === 'shadow' && index > 1 && index < 4 && !b.big) continue;
-        const range = probe ? Math.min(430, b.range) : kind === 'shadow' ? Math.min(b.range, index < 2 || index === 4 ? 115 : 520) : b.range * zoom;
-        const l0 = (human ? 17 : b.big ? 35 : 23) * zoom, l1 = (human ? PEOPLE_FAR : b.big ? 95 : 58) * zoom;
-        // Pick the distant silhouettes on the first walk through the audience.
-        // Their batches follow the others, in the same order as the people in them.
-        if (b.crowdBatch !== 'far') for (const p of b.instances) {
+        // In a mirror a person is only a few pixels high. Use the three silhouettes
+        // and their own colours. The six slower pictures of the sky still leave people out.
+        const mirror = human && probe && index === REAR_VIEW && b.crowdBatch === 'far';
+        if (human && !mirror && (b.crowdBatch === 'shadow' ? kind !== 'shadow' : !main)) continue;
+        if (probe && !b.big && !mirror || kind === 'shadow' && index > 1 && index < 4 && !b.big) continue;
+        const range = mirror ? 84 : probe ? Math.min(430, b.range) : kind === 'shadow' ? Math.min(b.range, index < 2 || index === 4 ? 115 : 520) : b.range * zoom;
+        const l0 = (human ? CLOSE : b.big ? 35 : 23) * zoom, l1 = (human ? FAR : b.big ? 95 : 58) * zoom;
+        if (mirror || b.crowdBatch !== 'far') for (const p of b.instances) {
           if (state.site.gone[p.id]) continue;
           const person = human ? state.people[p.person] : null;
           const x = person ? person.x : p.x, y = person ? person.y : p.y, z = person ? person.z : p.z;
@@ -347,16 +385,20 @@ export function createProps(r: Renderer, cloth: People): Props {
           }
           const d2 = p.d2, far = main && d2 >= l1 * l1 && p.far;
           if (d2 > (far ? far.range ** 2 * zoom * zoom : range * range) || !sphereVisible(view.planes, view.planeCount, x - cx, y + p.boundsY - cy, z - cz, p.radius)) continue;
-          if (person) state.poses.show(p.person, !main ? 8 : d2 >= l1 * l1 ? 12 : d2 >= l0 * l0 ? 24 : 60, main, r.reset);
+          if (person) state.poses.show(p.person, mirror ? 12 : !main ? 8 : d2 >= l1 * l1 ? 12 : d2 >= l0 * l0 ? 24 : 60, main, r.reset);
+          if (main && p.far) {
+            if (far) far.scratch[0][far.selected[0]++] = p.id;
+            else state.rows.enter(p,b,d2,zoom);
+            continue;
+          }
           let lod = Math.min(b.lods.length - 1, d2 < l0 * l0 ? 0 : d2 < l1 * l1 ? 1 : 2);
           if (!main) lod = Math.min(b.lods.length - 1, lod + 1);
-          if (main && p.far && (far || triangles + b.lods[lod].triangles > CAP_MAIN_TRIANGLES)) {
-            p.far.scratch[0][p.far.selected[0]++] = p.id; continue;
-          }
-          if (main && human) triangles += b.lods[lod].triangles;
           const at = b.selected[lod]++;
           b.scratch[lod][at] = p.id;
         }
+      }
+      if (main) state.rows.pick();
+      for (const b of state.batches) {
         for (let lod = 0; lod < b.lods.length; lod++) {
           const n = b.selected[lod];
           if (!n || !ids.room(n)) continue;
