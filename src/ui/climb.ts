@@ -22,6 +22,7 @@ export const CLIMB_CSS = DOWN_CSS + css`
 .foc-hills .bank:before, .foc-hills .bank:after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
 .foc-hills .bank:before { background: linear-gradient(180deg, transparent 42%, rgba(3,5,7,.88)); }
 .foc-hills .bank:after { border: max(1px, 2u) solid rgba(243,240,232,.23); }
+.foc-hills .bank:not(.is-focus):hover { opacity: .9; }
 .foc-hills .bank.is-focus { opacity: 1; transform: scale(1.024); }
 .foc-hills .bank.is-focus:after { border: max(3px, 6u) solid var(--sig); }
 .foc-hills .name { position: absolute; left: 23u; right: 15u; bottom: 24u; }
@@ -124,7 +125,6 @@ export class HillsScreen implements Screen {
   constructor(private ctx: Ctx) {
     this.prompts = new Prompts(ctx);
     this.banks.forEach(({ el }, i) => {
-      el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') this.pick(i); });
       el.addEventListener('click', () => this.pick(i));
     });
     const swap = (d: -1 | 1) => {
@@ -132,7 +132,6 @@ export class HillsScreen implements Screen {
       b.type = 'button'; b.setAttribute('aria-label', d === 1 ? 'Next bike' : 'Previous bike'); b.addEventListener('click', () => this.swap(d)); return b;
     };
     this.back.type = 'button';
-    this.back.addEventListener('pointerenter', e => { if (!this.back.disabled && e.pointerType === 'mouse') this.pick(this.banks.length); });
     this.back.addEventListener('click', () => { if (!this.back.disabled) { this.pick(this.banks.length); this.go(); } });
     const ride = h('button', 'ride', this.rideWord, icon('play'));
     ride.type = 'button'; ride.addEventListener('click', () => this.go());

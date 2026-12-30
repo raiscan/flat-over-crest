@@ -39,6 +39,7 @@ export const STAGES_CSS = css`
 .foc-place .pic { position: absolute; left: 8u; top: 5u; bottom: 5u; width: calc(var(--tall)*1.2); border-radius: 6u; background: #15191c center / cover no-repeat; opacity: .55; transition: opacity .2s; }
 .foc-place.is-focus .pic { opacity: 1; }
 .foc-stages .pics .name { left: calc(var(--tall)*1.2 + 26u); top: calc(var(--tall)*.5 - 35u); font-size: 42u; transform: none; opacity: .62; } .foc-stages .pics .is-focus .name { opacity: 1; }
+.foc-place:not(.is-focus):hover .name, .foc-stages .pics .foc-place:not(.is-focus):hover .name, .foc-place:not(.is-focus):hover .pic { opacity: .85; }
 .foc-stages .pics .idx { left: calc(var(--tall)*1.2 + 27u); top: calc(var(--tall)*.5 + 15u); font-size: 18u; }
 .foc-stages .pics .got { top: 0; height: 100%; } .foc-stages .pics .got .foc-cup { width: 46u; height: 46u; }
 .foc-stages .pics.close .idx { display: none; } .foc-stages .pics.close .name { top: calc(var(--tall)*.5 - 21u); font-size: 42u; }
@@ -262,8 +263,7 @@ export class StagesScreen implements Screen {
       const row = h('button', 'foc-place rise', pic, h('span', 'idx', p === DESERT ? 'One long journey' : PLACE_COUNTRY[p]), h('span', 'name foc-shadow', p === DESERT ? 'Dust Run' : PLACE_NAME[p]), got);
       row.type = 'button';
       row.style.setProperty('--i', String(i + 1));
-      row.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') this.setPlace(i, false); });
-      row.addEventListener('click', () => this.setPlace(i, false));
+      row.addEventListener('click', () => this.setPlace(i));
       this.placeEls.push(row); this.gotEls.push(got);
       places.appendChild(row);
     });

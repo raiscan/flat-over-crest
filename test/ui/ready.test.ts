@@ -104,3 +104,31 @@ test('a pause explains the controls of the bike on the hill, not of the car at h
   g.ui.go('pause'); expect(g.press('up', 'up', 'ok', 'right')).toBe('howto'); expect(g.settings.car).toBe('vesper'); expect(says()).toContain('Pedal in turn');
   g.press('back'); g.ui.go('menu'); g.ui.go('howto'); expect(says()).not.toContain('Pedal in turn');
 });
+
+test('crossing other places with the mouse on the way to Drive keeps the place that was clicked', async () => {
+  const g = game(); await g.ui.ready;
+  g.ui.go('stages');
+  const places = g.root.querySelectorAll('.foc-place');
+  places[0]!.click();
+  places[1]!.fire('pointerenter', { pointerType: 'mouse' });
+  places[2]!.fire('pointerenter', { pointerType: 'mouse' });
+  const driveBtn = g.root.querySelectorAll('.foc-prompt').find(b => b.textContent.includes('Drive'))!;
+  driveBtn.click();
+  expect(g.ui.screen).toBe('ready');
+  expect(g.page().querySelector('.name')!.textContent).toBe(STAGES[0]!.name);
+});
+
+test('returning to the hills after the mountain and clicking another hill starts that hill even when the mouse crosses the mountain', async () => {
+  const g = game(); await g.ui.ready;
+  g.ui.go('hills');
+  const banks = g.root.querySelectorAll('.bank'), ride = g.root.querySelector('.ride')!;
+  banks[4]!.click(); ride.click();
+  expect(g.ui.screen).toBe('ready');
+  // Load fails and returns the player to the hills page.
+  g.ui.go('hills');
+  banks[0]!.click();
+  banks[1]!.fire('pointerenter', { pointerType: 'mouse' });
+  banks[4]!.fire('pointerenter', { pointerType: 'mouse' });
+  ride.click();
+  expect(g.did.at(-1)).toBe('start ' + HILLS[0]!.id);
+});
