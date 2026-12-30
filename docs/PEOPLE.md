@@ -32,7 +32,7 @@ Everybody at the road shares [one right hand](../art/props/people/hand.json). A 
 
 [hands.ts](../src/gfx/props/hands.ts) bends the arm to suit and keeps the elbows out of the ribs and out of the neighbours. [room.ts](../src/gfx/props/room.ts) moves people apart who would stand in one another, and lets nobody run through anybody, or into those on some low steps. On their way home they let each other by, and whoever has waited too long goes first.
 
-[crowd.ts](../src/gfx/props/crowd.ts) sends them out of a car's way on their own legs, as soon as its next 1.4 seconds would bring it too near. A car never touches anybody: whoever has not made it .4 seconds before gets moved. Try a change with a car that leaves the road and heads for them. Straight past, it always looks fine.
+[crowd.ts](../src/gfx/props/crowd.ts) sends them out of a car's way on their own legs, as soon as its next 1.4 seconds would bring it too near. A car never touches anybody: whoever has not made it by the time it is there gets moved. Try a change with a car that leaves the road and heads for them. Straight past, it always looks fine.
 
 [The test](../test/props/hands.test.ts) dresses 288 people at random, lets them clap, drink, wave and run, and turns red when a hand goes into a coat, a leg or a face. It can't see whether a grip looks right. Look at a new one from the thumb’s side, in snow gloves too.
 
