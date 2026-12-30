@@ -54,23 +54,28 @@ from near and a belt from afar), add the car to `REDRAWN` there, and they travel
 - `wheel_FL` … `wheel_RR` (rim, tyre, disc; axle along X, spokes facing outwards), `caliper_FL` … `caliper_RR` (they steer and jump with the wheel but do not spin; a shell over a front wheel that turns with it belongs here; one that is part of the nose belongs to `bumper_F`). The four wheels have to stand one after the other in the file, before their callipers. A third axle is `wheel_ML`, `wheel_MR`, `caliper_ML`, `caliper_MR` and `axle_M`, after the four: it does what the last one does
 - `interior`, `steering_wheel` and `hands` (same origin at the hub, turning about the column), `needle_rpm`, `needle_speed`, `wiper_L`, `wiper_R`, `crew_driver`, `crew_codriver`
 - `seat_codriver`: a seat beside the driver that can be taken out. In rallycross the driver is alone: whatever ends in `_codriver` stays at home there (`alone` in `SceneFrame`). Where nobody fits in, leave both out and set `radio` in `CAR_SPEC`: then the corners are called from the service tent (`src/audio/radio.ts`). `test/gfx/codriver.test.ts` knows who sits where
-- at most 57 nodes with something in them: the arms bring 5 more, and the game has room for 64
+- at most 57 nodes with something in them. The joints of the people get their own rows after the car's parts.
 
-**The driver's arms** are made by the game, the same way for every car (`src/gfx/arms.ts`): the gloves go along with the wheel for about a quarter turn and then let
-the rim slide, the elbows bend, the shoulders lean with the driver. When a car is loaded it takes `hands` apart into gloves and forearms, makes the upper arms, and
-removes the arms that `crew_driver` was modelled with. A car needs nothing for it but this:
+**The two people** share the same cut as the riders. Give the car a line in [the clothes list](../src/gfx/people/omit.ts).
+`sixties` puts the driver in overalls and the reader in a pullover. `plain`, `bright` and `now` give them three generations of racing suit.
+`day` is for ordinary clothes.
+
+![The reader of a modern car in a quilted suit, the two in the van, the Bull's crew behind their scarves, and the Cricket's gloves from the driver's seat](crews.webp)
+
+[The seats](../src/gfx/people/seats.ts) and [the arms](../src/gfx/arms.ts) take their measurements from the drawings below.
+The packer keeps the marks, the profile of the rim, helmets, visors, notes and loose pieces. Running from source gives the same result when the car loads.
+The gloves go along with the wheel for about a quarter turn and then let the rim slide. The elbows bend and the shoulders lean with the driver.
 
 - `steering_wheel`: origin at the hub, thin along its column. A rim with a flat foot is fine.
 - `hands`: both gloves on the rim with the wheel straight ahead, the right one 10 to 30 degrees above the middle, with their sleeves: about 30 cm of tube in the material `suit`,
   from the wrist towards the elbow. Bands on a sleeve are rings of their own, up to 5 cm wide. The gloves are any other material. Everything of the right hand lies at x > 0, of the left at x < 0.
-- `crew_driver`: origin at the hips. Arms are separate pieces, not welded to the body, and end at the shoulder; they give the shoulder its place and the upper arm its colour. Behind them
-  the body has to be closed, because the arms move away. Is the body one piece with its arms (The Bull, the Tarn), the car needs a line in `ODD` with shoulder, elbow and hand.
+- `crew_driver` and `crew_codriver` have their origins at the hips. Make the arms, gloves, thighs and boots separate pieces so they can be measured. For somebody whose arms join the body in one piece, give the position of the right shoulder relative to the hips in `ODD`, as for the Bull and the Tarn.
 - The wheel within reach: shoulder to wrist at most 58 cm, also with a hand at the top of the wheel. Farther away, the shoulder is pulled forward.
 
-The simpler levels need the three nodes too, however coarse; their arms are made new. Then look, and run the test, which goes through all cars by itself:
+Keep the same nodes at the simpler levels too. Check the picture and run the tests over the whole garage.
 ```sh
 bun tools/arms.ts --cars <id>                 # every turn of the wheel from the seat, from the front and from the side; also --turns -90,-370 --views near,left --level 1
-bun test test/gfx/arms.test.ts
+bun run test test/gfx/arms.test.ts test/gfx/people.test.ts
 ```
 
 **Materials.** The game replaces them with its own shaders, so the names matter: `paint`, `trim`, `metal_bright`, `metal_dark`, `rim`, `tyre`, `disc`, `caliper`,

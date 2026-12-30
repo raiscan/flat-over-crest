@@ -18,7 +18,7 @@ const scarfDyes = { gold: [yellowWool, navy, ecru], cream: [ecru, green, yellowW
 export interface Outfit {
   joints: Float32Array; dyes: Float32Array; chest: number; wrist: number;
   arch: number; build: number; ease: number; suit: Suit; passenger: boolean; full: number[]; seated: number[];
-  sprint?: number[]; shins?: number[]; glints?: boolean; shortScarf?: boolean;
+  width?: number; screened?: boolean; sprint?: number[]; shins?: number[]; glints?: boolean; shortScarf?: boolean;
   holder?: { page: number; pieces: number[] };
 }
 
@@ -36,6 +36,11 @@ function outfit(index: Map<string, number>, who: string, suit: Suit, passenger: 
   const long = index.get(passenger ? 'woolly' : 'silk');
   for (let i = 0; i < bones.length; i++) {
     let row = index.get(who + bones[i]);
+    // A rider's hands turn with the forearms. In a car they roll separately round the wheel.
+    if (row === undefined && (i === 12 || i === 13)) {
+      joints.copyWithin(4 * i, i === 12 ? 8 : 28, i === 12 ? 12 : 32);
+      continue;
+    }
     // Some boots turn on their own. The others turn about the end of the shin.
     if (row === undefined && bones[i] === 'scarf') row = long ?? joints[3];
     if (row === undefined && bones[i].startsWith('boot_')) row = -1 - joints[4 * i - 1];
@@ -98,10 +103,39 @@ function outfit(index: Map<string, number>, who: string, suit: Suit, passenger: 
     full: ranges(...legs, Piece.Upper, Piece.Coat, trim, check && Piece.Scarf, long !== undefined ? Piece.LongTails : index.has(who + 'scarf') && Piece.Tails,
       track && Piece.Pads, racing && Piece.Hump, cross && Piece.Armour), seated: ranges(...legs) };
 }
+/** Two straps go over the shoulders, including over the jumper in an old car. The driver's upper
+ * arms are beside the eye. Leave them in the picture even when the chest and head are out of sight. */
+const belts = { overalls: Suit.Overall, pullover: Suit.Knit, plain: Suit.Plain, bright: Suit.Bright, day: Suit.Day, rally: Suit.Rally };
+export function inCar(id: string, index: Map<string, number>, root: string, reader: boolean, width: number) {
+  const team = clothes[id];
+  if (!team || team[0] !== 'belt') throw Error('No seat for ' + id);
+  const suit = belts[team[reader ? 2 : 1]], c = outfit(index, root, suit, reader);
+  const knit = suit === Suit.Knit, day = suit === Suit.Day, plain = suit === Suit.Plain, period = knit || day || plain || suit === Suit.Overall;
+  const body: Finish = knit ? [.261,.122,.052,Cloth.Knit] : plain ? reader ? [.62,.558,.42,Cloth.Cotton] : [.172,.25,.376,Cloth.Cotton] :
+    day ? [.043,.091,.156,Cloth.Nylon] : suit === Suit.Overall ? [.023,.067,.097,Cloth.Cotton] : serge;
+  const put = (panel: Panel, finish: Finish) => c.dyes.set(finish, panel * 4);
+  for (const n of [Panel.Back, Panel.Sleeve, Panel.Facing, Panel.Edge, Panel.Belt]) put(n, body);
+  for (const n of [Panel.Seat, Panel.Trouser]) put(n, day || knit ? denim : body);
+  put(Panel.Neck, knit ? body : ink); put(Panel.Buckle, chrome); put(Panel.Clasp, red);
+  put(Panel.Webbing, period ? [.075,.041,.026,Cloth.Nylon] : [.452,.016,.01,Cloth.Nylon]);
+  put(Panel.Glove, period ? [.218,.087,.028,Cloth.Hide] : [.034,.036,.047,Cloth.Hide]);
+  put(Panel.Palm, period ? kid : [.149,.156,.179,Cloth.Hide]);
+  put(Panel.Driving, period ? [.238,.096,.028,Cloth.Hide] : [.034,.036,.047,Cloth.Cotton]);
+  put(Panel.Finger, period ? [.183,.072,.02,Cloth.Hide] : [.016,.018,.024,Cloth.Hide]);
+  put(Panel.Thumb, period ? [.223,.081,.022,Cloth.Hide] : [.023,.031,.041,Cloth.Cotton]);
+  put(Panel.Wristband, period ? kid : [.009,.012,.019,Cloth.Hide]);
+  const legs = [Piece.Arms, reader ? Piece.Hands : Piece.Wheel, Piece.Legs, Piece.ShinL, Piece.ShinR, Piece.Shoes, Piece.Upper];
+  c.full = ranges(...legs, Piece.Coat, !knit && Piece.Rally, Piece.Harness);
+  // Behind these seats only the helmets and a rim of cloth show. The Cricket's reader faces the camera.
+  c.screened = id !== 'bull' && id !== 'knucklebone' && !(reader && id === 'cricket');
+  c.seated = ranges(...legs); c.build = 0; c.width = width; c.ease = knit || day ? .009 : .003;
+  return c;
+}
+
 const cut = { gown: Suit.Gown, wax: Suit.Wax, tweed: Suit.Tweed, chef: Suit.Chef, leather: Suit.Leather, jersey: Suit.Jersey, rally: Suit.Rally, hide: Suit.Hide, animal: Suit.Animal };
 export function dress(id: string, index: Map<string, number>, mate: CoDriverId = 'rory', table: Paints = {}): Outfit[] {
   const team = clothes[id];
-  if (!team) return [];
+  if (!team || team[0] === 'belt') return [];
   if (team[0] === 'hatch') {
     // Only the neck and the tops of the shoulders show. Both duck with the head as the gun turns.
     const chest = index.get('crew_track')!;
@@ -140,12 +174,25 @@ export function skin(reader: Outfit, materials: Float32Array, slot: number) {
 export function colours(crew: Outfit[], main: RGB, stripe: RGB, accent: RGB) {
   for (const c of crew) {
     const race = c.suit === Suit.Leather, jersey = c.suit === Suit.Jersey;
-    if (!race && !jersey && c.suit !== Suit.Rally) continue;
+    if (!race && !jersey && !c.width && c.suit !== Suit.Rally) continue;
     const tint = (panel: Panel, rgb: RGB, amount: number, lift: number) => {
       for (let j = 0; j < 3; j++) c.dyes[4*panel+j] = rgb[j] * amount + lift;
     };
     const sleeve = c.passenger ? accent : main;
     tint(Panel.Team, sleeve, .78, .013); tint(Panel.Piping, stripe, .73, .075);
+    if (c.width) {
+      const vivid = c.suit === Suit.Bright, quilt = c.suit === Suit.Rally;
+      if (vivid || quilt) {
+        tint(Panel.Back, sleeve, vivid ? .51 : .085, .024);
+        tint(Panel.Sleeve, sleeve, vivid ? .57 : .23, .041);
+        tint(Panel.Facing, c.passenger ? stripe : accent, .68, .061); tint(Panel.Webbing, c.passenger ? main : accent, .79, .031);
+        tint(Panel.Glove, sleeve, .45, .029); tint(Panel.Palm, stripe, .56, .126);
+        const hide = vivid && stripe[0] + stripe[1] + stripe[2] > 1 ? accent : stripe;
+        tint(Panel.Driving, hide, .43, .018); tint(Panel.Finger, hide, .28, .013); tint(Panel.Thumb, hide, .43, .018);
+      } else if (c.suit === Suit.Day || c.suit === Suit.Knit) {
+        for (const n of [Panel.Back, Panel.Sleeve, Panel.Edge, Panel.Facing, Panel.Belt]) tint(n, sleeve, .41, .044);
+      }
+    }
     if (race || jersey) {
       tint(Panel.Sleeve, sleeve, jersey ? .67 : .36, .023);
       tint(Panel.Back, sleeve, jersey ? .53 : .075, .021);

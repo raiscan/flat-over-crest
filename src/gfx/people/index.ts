@@ -3,7 +3,7 @@ import { spawnWorker } from '../../shared/files.ts';
 import { ATTR, type Device, type Mesh, type Program, type Tex } from '../gl.ts';
 import type { Renderer } from '../renderer.ts';
 import { bindShadow, compileSurface, type SurfacePrograms } from '../surface.ts';
-import { stride } from './cut.ts';
+import { Piece, stride } from './cut.ts';
 import { across, along, rolls } from './folds.ts';
 import { Cloth, width } from './cloth.ts';
 import { make, type Wardrobe } from './make.ts';
@@ -13,7 +13,13 @@ import type { Outfit } from './wardrobe.ts';
 export interface Rig {
   table: Tex; pos: ArrayLike<number>; was: ArrayLike<number>; wind: number;
   visible(row: number): boolean;
+  outside(joints: Float32Array, radii: number[]): boolean;
 }
+// Pairs of joint and room for cloth, in metres. Leave the ankles room for the toes.
+const legs = [3,.19, 4,.16, 5,.23, 8,.19, 9,.16, 10,.23];
+const jacket = [0,.26, 1,.20, 2,.15, 6,.20, 7,.15, 12,.19, 13,.19];
+const wheel = [Piece.Wheel, Piece.Wheel + 1, Piece.Upper, Piece.Arms + 1];
+
 let work: Promise<Wardrobe> | undefined;
 function once() {
   return work ??= new Promise<Wardrobe>((done, fail) => {
@@ -48,18 +54,24 @@ export class People {
     });
   }
 
-  draw(crew: Outfit[], rig: Rig, lod: number, eye: ArrayLike<number>, shadow: Program | null, probe: boolean, ghost: number, dirt: number[], soil: number[]) {
-    const l = this.levels[lod]; if (!l) return;
-    const { mesh, starts: end } = l, g = this.r.g;
+  draw(crew: Outfit[], rig: Rig, lod: number, eye: ArrayLike<number>, shadow: Program | null, probe: boolean, ghost: number, dirt: number[], soil: number[], behind = false) {
+    const g = this.r.g;
     let p: Program | undefined;
     for (let i = 0; i < crew.length; i++) {
       const c = crew[i], full = rig.visible(c.chest);
       // Looking over the animal's shoulders sometimes leaves only the two shins in view.
       const shin = c.joints[4*4+3];
       const notes = full && c.holder && rig.visible(c.holder.page);
-      const list = notes ? c.holder!.pieces : full ? c.sprint && !rig.visible(shin) ? c.sprint : c.full :
+      let list = notes ? c.holder!.pieces : full ? c.sprint && !rig.visible(shin) ? c.sprint : c.full :
         rig.visible(c.wrist) ? c.seated : c.shins && rig.visible(shin) ? c.shins : undefined;
       if (!list?.length) continue;
+      // From the driver's seat the reader is often wholly outside the lens. A look round brings them back.
+      if (!lod && c.width && !rig.visible(crew[0].chest) && rig.outside(c.joints, legs)) {
+        if (!i) list = wheel;
+        else if (rig.outside(c.joints, jacket)) continue;
+      }
+      const l = this.levels[behind && c.screened ? 2 : lod]; if (!l) return;
+      const { mesh, starts: end } = l;
       if (!p) {
         if (shadow) p = shadow.f('uBlur', 0, 1, 0, -1);
         else {
@@ -70,7 +82,7 @@ export class People {
           if (probe) bindShadow(g, p, this.r.shadows.target.depth);
         }
       }
-      p.v('uBones', c.joints).f('uFit', Math.cos(c.arch), Math.sin(c.arch), c.build, full ? rig.wind : rig.visible(c.joints[4*3+3]) ? -1 : -2).f('uEase', c.ease, notes ? 1 : 0, c.shortScarf ? 1 : 0);
+      p.v('uBones', c.joints).f('uFit', Math.cos(c.arch), Math.sin(c.arch), c.build, c.width ? 0 : full ? rig.wind : rig.visible(c.joints[4*3+3]) ? -1 : -2).f('uEase', c.ease, notes ? 1 : 0, c.shortScarf ? 1 : 0, c.width ?? 0);
       if (!shadow) p.v('uDye', c.dyes).f('uLook', ghost, c.suit, c.glints ? 1 : 0);
       for (let j = 0; j < list.length; j += 2) {
         const a = end[list[j]], b = end[list[j + 1]];

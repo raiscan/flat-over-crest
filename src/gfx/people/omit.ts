@@ -1,11 +1,18 @@
+import type { CarId } from '../../contracts.ts';
+import { measureCabin } from './seats.ts';
 import { take } from '../arms.ts';
 import type { Node, Part } from '../glb.ts';
 
 type Kit = 'wax' | 'rally' | 'leather' | 'jersey' | 'gown' | 'chef' | 'tweed' | 'hide' | 'animal';
 type Check = 'gold' | 'green' | 'cream' | 'navy' | 'sand';
 type Pair = [Kit, Kit, Check?, Check?, [string, string]?];
+type CabinSuit = 'overalls' | 'pullover' | 'plain' | 'bright' | 'day' | 'rally';
+type Belted = ['belt', CabinSuit, CabinSuit];
+type Clothes = Pair | ['hatch', null, Check] | Belted;
+const sixties: Belted = ['belt', 'overalls', 'pullover'], plain: Belted = ['belt', 'plain', 'plain'];
+const bright: Belted = ['belt', 'bright', 'bright'], day: Belted = ['belt', 'day', 'pullover'], now: Belted = ['belt', 'rally', 'rally'];
 /** Driver first. A check means a muffler round the neck. A named scarf joint gives it flying ends too. */
-export const clothes: Partial<Record<string, Pair | ['hatch', null, Check]>> = {
+export const clothes: Partial<Record<string, Clothes>> = {
   conker: ['wax', 'rally', 'gold', 'cream'],  settee: ['gown', 'gown'],
   billycan: ['jersey', 'wax', 'sand'],        boilwash: ['leather', 'gown'],
   carousel: ['jersey', 'wax'],                carryon: ['leather', 'jersey'],
@@ -26,7 +33,17 @@ export const clothes: Partial<Record<string, Pair | ['hatch', null, Check]>> = {
   soletrader: ['hide', 'hide', undefined, undefined, ['pilot', 'scribe']],
   piggyback: ['rally', 'animal', undefined, undefined, ['driver', 'pig']],
   fishtank: ['hatch', null, 'navy'],
-};
+  snowbun: sixties, givre: sixties, biscuit: sixties, bull: sixties, grandad: sixties, greatgrandad: sixties,
+  ladybird: plain, chaperone: plain, lama: plain,
+  bousculade: bright, bock: bright, dado: bright, flatpack: bright, soprabito: bright, rattlebag: bright, sbuffo: bright,
+  dorata: bright, cabbage: bright, foldaway: bright, boxroom: bright, peregrine: bright,
+  pip: day, errand: day, dripper: day, feedbag: day, curvy: day, bogey: day, highc: day, citizen: day, turnip: day,
+  brolly: day, luggage: day, leek: day, marketday: day, dafter: day, daft: day, millepiedi: day, centopiedi: day,
+  kitchensink: day, soupkitchen: day,
+  baram: now, blur: now, cattlegrid: now, cricket: now, dressrehearsal: now, fubuki: now, gale: now, halfstep: now,
+  hedgefund: now, knucklebone: now, midge: now, oni: now, passe: now, pietrisco: now, quickmarch: now, shortcrust: now,
+  tarn: now, teatime: now, tentpeg: now, treeline: now, trophee: now, twostep: now, vesper: now,
+} satisfies Record<Exclude<CarId, 'stilts' | 'pogo' | 'moonster' | 'sixpence'>, Clothes>;
 
 /** The names and pivots stay with the machine. They feed the same pose table as the head, bars and pegs. */
 export const joint = (name: string) => name === 'silk' || name === 'woolly' || /^crew_[a-z]+_(chest|scarf|(arm|sleeve|thigh|shin|boot)_[LR])$/.test(name);
@@ -64,7 +81,9 @@ function animal(name: string, p: Part) {
 }
 
 export function undress(nodes: Node[], id: string) {
-  if (!clothes[id]) return nodes;
+  const team = clothes[id];
+  if (!team) return nodes;
+  if (team[0] === 'belt') return measureCabin(nodes, id as CarId);
   // The old neck lining is absent on the packed page. Never sort the already packed and reordered triangles again.
   const raw = id === 'piggyback' && nodes.some(n => n.name === 'crew_pig_chest' && n.parts.some(p => p.material === 'kid'));
   for (const n of nodes) {

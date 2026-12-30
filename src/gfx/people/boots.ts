@@ -4,7 +4,7 @@ const { sin, cos, abs, PI } = Math;
 
 /** The bar passes through (0,0) in the palm, along X. Curl each finger around it, leaving room for the lever. */
 function glove(k: Cut, s: number) {
-  const wrist = s < 0 ? 2 : 7, x = s * .19, around = samples(k.pick(16, 9, 6), 0, tau);
+  const wrist = s < 0 ? 12 : 13, x = s * .19, around = samples(k.pick(16, 9, 6), 0, tau);
   const hand = (panel: Panel, rows: number[][]) => k.sew(Piece.Hands, panel, around, rows.map((_, i) => i), (a, i) => {
     const [y, w, d, z, dark = 1] = rows[i], f = sin(a);
     return stitch([x + w * f, grip + y - .005 * f * s, z - d * cos(a)], a * .041, y, wrist, wrist, 0, dark, .26 + .32 * cos(a));

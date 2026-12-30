@@ -5,6 +5,7 @@ const { PI, sin, cos, max, sqrt } = Math;
 
 /** Cloth over cloth. The seams on the coat underneath continue beneath each lapel or pad. */
 export function gear(k: Cut) {
+  harness(k);
   const across = k.pick(16, 10, 6), along = k.pick(17, 9, 4);
   // A fairing over the shoulder blades. The thin end meets the belt, the blunt end the helmet.
   k.sew(Piece.Hump, Panel.Hump, samples(across, -1, 1), samples(along), (u, v) => {
@@ -67,4 +68,34 @@ export function gear(k: Cut) {
     }
   }
   for (const h of [.13, .188, .246]) stud(Piece.Tweed, .014, h, .0085, .021);
+}
+
+/** Two woven straps, each in one piece from the lap buckle across the shoulder and down the back.
+ * Follow the chest by its section. Over the shoulder keep a little air between belt and cloth. */
+function harness(k: Cut) {
+  const clasp = Piece.Harness, size = k.pick(12, 8, 6);
+  const path = [[.159, .173], [.188, .252], [.218, .297], [.259, .377], [.302, .431], [.336, .471],
+    [.369, .492], [.411, .516], [.442, .54], [.467, .56], [.489, .598], [.506, .658],
+    [.513, .79, .035], [.528, 1.571, .109], [.509, 2.336, .069], [.46, 2.59], [.34, 2.63], [.279, 2.67]];
+  const steps = path.map((_, i)=>i).filter(i => !k.level || i%2===0 || i===13);
+  for (const s of [-1, 1]) {
+    k.sew(clasp, Panel.Webbing, samples(k.pick(9,4,2), -1,1), steps, (u, i) => {
+      const [h,a,clearance] = path[i], x = .029 * u, edge = u**6;
+      const p = coat(s*(a + x*(a > 1.57 ? -6.2 : 6.2)), h, (clearance ?? .022) - .0026 * edge);
+      if (i >= 12 && i <= 14) {
+        p.p[0] = s*(.121 + x);
+        p.p[1] = h + .003 - .003*edge;
+        p.p[2] = (i-13)*.097;
+      }
+      const slide = 1 - .29 * Math.exp(-((h-.322)**2)*2708);
+      return stitch(p.p, x, h, 0, 0, 0, (.974-.09*edge)*slide, .17+.49*edge);
+    }, s > 0, false);
+    if (k.level === 2) continue;
+    // A stamped adjuster with webbing folded back through both slots.
+    const line = facing(k);
+    line(clasp, Panel.Buckle, [[.294,.168*s,.652*s],[.303,.171*s,.662*s],[.336,.204*s,.678*s],[.344,.212*s,.681*s]], .031, 6, .002);
+    line(clasp, Panel.Webbing, [[.302,.218*s,.598*s],[.309,.245*s,.611*s],[.325,.26*s,.626*s],[.335,.28*s,.652*s]], .039, 6, .001);
+  }
+  k.oval(clasp, Panel.Buckle, 0, [0,.165,-.136], [.045,.038,.018], size);
+  if (k.level !== 2) k.oval(clasp, Panel.Clasp, 0, [0,.166,-.15], [.027,.026,.01], size);
 }
