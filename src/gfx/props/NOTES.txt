@@ -1,7 +1,7 @@
 Ready in the game renderer and the workbench.
 Workbench query: ?bench=1&stage=glen-1&with=props&car=vesper.
 
-Entry: createProps(renderer). World retains the drawable across stages. After
+Entry: createProps(renderer, car.people), whose cloth the crowd wears too. World retains the drawable across stages. After
 renderer.load, call props.load(stage, ground, progress) and add it to
 renderer.things. Call props.update(dt, renderer.time, scene.car) before
 renderer.render(dt). A successful stage swap releases the previous props meshes,

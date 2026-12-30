@@ -135,7 +135,7 @@ function arm(data: Float32Array, base: number, style: number, side: number) {
   place(data, base, joint + 1, 0, arms[o + 3], arms[o + 4], arms[o + 5], sx + ex, sy + ey, sz + ez);
 }
 
-const flagged = (style: number) => style === 3 || style === 12;
+export const flagged = (style: number) => style === 3 || style === 12;
 const horned = (style: number) => style === 8 || style === 15;
 
 /** What the shader shows in the right hand: 1 a telephone, 2 a flag, 3 the camera with the long lens. */

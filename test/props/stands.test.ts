@@ -20,9 +20,9 @@ test('the lens, shadow and mirror each see the right rows of a full stand, once'
     const draw = spyOn(r.g,'draw'), ids = r.ids, view = { pos: r.view.pos, planeCount: 0, planes: new Float64Array() };
     const count = (pass: 'g' | 'shadow' | 'probe', index: number) => {
       draw.mockClear(); props.draw(pass,index,ids);
-      let n = 0, tris = 0;
-      for (const [mesh, copies = 1] of draw.mock.calls) { n += copies; tris += copies*mesh.triangles; }
-      return { n, tris };
+      let n = 0, tris = 0, sewn = 0;
+      for (const [mesh, copies = 1] of draw.mock.calls) { n += copies; tris += copies*mesh.triangles; if (mesh.triangles > 320) sewn += copies*mesh.triangles; }
+      return { n, tris, sewn };
     };
     for (const z of [0,115,482]) {
       view.pos[2] = z;
@@ -46,19 +46,28 @@ test('the lens, shadow and mirror each see the right rows of a full stand, once'
       expect(mirror.n).toBe(rear);
       expect(mirror.tris).toBeLessThanOrEqual(320*rear);
       expect(full.n).toBe(main);
-      expect(full.tris).toBeLessThanOrEqual(385000+320*main);
+      expect(full.sewn).toBeLessThanOrEqual(385000);
+      expect(full.sewn).toBeGreaterThanOrEqual(main && 383000);
+      expect(full.tris-full.sewn).toBeLessThanOrEqual(320*main);
     }
-    // The edge of a shadow sees the same raised hand in any jacket.
+    // The edge of a shadow sees the same raised hand in any jacket, and a flag above it.
     // Changing the distant hat mustn't move the culling sphere.
     view.pos[2] = 70;
     view.planes = new Float64Array([0,1,0,-2.3]); view.planeCount = 1;
     ids.begin(); props.collect!('main',0,view,ids);
     const edge = ids.mark;
     props.collect!('shadow',0,view,ids);
-    const raised = new Uint32Array(people.flatMap((p,i) => p.y + 2.45*p.scale >= 2.3 ? [i] : []));
+    const raised = new Uint32Array(people.flatMap((p,i) => p.y + (p.style === 3 || p.style === 12 ? 3.3 : 2.45)*p.scale >= 2.3 ? [i] : []));
     expect(ids.data.slice(0,edge).sort()).toEqual(raised);
     expect(ids.data.slice(edge,ids.mark).sort()).toEqual(raised);
     draw.mockRestore();
+
+    // Round a circuit the far bank keeps its people for as long as its place says.
+    const bank = { spec: { place: 'moose', look: 'moose_sun' }, props: [{ ...rows[0], z: 210, path: [-15,0,210, 15,0,210] }] } as StageData;
+    await props.load(bank,{ height: () => 0, sample: (_x,_z,hit) => hit }, () => {});
+    view.pos[2] = view.planeCount = 0;
+    ids.begin(); props.collect!('main',0,view,ids);
+    expect(ids.mark).toBe(30);
     expect(card.wrong).toEqual([]);
   } finally { unplug(); }
 });

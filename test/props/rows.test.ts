@@ -28,6 +28,13 @@ test('the last family in a full stand still gets faces in a close photograph', (
     expect(near.selected[0]).toBeGreaterThan(0);
     expect(near.selected[1]).toBeGreaterThan(0);
   }
+  // What is left is not enough for the next one. A thinner coat further back mustn't have it.
+  const thin = group([400,150]);
+  for (const b of [near,far]) b.selected.fill(0);
+  for (let i = 0; i < 209; i++) rows.enter(stand[i],near,20*20,1);
+  rows.enter(stand[209],thin,30*30,1);
+  rows.pick();
+  expect([near.selected[1],thin.selected[1],far.selected[0]]).toEqual([208,0,2]);
   near.selected.fill(0);
   rows.enter(stand[0],near,19*19,2);
   rows.enter(stand[1],near,35*35,2);

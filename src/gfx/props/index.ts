@@ -21,7 +21,7 @@ import { CLOSE, FAR, Rows, type Seat } from './rows.ts';
 import { patterns, type People } from '../people/index.ts';
 import { faces as keepFaces } from './faces.ts';
 import { dress, racks, tailor, type Wardrobe } from './tailor.ts';
-import { Poses, POSE_WIDTH, inHand, measurements } from './pose.ts';
+import { Poses, POSE_WIDTH, flagged, inHand, measurements } from './pose.ts';
 
 /** A row of happy customers, just as the pizza comes down. */
 function cheer(people: Spectator[], events: readonly SimEvent[]) {
@@ -134,7 +134,7 @@ function buildBatch(g: Device, instances: Instance[], models: Node[], crowdBatch
   if (!near) throw new Error('Missing props mesh: ' + instances[0].model);
   const mode = instances[0].mode, human = mode === Motion.Person;
   // All three cuts and the shadow share a sphere, scaled with the person.
-  // Otherwise the last hat fitted moves its centre for every view.
+  // Otherwise the last hat fitted moves its centre for every view. A raised flag reaches further than any arm.
   let x = 0, z = 0, bottom = human ? 0 : Infinity, top = human ? 1.8 : -Infinity;
   if (!human) for (const part of near.parts) {
     const p = part.position;
@@ -148,7 +148,7 @@ function buildBatch(g: Device, instances: Instance[], models: Node[], crowdBatch
   const center = (top + bottom) * .5, yh = (top - bottom) * .5;
   for (const p of instances) {
     p.boundsY = center * p.sy;
-    p.radius = human ? 1.55 * p.sy : Math.hypot(x * p.sx, yh * p.sy + Math.abs(p.rise) * .5, z * p.sz)
+    p.radius = human ? (flagged(Number(p.model.slice(6))) ? 2.4 : 1.55) * p.sy : Math.hypot(x * p.sx, yh * p.sy + Math.abs(p.rise) * .5, z * p.sz)
       + Math.max(Math.abs(p.leftFoot), Math.abs(p.rightFoot)) + .14;
   }
   const sample = instances[0];
@@ -384,7 +384,7 @@ export function createProps(r: Renderer, cloth: People): Props {
             p.d2 = ex * ex + ey * ey + ez * ez;
           }
           const d2 = p.d2, far = main && d2 >= l1 * l1 && p.far;
-          if (d2 > (far ? far.range ** 2 * zoom * zoom : range * range) || !sphereVisible(view.planes, view.planeCount, x - cx, y + p.boundsY - cy, z - cz, p.radius)) continue;
+          if (d2 > range * range || !sphereVisible(view.planes, view.planeCount, x - cx, y + p.boundsY - cy, z - cz, p.radius)) continue;
           if (person) state.poses.show(p.person, mirror ? 12 : !main ? 8 : d2 >= l1 * l1 ? 12 : d2 >= l0 * l0 ? 24 : 60, main, r.reset);
           if (main && p.far) {
             if (far) far.scratch[0][far.selected[0]++] = p.id;

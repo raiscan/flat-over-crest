@@ -36,9 +36,10 @@ export class Rows {
       for (let p = this.first[i]; p; p = p.next) {
         let b = p.front!, lod = 1;
         const extra = b.lods[0].triangles - b.lods[1].triangles;
-        if (i < CLOSE && extra <= spare) { spare -= extra; lod = 0; }
+        // Once somebody has to go without, so does everybody behind them, even with fewer pleats.
+        if (i < CLOSE && extra <= spare) { spare -= extra; lod = 0; } else spare = 0;
         const cost = b.lods[lod].triangles;
-        if (budget < cost) { b = p.far!; lod = 0; }
+        if (budget < cost) { b = p.far!; budget = lod = 0; }
         else budget -= cost;
         b.scratch[lod][b.selected[lod]++] = p.id;
       }
