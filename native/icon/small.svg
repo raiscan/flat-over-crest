@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- The emblem of src/ui/glyphs.ts, thicker, for the taskbar and the corner of a window -->
+  <defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#232a2e"/><stop offset="1" stop-color="#0a0c0d"/></linearGradient><clipPath id="t"><rect width="32" height="32" rx="6.5"/></clipPath></defs>
+  <g clip-path="url(#t)"><rect width="32" height="32" fill="url(#s)"/>
+  <path d="M-2 26H2C10 26 9.500 17.5 16 17.5S22 26 30 26H34" fill="none" stroke="#ffb800" stroke-width="4"/>
+  <path d="M16 14V5M10 10.2L16 4.4L22 10.2" fill="none" stroke="#f3f0e8" stroke-width="3.4"/></g>
+<rect x=".5" y=".5" width="31" height="31" rx="6" fill="none" stroke="#f3f0e8" stroke-opacity=".2"/></svg>

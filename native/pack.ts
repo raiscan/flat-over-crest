@@ -15,7 +15,7 @@ const from = await engine(), main = await bundled(); if (!upToDate(root, game)) 
 
 rmSync(program, { recursive: true, force: true }); mkdirSync(program, { recursive: true }); copy(dirname(from), program); rmSync(join(program, 'resources/default_app.asar'), { force: true });
 const name = win ? 'Flat Over Crest.exe' : 'flat-over-crest'; renameSync(join(program, win ? 'electron.exe' : 'electron'), join(program, name));
-for (const f of ['main.cjs', 'page.cjs']) copy(join(dirname(main), f), join(app, f)); for (const part of ['koffi', '@koromix']) copy(join(import.meta.dir, 'node_modules', part), join(app, 'node_modules', part));
+for (const f of ['main.cjs', 'page.cjs', win ? 'icon.ico' : 'icon.png']) copy(join(dirname(main), f), join(app, f)); for (const part of ['koffi', '@koromix']) copy(join(import.meta.dir, 'node_modules', part), join(app, 'node_modules', part));
 writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'flat-over-crest', productName: 'Flat Over Crest', version: '0.1.0', main: 'main.cjs' })); copy(game, join(program, 'resources/game'));
 
 const play = join(out, win ? 'Play.cmd' : 'play');

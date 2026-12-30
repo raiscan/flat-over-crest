@@ -15,6 +15,7 @@ WHAT IS WHERE
   wish.ts           the flags, for run.ts and for a packed program, which reads them itself; the sizes a window can have
                     (Options, "Screen": the last choice lies in window.txt beside the saved games; F, F11 and Alt+Enter go back and forth)
   pack.ts           makes the folder to give away
+  icon.ts, icon/    the sign in the taskbar and in the corner of the window: two drawings, and what makes the files out of them
   main.ts           the program: window, the page nobody sees, menus from the page, keys and mouse to the page
   page.ts           runs beside the page before it does and puts `card` there; when a picture is due, and how many may be under way
   card/calls.ts     functions of the system and the driver, called through koffi

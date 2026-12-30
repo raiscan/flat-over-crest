@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- The crest of the logo and a car that has just come over it. From 48 dots up; below that a car is only a blot, see small.svg -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#262d31"/><stop offset=".62" stop-color="#12171a"/><stop offset="1" stop-color="#0a0c0d"/></linearGradient>
+    <radialGradient id="glow" cx="128" cy="150" r="120" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffb800" stop-opacity=".42"/><stop offset=".5" stop-color="#ffb800" stop-opacity=".12"/><stop offset="1" stop-color="#ffb800" stop-opacity="0"/></radialGradient>
+    <clipPath id="tile"><rect x="6" y="6" width="244" height="244" rx="54"/></clipPath>
+    <mask id="cut" maskUnits="userSpaceOnUse" x="-110" y="-90" width="220" height="110">
+      <rect x="-110" y="-90" width="220" height="110" fill="#fff"/>
+      <circle cx="-45" cy="-11" r="19" fill="#000"/><circle cx="47" cy="-11" r="19" fill="#000"/>
+      <path d="M-49 -39L-37 -53H-17V-39Z M-11 -39V-53H6L25 -39Z" fill="#000"/>
+    </mask>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="256" height="256" fill="url(#sky)"/>
+    <rect width="256" height="256" fill="url(#glow)"/>
+    <g transform="translate(36 0) skewX(-11)">
+      <path d="M-60 214H10C66 214 74 158 128 158S190 214 246 214H330V300H-60Z" fill="#0a0c0d"/>
+      <path d="M-60 214H10C66 214 74 158 128 158S190 214 246 214H330" fill="none" stroke="#ffb800" stroke-width="19"/>
+    </g>
+    <g transform="translate(133 122) rotate(-9) scale(1.12)" fill="#f3f0e8">
+      <g mask="url(#cut)">
+        <path d="M-75 -9L-78 -31L-73 -38L-58 -41L-42 -60H11L37 -40L70 -35Q80 -32 80 -24V-9Z"/>
+      </g>
+      <path d="M-83 -60L-55 -56L-56 -49L-84 -53Z"/><path d="M-73 -53L-67 -52L-65 -38H-71Z"/>
+      <circle cx="-45" cy="-10" r="14.5"/><circle cx="47" cy="-10" r="14.5"/>
+      <circle cx="-45" cy="-10" r="6" fill="#12171a"/><circle cx="47" cy="-10" r="6" fill="#12171a"/>
+      <path d="M71 -32L80 -29V-22H70Z" fill="#ffb800"/>
+    </g>
+  </g>
+  <rect x="7.5" y="7.5" width="241" height="241" rx="52.5" fill="none" stroke="#f3f0e8" stroke-opacity=".16" stroke-width="3"/>
+</svg>
