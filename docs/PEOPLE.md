@@ -1,5 +1,7 @@
 # Dressing the crew
 
+![The drivers of three monster trucks through the side window, before in the top row and now below](truck-crews.webp)
+
 ## Change a jacket
 
 1. Find the machine in [the clothes list](../src/gfx/people/omit.ts). For the Conker, `['wax', 'rally', 'gold', 'cream']` gives the rider waxed cotton and the passenger a quilted suit. Gold and cream are the checks on their scarves. Some rows end with two joint names. Leave those alone when you change the clothes.

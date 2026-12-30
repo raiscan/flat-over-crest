@@ -16,6 +16,7 @@ import { tile } from '../../src/gfx/monsters/surface.ts';
  * --pillion   the co-driver rides along on the back of a motorbike
  * --aim    height to look at in metres
  * --mate   Piggyback or Sole Trader co-driver id, e.g. gran
+ * Of the people inside a car or a truck it draws only what is stored with the model, such as a helmet. The game dresses them from its wardrobe (src/gfx/people/).
  * --standing   beside the Piggyback in the garage
  * --parked   on its stand without a driver. The seat view hides the driver's own helmet.
  * --steer, --spin, --travel   the wheels, radians and metres. --lod 1 or 2: the other shapes. --hide names to leave out, by their beginning. --beside another car

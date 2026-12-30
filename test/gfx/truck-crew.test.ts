@@ -4,6 +4,7 @@ import { newCamera } from '../../src/game/camera.ts';
 import { vehicleState } from '../../src/game/pose.ts';
 import { Car, qturn } from '../../src/gfx/car.ts';
 import { Renderer } from '../../src/gfx/renderer.ts';
+import type { Part } from '../../src/gfx/carmodel.ts';
 import { Cabin } from '../../src/gfx/people/cabin.ts';
 import { CUFF, Cut, Panel, bind, stride } from '../../src/gfx/people/cut.ts';
 import { driving } from '../../src/gfx/people/steering.ts';
@@ -155,3 +156,47 @@ test('the driver sees both gloves and the ghost holds its own wheel', async () =
     }
   } finally { car.adopt(null); unplug(); }
 }, 20000);
+
+test('a ghost whose own machine arrives does not inherit the movement of the one it borrowed', async () => {
+  const r = new Renderer(plugIn()), car = new Car(r);
+  try {
+    car.look(id => ({ ...CAR_SPEC[id].works, number: 1, wrap: 'none' }), 0);
+    await car.choose('sixpence'); await car.ready(true);
+    const v = vehicleState(), rig = car['ghostRig'];
+    const scene: SceneFrame = { dt: 1/60, camera: newCamera(), car: v, ghost: { pos: [2,0,0], quat: v.quat, wheels: v.wheels, car: 'stilts' },
+      lights: { head: false, brake: false, reverse: false }, horn: false, events: [], lens: null, exposure: 0, filter: 'none', doors: false, tyres: 'gravel', ringed: false };
+    car.update(scene); expect(car['ghostOn']).toBe(car.model); scene.camera.cut = false;
+    for (let i = 0; i < 400 && car['ghostOn'] === car.model; i++) { await Bun.sleep(10); car.update(scene); }
+    const m = car['ghostOn']!; expect(m.id).toBe('stilts');
+    const rows = m.cabin!.parts.map((_, i) => rig['data'].slice(20 * i, 20 * i + 16)).filter(row => row[7]);
+    expect(rows.length).toBeGreaterThan(20);
+    for (const row of rows) expect(row.slice(8)).toEqual(row.slice(0, 8));
+  } finally { car.adopt(null); unplug(); }
+}, 20000);
+
+test('whoever comes back after a gap in the network does not fly in from where they were last seen', async () => {
+  const r = new Renderer(plugIn()), car = new Car(r);
+  try {
+    car.look(id => ({ ...CAR_SPEC[id].works, number: 1, wrap: 'none' }), 0);
+    await car.choose('stilts'); await car.ready(true);
+    const v = vehicleState(), rig = car['rig'], rows = () => car.model!.cabin!.parts.map((_, i) => rig['data'].slice(20 * i, 20 * i + 16)).filter(row => row[7]);
+    const scene: SceneFrame = { dt: 1/60, camera: newCamera(), car: v, ghost: null,
+      lights: { head: false, brake: false, reverse: false }, horn: false, events: [], lens: null, exposure: 0, filter: 'none', doors: false, tyres: 'gravel', ringed: false };
+    car.update(scene); scene.camera.cut = false; car.update(scene);
+    scene.car = null; car.update(scene); v.pos[0] += 40; v.quat = [0, 1, 0, 0]; scene.car = v; car.update(scene);
+    expect(rig.was).toEqual(rig.pos); expect(rows().length).toBeGreaterThan(20); for (const row of rows()) expect(row.slice(8)).toEqual(row.slice(0, 8));
+    v.pos[0] += 1; car.update(scene); expect(rig.pos[0] - rig.was[0]).toBeCloseTo(1, 6);
+  } finally { car.adopt(null); unplug(); }
+}, 20000);
+
+test('the table of the parts grows with whatever it has to hold', () => {
+  const r = new Renderer(plugIn()), car = new Car(r);
+  try {
+    const rig = car['rig'], parts = Array.from({ length: 141 }, (_, i): Part => ({ name: 'part' + i, at: [i,0,0], turn: [0,0,0,1], axis: [0,0,1] }));
+    for (const n of [60, 100, 141]) {
+      rig.set(parts.slice(0, n), [n,0,0], [0,0,0,1], p => ({ q: p.turn, at: p.at })); rig.send();
+      expect(rig.table.height).toBeGreaterThanOrEqual(n); expect(rig['data'].length).toBe(20 * rig.table.height);
+      for (const i of [0, 59, n - 1]) expect(rig.still(i)!.translation).toEqual([i,0,0]);
+    }
+  } finally { unplug(); }
+});

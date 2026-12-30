@@ -448,6 +448,7 @@ export class Car implements Drawable {
   /** once per picture, before anything is drawn */
   update(f: SceneFrame, mate = this.mate) {
     const m = this.model, car = f.car; this.tyres = [TYRES.indexOf(f.tyres), f.ringed ? 1 : 0]; this.shown = !!car && !!m; this.learner = !!f.learner; this.alone = !!f.alone; if (!this.mine) this.dots = f.dots ?? 0; this.bare = f.bare; this.power = f.lights.power ?? 1; this.time += f.dt; if (f.camera.cut) { this.rig.restart(); this.ghostRig.restart(); } this.inside = !this.mine && f.camera.mode === 'cockpit';
+    if (!this.shown) this.rig.restart(); // whoever comes back hasn't flown in from where they were last seen
     if (f.camera.cut && !f.doors) this.open = 0; else this.open = Math.max(0, Math.min(1, this.open + (f.doors ? 1 : -1) * f.dt / 1.5));
     const old = this.mine ? 0 : f.battered ?? 0; this.scraped = Math.abs(old) >= 0.3; if (this.parked) { if (old) this.bruise(old, this.dents = this.still, this.loose); } else if (old !== this.battered) this.dentCount = this.bruise(this.battered = old, this.dents, this.loose);
     if (car && m) {
@@ -458,7 +459,8 @@ export class Car implements Drawable {
       if (m.popup) this.pop.update(f.dt, car.pos, car.speed, this.parked ? car.throttle > 0.04 || car.rpm > CAR_SPEC[m.id].limit * 0.5 : car.blade); if (this.acting !== m) { this.acting = m; this.act = special(m.id) || m.id === 'moonster' ? actOf(m.id, m.springs) : null; } if (this.act) { const o = this.moment; o.race = f; o.host = this.mine?.shown ? this.mine.moment.car : null; o.events = f.events; o.dt = f.dt; o.time = this.time; o.push = this.bodyLean; o.parked = this.parked; o.mate = mate; o.standing = m.id === 'soletrader' ? this.parked && (f.shed?.pull ?? 1) > .48 : f.shed?.standing; o.inside = this.inside; o.pillion = f.pillion; o.hill = f.hill; o.ground = this.ground; o.camera = this.mine ? undefined : f.camera; o.aspect = this.r.view.aspect; o.reel = this.mine ? null : f.reel; this.act.update(o); } this.pose(this.rig, m, car.pos, car.quat, car.wheels, car, f.dt, false);
       const b = this.r.main; void b;
     }
-    const g = f.ghost, other = g && this.ghostFor(g); this.ghostOn = other;
+    const g = f.ghost, other = g && this.ghostFor(g); if (other !== this.ghostOn) this.ghostRig.restart(); // another machine's parts have not come from where these were
+    this.ghostOn = other;
     if (g && other) {
       this.ghostPop.update(f.dt, g.pos, null, CAR_SPEC[other.id].fan ? false : undefined);
       if (other.id === 'piggyback') this.ghostReader(other, g, f.dt); else this.haunt(f, g, other);
