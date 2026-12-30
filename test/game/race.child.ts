@@ -54,6 +54,11 @@ test('once more: the same one again, from the start; and whoever stands still lo
   g.game.teleport(base.road.length - 20); g.game.drive('bot'); until('finished', 60 * 60); expect(typeof results.rival.won).toBe('boolean');
 });
 
+test('the loading page goes when the card has drawn the start of the race', async () => {
+  page.quit(); drawn(); await rest(); await start(); photo = 'the loading page'; pictures(2); await rest(); expect(photo).toBe('the loading page');
+  drawn(); await rest(); expect(photo).toBeNull(); page.quit(); await rest();
+});
+
 test('without anybody to see there is no race, and in the menu nobody stands beside the car', async () => {
   page.quit(); await rest(); expect(rivals.at(-1)).toBeNull(); pictures(20); expect(other).toBeNull(); expect(Math.abs(g.game.state.car.d)).toBeLessThan(0.3);
   here = false; await start('Sid Ways'); expect(info.against).toBeUndefined(); g.game.drive('bot'); until('running'); pictures(30); expect(other).toBeNull(); page.quit(); await rest(); here = true;

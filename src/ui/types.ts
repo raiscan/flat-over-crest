@@ -558,7 +558,7 @@ export interface GameUI {
   /** every frame while the screen is 'replay' */
   replay(frame: ReplayFrame): void;
 
-  /** the film behind the menus is still on its way: show a photograph of this stage and how far it is (0..1). null: the film runs */
+  /** the film behind the menus is still on its way: show a photograph of this stage and how far it is (0..1). null: the film runs, or the road of a race is drawn and the loading page may go */
   scenery(stage: string | null, done?: number): void;
   /** the chosen car stands in the garage behind the menus: no photograph over it, scenery or not */
   indoors(on: boolean): void;
