@@ -188,42 +188,51 @@ def joint12(bones):
     return m
 
 
-def curl_hands(base, v, amount, thumb=.5, fist=None, left=None):
-    """Bends the fingers of the base mesh (they are stretched in it): amount in radians for each of the three joints."""
+# Where the three bones of a thumb point: along the hand, to the thumb's own side, out of the palm.
+THUMBS = dict(rest=((.46, .58, .67), (.84, .36, .41), (.95, .07, .31)),   # beside the first finger
+              hold=((.45, .50, .74), (.47, .10, .88), (.85, -.25, .47)),  # round something as thick as a can
+              fist=((.50, .48, .72), (.60, -.30, .74), (.22, -.96, .16)))  # across the folded fingers
+
+
+def spin(ax, a):
+    K = np.array([[0, -ax[2], ax[1]], [ax[2], 0, -ax[0]], [-ax[1], ax[0], 0]])
+    return np.eye(3) + np.sin(a) * K + (1 - np.cos(a)) * K @ K
+
+
+def shape_hands(base, v, curl, fist=None, left=None):
+    """The mesh comes with spread hands whose fingers already bend a little, towards the palm like everybody's.
+    curl: how much further they do so at rest, radians for a middle joint. fist, left: the right or left hand closed instead."""
     v = v.copy()
-    W, B = base.weights, base.bones; relaxed = amount, thumb
+    W, B = base.weights, base.bones
+    unit = lambda q: q / np.linalg.norm(q)
     for side in 'lr':
-        amount, thumb = (fist * 1.22, 1.5) if fist and side == 'r' else (left * 1.22, 1.3) if left and side == 'l' else relaxed
-        wrist, knuckle = base.joint(v, f'{side}-hand'), base.joint(v, f'{side}-finger-3-1')
-        across = base.joint(v, f'{side}-finger-5-1') - base.joint(v, f'{side}-finger-2-1')
-        along = knuckle - wrist
-        palm = np.cross(along, across); palm /= np.linalg.norm(palm)
-        if side == 'r':
-            palm = -palm
-        for n, name in ((1, 'thumb'), (2, 'index'), (3, 'middle'), (4, 'ring'), (5, 'pinky')):
-            pts = [base.joint(v, f'{side}-finger-{n}-{k}') for k in (1, 2, 3, 4)]
-            ax = np.cross(pts[1] - pts[0], palm); ax /= np.linalg.norm(ax)
-            total = [np.eye(3), np.zeros(3)]
+        J = lambda n: base.joint(v, f'{side}-{n}')
+        closed = fist if side == 'r' else left
+        wrist, knuckle = J('hand'), J('finger-3-1')
+        along, across = unit(knuckle - wrist), J('finger-2-1') - J('finger-5-1')
+        palm = unit(np.cross(along, across)); palm *= np.sign(palm @ (J('finger-3-3') - knuckle))  # out of the palm: the side the fingers bend to
+        across = unit(across - (across @ along) * along)
+        thumbs = np.array(THUMBS['rest' if not closed else 'fist' if closed > .8 else 'hold']) @ np.stack([along, across, palm])
+        for n, name in enumerate(('thumb', 'index', 'middle', 'ring', 'pinky'), 1):
+            pts = [J(f'finger-{n}-{k}') for k in (1, 2, 3, 4)]
+            d = pts[1] - pts[0]; total = [np.eye(3), np.zeros(3)]
             if n in (2, 4, 5):  # the model spreads its fingers: laid closer to the middle one
                 flat = lambda q: q - (q @ palm) * palm
-                d, m = flat(pts[1] - pts[0]), flat(base.joint(v, f'{side}-finger-3-2') - knuckle); g = .72 * np.arctan2(palm @ np.cross(d, m), d @ m)
-                K = np.array([[0, -palm[2], palm[1]], [palm[2], 0, -palm[0]], [-palm[1], palm[0], 0]]); R = np.eye(3) + np.sin(g) * K + (1 - np.cos(g)) * K @ K
+                e, m = flat(d), flat(J('finger-3-2') - knuckle); R = spin(palm, .72 * np.arctan2(palm @ np.cross(e, m), e @ m))
                 total = [R, pts[0] - R @ pts[0]]
-            out = {}
+            move = np.zeros_like(v)
             for k in range(3):
-                b = f'{name}_0{k + 1}_{side}'
-                a = (thumb * .5 if n == 1 else amount * (1 + .12 * (n - 3))) * (1.15 if k else .8)
-                c, s = np.cos(a), np.sin(a)
-                K = np.array([[0, -ax[2], ax[1]], [ax[2], 0, -ax[0]], [-ax[1], ax[0], 0]])
-                R = np.eye(3) + s * K + (1 - c) * K @ K
                 p = pts[k]
-                # total' = total * rotate about p
-                total = [total[0] @ R, total[0] @ (p - R @ p) + total[1]]
-                out[b] = (total[0].copy(), total[1].copy())
-            move = np.zeros_like(v); sw = np.zeros(len(v))
-            for b, (R, t) in out.items():
+                if n == 1:
+                    e = unit(pts[k + 1] - p); ax = np.cross(e, unit(thumbs[k])); s = np.linalg.norm(ax)
+                    R = spin(ax / s, np.arctan2(s, e @ unit(thumbs[k]))); q = total[0] @ p + total[1]
+                    total = [R, q - R @ p]
+                else:
+                    a = closed * (.8, 1.12, .9)[k] if closed else curl * (.8, 1.15, .7)[k] * (1 + .12 * (n - 3))
+                    R = spin(unit(np.cross(d, palm)), a)
+                    total = [total[0] @ R, total[0] @ (p - R @ p) + total[1]]  # turned about its own joint first, then with the bones before it
+                b = f'{name}_0{k + 1}_{side}'
                 if b in B:
-                    w = W[:, B.index(b)]
-                    move += w[:, None] * (v @ R.T + t - v)
+                    move += W[:, B.index(b)][:, None] * (v @ total[0].T + total[1] - v)
             v += move
     return v

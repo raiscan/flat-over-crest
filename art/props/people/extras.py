@@ -128,6 +128,12 @@ def palm(ctx, side):
     return k * .8 + w_ * .2 + out * .032, across, out
 
 
+def ring(ctx, side):
+    """middle of the ring that closed fingers make with the palm, for something thin"""
+    J = lambda q: game(ctx, ctx.base.joint(ctx.v, f"{'rl'[side == 0]}-{q}")); k = J('finger-3-1')
+    return (k * 1.8 + J('hand') * .2 + J('finger-3-2') + J('finger-3-3') + J('finger-3-4')) / 5
+
+
 def parts(list_):
     """(V, T, colour) each; the colours become little squares in the picture"""
     V, T, UV, C, at = [], [], [], [], 0
@@ -162,13 +168,13 @@ def gear(LIB, base, REF, Item):
     wave = (1, .30, .65, -.42, (1, -.6, .1), .2)
 
     def pole(ctx):
-        back, there = forearm(ctx, *wave); c = there(palm(ctx, 1)[0]); up = unit(np.array([.16, 1, -.10]))
+        back, there = forearm(ctx, *wave); c = there(ring(ctx, 1)); up = unit(np.array([.16, 1, -.10]))
         return [(back(v), tr, col) for v, tr, col in [rod(c - up * .16, c + up * .92, .010, .008, 6, (.62, .50, .36))]]
     held('gear:pole', POLE, 14, pole)
 
     def flag(name, n, m):
         def cloth(ctx):
-            back, there = forearm(ctx, *wave); c = there(palm(ctx, 1)[0]); up = unit(np.array([.16, 1, -.10])); top = c + up * .90
+            back, there = forearm(ctx, *wave); c = there(ring(ctx, 1)); up = unit(np.array([.16, 1, -.10])); top = c + up * .90
             side = unit(np.array([1, -.10, .35])); g = []
             for i in range(n + 1):
                 for j in range(m + 1):
@@ -188,7 +194,7 @@ def gear(LIB, base, REF, Item):
     held('gear:horn', GEAR, 14, horn)
 
     def board(ctx):
-        c, a, o = palm(ctx, 1); d = -a; ax = np.stack([unit(np.cross(d, o)), d, unit(np.cross(np.cross(d, o), d))])
+        c, a, o = palm(ctx, 1); c = ring(ctx, 1); d = -a; ax = np.stack([unit(np.cross(d, o)), d, unit(np.cross(np.cross(d, o), d))])
         return [rod(c + a * .06, c + d * .22, .012, .012, 6, (.60, .48, .34)), block(c + d * .33, (.21, .24, .012), (.70, .13, .08), ax), block(c + d * .33, (.17, .20, .018), (.82, .80, .74), ax)]
     held('gear:board', GEAR, 14, board)
 
@@ -198,7 +204,7 @@ def gear(LIB, base, REF, Item):
     held('gear:phone', PHONE, 14, phone)
 
     def cup(ctx):  # something warm to hold on to
-        back, there = forearm(ctx, 1, lambda half: -half + .17, -.40, -.56, (.6, -.8, .3), .75); c = there(palm(ctx, 1)[0]) + (0, .012, 0)
+        back, there = forearm(ctx, 1, lambda half: -half + .17, -.40, -.56, (.6, -.8, .3), .75); c, a, o = palm(ctx, 1); c = there(c + np.cross(o, a) * .015 + o * .010) - (0, .002, 0)  # the thumb over its lid
         return [(back(v), tr, col) for v, tr, col in [rod(c - (0, .052, 0), c + (0, .046, 0), .028, .037, 10, (.80, .77, .70)), rod(c - (0, .020, 0), c + (0, .022, 0), .0335, .0365, 10, (.42, .27, .17)), rod(c + (0, .046, 0), c + (0, .054, 0), .040, .037, 10, (.16, .13, .12))]]
     held('gear:cup', CUP, 14, cup)
 
