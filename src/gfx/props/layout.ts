@@ -2,6 +2,7 @@ import type { Ground, StageData, PropPlacement } from '../../contracts.ts';
 import { Rng } from '../../shared/rng.ts';
 import { lateLook } from '../place/index.ts';
 import { appoint } from './fair.ts';
+import { SHOULDERS, spread, type Row } from './room.ts';
 import type { Spectator } from './crowd.ts';
 
 export interface PropInstance {
@@ -19,19 +20,19 @@ export const crowdWardrobe = (place: StageData['spec']['place']) => lateLook(pla
 export type AddProp = (model: string, x: number, y: number, z: number, yaw: number, seed: number, sx?: number, sy?: number, sz?: number, rise?: number, mode?: PropInstance['mode']) => PropInstance;
 
 export function layOut(stage: StageData, ground: Ground) {
-  const props: PropInstance[] = [], people: Spectator[] = [], own = lateLook(stage.spec.place);
+  const props: PropInstance[] = [], people: Spectator[] = [], rows: (Row | undefined)[] = [], own = lateLook(stage.spec.place);
   const add = (model: string, x: number, y: number, z: number, yaw: number, seed: number,
     sx = 1, sy = 1, sz = 1, rise = 0, mode: PropInstance['mode'] = Motion.Still) => {
     const instance = { model, x, y, z, yaw, sx, sy, sz, rise, seed, mode, person: -1, leftFoot: 0, rightFoot: 0 };
     props.push(instance);
     return instance;
   };
-  const person = (style: number, x: number, z: number, yaw: number, rng: Rng, floor?: number) => {
+  const person = (style: number, x: number, z: number, yaw: number, rng: Rng, floor?: number, row?: Row) => {
     const small = style === 4 || style === 10 || style === 14;
     const y = floor ?? ground.height(x, z), scale = small ? rng.range(.67, .80) : rng.range(.89, 1.075);
     const instance = add('person' + style, x, y, z, yaw, rng.next(), scale, scale, scale, 0, Motion.Person);
     instance.person = people.length;
-    people.push({
+    rows.push(row); people.push({
       style, scale, phase: rng.next(), act: rng.int(0, 5), homeX: x, homeZ: z, homeYaw: yaw,
       x, y, z, yaw, head: 0, look: 0, stride: 0, speed: 0, jump: 0, hold: 0, escaping: false, floor,
     });
@@ -46,19 +47,22 @@ export function layOut(stage: StageData, ground: Ground) {
         length += Math.hypot(path[j] - path[j - 3], path[j + 2] - path[j - 1]);
         distance.push(length);
       }
-      const count = Math.floor(Math.max(0, p.n ?? 8));
-      const perRow = p.floor !== undefined ? count : Math.min(Math.ceil(count * .62), Math.max(1, Math.floor(length / .99)));
+      const stand = p.floor !== undefined, asked = Math.floor(Math.max(0, p.n ?? 8));
+      const count = stand ? Math.min(asked, Math.max(1, Math.round(length / SHOULDERS))) : asked; // no more than fit side by side
+      const perRow = stand ? count : Math.min(Math.ceil(count * .62), Math.max(1, Math.floor(length / .99)));
       for (let i = 0; i < count; i++) {
         const row = Math.floor(i / perRow), inRow = Math.min(count - row * perRow, perRow);
-        const along = (i % perRow + rng.range(.16, .84)) * length / inRow;
+        const pitch = length / inRow, off = rng.range(.16, .84);
+        const along = (i % perRow + (stand ? .5 + (off - .5) * Math.max(0, 1 - SHOULDERS / pitch) / .68 : off)) * pitch;
         let j = 1;
         while (j < distance.length - 1 && distance[j] < along) j++;
         const t = (along - distance[j - 1]) / Math.max(.001, distance[j] - distance[j - 1]);
         const a = (j - 1) * 3, b = j * 3, yaw = p.yaw + rng.range(-.46, .46);
-        const back = p.floor !== undefined ? .1 : rng.range(-.44, .66) + .32 * Math.sin(along * .64 + p.s) + row * .86;
+        const back = stand ? .1 : rng.range(-.44, .66) + .32 * Math.sin(along * .64 + p.s) + row * .86;
         const x = path[a] + (path[b] - path[a]) * t + Math.sin(p.yaw) * back;
         const z = path[a + 2] + (path[b + 2] - path[a + 2]) * t + Math.cos(p.yaw) * back;
-        person(rng.int(0, 15), x, z, yaw, rng, p.floor);
+        const ax = (path[b] - path[a]) / Math.max(.001, distance[j] - distance[j - 1]), az = (path[b + 2] - path[a + 2]) / Math.max(.001, distance[j] - distance[j - 1]);
+        person(rng.int(0, 15), x, z, yaw, rng, p.floor, { ax, az, from: Math.min(0, .2 - along), to: Math.max(0, length - along - .2), bx: Math.sin(p.yaw), bz: Math.cos(p.yaw), near: Math.min(0, -.76 - back), stand });
       }
       return;
     }
@@ -129,8 +133,10 @@ export function layOut(stage: StageData, ground: Ground) {
       case 'catcher': case 'roller': case 'heaver': case 'starter':
         person(p.type === 'starter' ? 3 : p.type === 'catcher' || yaw > 0 ? 0 : 2, x, z, yaw, rng, p.type === 'catcher' ? y : undefined);
         appoint(people[people.length - 1], props[props.length - 1], p.type, n ?? 0); break;
-      case 'marshal': person(rng.int(16, 17), x, z, yaw, rng); break;
-      case 'photographer': person(rng.int(18, 19), x, z, yaw, rng); break;
+      case 'marshal': case 'photographer': {
+        const s = Math.sin(yaw), c = Math.cos(yaw), first = p.type === 'marshal' ? 16 : 18;
+        person(rng.int(first, first + 1), x, z, yaw, rng, undefined, { ax: c, az: -s, from: -1.4, to: 1.4, bx: s, bz: c, near: 0, stand: false }); break;
+      }
       case 'gate': add(p.type, x, y - .06, z, yaw + Math.PI / 2, rng.next()); break;
       case 'barn': case 'cabin': {
         const depth = p.type === 'barn' ? 3.25 : 2.42, c = Math.cos(yaw), s = Math.sin(yaw);
@@ -146,5 +152,7 @@ export function layOut(stage: StageData, ground: Ground) {
   };
   for (const p of stage.props) put(p);
   const shut = props.length; for (const p of stage.shut?.props ?? []) put(p); // at the end, so that all of it can be left out
+  spread(people, rows, stage.colliders);
+  for (const p of props) if (p.person >= 0) { const q = people[p.person]; if (p.x !== q.x || p.z !== q.z) { p.x = q.x; p.z = q.z; p.y = q.y = q.floor ?? ground.height(q.x, q.z); } }
   return { props, people, shut };
 }

@@ -1,0 +1,58 @@
+import { expect, test } from 'bun:test';
+import { Hit, type Ground, type StageData, type VehicleState } from '../../src/contracts.ts';
+import { updateSpectator, type Spectator } from '../../src/gfx/props/crowd.ts';
+import { layOut } from '../../src/gfx/props/layout.ts';
+import { Jostle, share } from '../../src/gfx/props/room.ts';
+
+const flat = { height: () => 0 } as unknown as Ground;
+const crowd = (z0: number, z1: number, n: number, seed: number, more = {}) =>
+  ({ type: 'crowd', n, seed, s: 0, d: 6, x: 0, y: 0, z: 0, yaw: Math.PI/2, path: [6,0,z0, 6,0,z1], ...more });
+const alone = (type: string, seed: number) => ({ type, seed, s: 0, d: 6, x: 5.2, y: 0, z: -9, yaw: Math.PI/2 });
+const lay = (props: object[], circles: number[] = [], segments: number[] = []) => layOut({
+  spec: { place: 'glen', seed: 110 }, props, colliders: { circles: new Float32Array(circles), segments: new Float32Array(segments) },
+} as unknown as StageData, flat).people;
+
+/** how much of the room two people need is there: 1 = shoulder to shoulder */
+function tightest(people: readonly Spectator[]) {
+  let least = Infinity;
+  for (let i = 0; i < people.length; i++) for (let j = i+1; j < people.length; j++) {
+    const p = people[i], q = people[j], x = q.x-p.x, z = q.z-p.z, d = Math.hypot(x,z) || 1e-9;
+    if (d < 2) least = Math.min(least, d/(share(p,x/d,z/d) + share(q,-x/d,-z/d)));
+  }
+  return least;
+}
+
+test('two crowds, a marshal and a photographer at one place all find room, beside the tree and the wall', () => {
+  const tree = [6.3,-12,.3,5,Hit.Tree], wall = [6.6,-22, 9,-22, .4,2,Hit.Wall];
+  const people = lay([crowd(0,-30,26,1),crowd(-6,-18,9,2),alone('marshal',3),alone('photographer',4)],tree,wall);
+  expect(people).toHaveLength(37);
+  expect(tightest(people)).toBeGreaterThan(.93);
+  for (const p of people) {
+    expect(Math.hypot(p.x-6.3,p.z+12)).toBeGreaterThan(.55);
+    expect(Math.hypot(p.x-Math.max(6.6,Math.min(9,p.x)),p.z+22)).toBeGreaterThan(.65);
+    expect(p.x).toBeGreaterThan(5.19); // and nobody has stepped towards the road for it
+    expect([p.homeX,p.homeZ]).toEqual([p.x,p.z]);
+  }
+});
+
+test('a balcony holds as many as can stand side by side, at its rail and nowhere else', () => {
+  const people = lay([crowd(0,-9,30,5,{ floor: 7 }),crowd(0,-9,30,6,{ floor: 3 })]);
+  expect(people.map(p => p.y).filter(y => y === 7)).toHaveLength(16);
+  for (const floor of [3,7]) expect(tightest(people.filter(p => p.y === floor))).toBeGreaterThan(.86);
+  for (const p of people) { expect(p.x).toBeCloseTo(6.1,9); expect(p.z).toBeLessThan(0); expect(p.z).toBeGreaterThan(-9); }
+});
+
+test('when a car comes nobody runs through anybody, and they all find their way back', () => {
+  const people = lay([crowd(0,-24,30,7)]).map(p => ({ ...p })), jostle = new Jostle(people), car = { pos: [4.2,0,90], vel: [0,0,-31] } as unknown as VehicleState;
+  let through = 0, ran = 0;
+  for (let frame = 0; frame < 1500; frame++) {
+    car.pos[2] -= 31/60;
+    for (const p of people) updateSpectator(p,flat,1/60,car.pos[2] > -200 ? car : null);
+    jostle.step();
+    ran = Math.max(ran,people.filter(p => p.escaping).length);
+    for (let i = 0; i < people.length; i++) for (let j = i+1; j < people.length; j++) if (Math.hypot(people[i].x-people[j].x,people[i].z-people[j].z) < .3) through++;
+  }
+  expect(ran).toBeGreaterThan(8);
+  expect(through/1500).toBeLessThan(.03);
+  for (const p of people) expect(Math.hypot(p.x-p.homeX,p.z-p.homeZ)).toBeLessThan(.01);
+});

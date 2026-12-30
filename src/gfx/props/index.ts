@@ -17,6 +17,7 @@ import { lateLook } from '../place/index.ts';
 import { AIRS } from '../places.ts';
 import { withCrowd } from './outdoors.ts';
 import { dyes } from './dyes.ts';
+import { Jostle } from './room.ts';
 import { CLOSE, FAR, Rows, type Seat } from './rows.ts';
 import { patterns, type People } from '../people/index.ts';
 import { faces as keepFaces } from './faces.ts';
@@ -76,6 +77,7 @@ interface StageProps {
   rows: Rows;
   people: Spectator[];
   poses: Poses;
+  jostle: Jostle;
   poseTex: Tex;
   placementTex: Tex;
   atlas: Tex;
@@ -253,7 +255,7 @@ function makeStage(g: Device, stage: StageData, ground: Ground, layout: ReturnTy
     const site: Site = { props, people, joints: poseTex, shut: layout.shut, catalog, snowy: PLACE[stage.spec.place].snow, atlas, gone, sway(id, feet) {
       placements.set(feet, id * PROP_RECORD_WIDTH * 4 + 12); row.y = Math.floor(id / PROP_RECORDS_PER_ROW); g.upload(placed, placements.subarray(row.y * PROP_WIDTH * 4, (row.y + 1) * PROP_WIDTH * 4), row);
     } };
-    return { ground, site, snowy: site.snowy, look: stage.spec.look, batches, people, rows: new Rows(), poses, poseTex, placementTex, atlas, own, folk };
+    return { ground, site, snowy: site.snowy, look: stage.spec.look, batches, people, rows: new Rows(), poses, jostle: new Jostle(people), poseTex, placementTex, atlas, own, folk };
   } catch (error) {
     for (const batch of batches) for (const mesh of batch.lods) g.freeMesh(mesh);
     g.freeTexture(placementTex); g.freeTexture(poseTex); g.freeTexture(atlas); g.freeTexture(own); g.freeTexture(folk);
@@ -349,7 +351,7 @@ export function createProps(r: Renderer, cloth: People): Props {
         const p = s.people[i], car = own && other ? nearer(p.x, p.z, own, other.car) : own;
         if (car && Math.abs(p.x - car.pos[0]) < Math.abs(car.vel[0]) * LOOK_AHEAD + 63
           && Math.abs(p.z - car.pos[2]) < Math.abs(car.vel[2]) * LOOK_AHEAD + 63
-          || p.x !== p.homeX || p.z !== p.homeZ || p.jump || p.duck || p.hold || p.escaping || p.look > .001 || p.speed > .001 || Math.abs(p.head) > .001 || Math.abs(p.yaw - p.homeYaw) > .001) {
+          || p.x !== p.homeX || p.z !== p.homeZ || p.pushX || p.pushZ || p.jump || p.duck || p.hold || p.escaping || p.look > .001 || p.speed > .001 || Math.abs(p.head) > .001 || Math.abs(p.yaw - p.homeYaw) > .001) {
           updateSpectator(p, s.ground, dt, car, car === own ? ownHorn : other?.horn);
         }
         if (cheese) {
@@ -358,6 +360,7 @@ export function createProps(r: Renderer, cloth: People): Props {
           if (p.duty) s.poses.show(i, 60, true, r.reset);
         }
       }
+      s.jostle.step();
     },
 
     collect(kind, index, view, ids) {

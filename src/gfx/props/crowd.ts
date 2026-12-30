@@ -33,6 +33,8 @@ export interface Spectator {
   escaping: boolean;
   /** seconds until they come back up after the bang */ duck?: number;
   /** the height of whatever they stand on, when it is not the ground. They need not run from there */ floor?: number;
+  /** who stands next to them, the nearest first */ near?: number[];
+  /** how far they are in somebody's way, and how far the car's path is */ pushX?: number; pushZ?: number; clear?: number;
 }
 
 const wrap = (a: number) => Math.abs(a) < Math.PI ? a : Math.atan2(Math.sin(a), Math.cos(a));
@@ -48,7 +50,7 @@ export function updateSpectator(p: Spectator, ground: Ground, dt: number, car: V
     const t = Math.max(0, Math.min(1, ((p.x - cx) * vx + (p.z - cz) * vz) * inv));
     awayX = p.x - cx - t * vx; awayZ = p.z - cz - t * vz;
     distance = Math.sqrt(awayX * awayX + awayZ * awayZ);
-    danger = distance < safe + REACTION_PADDING;
+    danger = distance < safe + REACTION_PADDING; p.clear = distance;
     if (danger) {
       if (distance > 0.01) { awayX /= distance; awayZ /= distance; }
       else {
@@ -69,14 +71,23 @@ export function updateSpectator(p: Spectator, ground: Ground, dt: number, car: V
   const fromHome = Math.sqrt(homeX * homeX + homeZ * homeZ);
   let dx = 0, dz = 0;
   if (danger) {
-    const run = RUN_SPEED * dt * (0.78 + 0.12 * p.scale + .14 * p.phase);
-    dx = awayX * run; dz = awayZ * run;
+    const run = RUN_SPEED * dt * (0.78 + 0.12 * p.scale + .14 * p.phase), ahead = (awayX * vx + awayZ * vz) * inv;
+    let x = awayX, z = awayZ;
+    if (ahead > 0) { // to the side, not on ahead of the car
+      const side = (awayZ * vx - awayX * vz || Math.cos(p.homeYaw) * vx - Math.sin(p.homeYaw) * vz) < 0 ? -.3 : .3;
+      x -= (.85 * vx + vz * side) * ahead; z -= (.85 * vz - vx * side) * ahead;
+      const l = 1 / Math.sqrt(x * x + z * z); x *= l; z *= l;
+    }
+    dx = x * run; dz = z * run;
   } else if (p.hold <= 0 && fromHome > 0) {
     const step = WALK_SPEED * dt * (0.86 + 0.14 * p.scale);
     const walk = Math.min(fromHome, step) / fromHome;
     dx = homeX * walk; dz = homeZ * walk;
     if (step >= fromHome) { p.x = p.homeX; p.z = p.homeZ; dx = 0; dz = 0; }
   }
+  const goX = dx, goZ = dz;
+  // Somebody else came too close (room.ts).
+  if (p.pushX || p.pushZ) { const most = Math.min(1, (danger ? 7 : 2.6) * dt / Math.hypot(p.pushX!, p.pushZ!)); dx += p.pushX! * most; dz += p.pushZ! * most; p.pushX = p.pushZ = 0; }
   p.x += dx; p.z += dz;
 
   if (car && p.floor === undefined && distance < safe + REACTION_PADDING + 0.5) {
@@ -109,7 +120,7 @@ export function updateSpectator(p: Spectator, ground: Ground, dt: number, car: V
   const cheer = called ? 1 : Math.max(0, Math.min(1, (48 - carDist) / 34));
   p.look += (cheer - p.look) * Math.min(1, dt * 5);
   const toCar = carDist > 0.1 && carDist < 55 ? Math.atan2(p.x - cx, p.z - cz) : p.homeYaw;
-  const travelYaw = speed > 0.2 ? Math.atan2(-dx, -dz) : p.homeYaw + wrap(toCar - p.homeYaw) * 0.49;
+  const travelYaw = goX || goZ ? Math.atan2(-goX, -goZ) : speed > 1.8 ? Math.atan2(-dx, -dz) : p.homeYaw + wrap(toCar - p.homeYaw) * 0.49;
   p.yaw += wrap(travelYaw - p.yaw) * Math.min(1, dt * (danger ? 12 : 5));
   const aim = Math.max(-1.16, Math.min(1.16, wrap(toCar - p.yaw)));
   p.head += (aim - p.head) * Math.min(1, dt * 8);
