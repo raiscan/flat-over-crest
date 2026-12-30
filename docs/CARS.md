@@ -56,7 +56,7 @@ from near and a belt from afar), add the car to `REDRAWN` there, and they travel
 - `seat_codriver`: a seat beside the driver that can be taken out. In rallycross the driver is alone: whatever ends in `_codriver` stays at home there (`alone` in `SceneFrame`). Where nobody fits in, leave both out and set `radio` in `CAR_SPEC`: then the corners are called from the service tent (`src/audio/radio.ts`). `test/gfx/codriver.test.ts` knows who sits where
 - at most 57 nodes with something in them. The joints of the people get their own rows after the car's parts.
 
-**The two people** share the same cut as the riders. Give the car a line in [the clothes list](../src/gfx/people/omit.ts).
+**The two people** share [the same cut as the riders](PEOPLE.md). Give the car a line in [the clothes list](../src/gfx/people/omit.ts).
 `sixties` puts the driver in overalls and the reader in a pullover. `plain`, `bright` and `now` give them three generations of racing suit.
 `day` is for ordinary clothes.
 

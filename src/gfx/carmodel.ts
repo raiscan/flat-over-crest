@@ -150,7 +150,7 @@ export class CarModel {
   /** The close drawing can move the steering wheel. Keep the paint when it changes the fit. */
   private seat(nodes: Node[], arms: Arms | null) {
     this.arms = arms;
-    if (!arms) return;
+    if (!arms && !monsterFrame(this.id)) return;
     const next = this.cabin = new Cabin(this.id, nodes, this.parts);
     for (let i = 0; i < this.crew.length; i++) next.crew[i].dyes = this.crew[i].dyes;
     this.crew = next.crew;
@@ -165,7 +165,7 @@ export class CarModel {
   /** where the doors are and hang */ doors = new Map<string, Door>(); /** and bonnet, boot lid or tailgate */ lids = new Map<string, Lid>(); private panes: Pane[] = []; /** parts that swing up with a door: hinge, axis, how far (radians) */ hinges = new Map<string, { pivot: RGB; axis: RGB; angle: number }>();
   /** a blade that comes up with speed: which part, how far (metres), how much it leans (radians) */ popup: { node: string; rise: number; tilt: number } | null = null;
   /** closed simple shape for ray tracing: nine numbers per triangle, car space */ proxy = new Float32Array(0); /** where its spots go, when it has any (dots.ts) */ dots = NO_DOTS; private proxyUv = new Float32Array(0); /** r g b, kind: 0..1 = how shiny, 2 and up = KIND of a lamp */ proxyColor = new Float32Array(0);
-  /** the driver's arms, and what moves them; null: a car nobody holds the wheel of */ arms: Arms | null = null;
+  /** the driver's arms, and what moves them; null: nobody holds the wheel, or it is a monster truck, whose hands `people/steering.ts` moves */ arms: Arms | null = null;
   /** the tyres: how far out their tread lies, half their width; the same behind */ tread: [number, number, number, number] = [0.325, 0.1, 0.325, 0.1];
   get truckWheels() { return isTruck(this.id) || this.id === 'moonster'; }
   /** For tyres of their own shape: which pieces belong to which, and which of them they were drawn with (0 gravel, 1 road) */ get shaped() { return this.truckWheels || quad(this.id) || !!frameOf(this.id) || (CAR_SPEC[this.id].rear?.[0] ?? 0) > 0.5; /* not a car that is only wider behind */ } get pieces() { return this.truckWheels ? TRUCK_PIECES : frameOf(this.id) ? BIKE_PIECE_OF : PIECE_OF; } get fitted() { return frameOf(this.id)?.road ? 1 : 0; }
@@ -234,6 +234,7 @@ export class CarModel {
       // A little moving part, such as a bulb, may have nothing drawn on its pin at the middle distance.
       if (fine) enlist(m.parts, m.index, fine.nodes);
       enlist(m.parts, m.index, far.nodes);
+      m.seat(middle.nodes, null);
       const { radius: r, tyre: w } = CAR_SPEC[id]; m.tread = [r, w, r, w];
       m.lods.push(await m.build(middle.nodes, 1, false));
       m.lods.push(await m.build(far.nodes, 2, false));
@@ -330,9 +331,10 @@ export class CarModel {
           if (truck && first.get(q) === 4) /* copy only the rim indices between road and snow */ { sets.push(k); idx.copyWithin(k, ends[0], ends.at(-1)!); k += ends.at(-1)! - ends[0]; }
           sets.push(k);
         } else if (!glass && wheel(q) >= 0 && !sets.length) ends.push(k);
-        const part = this.index.get(q.name) ?? 0;
+        // The same rubber and steel are used inside and out. Keep the top bit for the dry side of the glass.
+        const part = this.index.get(q.name) ?? 0, cab = !glass && monsterFrame(this.id) && /^(cab$|crew_|steering_wheel$|needle_|seat_codriver$)/.test(q.name) ? 128 : 0;
         for (const p of q.parts) { if (GLASS.has(p.material) !== glass) continue; const mat = this.material(/^needle_/.test(q.name) && !/^(dash|metal)/.test(p.material) ? NEEDLE + p.material : p.material), c = p.position.length / 3, tyre = (!own.length || !!frameOf(this.id) && own[1 + this.fitted]!.includes(q)) && p.material === 'tyre' && wheel(q) >= 0 && !monsterFrame(this.id) ? outline(p.position) : null; if (tyre && this.lods.length !== 1) /* the finest shape there is so far, not the coarsest */ { const { radius, half } = tyre, [r, h, back, wide] = this.tread, behind = wheel(q) > 1; this.tread = !CAR_SPEC[this.id].rear ? [radius, half, radius, half] : behind ? [r, h, radius, half] : [radius, half, back, wide]; }
-          for (let i = 0; i < c; i++) { const o = (v + i) * 36, F = o >> 2, S = o >> 1; f[F] = p.position[i * 3]; f[F + 1] = p.position[i * 3 + 1]; f[F + 2] = p.position[i * 3 + 2]; for (let a = 0; a < 3; a++) s[S + 6 + a] = Math.round(Math.max(-1, Math.min(1, p.normal[i * 3 + a])) * 32767); f[F + 5] = p.uv ? p.uv[i * 2] : 0; f[F + 6] = p.uv ? p.uv[i * 2 + 1] : 0; for (let a = 0; a < 4; a++) u[o + 28 + a] = p.color ? p.color[i * 4 + a] : a === 1 || a === 2 ? 60 : 255; u[o + 32] = part; const d = glass && q.name === 'glass' && paneAt(panes, p.position, p.normal, i); if (d) { u[o + 32] = this.index.get(d.name) ?? part; for (let a = 0; a < 3; a++) f[F + a] -= d.at[a]; } u[o + 33] = mat; if (tyre) { u[o + 34] = tyre.under[i]; u[o + 35] = tyre.lean[i]; } }
+          for (let i = 0; i < c; i++) { const o = (v + i) * 36, F = o >> 2, S = o >> 1; f[F] = p.position[i * 3]; f[F + 1] = p.position[i * 3 + 1]; f[F + 2] = p.position[i * 3 + 2]; for (let a = 0; a < 3; a++) s[S + 6 + a] = Math.round(Math.max(-1, Math.min(1, p.normal[i * 3 + a])) * 32767); f[F + 5] = p.uv ? p.uv[i * 2] : 0; f[F + 6] = p.uv ? p.uv[i * 2 + 1] : 0; for (let a = 0; a < 4; a++) u[o + 28 + a] = p.color ? p.color[i * 4 + a] : a === 1 || a === 2 ? 60 : 255; u[o + 32] = part; const d = glass && q.name === 'glass' && paneAt(panes, p.position, p.normal, i); if (d) { u[o + 32] = this.index.get(d.name) ?? part; for (let a = 0; a < 3; a++) f[F + a] -= d.at[a]; } u[o + 33] = mat | cab; if (tyre) { u[o + 34] = tyre.under[i]; u[o + 35] = tyre.lean[i]; } }
           for (let i = 0; i < p.index.length; i++) idx[k + i] = p.index[i] + v; k += p.index.length; v += c;
           if (live && v >= checkAt) {
             if (performance.now() - since > 4) { await breathe(); since = performance.now(); }

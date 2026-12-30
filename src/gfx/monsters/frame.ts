@@ -217,5 +217,6 @@ function chassis(k: Kit) {
 }
 
 export function frame(k: Kit, electric = false, rim?: string) {
-  runningGear(k, rim); chassis(k); if (electric) battery(k); else engine(k); seat(k);
+  runningGear(k, rim); chassis(k); if (electric) battery(k); else engine(k);
+  k.part('cab', [0, 0, 0], () => seat(k));
 }

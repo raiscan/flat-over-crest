@@ -7,7 +7,7 @@ import { type Node, parseGLB } from '../../src/gfx/glb.ts';
 import { steering } from '../../src/sim/tuning.ts';
 import { Cabin } from '../../src/gfx/people/cabin.ts';
 import { measureCabin } from '../../src/gfx/people/seats.ts';
-import { Cut, Panel, Piece, bind, stride } from '../../src/gfx/people/cut.ts';
+import { CUFF, Cut, Panel, Piece, bind, stride } from '../../src/gfx/people/cut.ts';
 import { body } from '../../src/gfx/people/body.ts';
 import { driving } from '../../src/gfx/people/steering.ts';
 
@@ -148,10 +148,11 @@ function ring(panel: Panel, bone: number, along: number): V {
 }
 const cuffs = [7,2].map((bone,i) => ({ fore: ring(Panel.Sleeve,bone,.587), hand: ring(Panel.Driving,13-i,.139) }));
 function fit(cabin: Cabin, held: ReturnType<typeof hold>, i: number) {
-  const { pins, width, cloth: { joints } } = cabin.pilot, { fore, hand } = cuffs[i];
+  const { pins, width } = cabin.pilot, { fore, hand } = cuffs[i];
   const sleeve = pins[i ? 2 : 7], glove = pins[13-i], wrist = held[i*3+1].at;
   const end = plus(sleeve.at, turned(sleeve.q,[fore[0]*width,fore[1]*sleeve.stretch,fore[2]*width]));
-  const start = plus(glove.at, turned(glove.q,[(hand[0]+(i?-1:1)*joints[44])*width,(hand[1]+joints[45])*width,(hand[2]+joints[46])*width]));
+  const cuff = plus(sleeve.at, turned(sleeve.q,[0,-CUFF*sleeve.stretch,0]));
+  const start = plus(cuff, turned(glove.q,[(hand[0]-(i?-1:1)*.104)*width,(hand[1]-.114)*width,(hand[2]+.012)*width]));
   expect(far(start,wrist)).toBeLessThan(1e-5);
   expect(far(end,start)).toBeLessThan(.002);
 }

@@ -11,9 +11,9 @@ const normal = ([x,y,z]: V): V => { const d = hypot(x,y,z); return [x/d,y/d,z/d]
 export function driving(k: Cut) {
   for (const s of [-1, 1]) {
     const bone = s < 0 ? 12 : 13;
-    function point(x: number, y: number, z: number, u: number, v: number, shade: number, wear: number) {
-      const t = unit((v-22) / 116);
-      return stitch([s * (.19 + .001*x), grip + .001*y, .001*z], .001*u, .001*v, bone, bone, t*t*(3-2*t), shade, wear, .44);
+    function point(x: number, y: number, z: number, u: number, v: number, shade: number, wear: number, flex = 0, along = v) {
+      const t = unit((along-22) / 116);
+      return stitch([s * (.19 + .001*x), grip + .001*y, .001*z], .001*u, .001*v, bone, bone, t*t*(3-2*t), shade, wear, .44, flex);
     }
     // Distance along the back of the hand, centre, half-width and depth, sweep of the thumb side.
     const palm = [
@@ -53,7 +53,9 @@ export function driving(k: Cut) {
       k.sew(Piece.Wheel, side[2] ? Panel.Thumb : Panel.Finger, ring, bends.map((_, i) => i), (a,i) => {
         const {x,y,z,r,u,v,d} = bends[i], dx = r*cos(a), dy = r*sin(a);
         const shade = .946 + .059 * cos(2*a) - .19 * hill((d-66)/5) - .118 * hill((d-104)/5);
-        return point(x + dx*u[0] + dy*v[0], y + dx*u[1] + dy*v[1], z + dx*u[2] + dy*v[2], a*11, -d, shade, .39 + .19 * cos(d * .146));
+        // Bend the roots with the back of the hand. The grain still runs along each finger.
+        const along = .6*x + .8*y - 9;
+        return point(x + dx*u[0] + dy*v[0], y + dx*u[1] + dy*v[1], z + dx*u[2] + dy*v[2], a*11, -d, shade, .39 + .19 * cos(d * .146), side[2] ? 0 : unit((z+7)/21), along);
       }, s < 0);
     }
     for (let i = 0; i < 4; i++) {

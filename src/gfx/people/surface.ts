@@ -1,6 +1,6 @@
 import { SHIN } from '../shed/crew.ts';
 import { Cloth } from './cloth.ts';
-import { bones, Panel, Suit } from './cut.ts';
+import { bones, CUFF, Panel, Suit } from './cut.ts';
 import type { SurfaceDef } from '../surface.ts';
 
 /** Turn round the joint by a share of the angle. Averaging positions here flattens an elbow on a tight bend.
@@ -16,6 +16,35 @@ vec3 bend(int frame, float time, out vec3 normal, out float squeeze) {
   vec4 a = uBones[int(aExtra.x)], b = uBones[int(aExtra.y)];
   int elbow = b.w < 0.0 ? int(-b.w) - 1 : int(b.w);
   vec4 low = texelFetch(uParts, ivec2(frame, elbow), 0), at = texelFetch(uParts, ivec2(frame+1, elbow), 0);
+  if (aExtra.w >= ${Panel.Driving}u) {
+    // The knuckles and fingers keep their place on the wheel. Follow the end of
+    // the forearm at the wrist, including in the previous frame for motion blur.
+    vec3 hand = aPosition - b.xyz;
+    vec3 n = aNormal;
+    float open = span(elbow, frame) - 1.0;
+    if (open > 0.0 && aExtra.w == ${Panel.Thumb}u) {
+      hand.y += .004 * smoothstep(.0, .02, hand.z) * open;
+    } else if (open > 0.0 && aColor.w > 0.0) {
+      // Bend just the last two joints over a passing spoke.
+      float angle = 1.16 * aColor.w * open;
+      vec2 joint = vec2(-.032, .001);
+      mat2 curl = mat2(cos(angle), sin(angle), -sin(angle), cos(angle));
+      hand.yz = joint + curl * (hand.yz-joint);
+      n.yz = curl * n.yz;
+    }
+    vec3 p = at.xyz + qrot(low, hand * uEase.w);
+    if (aExtra.z > 0u) {
+      bool left = aExtra.y == 12u;
+      int fore = int(left ? uBones[2].w : uBones[7].w);
+      vec3 elbowAt = texelFetch(uParts, ivec2(frame+1, fore), 0).xyz;
+      vec4 sleeve = texelFetch(uParts, ivec2(frame, fore), 0);
+      vec3 end = elbowAt + qrot(sleeve, vec3(0.0, -${CUFF.toFixed(3)} * span(fore,frame), 0.0));
+      vec3 cuff = vec3(left ? -.104 : .104, .114, -.012);
+      p += (end - at.xyz - qrot(low, cuff * uEase.w)) * (float(aExtra.z)/255.0);
+    }
+    normal = qrot(low, n); squeeze = 0.0;
+    return p;
+  }
   // From the saddle the upper arm is hidden. Its old turn must not tug the cuff in the next picture.
   bool lowerOnly = uEase.w == 0.0 && (uFit.w < -1.5 || (uFit.w < 0.0 && aExtra.w == ${Panel.Sleeve}u));
   vec4 high = aExtra.x == aExtra.y || lowerOnly ? low : texelFetch(uParts, ivec2(frame, int(a.w)), 0);
@@ -68,10 +97,7 @@ vec3 bend(int frame, float time, out vec3 normal, out float squeeze) {
       shift = (1.0 - weight) * (seat + qrot(high, b.xyz * vec3(width,upper,width)) - at.xyz);
       lengthwise = mix(upper, lower, weight);
     }
-    if (aExtra.w >= ${Panel.Driving}u) {
-      p += uBones[11].xyz * weight * vec3(aExtra.x == 12u ? -1.0 : 1.0, 1, 1);
-      lengthwise = width;
-    } else if (aExtra.x >= 12u) {
+    if (aExtra.x >= 12u) {
       // The reader's gauntlet turns back into the sleeve.
       int fore = int(aExtra.x == 12u ? uBones[2].w : uBones[7].w);
       vec4 sleeve = texelFetch(uParts, ivec2(frame, fore), 0);

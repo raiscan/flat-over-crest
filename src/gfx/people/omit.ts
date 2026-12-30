@@ -43,7 +43,8 @@ export const clothes: Partial<Record<string, Clothes>> = {
   baram: now, blur: now, cattlegrid: now, cricket: now, dressrehearsal: now, fubuki: now, gale: now, halfstep: now,
   hedgefund: now, knucklebone: now, midge: now, oni: now, passe: now, pietrisco: now, quickmarch: now, shortcrust: now,
   tarn: now, teatime: now, tentpeg: now, treeline: now, trophee: now, twostep: now, vesper: now,
-} satisfies Record<Exclude<CarId, 'stilts' | 'pogo' | 'moonster' | 'sixpence'>, Clothes>;
+  stilts: now, pogo: bright, moonster: now, sixpence: now,
+} satisfies Record<CarId, Clothes>;
 
 /** The names and pivots stay with the machine. They feed the same pose table as the head, bars and pegs. */
 export const joint = (name: string) => name === 'silk' || name === 'woolly' || /^crew_[a-z]+_(chest|scarf|(arm|sleeve|thigh|shin|boot)_[LR])$/.test(name);
