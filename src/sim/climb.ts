@@ -143,8 +143,9 @@ export class HillBike implements Vehicle {
     this.place(0);
   }
 
-  /** With full help the rider leans on the bars and the planks are only a bump. Not on Hard Cheese. */
-  private get bucks() { return !!this.cheese || this.aids.lane < 4; }
+  /** Outside Hard Cheese the planks are only a bump with full help, where the rider leans on the bars, and on the steam bike. That hasn't the
+   * pull to lift its front wheel. */
+  private get bucks() { return !!this.cheese || this.aids.lane < 4 && this.id !== 'kettle'; }
   /** Time to let go: the planks are just ahead, or have lifted the front wheel, and the throttle is still open. */
   get ease() {
     const left = PLANKS[this.hill.hill] - this.s;

@@ -129,6 +129,13 @@ test('the front wheel comes up on the planks and there is half a second to let g
   }
 });
 
+test('the steam bike chugs over the planks with the throttle open', async () => {
+  const grass = HILLS[1], land = await generateStage(grass), v = new HillBike(land, createGround(land), 'kettle'), hands = rider(grass, 'kettle', 'wide', 'off');
+  v.setAids(LEVELS.off); v.step(1, hands.gate, []);
+  while (!v.end && v.state.s < PLANKS.grass + 5) { v.step(.05, hands.ride(v.state), []); expect(v.ease).toBeFalse(); }
+  expect(v.end).toBeNull();
+});
+
 test('a child can earn bronze on any garage bike and steer for silver', () => {
   for (const id of CLIMBERS) {
     const v = new HillBike(stage, ground, id), rides = Array.from({ length: 10 }, (_, i) => trial(v, 'first', 'full', i));

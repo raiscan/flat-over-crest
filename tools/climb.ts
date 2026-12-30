@@ -52,11 +52,12 @@ export function rider(hill: Hill, id: Bike, way: Rider, help: Help, go = 0, aim 
   // On the dune most take the rib in front. The two slowest motors and the pedals can go round the left.
   const lane = first ? go % 8 === 0 ? -1 : go % 8 === 1 ? 1 : 0 : feet || id === 'kettle' || id === 'conker' ? -1 : id === 'toaster' ? 1 : 0;
   // Dodge to the right of the big cheese. The heavy bikes need the short grass sooner.
-  const heavy = id === 'longweekend' || id === 'kettle', across = heavy ? 3.8 : 4.1;
+  // Long Weekend is slow to turn, and its back wheel gets to the planks a moment later.
+  const long = id === 'longweekend', heavy = long || id === 'kettle', across = heavy ? 3.8 : 4.1;
   const back = (s: number) => heavy ? smoothstep(58, id === 'kettle' ? 86 : 83, s) : smoothstep(67, 90, s);
   const want = (s: number) => cheese ? (across + a) * smoothstep(14, 48, s) - (across + a - b) * back(s) + (c - b) * smoothstep(86, 104, s) :
     rock ? shelf(s) + a + (b - a) * smoothstep(61, 78, s) + (c - b) * smoothstep(81, 97, s) :
-    grass ? (-4.6 + a) * smoothstep(0, 60, s) + (8.75 + b - a) * smoothstep(61, 82, s) - (9.32 + b - c) * (first ? smoothstep(89, 104, s) : smoothstep(81, 100, s)) :
+    grass ? (-4.6 + a) * smoothstep(0, 60, s) + (8.75 + b - a) * smoothstep(61, 82, s) - (9.32 + b - c) * (first ? smoothstep(89, 104, s) : long ? smoothstep(79, 97, s) : smoothstep(81, 100, s)) :
     spine(s, lane) + a + (b - a) * smoothstep(55, 71, s) + (c - b) * smoothstep(78, 94, s);
   const rate = .65 - .06 * LEVELS[help].lane;
   // With one correction, set the heading at the gate to the nearest tick at full lock.
@@ -83,7 +84,7 @@ export function rider(hill: Hill, id: Bike, way: Rider, help: Help, go = 0, aim 
       const time = (lip - s) / Math.max(sand ? 2.8 : .9, forward) - delay * .05 - early;
       hand.throttle = gas[k];
       const slow = (rock || cheese) && v < 4.5;
-      const clear = slow ? time > .16 || time < (cheese ? -.18 : -.42) : time > .26 || time < -.10;
+      const clear = slow ? time > .16 || time < (cheese ? -.18 : -.42) : time > .26 || time < (long ? -.14 : -.10);
       const ease = !sand && v < 4.5 ? rock ? .58 : .5 : .18;
       gas[k] = first || way === 'wide' || clear ? 1 : ease;
     }
@@ -203,7 +204,8 @@ function table(hill: Hill, bikes: Bike[], rides: Trial[], check: boolean) {
     if (through) fail(id + ' straight through, ' + through.way + ', ' + through.help + ', aim ' + through.line.toFixed(3) + '°, row ' + through.go);
     const once = gs.find(x => x.way === 'once' && x.why === 'top');
     if (once) fail(id + ' one correction, ' + once.help + ', row ' + once.go % 3 + ', ' + JSON.stringify(touches[Math.floor(once.go / 3)]));
-    if (bronze < 72 || gold > 8) fail(id + ' first evening');
+    // The bikes from the shed ride for fun and win nothing.
+    if (bronze < 72 || gold > (inGarage(id) ? 8 : 16)) fail(id + ' first evening');
     if (exact.length < 36 || target && (time >= target || time < target * .86)) fail(id + ' check the time on the good line');
     if (target) {
       if (Math.min(...wins) < 8) fail(id + ' no reliable way up without help');
