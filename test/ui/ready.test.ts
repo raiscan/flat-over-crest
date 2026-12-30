@@ -131,4 +131,14 @@ test('returning to the hills after the mountain and clicking another hill starts
   banks[4]!.fire('pointerenter', { pointerType: 'mouse' });
   ride.click();
   expect(g.did.at(-1)).toBe('start ' + HILLS[0]!.id);
+  // Keyboard and controller navigation after the mouse rests over another tile.
+  g.ui.go('hills');
+  banks[0]!.click();
+  banks[4]!.fire('pointerenter', { pointerType: 'mouse' });
+  g.ui.nav('right', 'keyboard'); g.ui.nav('ok', 'keyboard');
+  expect(g.did.at(-1)).toBe('start ' + HILLS[1]!.id);
+  g.ui.go('hills');
+  banks[4]!.fire('pointerenter', { pointerType: 'mouse' });
+  g.ui.nav('right', 'gamepad'); g.ui.nav('ok', 'gamepad');
+  expect(g.did.at(-1)).toBe('start ' + HILLS[2]!.id);
 });
