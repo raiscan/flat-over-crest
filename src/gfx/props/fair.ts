@@ -129,12 +129,12 @@ export function direct(p: Spectator, race: CheeseFrame, car: VehicleState | null
 }
 
 /** What the hands of a volunteer do, and of everybody who sees a cheese go by or smells one. Metres in the resting trunk, see hands.ts. */
-export function duty(p: Spectator, style: number) {
+export function duty(p: Spectator, style: number, has: number) {
   const job = p.duty, L = armLength(style), H = handSize(style), sx = shoulder(style, 0), sy = shoulder(style, 1), sz = shoulder(style, 2);
   if (!job) {
-    if (p.point && p.point < 0) { // thumb and forefinger on the nose
-      before(0, .082, -.158);
-      carry(1, -p.point, style, Grip.Pinch, V[0], V[1], V[2], .86, 0, .51, -.12, 1, .10, .7, -1, .1);
+    if (p.point && p.point < 0) { // thumb and forefinger on the nose, if there is a hand to spare
+      const hand = has ? 0 : 1; before(0, .082, -.158);
+      if (has !== 3 && has !== 5) carry(hand, -p.point, style, Grip.Pinch, hand ? V[0] : -V[0], V[1], V[2], .86, 0, .51, -.12, 1, .10, .7, -1, .1);
     } else if (p.point) { reach(0, p.point, sx + L * .38, sy + L * .46, sz - L * .80, .7, -.6, 0); face(0, p.point, .38, .48, -.80, -.5, -.8, 0); grasp(0, p.point, Grip.Point); }
     return;
   }

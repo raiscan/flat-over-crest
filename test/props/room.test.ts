@@ -43,16 +43,35 @@ test('a balcony holds as many as can stand side by side, at its rail and nowhere
 });
 
 test('when a car comes nobody runs through anybody, and they all find their way back', () => {
-  const people = lay([crowd(0,-24,30,7)]).map(p => ({ ...p })), jostle = new Jostle(people), car = { pos: [4.2,0,90], vel: [0,0,-31] } as unknown as VehicleState;
-  let through = 0, ran = 0;
-  for (let frame = 0; frame < 1500; frame++) {
-    car.pos[2] -= 31/60;
-    for (const p of people) updateSpectator(p,flat,1/60,car.pos[2] > -200 ? car : null);
-    jostle.step();
-    ran = Math.max(ran,people.filter(p => p.escaping).length);
-    for (let i = 0; i < people.length; i++) for (let j = i+1; j < people.length; j++) if (Math.hypot(people[i].x-people[j].x,people[i].z-people[j].z) < .3) through++;
+  for (const seed of [5,7,18,43]) {
+    const people = lay([crowd(0,-24,30,seed)]), jostle = new Jostle(people), car = { pos: [4.2,0,90], vel: [0,0,-31] } as unknown as VehicleState;
+    let ran = 0, least = 9;
+    for (let frame = 0; frame < 1500; frame++) {
+      car.pos[2] -= 31/60;
+      for (const p of people) updateSpectator(p,flat,1/60,car.pos[2] > -200 ? car : null);
+      jostle.step(flat);
+      ran = Math.max(ran,people.filter(p => p.escaping).length);
+      for (let i = 0; i < people.length; i++) for (let j = i+1; j < people.length; j++) {
+        const p = people[i], q = people[j]; least = Math.min(least,Math.hypot(p.x-q.x,p.z-q.z)/(p.scale+q.scale));
+      }
+    }
+    expect(ran).toBeGreaterThan(8);
+    expect(least).toBeGreaterThan(.2); // two adults come no nearer than 40 cm, not for a single picture
+    for (const p of people) expect(Math.hypot(p.x-p.homeX,p.z-p.homeZ)).toBeLessThan(.01);
   }
-  expect(ran).toBeGreaterThan(8);
-  expect(through/1500).toBeLessThan(.03);
-  for (const p of people) expect(Math.hypot(p.x-p.homeX,p.z-p.homeZ)).toBeLessThan(.01);
+});
+
+test('whoever stands at a wall stays there when others squeeze past on their way home', () => {
+  const people = lay([crowd(0,-9,18,3)],[],[7,3,7,-12,.1,2,Hit.Wall]), jostle = new Jostle(people), there = people.filter(p => p.walled);
+  expect(there.length).toBeGreaterThan(4);
+  for (const p of there) for (const q of p.near!.map(i => people[i])) {
+    if (q.walled) continue;
+    q.x = p.x-.3; q.z = p.z; // somebody else comes back right in front of them
+    for (let i = 0; i < 1500 && (q.x !== q.homeX || q.z !== q.homeZ); i++) {
+      for (const o of people) updateSpectator(o,flat,1/60,null);
+      jostle.step(flat);
+      for (const o of there) expect([o.x,o.z]).toEqual([o.homeX,o.homeZ]);
+    }
+    expect([q.x,q.z]).toEqual([q.homeX,q.homeZ]);
+  }
 });

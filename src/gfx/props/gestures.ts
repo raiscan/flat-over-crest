@@ -1,7 +1,7 @@
 import type { Spectator } from './crowd.ts';
 import { duty } from './fair.ts';
 import { along, Grip, SEATS } from './grip.ts';
-import { ahead, armLength, before, carry, face, grasp, handSize, put, reach, relax, shoulder, spot, V, way, wrist } from './hands.ts';
+import { ahead, armLength, before, carry, face, grasp, handSize, put, reach, relax, shared, shoulder, spot, V, way, wrist } from './hands.ts';
 
 /** How somebody is just now. Written by pose.ts: everything between 0 and 1, but for the swings. */
 export const mood = {
@@ -14,7 +14,7 @@ export const mood = {
 const LENS = along(SEATS[Grip.Shutter]!, 0, .083, .015);
 const HOLDS = [Grip.Rest, Grip.Phone, Grip.Pole, Grip.Shutter, Grip.Cup, Grip.Side, Grip.Can, Grip.Pole];
 const { sin, cos, max, min, abs } = Math;
-const late = (w: number) => max(0, w * 4 - 3);
+const late = (w: number) => { w = max(0, w * 3 - 2); return w * w * (3 - 2 * w); };
 let folded = 0, filming = 0;
 
 /**
@@ -77,7 +77,7 @@ export function gestures(p: Spectator, style: number, figures: ArrayLike<number>
       const up = .2 + .8 * m.level * m.still, across = has === 5; before(0, .104, -.125); const ex = V[0], ey = V[1], ez = V[2];
       before(across ? 0 : .02, .055 + .02 * own - .30 * (1 - up), -.135 - (across ? .30 : .27) * k + .05 * (1 - up));
       const x = V[0], y = V[1], z = V[2], nx = ex - x, ny = ey - y, nz = ez - z, l = nx * nx + ny * ny + nz * nz, d = ny / l;
-      if (across) carry(1, m.film, style, Grip.Side, x, y, z, -nx * d, 1 - ny * d, -nz * d, -nx, -ny, -nz, .7, -1, .2);
+      if (across) { shared(style, Grip.Side, x, y, z, -nx * d, 1 - ny * d, -nz * d, -nx, -ny, -nz); carry(1, m.film, style, Grip.Side, V[0], V[1], V[2], -nx * d, 1 - ny * d, -nz * d, -nx, -ny, -nz, .7, -1, .2); }
       else carry(1, m.film, style, Grip.Phone, x, y, z, nz, 0, -nx, -nx * d, 1 - ny * d, -nz * d, .45, -1, .3);
     }
   }
@@ -105,7 +105,8 @@ export function gestures(p: Spectator, style: number, figures: ArrayLike<number>
       reach(side, w, sx + L * (.40 + .16 * wave), sy + L * .72, sz - L * .26, 1, -.5, .1); face(side, w, .10 + .42 * wave, 1, -.10, x * .8 - .1, 0, -1); grasp(side, w, Grip.Wave);
     } else { reach(side, w, sx + L * .20, sy + L * (.54 + .24 * wave), sz - L * .42, .8, -.8, .1); face(side, w, .05, 1, -.25 - .15 * wave, -.75, 0, -.66); grasp(side, w, Grip.Fist); } // a fist in the air
   }
-  if (p.duty || p.point) duty(p, style);
+  if (p.duty || p.point) duty(p, style, has);
+  if (p.point) folded *= 1 - abs(p.point); // one of the folded hands is needed
   if (m.leap > 0) for (let side = 0; side < 2; side++) {
     reach(side, m.leap, sx + L * (side ? .66 : .72), sy + L * (side ? .24 : .12), sz - L * (side ? .30 : .38), .4, -1, .3); wrist(side, m.leap, 1.0, -.35);
     if (!(side && has)) grasp(side, m.leap, Grip.Wave);

@@ -4,7 +4,7 @@ import { Grip, SEATS, type Seat } from './grip.ts';
  * Arms, wrists and hands of the people at the road. Everything here is a right arm, in metres and in the resting trunk: x runs outwards,
  * y up, z back. A left arm is the mirror image of one.
  */
-const { sin, cos, sqrt, min, max, abs, atan2 } = Math;
+const { sin, cos, sqrt, min, max, abs, atan2, acos } = Math;
 
 /** Quaternion that turns the rest axes (length a, hinge n) into the new ones (length b, hinge m), left in Q. */
 export const Q = new Float64Array(4);
@@ -113,6 +113,15 @@ export function carry(side: number, w: number, style: number, grip: Grip, ox: nu
   reach(side, w, ox - V[0], oy - V[1], oz - V[2], ex, ey, ez); towards(side, w); grasp(side, w, grip);
 }
 
+/** A thing for both hands, one at either end, has to stay where the left one gets to: leaves in V where that is. The way out and the two axes are those of carry(). */
+export function shared(style: number, grip: Grip, ox: number, oy: number, oz: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number) {
+  const { o, a, b } = SEATS[grip] as Seat, k = handSize(style), i = style * ARM; let l = 1 / sqrt(ax * ax + ay * ay + az * az); ax *= l; ay *= l; az *= l;
+  const d = ax * bx + ay * by + az * bz; bx -= d * ax; by -= d * ay; bz -= d * az; l = 1 / sqrt(bx * bx + by * by + bz * bz); bx *= l; by *= l; bz *= l;
+  const u = k * (o[0] * a[0] + o[1] * a[1] + o[2] * a[2]), v = k * (o[0] * b[0] + o[1] * b[1] + o[2] * b[2]), w = -k * (o[0] * (a[1] * b[2] - a[2] * b[1]) + o[1] * (a[2] * b[0] - a[0] * b[2]) + o[2] * (a[0] * b[1] - a[1] * b[0]));
+  const x = ox - u * ax - v * bx - w * (ay * bz - az * by) + arms[i], y = oy - u * ay - v * by - w * (az * bx - ax * bz) - arms[i + 1], z = oz - u * az - v * bz - w * (ax * by - ay * bx) - arms[i + 2];
+  const far = sqrt(x * x + y * y + z * z), over = max(0, 1 - .985 * armLength(style) / far); V[0] = ox - x * over; V[1] = oy - y * over; V[2] = oz - z * over;
+}
+
 /** The head's own turn in the trunk. Then a way or a point in front of the face, seen from the neck and coming along with it (x to the right). */
 const nod = new Float64Array(4); let neckY = 0, neckZ = 0;
 export function head(q: ArrayLike<number>, y: number, z: number) { for (let k = 0; k < 4; k++) nod[k] = q[k]; neckY = y; neckZ = z; }
@@ -146,15 +155,15 @@ export function place(data: Float32Array, base: number, joint: number, parent: n
 
 /**
  * Neighbours. The space between two people is divided by an upright plane (room.ts): its way, seen in the resting trunk with x to the
- * right, and how far the owner's side goes. No elbow, hand or finger crosses it. `room`: what that leaves to the left and to the right.
+ * right, and how far the owner's side goes. No elbow, hand or finger crosses it. But an arm always keeps some place `beside` its own
+ * body, which goes `wide` to the side and `deep` to the front.
  */
-const borders = new Float64Array(4 * 12); let many = 0;
-export const room = new Float64Array(2);
-export function alone() { many = 0; room[0] = room[1] = 9; }
-export function border(x: number, y: number, z: number, far: number) {
-  if (many === 12 || far > 1.05) return;
+const borders = new Float64Array(4 * 12); let many = 0, wide = 0, deep = 0, high = 0;
+/** Before the arms of the next one: how large the body is, nobody beside it yet, and so many seconds since their last picture. */
+export function begin(seconds: number, style: number, x: number, z: number) { many = 0; wide = x; deep = z; high = arms[style * ARM + 1]; passed = seconds; }
+export function border(x: number, y: number, z: number, far: number, beside: number) {
+  if (many === 12 || far > 1.05) return; far = max(far, sqrt(x * x * wide * wide + z * z * deep * deep) + y * high + beside);
   borders[4 * many] = x; borders[4 * many + 1] = y; borders[4 * many + 2] = z; borders[4 * many++ + 3] = far;
-  if (abs(x) > .5) { const side = x > 0 ? 1 : 0; room[side] = min(room[side], far / abs(x)); }
 }
 /** What sticks out beside the hand that holds it. */
 const WIDE: Partial<Record<Grip, number>> = { [Grip.Side]: .06, [Grip.Pole]: .02, [Grip.Can]: .02, [Grip.Wave]: .03 };
@@ -167,39 +176,70 @@ export function spot(side: number, x: number, y: number, z: number) {
 }
 export function way(side: number, x: number, y: number, z: number) { rotate(got, side * 8, x, y, z); V[0] = -V[0]; }
 
+/**
+ * Arms swing, they don't jump: a hand moves no faster than this in metres a second, elbow, forearm and hand turn no faster in radians a second.
+ * For that they look at their last picture, unless it is more than a second old. The elbow's place and the forearm's turn are kept in the
+ * unused fourth numbers of trunk and legs.
+ */
+const MOVE = 5, ELBOW = 10, ROLL = 14, HAND = 18, KEPT = [0, 5, 6, 7, 8, 9, 10, 11].map(joint => ROOT + joint * 8 + 7); let passed = 9;
+/** The last picture's arm as today's trunk sees it: the turn of the hand, the wrist, the elbow (from the shoulder), the forearm's turn. */
+const last = new Float64Array(11), back = new Float64Array(4);
+function recall(data: Float32Array, base: number, side: number, s: number) {
+  const r = base + ROOT, i = r + (12 + side) * 8, a = back[0] = -data[r], b = back[1] = -data[r + 1], c = back[2] = -data[r + 2], w = back[3] = data[r + 3], x = data[i], y = data[i + 1], z = data[i + 2], v = data[i + 3];
+  last[0] = w * x + a * v + b * z - c * y; last[1] = s * (w * y - a * z + b * v + c * x); last[2] = s * (w * z + a * y - b * x + c * v); last[3] = w * v - a * x - b * y - c * z;
+  rotate(back, 0, data[i + 4] - data[r + 4], data[i + 5] - data[r + 5], data[i + 6] - data[r + 6]); last[4] = s * V[0]; last[5] = V[1]; last[6] = V[2];
+  for (let k = 0; k < 4; k++) last[7 + k] = data[base + KEPT[side * 4 + k]];
+}
+
+const mirror = (s: number) => { if (s < 0) { Q[1] = -Q[1]; Q[2] = -Q[2]; } };
+
 /** Joints 2 3 are the left arm, 4 5 the right one, 12 and 13 the hands. */
 export function arm(data: Float32Array, base: number, style: number, side: number) {
   const o = style * ARM, w = side * SLOT, s = side ? 1 : -1, joint = 2 + side * 2;
-  const sx = arms[o], sy = arms[o + 1], sz = arms[o + 2], a = arms[o + 9], b = arms[o + 10], full = a + b;
+  const sx = arms[o], sy = arms[o + 1], sz = arms[o + 2], a = arms[o + 9], b = arms[o + 10], full = a + b, old = passed < 1; if (old) recall(data, base, side, s);
   let hx = wish[w] - sx, hy = wish[w + 1] - sy, hz = wish[w + 2] - sz, d = sqrt(hx * hx + hy * hy + hz * hz);
   if (many) {
-    // Fingers that are turned to something reach on from the wrist, others go the way of the arm.
-    const held = wish[w + HELD], long = .18 * arms[o + 20], wide = .045 + (WIDE[wish[w + GRIP] as Grip] ?? 0), fx = hx / (d + .01), fy = hy / (d + .01), fz = hz / (d + .01);
-    rotate(wish, w + TURN, 0, long, 0); const lx = V[0] * held + fx * long * (1 - held), ly = V[1] * held + fy * long * (1 - held), lz = V[2] * held + fz * long * (1 - held);
+    // Fingers that are turned to something reach on from the wrist. Others go the way of the arm, and that turns when the wrist gives way.
+    const g = w + GRIP, held = wish[w + HELD], long = .18 * arms[o + 20], thick = .045 + (WIDE[wish[g] as Grip] ?? 0) * (1 - wish[g + 2]) + (WIDE[wish[g + 1] as Grip] ?? 0) * wish[g + 2], on = 1 + (1 - held) * long / (d + .01);
+    rotate(wish, w + TURN, 0, long * held, 0); const lx = V[0], ly = V[1], lz = V[2];
     for (let pass = 0; pass < 2; pass++) for (let i = 0; i < many; i++) {
-      const x = s * borders[4 * i], y = borders[4 * i + 1], z = borders[4 * i + 2], over = x * (sx + hx) + y * (sy + hy) + z * (sz + hz) + max(0, x * lx + y * ly + z * lz) + wide - borders[4 * i + 3];
-      if (over > 0) { hx -= x * over; hy -= y * over; hz -= z * over; }
+      const x = s * borders[4 * i], y = borders[4 * i + 1], z = borders[4 * i + 2], left = borders[4 * i + 3] - x * sx - y * sy - z * sz - max(0, x * lx + y * ly + z * lz) - thick;
+      const over = x * hx + y * hy + z * hz - (left > 0 ? left / on : left); if (over > 0) { hx -= x * over; hy -= y * over; hz -= z * over; }
     }
     d = sqrt(hx * hx + hy * hy + hz * hz);
+  }
+  if (old) {
+    const x = last[4] - sx, y = last[5] - sy, z = last[6] - sz, far = sqrt((hx - x) ** 2 + (hy - y) ** 2 + (hz - z) ** 2);
+    if (far > MOVE * passed) { const k = MOVE * passed / far; hx = x + (hx - x) * k; hy = y + (hy - y) * k; hz = z + (hz - z) * k; d = sqrt(hx * hx + hy * hy + hz * hz); }
   }
   if (d < 1e-4) { hy = -full; hx = hz = 0; d = full; }
   const len = min(full * .994, max(full * .30, d)); hx /= d; hy /= d; hz /= d;
   let px = wish[w + 3], py = wish[w + 4], pz = wish[w + 5]; const along = px * hx + py * hy + pz * hz;
   px -= along * hx; py -= along * hy; pz -= along * hz; const pl = sqrt(px * px + py * py + pz * pz) || 1; px /= pl; py /= pl; pz /= pl;
   const u = (len * len + a * a - b * b) / (2 * len), h = sqrt(max(0, a * a - u * u));
+  let lx = px, ly = py, lz = pz; // where the elbow was, seen along the arm as it is now: that of a bent arm keeps its place, that of a straight one its side
+  if (old) {
+    const vx = last[4] - sx, vy = last[5] - sy, vz = last[6] - sz, m = (last[7] * vx + last[8] * vy + last[9] * vz) / (vx * vx + vy * vy + vz * vz + 1e-6);
+    let x = last[7] - m * vx, y = last[8] - m * vy, z = last[9] - m * vz; const t = max(0, min(1, sqrt(x * x + y * y + z * z) * 12 - .7)) * m;
+    x += t * vx; y += t * vy; z += t * vz; const k = x * hx + y * hy + z * hz; x -= k * hx; y -= k * hy; z -= k * hz; const l = sqrt(x * x + y * y + z * z);
+    if (l > .003) { lx = x / l; ly = y / l; lz = z / l; }
+  }
   if (h > .01) for (let i = 0; i < many; i++) { // the elbow turns round the line from shoulder to wrist until it is on its own side
     const x = s * borders[4 * i], y = borders[4 * i + 1], z = borders[4 * i + 2], k = x * hx + y * hy + z * hz; let qx = x - k * hx, qy = y - k * hy, qz = z - k * hz; const ql = sqrt(qx * qx + qy * qy + qz * qz);
     if (ql < .1) continue; qx /= ql; qy /= ql; qz /= ql;
     const most = max(-.35, (borders[4 * i + 3] - .055 - x * (sx + hx * u) - y * (sy + hy * u) - z * (sz + hz * u)) / (h * ql)), now = px * qx + py * qy + pz * qz; if (now <= most) continue;
-    let rx = px - now * qx, ry = py - now * qy, rz = pz - now * qz, rl = sqrt(rx * rx + ry * ry + rz * rz);
-    if (rl < .05) { rx = -(qy * hz - qz * hy); ry = -(qz * hx - qx * hz); rz = -(qx * hy - qy * hx); rl = 1; }
-    const rest = sqrt(1 - most * most) / rl; px = qx * most + rx * rest; py = qy * most + ry * rest; pz = qz * most + rz * rest;
+    // Two ways lead round. The last one stays until the other is clearly shorter.
+    const rx = hy * qz - hz * qy, ry = hz * qx - hx * qz, rz = hx * qy - hy * qx, rest = sqrt(1 - most * most) * (px * rx + py * ry + pz * rz + .5 * (lx * rx + ly * ry + lz * rz) < 0 ? -1 : 1);
+    px = qx * most + rx * rest; py = qy * most + ry * rest; pz = qz * most + rz * rest;
   }
-  const ex = hx * u + px * h, ey = hy * u + py * h, ez = hz * u + pz * h;
+  if (old) {
+    const turn = atan2(hx * (ly * pz - lz * py) + hy * (lz * px - lx * pz) + hz * (lx * py - ly * px), lx * px + ly * py + lz * pz), most = ELBOW * passed;
+    if (abs(turn) > most) { const c = cos(most), t = turn < 0 ? -sin(most) : sin(most); px = lx * c + (hy * lz - hz * ly) * t; py = ly * c + (hz * lx - hx * lz) * t; pz = lz * c + (hx * ly - hy * lx) * t; }
+  }
+  const ex = hx * u + px * h, ey = hy * u + py * h, ez = hz * u + pz * h, kept = side * 4; data[base + KEPT[kept]] = ex; data[base + KEPT[kept + 1]] = ey; data[base + KEPT[kept + 2]] = ez;
   const nx = py * hz - pz * hy, ny = pz * hx - px * hz, nz = px * hy - py * hx; // the hinge
-  const mirror = () => { if (s < 0) { Q[1] = -Q[1]; Q[2] = -Q[2]; } };
   turnFrame(arms[o + 11], arms[o + 12], arms[o + 13], arms[o + 14], arms[o + 15], arms[o + 16], ex / a, ey / a, ez / a, nx, ny, nz);
-  mirror(); place(data, base, joint, 0, s * sx, sy, sz, s * sx, sy, sz);
+  mirror(s); place(data, base, joint, 0, s * sx, sy, sz, s * sx, sy, sz);
   const fx = (hx * len - ex) / b, fy = (hy * len - ey) / b, fz = (hz * len - ez) / b;
   const tx = ny * fz - nz * fy, ty = nz * fx - nx * fz, tz = nx * fy - ny * fx; // the side of the thumb, neither palm up nor palm down
 
@@ -214,16 +254,25 @@ export function arm(data: Float32Array, base: number, style: number, side: numbe
     q0 += wish[r] * t - q0 * share; q1 += wish[r + 1] * t - q1 * share; q2 += wish[r + 2] * t - q2 * share; q3 += wish[r + 3] * t - q3 * share;
     const l = 1 / sqrt(q0 * q0 + q1 * q1 + q2 * q2 + q3 * q3); q0 *= l; q1 *= l; q2 *= l; q3 *= l;
   }
+  if (old) {
+    const t = last[0] * q0 + last[1] * q1 + last[2] * q2 + last[3] * q3, turn = 2 * acos(min(1, abs(t))), most = HAND * passed;
+    if (turn > most) {
+      const k = most / turn, n = t < 0 ? -k : k; q0 = last[0] * (1 - k) + q0 * n; q1 = last[1] * (1 - k) + q1 * n; q2 = last[2] * (1 - k) + q2 * n; q3 = last[3] * (1 - k) + q3 * n;
+      const l = 1 / sqrt(q0 * q0 + q1 * q1 + q2 * q2 + q3 * q3); q0 *= l; q1 *= l; q2 *= l; q3 *= l;
+    }
+  }
   got[g] = q0; got[g + 1] = q1; got[g + 2] = q2; got[g + 3] = q3; got[g + 4] = sx + hx * len; got[g + 5] = sy + hy * len; got[g + 6] = sz + hz * len; got[g + 7] = arms[o + 20];
 
   // The two bones of a forearm turn round each other: most of a turn of the hand is spread along it.
   rotate(got, g, FORE[0], FORE[1], FORE[2]); const vx = V[0], vy = V[1], vz = V[2]; rotate(got, g, SIDE[0], SIDE[1], SIDE[2]);
   const k = (V[0] * fx + V[1] * fy + V[2] * fz) / max(.05, 1 + vx * fx + vy * fy + vz * fz), rx = V[0] - k * (vx + fx), ry = V[1] - k * (vy + fy), rz = V[2] - k * (vz + fz);
-  const roll = max(-1.6, min(1.5, atan2(-(rx * nx + ry * ny + rz * nz), rx * tx + ry * ty + rz * tz))) * SHARE, c = cos(roll), t = sin(roll);
+  let roll = max(-1.6, min(1.5, atan2(-(rx * nx + ry * ny + rz * nz), rx * tx + ry * ty + rz * tz))) * SHARE;
+  if (old) roll = max(last[10] - ROLL * passed, min(last[10] + ROLL * passed, roll));
+  data[base + KEPT[kept + 3]] = roll; const c = cos(roll), t = sin(roll);
   turnFrame(arms[o + 17], arms[o + 18], arms[o + 19], arms[o + 14], arms[o + 15], arms[o + 16], fx, fy, fz, nx * c + tx * t, ny * c + ty * t, nz * c + tz * t);
-  mirror(); place(data, base, joint + 1, 0, s * arms[o + 3], arms[o + 4], arms[o + 5], s * (sx + ex), sy + ey, sz + ez);
+  mirror(s); place(data, base, joint + 1, 0, s * arms[o + 3], arms[o + 4], arms[o + 5], s * (sx + ex), sy + ey, sz + ez);
 
-  Q[0] = q0; Q[1] = q1; Q[2] = q2; Q[3] = q3; mirror();
+  Q[0] = q0; Q[1] = q1; Q[2] = q2; Q[3] = q3; mirror(s);
   place(data, base, 12 + side, 0, 0, 0, 0, s * got[g + 4], got[g + 5], got[g + 6]);
   data[base + ROOT + (12 + side) * 8 + 7] = wish[w + GRIP] * 32 + wish[w + GRIP + 1] + .999 * max(0, min(1, wish[w + GRIP + 2]));
 }

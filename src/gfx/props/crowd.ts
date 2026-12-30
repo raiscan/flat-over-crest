@@ -33,11 +33,19 @@ export interface Spectator {
   escaping: boolean;
   /** seconds until they come back up after the bang */ duck?: number;
   /** the height of whatever they stand on, when it is not the ground. They need not run from there */ floor?: number;
-  /** who stands next to them, the nearest first */ near?: number[];
-  /** how far they are in somebody's way, and how far the car's path is */ pushX?: number; pushZ?: number; clear?: number;
+  /** who stands next to them at home, the nearest first, and who else is there now that somebody has run off */ near?: number[]; beside?: number[];
+  /** the car they have to keep away from, how far its path is, and whether there is a wall next to their place */ car?: VehicleState | null; clear?: number; walled?: boolean;
 }
 
 const wrap = (a: number) => Math.abs(a) < Math.PI ? a : Math.atan2(Math.sin(a), Math.cos(a));
+
+/** Out of the car's way, whatever happens: after a teleport, a sharp reversal, or a push from somebody else. */
+export function keepClear(p: Spectator, car: VehicleState, awayX = Math.sin(p.homeYaw), awayZ = Math.cos(p.homeYaw)) {
+  const vx = car.vel[0] * LOOK_AHEAD, vz = car.vel[2] * LOOK_AHEAD, cx = car.pos[0], cz = car.pos[2], safe = CLEARANCE + BODY_MARGIN;
+  const t = Math.max(0, Math.min(1, ((p.x - cx) * vx + (p.z - cz) * vz) / Math.max(1e-8, vx * vx + vz * vz)));
+  const qx = cx + t * vx, qz = cz + t * vz, x = p.x - qx, z = p.z - qz, gap = Math.hypot(x, z); if (gap >= safe) return;
+  p.x = qx + (gap > .001 ? x / gap : awayX) * (safe + .015); p.z = qz + (gap > .001 ? z / gap : awayZ) * (safe + .015);
+}
 
 /** Crowd only reads the vehicle. Its render positions never enter sim or collider data. */
 export function updateSpectator(p: Spectator, ground: Ground, dt: number, car: VehicleState | null, horn = false) {
@@ -85,22 +93,10 @@ export function updateSpectator(p: Spectator, ground: Ground, dt: number, car: V
     dx = homeX * walk; dz = homeZ * walk;
     if (step >= fromHome) { p.x = p.homeX; p.z = p.homeZ; dx = 0; dz = 0; }
   }
-  const goX = dx, goZ = dz;
-  // Somebody else came too close (room.ts).
-  if (p.pushX || p.pushZ) { const most = Math.min(1, (danger ? 7 : 2.6) * dt / Math.hypot(p.pushX!, p.pushZ!)); dx += p.pushX! * most; dz += p.pushZ! * most; p.pushX = p.pushZ = 0; }
   p.x += dx; p.z += dz;
-
-  if (car && p.floor === undefined && distance < safe + REACTION_PADDING + 0.5) {
-    // The leap covers routine motion. This guard also handles a spawn/teleport or a sharp reversal.
-    const t = Math.max(0, Math.min(1, ((p.x - cx) * vx + (p.z - cz) * vz) * inv));
-    const qx = cx + t * vx, qz = cz + t * vz;
-    const x = p.x - qx, z = p.z - qz, gap = Math.hypot(x, z);
-    if (gap < safe) {
-      const clearance = safe + 0.015;
-      const nx = gap > 0.001 ? x / gap : awayX, nz = gap > 0.001 ? z / gap : awayZ;
-      p.x = qx + nx * clearance; p.z = qz + nz * clearance;
-    }
-  }
+  // The leap covers routine motion.
+  p.car = car && p.floor === undefined && distance < safe + REACTION_PADDING + 0.5 ? car : null;
+  if (p.car) keepClear(p, p.car, awayX, awayZ);
 
   p.escaping = danger;
   p.hold = Math.max(0, p.hold - dt);
@@ -120,7 +116,7 @@ export function updateSpectator(p: Spectator, ground: Ground, dt: number, car: V
   const cheer = called ? 1 : Math.max(0, Math.min(1, (48 - carDist) / 34));
   p.look += (cheer - p.look) * Math.min(1, dt * 5);
   const toCar = carDist > 0.1 && carDist < 55 ? Math.atan2(p.x - cx, p.z - cz) : p.homeYaw;
-  const travelYaw = goX || goZ ? Math.atan2(-goX, -goZ) : speed > 1.8 ? Math.atan2(-dx, -dz) : p.homeYaw + wrap(toCar - p.homeYaw) * 0.49;
+  const travelYaw = speed > 0.2 ? Math.atan2(-dx, -dz) : p.homeYaw + wrap(toCar - p.homeYaw) * 0.49;
   p.yaw += wrap(travelYaw - p.yaw) * Math.min(1, dt * (danger ? 12 : 5));
   const aim = Math.max(-1.16, Math.min(1.16, wrap(toCar - p.yaw)));
   p.head += (aim - p.head) * Math.min(1, dt * 8);

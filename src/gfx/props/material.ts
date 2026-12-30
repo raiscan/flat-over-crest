@@ -109,7 +109,7 @@ export const propSurface: SurfaceDef = {
       root = texelFetch(uPoses, ivec2(${POSE_PREVIOUS}, person), 0);
       q = texelFetch(uPoses, ivec2(joint + ${POSE_PREVIOUS}, person), 0);
       shift = texelFetch(uPoses, ivec2(joint + ${POSE_PREVIOUS + 1}, person), 0);
-      rest = hand ? handSize(grip(shift.w, 0).xyz, n) : away ? vec3(0.0, 1.0, 0.0) : place + flutter(kind, uTime.w, extra.x) + mouth(shift.w);
+      rest = hand ? handSize(grip(shift.w, 0).xyz, grip(shift.w, 1).xyz) : away ? vec3(0.0, 1.0, 0.0) : place + flutter(kind, uTime.w, extra.x) + mouth(shift.w);
       vec3 before = qrot(q, rest) + shift.xyz;
       if (weight > 0.0) {
         vec4 parentQ = texelFetch(uPoses, ivec2(parent + ${POSE_PREVIOUS}, person), 0);

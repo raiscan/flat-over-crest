@@ -1,12 +1,12 @@
-import type { ColliderData } from '../../contracts.ts';
-import type { Spectator } from './crowd.ts';
+import type { ColliderData, Ground } from '../../contracts.ts';
+import { keepClear, type Spectator } from './crowd.ts';
 
 /**
  * Elbow room. Somebody at the road fills a rounded place: a little behind them, more at either side and most in front, where the
  * hands are. Whoever would stand in somebody else moves aside when a road is loaded, nobody runs through anybody, and no arm leaves
  * the part of the space between two people that belongs to its owner (hands.ts).
  */
-const FRONT = .46, BACK = .21, SIDE = .31;
+const FRONT = .46, SIDE = .31; export const BACK = .21;
 /** The body alone, for when they squeeze past each other: less than any two of them have at home, or somebody could not get back there. */
 const BODY = .25;
 /** Shoulder to shoulder on a stand or a balcony. */
@@ -29,31 +29,49 @@ const cell = (v: number) => Math.floor(v / 2) + 32768, key = (x: number, z: numb
 const far = (p: Spectator) => (p.x - p.homeX) ** 2 + (p.z - p.homeZ) ** 2;
 const away = (p: Spectator) => p.escaping || p.x !== p.homeX || p.z !== p.homeZ;
 
-/** Nobody runs through anybody: finds out who is in whose way, and how far they have to step aside with their next move. */
+/** Nobody runs through anybody. When all have made their step and before they are drawn, whoever has left their place goes round the others. */
 export class Jostle {
-  private readonly homes = new Map<number, Spectator[]>(); private readonly out: Spectator[] = [];
+  private readonly homes = new Map<number, number[]>(); private readonly out: number[] = []; private readonly met: number[] = [];
   constructor(private people: readonly Spectator[]) {
-    for (const p of people) if (p.floor === undefined) { const k = key(p.homeX, p.homeZ), there = this.homes.get(k); if (there) there.push(p); else this.homes.set(k, [p]); }
+    people.forEach((p, i) => { if (p.floor !== undefined) return; const k = key(p.homeX, p.homeZ), there = this.homes.get(k); if (there) there.push(i); else this.homes.set(k, [i]); });
   }
-  step() {
-    const { out, homes } = this; out.length = 0;
-    for (const p of this.people) if (p.floor === undefined && away(p)) out.push(p);
-    for (let i = 0; i < out.length; i++) {
-      const p = out[i];
-      for (let j = i + 1; j < out.length; j++) if (Math.abs(out[j].x - p.x) < .56 && Math.abs(out[j].z - p.z) < .56) this.part(p, out[j]);
-      for (let a = cell(p.x - .6); a <= cell(p.x + .6); a++) for (let b = cell(p.z - .6); b <= cell(p.z + .6); b++) for (const q of homes.get(a * 65536 + b) ?? []) if (!away(q)) this.part(p, q);
+  step(ground: Ground) {
+    const { people, out, met } = this; out.length = 0;
+    for (const i of met) people[i].beside!.length = 0; met.length = 0;
+    for (let i = 0; i < people.length; i++) if (people[i].floor === undefined && away(people[i])) out.push(i);
+    for (let pass = 0; pass < 8; pass++) if (!this.round(.56, ground)) break;
+    this.round(0, ground);
+  }
+  /** Sees to everybody within this distance of somebody who is out. Without a distance they only learn who is beside them now. */
+  private round(reach: number, ground: Ground) {
+    const { people, out, homes } = this, wide = reach || 1.2; let some = false;
+    for (let a = 0; a < out.length; a++) {
+      const p = people[out[a]];
+      for (let b = a + 1; b < out.length; b++) { const q = people[out[b]]; if (Math.abs(q.x - p.x) < wide && Math.abs(q.z - p.z) < wide) some = (reach ? this.part(p, q, ground) : this.meet(out[a], out[b])) || some; }
+      for (let x = cell(p.x - wide), x1 = cell(p.x + wide); x <= x1; x++) for (let z = cell(p.z - wide), z1 = cell(p.z + wide); z <= z1; z++) {
+        const there = homes.get(x * 65536 + z); if (!there) continue;
+        for (const i of there) { const q = people[i]; if (!away(q) && Math.abs(q.x - p.x) < wide && Math.abs(q.z - p.z) < wide) some = (reach ? this.part(p, q, ground) : this.meet(out[a], i)) || some; }
+      }
     }
+    return some;
   }
-  /** In a hurry the one further from the car makes room; otherwise whoever has the shorter way home steps aside, to the right, and waits a moment. */
-  private part(p: Spectator, q: Spectator) {
-    let x = q.x - p.x, z = q.z - p.z, d = Math.sqrt(x * x + z * z); if (d > .56) return;
+  private meet(i: number, j: number) {
+    const { people, met } = this, p = people[i], q = people[j];
+    if (!p.near?.includes(j)) { const list = p.beside ??= []; if (!list.length) met.push(i); list.push(j); }
+    if (!q.near?.includes(i)) { const list = q.beside ??= []; if (!list.length) met.push(j); list.push(i); }
+    return false;
+  }
+  /** In a hurry the one further from the car makes room; otherwise whoever has the shorter way home steps aside, to the right, and waits a moment, unless there is a wall. */
+  private part(p: Spectator, q: Spectator, ground: Ground) {
+    let x = q.x - p.x, z = q.z - p.z, d = Math.sqrt(x * x + z * z); const short = BODY * (p.scale + q.scale) - d; if (short <= .001) return false;
     if (d < 1e-3) { x = Math.cos(p.homeYaw); z = -Math.sin(p.homeYaw); d = 1; } x /= d; z /= d;
-    const short = BODY * (p.scale + q.scale) - Math.hypot(q.x - p.x, q.z - p.z); if (short <= 0) return;
-    const scared = p.escaping || q.escaping, slip = scared ? .15 : .5;
-    const mine = p.duty ? q.duty ? .5 : 0 : q.duty ? 1 : scared ? (p.clear ?? 0) > (q.clear ?? 0) ? .85 : .15 : far(p) < far(q) ? .85 : .15;
+    const scared = p.escaping || q.escaping, slip = scared ? .15 : .5, still = (o: Spectator) => !!o.duty || !scared && !!o.walled && !away(o);
+    const mine = still(p) ? still(q) ? .5 : 0 : still(q) ? 1 : scared ? (p.clear ?? 0) > (q.clear ?? 0) ? .85 : .15 : far(p) < far(q) ? .85 : .15;
     if (!scared) { const w = mine > .5 ? p : q; if (!w.duty) w.hold = Math.max(w.hold, .2); }
-    p.pushX = (p.pushX ?? 0) - (x - z * slip) * short * mine; p.pushZ = (p.pushZ ?? 0) - (z + x * slip) * short * mine;
-    q.pushX = (q.pushX ?? 0) + (x - z * slip) * short * (1 - mine); q.pushZ = (q.pushZ ?? 0) + (z + x * slip) * short * (1 - mine);
+    p.x -= (x - z * slip) * short * mine; p.z -= (z + x * slip) * short * mine;
+    q.x += (x - z * slip) * short * (1 - mine); q.z += (z + x * slip) * short * (1 - mine);
+    for (const o of [p, q]) { if (o.car) keepClear(o, o.car); o.y = ground.height(o.x, o.z); }
+    return true;
   }
 }
 
@@ -117,6 +135,7 @@ export function spread(people: Spectator[], rows: (Row | undefined)[], solid?: C
   for (let i = 0; i < n; i++) {
     const p = people[i], near: [number, number][] = [];
     round(p.x - ROUND, p.z - ROUND, p.x + ROUND, p.z + ROUND, j => { const q = people[j], d = Math.hypot(q.x - p.x, q.z - p.z); if (j !== i && d < ROUND && Math.abs(q.y - p.y) < 1.2) near.push([d, j]); });
+    p.walled = !!walls[i]?.some(([x0, z0, x1, z1, r]) => { const dx = x1 - x0, dz = z1 - z0, t = Math.max(0, Math.min(1, ((p.x - x0) * dx + (p.z - z0) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(p.x - x0 - dx * t, p.z - z0 - dz * t) < r + 2 * WALL; });
     p.near = near.sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, MANY).map(([, j]) => j);
   }
 }

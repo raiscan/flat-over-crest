@@ -1,8 +1,8 @@
 import type { Device, Tex } from '../gl.ts';
 import { jumpLength, type Spectator } from './crowd.ts';
 import { gestures, mood } from './gestures.ts';
-import { alone, arm, border, head, measure, place, Q, ROOT } from './hands.ts';
-import { share } from './room.ts';
+import { arm, begin, border, head, measure, place, Q, ROOT } from './hands.ts';
+import { BACK, share } from './room.ts';
 
 const BONES = 14;
 const FRAME = ROOT + BONES * 8;
@@ -91,14 +91,25 @@ export function inHand(p: Spectator) {
   return kind === FILM ? p.phase * 733.1 % 1 > .5 ? 5 : 1 : kind === LEAN ? 4 : 0;
 }
 
-/** Tells the arms how much of the space between them and everybody next to them is theirs. */
-function neighbours(p: Spectator, people: readonly Spectator[], data: Float32Array, trunk: number) {
+/** How far somebody goes that way, with an arm beside or before the body. Behind it there is none. */
+function bulk(p: Spectator, x: number, z: number, figures: Figures) {
+  const s = Math.sin(p.yaw), c = Math.cos(p.yaw), back = x * s + z * c, o = p.style * FIT;
+  const a = (x * c - z * s) * (figures[o + 1] + .10), b = back * (back > 0 ? BACK : figures[o + 3] + .10); return Math.sqrt(a * a + b * b) * p.scale;
+}
+/** How much of the way to somebody else is their own: what both like to have, unless one of them is too broad for that. The other one gets the rest. */
+function half(p: Spectator, q: Spectator, x: number, z: number, d: number, figures: Figures) {
+  const own = bulk(p, x, z, figures), its = bulk(q, -x, -z, figures), mine = share(p, x, z);
+  return own + its > d ? d * own / (own + its) : Math.min(Math.max(d * mine / (mine + share(q, -x, -z)), own), d - its);
+}
+/** Tells the arms how much of the space between them and everybody next to them is theirs. The closer somebody squeezes past, the more an arm keeps to its own body. */
+function neighbours(p: Spectator, people: readonly Spectator[], data: Float32Array, trunk: number, figures: Figures) {
   const s = Math.sin(p.yaw), c = Math.cos(p.yaw), qx = -data[trunk], qy = -data[trunk + 1], qz = -data[trunk + 2], qw = data[trunk + 3];
-  for (const i of p.near!) {
-    const q = people[i]; let x = q.x - p.x, z = q.z - p.z; const d = Math.sqrt(x * x + z * z); if (d > 1.9 || d < .1 || Math.abs(q.y - p.y) > 1.2) continue;
-    x /= d; z /= d; const mine = share(p, x, z), a = x * c - z * s, b = x * s + z * c; // that way in their own axes, then in those of the trunk, which leans
+  for (let k = 0, n = p.near?.length ?? 0, m = n + (p.beside?.length ?? 0); k < m; k++) {
+    const q = people[k < n ? p.near![k] : p.beside![k - n]]; let x = q.x - p.x, z = q.z - p.z; const d = Math.sqrt(x * x + z * z); if (d > 1.9 || d < .1 || Math.abs(q.y - p.y) > 1.2) continue;
+    x /= d; z /= d; const a = x * c - z * s, b = x * s + z * c; // that way in their own axes, then in those of the trunk, which leans
     const tx = 2 * qy * b, ty = 2 * (qz * a - qx * b), tz = -2 * qy * a;
-    border(a + qw * tx + qy * tz - qz * ty, qw * ty + qz * tx - qx * tz, b + qw * tz + qx * ty - qy * tx, d * mine / (mine + share(q, -x, -z)) / p.scale - a * data[trunk + 4] - b * data[trunk + 6]);
+    border(a + qw * tx + qy * tz - qz * ty, qw * ty + qz * tx - qx * tz, b + qw * tz + qx * ty - qy * tx,
+      half(p, q, x, z, d, figures) / p.scale - a * data[trunk + 4] - b * data[trunk + 6], Math.max(.03, Math.min(.10, .60 - d)));
   }
 }
 
@@ -128,7 +139,7 @@ export function writePose(data: Float32Array, id: number, p: Spectator, time: nu
   else if (!awake) since = -1;
   else if (since < 0) since = time;
   const into = since < 0 ? -1 : time - since - 1.2 * own, want = into < 0 ? 0 : into % (hold + pause) < hold ? 1 : .12;
-  const pace = Math.max(0, time - data[base + LAST]) * (1.3 + 1.1 * own2);
+  const passed = reset ? 9 : Math.max(0, time - data[base + LAST]), pace = passed * (1.3 + 1.1 * own2);
   level = reset ? want : level + Math.max(-pace, Math.min(pace, want - level));
   data[base + SINCE] = since; data[base + LEVEL] = level; data[base + LAST] = time;
   level *= level * (3 - 2 * level); // arms neither start nor stop with a jerk
@@ -157,7 +168,7 @@ export function writePose(data: Float32Array, id: number, p: Spectator, time: nu
     bears * .05 * idle + .035 * sway * idle);
 
   head(Q, BODIES[B + 2], BODIES[B + 3]);
-  alone(); if (people && p.near) neighbours(p, people, data, base + ROOT);
+  begin(passed, style, figures[style * FIT + 1], figures[style * FIT + 3]); if (people) neighbours(p, people, data, base + ROOT, figures);
   gestures(p, style, figures, style * FIT, BODIES[B], BODIES[B + 2]);
   const first = m.has ? 1 : 0; arm(data, base, style, first); gestures.together(style); arm(data, base, style, 1 - first);
 

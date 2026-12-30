@@ -7,7 +7,7 @@ import { dyes } from '../../src/gfx/props/dyes.ts';
 import { equip } from '../../src/gfx/props/handmesh.ts';
 import type { Spectator } from '../../src/gfx/props/crowd.ts';
 import type { PropInstance } from '../../src/gfx/props/layout.ts';
-import { measurements } from '../../src/gfx/props/pose.ts';
+import { inHand, measurements } from '../../src/gfx/props/pose.ts';
 import { dress, racks, tailor, Wear, type Wardrobe } from '../../src/gfx/props/tailor.ts';
 
 // The hands everybody shares have tests of their own (hands.test.ts).
@@ -85,6 +85,23 @@ test('the next visit reuses the cloth and keeps the three triangle budgets', () 
       expect(p.index.every(v => v*3 < p.position.length) && p.position.every(Number.isFinite) &&
         p.normal.every(Number.isFinite) && p.uv?.every(Number.isFinite)).toBe(true);
       expect(p.color?.every((c,j) => j%4 !== 1 || c >> 4 < 12 && (c & 15) < 12)).toBe(true);
+    }
+  }
+});
+
+test('hands and all, whatever somebody may hold is there, within the budget, and only faces open and close', () => {
+  const what: Record<number, number> = { 1: 76, 2: 20, 3: 78, 4: 80, 5: 75, 6: 72, 7: 73 };
+  for (const { weather, models } of all) for (const n of equip([...models, ...hands], weather === 'snow')) {
+    if (!n.name.startsWith('person')) continue;
+    const [style, lod] = n.name.slice(6).split('/').map(Number), tiles = new Set<number>();
+    expect(count(n)).toBeLessThan([8000, 2000, 320][lod]);
+    for (const { color, material } of n.parts) for (let i = 0; i < color!.length; i += 4) {
+      const joint = color![i+1] >> 4; tiles.add(color![i+3]);
+      // "Joint with itself" makes the third number a mouth (material.ts).
+      if (material !== 'hands' && joint !== 1 && joint === (color![i+1] & 15) && color![i+2]) throw new Error(`${weather} ${n.name}: a mouth at joint ${joint}`);
+    }
+    if (lod < 2) for (let k = 0; k < 97; k++) {
+      const has = inHand({ style, phase: k/97, act: k%6 } as Spectator); if (has && !tiles.has(what[has])) throw new Error(`${weather} ${n.name} may hold ${has} and has none`);
     }
   }
 });

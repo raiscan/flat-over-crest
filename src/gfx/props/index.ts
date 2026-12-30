@@ -352,7 +352,7 @@ export function createProps(r: Renderer, cloth: People): Props {
         const p = s.people[i], car = own && other ? nearer(p.x, p.z, own, other.car) : own;
         if (car && Math.abs(p.x - car.pos[0]) < Math.abs(car.vel[0]) * LOOK_AHEAD + 63
           && Math.abs(p.z - car.pos[2]) < Math.abs(car.vel[2]) * LOOK_AHEAD + 63
-          || p.x !== p.homeX || p.z !== p.homeZ || p.pushX || p.pushZ || p.jump || p.duck || p.hold || p.escaping || p.look > .001 || p.speed > .001 || Math.abs(p.head) > .001 || Math.abs(p.yaw - p.homeYaw) > .001) {
+          || p.x !== p.homeX || p.z !== p.homeZ || p.jump || p.duck || p.hold || p.escaping || p.look > .001 || p.speed > .001 || Math.abs(p.head) > .001 || Math.abs(p.yaw - p.homeYaw) > .001) {
           updateSpectator(p, s.ground, dt, car, car === own ? ownHorn : other?.horn);
         }
         if (cheese) {
@@ -361,7 +361,7 @@ export function createProps(r: Renderer, cloth: People): Props {
           if (p.duty) s.poses.show(i, 60, true, r.reset);
         }
       }
-      s.jostle.step();
+      s.jostle.step(s.ground);
     },
 
     collect(kind, index, view, ids) {
