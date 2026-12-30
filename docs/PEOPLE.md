@@ -16,6 +16,8 @@ A new cloth costs 87,380 bytes including the smaller copies for distant views. M
 
 ## Dress the spectators
 
+![Spectators in the desert, in the snow, by a wet coast and in the stands of the Mud City, before in the top row and now below](crowd.webp)
+
 Choose a cut in [the four rows of clothes](../src/gfx/props/tailor.ts). Each row follows [the twenty sets of measurements](../src/gfx/props/pose.ts), starting at zero. A [worker](../src/crowd/worker.ts) fits the crew's two smaller patterns to those shoulders, elbows and knees while the road loads. [Faces and hands](../src/gfx/props/faces.ts) travel once, with different hats and mittens for the snow. When a hat moves on the [packed picture](../tools/portraits.ts), all three sets of coordinates go with it. [Outdoors](../src/gfx/props/outdoors.ts) gives the cloth its weave and [dyes.ts](../src/gfx/props/dyes.ts) chooses different jackets for neighbours. For a summer shirt, try a thread from its dye’s row. [The colour check](../test/props/clothes.test.ts) compares it to both bare arms in daylight and at sunset.
 
 Try a crowded bend at speed, then photograph the back row. Check the sleeves with the flags up and the cuffs with the hands in pockets.
