@@ -14,6 +14,12 @@ Add an entry before `Cloth.Count` in [cloth.ts](../src/gfx/people/cloth.ts) and 
 
 A new cloth costs 87,380 bytes including the smaller copies for distant views. Make room under the four million bytes checked in [people.test.ts](../test/gfx/people.test.ts). A new colour needs only a dye.
 
+## Dress the spectators
+
+Choose a cut in [the four rows of clothes](../src/gfx/props/tailor.ts). Each row follows [the twenty sets of measurements](../src/gfx/props/pose.ts), starting at zero. A [worker](../src/crowd/worker.ts) fits the crew's two smaller patterns to those shoulders, elbows and knees while the road loads. [Faces and hands](../src/gfx/props/faces.ts) travel once, with different hats and mittens for the snow. When a hat moves on the [packed picture](../tools/portraits.ts), all three sets of coordinates go with it. [Outdoors](../src/gfx/props/outdoors.ts) gives the cloth its weave and [dyes.ts](../src/gfx/props/dyes.ts) chooses different jackets for neighbours. For a summer shirt, try a thread from its dye’s row. [The colour check](../test/props/clothes.test.ts) compares it to both bare arms in daylight and at sunset.
+
+Try a crowded bend at speed, then photograph the back row. Check the sleeves with the flags up and the cuffs with the hands in pockets.
+
 ## Check the fit
 
 A [worker](../src/people/worker.ts) makes [three levels of detail](../src/gfx/people/make.ts) once for the whole field. Open machines keep their old pivots. [The packer](../tools/lighter.ts) and [the loader](../src/gfx/carmodel.ts) both use `undress`. In a car [seats.ts](../src/gfx/people/seats.ts) measures the figures before taking them out. [Cabin](../src/gfx/people/cabin.ts) fits the new clothes to those marks.
@@ -25,4 +31,5 @@ Look from the chase camera first. Try a photograph close to the shoulder, the dr
 ```sh
 bun tools/shaders.ts
 bun run test test/gfx/people.test.ts test/gfx/crew-loading.test.ts test/gfx/arms.test.ts test/gfx/truck-crew.test.ts test/tools/lighter.test.ts
+bun run test test/props test/tools/portraits.test.ts
 ```

@@ -20,7 +20,7 @@ import { GROUNDS } from '../src/gfx/places.ts';
 import { kindsOf } from '../src/stage/species.ts';
 import { gameScripts, ROOT, workerScript } from './bundle.ts';
 import { REDRAWN } from './levels.ts';
-import { lighter, lightModel, lightText, several } from './lighter.ts';
+import { crowdSheet, lighter, lightModel, lightText, several } from './lighter.ts';
 
 const args = process.argv.slice(2), both = !args.includes('--web') && !args.includes('--offline'), web = both || args.includes('--web'), offline = both || args.includes('--offline');
 const A = join(ROOT, 'assets'), D = join(ROOT, 'dist'), mb = (n: number) => (n / 1e6).toFixed(1) + ' MB', b64 = (b: Uint8Array) => Buffer.from(b).toString('base64');
@@ -51,10 +51,11 @@ const places = (f: string) => [...stands.get(f) ?? []].join('-');
 
 // models: plants and rocks by the places they stand in, one pack per car (its full shape, and behind it lists that say what of it makes the smaller ones), one per file of roadside things and animals
 // Keep neighbouring choices in one small pack. The ordinary garage never asks for any of these.
-const packOf = (f: string) => f.startsWith('onesies/') ? wardrobe(f) : f.startsWith('car/') ? f.replace(/\/[^/]+$/, '/model.txt') : f.startsWith('props/homes-') ? 'props/homes.txt' : f.startsWith('props/') || f.startsWith('animals/') ? f.replace(/\.glb$/, '.txt') : f.split('/')[0] + '/models.txt';
+const packOf = (f: string) => f.startsWith('onesies/') ? wardrobe(f) : f.startsWith('car/') ? f.replace(/\/[^/]+$/, '/model.txt') : f.startsWith('props/homes-') ? 'props/homes.txt' : f.startsWith('props/crowd-') ? 'props/crowd.txt' : f.startsWith('props/') || f.startsWith('animals/') ? f.replace(/\.glb$/, '.txt') : f.split('/')[0] + '/models.txt';
 const packs: Record<string, Record<string, string | Uint8Array>> = {}, where: Record<string, string> = {}; let before = 0;
 const smaller = (f: string): string[] => f.startsWith('car/') && f.endsWith('/car.glb') && !REDRAWN.test(f) ? [1, 2].map(k => f.replace('.glb', `_lod${k}.glb`)).filter(l => all.includes(l)) : [], out: Record<string, Record<string, [string, number]>> = {}; // the second: which models come out of another one, by pack
-const shapes = new Map<string, Uint8Array>(), told = new Set(all.flatMap(smaller)); await several(all.filter(f => f.endsWith('.glb') && !told.has(f)).map(f => async () => { const raws = [f, ...smaller(f)].map(l => readFileSync(join(A, l))); before += raws.reduce((a, b) => a + b.length, 0); shapes.set(f, await lightModel(f, raws[0], raws.slice(1))); }));
+const people = await crowdSheet(f => readFileSync(join(A, f)));
+const shapes = new Map<string, Uint8Array>(), told = new Set(all.flatMap(smaller)); await several(all.filter(f => f.endsWith('.glb') && !told.has(f)).map(f => async () => { const raws = [f, ...smaller(f)].map(l => readFileSync(join(A, l))); before += raws.reduce((a, b) => a + b.length, 0); shapes.set(f, await lightModel(f, raws[0], raws.slice(1), people)); }));
 // A stage only brings the plants and rocks that stand there. Small groups travel together. Judge by the source files, so a change in compression cannot move trees between packs.
 const woods = new Map<string, string>();
 for (const [at, files] of Map.groupBy([...shapes.keys()].filter(f => /^(plants|rocks)\//.test(f)), places)) {
@@ -92,7 +93,7 @@ for (const f of all.filter(f => /^audio\/voices\/[^/]+\/codriver\.json$/.test(f)
 const first = new Map<string, string>(); for (const f of all) if (/\.(webp|jpg|png)$/.test(f)) {
   const b = readFileSync(join(A, f)); if (b.length < 12e3) continue; const id = print(b), one = first.get(id); if (one) twins[f] = one; else first.set(id, f);
 }
-const light = await lighter(all.filter(f => !twins[f]), f => readFileSync(join(A, f)), twins), read = (f: string): Uint8Array => light.files.get(f) ?? readFileSync(join(A, f)); all = [...new Set([...all.filter(f => !light.gone.has(f)), ...light.files.keys()])].sort();
+const light = await lighter(all.filter(f => !twins[f]), f => readFileSync(join(A, f)), twins, people), read = (f: string): Uint8Array => light.files.get(f) ?? readFileSync(join(A, f)); all = [...new Set([...all.filter(f => !light.gone.has(f)), ...light.files.keys()])].sort();
 for (const [f, one] of Object.entries(twins)) twins[f] = light.renamed[one] ?? one; Object.assign(twins, light.renamed); const owners = new Map<string, Set<string>>(); /* of what several have in common */ const owner = (f: string) => f.split('/').slice(0, 2).join('/');
 for (const [f, one] of Object.entries(twins)) if (!light.renamed[f]) { const name = light.folds[one]?.[0] ?? one, o = owners.get(name) ?? new Set([owner(name)]); owners.set(name, o.add(owner(f))); }
 const families = new Map<string, string>(); /** one pack for all pictures that belong to the same cars, one for the fine ones among them */

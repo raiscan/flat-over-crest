@@ -12,7 +12,8 @@ import { MeshoptEncoder } from 'meshoptimizer';
 import { packNodes, unpackNodes } from '../src/gfx/geo.ts';
 import { parseGLB } from '../src/gfx/glb.ts';
 import { undress } from '../src/gfx/people/omit.ts';
-import { silhouettes } from '../src/gfx/props/faces.ts';
+import { cast } from '../src/gfx/props/faces.ts';
+import { portraits } from './portraits.ts';
 import { GROUND_POINTS } from '../src/gfx/roads.ts';
 import { sizeOfWebP } from '../src/shared/book.ts';
 import { sizesOf } from '../src/shared/lzma.ts';
@@ -119,11 +120,32 @@ export function fold(name: string, pictures: { kind: string; w: number; h: numbe
   const H = y + row, grey = new Uint8Array(W * H); for (const c of cells) for (let r = 0; r < c.h; r++) grey.set(c.p.subarray(r * c.w, (r + 1) * c.w), (c.at[1] + r) * W + c.at[0]); return { folds, w: W, h: H, grey };
 }
 
+let worksWebP: Promise<boolean> | undefined;
+const writesWebP = () => worksWebP ??= Bun.which('magick') ? run(magick('-size', '16x16', '-depth', '8', 'gray:-', 'webp:-'), new Uint8Array(256)).then(b => b.length > 20, () => false) : Promise.resolve(false);
+const LOOKS = ['wet', 'warm', 'snow'] as const;
+const CROWD = hash('src/gfx/props/faces.ts', 'src/gfx/props/pose.ts', 'src/gfx/arms.ts', 'tools/portraits.ts');
+
+/** A hat in any one season may move the rest of the picture. The picture and
+ * all three sets of coordinates therefore have one key, or all stay as they came. */
+export async function crowdSheet(read: (name: string) => Buffer) {
+  if (!await writesWebP()) return;
+  const models = new Map<string, ReturnType<typeof cast>>(), key = createHash('sha256').update(CROWD);
+  for (const look of LOOKS) {
+    const file = 'props/crowd-' + look + '.glb', bytes = read(file);
+    key.update(bytes);
+    models.set(file, cast(parseGLB(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length) as ArrayBuffer), look));
+  }
+  const size = sizeOfWebP(read('props/people.webp'));
+  const atlas = portraits([...models.values()].flat(), ...size);
+  if (atlas) return { ...atlas, models, key: key.update(size.join('x')).digest('hex') };
+}
+type CrowdSheet = Awaited<ReturnType<typeof crowdSheet>>;
+
 export interface Lighter { /** new content, by name */ files: Map<string, Uint8Array>; /** no longer needed */ gone: Set<string>; folds: Record<string, Fold>; /** old name -> new one */ renamed: Record<string, string> }
 /** `same`: files left out of `all` because there is another one just like them, and which */
-export async function lighter(all: string[], read: (f: string) => Uint8Array, same: Record<string, string> = {}): Promise<Lighter> {
+export async function lighter(all: string[], read: (f: string) => Uint8Array, same: Record<string, string> = {}, people?: CrowdSheet): Promise<Lighter> {
   const out: Lighter = { files: new Map(), gone: new Set(), folds: {}, renamed: {} }, jobs: (() => Promise<void>)[] = [], tidy = Bun.which('jpegtran');
-  const works = Bun.which('magick') && await run(magick('-size', '16x16', '-depth', '8', 'gray:-', 'webp:-'), new Uint8Array(256)).then(b => b.length > 20, () => false); if (!works) console.log('no ImageMagick that can write WebP: bump maps and masks travel as they are, which makes the page some 60 MB heavier');
+  const works = await writesWebP(); if (!works) console.log('no ImageMagick that can write WebP: bump maps and masks travel as they are, which makes the page some 60 MB heavier');
   // no picture is finer than somebody can see: grounds, plants, stones, animals and night skies have as many points as they need where they are
   const soil = grounds(Object.values(GROUNDS)), night = skies(Object.values(AIRS)), fine = needed([...all, ...Object.keys(same)], read, f => sizeOfAny(f, read(f)), same);
   const most = (f: string) => { const [, folder, name] = /^(\w+)\/(?:.*\/)?(.*?)(?:_[a-z]+)?\.\w+$/.exec(f) ?? []; return folder === 'ground' ? soil.get(name) ?? GROUND_POINTS : folder === 'sky' ? night.get(name) : fine.get(f); };
@@ -155,9 +177,13 @@ export async function lighter(all: string[], read: (f: string) => Uint8Array, sa
   // A leaf is cut out where its opacity falls below a threshold that trembles by more than a sixteenth (`hole` in src/gfx/flora.ts), so sixteen steps are enough: made smaller it would have 256, and its outline would weigh more than its colour
   if (works) for (const f of all) if (/^(ground|plants|rocks|animals)\/.*_col\.webp$|^props\/\w+\.webp$/.test(f)) jobs.push(async () => {
     // leaves and fur are dappled, so only roads, stones and walls are watched for a wrong tint; and as every packing costs them a little, they stay as they came unless that saves a fifth
-    const b = read(f); if (b.length < 100e3) return; const steps = f.startsWith('plants/') ? 70 : 100, dappled = /^(plants|animals)\//.test(f), small = await once(['grain', most(f), steps, dappled], [b], async () => {
-      const [W, , smaller] = fit(sizeOfWebP(b), most(f)), first = thinner(smaller), raw = (p: Uint8Array, ...how: string[]) => run(magick('webp:-', ...how, '-depth', '8', 'rgba:-'), p), was = await raw(b, ...first), at = (q: number, ...how: string[]) => run(magick('webp:-', ...first, '-quality', String(q), ...plain, ...even, ...how, '-define', 'webp:exact=true', '-define', `webp:alpha-quality=${steps}`, '-define', 'webp:alpha-filtering=2', 'webp:-'), b);
-      const w = await lightest(50, at, async w => alike(was, await raw(w), W, dappled ? Infinity : 1.4)); return w.length < b.length * (dappled ? 0.9 : 0.8) ? w : new Uint8Array(0);
+    const atlas = f === 'props/people.webp' ? people : undefined;
+    const b = read(f); if (!atlas && b.length < 100e3) return; const steps = f.startsWith('plants/') ? 70 : 100, dappled = /^(plants|animals)\//.test(f), small = await once(['grain', most(f), steps, dappled, ...atlas ? [atlas.key] : []], [b], async () => {
+      const [W, , smaller] = fit(sizeOfWebP(b), most(f)), first = thinner(smaller), raw = (p: Uint8Array, ...how: string[]) => run(magick('webp:-', ...how, '-depth', '8', 'rgba:-'), p);
+      const was = atlas ? atlas.move(await raw(b)) : await raw(b, ...first);
+      const input = atlas ? ['-size', `${atlas.width}x${atlas.height}`, '-depth', '8', 'rgba:-'] : ['webp:-', ...first];
+      const at = (q: number, ...how: string[]) => run(magick(...input, '-quality', String(q), ...plain, ...even, ...how, '-define', 'webp:exact=true', '-define', `webp:alpha-quality=${steps}`, '-define', 'webp:alpha-filtering=2', 'webp:-'), atlas ? was : b);
+      const w = await lightest(50, at, async w => alike(was, await raw(w), atlas?.width ?? W, dappled ? Infinity : 1.4)); return atlas || w.length < b.length * (dappled ? 0.9 : 0.8) ? w : new Uint8Array(0);
     }); if (small.length) out.files.set(f, small);
   });
   // The photographs in the menus: nobody drives up to them. Dust and northern lights are smooth, so here WebP may blur the seams between its squares, which would take the grain off a road
@@ -199,21 +225,20 @@ export function carLayers(nodes: ReturnType<typeof parseGLB>, pictures: string[]
   }
 }
 
-const CROWD = hash('src/gfx/props/faces.ts', 'src/gfx/arms.ts');
 const CREW = hash('src/gfx/people/omit.ts', 'src/gfx/people/seats.ts', 'src/gfx/arms.ts');
 
 /** `smaller`: the smaller shapes of this car. They only say how many triangles each part may have, and come out of the full one (levels.ts) */
-export function lightModel(f: string, raw: Buffer, smaller: Buffer[] = []): Promise<Uint8Array> {
+export function lightModel(f: string, raw: Buffer, smaller: Buffer[] = [], people?: CrowdSheet): Promise<Uint8Array> {
   const pictures = f.startsWith('car/') ? Object.entries(JSON.parse(readFileSync(join(ROOT, 'assets', dirname(f), 'tex/materials.json'), 'utf8')) as Record<string, { textures?: object }>)
     .filter(([, m]) => Object.keys(m.textures ?? {}).length).map(([name]) => name) : null;
   const crowd = f.startsWith('props/crowd-');
   const pairs = f.endsWith('/car.glb') || /^(props|animals|plants|rocks)\//.test(f);
   const car = /^car\/([^/]+)\/car(?:_lod[12])?\.glb$/.exec(f)?.[1] ?? (f.startsWith('onesies/') ? 'piggyback' : undefined);
-  return once(['model', fineness(f), PACKER, pictures, pairs, ...crowd ? [CROWD] : [], ...car ? [CREW, car] : [], ...smaller.length ? [SMALLER] : []], [raw, ...smaller], async () => {
+  return once(['model', fineness(f), PACKER, pictures, pairs, ...crowd ? [people?.key ?? CROWD] : [], ...car ? [CREW, car] : [], ...smaller.length ? [SMALLER] : []], [raw, ...smaller], async () => {
     const parse = (b: Buffer) => {
       const ns = parseGLB(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer);
-      return car ? undress(ns, car) : crowd ? silhouettes(ns) : ns;
-    }, nodes = parse(raw);
+      return car ? undress(ns, car) : crowd ? cast(ns, f.endsWith('-warm.glb') ? 'warm' : f.endsWith('-snow.glb') ? 'snow' : 'wet') : ns;
+    }, nodes = people?.models.get(f) ?? parse(raw);
     if (pictures) carLayers(nodes, pictures);
     const pack = (mirror: boolean) => packNodes(nodes, i => MeshoptEncoder.reorderMesh(i, true, true), ...fineness(f), mirror);
     const shape = pack(false);

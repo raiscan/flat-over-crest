@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { parseGLB, type Node } from '../../src/gfx/glb.ts';
+import { packNodes, unpackNodes } from '../../src/gfx/geo.ts';
 import { make } from '../../src/gfx/people/make.ts';
 import { cast, faces, silhouettes } from '../../src/gfx/props/faces.ts';
 import { dyes } from '../../src/gfx/props/dyes.ts';
@@ -250,4 +251,28 @@ test('a summer cuff and sleeve share one level edge on the upper arm', () => {
       expect(sleeve.every(p => cuff.some(q => p.every((v,j) => Math.abs(v-q[j]) < .000001)))).toBe(true);
     }
   }
+});
+
+test('the packed page needs only one set of faces and the hats and gloves for that road', () => {
+  let old = 0, kept = 0;
+  const trip = (weather: 'wet' | 'snow' | 'warm') => {
+    const raw = all.find(a => a.weather === weather)!.source;
+    const packed = unpackNodes(packNodes(cast(raw,weather),undefined,.0005,9));
+    old += raw.reduce((sum,n) => sum+count(n),0);
+    kept += packed.reduce((sum,n) => sum+count(n),0);
+    expect(cast(packed,weather) === packed).toBe(true);
+    if (weather !== 'wet') for (const n of packed) expect(n.parts.every(p => p.material === weather)).toBe(true);
+    return packed;
+  };
+  const people = trip('wet');
+  for (const weather of ['wet','warm','snow'] as const) {
+    const hats = weather === 'wet' ? [] : trip(weather);
+    const came = faces(people,weather,hats), raw = faces(wet,weather,all.find(a => a.weather === weather)!.source);
+    expect(came.map(n => [n.name,count(n)])).toEqual(raw.map(n => [n.name,count(n)]));
+    for (let i = 0; i < came.length; i++) {
+      expect(came[i].parts[0] === people[i].parts[0]).toBe(true);
+      expect(came[i].parts.map(p => p.color)).toEqual(raw[i].parts.map(p => p.color));
+    }
+  }
+  expect(3*kept).toBeLessThan(old);
 });
