@@ -22,6 +22,8 @@ Choose a cut in [the four rows of clothes](../src/gfx/props/tailor.ts). Each row
 
 The fingers are bent once, when [the builder](../art/props/people/make.py) stores the people. `shape_hands` in [hm.py](../art/props/people/hm.py) knows three thumbs: beside the fingers, round a can and across a fist. Look at a new hand from the thumb’s side. [The fitting test](../test/props/tailor.test.ts) turns red when one bends the wrong way.
 
+![A wave, a telephone, a flagpole, a cup and a winter glove, before in the top row and now below](hands.webp)
+
 Try a crowded bend at speed, then photograph the back row. Check the sleeves with the flags up and the cuffs with the hands in pockets.
 
 ## Check the fit
