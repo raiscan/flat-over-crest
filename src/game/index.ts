@@ -505,7 +505,7 @@ class Rally {
     if (!this.house) this.duel?.look(this.entry());
     this.applyVolumes();
     this.vehicle?.setAids(this.aids);
-    this.vehicle?.setAutoGears(value.autoGears);
+    this.vehicle?.setAutoGears(value.autoGears, true);
     if (changed && this.world) void this.rollOut();
     if (this.stale() && this.current && this.vehicle && this.phase === 'menu' && !this.worldBusy) this.installCar(this.build(this.current), this.vehicle.state.s);
     if (this.house) { const { car, cars, metal, horn } = this.house; value = this.house = { ...value, car, cars, metal, horn }; }
@@ -823,7 +823,7 @@ class Rally {
     this.dials = { car: this.motor?.id ?? this.activeCar, year: this.motor?.year, top: t.drive.speeds[this.topGear], high: this.hud.rpmMax, red: this.hud.rpmRedline,
       blown: !!t.drive.turboShare, night: AIRS[this.current!.stage.spec.look].lamps >= .9, out: t.electric ? kilowatts(t) : 0, back: t.electric ? t.electric.chargePower / 1000 : 0 };
     car.setAids(this.aids);
-    car.setAutoGears(this.settings.autoGears);
+    car.setAutoGears(this.settings.autoGears, true);
     this.bot = bike ? null : this.chauffeur();
     car.place(s, this.lane(s));
     this.duel?.jump();

@@ -4,9 +4,12 @@ import { Pressure, type Drive } from './induction';
 import type { Tuning } from './tuning';
 
 const rpmPerRad = 30/Math.PI;
+const TURN = .15; // rad/s: slower than this counts as straight on
 
 export class Powertrain {
   automatic = true;
+  /** The limiter may ask for the next gear too, see `ahead`. For whoever plays: the computer's drivers do without it, and so the medal times stay what they are. */
+  eager = false;
   private shift = 0;
   private reverse = 0;
   private blip = 0;
@@ -50,7 +53,7 @@ export class Powertrain {
         this.reverse = 0;
         const roadRPM = speed*ratios[gear]*rpmPerRad/b.radius;
         if (!gear) next = 1;
-        else if (gear < last && roadRPM > d.shiftUp) next++;
+        else if (gear < last && (roadRPM > d.shiftUp || this.eager && this.ahead(car, roadRPM, roadRPM*ratios[gear+1]/ratios[gear]))) next++;
         else if (gear > 1 && roadRPM < d.shiftDown) next--;
       }
     }
@@ -115,6 +118,16 @@ export class Powertrain {
     this.driveTorque = free || this.shift && !through ? 0 : ratio*d.efficiency*(Math.min(push,d.clutch)-drag);
     if (through) this.driveTorque *= through;
     this.driveTorque *= lerp(d.pull[0], d.pull[1], saturate((speed-d.pull[2])/d.pull[3]));
+  }
+
+  /**
+   * On loose ground the wheels run ahead of the road and hold the engine at its limit long before the road asks for the next gear. It may go in then, if it
+   * would not come straight back out. Not in a bend and not in the air: there one wants the gear one had.
+   */
+  private ahead(car: VehicleState, now: number, then: number) {
+    const { limit, shiftDown, rearShare: rear } = this.tuning.drive, w = car.wheels, turn = car.angVel[1];
+    return car.limiter && now*1.2 > limit && then > shiftDown*1.04 && turn*turn < TURN*TURN
+      && (rear > 0 && (w[2].contact || w[3].contact) || rear < 1 && (w[0].contact || w[1].contact));
   }
 
   protected split(car: VehicleState, centre: number, pedal: number, brake: number) {

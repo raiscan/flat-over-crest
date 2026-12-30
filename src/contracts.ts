@@ -389,7 +389,8 @@ export interface Vehicle {
   setAids(aids: Aids | null): void;
   /** on a circuit: the help with steering and braking goes the longer way at the next fork */
   turnOff(on: boolean): void;
-  setAutoGears(on: boolean): void;
+  /** `eager`: also change up as soon as spinning wheels take the engine to its limit. For whoever plays; the medal times come from drivers without it */
+  setAutoGears(on: boolean, eager?: boolean): void;
   /** held on the start line: engine can rev but the car does not move */
   setHeld(on: boolean): void;
   /** another player's car, as it is at this moment: a thing one can bump into (it moves on by itself until the next call). null: nobody there.

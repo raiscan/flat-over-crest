@@ -456,12 +456,14 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   }
 
   const seats: Moving[] = [];
+  // Without traction control the limiter is all that holds the wheels: a longer gear would only spin them faster.
+  let keen = false; const hurry = () => { engine.eager = keen && !!frame.aids?.spin; };
   place(0);
   return {
     state:car, place, gauges,
-    setAids(aids) { frame.aids = aids; feel = feelOf(tuning,aids); spare = aids && lean ? LATE[Math.max(aids.turning,Math.min(1,aids.slides))]*Math.min(1,.9/lean.whole) : 1; watch = aids && eases[Math.min(aids.bends,3)]; },
+    setAids(aids) { frame.aids = aids; hurry(); feel = feelOf(tuning,aids); spare = aids && lean ? LATE[Math.max(aids.turning,Math.min(1,aids.slides))]*Math.min(1,.9/lean.whole) : 1; watch = aids && eases[Math.min(aids.bends,3)]; },
     turnOff(on) { turning = on; },
-    setAutoGears(on) { engine.automatic = on || id === 'secondwind'; },
+    setAutoGears(on, eager = false) { engine.automatic = on || id === 'secondwind'; keen = eager; hurry(); },
     mass: b.mass,
     meet(other, kind = id, lag = 0, seat = 0, weighs, shape) {
       if (!other) { contacts.others[seat] = null; return; }
