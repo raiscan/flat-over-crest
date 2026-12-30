@@ -23,6 +23,8 @@ const both: Changes = {
   driver: { preview: .39, braking: .57, maintenance: .21, response: .69 },
 };
 
+/** so far winds itself up a tail that only wags; at 1 it throws the rider. And how hard it shakes meanwhile: three or four degrees on gravel */
+const WAG = .38, SHAKE = 40;
 /** What the rider of this one does differently. Everything else about balancing is the same for all. */
 interface Style {
   /** radians: no bend is worth more than this */ bank: number;
@@ -31,7 +33,7 @@ interface Style {
   /** what the button does; a bike from the garage has none */ trick?: 'wheelie' | 'pizza' | keyof typeof GUSTS;
   /** how much later than the others it throws anybody off */ mercy?: number;
   /** how firmly the rider leans on the front when it gets light and nobody asked for a wheelie; more with help. A wheel in the air doesn't steer */ keep?: number;
-  /** opened too early in a bend its back tyre lets go, and when it bites again it throws the rider over the top: how quickly. The tail wags first. Help keeps the hand on the throttle back, the strongest far enough */ fling?: number;
+  /** opened too early in a bend its tail wags: how quickly it comes to that. With any help it stays at that. Without, whoever holds it open all the same is thrown over the top in the end */ fling?: number;
   /** how far its tail may hang out on loose ground beyond what the lean needs, as long as it is fed by the throttle: 1 not at all. Help makes it gentler */ tail?: number;
 }
 
@@ -84,7 +86,7 @@ function rider({ chassis: c, drive: d, steering: s, tyres, surfaces }: Tuning, {
   /** how far the tail is meant to hang out beyond what the lean needs, and how far of that it does, radians to the right; and how far it was meant to a moment ago: nobody falls off for that */
   let hang = 0, out = 0, meant = 0;
   /** 0 to 1: how much it slides instead of rolling round the bend, and how much it is still so slow that one steers it like a pushbike */
-  let loose = 0, slow = 1;
+  let loose = 0, slow = 1, beat = 0;
   /** the handbrake, and a moment longer: the back wheel stands still and the tail may come round */
   let skid = 0;
   /** what the engine could push with just now, m/s² */
@@ -206,8 +208,8 @@ function rider({ chassis: c, drive: d, steering: s, tyres, surfaces }: Tuning, {
         if (fling) {
           corner = Math.min(1, Math.abs(dsin(roll)) / Math.max(.3, dcos(roll)) * gravity / grip); hold = grip; heave += (shove(car.rpm, car.gear) * (car.limiter ? throttle : car.throttle) / grip - heave) * saturate(5 * dt);
           const over = corner > .5 && speed > 6 ? Math.sqrt(corner * corner + heave * heave) - 1.3 : -1;
-          wound = Math.max(0, wound + dt * (over > 0 ? 2 * fling * Math.min(1, over) : -2.2));
-          b.turn += yawInertia * Math.sign(yawRate) * 11 * Math.max(0, wound - .2);
+          wound = clamp(wound + dt * (over > 0 ? fling * Math.min(1, over) : -2.2), 0, b.aids?.slides ? WAG : 1);
+          beat = wound > .2 ? beat + 15 * dt : 0; b.turn += yawInertia * Math.sign(yawRate) * Math.max(0, wound - .2) * (11 + SHAKE * dsin(beat)); // from side to side, a little over twice a second
         }
         const rate = tips.rate(speed, surfaces[front.surface][0]), to = ahead > 0 ? clamp(goal, -most, most) : 0;
         tip = (clamp(tips.pull * (to - roll), -rate, rate) - b.rollRate) / tips.lag; b.lean = rollInertia * tip;
@@ -369,9 +371,9 @@ export const kettle: Machine = {
     steering: { ...both.steering, lock: .6, rate: 2.9 },
   },
 };
-/** Hardly anything below nine thousand turns, then everything at once. Open it too early in a bend and it throws its rider over the top. */
+/** Hardly anything below nine thousand turns, then everything at once. Open it too early in a bend and its tail wags. Only without any help, and wide open for seconds on end, does it throw its rider over the top. */
 export const toaster: Machine = {
-  ...solo(FRAME.toaster, { bank: .93, keep: .9, fling: 1 }), changes: {
+  ...solo(FRAME.toaster, { bank: .93, keep: .9, fling: .4 }), changes: {
     ...both, chassis: { ...both.chassis, mass: 215, front: .52, cg: .55, belly: .2, yawInertia: 64, pitchInertia: 79, rollInertia: 23, spring: 9000, compression: 720, rebound: 1080, droop: .06, bump: .1, bumpRate: 45000, drag: .155, maxSpeed: 95 },
     drive: { ...both.drive, idle: 3000, launch: 9800, bite: .5, resume: 13150, shiftUp: 12850, shiftDown: 8600, shiftTime: .045, speeds: [14, 80, 112, 150, 198, 258, 336], torque: [9, 11, 13, 15, 17, 20, 25, 34, 50, 76, 100, 109, 108, 94, 46],
       revRise: 52000, revFall: 30000, engineBrake: 1.6, blip: 10500, inertia: .5, brake: 4100, frontBias: .77, handbrake: 1450 },
