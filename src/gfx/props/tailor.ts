@@ -102,7 +102,8 @@ function fitting(style: number) {
       add(Piece.Arms, Piece.Legs);
       if (pack) add(Piece.Harness, Piece.Coat);
       if (boots) add(Piece.Riding, Piece.Scarf);
-      if (!scarf) add(Piece.Coat, Piece.Upper);
+      if (top === Field) add(Piece.Upper, Piece.Arms);
+      else if (!scarf) add(Piece.Coat, Piece.Upper);
       else add(Piece.Tails, Piece.Gown);
       if (top !== Wool && top !== Field) add(Piece.Wax, Piece.Riding);
       if (top === Shell || top === Down) add(Piece.Runner, Piece.Calf);
@@ -119,11 +120,10 @@ function fitting(style: number) {
       let x = f[q], y = f[q+1], z = f[q+2];
       if (panel === Panel.Scarf) { x *= .95; z *= .95; y -= .008; }
       if (panel === Panel.Tape) x *= .82;
-      if (panel === Panel.Neck && top === Field) { x *= .95; y -= .017; z *= .94; }
       const arm = panel === Panel.Sleeve, leg = panel === Panel.Trouser || panel === Panel.Seat;
       const tile = far && (arm || panel === Panel.Back) ? arm ? Wear.DistantSleeve : Wear.Distant : arm ? top+1 : leg ? Wear.Jeans : panel === Panel.Scarf || panel === Panel.Tail ? Wear.Scarf :
         panel === Panel.Hump ? Wear.Bag : panel === Panel.Webbing ? Wear.Strap :
-        panel === Panel.Buckle ? Wear.Pull : panel === Panel.Neck ? top === Field ? Wear.Collar : top :
+        panel === Panel.Buckle ? Wear.Pull : panel === Panel.ShirtEdge ? Wear.Collar : panel === Panel.Neck ? top :
         panel === Panel.Tape ? Wear.Placket : panel === Panel.Pocket ? extra ? Wear.Welt : Wear.Pocket :
         panel === Panel.Boot ? boots ? Wear.Boot : Wear.Shoe : panel === Panel.Sole ? Wear.Sole :
         panel === Panel.Facing || panel === Panel.Edge ? Wear.Cuff : top;

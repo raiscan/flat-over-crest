@@ -3,17 +3,19 @@ import { Cut, Panel, Piece, hill, samples, stitch, tau } from './cut.ts';
 
 const { sin, cos, PI, max } = Math;
 
+export function wrap(u: number, v: number) {
+  const a = u - .33 * (v - .5), front = max(0, cos(a)), twist = .11 * sin(2 * a) + .055 * sin(5 * a);
+  const ridge = sin(PI * (2 * v + twist * sin(PI * v))), dip = ridge * ridge;
+  const r = .091 + (.033 + .013 * front * front) * sin(PI * v) + .016 * dip + .003 * sin(6*a + 13*v);
+  const y = .473 + .113 * v - .017 * sin(2 * a) + .021 * front * v + .005 * sin(3 * a + 9 * v);
+  return stitch([r * sin(a), y, -.009 - (r + .017 * front) * cos(a)], .125 * u, .154 * v, 0, 0, 0, .64 + .34 * dip, .26 * dip);
+}
+
 /** Two turns of wool, with the ends still on the pivot that flies free in a fall. */
 export function scarf(k: Cut) {
   const meridians = samples(k.pick(44, 20, 10), -PI, PI);
   const turns = k.pick(20, 10, 4);
-  k.sew(Piece.Scarf, Panel.Scarf, meridians, samples(turns), (u, v) => {
-    const a = u - .33 * (v - .5), front = max(0, cos(a)), twist = .11 * sin(2 * a) + .055 * sin(5 * a);
-    const ridge = sin(PI * (2 * v + twist * sin(PI * v))), dip = ridge * ridge;
-    const r = .091 + (.033 + .013 * front * front) * sin(PI * v) + .016 * dip + .003 * sin(6*a + 13*v);
-    const y = .473 + .113 * v - .017 * sin(2 * a) + .021 * front * v + .005 * sin(3 * a + 9 * v);
-    return stitch([r * sin(a), y, -.009 - (r + .017 * front) * cos(a)], .125 * u, .154 * v, 0, 0, 0, .64 + .34 * dip, .26 * dip);
-  }, true);
+  k.sew(Piece.Scarf, Panel.Scarf, meridians, samples(turns), wrap, true);
   const hood = [[.462,.205,.18], [.502,.199,.174], [.531,.176,.151], [.538,.145,.136], [.532,.124,.115], [.517,.093,.09]];
   k.sew(Piece.Hatch, Panel.Facing, meridians, hood.map((_,i) => i), (a,i) => {
     const [h, w, d] = hood[i], crease = .008 * sin(6*a + .69*i);

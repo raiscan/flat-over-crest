@@ -1,5 +1,6 @@
 import { Cut, Panel, Piece, samples, sole, stitch, tau } from '../people/cut.ts';
 import { coat } from '../people/body.ts';
+import { wrap } from '../people/scarf.ts';
 
 const { abs, max, sin, cos, PI, sign } = Math;
 
@@ -16,6 +17,14 @@ export function outside(level: number) {
     return stitch([(w+pleat)*sin(a),y,-.012-(r+pleat)*cos(a)],a*.125,y,0,0,0,
       i === 0 || i === collar.length-1 ? .53 : .93 + 9*pleat);
   },true);
+  // Without a helmet you can see the inside of the last turn of wool.
+  k.sew(Piece.Tails, Panel.Scarf, samples(near ? 20 : 10,-PI,PI), near ? [0,.2,.61,1] : [0,1], (u,t) => {
+    const p = wrap(u,1);
+    p.p[0] *= 1-.48*t; p.p[2] *= 1-.48*t;
+    p.p[1] -= .041*t*t;
+    p.v += .059*t; p.shade = .74-.22*t;
+    return p;
+  },true);
   const bag = near ? [[.064,.088,.039], [.087,.151,.071], [.131,.158,.081], [.336,.144,.078], [.40,.143,.077], [.451,.116,.065], [.471,.076,.042]] :
     [[.08,.122,.061], [.15,.159,.075], [.361,.147,.076], [.456,.111,.061]];
   k.sew(Piece.Harness, Panel.Hump, samples(near ? 10 : 6,-PI,PI), bag.map((_,i)=>i), (a,i) => {
@@ -23,6 +32,20 @@ export function outside(level: number) {
     return stitch([w*round(sin(a)),y,.16-d*round(cos(a))],.125*a,y,0,0,0,.84-.14*cos(a));
   },true);
   for (const s of [-1,1]) {
+    // The open jacket has two turned points. Cut them on the chest itself so
+    // that the lower edge clears the shirt from the throat to the shoulder.
+    const lapel = near ? [[0,.004], [0,.016], [.11,.018], [.65,.014], [.94,.014], [1,.009], [1,-.009]] :
+      [[0,.007], [.04,.027], [.88,.021], [1,-.006]];
+    const turns = near ? [0,.023,.054,.10,.165,.24,.33,.44,.56,.68,.81,1] : [0,.06,.15,.32,.51,.75,1];
+    k.sew(Piece.Upper, Panel.ShirtEdge, turns, lapel.map((_,i)=>i), (u,i) => {
+      const [t,lift] = lapel[i], throat = .447-.221*t;
+      const a = s*(throat + u*(PI-throat));
+      const lower = .542 - .096/(1+12*u);
+      const h = lower + (.561-lower)*t;
+      const p = coat(a,h,lift);
+      p.u = a*.13; p.v = t*.10; p.shade = i === 0 ? .52 : .88+.085*t;
+      return p;
+    },s>0,false);
     const strap = near ? [.147,.20,.269,.34,.392,.44,.465,.486,.5,.513,.518,.486,.45,.404] : [.14,.277,.401,.47,.511,.512,.426];
     k.sew(Piece.Harness, Panel.Webbing, samples(near ? 2 : 1,-1,1), strap.map((_,i)=>i), (u,i) => {
       const h = strap[i], back = i >= strap.length - (near ? 4 : 2);

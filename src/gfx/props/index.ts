@@ -15,6 +15,7 @@ import { PLACE } from '../../stage/places.ts';
 import { lateLook } from '../place/index.ts';
 import { AIRS } from '../places.ts';
 import { withCrowd } from './outdoors.ts';
+import { dyes } from './dyes.ts';
 import { patterns, type People } from '../people/index.ts';
 import { faces as keepFaces, silhouettes } from './faces.ts';
 import { coats, dress, tailor } from './tailor.ts';
@@ -173,13 +174,13 @@ function makeStage(g: Device, stage: StageData, ground: Ground, layout: ReturnTy
   const { people, props } = layout, groups = new Map<string, Instance[]>();
   const rows = Math.max(1, Math.ceil(props.length / PROP_RECORDS_PER_ROW));
   const placements = new Float32Array(PROP_WIDTH * rows * 4);
-  const poses = new Poses(people), batches: Batch[] = [];
+  const poses = new Poses(people), batches: Batch[] = [], colours = dyes(people, props, coats);
 
   for (let id = 0; id < props.length; id++) {
     const p = props[id], offset = id * PROP_RECORD_WIDTH * 4;
     placements.set([p.x, p.y, p.z, p.yaw, p.sx, p.sy, p.sz, p.rise, p.seed, p.person, p.leftFoot, p.rightFoot], offset);
     if (p.mode === Motion.Person) {
-      placements[offset + 11] = coats[people[p.person].style];
+      placements[offset + 11] = coats[people[p.person].style] + colours[p.person]/16;
       placements[offset + 10] = inHand(people[p.person]) + (AIRS[stage.spec.look].rain > 0 && HOODED.has(people[p.person].style) ? 8 : 0);
     }
     const instance = { ...p, id, d2: 0, boundsY: 0, radius: 0 };

@@ -7,15 +7,18 @@ import { Wear } from './tailor.ts';
 export const withCrowd: SurfaceDef = {
   ...propSurface,
   vertex: `${propSurface.vertex}
-    if (uMode == 1 && vTile >= ${Wear.Distant}) vTile = int(extra.w) + vTile - ${Wear.Distant};
+    if (uMode == 1 && vTile >= ${Wear.Field}) {
+      vTint.g = .5 + 16.*fract(extra.w);
+      if (vTile >= ${Wear.Distant}) vTile = int(extra.w) + vTile - ${Wear.Distant};
+    }
   `,
   surfaceHead: `${propSurface.surfaceHead}
     uniform sampler2DArray uThread, uFolds;
-    vec3 waterproof(float seed) {
-      const vec3 dye[12] = vec3[12](vec3(.025,.129,.351), vec3(.036,.182,.117), vec3(.474,.036,.021),
-        vec3(.761,.189,.023), vec3(.065,.288,.421), vec3(.287,.034,.087), vec3(.081,.071,.149),
-        vec3(.02,.197,.203), vec3(.712,.366,.044), vec3(.302,.337,.342), vec3(.411,.077,.049), vec3(.035,.059,.099));
-      return dye[int(fract(seed)*12.)];
+    vec3 waterproof(int swatch) {
+      const vec3 dye[12] = vec3[12](vec3(.035,.109,.281), vec3(.045,.146,.100), vec3(.474,.036,.021),
+        vec3(.761,.189,.023), vec3(.078,.235,.337), vec3(.287,.034,.087), vec3(.081,.071,.149),
+        vec3(.037,.158,.165), vec3(.712,.366,.044), vec3(.302,.337,.342), vec3(.411,.077,.049), vec3(.035,.059,.099));
+      return dye[swatch];
     }
     float edging(float d, float r, float px) {
       return (1.-smoothstep(.42*r, r+px, abs(d))) * r / (r + px*.61);
@@ -33,7 +36,7 @@ export const withCrowd: SurfaceDef = {
       float side = abs(vLocal.x), shade = vTint.r, seam = 1., relief = 0.;
       vec2 st = vec2(u*(leg ? .51 : arm ? .46 : 1.),v);
       vec3 navy = vec3(.012,.024,.049), bone = vec3(.94,.884,.717), red = vec3(.71,.038,.012);
-      vec3 dye = waterproof(vSeed), trim = mix(navy, dye*.19, .56);
+      vec3 dye = waterproof(int(vTint.g)), trim = mix(navy, dye*.19, .56);
       vec3 base = dye;
       if (coat == ${Wear.Pull}) {
         s.model = MODEL_PLAIN; s.param = .74; s.albedo = vec3(.61,.54,.36)*shade; s.rough = .33; return;
@@ -62,9 +65,10 @@ export const withCrowd: SurfaceDef = {
         base = mix(stripe, bone, above(.013-a,px));
         base = mix(base,navy,edging(a-.024,.0036,px));
       } else if (coat == ${Wear.Cuff} || coat == ${Wear.Collar} || coat == ${Wear.Placket}) {
-        base = coat == ${Wear.Collar} ? mix(navy,vec3(.12,.047,.016),.29) : trim;
+        base = coat == ${Wear.Collar} ? mix(garment(vTint.g/12.),dye,.19)*.32 : trim;
+        if (coat == ${Wear.Collar}) seam = abs(v-.009);
       } else if (oil) {
-        base = mix(garment(fract(vSeed)),dye,.19)*.64;
+        base = mix(garment(vTint.g/12.),dye,.19)*.64;
         if (coat == ${Wear.Pocket}) base *= .84;
         else if (!arm) {
           float opening = .423*(v-.244) - side;

@@ -2,8 +2,11 @@ import { expect, test } from 'bun:test';
 import { parseGLB, type Node } from '../../src/gfx/glb.ts';
 import { make } from '../../src/gfx/people/make.ts';
 import { faces, silhouettes } from '../../src/gfx/props/faces.ts';
+import { dyes } from '../../src/gfx/props/dyes.ts';
+import type { Spectator } from '../../src/gfx/props/crowd.ts';
+import type { PropInstance } from '../../src/gfx/props/layout.ts';
 import { measurements } from '../../src/gfx/props/pose.ts';
-import { dress, tailor, Wear } from '../../src/gfx/props/tailor.ts';
+import { coats, dress, tailor, Wear } from '../../src/gfx/props/tailor.ts';
 
 const wet = parseGLB(await Bun.file(new URL('../../assets/props/crowd-wet.glb', import.meta.url)).arrayBuffer());
 const kept = faces(silhouettes(wet)), clothes = tailor(make().levels), dressed = dress(kept, clothes);
@@ -73,4 +76,35 @@ test('the two sides of every armhole meet and the sleeves reach the palms on bot
       expect(end).toBeLessThan(.03);
     }
   }
+});
+
+test('the shade of the old scarf leaves the neck but the face keeps its own colouring and speech', () => {
+  let bare = 0;
+  for (const n of kept) {
+    if (n.name.endsWith('/2')) continue;
+    const neck = measurements(Number(n.name.slice(6).split('/')[0]))[2];
+    let jaw = 0, lowest = 255;
+    for (const p of n.parts) {
+      const c = p.color!;
+      for (let i = 0, j = 0; i < c.length; i += 4, j += 3) {
+        if (c[i+3] !== 64 || Math.abs(p.position[j]) > .12 || p.position[j+1] > neck+.006) continue;
+        jaw++;
+        lowest = Math.min(lowest,c[i]);
+      }
+    }
+    expect(lowest).toBeGreaterThanOrEqual(208);
+    if (jaw) bare++;
+  }
+  expect(bare).toBe(40);
+});
+
+test('close neighbours wearing the same cut take different dyes without changing a flag, hat or pose', () => {
+  const props = Array.from({length:12}, (_,i) => ({ person: i, seed: .047, x: -.6 + .6*(i%4), z: .68*Math.floor(i/4) })) as PropInstance[];
+  const people = props.map(p => ({ style: 7, homeX: p.x, homeZ: p.z })) as Spectator[];
+  const saved = structuredClone([people,props]);
+  const chosen = dyes(people,props,coats);
+  expect(new Set(chosen).size).toBe(12);
+  expect(chosen[0]).toBe(0);
+  expect(dyes(people,props,coats)).toEqual(chosen);
+  expect([people,props]).toEqual(saved);
 });
