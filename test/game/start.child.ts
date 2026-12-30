@@ -3,6 +3,8 @@ import type { StageData, StageSpec } from '../../src/contracts.ts';
 import { makePreview } from '../../src/game/rules.ts';
 import { Stages } from '../../src/game/stages.ts';
 import { Overtaken } from '../../src/shared/files.ts';
+import { HILLS } from '../../src/shared/climb.ts';
+import { NOSE } from '../../src/shared/nose.ts';
 import { testStage } from '../../src/game/teststage.ts';
 import { createGround, STAGES } from '../../src/stage/index.ts';
 
@@ -89,4 +91,34 @@ test('leaving while a stage is on its way: the landscape comes back, and no race
 test('leaving in the middle of a picture that has just been overtaken does not leave an empty world', async () => {
   await finish(making); await start(jarvi); page.quit(); await rest(); // the first picture was broken off, the second stage is not wanted either
   for (let i = 0; i < 4; i++) { if (!now(making).over) await finish(making); if (!now(drawing).over) await finish(drawing); } expect([g.game.state.screen, g.game.state.ready]).toEqual(['menu', true]);
+});
+
+test('after a failed mountain load, menu state is clean and choosing any other hill starts that hill', async () => {
+  await finish(making); await finish(drawing);
+  // Start The Nosebleed and fail while its picture is loading.
+  await start(NOSE); await finish(making);
+  now(drawing).fail(new Error('graphics failed')); await rest(20);
+  expect(g.game.state.screen).toBe('hills');
+  expect(g.game.state.phase).toBe('menu');
+  expect(toasts).toEqual(['This stage could not load. Try again.']);
+  expect(said.splice(0).length).toBe(1);
+  // Choosing Mount Sandwich starts Mount Sandwich cleanly, not The Nosebleed.
+  await start(HILLS[0]!); await finish(making); await finish(drawing);
+  expect([g.game.state.screen, g.game.state.stage?.id]).toEqual(['drive', HILLS[0]!.id]);
+});
+
+test('a failed load after a finished run still returns cleanly to menu phase and restores the landscape', async () => {
+  await finish(making); await finish(drawing);
+  await start(glen);
+  g.game.skipCountdown(); g.game.skipCountdown(); g.game.finish();
+  expect(g.game.state.phase).toBe('finished');
+  await start(jarvi); await finish(making);
+  now(drawing).fail(new Error('missing file')); await rest(20);
+  expect(g.game.state.screen).toBe('menu');
+  expect(g.game.state.phase).toBe('menu');
+  expect(toasts.at(-1)).toBe('This stage could not load. Try again.');
+  expect(said.splice(0).length).toBe(1);
+  // The background landscape comes back automatically when the previous world was lost.
+  for (let i = 0; i < 4; i++) { if (!now(making).over) await finish(making); if (!now(drawing).over) await finish(drawing); }
+  expect([g.game.state.screen, g.game.state.ready, g.game.state.stage?.id]).toEqual(['menu', true, 'glen-1']);
 });

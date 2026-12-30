@@ -774,11 +774,10 @@ class Rally {
     }).catch(error => {
       if (request !== this.request) return;
       console.error(error);
-      if (race && this.duel?.racing) { this.quit(); this.ui.toast('This stage could not load. Try again.'); }
-      else if (race) { this.ui.go(this.door); this.ui.toast('This stage could not load. Try again.'); }
+      if (race) { this.quit(undefined, undefined, true); this.ui.toast('This stage could not load. Try again.'); }
       else setTimeout(() => { if (request === this.request && !this.current && !this.error) void this.queue(spec, request, false); }, 5000); // nobody asked for this one: it simply comes later
     }).finally(() => {
-      this.building = null;
+      if (this.loading === load) this.building = null;
       if (request !== this.request && this.loading === load && !this.current && !this.error) void this.queue(STAGES[0], this.request, false); // given up half-way, and nothing else was chosen
     });
     this.loading = load;
@@ -937,9 +936,10 @@ class Rally {
   /** the race of two is over for us: now the car that was picked too late for it. `stay`: the one on the road rolls on, for the other player may still be driving */
   private changeCar(stay = false): void { const { nextCar } = this; this.nextCar = null; if (!nextCar) return; if (stay) this.world?.drive(this.activeCar); this.applySettings({ ...this.settings, car: nextCar }); }
 
-  private quit(two = !!this.duel?.racing, to: 'two' | 'ready' | 'stages' | 'random' | 'privateer' | 'career' | 'rwc' | 'rxwc' | 'dust' | 'tracks' | 'hills' | 'menu' = two ? 'two' : this.door): void {
+  private quit(two = !!this.duel?.racing, to: 'two' | 'ready' | 'stages' | 'random' | 'privateer' | 'career' | 'rwc' | 'rxwc' | 'dust' | 'tracks' | 'hills' | 'menu' = two ? 'two' : this.door, failed = false): void {
     const running = this.phase === 'running';
-    const lost = this.hired && !this.requested?.spec.practice && (running || this.privateer.event?.kind === 'trial') && !this.privateer.retire(running ? this.toll : undefined);
+    const lost = !failed && this.hired && !this.requested?.spec.practice && (running || this.privateer.event?.kind === 'trial') && !this.privateer.retire(running ? this.toll : undefined);
+    if (failed) this.requested = null;
     if (this.duel?.racing) { if (this.phase === 'finished') this.duel.drop(); else this.duel.out(); }
     this.changeCar(); if (two) this.mount();
     if (two || this.against || this.pack.length) { void this.world?.rival(null); for (let i = 0; i < 4; i++) this.vehicle?.meet(null, undefined, 0, i); }
@@ -948,8 +948,8 @@ class Rally {
     this.waiting = null;
     this.request++;
     // the stage on its way is not wanted either, unless it is half on the screen already or the one that comes next anyway
-    if (this.building && !this.worldBusy && (this.current || !sameStage(this.building, STAGES[0]))) { this.stages.drop(); this.world?.expect(null, true); }
-    this.phase = 'menu';
+    if (this.building && !this.worldBusy && (failed || this.current || !sameStage(this.building, STAGES[0]))) { this.stages.drop(); this.world?.expect(null, true); if (failed) this.building = null; }
+    this.phase = 'menu'; this.unveil = 0; this.held = false;
     this.ghost = null;
     this.scene.hill = undefined; this.scene.hillMark = null;
     this.calls = null;
@@ -961,7 +961,7 @@ class Rally {
     if (this.vehicle) { this.vehicle.setHeld(false); this.place(0); }
     this.audio.music('menu');
     this.practice = undefined; this.ui.go(to); if (lost) this.ui.toast(MOVED);
-    if (!this.current) void this.queue(STAGES[0], this.request, false);
+    if (!this.current && !this.error) void this.queue(STAGES[0], this.request, false);
   }
 
   private skipIntro(): boolean {
