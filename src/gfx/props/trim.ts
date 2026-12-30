@@ -1,7 +1,7 @@
 import { Cut, Panel, Piece, samples, sole, stitch, tau } from '../people/cut.ts';
 import { coat } from '../people/body.ts';
 import { wrap } from '../people/scarf.ts';
-import { straps } from './straps.ts';
+import { raised, straps } from './straps.ts';
 
 const { abs, max, sin, cos, PI, sign } = Math;
 
@@ -106,9 +106,9 @@ export function outside(level: number) {
       // Slanted slash pockets with the ends turned under.
       const patch = [[-.017,-.004],[-.014,.009],[-.011,.014],[.012,.013],[.014,.005],[.02,-.003]];
       k.sew(Piece.Runner, Panel.Pocket, patch.map((_,i)=>i), samples(5), (i,v) => {
-        const [x,d] = patch[i], y = .071+.113*v, u = (.68+.466*v + x*6)*s;
-        const p = coat(u,y,d-.006*(2*v-1)**6);
-        p.shade = i===0 || i===5 ? .51 : .93; p.u = x; p.v = y;
+        const [x,d] = patch[i], y = .071+.113*v, u = (.68+.466*v + x*6)*s, off = d-(d+.004)*(2*v-1)**6;
+        const p = coat(u,y,off);
+        p.shade = i===0 || i===5 ? .51 : .93; p.wear = raised(off); p.u = x; p.v = y;
         return p;
       },s>0,false);
     }

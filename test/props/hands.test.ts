@@ -109,18 +109,23 @@ for (const weather of ['warm', 'wet', 'snow'] as const) test(`${weather}: a thig
     return far;
   };
   const people = crowd(weather), fit = figures(people), d = new Float32Array(POSE_STRIDE), cell = .0125, wide = 96, high = 80, seen = new Uint8Array(wide*high);
-  let out = 0, open = 0, runners = 0, pictures = 0;
+  let out = 0, open = 0, runners = 0, pictures = 0, off = 0;
   // Each at four moments of a stride, and three of them together at twelve. Then on the way down to one knee.
   for (let style = 0; style < 18; style += 2) for (let step = style/2%3; step < 18; step += 3) {
-    const node = people.get(`person${style}/0`)!, hip = measurements(style)[0], coat: Face[] = [], legs: Face[] = [], all: Face[] = [], run = step < 12;
+    const node = people.get(`person${style}/0`)!, hip = measurements(style)[0], coat: Face[] = [], legs: Face[] = [], flaps: Face[] = [], all: Face[] = [], run = step < 12;
     const p = run ? { ...somebody('run'), phase: 0, speed: 5, stride: step*Math.PI/6 } : { ...somebody('calm'), act: 3, duty: { bend: step < 15 ? .5 : 1, role: 'roller', wheel: null, signal: 0 } } as unknown as Spectator;
     writePose(d, 0, { ...p, style }, 40, true, fit);
     for (const part of node.parts) if (part.material === 'cloth') for (let t = 0; t < part.index.length; t += 3) {
       const c = part.color!, three = [...part.index.subarray(t, t+3)], tile = c[4*three[0]+3], top = Math.max(...three.map(i => part.position[3*i+1]));
       const cloth = tile >= Wear.Field && tile < Wear.Jeans && tile%2 || tile === Wear.Cuff || tile === Wear.Fold;
       if (top > hip+.2 || c[4*three[0]+1] >> 4 > 1 && c[4*three[0]+1] >> 4 < 6) continue; // from the hips down, without the arms
-      const face = three.map(i => corner(part, i, d, 1)) as Face; all.push(face); if (top > hip-.3) (cloth ? coat : tile === Wear.Jeans ? legs : []).push(face);
+      const face = three.map(i => corner(part, i, d, 1)) as Face; all.push(face); if (top > hip-.3) (cloth ? coat : tile === Wear.Jeans ? legs : tile === Wear.Welt ? flaps : []).push(face);
     }
+    const on = new Body(), rim = new Map<string, V>(); // the edge of a pocket's flap: what only one face has
+    for (const face of coat) on.add(...face);
+    for (const f of flaps) for (let e = 0; e < 3; e++) { const a = f[e], b = f[(e+1)%3], key = [a, b].map(String).sort().join(' '); if (!rim.delete(key)) rim.set(key, mix(a, b, .5)); }
+    on.near([...rim.values()]);
+    for (const q of rim.values()) if (!on.deep(q)) off = Math.max(off, on.deep(q, true));
     if (run) for (const [a, b, c] of legs) {
       const n = cross(less(b,a), less(c,a)), size = Math.hypot(...n), way = n.map(x => x/size) as V, spot = [0,1,2].map(k => (a[k]+b[k]+c[k])/3) as V;
       if (see(coat, spot, way.map(x => -x) as V) < .06 && see(coat, spot, way) > .3) out += size/2;
@@ -137,6 +142,7 @@ for (const weather of ['warm', 'wet', 'snow'] as const) test(`${weather}: a thig
   }
   expect(1e4*out/runners).toBeLessThan(2);
   expect(1e4*open/pictures).toBeLessThan(.8);
+  expect(off).toBeLessThan(.008); // the flap of a pocket stays on the coat
 });
 
 test('whoever ducks or goes down on one knee has both feet on the ground all the way, tall or short', () => {

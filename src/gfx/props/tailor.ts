@@ -201,15 +201,16 @@ function fitting(style: number, weather: Wardrobe) {
       }
     }
     const part = { material: 'cloth', position, normal, uv, color, index: Uint32Array.from(ix) };
-    if (worn && pack) {
+    // Straps and the flaps of slanting pockets lie on whatever cloth is under them and move with it.
+    if (worn) for (const tile of [Wear.Welt, Wear.Strap]) {
       const corners: number[] = [], chest = new Float32Array(3*n), off = new Float32Array(n);
-      for (let j = 0; j < n; j++) if (color[4*j+3] === Wear.Strap) {
+      for (let j = 0; j < n; j++) if (color[4*j+3] === tile) {
         const i = from[j]*stride, q = i/4;
         fit(chest,3*j,...inner(f[q],f[q+1]),0,1,Panel.Webbing,false);
         corners.push(j); off[j] = standing(v[i+25]);
       }
-      const loose = (tile: number) => tile === Wear.Strap || tile === Wear.Bag || tile === Wear.Scarf;
-      lay(part,corners,chest,off,trunk(worn,loose),trunk(part,loose));
+      const loose = (tile: number) => tile === Wear.Strap || tile === Wear.Welt || tile === Wear.Bag || tile === Wear.Scarf;
+      if (corners.length) lay(part,corners,chest,off,trunk(worn,loose),trunk(part,loose),tile === Wear.Strap);
     }
     return part;
   };

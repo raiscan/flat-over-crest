@@ -1,4 +1,4 @@
-/** The straps of a rucksack: which way they run round a body, and how they come to lie on what their owner is wearing. */
+/** The straps of a rucksack: which way they run round a body, and how they, and the flaps of pockets, come to lie on what their owner is wearing. */
 import type { Part } from '../glb.ts';
 import { coat } from '../people/body.ts';
 import { Panel, Piece, stitch, unit, type Cut } from '../people/cut.ts';
@@ -10,7 +10,7 @@ const norm = (v: Vec): Vec => { const l = hypot(...v); return [v[0]/l,v[1]/l,v[2
 /** A strap is laid on from inside the chest outwards: from half the way to its side, and from this height upwards over the shoulder. */
 export const inner = (x: number, y: number): Vec => [x*.5, min(y,.42), 0];
 /** How far a corner stands off the cloth, in metres, travels in its wear. */
-export const standing = (byte: number) => (byte/255-.5)*.04;
+export const raised = (off: number) => unit(.5+off/.04), standing = (byte: number) => (byte/255-.5)*.04;
 
 /** Webbing from the bag's lower corner round under the arm, then from its buckle the padded strap up the chest,
  * inside the armhole, and over the shoulder back into the bag. Each row: the angle from the front, the height, half the width. */
@@ -27,7 +27,7 @@ export function straps(k: Cut, near: boolean) {
     // The two edges go into the cloth, so that no fold lets daylight in under them.
     const rim = near && abs(u) === 1, off = rim ? -.005 : !near ? .007 : wide < .02 ? .004 : .009;
     const [x,y,z] = p.map((q,j) => q + across[j]*wide*u + o[j]*off);
-    return stitch([x*s,y,z], wide*u, .289+far[i]-far[near ? 5 : 3], 0, 0, 0, rim ? .6 : .88, unit(.5+off/.04));
+    return stitch([x*s,y,z], wide*u, .289+far[i]-far[near ? 5 : 3], 0, 0, 0, rim ? .6 : .88, raised(off));
   }, s>0, false);
 }
 
@@ -47,7 +47,7 @@ export function trunk({ position: p, color, index }: Part, loose: (tile: number)
 
 /** Put every corner on the last cloth on its way out of the chest, and let it move with that. A strap runs over a turned-down
  * collar too, but not up one that stands. And it is stiff: where a fold or a flap stands up between two corners, both go over it. */
-export function lay({ position: p, color, index }: Part, corners: number[], from: Float32Array, off: Float32Array, cloth: Float32Array, collar: Float32Array) {
+export function lay({ position: p, color, index }: Part, corners: number[], from: Float32Array, off: Float32Array, cloth: Float32Array, collar: Float32Array, stiff: boolean) {
   let share = 0, joint = 0;
   const reach = (on: Float32Array, x: number, y: number, z: number, [dx,dy,dz]: Vec) => {
     let far = 0;
@@ -75,7 +75,7 @@ export function lay({ position: p, color, index }: Part, corners: number[], from
     if (!short) continue;
     push(i,way,short+off[i]); color![4*i+1] = share ? joint : 0; color![4*i+2] = Math.round(share);
   }
-  for (let pass = 0; pass < 2; pass++) for (let k = 0; k < index.length; k++) {
+  if (stiff) for (let pass = 0; pass < 2; pass++) for (let k = 0; k < index.length; k++) {
     const i = index[k], j = index[k%3 < 2 ? k+1 : k-2];
     if (i > j || !(off[i] > 0 && off[j] > 0)) continue;
     const { short } = out(i,j), by = short + min(off[i],off[j]);
