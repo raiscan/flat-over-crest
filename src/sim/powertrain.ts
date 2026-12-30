@@ -8,8 +8,10 @@ const TURN = .15; // rad/s: slower than this counts as straight on
 
 export class Powertrain {
   automatic = true;
-  /** The limiter may ask for the next gear too, see `ahead`. For whoever plays: the computer's drivers do without it, and so the medal times stay what they are. */
+  /** The limiter may ask for the next gear too, see `ahead`. For the player's own car: rivals and the drivers who set the medal times do without it. */
   eager = false;
+  /** A gear had to come out again with the foot down, as in deep sand. The next one waits for the road. */
+  private lost = false;
   private shift = 0;
   private reverse = 0;
   private blip = 0;
@@ -27,7 +29,7 @@ export class Powertrain {
   }
 
   reset() {
-    this.shift = this.reverse = this.blip = this.driveTorque = this.slipping = 0;
+    this.shift = this.reverse = this.blip = this.driveTorque = this.slipping = 0; this.lost = false;
     this.transfer.fill(0); this.pressure?.reset();
   }
 
@@ -53,8 +55,9 @@ export class Powertrain {
         this.reverse = 0;
         const roadRPM = speed*ratios[gear]*rpmPerRad/b.radius;
         if (!gear) next = 1;
-        else if (gear < last && (roadRPM > d.shiftUp || this.eager && this.ahead(car, roadRPM, roadRPM*ratios[gear+1]/ratios[gear]))) next++;
-        else if (gear > 1 && roadRPM < d.shiftDown) next--;
+        else if (gear < last && roadRPM > d.shiftUp) { next++; this.lost = false; }
+        else if (gear < last && this.eager && !this.lost && this.ahead(car, roadRPM, roadRPM*ratios[gear+1]/ratios[gear])) next++;
+        else if (gear > 1 && roadRPM < d.shiftDown) { next--; this.lost = pedal > .5; }
       }
     }
     if (next !== gear) {
@@ -125,9 +128,9 @@ export class Powertrain {
    * would not come straight back out. Not in a bend and not in the air: there one wants the gear one had.
    */
   private ahead(car: VehicleState, now: number, then: number) {
-    const { limit, shiftDown, rearShare: rear } = this.tuning.drive, w = car.wheels, turn = car.angVel[1];
+    const { limit, shiftDown, rearShare: rear, chain } = this.tuning.drive, w = car.wheels, turn = car.angVel[1];
     return car.limiter && now*1.2 > limit && then > shiftDown*1.04 && turn*turn < TURN*TURN
-      && (rear > 0 && (w[2].contact || w[3].contact) || rear < 1 && (w[0].contact || w[1].contact));
+      && (rear > 0 && (w[2].contact && !chain || w[3].contact) || rear < 1 && (w[0].contact || w[1].contact));
   }
 
   protected split(car: VehicleState, centre: number, pedal: number, brake: number) {

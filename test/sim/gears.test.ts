@@ -2,7 +2,9 @@ import { expect, test } from 'bun:test';
 import { Surface, type AidStep, type SimEvent, type SurfaceId, type VehicleState } from '../../src/contracts';
 import { aidsFor } from '../../src/shared/privateer/tech';
 import { readMotor } from '../../src/game/privateer';
+import { LEVELS } from '../../src/shared/help';
 import { Powertrain } from '../../src/sim/powertrain';
+import { tuningFor } from '../../src/sim/tuning';
 import { rig, tuned } from '../../src/sim/workshop';
 import { dt, fixture, gas } from './fixture';
 
@@ -35,12 +37,19 @@ test('the computer drives with the old gearbox, and so does whoever has no tract
   expect(pull(0, Surface.Gravel, true).speeds).toEqual(pull(0, Surface.Gravel).speeds);
 });
 
+test('soft sand makes nobody change up and down without end', () => {
+  // The van with the big engine: its second gear is too long for this sand, and the limiter would ask for it again and again.
+  const v = fixture(Surface.SoftSand).vehicle('dripper', tuningFor('dripper', { tyres: 'team', springs: 0, gears: 0, engine: 2 }, true)), events: SimEvent[] = [];
+  v.setAids(LEVELS.medium); v.setAutoGears(true, true); for (let i = 0; i < 720; i++) v.step(dt, gas(), events);
+  expect(events.flatMap(e => e.type === 'shift' ? [[e.from, e.to]] : [])).toEqual([[1, 2], [2, 1]]);
+});
+
 test('what keeps the gear in: grip, a bend, the air, or a next gear that would come straight back out', () => {
   const tuning = tuned(motor(1)), { drive: d } = tuning;
-  const after = (share: number, change: (c: VehicleState) => void = () => {}, eager = true, from = 3) => {
-    const c = fixture().vehicle('citizen').state, box = new Powertrain(tuning); box.eager = eager;
+  const after = (share: number, change: (c: VehicleState) => void = () => {}, eager = true, from = 3, own = tuning) => {
+    const c = fixture().vehicle('citizen').state, box = new Powertrain(own); box.eager = eager;
     for (const w of c.wheels) w.contact = true;
-    c.gear = from; c.speed = d.speeds[from]! / 3.6 * share; c.rpm = d.limit; c.limiter = true; change(c); box.update(c, false, 1, 0, 0, 0, []); return c.gear;
+    c.gear = from; c.speed = own.drive.speeds[from]! / 3.6 * share; c.rpm = own.drive.limit; c.limiter = true; change(c); box.update(c, false, 1, 0, 0, 0, []); return c.gear;
   };
   expect(after(.88)).toBe(4);
   expect(after(.88, undefined, false)).toBe(3);
@@ -50,6 +59,9 @@ test('what keeps the gear in: grip, a bend, the air, or a next gear that would c
   // only the wheels that push count
   expect(after(.88, c => { c.wheels[2]!.contact = c.wheels[3]!.contact = false; })).toBe(4);
   expect(after(.88, c => { c.wheels[0]!.contact = c.wheels[1]!.contact = false; })).toBe(3);
+  const sidecar = tuningFor('sidekick'); // its chain turns the wheel on the right, the one on the left only holds the friend up
+  expect(after(.88, c => { c.wheels[2]!.contact = false; }, true, 2, sidecar)).toBe(3);
+  expect(after(.88, c => { c.wheels[3]!.contact = false; }, true, 2, sidecar)).toBe(2);
   // the first gears are far apart: the third would be out again at once
   const then = .84 * d.limit * d.speeds[2]! / d.speeds[3]!; expect(then).toBeLessThan(d.shiftDown * 1.04); expect(after(.84, undefined, true, 2)).toBe(2);
 });
