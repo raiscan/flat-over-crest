@@ -865,7 +865,7 @@ class Rally {
     const target = stage.spec.place === 'nose' && noseTimes(this.activeCar, this.activeReal);
     const preview = target ? { ...loaded.preview, medals: target } : loaded.preview;
     this.input.newRun(monsterFrame(this.activeCar)); this.hud.rear = false;
-    this.phase = 'intro'; this.intro = this.clock = this.ticks = this.trip = 0;
+    this.phase = 'intro'; this.intro = this.clock = this.ticks = this.trip = 0; this.unveil = 2;
     if (this.dials && this.hired && this.motor) {
       this.dials.odometer = travelled(this.motor); this.dials.running = this.motor.running ?? 0;
     }
@@ -1532,7 +1532,7 @@ class Rally {
     this.world!.frame(scene);
     if (this.unveil && !--this.unveil) void this.reveal();
   }
-  /** the photograph goes once there is really something behind it: the first time ever, the card takes seconds to draw a stage */
+  /** the photograph and the loading page go once there is really something behind them: the first time ever, the card takes seconds to draw a stage */
   private async reveal(): Promise<void> { this.held = this.phase === 'menu'; await this.world!.settled(); this.held = false; if (this.current) this.ui.scenery(null); }
 
   private updateAudio(dt: number, paused: boolean): void {

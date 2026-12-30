@@ -70,6 +70,13 @@ test('the career: a test starts at once, every road of a rally comes by this pag
   expect(g.press('ok')).toBe('ready'); expect(g.did.at(-1)).toBe('quit ready'); expect(g.page().textContent).toContain(`Road 2 of ${rally.roads.length}`); expect(g.press('back')).toBe('career');
 });
 
+test('the loading page stays in front of the road until the first picture of it is drawn', async () => {
+  const g = game(), page = () => g.root.querySelector('.foc-loading'), gone = () => page()!.classList.contains('is-out'), off = () => { g.ui.go('loading', { spec: STAGES[0]! }); g.ui.go('drive'); expect(g.ui.screen).toBe('drive'); };
+  await g.ui.ready; off(); await Bun.sleep(260); expect(gone()).toBe(false); expect(page()!.classList.contains('is-in')).toBe(true); g.ui.scenery(null); expect(gone()).toBe(true); await Bun.sleep(260); expect(page()).toBeNull();
+  off(); g.ui.go('menu'); expect(gone()).toBe(true); // whoever goes somewhere else does not take it along
+  g.ui.go('loading', { spec: STAGES[1]! }); g.ui.scenery(null); expect(gone()).toBe(false); // the next road has only begun to load
+});
+
 /** what comes by when somebody goes once through all the cars in the garage */
 const row = (g: ReturnType<typeof game>) => { const seen: string[] = []; for (let i = 0; i < 40 && !seen.includes(g.settings.car); i++) { seen.push(g.settings.car); g.press('right'); } return seen as CarId[]; };
 test('the garage asks what for, and never offers a car that may not go there', () => {

@@ -98,6 +98,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   let normal: CarId = host.shed?.last ?? 'vesper', parked: CarId | null = null;
   let letters = '', arrows = '';
   let uncover: Uncover | null = null;
+  /** takes the loading page away */ let curtain: (() => void) | null = null;
   let plan: Plan | null = null, considered: StageSpec | null = null, insisted: TyreId | null = null;
   const ctx: Ctx = {
     host, root, device: 'keyboard', signs: 'letters',
@@ -246,12 +247,14 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     if (next === 'career') host.career.enter(); // the first time there is a car behind the curtain
     if ((next === 'menu' || next === 'race' || next === 'tracks' || next === 'career') && host.purse.fresh.length) next = 'prize'; // a prize is waiting at the door
     if (next === 'menu' && !navigator.webdriver && !host.privateer.on && host.purse.gift?.()) next = 'present'; // and at Christmas a box; not for our own tools, which press their way through the menus, and not for grown-ups
-    const old = current;
+    const old = current; curtain?.();
     if (old) {
       old.leave?.();
-      const el = old.el;
-      el.classList.remove('is-in'); el.classList.add('is-out');
-      setTimeout(() => { if (current?.el !== el) el.remove(); }, 240);
+      const el = old.el, out = () => {
+        curtain = null; el.classList.remove('is-in'); el.classList.add('is-out');
+        setTimeout(() => { if (current?.el !== el) el.remove(); }, 240);
+      };
+      if (old === loading && next === 'drive') curtain = out; else out(); // the road is not drawn yet: see `scenery`
     }
     // Let the shop put a borrowed colour back on the car that tried it.
     if (parked && (next === 'cups' || next === 'race' || next === 'menu' || next === 'present')) {
@@ -396,6 +399,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     loadingProgress(done, label, leave) { loading.progress(done, label, leave); },
     scenery(stage, done) {
       backdrop.show(stage, done);
+      if (!stage) curtain?.();
       if (!stage && ctx.arriving) { ctx.arriving = false; if (screen === 'title') current?.refresh?.(); else look(true); }
     },
     indoors(on) { backdrop.indoors(on); },
