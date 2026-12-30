@@ -1,4 +1,4 @@
-"""Small home-made things: scarf, bobble, tabard, later the gear in the hands."""
+"""Small home-made things: scarf, bobble, tabard, glasses, rucksack. What they hold is made in the game (src/gfx/props/things.ts)."""
 import math
 import numpy as np
 import tools as t
@@ -92,46 +92,12 @@ def knit_scarf(uv):
 
 
 # ---------------------------------------------------------------- things in the hands
-# The game bends the arms (pose.ts); what is held is modelled in that pose and carried back to the pose of the model.
-
 def game(ctx, p):
     return (np.asarray(p) - (0, ctx.ground, 0)) * ctx.scale * (-1, 1, -1)
 
 
 def model(ctx, p):
     return np.asarray(p) * (-1, 1, -1) / ctx.scale + (0, ctx.ground, 0)
-
-
-def unit(v):
-    return v / np.linalg.norm(v)
-
-
-def forearm(ctx, side, x, y, z, pole, roll):
-    """the same two-bone arm as in pose.ts; gives a function from the posed place back to the place in the model"""
-    n = 'rl'[side == 0]; S, E, H = (game(ctx, ctx.base.joint(ctx.v, f'{n}-{q}')) for q in ('shoulder', 'elbow', 'hand')); s = 1 if side else -1
-    a, b = np.linalg.norm(E - S), np.linalg.norm(H - E); full = a + b
-    if callable(x):
-        x = x(S[0] * s / full)
-    h = np.array([x * s, y, z]) * full; d = np.linalg.norm(h); h /= d; d = min(full * .992, max(full * .34, d))
-    p = np.array([pole[0] * s, pole[1], pole[2]], float); p = unit(p - (p @ h) * h); u = (d * d + a * a - b * b) / (2 * d); q = math.sqrt(max(0, a * a - u * u))
-    e = h * u + p * q; hinge = np.cross(p, h); f = unit(h * d - e); r = roll * s; hinge = hinge * math.cos(r) + np.cross(f, hinge) * math.sin(r)
-    f0 = unit(H - E); n0 = unit(np.cross(E - S, H - E))
-    A = np.stack([f0, n0, np.cross(f0, n0)], 1); B = np.stack([f, hinge, np.cross(f, hinge)], 1); R = B @ A.T; at = S + e
-    return (lambda P: (np.asarray(P) - at) @ R + E), (lambda P: (np.asarray(P) - E) @ R.T + at)
-
-
-def palm(ctx, side):
-    """middle of the closed hand, across it (towards the thumb) and out of the palm; in the game's axes"""
-    n = 'rl'[side == 0]; J = lambda q: game(ctx, ctx.base.joint(ctx.v, f'{n}-{q}'))
-    w_, k = J('hand'), J('finger-3-1'); across = unit(J('finger-2-1') - J('finger-5-1')); out = unit(np.cross(k - w_, across)) * (-1 if side else 1)
-    tip = J('finger-3-3'); out = out if (tip - k) @ out > 0 else -out
-    return k * .8 + w_ * .2 + out * .032, across, out
-
-
-def ring(ctx, side):
-    """middle of the ring that closed fingers make with the palm, for something thin"""
-    J = lambda q: game(ctx, ctx.base.joint(ctx.v, f"{'rl'[side == 0]}-{q}")); k = J('finger-3-1')
-    return (k * 1.8 + J('hand') * .2 + J('finger-3-2') + J('finger-3-3') + J('finger-3-4')) / 5
 
 
 def parts(list_):
@@ -144,78 +110,7 @@ def parts(list_):
     return np.concatenate(V), np.concatenate(T), np.concatenate(UV), lambda P, N, uv: C[np.clip(np.floor(uv[:, 0]).astype(int), 0, len(C) - 1)]
 
 
-def rod(a, b, r1, r2, sides, color):
-    V, T, _ = t.tube([a, (np.asarray(a) * .5 + np.asarray(b) * .5), b], [r1, (r1 + r2) / 2, r2], sides)
-    if not t.outward(V, T):
-        T = T[:, ::-1]
-    return V, T, color
-
-
-def block(c, size, color, axes=np.eye(3)):
-    V, T, _ = t.box(c, size, axes); return V, T, color
-
-
 def gear(LIB, base, REF, Item):
-    def held(name, kind, size, build, joint=5):
-        """build(ctx) -> list of parts in the game's axes, already back in the pose of the model"""
-        V, T, UV, paint = parts(build(REF))
-
-        def place(ctx):
-            P = np.concatenate([np.asarray(q[0]) for q in build(ctx)]); return model(ctx, P), fixed(joint, len(P))
-        LIB[name] = Item(name, kind, size, T, UV, place, None, paint)
-
-    GEAR, PHONE, POLE, CAMERA, FLAG, CUP = 74, 76, 77, 78, 20, 80
-    wave = (1, .30, .65, -.42, (1, -.6, .1), .2)
-
-    def pole(ctx):
-        back, there = forearm(ctx, *wave); c = there(ring(ctx, 1)); up = unit(np.array([.16, 1, -.10]))
-        return [(back(v), tr, col) for v, tr, col in [rod(c - up * .16, c + up * .92, .010, .008, 6, (.62, .50, .36))]]
-    held('gear:pole', POLE, 14, pole)
-
-    def flag(name, n, m):
-        def cloth(ctx):
-            back, there = forearm(ctx, *wave); c = there(ring(ctx, 1)); up = unit(np.array([.16, 1, -.10])); top = c + up * .90
-            side = unit(np.array([1, -.10, .35])); g = []
-            for i in range(n + 1):
-                for j in range(m + 1):
-                    u, v = i / n, j / m; g.append(top + side * (u * .56) - up * (v * .38 + .05 * u) + np.array([0, 0, .025 * math.sin(u * 7) * u]))
-            g = np.array(g); return back(np.concatenate([g, g + (0, 0, .002)]))
-        T, uv = [], []; k = (n + 1) * (m + 1)
-        for i in range(n):
-            for j in range(m):
-                q = [(i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j)]; ids = [a * (m + 1) + b for a, b in q]; co = [(1 - a / n, b / m) for a, b in q]
-                for f in ((0, 1, 2), (0, 2, 3)):
-                    T.append([ids[z] for z in f]); uv.append([co[z] for z in f]); T.append([ids[z] + k for z in f[::-1]]); uv.append([co[z] for z in f[::-1]])
-        it = LIB[name] = Item(name, FLAG, 10, np.array(T), np.array(uv, float), lambda ctx: (model(ctx, cloth(ctx)), fixed(5, 2 * k))); it.fixed = True
-    flag('gear:flag', 8, 3); flag('gear:flag:far', 3, 1)
-
-    def horn(ctx):
-        c, a, o = palm(ctx, 1); return [rod(c - a * .075, c + a * .055, .027, .027, 9, (.62, .09, .07)), rod(c + a * .055, c + a * .075, .020, .010, 8, (.80, .80, .78)), rod(c + a * .085 + o * -.03, c + a * .085 + o * .11, .012, .040, 9, (.86, .30, .10))]
-    held('gear:horn', GEAR, 14, horn)
-
-    def board(ctx):
-        c, a, o = palm(ctx, 1); c = ring(ctx, 1); d = -a; ax = np.stack([unit(np.cross(d, o)), d, unit(np.cross(np.cross(d, o), d))])
-        return [rod(c + a * .06, c + d * .22, .012, .012, 6, (.60, .48, .34)), block(c + d * .33, (.21, .24, .012), (.70, .13, .08), ax), block(c + d * .33, (.17, .20, .018), (.82, .80, .74), ax)]
-    held('gear:board', GEAR, 14, board)
-
-    def phone(ctx):
-        back, there = forearm(ctx, 1, lambda half: -half + .22, .10, -.72, (.7, -1, 0), .7); c = there(palm(ctx, 1)[0]); q = c + np.array([-.075, .030, .006])
-        return [(back(v), tr, col) for v, tr, col in [block(q, (.152, .074, .010), (.07, .07, .08)), block(q + (0, 0, .0055), (.142, .066, .002), (.30, .42, .52))]]
-    held('gear:phone', PHONE, 14, phone)
-
-    def cup(ctx):  # something warm to hold on to
-        back, there = forearm(ctx, 1, lambda half: -half + .17, -.40, -.56, (.6, -.8, .3), .75); c, a, o = palm(ctx, 1); c = there(c + np.cross(o, a) * .015 + o * .010) - (0, .002, 0)  # the thumb over its lid
-        return [(back(v), tr, col) for v, tr, col in [rod(c - (0, .052, 0), c + (0, .046, 0), .028, .037, 10, (.80, .77, .70)), rod(c - (0, .020, 0), c + (0, .022, 0), .0335, .0365, 10, (.42, .27, .17)), rod(c + (0, .046, 0), c + (0, .054, 0), .040, .037, 10, (.16, .13, .12))]]
-    held('gear:cup', CUP, 14, cup)
-
-    def camera(ctx):
-        back, there = forearm(ctx, 1, lambda half: -half + .16, .20, -.36, (.8, -1, 0), .5)
-        eye = (game(ctx, ctx.base.joint(ctx.v, 'l-eye')) + game(ctx, ctx.base.joint(ctx.v, 'r-eye'))) / 2; c = eye + np.array([.012, -.008, -.085]); D, L = (.09, .09, .10), (.72, .71, .67)
-        q = [block(c, (.150, .100, .070), D), block(c + (0, .062, 0), (.062, .040, .060), D), block(c + (.058, -.012, -.030), (.034, .100, .050), (.12, .12, .13)), rod(c + (0, 0, -.03), c + (0, 0, -.12), .040, .042, 12, D),
-             rod(c + (0, 0, -.12), c + (0, 0, -.26), .046, .058, 12, L), rod(c + (0, 0, -.26), c + (0, 0, -.36), .064, .068, 12, D), rod(c + (0, 0, -.360), c + (0, 0, -.362), .058, .058, 12, (.07, .09, .13))]
-        return [(back(v), tr, col) for v, tr, col in q]
-    held('gear:camera', CAMERA, 14, camera)
-
     # glasses, and dark ones for bright days
     def specs(ctx, dark):
         v = ctx.v[:13380]; e = [ctx.base.joint(ctx.v, s + '-eye') for s in 'lr']; ex, ey = abs(e[0][0] - e[1][0]) / 2, (e[0][1] + e[1][1]) / 2 - .02
@@ -230,7 +125,7 @@ def gear(LIB, base, REF, Item):
             V, T, _ = t.tube([(s * (ex + .24), ey + .04, z), (s * tx, ey + .05, z - .34), (s * tx, ey + .03, e[0][2] - .75)], [.020] * 3, 3); out.append((V, T if t.outward(V, T) else T[:, ::-1], C))
         V, T, _ = t.tube([(-(ex - .24), ey, z), (0, ey + .03, z + .02), (ex - .24, ey, z)], [.018] * 3, 3); out.append((V, T if t.outward(V, T) else T[:, ::-1], C)); return out
     for name, dark in (('gear:glasses', False), ('gear:shades', True)):
-        V, T, UV, paint = parts(specs(REF, dark)); it = LIB[name] = Item(name, GEAR, 14, T, UV, (lambda ctx, d=dark, n=len(V): (np.concatenate([q[0] for q in specs(ctx, d)]), fixed(1, n))), None, paint); it.budget = dict(near=190, mid=44)
+        V, T, UV, paint = parts(specs(REF, dark)); it = LIB[name] = Item(name, w.GEAR, 14, T, UV, (lambda ctx, d=dark, n=len(V): (np.concatenate([q[0] for q in specs(ctx, d)]), fixed(1, n))), None, paint); it.budget = dict(near=190, mid=44)
 
     # rucksack: a soft box on the back, straps over the shoulders
     def bag_shape(ctx):

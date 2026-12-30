@@ -75,13 +75,8 @@ def outfit(spec, look):
         out.append('shin:' + tone)
     if 'field' in worn:
         out.append('fieldshirt')
-    if k < 16:
-        out.append('gear:phone')
-    if k < 16 and k not in (3, 8, 12, 15):
-        out.append('gear:cup')
     if look == 'wet' and k in HOODS:
         out.append('hoodup')
-    out += {3: ['gear:pole', 'gear:flag'], 12: ['gear:pole', 'gear:flag'], 8: ['gear:horn'], 15: ['gear:horn'], 16: ['gear:board'], 17: ['gear:board'], 18: ['gear:camera'], 19: ['gear:camera']}.get(k, [])
     if k in (2, 9, 11, 17):
         out.append('gear:glasses')
     if (k in (3, 7, 12) and look == 'warm') or (k in (8, 12) and look == 'snow'):

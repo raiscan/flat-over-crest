@@ -1,0 +1,156 @@
+import { expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { parseGLB, type Node, type Part } from '../../src/gfx/glb.ts';
+import { make } from '../../src/gfx/people/make.ts';
+import type { Spectator } from '../../src/gfx/props/crowd.ts';
+import { cast, faces, silhouettes } from '../../src/gfx/props/faces.ts';
+import { figures } from '../../src/gfx/props/figure.ts';
+import { Grip, GRIPS, bent, TIPS } from '../../src/gfx/props/grip.ts';
+import { equip, gripTable } from '../../src/gfx/props/handmesh.ts';
+import { handSize } from '../../src/gfx/props/hands.ts';
+import { inHand, POSE_STRIDE, writePose } from '../../src/gfx/props/pose.ts';
+import { dress, tailor, Wear } from '../../src/gfx/props/tailor.ts';
+import { toLetters } from '../../src/shared/letters.ts';
+import { unpack } from '../../src/shared/unpack.ts';
+import { lightModel } from '../../tools/lighter.ts';
+
+const raw = (weather: string) => readFileSync(new URL(`../../assets/props/crowd-${weather}.glb`, import.meta.url));
+const parse = (b: Buffer) => parseGLB(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer);
+const wet = parse(raw('wet')), kept = faces(silhouettes(wet)), levels = make().levels.slice(1);
+/** Everybody dressed for that weather, with their hands on. */
+function crowd(weather: 'wet' | 'warm' | 'snow') {
+  const heads = weather === 'wet' ? kept : faces(kept, weather, cast(parse(raw(weather)), weather));
+  return new Map(equip(dress(heads, tailor(levels, weather)), weather === 'snow').map(n => [n.name, n]));
+}
+const table = gripTable(new Map(wet.map(n => [n.name, n])));
+
+type V = [number, number, number];
+const turn = (d: Float32Array, o: number, [x, y, z]: V): V => {
+  const [a, b, c, w] = d.subarray(o, o + 4), u = 2*(b*z-c*y), v = 2*(c*x-a*z), t = 2*(a*y-b*x);
+  return [x + w*u + b*t - c*v, y + w*v + c*u - a*t, z + w*t + a*v - b*u];
+};
+const mix = (a: V, b: V, t: number): V => [a[0] + (b[0]-a[0])*t, a[1] + (b[1]-a[1])*t, a[2] + (b[2]-a[2])*t];
+/** One corner as the shader moves it (material.ts), in the spectator's own frame. */
+function corner(p: Part, i: number, d: Float32Array, size: number): V {
+  const c = p.color!, joint = c[4*i+1] >> 4, at = 4 + joint*8, rest = p.position.subarray(3*i, 3*i+3) as unknown as V;
+  const go = (o: number, v: V) => { const q = turn(d, o, v); return [q[0]+d[o+4], q[1]+d[o+5], q[2]+d[o+6]] as V; };
+  if (p.material !== 'hands') { const other = c[4*i+1] & 15; return other === joint ? go(at, rest) : mix(go(at, rest), go(4 + other*8, rest), c[4*i+2]/255); }
+  const held = d[at+7], number = (c[4*i+1] & 15)*256 + c[4*i+2], glove = c[4*i+3] === 64 ? 0 : .0035, side = joint === 13 ? 1 : -1;
+  const row = (r: number) => [0,1,2,3].map(k => { const get = (g: number) => table.data[((g*2+r)*table.width + number)*4 + k]; return get(held >> 5)*(1-held%1/.999) + get(held & 31)*(held%1/.999); });
+  const [x, y, z] = row(0), [a, b, e, fore] = row(1);
+  return mix(go(at, [side*(x+a*glove)*size, (y+b*glove)*size, (z+e*glove)*size]), go(at - 64 - (joint === 12 ? 8 : 0), rest), fore);
+}
+
+let state = 1; const random = () => (state = state * 48271 % 2147483647) / 2147483647;
+/** Anybody at any moment. */
+function somebody(mood: 'calm' | 'glad' | 'walk' | 'run'): Spectator {
+  const speed = mood === 'walk' ? .9 + .5*random() : mood === 'run' ? 3 + 2.4*random() : 0;
+  return { style: Math.floor(random()*20), act: Math.floor(random()*6), phase: random(), scale: 1, x: 0, y: 0, z: 0, homeX: 0, homeZ: 0, yaw: 0, homeYaw: 0,
+    head: mood === 'glad' ? random()*1.6 - .8 : 0, look: mood === 'glad' ? .4 + .6*random() : 0, stride: random()*40, speed, jump: 0, hold: 0, escaping: false };
+}
+
+const THINGS: Record<number, number> = { 72: 6, 73: 7, 75: 5, 76: 1, 77: 2, 78: 3, 80: 4 };
+/** The surface of a part of the body, and how deep a point is under it. */
+class Body {
+  private p: number[] = []; private at: number[] = [];
+  add(a: V, b: V, c: V) {
+    const u = [b[0]-a[0], b[1]-a[1], b[2]-a[2]], v = [c[0]-a[0], c[1]-a[1], c[2]-a[2]], n = [u[1]*v[2]-u[2]*v[1], u[2]*v[0]-u[0]*v[2], u[0]*v[1]-u[1]*v[0]], l = Math.hypot(...n);
+    if (l < 1e-9) return; this.p.push(...a, ...u, ...v, ...n.map(x => x/l));
+  }
+  /** Only what is near these points counts. */
+  near(points: V[]) {
+    const lo = [0,1,2].map(k => Math.min(...points.map(q => q[k])) - .06), hi = [0,1,2].map(k => Math.max(...points.map(q => q[k])) + .06), p = this.p; this.at = [];
+    for (let o = 0; o < p.length; o += 12) if ([0,1,2].every(k => p[o+k] + Math.max(0,p[o+3+k],p[o+6+k]) > lo[k] && p[o+k] + Math.min(0,p[o+3+k],p[o+6+k]) < hi[k])) this.at.push(o);
+  }
+  deep([x, y, z]: V) {
+    let best = .0036, dx = 0, dy = 0, dz = 0, nx = 0, ny = 0, nz = 0; const p = this.p;
+    for (const o of this.at) {
+      const px = x-p[o], py = y-p[o+1], pz = z-p[o+2], ux = p[o+3], uy = p[o+4], uz = p[o+5], vx = p[o+6], vy = p[o+7], vz = p[o+8];
+      const h = px*p[o+9] + py*p[o+10] + pz*p[o+11]; if (h*h > best) continue;
+      const uu = ux*ux+uy*uy+uz*uz, uv = ux*vx+uy*vy+uz*vz, vv = vx*vx+vy*vy+vz*vz, pu = px*ux+py*uy+pz*uz, pv = px*vx+py*vy+pz*vz, d = uu*vv-uv*uv;
+      let s = (vv*pu-uv*pv)/d, t = (uu*pv-uv*pu)/d;
+      if (s < 0 || t < 0 || s+t > 1) { // the nearest place on an edge
+        let least = Infinity; const k = Math.max(0,Math.min(1,pu/uu)), m = Math.max(0,Math.min(1,pv/vv)), e = Math.max(0,Math.min(1,(pv-pu-uv+uu)/(uu-2*uv+vv)));
+        for (const [a, b] of [[k,0],[0,m],[1-e,e]]) { const w = (px-a*ux-b*vx)**2 + (py-a*uy-b*vy)**2 + (pz-a*uz-b*vz)**2; if (w < least) { least = w; s = a; t = b; } }
+      }
+      const x1 = px-s*ux-t*vx, y1 = py-s*uy-t*vy, z1 = pz-s*uz-t*vz, w = x1*x1 + y1*y1 + z1*z1;
+      if (w < best - 1e-10) { best = w; dx = x1; dy = y1; dz = z1; nx = ny = nz = 0; }
+      if (w < best + 1e-10) { nx += p[o+9]; ny += p[o+10]; nz += p[o+11]; } // at a corner or an edge all the faces that meet there have a say
+    }
+    return dx*nx + dy*ny + dz*nz < -.6*Math.sqrt(best*(nx*nx+ny*ny+nz*nz)) ? Math.sqrt(best) : 0;
+  }
+}
+
+test('whatever people do, no hand and nothing they hold goes into a coat, a leg, a face or the other hand', () => {
+  const bad: string[] = [];
+  for (const weather of ['warm', 'wet', 'snow'] as const) {
+    const all = crowd(weather), fit = figures(all), d = new Float32Array(POSE_STRIDE), glove = weather === 'snow' ? .008 : 0;
+    for (const mood of ['calm', 'glad', 'walk', 'run'] as const) for (let k = 0; k < 24; k++) {
+      const p = somebody(mood), time = 30 + 40*random(), has = inHand(p) & 7, size = handSize(p.style), node = all.get(`person${p.style}/1`)!;
+      writePose(d, 0, p, time, true, fit);
+      const bodies = new Map<string, Body>(), points = new Map<string, V[]>(), hidden = (joint: number) => { const g = d[4+joint*8+7]; return (g%1 < .5 ? g >> 5 : g & 31) === Grip.Pocket; };
+      for (const part of node.parts) {
+        const c = part.color!, moved = Array.from({ length: part.position.length/3 }, (_, i) => corner(part, i, d, size)), used = new Set<number>();
+        for (let t = 0; t < part.index.length; t += 3) {
+          const [i, j, e] = part.index.subarray(t, t+3), tile = c[4*i+3], joint = c[4*i+1] >> 4; let name = '';
+          if (part.material === 'hands') { if (hidden(joint)) continue; name = joint === 12 ? 'left hand' : 'right hand'; }
+          else if (part.material === 'things') { if (THINGS[tile] !== has) continue; name = 'thing'; }
+          else name = joint === 1 ? tile === 64 || tile === 65 ? 'head' : '' : joint > 5 ? 'legs' : joint > 3 ? 'right sleeve' : joint > 1 ? 'left sleeve' : tile === Wear.Pocket || tile === Wear.Welt || tile === Wear.Bag || tile === Wear.Strap ? '' : 'trunk';
+          if (!name) continue;
+          if (part.material) for (const v of [i,j,e]) if (!used.has(v)) { used.add(v); let l = points.get(name); if (!l) points.set(name, l = []); l.push(moved[v]); }
+          let b = bodies.get(name); if (!b) bodies.set(name, b = new Body()); b.add(moved[i], moved[j], moved[e]);
+        }
+      }
+      for (const who of ['left hand', 'right hand', 'thing']) for (const [into, body] of bodies) {
+        if (into === who || into === 'thing' || who === 'thing' && into === 'right hand' || into.slice(0, 5) === who.slice(0, 5)) continue;
+        const list = points.get(who); if (!list) continue; body.near(list);
+        const deep = Math.max(...list.map(q => body.deep(q)));
+        if (deep > .018 + glove) bad.push(`${weather} ${mood}: ${who} ${Math.round(deep*1000)} mm in the ${into} (style ${p.style}, act ${p.act}, phase ${p.phase.toFixed(5)}, at ${time.toFixed(2)})`);
+      }
+    }
+  }
+  expect(bad).toEqual([]);
+});
+
+test('a bare arm and its hand are one piece: they meet corner for corner and catch the light alike, however the wrist bends', () => {
+  const all = crowd('warm'), fit = figures(all), d = new Float32Array(POSE_STRIDE); let met = 0;
+  for (const style of [1, 3, 8, 14, 19]) {
+    const p = { ...somebody('calm'), style, phase: .26996 }, node = all.get(`person${style}/0`)!, size = handSize(style);
+    writePose(d, 0, p, 34.7, true, fit);
+    const hand = node.parts.find(q => q.material === 'hands')!, arm = node.parts.flatMap(q => q.material === 'hands' ? [] : Array.from({ length: q.position.length/3 }, (_, i) => i).filter(i => q.color![4*i+3] === Wear.Bare && q.position[3*i+1] > .7).map(i => ({ q, i, at: corner(q, i, d, size) })));
+    for (let i = 0; i < hand.position.length/3; i++) {
+      const number = (hand.color![4*i+1] & 15)*256 + hand.color![4*i+2]; if (table.data[(table.width+number)*4+3] < 1) continue; // only its open end
+      const at = corner(hand, i, d, size), side = hand.color![4*i+1] >> 4, near = arm.filter(a => a.q.position[3*a.i] > 0 === (side === 13)).map(a => ({ a, far: Math.hypot(a.at[0]-at[0], a.at[1]-at[1], a.at[2]-at[2]) })).sort((x, y) => x.far - y.far)[0];
+      expect(near.far).toBeLessThan(.0025); met++;
+      const n = hand.normal.subarray(3*i, 3*i+3), m = near.a.q.normal.subarray(3*near.a.i, 3*near.a.i+3);
+      expect((n[0]*m[0]+n[1]*m[1]+n[2]*m[2]) / Math.hypot(...n) / Math.hypot(...m)).toBeGreaterThan(.97);
+    }
+  }
+  expect(met).toBeGreaterThanOrEqual(100);
+});
+
+test('in every grip the fingers bend towards the palm', () => {
+  for (let g = 0; g < GRIPS-1; g++) for (const [f, tip] of TIPS.entries()) {
+    const m = bent[g], z = [0,1,2].reduce((s, k) => s + m[(3+3*f)*12+8+k]*tip[k], m[(3+3*f)*12+11]);
+    expect(z).toBeGreaterThan(0);
+  }
+});
+
+test('the finished page has the same hands, and one set of grips fits all four skins', async () => {
+  const packed = await lightModel('props/crowd-wet.glb', raw('wet')), [nodes] = await unpack({ text: toLetters(packed) as Uint8Array<ArrayBuffer>, size: packed.length, model: true }) as Node[][];
+  const page = new Map(nodes.map(n => [n.name, n]));
+  const grips = gripTable(page), first = page.get('hand.m1/0')!.parts[0].position.length/3;
+  expect(grips.width).toBe(table.width);
+  for (const lod of [0,1]) for (const skin of ['m1','m5','dark','wool']) {
+    const a = page.get(`hand.m1/${lod}`)!.parts[0], b = page.get(`hand.${skin}/${lod}`)!.parts[0];
+    expect(b.index).toEqual(a.index);
+    for (let i = 0; i < a.color!.length; i++) if (i%4 !== 3) expect(b.color![i]).toBe(a.color![i]);
+    // The same corners as before, in another order.
+    const off = lod*first, n = a.position.length/3, row = Grip.Cup*2;
+    for (let i = 0; i < n; i++) {
+      const at = (t: typeof table, k: number) => t.data.subarray((row*t.width+off+k)*4, (row*t.width+off+k)*4+3), q = at(grips, i); let least = 1;
+      for (let k = 0; k < n; k++) { const o = at(table, k); least = Math.min(least, Math.hypot(q[0]-o[0], q[1]-o[1], q[2]-o[2])); }
+      expect(least).toBeLessThan(.001);
+    }
+  }
+});

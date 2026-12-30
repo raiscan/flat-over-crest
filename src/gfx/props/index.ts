@@ -21,8 +21,10 @@ import { Jostle } from './room.ts';
 import { CLOSE, FAR, Rows, type Seat } from './rows.ts';
 import { patterns, type People } from '../people/index.ts';
 import { faces as keepFaces } from './faces.ts';
+import { figures } from './figure.ts';
+import { equip, gripTable, sizeByte } from './handmesh.ts';
 import { dress, racks, tailor, type Wardrobe } from './tailor.ts';
-import { Poses, POSE_WIDTH, flagged, inHand, measurements } from './pose.ts';
+import { Poses, POSE_WIDTH, flagged, inHand } from './pose.ts';
 
 /** A row of happy customers, just as the pizza comes down. */
 function cheer(people: Spectator[], events: readonly SimEvent[]) {
@@ -79,6 +81,7 @@ interface StageProps {
   poses: Poses;
   jostle: Jostle;
   poseTex: Tex;
+  /** what a hand looks like in each of its grips */ handTex: Tex | undefined;
   placementTex: Tex;
   atlas: Tex;
   /** the picture of the place's own things */ own: Tex | undefined;
@@ -99,6 +102,7 @@ const PROP_WIDTH = PROP_RECORD_WIDTH * PROP_RECORDS_PER_ROW;
 function resources(g: Device, state: StageProps) {
   for (const batch of state.batches) for (const mesh of batch.lods) g.freeMesh(mesh);
   g.freeTexture(state.poseTex);
+  g.freeTexture(state.handTex);
   g.freeTexture(state.placementTex);
   g.freeTexture(state.atlas);
   g.freeTexture(state.own);
@@ -110,18 +114,12 @@ function resources(g: Device, state: StageProps) {
  * green = the two joints (upper and lower half), blue = share of the second one, alpha = what it is made of.
  */
 function person(part: Part, model: string): [Part, Uint8Array] {
-  const b = measurements(Number(model.slice(6).split('/')[0]));
+  const size = sizeByte(Number(model.slice(6).split('/')[0]));
   const from = part.color!, color = new Uint8Array(from.length), extra = new Uint8Array(from.length);
   for (let i = 0; i < from.length; i += 4) {
     color[i] = color[i + 1] = color[i + 2] = from[i]; color[i + 3] = from[i + 3];
     extra[i] = from[i + 1] >> 4; extra[i + 1] = from[i + 1] & 15; extra[i + 2] = from[i + 2];
-    // Hands and mittens use three spare bytes for the wrist in millimetres.
-    const tile = from[i + 3];
-    if ((extra[i] === 3 || extra[i] === 5) && (tile === 64 || tile === 66 || tile === 71)) {
-      color[i + 1] = Math.round(1000*b[10])-400;
-      color[i + 2] = Math.round(1000*b[11])-970;
-      extra[i + 3] = Math.round(-1000*b[12]);
-    }
+    if (extra[i] > 11) { color[i + 1] = size; color[i + 2] = from[i + 3] === 64 ? 0 : 255; } // a hand, or what it holds
   }
   return [{ ...part, color }, extra];
 }
@@ -186,7 +184,8 @@ function makeStage(g: Device, stage: StageData, ground: Ground, layout: ReturnTy
   const rows = Math.max(1, Math.ceil(props.length / PROP_RECORDS_PER_ROW));
   const placements = new Float32Array(PROP_WIDTH * rows * 4);
   const rack = racks[clothesAt(stage.spec.place)];
-  const poses = new Poses(people), batches: Batch[] = [], colours = dyes(people, props, rack);
+  const catalog = new Map([...models, ...things].map(node => [node.name, node])), theirs = new Set(picture ? things.map(node => node.name) : []);
+  const poses = new Poses(people, figures(catalog)), batches: Batch[] = [], colours = dyes(people, props, rack);
 
   for (let id = 0; id < props.length; id++) {
     const p = props[id], offset = id * PROP_RECORD_WIDTH * 4;
@@ -201,8 +200,7 @@ function makeStage(g: Device, stage: StageData, ground: Ground, layout: ReturnTy
     if (group) group.push(instance);
     else groups.set(p.model, [instance]);
   }
-  const catalog = new Map([...models, ...things].map(node => [node.name, node])), theirs = new Set(picture ? things.map(node => node.name) : []);
-  let atlas: Tex | undefined, own: Tex | undefined, folk: Tex | undefined, placementTex: Tex | undefined, poseTex: Tex | undefined;
+  let atlas: Tex | undefined, own: Tex | undefined, folk: Tex | undefined, placementTex: Tex | undefined, poseTex: Tex | undefined, handTex: Tex | undefined;
   try {
     const spectators: Instance[] = [];
     for (const [name, instances] of groups) {
@@ -246,6 +244,9 @@ function makeStage(g: Device, stage: StageData, ground: Ground, layout: ReturnTy
       folk = g.texture({ width: faces.width, height: faces.height, format: 'srgb8a', levels: 7, filter: 'mip', aniso: 4, name: 'people' });
       g.upload(folk, faces);
       g.mips(folk);
+      const { data, width, height } = gripTable(catalog);
+      handTex = g.texture({ width, height, format: 'rgba32f', filter: 'nearest', name: 'hands' });
+      g.upload(handTex, data);
     }
     placementTex = g.texture({ width: PROP_WIDTH, height: rows, format: 'rgba32f', filter: 'nearest', name: 'prop placements' });
     g.upload(placementTex, placements);
@@ -255,10 +256,10 @@ function makeStage(g: Device, stage: StageData, ground: Ground, layout: ReturnTy
     const site: Site = { props, people, joints: poseTex, shut: layout.shut, catalog, snowy: PLACE[stage.spec.place].snow, atlas, gone, sway(id, feet) {
       placements.set(feet, id * PROP_RECORD_WIDTH * 4 + 12); row.y = Math.floor(id / PROP_RECORDS_PER_ROW); g.upload(placed, placements.subarray(row.y * PROP_WIDTH * 4, (row.y + 1) * PROP_WIDTH * 4), row);
     } };
-    return { ground, site, snowy: site.snowy, look: stage.spec.look, batches, people, rows: new Rows(), poses, jostle: new Jostle(people), poseTex, placementTex, atlas, own, folk };
+    return { ground, site, snowy: site.snowy, look: stage.spec.look, batches, people, rows: new Rows(), poses, jostle: new Jostle(people), poseTex, handTex, placementTex, atlas, own, folk };
   } catch (error) {
     for (const batch of batches) for (const mesh of batch.lods) g.freeMesh(mesh);
-    g.freeTexture(placementTex); g.freeTexture(poseTex); g.freeTexture(atlas); g.freeTexture(own); g.freeTexture(folk);
+    g.freeTexture(placementTex); g.freeTexture(poseTex); g.freeTexture(handTex); g.freeTexture(atlas); g.freeTexture(own); g.freeTexture(folk);
     throw error;
   }
 }
@@ -315,7 +316,7 @@ export function createProps(r: Renderer, cloth: People): Props {
       if (layout.people.length) {
         const place = stage.spec.place, cast = Promise.all(crowdFiles(place).map(f => loadGLB(f)));
         stageFiles.push(Promise.all([cast, crowdClothes(place)]).then(([[nodes, hats], suits]) =>
-          dress(keepFaces(nodes, crowdWardrobe(place), hats), suits)));
+          equip(dress(keepFaces(nodes, crowdWardrobe(place), hats), suits), crowdWardrobe(place) === 'snow')));
       }
       const img = fetchImage('props/surfaces.webp'), ownModels = things ? Promise.all([things.models, ...[things.also ?? []].flat()].map(f => loadGLB(`props/${f}.glb`))).then(l => l.flat()) : Promise.resolve([]), ownPicture = things?.picture ? fetchImage(`props/${things.picture}.webp`) : Promise.resolve(null);
       let done = 0;
@@ -417,7 +418,7 @@ export function createProps(r: Renderer, cloth: People): Props {
       if (!state) return;
       state.poses.upload(g, state.poseTex);
       const slot = viewSlot(pass === 'g' ? 'main' : pass, index);
-      const p = programs[pass].use().t('uProps', state.placementTex).t('uPoses', state.poseTex)
+      const p = programs[pass].use().t('uProps', state.placementTex).t('uPoses', state.poseTex).t('uHands', state.handTex ?? state.poseTex)
         .t('uPropAtlas', state.atlas).t('uPeople', state.folk ?? state.atlas).f('uSnowProps', state.snowy ? 1 : 0).f('uHomely', (HOMELY[state.look] ?? AIRS[state.look].windows ?? 0) * 0.18 / r.air.exposure);
       if (pass === 'g') cloth.threads(p);
       if (pass === 'probe') bindShadow(g, p, r.shadows.target.depth);

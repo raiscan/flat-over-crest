@@ -9,8 +9,9 @@ export function silhouettes(nodes: Node[]) {
 
 export type Weather = 'wet' | 'warm' | 'snow';
 
-// One cast, three sets of hats. The mouth, eyes, flags and cameras travel
-// together. Keep the hair under the right hat, and mittens for the snow.
+// One cast, three sets of hats. The mouth and the eyes travel with it. Keep
+// the hair under the right hat, and mittens for the snow. Only in the distance
+// do hands belong to a body; near by everybody has the one of handmesh.ts.
 function keep(p: Part, name: string, id: number, weather: Weather) {
   const common = name === 'cast', hands = name === 'hands';
   const part = take(p, (i, j, k) => {
@@ -21,10 +22,9 @@ function keep(p: Part, name: string, id: number, weather: Weather) {
     }
     if (hands) return false;
     const joint = p.color![4*i+1] >> 4;
-    if (tile === 74) return (joint === 1) !== common;
-    if (common) return tile === 20 || tile === 70 || tile >= 76 && tile !== 79;
+    if (common) return tile === 70;
     if (tile === 66) return joint === 1 || weather === 'snow' && (joint === 3 || joint === 5);
-    return tile === 65 || tile === 71 || tile === 79;
+    return tile === 65 || tile === 71 || tile === 74 || tile === 79;
   });
   part.material = name;
   if (name === weather && (id === 1 || id === 5)) {
@@ -80,6 +80,7 @@ export function cast(nodes: Node[], weather: Weather) {
   if (nodes[0]?.parts[0]?.material === 'cast' || nodes.some(n => n.parts[0]?.material === weather)) return nodes;
   const names = weather === 'wet' ? ['cast', 'hands', weather] : [weather];
   return silhouettes(nodes).map(n => {
+    if (!n.name.startsWith('person')) return n;
     const id = Number(n.name.slice(6).split('/')[0]);
     const parts = n.parts.flatMap(p => names.map(name => keep(p, name, id, weather))).filter(p => p.index.length);
     return { ...n, parts };
@@ -91,6 +92,7 @@ export function faces(nodes: Node[], weather: Weather = 'wet', other: Node[] = [
   if (weather === 'wet') return heads;
   const hats = new Map(cast(other, weather).map(n => [n.name, n.parts]));
   return heads.map(n => {
+    if (!n.name.startsWith('person')) return n;
     const parts = n.parts.filter(p => p.material === 'cast' || weather === 'warm' && p.material === 'hands');
     return { ...n, parts: parts.concat(hats.get(n.name) ?? []) };
   });

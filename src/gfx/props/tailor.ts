@@ -1,6 +1,7 @@
 import type { Node, Part } from '../glb.ts';
 import { bind, hill, Panel, Piece, sole, stride, tau, unit, type Pattern } from '../people/cut.ts';
 import { UPPER, THIGH } from '../shed/crew.ts';
+import { handSize } from './hands.ts';
 import { measurements } from './pose.ts';
 import { cuff, HEM, outside, outline } from './trim.ts';
 
@@ -29,7 +30,7 @@ function fitting(style: number, weather: Wardrobe) {
   const b = measurements(style), top = racks[weather][style], broad = style === 2 || style === 8 || style === 15;
   const slight = b[4] < .175, child = style === 4 || style === 10 || style === 14;
   const size = slight ? .89 : broad ? 1.12 : 1, width = b[4]/.19, height = (b[5]-b[0])/.45;
-  const hot = weather === 'warm', snow = weather === 'snow', short = top === Tee || top === Polo;
+  const hot = weather === 'warm', snow = weather === 'snow', short = top === Tee || top === Polo, hand = handSize(style);
   const light = short || top === Shirt, cropped = hot && (child || style === 5);
   const padding = light ? -.034 : snow ? .143 : top === Down ? .109 : top === Wool || top === Cardigan ? .012 : .053;
   // The idle hands go into pockets. The taller people have longer fingers.
@@ -76,10 +77,10 @@ function fitting(style: number, weather: Wardrobe) {
       if (panel === Panel.Skin) {
         const arm = (joint-1)%5 < 2;
         radius *= arm ? .829 : .89;
-        if (arm) {
-          const wrist = unit((-y-.067)*16), end = unit((-y-.115)*59);
-          radius *= 1-.19*wrist-.38*end;
-          y -= .012*wrist+.009*end;
+        if (arm) { // The arm reaches the first ring of the hand and turns in there, so that the wrist bends in the hand alone.
+          const slim = unit((.045-y)*10.5), wrist = unit((-y-.050)*14.5), end = unit((-y-.119)*77), own = 1-wrist;
+          radius = radius*(1-.09*slim)*own + hand*(.0265-.0090*end)*wrist/Math.hypot(x-m.x,z-m.z);
+          y = y*own + (hand*(.050-.006*end)/Math.hypot(m.dx,m.dy,m.dz)-.132)*wrist;
         } else y = max(y,-.838); // the runner has bare feet, the spectator has shoes
       } else if (panel === Panel.Trouser) {
         const lap = unit((y+.21)*6.6), hip = unit((y+.12)*12);
@@ -210,6 +211,7 @@ export function tailor(levels: Pattern[], weather: Wardrobe) {
 
 export function dress(faces: Node[], clothes: ReturnType<typeof tailor>) {
   return faces.map(n => {
+    if (!n.name.startsWith('person')) return n;
     const [id,lod] = n.name.slice(6).split('/').map(Number);
     return { ...n, parts: [...n.parts, ...clothes[id][lod]] };
   });

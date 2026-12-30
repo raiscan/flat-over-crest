@@ -148,7 +148,7 @@ describe('roadside props', () => {
       const models = parseGLB(await asset.arrayBuffer());
       expect(models.length).toBeGreaterThan(0);
       if (file.startsWith('crowd-')) {
-        expect(models).toHaveLength(60);
+        expect(models).toHaveLength(file === 'crowd-wet' ? 68 : 60); // the hands for everybody come with the first file
         for (const model of models) {
           const lod = Number(model.name.split('/')[1]);
           expect(model.parts.reduce((n, p) => n + p.index.length / 3, 0)).toBeLessThan([7300, 3000, 590][lod]);

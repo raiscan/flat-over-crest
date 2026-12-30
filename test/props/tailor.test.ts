@@ -4,12 +4,15 @@ import { packNodes, unpackNodes } from '../../src/gfx/geo.ts';
 import { make } from '../../src/gfx/people/make.ts';
 import { cast, faces, silhouettes } from '../../src/gfx/props/faces.ts';
 import { dyes } from '../../src/gfx/props/dyes.ts';
+import { equip } from '../../src/gfx/props/handmesh.ts';
 import type { Spectator } from '../../src/gfx/props/crowd.ts';
 import type { PropInstance } from '../../src/gfx/props/layout.ts';
 import { measurements } from '../../src/gfx/props/pose.ts';
 import { dress, racks, tailor, Wear, type Wardrobe } from '../../src/gfx/props/tailor.ts';
 
-const wet = parseGLB(await Bun.file(new URL('../../assets/props/crowd-wet.glb', import.meta.url)).arrayBuffer());
+// The hands everybody shares have tests of their own (hands.test.ts).
+const file = parseGLB(await Bun.file(new URL('../../assets/props/crowd-wet.glb', import.meta.url)).arrayBuffer());
+const wet = file.filter(n => n.name.startsWith('person')), hands = file.filter(n => n.name.startsWith('hand'));
 const levels = make().levels.slice(1), coats = racks.wet;
 const kept = faces(silhouettes(wet)), clothes = tailor(levels, 'wet'), dressed = dress(kept, clothes);
 const all = [{ weather: 'wet' as Wardrobe, models: dressed, source: wet }];
@@ -21,12 +24,11 @@ for (const weather of ['warm', 'snow', 'market'] as const) {
 }
 const count = (model: Node) => model.parts.reduce((n,p) => n+p.index.length/3,0);
 
-test('the two close views keep the speaking faces, hands and everything a spectator may be holding', () => {
+test('the two close views keep the speaking faces and everything on the head', () => {
   const detail = (n: Node) => n.parts.reduce((sum, p) => {
     for (let j = 0; j < p.index.length; j += 3) {
       const i = 4*p.index[j], tile = p.color![i+3], bone = p.color![i+1] >> 4;
-      if (tile === 20 || tile === 64 && (bone === 1 || bone === 3 || bone === 5) ||
-        tile === 65 || tile === 70 || tile === 71 || tile === 74 || tile >= 76 && tile <= 80) sum++;
+      if (tile === 64 && bone === 1 || tile === 65 || tile === 70 || tile === 71 || tile === 74 || tile === 79) sum++;
     }
     return sum;
   },0);
@@ -37,6 +39,38 @@ test('the two close views keep the speaking faces, hands and everything a specta
     const before = wet.find(m => m.name === n.name)!;
     expect(detail(n)).toBe(detail(before));
     expect(count(n)).toBeLessThan(count(before)*.72);
+  }
+});
+
+test('nobody can look into a head from the front, and no skin comes through a woolly hat', () => {
+  // All weathers share one face, but not the hats: what lies open under one of them has to be there.
+  const N = 88, cell = .0025, skin = (t: number) => t === 64 || t === 70, hat = (t: number) => t === 66 || t === 71;
+  for (const { weather, models } of all) for (const n of models) {
+    if (n.name.endsWith('/2')) continue;
+    const middle = measurements(Number(n.name.slice(6).split('/')[0]))[2] + .16;
+    for (let k = 0; k < (weather === 'snow' ? 12 : 3); k++) {
+      const yaw = [0,.5,-.5][k] ?? (k-2)*Math.PI/6, c = Math.cos(yaw), s = Math.sin(yaw), near = new Float32Array(N*N).fill(-1), seen = new Int8Array(N*N);
+      for (const p of n.parts) for (let j = 0; j < p.index.length; j += 3) {
+        const tile = p.color![4*p.index[j]+3]; if (p.color![4*p.index[j]+1] >> 4 !== 1 || !skin(tile) && !hat(tile)) continue; // hair is full of gaps
+        const [a,b,d] = [0,1,2].map(q => { const i = 3*p.index[j+q], x = p.position[i], z = p.position[i+2]; return [(-x*c-z*s)/cell + N/2, (middle - p.position[i+1])/cell + N/2, x*s-z*c]; });
+        const area = (b[0]-a[0])*(d[1]-a[1]) - (d[0]-a[0])*(b[1]-a[1]); if (!area) continue;
+        for (let y = Math.max(0,Math.ceil(Math.min(a[1],b[1],d[1]))); y <= Math.min(N-1,Math.max(a[1],b[1],d[1])); y++)
+          for (let x = Math.max(0,Math.ceil(Math.min(a[0],b[0],d[0]))); x <= Math.min(N-1,Math.max(a[0],b[0],d[0])); x++) {
+            const u = ((b[0]-x)*(d[1]-y) - (d[0]-x)*(b[1]-y))/area, v = ((d[0]-x)*(a[1]-y) - (a[0]-x)*(d[1]-y))/area, w = 1-u-v;
+            if (u < 0 || v < 0 || w < 0) continue;
+            const z = u*a[2]+v*b[2]+w*d[2], o = y*N+x; if (z > near[o]) { near[o] = z; seen[o] = area > 0 ? -1 : skin(tile) ? 1 : 2; }
+          }
+      }
+      let inside = 0, through = 0;
+      const wool = (o: number, by: number, most: number) => { while (most-- > 0) { o += by; if (seen[o] === 2) return true; if (seen[o] !== 1) return false; } return false; };
+      seen.forEach((what, o) => {
+        if (what < 0) inside++;
+        if (what === 1 && wool(o,1,N-1-o%N) && wool(o,-1,o%N) && wool(o,N,20) && wool(o,-N,20)) through++;
+      });
+      const mm = (cells: number) => Math.round(cells*cell*cell*1e6);
+      if (k < 3) expect(mm(inside)).toBeLessThan(2000); // the inside of a rim is allowed
+      if (weather === 'snow') expect(mm(through)).toBeLessThan(100);
+    }
   }
 });
 
@@ -55,9 +89,9 @@ test('the next visit reuses the cloth and keeps the three triangle budgets', () 
   }
 });
 
-test('the two sides of every armhole meet and the sleeves reach the palms on both sides', () => {
-  for (const { weather, models } of all) for (const n of models) {
-    if (n.name.endsWith('/2')) continue;
+test('the two sides of every armhole meet and both arms go on into the hands', () => {
+  for (const { weather, models } of all) for (const n of equip([...models, ...hands], weather === 'snow')) {
+    if (!/^person.*\/[01]$/.test(n.name)) continue;
     const b = measurements(Number(n.name.slice(6).split('/')[0]));
     for (const s of [-1,1]) {
       const u = s*(b[10]-b[7]), v = b[11]-b[8], w = b[12]-b[9], length = Math.hypot(u,v,w);
@@ -75,36 +109,14 @@ test('the two sides of every armhole meet and the sleeves reach the palms on bot
           if (a === 2 || a === 4) elbow = true;
           if (a === 6 || a === 9) knee = true;
         }
-        if ((weight > 127 ? other : a) !== (s < 0 ? 3 : 5)) continue;
         const d = (u*(x-s*b[10]) + v*(y-b[11]) + w*(z-b[12]))/length;
-        if (weather === 'snow' ? tile === 71 || tile === 66 : tile === 64) start = Math.min(start,d);
-        if (tile === 64 && d < .012) expect(c[k]).toBeGreaterThanOrEqual(224);
-        if (tile >= Wear.Field) end = Math.max(end,d);
+        if (p.material === 'hands') start = Math.min(start,d);
+        else if (tile >= Wear.Field && (weight > 127 ? other : a) === (s < 0 ? 3 : 5)) end = Math.max(end,d);
       }
       expect(rim.length >= 8 && rim.every(k => back.has(k))).toBe(true);
       expect(elbow && knee).toBe(true);
       expect(end-start).toBeGreaterThan(.004);
       expect(end).toBeLessThan(.03);
-    }
-  }
-});
-
-test('every hand bends towards its palm, bare or gloved, hanging open or closed round something', () => {
-  for (const { models } of all) for (const n of models) {
-    if (n.name.endsWith('/2')) continue;
-    const b = measurements(Number(n.name.slice(6).split('/')[0]));
-    const [ax,ay,az,fx,fy,fz] = [7,8,9,10,11,12].map(i => b[i]-b[i-3]); // upper arm and forearm; hanging, the palm looks along forearm x upper arm
-    const px = fy*az-fz*ay, py = fz*ax-fx*az, pz = fx*ay-fy*ax;
-    for (const side of [-1,1]) {
-      const hand: [number, number][] = [];
-      for (const p of n.parts) for (let i = 0; i < p.position.length/3; i++) {
-        const tile = p.color![4*i+3];
-        if (p.color![4*i+1] >> 4 !== (side < 0 ? 3 : 5) || tile !== 64 && tile !== 66 && tile !== 71) continue;
-        const x = side*p.position[3*i]-b[10], y = p.position[3*i+1]-b[11], z = p.position[3*i+2]-b[12];
-        hand.push([(x*fx+y*fy+z*fz)/Math.hypot(fx,fy,fz), (x*px+y*py+z*pz)/Math.hypot(px,py,pz)]);
-      }
-      const reach = Math.max(...hand.map(h => h[0])), fingers = hand.filter(h => h[0] > .45*reach);
-      expect(fingers.reduce((sum,h) => sum+h[1],0)/fingers.length).toBeGreaterThan(.025);
     }
   }
 });

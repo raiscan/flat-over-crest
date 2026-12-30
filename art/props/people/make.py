@@ -4,7 +4,7 @@ import json, math, multiprocessing, os, pickle, struct, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 import hm
-HOODUP, CUP = 79, 80
+HOODUP = 79
 import tools as t
 import wardrobe as w
 from wardrobe import SKIN, HAIR, CLOTH, TINT, COAT, LEATHER, EYE, KNIT, PANTS, HIVIS, GEAR, TINT2, Item, cloth_item, pale, dye, tee, solid, Shell, Hat, coat_paint, knit_paint
@@ -550,6 +550,25 @@ def under_hat(hair, hat):
                 hair.V[i] = np.array(hit[0]) - d * .06
 
 
+def bare_head(face, ctx, spec):
+    """the game takes this one face for every weather: only skin which each of this person's hats hides may go, and only five centimetres
+    above the rim, for people in cars look up at it; the rest lies deep enough under the hats not to come through their coarser copies"""
+    gone = np.ones(len(face.V), bool)
+    for look in ('wet', 'warm', 'snow'):
+        under = np.zeros(len(face.V), bool)
+        for hat in [Piece(LIB[n], ctx) for n in outfit(spec, look) if role(LIB[n]) == 'hat']:
+            tree = t.tree(hat.V, hat.T)
+            for i in np.nonzero(face.V[:, 1] > hat.V[:, 1].min())[0]:
+                p, n = face.V[i].copy(), face.N[i]
+                hits = [tree.ray_cast((p - n * .6 - (0, low, 0)).tolist(), n.tolist(), 1.4) for low in (0, .1, .2, .3, .4, .5)]
+                if hits[0][0] is None or np.dot(hits[0][1], n) <= 0:
+                    continue
+                high = sum(h[0] is not None for h in hits[1:]) / 5
+                face.V[i] = p - n * max(0., .65 + .11 * high - hits[0][3]); under[i] = high == 1
+        gone &= under
+    face.hidden |= gone
+
+
 def assemble(ctx, spec, look):
     pieces = [Piece(LIB[n], ctx) for n in outfit(spec, look)]
     boots = [p for p in pieces if p.it.name.startswith('welly') or p.it.name == 'ankle']
@@ -557,8 +576,12 @@ def assemble(ctx, spec, look):
         p.tree = t.tree(p.V, p.T)
     for a in pieces:
         for b in pieces:
+            if a.role == 'face' and b.role == 'hat':
+                continue  # see bare_head
             if b.layer > a.layer and not (a.role in ('eye', 'teeth', 'mouth') and b.role != 'hat') and not (b.role == 'hair' and a.role != 'face') and b.role not in ('extra', 'gear', 'bag', 'hoodup') and a.role not in ('extra', 'gear', 'bag', 'hoodup'):
                 tuck(a, b, .16 if b.role == 'hair' else .5 if b.role in ('top', 'hat') else .42, .8 if a.role == 'hair' and b.role == 'hat' else .26, b.role == 'hair', ctx.base.joint(ctx.v, 'neck')[1] - .75 if a.role == 'face' and b.role in ('top', 'under') else 1e9)
+        if a.role == 'face':
+            bare_head(a, ctx, spec)
         if a.role == 'hair':
             for b in pieces:
                 if b.role == 'hat':
@@ -665,18 +688,6 @@ def far(pieces, trees, count=420):
     return out
 
 
-def far_gear(ctx, k, trees):
-    """the four figures that stand for everybody at a distance carry flag and camera; the game shows them only to those who have one"""
-    if k not in (0, 1):
-        return []
-    out = []
-    for n in ('gear:pole', 'gear:flag:far', 'gear:camera'):
-        p = Piece(LIB[n], ctx); p.tree = t.tree(p.V, p.T)
-        V, T, UV = (p.V, p.T, p.UV) if n == 'gear:flag:far' else t.decimate(p.V, p.T, p.UV, 8 if n == 'gear:pole' else 44)
-        out.append(shade(p, V, T, UV, []))
-    return out
-
-
 def REFNECK(pieces):
     f = [p for p in pieces if p.role == 'face'][0]
     return f.V[:, 1].min() + .8
@@ -725,12 +736,27 @@ def joints(ctx, scale, ground):
     return [pel, J('neck') * .6 + J('head') * .4, J('l-shoulder'), J('l-elbow'), J('r-shoulder'), J('r-elbow'), J('l-upper-leg'), J('l-knee'), J('l-ankle'), J('r-upper-leg'), J('r-knee'), J('r-ankle'), J('l-hand'), J('r-hand')]
 
 
+def hands():
+    """One right hand for everybody (hand.json, thinned by thin.ts), in each skin and glove somebody wears. The game bends its fingers, mirrors it
+    and gives it to all of them (src/gfx/props/handmesh.ts). Colour: share of the forearm, the two joints of the hand, share of the second one, material"""
+    h = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'hand.json'))); c = np.array(h['corners']); out = {}
+    for name, it in (('m1', LIB['arm:m1']), ('m5', LIB['arm:m5']), ('dark', LIB['glove:dark']), ('wool', LIB['glove:wool'])):
+        uv, best = np.zeros((len(c), 2)), np.full(len(c), 9.)
+        for ids in t.uv_islands(it.uvid):  # every corner goes where the island nearest to it went
+            a, b = it.uv[ids].reshape(-1, 2), it.atlas[ids].reshape(-1, 2); way = np.linalg.lstsq(np.column_stack([a, np.ones(len(a))]), b, rcond=None)[0]
+            d = np.sqrt(((c[:, None, 10:] - a) ** 2).sum(2)).min(1); to = (np.column_stack([c[:, 10:], np.ones(len(c))]) @ way).clip(b.min(0), b.max(0)); near = d < best; uv[near], best[near] = to[near], d[near]
+        for lod, faces in enumerate((h['near'], h['middle'])):
+            used, index = np.unique(faces, return_inverse=True); q = c[used]
+            out[f'hand.{name}/{lod}'] = (q[:, :3], q[:, 3:6], np.round(uv[used] * 65535).astype(np.int64), np.column_stack([q[:, 9], q[:, 6] * 16 + q[:, 7], q[:, 8], np.full(len(q), it.kind)]).astype(np.uint8), index.reshape(-1, 3))
+    return out
+
+
 def person(k, look):
     spec = CAST[k]; ctx = Ctx(base, spec); pieces = assemble(ctx, spec, look); trees = [p.tree for p in pieces if p.role not in ('mouth', 'gear', 'hoodup')]
     scale, ground = ctx.scale, ctx.ground
     res = {}
-    counts = []
-    for lod, parts in ((0, level(pieces, NEAR, trees)), (1, level(pieces, MID, trees)), (2, far(pieces, trees, 370) + far_gear(ctx, k, trees))):
+    counts = []; close = [p for p in pieces if p.role not in ('arm', 'glove')]  # near by they have the hands that can hold something
+    for lod, parts in ((0, level(close, NEAR, trees)), (1, level(close, MID, trees)), (2, far(pieces, trees, 370))):
         m = flatten(parts, ctx, scale, ground); res[f'person{k}/{lod}'] = m; counts.append(len(m[4]))
     print('person', k, look, 'triangles', counts, 'vertices', [len(res[f'person{k}/{l}'][0]) for l in range(3)], flush=True)
     return res, [np.round(q, 4).tolist() for q in joints(ctx, scale, ground)]
@@ -749,19 +775,19 @@ def main():
     plan = os.path.join(out, 'atlas.pickle')
     if '--atlas' in args:
         names = sorted({n for look in ('wet', 'warm', 'snow') for s in CAST.values() for n in outfit(s, look)})
-        names += [n for n in ('gear:pole', 'gear:flag', 'gear:camera') if n not in names]; names = [n for n in names if not getattr(LIB[n], 'fixed', False)]; img = pack_atlas(names); paint_all(img); t.write_image(os.path.join(out, 'people.png'), img)
+        img = pack_atlas(names); paint_all(img); t.write_image(os.path.join(out, 'people.png'), img)
         pickle.dump({n: (LIB[n].atlas, LIB[n].swatch) for n in names}, open(plan, 'wb')); print('atlas', round(time.time() - t0, 1), flush=True)
     for n, (a, s) in pickle.load(open(plan, 'rb')).items():
-        LIB[n].atlas, LIB[n].swatch = a, s
-    for it in LIB.values():
-        if getattr(it, 'fixed', False):
-            it.atlas, it.swatch = it.uv, (0, 0)
+        if n in LIB:
+            LIB[n].atlas, LIB[n].swatch = a, s
     for look in looks:
         if not look:
             continue
         models, J = {}, {}
         for k in only:
             m, j = person(k, look); models.update(m); J[k] = j
+        if look == 'wet':
+            models.update(hands())
         save_glb(os.path.join(out, f'crowd-{look}.glb'), models); json.dump(J, open(os.path.join(out, f'joints-{look}.json'), 'w'))
         print(look, 'done', round(time.time() - t0, 1), os.path.getsize(os.path.join(out, f'crowd-{look}.glb')), flush=True)
 

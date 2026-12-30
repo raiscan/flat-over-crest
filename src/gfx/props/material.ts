@@ -1,13 +1,17 @@
 import { IDS_GLSL } from '../ids.ts';
 import type { SurfaceDef } from '../surface.ts';
+import { Grip, SEATS, type V3 } from './grip.ts';
 import { POSE_PREVIOUS } from './pose.ts';
+import { CLOTH, PAINTS } from './things.ts';
+
+const vec3 = (v: V3) => `vec3(${v.map(x => x.toFixed(4)).join()})`;
 
 export const propSurface: SurfaceDef = {
   name: 'props',
   varyings: ['vec2 vUV', 'vec3 vTint', 'vec3 vLocal', 'flat int vTile', 'flat int vMode', 'flat float vSeed'],
   vertexHead: `
     ${IDS_GLSL}
-    uniform sampler2D uProps, uPoses;
+    uniform sampler2D uProps, uPoses, uHands;
     uniform int uMode;
     uniform float uTall;
     layout(location=0) in vec3 aPosition;
@@ -21,7 +25,6 @@ export const propSurface: SurfaceDef = {
       return vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s);
     }
 
-    // Telephone, flag, long lens, cup and the hood when it is up (has: + 8) are part of every model that may need them; whoever has none folds them away to a point.
     // Heads are built with the mouth at rest. Around it, "head with head" as the two joints marks how far a point goes down or up when it opens.
     vec3 mouth(float open) {
       if (aExtra.x != aExtra.y) return vec3(0.0);
@@ -29,30 +32,27 @@ export const propSurface: SurfaceDef = {
       return vec3(0.0, k > 128.0 ? up : -down, k > 128.0 ? 0.0 : down * .25) * open;
     }
 
-    // A hand in a pocket curls the fingers inside the coat. Keep the palm at
-    // the wrist, and leave a hand holding something or reaching out alone.
-    vec3 pocket(vec3 p, vec4 q, vec3 shift, int held) {
-      if (aExtra.w == 0u || (aExtra.x == 5u && (held & 7) != 0)) return p;
-      vec3 pin = vec3(sign(aPosition.x)*(.4+.255*aColor.g), .97+.255*aColor.b, -.001*float(aExtra.w));
-      vec3 wrist = qrot(q,pin)+shift;
-      vec3 d = abs(wrist - vec3(0.,pin.y-.036,-.023)) / vec3(.257,.105,.107);
-      float nearPocket = 1.-smoothstep(.82,1.,max(d.x,max(d.y,d.z)));
-      float reach = wrist.z-p.z;
-      p.z += nearPocket * smoothstep(.009,.08,reach) * .78 * reach;
-      return p;
+    // One hand for everybody, in all its grips (handmesh.ts). The fourth number of its joint says between which two of them it is and how far.
+    vec4 grip(float held, int row) {
+      ivec2 rows = ivec2(int(held) >> 5, int(held) & 31) * 2 + row; int corner = int(aExtra.y) * 256 + int(aExtra.z);
+      vec4 g = mix(texelFetch(uHands, ivec2(corner, rows.x), 0), texelFetch(uHands, ivec2(corner, rows.y), 0), fract(held) / .999);
+      return aExtra.x == 12u ? vec4(-g.x, g.yzw) : g; // the left one is a mirror image
     }
+    // as large as this one is, and as thick as its glove
+    vec3 handSize(vec3 p, vec3 n) { return (p + n * aColor.b * .0035) * (.75 + aColor.g * .5); }
 
+    // What people hold (inHand in pose.ts) and the hood when it is up (has: + 8) are part of every model that may need them; whoever has none folds them away to a point.
     bool putAway(int kind, int has) {
       if (kind == 79) return has < 8;
-      has &= 7;
-      return kind == 76 && has != 1 || (kind == 77 || kind == 20) && has != 2 || kind == 78 && has != 3 || kind == 80 && has != 4;
+      const int what[9] = int[9](6, 7, 0, 5, 1, 2, 3, 0, 4); // from the air horn, 72, to the cup, 80
+      int own = kind == 20 ? 2 : kind < 72 || kind > 80 ? 0 : what[kind - 72];
+      return own > 0 && own != (has & 7);
     }
 
-    vec3 handFlag(vec3 p, float t, float seed) {
-      if (int(aColor.a * 255.0 + .5) != 20) return vec3(0.0);
+    vec3 flutter(int kind, float t, float seed) {
+      if (kind != 20) return vec3(0.0);
       float u = 1.0 - aUv.x; // how far from the pole, so that the front reads from left to right
-      return vec3(0.0, .02 * u * sin(t * 5.1 + seed * 12.0 - u * 6.0),
-                       .068 * u * sin(t * 6.6 + seed * 9.0 - u * 8.0));
+      return u * (.02 * sin(t * 5.1 + seed * 12.0 - u * 6.0) * ${vec3(SEATS[Grip.Pole]!.a)} + .068 * sin(t * 6.6 + seed * 9.0 - u * 8.0) * ${vec3(CLOTH)});
     }
 
     vec3 windOffset(vec3 p, float t, float seed, float width) {
@@ -80,42 +80,42 @@ export const propSurface: SurfaceDef = {
     vec4 origin = texelFetch(uProps, texel, 0);
     vec4 scale = texelFetch(uProps, texel + ivec2(1, 0), 0);
     vec4 extra = texelFetch(uProps, texel + ivec2(2, 0), 0);
-    vec3 p = aPosition, n = aNormal;
+    vec3 p = aPosition, n = aNormal; float light = aColor.r;
     if (uMode == 1) {
-      int person = int(extra.y);
-      int joint = 1 + int(aExtra.x) * 2;
+      int person = int(extra.y), has = int(extra.z), kind = int(aColor.a * 255.0 + .5);
+      int joint = 1 + int(aExtra.x) * 2, parent = 1 + int(aExtra.y) * 2;
       vec4 root = texelFetch(uPoses, ivec2(0, person), 0);
       vec4 q = texelFetch(uPoses, ivec2(joint, person), 0);
       vec4 shift = texelFetch(uPoses, ivec2(joint + 1, person), 0);
-      bool away = putAway(int(aColor.a * 255.0 + .5), int(extra.z));
-      int kind = int(aColor.a * 255.0 + .5); // with the hood up, hair and hat stay inside it
-      vec3 place = aPosition; if ((kind == 65 || kind == 71) && extra.z > 7.5) place.z = min(place.z, .02);
-      vec3 rest = away ? vec3(0.0, 1.0, 0.0) : place + handFlag(aPosition, uTime.x, extra.x) + mouth(shift.w);
+      bool away = putAway(kind, has), hand = aExtra.x > 11u && (kind == 64 || kind == 66 || kind == 71);
+      float weight = aExtra.x == aExtra.y ? 0.0 : float(aExtra.z) / 255.0;
+      vec3 place = aPosition, rest; if ((kind == 65 || kind == 71) && has > 7) place.z = min(place.z, .02); // with the hood up, hair and hat stay inside it
+      if (hand) {
+        vec4 at = grip(shift.w, 0), way = grip(shift.w, 1);
+        light = at.w; n = way.xyz; rest = handSize(at.xyz, n);
+        weight = way.w; parent = joint - (aExtra.x == 12u ? 18 : 16); // as much of it as belongs to the forearm
+      } else rest = away ? vec3(0.0, 1.0, 0.0) : place + flutter(kind, uTime.x, extra.x) + mouth(shift.w);
       p = qrot(q, rest) + shift.xyz;
       vec3 bent = qrot(q, n);
-      int parent = 1 + int(aExtra.y) * 2;
-      float weight = aExtra.x == aExtra.y ? 0.0 : float(aExtra.z) / 255.0;
       if (weight > 0.0) {
         vec4 parentQ = texelFetch(uPoses, ivec2(parent, person), 0);
         vec3 parentT = texelFetch(uPoses, ivec2(parent + 1, person), 0).xyz;
-        p = mix(p, qrot(parentQ, rest) + parentT, weight);
-        bent = mix(bent, qrot(parentQ, n), weight);
+        p = mix(p, qrot(parentQ, hand ? aPosition : rest) + parentT, weight);
+        bent = mix(bent, qrot(parentQ, hand ? aNormal : n), weight);
       }
       normal = yawTurn(bent, root.w);
-      p = pocket(p, q, shift.xyz, int(extra.z));
       rel = root.xyz - uCam.xyz + yawTurn(p * scale.xyz, root.w);
       #ifdef PASS_G
       root = texelFetch(uPoses, ivec2(${POSE_PREVIOUS}, person), 0);
       q = texelFetch(uPoses, ivec2(joint + ${POSE_PREVIOUS}, person), 0);
       shift = texelFetch(uPoses, ivec2(joint + ${POSE_PREVIOUS + 1}, person), 0);
-      rest = away ? vec3(0.0, 1.0, 0.0) : place + handFlag(aPosition, uTime.w, extra.x) + mouth(shift.w);
+      rest = hand ? handSize(grip(shift.w, 0).xyz, n) : away ? vec3(0.0, 1.0, 0.0) : place + flutter(kind, uTime.w, extra.x) + mouth(shift.w);
       vec3 before = qrot(q, rest) + shift.xyz;
       if (weight > 0.0) {
         vec4 parentQ = texelFetch(uPoses, ivec2(parent + ${POSE_PREVIOUS}, person), 0);
         vec3 parentT = texelFetch(uPoses, ivec2(parent + ${POSE_PREVIOUS + 1}, person), 0).xyz;
-        before = mix(before, qrot(parentQ, rest) + parentT, weight);
+        before = mix(before, qrot(parentQ, hand ? aPosition : rest) + parentT, weight);
       }
-      before = pocket(before, q, shift.xyz, int(extra.z));
       prevRel = root.xyz - uCam.xyz + uCamDelta.xyz + yawTurn(before * scale.xyz, root.w);
       #endif
     } else {
@@ -135,7 +135,7 @@ export const propSurface: SurfaceDef = {
     }
     vUV = aUv;
     vLocal = aPosition;
-    vTint = aColor.rgb;
+    vTint = vec3(light, aColor.gb);
     vTile = int(aColor.a * 255.0 + 0.5);
     vMode = uMode;
     vSeed = extra.x;
@@ -155,6 +155,8 @@ export const propSurface: SurfaceDef = {
       return colors[min(11, int(a * 12.0))];
     }
 
+    const vec3 HELD[16] = vec3[16](${PAINTS.map(vec3).join(', ')});
+
     vec3 carPaint(float a) {
       // what stood in car parks in the 1990s: white, silver, dark red, navy, bottle green, beige, light blue, grey, red, sand
       const vec3 colors[10] = vec3[10](vec3(.60,.60,.57), vec3(.30,.31,.31), vec3(.085,.014,.016), vec3(.014,.022,.050), vec3(.013,.034,.025),
@@ -163,22 +165,23 @@ export const propSurface: SurfaceDef = {
     }
   `,
   surface: `
-    int tile = vTile; bool pane = tile == 40; if (pane) tile = 15; if (tile == 80) tile = 74;
+    int tile = vTile; bool pane = tile == 40; if (pane) tile = 15;
     vec2 uv = vUV;
     vec2 tileAt = vec2(float(tile & 7), float(tile >> 3));
     vec2 scale = vec2(244.0 / 2048.0);
     if (tile == 24 || tile == 25) { tileAt = vec2(0.0, float(tile - 19)); scale.x = 2036.0 / 2048.0; }
     vec2 tex = tileAt * .125 + 6.0 / 2048.0 + fract(uv) * scale;
     vec2 alongX = dFdx(uv), alongY = dFdy(uv);
-    bool person = vMode == 1, folk = person && tile >= 64;
+    bool person = vMode == 1, folk = person && tile >= 64, held = folk && tile >= 72 && tile != 74;
     vec3 texel, color = vTint;
     if (folk) {
-      // 64 skin, 65 hair, 66 hat or glove, 70 eyes and teeth, 71 knit, 74 gear, 76 phone, 77 flagpole, 78 camera
+      // 64 skin, 65 hair, 66 hat or glove, 70 eyes and teeth, 71 knit, 74 glasses; what they hold is painted without a picture (things.ts)
       vec4 seen = textureGrad(uPeople, uv, alongX, alongY); texel = seen.rgb;
       if (tile == 65 && seen.a < mix(.46, .20, smoothstep(5.0, 22.0, length(s.rel)))) discard; // the ragged edge of the hair
       color = vec3(mix(.62, 1.0, vTint.r));
       if (tile == 71) color *= garment(fract(vSeed * 5.37 + .31)) * 1.35;
       if (tile == 64 || tile == 65) color *= mix(.90, 1.06, fract(vSeed * 9.13));
+      if (held) texel = HELD[clamp(int(uv.x * 16.0), 0, 15)];
     } else texel = textureGrad(uPropAtlas, tex, alongX * scale, alongY * scale).rgb;
     if (tile == 32) color *= garment(vSeed);
     if (tile == 9) color *= mix(vec3(.74,.79,.86), vec3(1.18,1.13,.98), fract(vSeed * 4.739));
@@ -215,9 +218,7 @@ export const propSurface: SurfaceDef = {
       if (tile == 64) s.rough = .66;
       if (tile == 65) s.rough = .58;
       if (tile == 70) s.rough = .16;
-      if (tile == 74 || tile == 78) s.rough = .40;
-      if (tile == 76) s.rough = .20;
-      if (tile == 77) s.rough = .60;
+      if (tile >= 72) s.rough = tile == 75 || tile == 76 ? .20 : tile == 77 ? .60 : .40; // glasses and what they hold; a telephone shines, a pole doesn't
     }
     if (tile == 14 || tile == 15 || tile == 23 || tile == 36) {
       s.rough = tile == 15 ? .16 : .33;

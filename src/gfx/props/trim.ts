@@ -104,7 +104,7 @@ export function outside(level: number) {
   if (near) {
     for (const s of [-1,1]) {
       const arm = s < 0 ? 2 : 7;
-      const cuff = [[.533,.047],[.549,.061],[.589,.054],[.593,.035],[.59,.02]];
+      const cuff = [[.533,.047],[.549,.061],[.589,.054],[.593,.035],[.584,.007]];
       k.sew(Piece.Arms, Panel.Facing, samples(8,-PI,PI), cuff.map((_,i)=>i), (a,i) => {
         const [d,r] = cuff[i];
         return stitch([s*(.19+r*sin(a)),.45-d,-r*cos(a)],a/tau,d,arm,arm,0,i===4?.51:i===3?.75:.94);
