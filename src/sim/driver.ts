@@ -18,7 +18,7 @@ export function homeward({ steer, brake, handbrake }: Controls, bicycle = false)
 }
 
 export function createBot(stage: StageData, skill: number, id: CarId = 'vesper', fit?: Fit | Tuning) {
-  const tuning = tuningOf(id,fit), { chassis, driver: cfg, steering, tyres, surfaces, aero } = tuning;
+  const tuning = tuningOf(id,fit,stage.spec), { chassis, driver: cfg, steering, tyres, surfaces, aero } = tuning;
   /** a motorcycle leans before it turns: whoever rides it has to begin that much earlier, and cannot throw it from one side to the other at any speed */
   const lean = MACHINES[id as keyof typeof MACHINES]?.lean?.(tuning);
   /** what the help keeps back on a bike that can hardly lean: whoever comes too fast on it has nothing left */ const reserve = lean ? Math.min(1,Math.sqrt(lean.top(99,9)/chassis.gravity/.75)) : 1;

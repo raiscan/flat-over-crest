@@ -60,6 +60,7 @@ export function createGround(stage: StageData): Ground {
     else if (wet > 0.72 && place !== 'fjell') surface = Surface.Mud;
     else if (ad < half + 0.8 && !tarmac && place !== 'fjell' && !trodden) surface = edgeSurface;
     else surface = byte(1) > 0.45 ? inForest : offRoad;
+    if (ad >= half + .15 && later?.drawn?.verge) surface = later.drawn.verge(x, out.y, z, surface);
     out.surface = surface; return out;
   };
   const sea = seaside(stage.spec); return sea ? afloat({ height, sample }, sea) : { height, sample };

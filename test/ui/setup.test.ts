@@ -1,4 +1,5 @@
 import { close, open } from './page.ts';
+import { NOSE } from '../../src/shared/nose.ts';
 import { TRUCKS } from '../../src/contracts.ts';
 import type { Ctx } from '../../src/ui/core.ts';
 import { expect, test } from 'bun:test';
@@ -9,7 +10,7 @@ import { DEFAULTS } from '../../src/game/records.ts';
 import { fitWords, thumbsFor, SetupScreen } from '../../src/ui/setup.ts';
 
 test('three thumbs to collect on every road; the team starts with one', () => {
-  for (const spec of STAGES) {
+  for (const spec of [...STAGES, NOSE]) {
     const want = suits(spec), wrong = { tyres: want.tyres === 'snow' ? 'road' : 'snow', springs: 0, gears: 0 } as const;
     expect([thumbsFor(wrong, spec), thumbsFor({ tyres: 'team', springs: 0, gears: 0 }, spec), thumbsFor({ ...want, gears: 0 }, spec), thumbsFor(want, spec)]).toEqual([0, 1, 2, 3]);
   }
@@ -21,7 +22,7 @@ test('a real van or the old banger wants short gears everywhere but on the long 
 test('the Daft pulls out of bends in short gears and still gets the long set on the fast roads', () => {
   const long = ['coast-1', 'coast-2', 'savanna-1', 'island-1', 'dunes-1', 'salt-1', 'storm-1'];
   const roads = EVERY.filter(spec => mayRace('daft', spec, { rwc: true, rxwc: true }));
-  for (const spec of roads) for (const real of [false, true]) {
+  for (const spec of [...roads, NOSE]) for (const real of [false, true]) {
     const fit = { ...suits(spec), gears: long.includes(spec.id) ? 1 : -1 } as const;
     expect(thumbsFor(fit, spec, { ...DEFAULTS, car: 'daft', real }), spec.id).toBe(3);
     expect(suits(spec, 'grandad', real)).toEqual(suits(spec));

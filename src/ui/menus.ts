@@ -294,7 +294,7 @@ export class RaceMenu extends Doors {
       ...(CAR_SPEC.pip.soon ? [] : [{ name: 'Career', blurb: ctx.host.privateer.on ? 'Your own car, your own money, your own fault.' : 'Start with an old banger and work your way up to the World Cup.', act: () => ctx.open(ctx.host.privateer.on ? 'privateer' : 'career') }]), // it begins with that car
       { name: 'Cups', blurb: 'Win cups, and get new cars.', shields: ctx.host.rxwc.roads.length ? ['rwc', 'rxwc'] : ['rwc'], act: () => ctx.open('cups', true) },
       ...(ctx.host.two ? [{ name: 'Two players', blurb: 'Two computers, one road. Race each other.', act: () => ctx.open('two') }] : []),
-      { name: 'Hill climb', blurb: 'Take a motorbike up a hill. We can lend you one.', act: () => ctx.open('hills') },
+      { name: 'Hill climb', blurb: 'Ride a bike straight up a hill or race the clock on the mountain road.', act: () => ctx.open('hills') },
       { name: 'Random stage', blurb: 'A brand-new road from a few words. Give the code to a friend and race the same one.', act: () => ctx.open('random', true) },
     ], [pageHead('Main menu / Race')], 'menu', 'Main menu');
   }

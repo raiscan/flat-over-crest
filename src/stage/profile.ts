@@ -50,6 +50,7 @@ export function buildTrack(spec: StageSpec, land: Land, route: Route): Track {
   const ground = new Float32Array(n), w = new Float32Array(n), L = route.length;
   if (closed) for (const [a, whole] of [[line.x, 0], [line.z, 0], [line.psi, 2 * Math.PI]] as const) { let off = a[RUN_UP + L] - a[RUN_UP]; if (whole) off -= whole * Math.round(off / whole); for (let i = 0; i < n; i++) a[i] -= off * (i - RUN_UP) / L; } // what is left over after a whole lap, a hand's breadth, is shared out along the way
   for (let i = 0; i < n; i++) {
+    if (drawn?.height) { ground[i] = drawn.height(i - RUN_UP); w[i] = 1; continue; }
     // average over the width of the road, otherwise a single hump under the middle decides
     const cs = dcos(line.psi[i]), sn = dsin(line.psi[i]); let h = 0; for (const o of [-5, 0, 5]) h += hillHeight(land, line.x[i] + cs * o, line.z[i] - sn * o); h /= 3;
     for (const l of land.lakes) { const dx = line.x[i] - l.x, dz = line.z[i] - l.z; if (dx * dx + dz * dz < l.radius * l.radius * 1.4) h = Math.max(h, l.y + 1.5); }
@@ -104,6 +105,8 @@ export function buildTrack(spec: StageSpec, land: Land, route: Route): Track {
     const kk = line.k[i], inside = (drawn ? 0.4 : 0.9) * saturate(Math.abs(kk) * 14) + 0.7 * saturate((Math.abs(kk) - 0.05) * 22);
     halfL[i] = base + wide + slow + (kk > 0 ? inside : inside * 0.35); halfR[i] = base + wide - slow * 0.6 + (kk < 0 ? inside : inside * 0.35);
     bank[i] = clamp(kk * 2.6, -0.055, 0.055);
+    if (drawn?.surface) surface[i] = drawn.surface(s);
+    if (drawn?.bank) bank[i] = drawn.bank(s, bank[i]);
   }
   const mixed = (LATER[spec.place as keyof typeof LATER] as Later | undefined)?.circuit; if (mixed) for (let i = 0; i < n; i++) surface[i] = mixed.surface(i - RUN_UP) ?? P.surface;
   for (const a of [halfL, halfR, bank]) for (let r = 0; r < 3; r++) blur(a, drawn ? 11 : 5); for (const a of [halfL, halfR, bank]) close(a);

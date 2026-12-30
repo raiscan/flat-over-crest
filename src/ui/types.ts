@@ -44,7 +44,7 @@ import type { CareerResults, Level, Run } from '../shared/career.ts';
 import type { Motor } from '../shared/privateer/motor.ts';
 import type { CupId, Grade, Reward, Thing } from '../shared/prizes.ts';
 import type { RwcResults } from '../shared/rwc.ts';
-import type { DustResults } from '../shared/dust.ts';
+import type { DustResults, DustRow } from '../shared/dust.ts';
 import type { DustRun } from '../game/dust.ts';
 import type { Bench, Strain } from '../sim/workshop.ts';
 
@@ -301,6 +301,7 @@ export interface ResultsData {
   /** one row per split point and a last one for the finish */
   splits: { time: number; delta: number }[];
   /** the car's own medal; null where there are none */ car?: CarMedal | null;
+  /** seven other times on the road up the mountain */ ascent?: { car: CarId; board: DustRow[] };
   /** a race on a circuit: the medal is for the place then, not for the time */ standing?: Standing | null;
   /** the time for platinum, once somebody has won it here; `first`: just now */ platinum?: { time: number; first: boolean };
   /** what the deltas were measured against */

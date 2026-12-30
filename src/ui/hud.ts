@@ -4,6 +4,7 @@
  * changed. Every block has a fixed size and `contain`, so a changed number never makes the browser lay out anything else.
  */
 
+import { NOSE_PARTS } from '../shared/nose.ts';
 import { RUNNERS } from '../shared/cheese.ts';
 import { hillTarget } from '../shared/climb.ts';
 import { inShed } from '../shared/shed.ts';
@@ -111,6 +112,9 @@ export const HUD_CSS = PRACTICE_CSS + PEDAL_CSS + MAP_CSS + FACE_CSS + SIGNAL_CS
 .foc-note-cell.s2 { transform: translateX(332u) scale(.56); opacity: 1; }
 .foc-note-cell.s3 { transform: translateX(440u) scale(.5); opacity: 0; }
 .foc-note-cell.gone { transform: translateX(-170u) scale(.6); opacity: 0; }
+/* Keep the ladder and the next crest in sight. The old sign goes up, clear of the clock. */
+.foc:not(.touching) .foc-hud.ascent .foc-notes { left: max(480u, calc(50% - 428u)); }
+.foc:not(.touching) .foc-hud.ascent .foc-note-cell.gone { transform: translateY(-160u) scale(.6); }
 .foc-note-cell.early { opacity: 0; }
 .foc-note-cell.s1 .near, .foc-note-cell.s2 .near, .foc-note-cell.s3 .near, .foc-note-cell.s1 .extra, .foc-note-cell.s2 .extra, .foc-note-cell.s3 .extra { display: none; }
 .foc-note-cell.s1 .main, .foc-note-cell.s2 .main, .foc-note-cell.s3 .main { font-size: 40u; top: 200u; letter-spacing: .06em; }
@@ -266,6 +270,7 @@ export class Hud {
   private satnav: Satnav = 'car';
   private low = false;
   private next = document.createTextNode('');
+  private mountain = false;
   private tripText = document.createTextNode('');
   private splits: number[] = [];
   private lTrip = -1; private lNext = -1; private lAt = -1;
@@ -399,7 +404,7 @@ export class Hud {
     toggle(this.el, 'hill', !!info.spec.hill); this.high = this.target = -1;
     this.dials = info.dials; this.fit(); if (info.spec.hill) this.drawPrompts(); this.signals.begin(!!info.dials?.blown);
     this.roads = info.roads; this.silver = info.preview.medals.silver; this.navigate();
-    this.tripText.data = '';
+    this.mountain = info.spec.place === 'nose'; toggle(this.el, 'ascent', this.mountain); this.tripText.data = '';
     this.splits = info.preview.splits; this.lTrip = this.lNext = this.lAt = -1;
     toggle(this.strip, 'lap', !!info.roads?.once);
     for (const dot of this.dots) dot.hidden = true;
@@ -553,7 +558,10 @@ export class Hud {
     }
 
     const mph = this.units === 'mph';
-    if (face instanceof Instruments && face.spec.counter === 'ODO') {
+    if (this.mountain && f.pose) {
+      const up = Math.max(0, Math.floor(f.pose.pos[1]));
+      if (up !== this.lTrip) { this.lTrip = up; this.tripText.data = 'Height ' + up + ' m'; }
+    } else if (face instanceof Instruments && face.spec.counter === 'ODO') {
       const trip = Math.floor((f.trip ?? Math.max(0, f.s)) / (mph ? MILE : 1000) * 100);
       if (trip !== this.lTrip) { this.lTrip = trip; this.tripText.data = 'Trip ' + (trip / 100).toFixed(2) + (mph ? ' mi' : ' km'); }
     }
@@ -562,7 +570,7 @@ export class Hud {
     const to = Math.max(0, Math.ceil(((this.splits[at] ?? this.length) - f.s) / (mph ? 9.144 : 10)));
     if (at !== this.lAt || to !== this.lNext) {
       this.lAt = at; this.lNext = to;
-      this.next.data = (at === this.splits.length ? 'Finish' : f.race ? 'Line' : 'Split ' + (at + 1)) + ' · ' + to * 10 + (mph ? ' yd' : ' m');
+      this.next.data = (at === this.splits.length ? 'Finish' : this.mountain ? NOSE_PARTS[at + 1]![1] : f.race ? 'Line' : 'Split ' + (at + 1)) + ' · ' + to * 10 + (mph ? ' yd' : ' m');
     }
     if (f.race && f.others) for (let i = 0; i < f.others.length; i++) {
       const q = Math.max(0, Math.min(400, Math.round(400 * f.others[i].car.s / this.length)));
@@ -610,7 +618,7 @@ export class Hud {
   showSplit(e: SplitEvent): void {
     if (e.place) this.clockLabel.textContent = standing(this.ctx.host.privateer, e.place) || 'Stage time';
     const has = e.delta === e.delta && e.against !== 'none';
-    this.splitK.data = (e.finish ? 'Finish' : 'Split ' + (e.index + 1)) + (has ? (e.against === 'best' ? ' \u00b7 best' : ' \u00b7 ' + e.against) : '');
+    this.splitK.data = (e.finish ? 'Finish' : this.mountain ? NOSE_PARTS[e.index + 1]![1] : 'Split ' + (e.index + 1)) + (has ? (e.against === 'best' ? ' \u00b7 best' : ' \u00b7 ' + e.against) : '');
     this.splitD.data = e.place ? placeWord(e.place) : has ? fmtDelta(e.delta) : stageTime(e.time);
     toggle(this.split, 'good', has && e.delta < 0);
     toggle(this.split, 'bad', has && e.delta >= 0);

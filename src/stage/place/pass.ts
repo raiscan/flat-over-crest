@@ -45,19 +45,24 @@ function dress(k: Kit, when: 'first' | 'last'): void {
   // walls of snow on both sides of the top, as high as the winter was long; and a roof over the road where avalanches come down
   const ROOF = [2790, 2892] as const, HUT = 3060, deep = (s: number, e: number) => 0.5 + 2.4 * smoothstep(2330, 2560, s) * smoothstep(3560, 3330, s) * (0.8 + 0.35 * dcos(s * 0.043 + e));
   for (const e of [-1, 1]) for (let s = 2330; s < 3560; s += 5) { if (s > ROOF[0] - 6 && s < ROOF[1] + 6 || Math.abs(s - HUT) < 34 && e > 0) continue; const d = e * (half(s, e) + 1.55), p = at(s + 2.5, d), high = deep(s, e); m.put(p.x, -p.z, p.psi, 1.3, high - 0.4, 5.6 + 9 * Math.abs(road.k[k.ix(s)]!), { stuff: 'snow', unseen: true }); }
-  // what one sees of them goes on without a step, however steep the road is. It begins as loose heaps long before anything is solid, and runs out behind the last solid piece
-  for (const [e, from, to, rise, fall] of [[-1, 2290, ROOF[0] - 1, 60, 4], [-1, ROOF[1] + 3, 3600, 4, 60], [1, 2290, ROOF[0] - 1, 60, 4], [1, ROOF[1] + 3, HUT - 26, 4, 4], [1, HUT + 30, 3600, 5, 60]] as const) for (let a: number = from; a < to; a += 120) {
-    const end = Math.min(to, a + 120), n = Math.ceil((end - a) / 2.5), path: number[] = [], zero = at(a, e * (half(a, e) + 1.55)); for (let i = 0; i <= n; i++) {
-      const s = a + (end - a) * i / n, d = e * (half(s, e) + 1.55), p = at(s, d), q = at(s, d + e), foot = at(s, d - e * 0.75), back = at(s, d + e * 3.4); let lies = 0; for (let t = -3; t <= 3; t++) { const o = at(s + 2.5 * t, d); lies += k.ground.height(o.x, o.z) / 7; }
-      const high = deep(s, e) * (1 + 0.045 * dcos(s * 0.31 + e) + 0.03 * dcos(s * 0.83 + 2 * e)) * smoothstep(from, from + rise, s) * smoothstep(to, to - fall, s), low = k.ground.height(foot.x, foot.z); path.push(p.x - zero.x, p.z - zero.z, q.x - p.x, q.z - p.z, low - 0.4 - zero.y, lies + (low - lies) * smoothstep(1.2, 0.4, high) + high - zero.y, k.ground.height(back.x, back.z) - 0.3 - zero.y); }
-    props.push({ type: 'snowbank', x: zero.x, y: zero.y, z: zero.z, yaw: 0, s: a, d: e * 5, path, seed: 7 });
-  }
+  snowbanks(k, [[-1, 2290, ROOF[0] - 1, 60, 4], [-1, ROOF[1] + 3, 3600, 4, 60], [1, 2290, ROOF[0] - 1, 60, 4], [1, ROOF[1] + 3, HUT - 26, 4, 4], [1, HUT + 30, 3600, 5, 60]] as const, deep);
   for (let s = ROOF[0]; s < ROOF[1]; s += 6) { const p = at(s + 3, 0), w = half(s, 1), i = at(s + 3, w + 1.5), o = at(s + 3, -(w + 1.6)); m.put(p.x, -p.z, p.psi, 2 * w + 4.6, 0.7, 6.5, { stuff: 'concrete', tone: 0.6, up: 5.6, solid: false }); m.put(p.x, -p.z, p.psi, 2 * w + 5.4, 0.7, 6.5, { stuff: 'snow', tone: 0.8, up: 6.3, solid: false }); m.put(i.x, -i.z, i.psi, 0.7, 5.7, 6.5, { stuff: 'concrete', tone: 0.5 }); m.put(o.x, -o.z, o.psi, 0.6, 5.7, 0.9, { stuff: 'concrete', tone: 0.65 }); }
   // the hut at the top, with a light in the window and a board that says how high one is
   { const p = at(HUT, 17), q = at(HUT - 17, 6.4); m.house(p.x, -p.z, p.psi, 9, 4.6, 15, { stuff: 'stone', tone: 0.6, windows: 'tall' }, { shape: 'gable', high: 5, stuff: 'slate', tone: 0.3 }); m.put(p.x, -p.z, p.psi, 10.1, 5.1, 15.7, { stuff: 'snow', tone: 0.9, up: 4.8, solid: false, shape: 'gable' }); m.put(q.x, -q.z, q.psi, 3, 1.5, 0.12, { stuff: 'paint', tone: 0.92, up: 1.3, solid: false }); for (const e of [-1, 1]) m.put(q.x + dcos(q.psi) * e * 1.3, -q.z + dsin(q.psi) * e * 1.3, 0, 0.12, 2.8, 0.12, { stuff: 'steel', tone: 0.6, solid: true }); props.push({ type: 'post', ...at(HUT - 14, 9), yaw: p.psi, s: HUT, d: 9, seed: 5 }); }
   // stones that say how far it is
   for (let s = 500; s < LONG; s += 500) { const p = at(s, half(s, 1) + 1.5); m.put(p.x, -p.z, p.psi, 0.34, 0.7, 0.26, { stuff: 'stone', tone: 0.95, solid: false }); m.put(p.x, -p.z, p.psi, 0.36, 0.2, 0.28, { stuff: 'paint', tone: 0.15, up: 0.7, solid: false }); }
   m.done();
+}
+
+/** what one sees of them goes on without a step, however steep the road is. It begins as loose heaps long before anything is solid, and runs out behind the last solid piece */
+export function snowbanks(k: Kit, spans: readonly (readonly [number, number, number, number, number])[], deep: (s: number, e: number) => number) {
+  const { props, at, half } = k;
+  for (const [e, from, to, rise, fall] of spans) for (let a: number = from; a < to; a += 120) {
+    const end = Math.min(to, a + 120), n = Math.ceil((end - a) / 2.5), path: number[] = [], zero = at(a, e * (half(a, e) + 1.55)); for (let i = 0; i <= n; i++) {
+      const s = a + (end - a) * i / n, d = e * (half(s, e) + 1.55), p = at(s, d), q = at(s, d + e), foot = at(s, d - e * 0.75), back = at(s, d + e * 3.4); let lies = 0; for (let t = -3; t <= 3; t++) { const o = at(s + 2.5 * t, d); lies += k.ground.height(o.x, o.z) / 7; }
+      const high = deep(s, e) * (1 + 0.045 * dcos(s * 0.31 + e) + 0.03 * dcos(s * 0.83 + 2 * e)) * smoothstep(from, from + rise, s) * smoothstep(to, to - fall, s), low = k.ground.height(foot.x, foot.z); path.push(p.x - zero.x, p.z - zero.z, q.x - p.x, q.z - p.z, low - 0.4 - zero.y, lies + (low - lies) * smoothstep(1.2, 0.4, high) + high - zero.y, k.ground.height(back.x, back.z) - 0.3 - zero.y); }
+    props.push({ type: 'snowbank', x: zero.x, y: zero.y, z: zero.z, yaw: 0, s: a, d: e * 5, path, seed: 7 });
+  }
 }
 
 export const pass: Later = {

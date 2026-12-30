@@ -133,7 +133,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     racing: () => stack.includes('pause'),
     // on the way to a road only those that may go there; in the garage all of them
     cars: kind => { const to = ctx.bound() ?? kind; return host.career.away ? host.career.cars() : to && to !== 'any' ? garage().filter(id => mayGo(id, to, doors())) : garage(); },
-    bound: () => (host.career.away !== null ? 'rally' : stack.includes('ready') && plan ? kindOf(plan.spec) : stack.includes('two') ? 'any' : null),
+    bound: () => (host.career.away !== null ? 'rally' : stack.includes('ready') && plan ? plan.spec.place === 'nose' ? 'any' : kindOf(plan.spec) : stack.includes('two') ? 'any' : null),
     ready(next) { prepare(next); ctx.open('ready', true); },
     press(input) { api.nav(input); },
     portrait: new Portrait(),
@@ -159,7 +159,14 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   };
 
   /** an event is chosen: its road is on its way while one looks at the car, and left-over tyres are off before they are shown */
-  const prepare = (next: Plan) => { plan = next; const { car: now, taken } = host.getSettings(), kind = kindOf(next.spec), last = garage().includes(taken[kind]) ? taken[kind] : undefined, car = next.car ?? (mayRace(now, next.spec, doors()) ? now : instead(last, next.spec, doors())); if (car !== now || !next.car && taken[kind] !== car) ctx.change(x => { x.car = car; if (!next.car) x.taken[kind] = car; }); ctx.consider(next.spec); ctx.suit(next.spec); };
+  const prepare = (next: Plan) => {
+    plan = next;
+    if (next.spec.place !== 'nose') { // the mountain takes anything in the garage
+      const { car: now, taken } = host.getSettings(), kind = kindOf(next.spec), last = garage().includes(taken[kind]) ? taken[kind] : undefined, car = next.car ?? (mayRace(now, next.spec, doors()) ? now : instead(last, next.spec, doors()));
+      if (car !== now || !next.car && taken[kind] !== car) ctx.change(x => { x.car = car; if (!next.car) x.taken[kind] = car; });
+    }
+    ctx.consider(next.spec); ctx.suit(next.spec);
+  };
   const drive = (spec: StageSpec): Plan => ({ spec, go: () => startStage(spec), get against() { return rivalry.against(spec); } });
 
   // screens are built the first time they are needed

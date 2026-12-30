@@ -1,3 +1,4 @@
+import { INVERSION } from './place/cloud.ts';
 import type { Device, Tex } from './gl.ts';
 import { COMMON, HEAD, LAMP_GLSL, SHADOW } from './glsl.ts';
 import { MAPS_GLSL } from './maps.ts';
@@ -8,6 +9,7 @@ export const AIR_REACH = 170;
 /** The air itself, walked through at half size: haze with the trees' shadows in it, mist lying on the ground, the beams of the lamps. rgb = light gathered, a = what gets through. */
 export const AIR_FRAGMENT = `${HEAD}${COMMON}${SHADOW}${MAPS_GLSL}${LAMP_GLSL}
 in vec2 vUV; layout(location = 0) out vec4 o0; uniform sampler2D uDepth; uniform highp sampler3D uNoise; uniform vec4 uAir; // mist on the ground, reach, strength of lamp beams
+${INVERSION}
 float sunTap(vec3 rel) {
   for (int i = 0; i < 4; i++) { vec3 q = (uShadowM[i] * vec4(rel, 1.0)).xyz; vec2 cell = vec2(i & 1, i >> 1) * 0.5, l = q.xy - cell; if (all(greaterThan(l, vec2(0.003))) && all(lessThan(l, vec2(0.497))) && q.z > 0.0 && q.z < 1.0) return textureLod(uShadow, q, 0.0); }
   return 1.0;
@@ -23,6 +25,10 @@ void main() {
     float open = openness(world).x; vec3 S = amb; if (uSun.w > 0.0) S = mix(luma(amb) * vec3(1.04, 1.0, 0.80), amb, open * open); /* below sunlit crowns the haze is lit by them, not by the blue of the sky alone */ S *= mix(0.4, 1.0, open); if (uSun.w > 0.0) S += sun * sunTap(rel);
     if (uLampCol.w > 0.0) { vec3 way, c = lampAt(rel, way); if (max3(c) > 1e-4) S += c * lampShadow(rel) * (0.06 + phaseHG(dot(dir, way), 0.45)) * uAir.z; }
     float st = exp(-dens * dt); L += T * (1.0 - st) * S; T *= st;
+  }
+  if (uLayer.y > 0.0) {
+    vec4 lid = inversion(dir, z > 0.0 ? linearDepth(z) * len : 14000.0, noise, amb);
+    L += T * lid.rgb; T *= lid.a;
   }
   o0 = vec4(L, T);
 }`;

@@ -30,5 +30,7 @@ export const suits = (spec: StageSpec, car?: CarId, real = false): Want => {
   }
   return want;
 };
+/** Up the mountain one set has to last from the first cobbles to the last snow. The team fits what it recommends. */
+export const oneSet = (spec: StageSpec | undefined, fit: Fit): Fit => spec?.place === 'nose' && fit.tyres === 'team' ? { ...fit, tyres: TYRE.nose } : fit;
 /** the tyres that are on the car: the player's choice, or what the team fits */
 export const fitted = (tyres: Fit['tyres'], spec: StageSpec): TyreId => (tyres === 'team' ? TYRE[spec.place] : tyres);

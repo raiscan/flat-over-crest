@@ -32,6 +32,8 @@ function read(text: string | null): Book | null {
   return null;
 }
 
+/** Things that go over when a car drives into them. */
+const LIGHT = new Set<number>([Hit.Fence, Hit.Post, Hit.Bale, Hit.Pole, Hit.Bush, Hit.Block]);
 const planted = (w: VehicleState['wheels'][number]) => w.contact;
 const grass = (w: VehicleState['wheels'][number]): boolean => w.contact && w.surface === Surface.Grass;
 export class Shed {
@@ -135,10 +137,16 @@ export class Shed {
     return speed > 3 && !this.has('marketday') && wheels.every(grass) && (this.field += dt) >= FIELD ? this.deed('field') : null;
   }
 
+  /** What the results say about a machine, also on a road where no keys are found. */
+  tally(event: SimEvent): void {
+    if (event.type === 'trick') this.count(event.what);
+    else if (event.type === 'impact' && LIGHT.has(event.kind)) this.count('knocks');
+  }
+
   /** Only the driver's own events. A whole ford throws up a series of splashes. */
   event(car: CarId, event: SimEvent, time: number): ShedCar | null {
+    this.tally(event);
     if (event.type === 'trick') {
-      this.count(event.what);
       if (car === 'runnerbean' && event.what === 'tipped') return this.deed('tipped');
     } else if (event.type === 'splash') {
       const dry = time - this.wet >= .8; this.wet = time;
@@ -147,11 +155,9 @@ export class Shed {
       if (time - this.landed >= .8 && !this.has('pogo') && this.count('landings') === 3) return this.deed('landings');
       this.landed = time;
     } else if (event.type === 'impact') {
-      const k = event.kind;
-      if (k === Hit.Fence || k === Hit.Post || k === Hit.Bale || k === Hit.Pole || k === Hit.Bush || k === Hit.Block) {
-        this.count('knocks');
+      if (LIGHT.has(event.kind)) {
         const knocks = this.has('fishtank') ? null : this.deed('knocks');
-        const bale = k === Hit.Bale && !this.has('stilts') ? this.deed('bale') : null;
+        const bale = event.kind === Hit.Bale && !this.has('stilts') ? this.deed('bale') : null;
         return knocks ?? bale;
       }
     }
