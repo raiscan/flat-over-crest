@@ -163,13 +163,14 @@ test('the horn of a bike from the garage is only a horn: nothing pushes, and no 
 
 /** two-strokes, and the others: what the engine takes away with the throttle shut */
 const TWO: readonly Bike[] = ['conker', 'mousetrap', 'margherita', 'teaspoon', 'boilwash', 'toaster'], FOUR: readonly Bike[] = ['billycan', 'lighthouse', 'elbows', 'carryon', 'organetto', 'longweekend', 'fullenglish', 'settee', 'tembo', 'tabby', 'carousel'];
-test('the Toaster throws whoever opens it too early in a bend, and nobody with all the help or a light hand', () => {
-  const ride = (help: keyof typeof LEVELS, kmh: number, throttle: number, surface: SurfaceId = Surface.Gravel) => { const v = fixture(surface, undefined, undefined, 3000).vehicle('toaster'), c = v.state, events: SimEvent[] = []; v.setAids(LEVELS[help]); v.place(0, 0, true, kmh / 3.6); for (let i = 0; i < 240 && !c.shed![1]; i++) v.step(dt, gas(throttle, -.5), events); return { falls: tricks(events).filter(t => t === 'fall').length, thrown: c.shed![2] }; };
-  for (const [kmh, surface] of [[60, Surface.Gravel], [100, Surface.Gravel], [60, Surface.Snow]] as const) {
-    expect(ride('off', kmh, 1, surface)).toEqual({ falls: 1, thrown: 1 });
-    for (const help of ['strong', 'full'] as const) expect(ride(help, kmh, 1, surface)).toEqual({ falls: 0, thrown: 0 });
+test('the Toaster wags its tail when it is opened too early in a bend; it throws nobody who has any help, and without help only whoever holds it open for seconds', () => {
+  const ride = (id: Bike, help: keyof typeof LEVELS, kmh: number, throttle: number, surface: SurfaceId = Surface.Gravel, stick = -.6, most = 600) => { const v = fixture(surface, undefined, undefined, 5000).vehicle(id), c = v.state, events: SimEvent[] = [], turns: number[] = []; v.setAids(LEVELS[help]); v.place(0, 0, true, kmh / 3.6); let i = 0; for (; i < most && !c.shed![1]; i++) { v.step(dt, gas(throttle, stick), events); if (i > 180) turns.push(sliding(c)); } return { falls: tricks(events).filter(t => t === 'fall').length, after: i * dt, swing: Math.max(...turns) - Math.min(...turns) }; };
+  for (const surface of [Surface.Tarmac, Surface.Gravel, Surface.Snow]) for (const kmh of [40, 60, 100]) for (const stick of [-.5, -1]) {
+    for (const help of ['light', 'medium', 'strong', 'full'] as const) expect(ride('toaster', help, kmh, 1, surface, stick).falls, `${help} ${kmh} ${stick}`).toBe(0);
+    if (surface !== Surface.Snow) expect(ride('toaster', 'off', kmh, .5, surface, stick).falls).toBe(0); // on snow half the gas is a lot
+    for (const throttle of [.5, 1]) { const wild = ride('toaster', 'off', kmh, throttle, surface, stick); if (wild.falls) expect(wild.after).toBeGreaterThan(2.3); }
   }
-  expect(ride('off', 100, .35)).toEqual({ falls: 0, thrown: 0 }); expect(ride('medium', 100, 1)).toEqual({ falls: 0, thrown: 0 });
+  expect(ride('toaster', 'off', 60, 1).falls).toBe(1); expect(ride('toaster', 'light', 60, 1).swing).toBeGreaterThan(ride('tabby', 'light', 60, 1).swing + 1);
 });
 
 test('off the throttle at eighty a two-stroke runs on, and a four-stroke holds back', () => {
