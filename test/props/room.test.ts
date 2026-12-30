@@ -103,9 +103,17 @@ test('whoever stands at a wall steps along it when others squeeze past on their 
   expect(least).toBeGreaterThanOrEqual(0);
 });
 
+test('a push in the corner of two walls takes nobody nearer to either', () => {
+  const [p,q] = lay([crowd(0,-9,2,1)]), walls = [[.4,-2,.4,2,.1,2],[-1.932,.6536,1.532,-1.3464,.1,2]];
+  Object.assign(p,{ x: 0, z: 0, homeX: 0, homeZ: 0, walls }); Object.assign(q,{ x: 0, z: .3, homeX: 0, homeZ: .8 });
+  new Jostle([p,q]).step(flat);
+  expect(Math.hypot(p.x-q.x,p.z-q.z)).toBeGreaterThan(.3);
+  expect(.4-p.x).toBeGreaterThan(.399); expect(.5*p.x+Math.sqrt(.75)*p.z+.4).toBeGreaterThan(.399);
+});
+
 test('whoever runs from a car pushes nobody through the wall behind them, and nobody is left standing in anybody else', () => {
   let ran = 0, pictures = 0, most = 9, pushed = 0, through = 0;
-  for (const [seed,x,hz] of [[1,.9,60],[1,2,60],[5,.9,60],[5,2,60],[35,1.5,60],[112,.9,20]]) {
+  for (const [seed,x,hz] of [[1,.9,60],[1,2,60],[5,.9,60],[5,2,60],[35,1.5,60],[112,.9,20],[4,1.9,20]]) {
     const people = lay([crowd(0,-9,18,seed)],[],WALL), jostle = new Jostle(people), car = { pos: [x,0,90], vel: [0,0,-31] } as unknown as VehicleState, fled = new Set<Spectator>(); let least = 9;
     for (let frame = 0; frame < 45*hz; frame++) {
       car.pos[2] -= 31/hz;
@@ -129,18 +137,19 @@ test('whoever runs from a car pushes nobody through the wall behind them, and no
   expect(through).toBe(0);
 });
 
-test('whoever stands at the foot of some low steps runs into nobody on them, and gets home again', () => {
+test('whoever stands at the foot of some low steps runs into nobody on them, now or on the way home, and those up there stay where they are', () => {
   for (const seed of [1,2,3]) {
     const people = lay([crowd(0,-9,14,seed),crowd(0,-9,30,seed+100,{ floor: .5, d: 7.2, path: [7.2,0,0,7.2,0,-9] })]), up = people.filter(p => p.floor !== undefined), down = people.filter(p => p.floor === undefined);
     const jostle = new Jostle(people), car = { pos: [1,0,90], vel: [0,0,-31] } as unknown as VehicleState; let ran = 0, least = 9;
     for (let frame = 0; frame < 45*60; frame++) {
-      car.pos[2] -= 31/60; const near = car.pos[2] > -60;
+      car.pos[2] -= 31/60;
       for (const p of people) updateSpectator(p,flat,1/60,car.pos[2] > -200 ? car : null);
       jostle.step(flat);
-      for (const p of down) { if (p.escaping) ran++; if (near) for (const q of up) least = Math.min(least,Math.hypot(p.x-q.x,p.z-q.z)/(p.scale+q.scale)); }
+      for (const p of down) { if (p.escaping) ran++; for (const q of up) least = Math.min(least,Math.hypot(p.x-q.x,p.z-q.z)/(p.scale+q.scale)); }
     }
     expect(ran).toBeGreaterThan(50);
     expect(least).toBeGreaterThan(.22);
+    for (const p of up) expect(p.y).toBe(.5);
     expect(people.filter(p => !home(p))).toEqual([]);
   }
 });

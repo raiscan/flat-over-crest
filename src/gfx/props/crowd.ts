@@ -44,8 +44,9 @@ const wrap = (a: number) => Math.abs(a) < Math.PI ? a : Math.atan2(Math.sin(a), 
 export function keepClear(p: Spectator, car: VehicleState, awayX = Math.sin(p.homeYaw), awayZ = Math.cos(p.homeYaw)) {
   const vx = car.vel[0] * LOOK_AHEAD, vz = car.vel[2] * LOOK_AHEAD, cx = car.pos[0], cz = car.pos[2], safe = CLEARANCE + BODY_MARGIN;
   const t = Math.max(0, Math.min(1, ((p.x - cx) * vx + (p.z - cz) * vz) / Math.max(1e-8, vx * vx + vz * vz)));
-  const qx = cx + t * vx, qz = cz + t * vz, x = p.x - qx, z = p.z - qz, gap = Math.hypot(x, z); if (gap >= safe) return;
+  const qx = cx + t * vx, qz = cz + t * vz, x = p.x - qx, z = p.z - qz, gap = Math.hypot(x, z); if (gap >= safe) return false;
   p.x = qx + (gap > .001 ? x / gap : awayX) * (safe + .015); p.z = qz + (gap > .001 ? z / gap : awayZ) * (safe + .015);
+  return true;
 }
 
 /** Crowd only reads the vehicle. Its render positions never enter sim or collider data. */

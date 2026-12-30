@@ -1,5 +1,5 @@
 import type { ColliderData, Ground } from '../../contracts.ts';
-import { CLEARANCE, keepClear, type Spectator } from './crowd.ts';
+import { keepClear, type Spectator } from './crowd.ts';
 
 /**
  * Elbow room. Somebody at the road fills a rounded place: a little behind them, more at either side and most in front, where the
@@ -17,7 +17,7 @@ const WALL = .30, KNOWN = 3;
 const ROUND = 2.6, MANY = 10;
 /** How often a crowd on the run is gone through until everybody has room. */
 const PASSES = 24;
-/** How often somebody walking home lets others hold them up, which takes about five seconds. After that the others let them by, and they squeeze through a row on some low steps. */
+/** How often somebody walking home lets others hold them up, which takes about five seconds. After that the others let them by. */
 const TRIES = 20;
 
 /** How much of the way from one to another belongs to the first, in metres. The way is a unit vector. */
@@ -39,12 +39,19 @@ const weary = (p: Spectator) => (p.tried ?? 0) > TRIES;
 const still = (p: Spectator) => !!p.duty || p.floor !== undefined;
 /** A push takes nobody nearer to a wall, or through it, unless their own legs have or the car leaves no room in front of it. After it they are out of the car's way again, and on the ground. */
 function push(p: Spectator, x: number, z: number, ground: Ground) {
-  if (p.walls && !(p.car && p.clear! < CLEARANCE + 1)) for (const [x0, z0, x1, z1, r] of p.walls) {
-    const dx = x1 - x0, dz = z1 - z0; if (((p.x - x0) * dz - (p.z - z0) * dx) * ((p.homeX - x0) * dz - (p.homeZ - z0) * dx) < 0) continue;
-    const t = Math.max(0, Math.min(1, ((p.x - x0) * dx + (p.z - z0) * dz) / (dx * dx + dz * dz || 1))), a = p.x - x0 - dx * t, b = p.z - z0 - dz * t, d = Math.sqrt(a * a + b * b) || 1;
-    const over = -(x * a + z * b) / d - Math.max(0, d - r - WALL); if (over > 0) { x += a / d * over; z += b / d * over; }
+  const freeX = p.x + x, freeZ = p.z + z;
+  if (p.walls) for (let tries = 3, over = 1; over > 1e-4 && tries--;) {
+    over = 0;
+    for (const [x0, z0, x1, z1, r] of p.walls) {
+      const dx = x1 - x0, dz = z1 - z0; if (((p.x - x0) * dz - (p.z - z0) * dx) * ((p.homeX - x0) * dz - (p.homeZ - z0) * dx) < 0) continue;
+      const t = Math.max(0, Math.min(1, ((p.x - x0) * dx + (p.z - z0) * dz) / (dx * dx + dz * dz || 1))), a = p.x - x0 - dx * t, b = p.z - z0 - dz * t, d = Math.sqrt(a * a + b * b) || 1;
+      const more = -(x * a + z * b) / d - Math.max(0, d - r - WALL); if (more <= 0) continue;
+      over = Math.max(over, more); x = tries && x + a / d * more; z = tries && z + b / d * more;
+    }
   }
-  p.x += x; p.z += z; if (p.car) keepClear(p, p.car); p.y = ground.height(p.x, p.z);
+  p.x += x; p.z += z;
+  if (p.car && keepClear(p, p.car) && p.walls) { p.x = freeX; p.z = freeZ; keepClear(p, p.car); }
+  p.y = ground.height(p.x, p.z);
 }
 
 /** Nobody runs through anybody. When all have made their step and before they are drawn, whoever has left their place goes round the others. */
@@ -86,12 +93,11 @@ export class Jostle {
     let x = q.x - p.x, z = q.z - p.z, d = Math.sqrt(x * x + z * z); if (d >= BODY * (p.scale + q.scale)) return false;
     const short = Math.min(BODY * (p.scale + q.scale), Math.sqrt((q.homeX - p.homeX) ** 2 + (q.homeZ - p.homeZ) ** 2)) - d; if (short <= .001) return false;
     if (d < 1e-3) { x = Math.cos(p.homeYaw); z = -Math.sin(p.homeYaw); d = 1; } x /= d; z /= d;
-    if (seated(q) && !p.escaping && weary(p)) return false;
     const scared = p.escaping || q.escaping, slip = scared ? .15 : .5;
     const mine = still(p) ? still(q) ? .5 : 0 : still(q) ? 1 : (scared ? (p.clear ?? 0) > (q.clear ?? 0) : weary(p) || weary(q) ? !weary(p) : far(p) < far(q)) ? .85 : .15;
     if (!scared) { const w = mine > .5 ? p : q; if (!w.duty) { if (!w.hold && !weary(w)) w.tried = (w.tried ?? 0) + 1; w.hold = Math.max(w.hold, .2); } }
     const dx = (x - z * slip) * short, dz = (z + x * slip) * short;
-    push(p, -dx * mine, -dz * mine, ground); push(q, dx * (1 - mine), dz * (1 - mine), ground);
+    if (mine) push(p, -dx * mine, -dz * mine, ground); if (mine < 1 && !seated(q)) push(q, dx * (1 - mine), dz * (1 - mine), ground);
     return true;
   }
 }
