@@ -54,7 +54,7 @@ void main() {
   vUV = (vec2(mod(tile, 4.0), 3.0 - floor(tile * 0.25)) + vec2(k.x * 0.5 + 0.5, 0.5 - k.y * 0.5)) * 0.25;
   vL = vec3(dot(uSun.xyz, r2), dot(uSun.xyz, u2), dot(uSun.xyz, B));
   vec4 open = openness(p); open.x = max(open.x, 0.4); /* along a road light comes in sideways too */ vec3 dir = rel / max(dist, 1e-3);
-  float lit = uSun.w > 0.0 ? sunShadow(pos, vec3(0.0, 1.0, 0.0), fract(seed * 91.7 + float(gl_VertexID) * 0.37)) : 0.0;
+  float lit = uSun.w > 0.0 ? sunShadow(pos, vec3(0.0, 1.0, 0.0), fract(seed * 91.7 + dot(k, vec2(0.185, 0.37)))) : 0.0; // by corner, not by point: the two triangles share two corners, and where those disagree a straight edge stands in the dust
   vSun = uSunCol.rgb * lit;
   float high = saturate((p.y - d.x) / (1.0 + s * 0.8)); // deep in the plume less of the sky is seen
   vTop = shIrradiance(vec3(0.0, 1.0, 0.0)) * open.x * mix(0.6, 1.0, high);
