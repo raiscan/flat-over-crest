@@ -1,6 +1,8 @@
 import type { Ground, VehicleState } from '../../contracts.ts';
 
 export const LOOK_AHEAD = 1.2;
+/** They run from wherever the car may be by then. Whoever has not made it when it is this near, also in seconds, is moved by force. */
+const NEARLY_THERE = .4;
 export const CLEARANCE = 4;
 // The extra space is for an outstretched arm or a handheld flag.
 const BODY_MARGIN = 0.65;
@@ -41,8 +43,8 @@ export interface Spectator {
 const wrap = (a: number) => Math.abs(a) < Math.PI ? a : Math.atan2(Math.sin(a), Math.cos(a));
 
 /** Out of the car's way, whatever happens: after a teleport, a sharp reversal, or a push from somebody else. */
-export function keepClear(p: Spectator, car: VehicleState, awayX = Math.sin(p.homeYaw), awayZ = Math.cos(p.homeYaw)) {
-  const vx = car.vel[0] * LOOK_AHEAD, vz = car.vel[2] * LOOK_AHEAD, cx = car.pos[0], cz = car.pos[2], safe = CLEARANCE + BODY_MARGIN;
+export function keepClear(p: Spectator, car: VehicleState, awayX = Math.sin(p.homeYaw), awayZ = Math.cos(p.homeYaw), ahead = NEARLY_THERE) {
+  const vx = car.vel[0] * ahead, vz = car.vel[2] * ahead, cx = car.pos[0], cz = car.pos[2], safe = CLEARANCE + BODY_MARGIN;
   const t = Math.max(0, Math.min(1, ((p.x - cx) * vx + (p.z - cz) * vz) / Math.max(1e-8, vx * vx + vz * vz)));
   const qx = cx + t * vx, qz = cz + t * vz, x = p.x - qx, z = p.z - qz, gap = Math.hypot(x, z); if (gap >= safe) return false;
   p.x = qx + (gap > .001 ? x / gap : awayX) * (safe + .015); p.z = qz + (gap > .001 ? z / gap : awayZ) * (safe + .015);
@@ -96,9 +98,9 @@ export function updateSpectator(p: Spectator, ground: Ground, dt: number, car: V
     if (step >= fromHome) { p.x = p.homeX; p.z = p.homeZ; dx = 0; dz = 0; }
   }
   p.x += dx; p.z += dz;
-  // The leap covers routine motion.
+  // Their own legs cover routine motion. When a car turns up in a picture that stands still they are out of its whole way at once; whoever was running already stays put in one.
   p.car = car && p.floor === undefined && distance < safe + REACTION_PADDING + 0.5 ? car : null;
-  if (p.car) keepClear(p, p.car, awayX, awayZ);
+  if (p.car) keepClear(p, p.car, awayX, awayZ, dt || p.escaping ? NEARLY_THERE : LOOK_AHEAD);
 
   p.escaping = danger;
   p.hold = Math.max(0, p.hold - dt);
