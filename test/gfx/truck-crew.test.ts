@@ -174,6 +174,21 @@ test('a ghost whose own machine arrives does not inherit the movement of the one
   } finally { car.adopt(null); unplug(); }
 }, 20000);
 
+test('whoever comes back after a gap in the network does not fly in from where they were last seen', async () => {
+  const r = new Renderer(plugIn()), car = new Car(r);
+  try {
+    car.look(id => ({ ...CAR_SPEC[id].works, number: 1, wrap: 'none' }), 0);
+    await car.choose('stilts'); await car.ready(true);
+    const v = vehicleState(), rig = car['rig'], rows = () => car.model!.cabin!.parts.map((_, i) => rig['data'].slice(20 * i, 20 * i + 16)).filter(row => row[7]);
+    const scene: SceneFrame = { dt: 1/60, camera: newCamera(), car: v, ghost: null,
+      lights: { head: false, brake: false, reverse: false }, horn: false, events: [], lens: null, exposure: 0, filter: 'none', doors: false, tyres: 'gravel', ringed: false };
+    car.update(scene); scene.camera.cut = false; car.update(scene);
+    scene.car = null; car.update(scene); v.pos[0] += 40; v.quat = [0, 1, 0, 0]; scene.car = v; car.update(scene);
+    expect(rig.was).toEqual(rig.pos); expect(rows().length).toBeGreaterThan(20); for (const row of rows()) expect(row.slice(8)).toEqual(row.slice(0, 8));
+    v.pos[0] += 1; car.update(scene); expect(rig.pos[0] - rig.was[0]).toBeCloseTo(1, 6);
+  } finally { car.adopt(null); unplug(); }
+}, 20000);
+
 test('the table of the parts grows with whatever it has to hold', () => {
   const r = new Renderer(plugIn()), car = new Car(r);
   try {

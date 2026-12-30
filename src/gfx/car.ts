@@ -448,6 +448,7 @@ export class Car implements Drawable {
   /** once per picture, before anything is drawn */
   update(f: SceneFrame, mate = this.mate) {
     const m = this.model, car = f.car; this.tyres = [TYRES.indexOf(f.tyres), f.ringed ? 1 : 0]; this.shown = !!car && !!m; this.learner = !!f.learner; this.alone = !!f.alone; if (!this.mine) this.dots = f.dots ?? 0; this.bare = f.bare; this.power = f.lights.power ?? 1; this.time += f.dt; if (f.camera.cut) { this.rig.restart(); this.ghostRig.restart(); } this.inside = !this.mine && f.camera.mode === 'cockpit';
+    if (!this.shown) this.rig.restart(); // whoever comes back hasn't flown in from where they were last seen
     if (f.camera.cut && !f.doors) this.open = 0; else this.open = Math.max(0, Math.min(1, this.open + (f.doors ? 1 : -1) * f.dt / 1.5));
     const old = this.mine ? 0 : f.battered ?? 0; this.scraped = Math.abs(old) >= 0.3; if (this.parked) { if (old) this.bruise(old, this.dents = this.still, this.loose); } else if (old !== this.battered) this.dentCount = this.bruise(this.battered = old, this.dents, this.loose);
     if (car && m) {
