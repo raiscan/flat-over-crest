@@ -3,6 +3,7 @@ import type { V } from './kit.ts';
 
 export type Finish = { base: V; roughness: number; metallic?: number; opacity?: number; clearcoat?: number; emissive?: V };
 const finishes: Record<string, Finish> = {
+  skin: { base: [.617, .314, .212], roughness: .71 }, crepe: { base: [.89, .85, .73], roughness: .98 },
   paint: { base: [.72, .72, .72], clearcoat: .8, roughness: .29 },
   helmet: { base: [.92, .91, .86], roughness: .19 }, suit: { base: [.086, .113, .135], roughness: .82 },
   visor: { base: [.012, .021, .025], roughness: .14 }, tyre: { base: [.022, .023, .025], roughness: .79 }, trim: { base: [.012, .013, .016], roughness: .62 },

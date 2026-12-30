@@ -468,6 +468,12 @@ void main() { a = uHas.x > 0.5 ? texture(uCol, vUV) : vec4(1.0); b = vec4(0.5, 0
     const kind = CAR_SPEC[this.id].paint, m = this.metals, order = [m.gold, m.silver, m.bronze], zones = [l.primary, l.secondary, l.accent].map(c => (METAL_PAINT as readonly string[]).indexOf(c)), own = kind === 'colours';
     const [A, B, C] = own ? [l.primary, l.secondary, l.accent].map((c, i) => order[zones[i]] ?? lin(c)) : kind === 'gold' ? [m.gold, m.gold.map((v, i) => v * [0.72, 0.62, 0.5][i]) as RGB, m.gold.map((v, i) => Math.min(0.97, v * [1.08, 1.25, 1.9][i])) as RGB] : [order[metal % 3], order[(metal + 1) % 3], order[(metal + 2) % 3]];
     colours(this.crew, A, B, C);
+    // The hand keeps its own roughness and pores in every colour. A borrowed truck has its own skin tone.
+    const hand = this.springs ? this.names.indexOf('skin') : -1;
+    if (hand >= 0) {
+      if (this.of && this.works === this.of.works) this.works = this.works.slice();
+      this.works.set(A, hand * 8);
+    }
     const tone = (rgb: RGB, i: number): Tone => ({ rgb, shine: own && zones[i] < 0 ? 0 : 1 }), skin = l.plain || monsterFrame(this.id) ? null : this.stick(l.wrap, [tone(A, 0), kind === 'gold' ? { rgb: lin(l.secondary), shine: 0 } : tone(B, 1), tone(C, 2)]);
     const t = g.target([this.livery], null), p = paintProgram(g).use(), P = new Float32Array(32), K = new Float32Array(32); g.setTarget(t); g.blend('none');
     this.places.slice(0, 8).forEach((q, i) => { P.set([q.u, q.v, q.width, q.height], i * 4); K.set([q.color[0], q.color[1], q.color[2], q.angle], i * 4); }); const off = skin && this.body && (isScattered(l.wrap) || l.wrap === 'shark') ? this.body.places(l.wrap).off.slice(0, 12) : [], any = this.mask ?? this.decals ?? this.digits ?? this.paintBumps ?? skin;

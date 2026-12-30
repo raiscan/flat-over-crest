@@ -103,6 +103,12 @@ export class Kit {
     b.c.push(Math.min(255, 255 * shadow), Math.max(36, Math.min(240, 196 - 44 * p[1] + 94 * (1 - shadow))), 71, 255);
     return i;
   }
+  /** Indexed surface with a continuous normal across neighbouring patches. */
+  mesh(mat: string, points: V[], normals: V[], indices: number[], shade: number[], uv: Pair[]) {
+    const m = this.batch(mat), start = m.p.length / 3;
+    for (let i = 0; i < points.length; i++) this.put(m, points[i], normals[i], shade[i], uv[i][0], uv[i][1]);
+    for (const i of indices) m.i.push(start + i);
+  }
   private face(b: Batch, a: V, c: V, d: V, e: V) {
     const n = normal(cross(sub(c, a), sub(d, a)));
     b.quad(this.put(b, a, n), this.put(b, c, n), this.put(b, d, n), this.put(b, e, n));

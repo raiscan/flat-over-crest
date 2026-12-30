@@ -43,6 +43,8 @@ export type Spring = {
   /** Natural frequency, damping ratio and maximum angle each way. */ hz?: number; damping?: number; limit?: number;
   /** Radians at full rear lock, and at the height of a trick. Delay and duration apply to the horn in seconds. */
   rear?: number; horn?: number; delay?: number; duration?: number;
+  /** Follow the requested angle even while the truck is on display. */
+  idle?: boolean;
   /** Any extra pull on the spring. For a freely turning wheel give a ratio as well. */
   move?: (m: Readonly<Motion>) => number; spin?: number; motor?: number; hop?: V;
   /** Steam or flame. Return 0 to hide it or a fraction of hop to show it. */

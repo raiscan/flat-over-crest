@@ -8,7 +8,7 @@ import { bodies } from '../../src/gfx/monsters/rack.ts';
 const names = {
   triple: 'Truck & Son & Son', wobbly: 'Wobbler', fullfat: 'Full Fat', unhitched: 'Jeepers Sleepers',
   graham: 'Spooky Graham', hometime: 'Home Time', nobumping: 'Slight Bump', matador: 'Matador',
-  overbite: 'Twice a Day', snooze: 'Big Snooze', numbernine: 'Hissy Fit', lamb: 'Little Lamb', paws: 'Brushweiler',
+  overbite: 'Twice a Day', snooze: 'Big Snooze', numbernine: 'Hissy Fit', lamb: 'Little Lamb', paws: 'Brushweiler', helpinghand: 'Helping Hand',
   hedge: 'Rallysaurus', movinghouse: 'Forward Chain', slipper: 'Slipper', ducks: 'Quackers', crocula: 'Count Crocula',
 } satisfies Record<Name, string>;
 
@@ -57,6 +57,17 @@ function coverage(nodes: ReturnType<BodyKit['finish']>, sheet: Proof, id: Name, 
   }
   return seen;
 }
+
+test('a cut through a printed scroll shows the paint and leaves the dark edge', () => {
+  const p = new Press();
+  p.add('0 0 100 0 100 100 0 100'); p.print(0xffddaa);
+  p.add('35 30 65 30 65 70 35 70'); p.print(null, 7, 0x161922);
+  const sheet = p.run(100, 100);
+  const at = (x: number) => (50 * 100 + x) * 4;
+  expect([...sheet.slice(at(18), at(19))]).toEqual([255, 221, 170, 255]);
+  expect([...sheet.slice(at(32), at(33))]).toEqual([22, 25, 34, 255]);
+  expect(sheet[at(50) + 3]).toBe(0);
+});
 
 for (const body of bodies) if (body.id !== 'pickup') test(body.name + ' reads from the left on both sides and carries no slogan', () => {
   const id = body.id as Name;

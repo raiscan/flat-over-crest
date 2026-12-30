@@ -90,6 +90,7 @@ The [kit](../src/gfx/monsters/kit.ts) closes the solids, shades the corners and 
 | `k.panel(m,axis,at,thickness,outline,...holes)` | A sheet with straight cuts. For axis `'x'`, use pairs [Z,Y]. For `'y'` use [X,Z], and for `'z'` use [X,Y]. Pass a separate closed outline for each hole. No need to repeat the first point. |
 | `k.rail(m, rings)` | Join any matching convex sections with crisp edges. Each section is an array of points, anticlockwise looking back from the far end. |
 | `k.skin(m, rings)` | Join the same sections with a continuous curve around each ring. Use distinct corners, with no repeat at the seam. Both caps are flat. |
+| `k.mesh(m, points, normals, indices, shade, uv)` | Supply corners and triangles by index. Give each corner a unit normal, a shade and a pair of texture coordinates. Use this when two moving parts need to share normals at a fold. |
 | `k.curve(m,[a,p,q,b],r,endRadius?,cuts?)` | A bar along a cubic curve with controls p and q. |
 | `k.hoop(m,axis,p,radius,thickness,sides?)` | A round ring. The axis goes through the hole. Thickness is the radius of the section. |
 | `k.lathe(m,p,profile,sides)` | Revolve a closed profile of [X,radius] round X. Walk left to right on the outside, return on the inside. |
@@ -151,7 +152,7 @@ At a distance, `k.nap('#ffb54f',[.92,0,.52],m => k.box(m,centre,size))` gives on
 
 Use `primary`, `secondary`, `accent` for the player's colours. Use six-digit hex strings for fixed colours. For real materials use `metal_dark`, `metal_bright`, `bronze`, `verdigris`, `trim`, `glass`, `mirror`, `wood`, `rubber`, `fabric`, `matt`, `fur`, `scales`, `privet`. For lilac cloth lit from behind in the dark use `torch`. Check a light and a dark paint job. The player's stripe can be exactly the same colour as the door.
 
-Use `wool` for a matt red tuft or `fur` for a natural one. They share the same fibres.
+Use `wool` for a matt red tuft or `fur` for a natural one. They share the same fibres. Use `crepe` for a ribbed bandage. The hand uses `skin` for the player's first colour with a dull sheen. Its first texture coordinate runs across the grain and the second chooses a tint from vein to knuckle to palm.
 
 For a small coloured bulb use a material such as `bulb_ffda83`. The six digits are its colour. A bright colour lights up with the instruments at night, even from the side. Use `lamp_drive` only on the nose.
 
@@ -163,7 +164,7 @@ k.both(s => k.name(s < 0 ? 'left' : 'right', [s * 1.386, 2.212, 1.49], [2.516, .
 
 Add `'cut'` as the last argument to saw the board to the shape of the name and put it on brackets. For a curved panel pass a function instead, such as `(u, v) => .08 * (1 - (2 * u - 1) ** 2)`. It takes fractions from the left and top and returns the rise in metres. Use `pen.name(id, x, y, w, h)` inside an existing print, such as a folded blanket. For overlapping feathers put the calls to `k.drape` inside `k.project(to, draw)`. Give each piece the same print. For each point in metres, `to` returns its place on the print as fractions from the left and top. The reverse stays plain. Leave the rest of the paintwork free of slogans.
 
-To draw another name, follow `hometime(p: Press)` in [names.ts](../src/gfx/monsters/names.ts). Enter the width in heights and the drawing function in `marks`, as in `hometime: [6.25, hometime]`. Give the [test](../test/gfx/monster-names.test.ts) the garage name. Use your own units, right and down from the top left. Pass the corners as pairs in [`p.add('0 0 40 0 20 25')`](../src/gfx/monsters/press.ts). Use `Q` or `C` for a curve with one or two handles before its end, `/` for a hole and `|` for a new shape. The second argument is a radius for a round stroke. Set `p.bend` before drawing to lean the letters. A call like `p.print(0xffe568, 4, 0x182531)` fills them with yellow, adds a dark edge four units wide and starts a fresh layer.
+To draw another name, follow `hometime(p: Press)` in [names.ts](../src/gfx/monsters/names.ts). Enter the width in heights and the drawing function in `marks`, as in `hometime: [6.25, hometime]`. Give the [test](../test/gfx/monster-names.test.ts) the garage name. Use your own units, right and down from the top left. Pass the corners as pairs in [`p.add('0 0 40 0 20 25')`](../src/gfx/monsters/press.ts). Use `Q` or `C` for a curve with one or two handles before its end, `/` for a hole and `|` for a new shape. The second argument is a radius for a round stroke. Set `p.bend` before drawing to lean the letters. A call like `p.print(0xffe568, 4, 0x182531)` fills them with yellow, adds a dark edge four units wide and starts a fresh layer. For letters in a player's colour, lay that paint under the name and use `p.print(null, 2, 0x182531)` to cut through to it, leaving a dark edge.
 
 ![The corners of TIME, the tilted letters, the shading and the finished sign on Home Time](monster-names.webp)
 
@@ -228,6 +229,7 @@ k.reveal('lid', () => k.box('accent', [0, k.floor + .23, k.tail - .8], [.32, .16
 - `frontHub: -1` rides up and down with the front left wheel. Use `1` for the right. Draw the pin and everything hanging from it at full bump. Set it on the outermost hinge only. The pin follows the travel of the hub. It does not steer or turn with the wheel.
 - `m.frontLeft` and `m.frontRight` give the travel of each front hub from rest, in metres. Positive is up.
 - `m.pitch` is in radians, positive nose up. `m.landings` counts land events at 3 m/s or more, including on film. `m.pass` is −1 while a faster car is alongside on the left, +1 on the right, 0 at other times. It needs a race with other cars in the picture.
+- Set `idle: true` on a hinge to let it move on display in the garage too. The hinge follows its target directly while parked.
 - `move: m => …` returns extra radians for the spring. Read `m.horn` for progress from 0 to 1, 0 at rest. `m.front` and `m.rear` follow their own wheels, from +1 at left lock to −1 at right lock. `m.rpm` is the engine speed. `m.spin` is the wheel angle, `m.speed` is in m/s, `m.time` and `m.air` in seconds. `m.throttle` and `m.brake` run from 0 to 1. Try `move: m => .24 * m.rear + .07 * Math.sin(8 * m.time)`. Keep this function short and free of side effects. `spin: -.5` adds half the road wheel rotation after the spring, useful for a pulley. It has no end stops.
 - `low` changes just the lower stop. Use zero for a lid. `stop` is a short sound on reaching a stop with some speed. `off` plays on release. `parent: 'lid'` attaches a second hinge to the first. Declare the child after the parent, outside its callback, in the same coordinates as the rest of the drawing.
 - `lose: 8, hit: 3` breaks the fastener on the third knock of at least 8 m/s. Leave `hit` out for the first. For several parts to come off in order give each its own hinge and use the same speed with increasing `hit`. `k.reveal(key, draw)` draws what's under a lost part, only after it's gone. Use the original hinge key. A second knock on the same post counts only after .16 s.
@@ -271,7 +273,9 @@ Keep the source below 30,000 bytes compressed with Brotli. These limits are for 
 | Middle | 18,300 | 12,200 |
 | Far | 6,500 | 3,900 |
 
-The following drawings have room for 45,000 / 16,000 / 4,500 triangles, with the same corner limits. Brushweiler (`paws`) has 14,000 bytes, Hissy Fit (`numbernine`) and Count Crocula (`crocula`) have 20,000 each and Matador (`matador`) has 16,000.
+The following drawings have room for 45,000 / 16,000 / 4,500 triangles, with the same corner limits. Brushweiler (`paws`) has 14,000 bytes, Hissy Fit (`numbernine`) and Count Crocula (`crocula`) have 20,000 each and Matador (`matador`) has 16,000. Helping Hand (`helpinghand`) has 30,000 including its [mesh](../src/gfx/monsters/hand.ts).
+
+[Helping Hand](../src/gfx/monsters/bodies/helpinghand.ts) starts with the right hand of a [spectator](../art/props/SOURCES.md). With the same CC0 MakeHuman data under `cache/props/mpfb`, run `blender -b --factory-startup -P art/monsters/hand.py` from the project root to rebuild it. The [script](../art/monsters/hand.py) poses the fingers and writes the four-sided faces, hinge outlines and nail beds. The game subdivides the whole hand twice up close, once in the middle and leaves it as it is in the distance. It puts the folds and tendons in before separating the fingers.
 
 The three drawings together may use 40 materials and eight repeating textures, including the frame. All bristle colours take one slot. Wool and fur share another.
 

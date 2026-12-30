@@ -425,7 +425,39 @@ function crocula(p: Press) {
   p.add('118 87 120 97 118 107 116 97|364 89 366 97 364 105 362 97|459 90 461 101 459 112 457 101'); p.print(0xffda6e);
 }
 
+// The two ends of a sailor's scroll turn back through the leaves. A small
+// spur halfway down each stem. The fold in the middle takes the star.
+function helpinghand(p: Press) {
+  const black = 0x19242a, faded = 0x994831;
+  for (const side of [-1,1]) {
+    const x = side < 0 ? 28 : 667;
+    p.add('0 16Q-12 -8 -32 -6Q-26 25 -5 30Q-25 20 -45 36Q-29 50 -9 41Q-28 46 -26 71Q-4 68 0 45',0,x,28,-side,1);
+    p.print(0x548877,4,black);
+    p.add('0 2 -35 4 -25 20 -38 41 13 39 7 10',0,x,54,-side,1);
+    p.print(faded,4,black);
+  }
+  const bow = (x: number,y: number): Pair => [x, y+25*((x-348)/348)**2];
+  p.add('0 25Q348 -25 695 25 690 54 695 95Q348 45 0 95 5 63');
+  p.print((x,y,d) => mix(0xe7a65c,0xffe2ac, clamp(d*.09) - .22*noise(x,y)),4,black,2,0xf9d490);
+  p.bend = bow;
+  const h = '0 0 19 0 15 5 15 19 27 19 27 5 23 0 42 0 38 6 38 20 42 24 38 28 38 44 42 50 23 50 27 45 27 28 15 28 15 45 19 50 0 50 4 44 4 28 0 24 4 20 4 6';
+  const n = '0 0 16 0 31 29 31 6 26 0 44 0 40 5 40 50 29 50 13 19 13 44 17 50 0 50 4 44 4 6';
+  const letters = [
+    h, '0 0 37 0 38 15 29 8 15 8 15 20 26 20 31 16 31 33 26 29 15 29 15 42 29 42 39 34 37 50 0 50 4 44 4 29 0 25 4 21 4 6',
+    '0 0 22 0 16 6 16 42 28 42 38 31 36 50 0 50 4 44 4 6',
+    '0 0 29 0Q41 1 41 15Q41 31 27 31 15 31 15 44 21 50 0 50 4 44 4 6/15 8 15 23 23 23C32 23 32 8 23 8',
+    '0 0 23 0 17 6 17 20 22 25 17 30 17 44 23 50 0 50 6 44 6 30 1 25 6 20 6 6', n,
+    '41 0 41 17 33 10C10 -1 8 45 25 42 30 40 30 32 24 27 43 27 41 45Q7 65 3 29Q1 -5 34 2',
+    h, '0 50 5 44 17 7 14 0 35 0 32 7 44 44 49 50 29 50 32 44 30 38 17 38 15 44 18 50/19 30 28 30 23 13',n,
+    '0 0 25 0C51 0 51 50 25 50 0 50 4 44 4 29 0 25 4 21 4 6/15 8 15 42 22 42C37 42 37 8 22 8',
+  ];
+  for (const [i,x] of [20,75,128,178,231,266,324,435,491,552,609].entries()) p.add(letters[i],0,x,10,1.19,1);
+  p.add('402 9 407 27 424 28 410 39 415 57 402 46 388 57 393 39 380 28 397 27');
+  p.print(null, 1.45, black, 0, 0, 1.8, 2.4, 0xb47c52);
+}
+
 export const marks = {
+  helpinghand: [5.35, helpinghand],
   matador: [5.1, matador], crocula: [3.25, crocula],
   nobumping: [6.2, nobumping], movinghouse: [3.44, movinghouse], slipper: [4.6, slipper], ducks: [7.8, ducks],
   snooze: [5.05, snooze], lamb: [3.75, lamb], paws: [8.2, paws],
