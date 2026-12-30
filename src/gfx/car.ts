@@ -365,7 +365,7 @@ export class Car implements Drawable {
   /** the lids on two upright exhausts: how far the gas lifts them, 0..1, a bang that is dying away, and a fan behind the radiator */ private lids = [0, 0]; private bang = 0; private fan = 0; /** the wheels in the mouths of two turbos */ private turbo = 0; /** how fast the fans of a fan car turn just now, 0..1: they follow the button in a quarter of a second */ private blow = 0;
   /** an electric car's paint shines: ribbons.ts */ private ribbons: Ribbons;
   /** the displays beside the wheel: for which model, where, and what they say; metres from start to finish, seconds on the road */ private trip = { of: null as CarModel | null, ...tripPlaces(undefined, -1) }; private long = 0; private clock = 0; /** where the rev counter is red without being painted so */ private red = new Float32Array(8);
-  private people: People; private nearCrew = 0; private behind = false;
+  readonly people: People; private nearCrew = 0; private behind = false;
   private lodMain = 0; private time = 0; rain = 0; /** 0 gravel, 1 road, 2 snow; wears its ring */ private tyres = [0, 0];
 
   /** `mine`: this is somebody else's car beside our own. Nobody looks out of it, and it is seen where our own is not: in our paint, our mirrors and the light of our lamps */

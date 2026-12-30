@@ -38,6 +38,7 @@ const BODIES = [
   .906, -.018, 1.486, -.019, .164, 1.352, -.025, .330, 1.171, -.029, .446, 1.044, -.173, .101, .876, -.018, .142, .485, -.050, .176, .085, -.031,
 ];
 const STYLES = BODIES.length / ROW;
+export function measurements(style: number) { return BODIES.slice(style * ROW, (style + 1) * ROW); }
 
 /** For each person and arm: shoulder, elbow, wrist, both lengths, and the axes of upper arm and forearm (length, hinge). */
 const ARM = 23, arms = new Float64Array(STYLES * 2 * ARM);

@@ -76,9 +76,9 @@ export const propSurface: SurfaceDef = {
       vec4 root = texelFetch(uPoses, ivec2(0, person), 0);
       vec4 q = texelFetch(uPoses, ivec2(joint, person), 0);
       vec4 shift = texelFetch(uPoses, ivec2(joint + 1, person), 0);
-      bool away = putAway(int(aColor.a * 255.0 + .5), int(extra.z)) || aExtra.w > 0u && int(aExtra.w) != int(extra.w);
+      bool away = putAway(int(aColor.a * 255.0 + .5), int(extra.z));
       int kind = int(aColor.a * 255.0 + .5); // with the hood up, hair and hat stay inside it
-      vec3 place = aPosition; if ((kind == 65 || kind == 71) && extra.z > 7.5 && aExtra.w == 0u) place.z = min(place.z, .02);
+      vec3 place = aPosition; if ((kind == 65 || kind == 71) && extra.z > 7.5) place.z = min(place.z, .02);
       vec3 rest = away ? vec3(0.0, 1.0, 0.0) : place + handFlag(aPosition, uTime.x, extra.x) + mouth(shift.w);
       p = qrot(q, rest) + shift.xyz;
       vec3 bent = qrot(q, n);

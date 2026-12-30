@@ -14,7 +14,10 @@ import { crowdWardrobe, layOut, Motion, type PropInstance } from './layout.ts';
 import { PLACE } from '../../stage/places.ts';
 import { lateLook } from '../place/index.ts';
 import { AIRS } from '../places.ts';
-import { propSurface } from './material.ts';
+import { withCrowd } from './outdoors.ts';
+import { patterns, type People } from '../people/index.ts';
+import { faces as keepFaces, silhouettes } from './faces.ts';
+import { coats, dress, tailor } from './tailor.ts';
 import { Poses, POSE_WIDTH, inHand } from './pose.ts';
 
 /** A row of happy customers, just as the pizza comes down. */
@@ -102,24 +105,22 @@ function resources(g: Device, state: StageProps) {
 /**
  * People keep their skin weights in the vertex colour, which the packed models store byte by byte: red = how open to the sky,
  * green = the two joints (upper and lower half), blue = share of the second one, alpha = what it is made of.
- * The distant pair is a man (the first `men` vertices) and a woman in one mesh; everybody folds one of them away.
  */
-function person(part: Part, men = 0): [Part, Uint8Array] {
+function person(part: Part): [Part, Uint8Array] {
   const from = part.color!, color = new Uint8Array(from.length), extra = new Uint8Array(from.length);
   for (let i = 0; i < from.length; i += 4) {
     color[i] = color[i + 1] = color[i + 2] = from[i]; color[i + 3] = from[i + 3];
     extra[i] = from[i + 1] >> 4; extra[i + 1] = from[i + 1] & 15; extra[i + 2] = from[i + 2];
-    if (men) extra[i + 3] = i < men * 4 ? 1 : 2;
   }
   return [{ ...part, color }, extra];
 }
 
-/** At a distance one man, one woman (for the children too) and one marshal stand for everybody, in two draws. */
+/** At a distance one man, one woman (for the children too) and one marshal stand for everybody, in three draws. */
 const SLIGHT = new Set([1, 4, 5, 7, 9, 10, 12, 14, 19]);
 /** Whose waterproof has a hood to put up, and when they do. */
 const HOODED = new Set([3, 5, 10, 12, 13, 16]);
 
-function buildBatch(g: Device, instances: Instance[], models: Node[], crowdBatch: Batch['crowdBatch'] = 'regular', men = 0) {
+function buildBatch(g: Device, instances: Instance[], models: Node[], crowdBatch: Batch['crowdBatch'] = 'regular') {
   const near = models[0];
   if (!near) throw new Error('Missing props mesh: ' + instances[0].model);
   let x = 0, z = 0, bottom = Infinity, top = -Infinity;
@@ -157,7 +158,7 @@ function buildBatch(g: Device, instances: Instance[], models: Node[], crowdBatch
     for (const model of models) {
       const part = model.parts.length === 1 ? model.parts[0] : mergeParts(model.parts);
       // The shared shader needs an integer stream even for static meshes.
-      const [body, extra] = human ? person(part, men) : [part, new Uint8Array(part.position.length / 3 * 4)] as const;
+      const [body, extra] = human ? person(part) : [part, new Uint8Array(part.position.length / 3 * 4)] as const;
       batch.lods.push(uploadPart(g, body, extra));
     }
   } catch (error) {
@@ -178,8 +179,8 @@ function makeStage(g: Device, stage: StageData, ground: Ground, layout: ReturnTy
     const p = props[id], offset = id * PROP_RECORD_WIDTH * 4;
     placements.set([p.x, p.y, p.z, p.yaw, p.sx, p.sy, p.sz, p.rise, p.seed, p.person, p.leftFoot, p.rightFoot], offset);
     if (p.mode === Motion.Person) {
+      placements[offset + 11] = coats[people[p.person].style];
       placements[offset + 10] = inHand(people[p.person]) + (AIRS[stage.spec.look].rain > 0 && HOODED.has(people[p.person].style) ? 8 : 0);
-      placements[offset + 11] = SLIGHT.has(people[p.person].style) ? 2 : 1;
     }
     const instance = { ...p, id, d2: 0, boundsY: 0, radius: 0 };
     const group = groups.get(p.model);
@@ -192,7 +193,8 @@ function makeStage(g: Device, stage: StageData, ground: Ground, layout: ReturnTy
     const spectators: Instance[] = [];
     for (const [name, instances] of groups) {
       const lods: Node[] = [];
-      for (let i = 0; i < LEVELS; i++) {
+      const count = instances[0].mode === Motion.Person ? 2 : LEVELS;
+      for (let i = 0; i < count; i++) {
         const model = catalog.get(name + '/' + i);
         if (model) lods.push(model);
       }
@@ -206,16 +208,14 @@ function makeStage(g: Device, stage: StageData, ground: Ground, layout: ReturnTy
       const distant = new Map<number, Instance[]>();
       for (const p of spectators) {
         const style = people[p.person].style;
-        const representative = style === 16 || style === 17 ? 16 : 0;
+        const representative = style === 16 || style === 17 ? 16 : SLIGHT.has(style) ? 1 : 0;
         const list = distant.get(representative);
         if (list) list.push(p);
         else distant.set(representative, [p]);
       }
       for (const [style, instances] of distant) {
         const model = catalog.get('person' + style + '/2')!;
-        if (style) batches.push(buildBatch(g, instances, [model], 'far'));
-        else batches.push(buildBatch(g, instances, [{ ...model, parts: [...model.parts, ...catalog.get('person1/2')!.parts] }], 'far',
-          model.parts.reduce((n, part) => n + part.position.length / 3, 0)));
+        batches.push(buildBatch(g, instances, [model], 'far'));
       }
     }
     // Draw solid roadside furniture first and keep the crowd's triangle budget separate.
@@ -253,8 +253,14 @@ function viewSlot(kind: 'main' | 'shadow' | 'probe', index: number): number {
   return (kind === 'main' ? 0 : kind === 'shadow' ? 1 + index : 6 + index) * LEVELS;
 }
 
-export function createProps(r: Renderer): Props {
-  const g = r.g, programs = compileSurface(g, propSurface);
+// Start while the landscape is loading. A second player can use the same cuts.
+let rain: Promise<ReturnType<typeof tailor>> | undefined;
+export function crowdClothes(place: StageData['spec']['place']) {
+  return place === 'glen' ? rain ??= patterns().then(({ levels }) => tailor(levels)) : null;
+}
+
+export function createProps(r: Renderer, cloth: People): Props {
+  const g = r.g, programs = compileSurface(g, withCrowd);
   let state: StageProps | null = null, loadId = 0;
   return {
     get site() { return state?.site ?? null; }, tall: 0,
@@ -265,7 +271,11 @@ export function createProps(r: Renderer): Props {
       if (stage.spec.place === 'medina') stageFiles.push(cityKit(stage).then(marketModels));
       if (layout.props.some(p => p.mode !== Motion.Person && p.model !== 'barn' && p.model !== 'cabin')) stageFiles.push(loadGLB('props/dressing.glb'));
       if (layout.props.some(p => p.model === 'barn' || p.model === 'cabin')) stageFiles.push(loadGLB('props/homes-' + (look?.homes ?? stage.spec.place) + '.glb'));
-      if (layout.people.length) stageFiles.push(loadGLB('props/crowd-' + crowdWardrobe(stage.spec.place) + '.glb'));
+      if (layout.people.length) {
+        const cast = loadGLB('props/crowd-' + crowdWardrobe(stage.spec.place) + '.glb').then(silhouettes);
+        const cuts = crowdClothes(stage.spec.place);
+        stageFiles.push(cuts ? Promise.all([cast, cuts]).then(([nodes, suits]) => dress(keepFaces(nodes), suits)) : cast);
+      }
       const img = fetchImage('props/surfaces.webp'), ownModels = things ? Promise.all([things.models, ...[things.also ?? []].flat()].map(f => loadGLB(`props/${f}.glb`))).then(l => l.flat()) : Promise.resolve([]), ownPicture = things?.picture ? fetchImage(`props/${things.picture}.webp`) : Promise.resolve(null);
       let done = 0;
       const people = layout.people.length ? fetchImage('props/people.webp') : Promise.resolve(null);
@@ -324,7 +334,7 @@ export function createProps(r: Renderer): Props {
         if (probe && !b.big || kind === 'shadow' && index > 1 && index < 4 && !b.big) continue;
         const range = probe ? Math.min(430, b.range) : kind === 'shadow' ? Math.min(b.range, index < 2 || index === 4 ? 115 : 520) : b.range * zoom;
         const l0 = (human ? 17 : b.big ? 35 : 23) * zoom, l1 = (human ? PEOPLE_FAR : b.big ? 95 : 58) * zoom;
-        // Pick the two distant silhouettes on the first walk through the audience.
+        // Pick the distant silhouettes on the first walk through the audience.
         // Their batches follow the others, in the same order as the people in them.
         if (b.crowdBatch !== 'far') for (const p of b.instances) {
           if (state.site.gone[p.id]) continue;
@@ -337,10 +347,11 @@ export function createProps(r: Renderer): Props {
           const d2 = p.d2, far = main && d2 >= l1 * l1 && p.far;
           if (d2 > (far ? far.range ** 2 * zoom * zoom : range * range) || !sphereVisible(view.planes, view.planeCount, x - cx, y + p.boundsY - cy, z - cz, p.radius)) continue;
           if (person) state.poses.show(p.person, !main ? 8 : d2 >= l1 * l1 ? 12 : d2 >= l0 * l0 ? 24 : 60, main, r.reset);
-          if (far) { far.scratch[0][far.selected[0]++] = p.id; continue; }
           let lod = Math.min(b.lods.length - 1, d2 < l0 * l0 ? 0 : d2 < l1 * l1 ? 1 : 2);
           if (!main) lod = Math.min(b.lods.length - 1, lod + 1);
-          if (main && human && triangles + b.lods[lod].triangles > CAP_MAIN_TRIANGLES) lod = b.lods.length - 1;
+          if (main && p.far && (far || triangles + b.lods[lod].triangles > CAP_MAIN_TRIANGLES)) {
+            p.far.scratch[0][p.far.selected[0]++] = p.id; continue;
+          }
           if (main && human) triangles += b.lods[lod].triangles;
           const at = b.selected[lod]++;
           b.scratch[lod][at] = p.id;
@@ -362,6 +373,7 @@ export function createProps(r: Renderer): Props {
       const slot = viewSlot(pass === 'g' ? 'main' : pass, index);
       const p = programs[pass].use().t('uProps', state.placementTex).t('uPoses', state.poseTex)
         .t('uPropAtlas', state.atlas).t('uPeople', state.folk ?? state.atlas).f('uSnowProps', state.snowy ? 1 : 0).f('uHomely', (HOMELY[state.look] ?? AIRS[state.look].windows ?? 0) * 0.18 / r.air.exposure);
+      if (pass === 'g') cloth.threads(p);
       if (pass === 'probe') bindShadow(g, p, r.shadows.target.depth);
       g.cull('back');
       let own = false;

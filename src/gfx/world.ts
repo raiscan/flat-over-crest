@@ -16,7 +16,7 @@ import { Atlas } from './atlas/index.ts';
 import { Hall } from './hall.ts';
 import { Backlog, Pace, firstScale, remember, remembered } from './pace.ts';
 import { LooseThings } from './loosedraw.ts';
-import { createProps, type Props } from './props/index.ts';
+import { createProps, crowdClothes, type Props } from './props/index.ts';
 import { crowdWardrobe } from './props/layout.ts';
 import { frameYield, shownOn } from '../shared/card.ts';
 import { expect, fetchAhead, forget, listing, Overtaken, overtake, plenty, room } from '../shared/files.ts';
@@ -57,7 +57,7 @@ const stageFiles = (s: StageSpec): string[] => ['plants/plants.json', 'rocks/roc
 
 export class World implements WorldView {
   readonly r: Renderer; readonly car: Car; readonly cover: Cover; readonly fx: Effects; readonly props: Props; readonly loose: LooseThings; readonly animals: Animals; private hall: Hall; private joined: ReturnType<typeof addCar>; readonly stats = { fps: 0, scale: 1 }; private width = 0; private height = 0; private scale = 1;
-  constructor(readonly canvas: HTMLCanvasElement) { this.r = new Renderer(canvas); this.joined = addCar(this.r); this.car = this.joined.car; this.hall = new Hall(this.r, this.car); this.cover = createCover(this.r); this.fx = createEffects(this.r); this.props = createProps(this.r); this.loose = new LooseThings(this.r, this.fx); this.animals = createAnimals(this.r);
+  constructor(readonly canvas: HTMLCanvasElement) { this.r = new Renderer(canvas); this.joined = addCar(this.r); this.car = this.joined.car; this.hall = new Hall(this.r, this.car); this.cover = createCover(this.r); this.fx = createEffects(this.r); this.props = createProps(this.r, this.car.people); this.loose = new LooseThings(this.r, this.fx); this.animals = createAnimals(this.r);
     this.guests = [new Guest(this.r, this.car)]; const own = this.r.onFrame!; this.r.onFrame = b => { own(b); this.close.write(b); };
     this.fx.turbine = seat => seat > 0 ? this.guests[seat - 1]?.car.turbine() : this.car.turbine(seat < 0);
     const cars = this.r.onReflect!; this.r.onReflect = p => { cars(p); this.fx.dust.bind(p); p.f('uDustOn', 1); };
@@ -131,7 +131,7 @@ export class World implements WorldView {
     if (place === 'medina' && !this.made.has(place)) this.made.set(place, lateLook(place)!.extras!(r));
     const city = this.made.get(place)?.find(x => x instanceof City);
     if (city) this.extras.push(city);
-    await Promise.all([r.load(stage, room.small ? 1024 : 2048, d => progress(d * 0.7, 'Painting the hills')), city?.load(stage, ground)]); wanted(); r.flora!.reach = this.rich.flora;
+    await Promise.all([r.load(stage, room.small ? 1024 : 2048, d => progress(d * 0.7, 'Painting the hills')), city?.load(stage, ground), crowdClothes(place)]); wanted(); r.flora!.reach = this.rich.flora;
     progress(0.72, 'Growing the grass'); await this.cover.load(stage); wanted(); r.things.push(this.cover);
     await this.props.load(stage, ground, d => progress(0.74 + d * 0.14, 'Setting out the stage')); wanted(); this.loose.load(stage, ground, this.props.site); r.things.push(this.props, this.loose);
     await this.animals.load(stage, ground).then(() => r.things.push(this.animals), e => { wanted(); console.warn('No animals today', e); }); wanted();
