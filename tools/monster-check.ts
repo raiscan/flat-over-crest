@@ -25,10 +25,12 @@ export async function readBody(file: string) {
 }
 export function packed(file: string) {
   const source = readFileSync(pathOf(file), 'utf8');
-  // Count the whole engine or hand mesh as part of the drawing.
-  const engine = /from ['"]\.\.\/jet\.ts['"]/.test(source) ? brotliCompressSync(readFileSync(home + '../jet.ts')).byteLength : 0;
-  const cage = /from ['"]\.\.\/hand\.ts['"]/.test(source) ? brotliCompressSync(readFileSync(home + '../hand.ts')).byteLength : 0;
-  return brotliCompressSync(source).byteLength + engine + cage;
+  // Count the whole engine or hand mesh and its skin as part of the drawing.
+  let bytes = brotliCompressSync(source).byteLength;
+  for (const [, file] of source.matchAll(/from ['"](\.\.\/(?:jet|hand|skin)\.ts)['"]/g)) {
+    bytes += brotliCompressSync(readFileSync(home + file)).byteLength;
+  }
+  return bytes;
 }
 // These drawings use the higher triangle limits. Count the source against the budget for each one.
 const sculpture = new Map([['paws', 14000], ['numbernine', 20000], ['crocula', 20000], ['matador', 16000], ['helpinghand', 30000]]);

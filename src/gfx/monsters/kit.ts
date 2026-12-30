@@ -327,13 +327,13 @@ export class Kit {
     this.close(m, rows);
   }
   /** A curved surface around the same sections as rail. Share the seam too, then cut both ends square. */
-  skin(mat: string, rows: V[][]) {
+  skin(mat: string, rows: V[][], shade?: number[]) {
     const m = this.batch(mat), n = rows[0].length;
     for (let i = 0; i < rows.length; i++) {
       const ring = rows[i], before = rows[i - 1] ?? ring, after = rows[i + 1] ?? ring;
       for (let j = 0; j < n; j++) {
         const edge = sub(ring[(j + 1) % n], ring[(j + n - 1) % n]);
-        const p = this.put(m, ring[j], normal(cross(edge, sub(after[j], before[j]))));
+        const p = this.put(m, ring[j], normal(cross(edge, sub(after[j], before[j]))), shade?.[i]);
         const q = j + 1 === n ? p + 1 - n : p + 1;
         if (i) m.quad(p - n, q - n, q, p);
       }

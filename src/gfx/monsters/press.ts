@@ -9,7 +9,7 @@ export function mix(a: number, b: number, t: number) {
   const v = Math.round(256 * t), u = 256 - v;
   return ((((a & 0xff00ff) * u + (b & 0xff00ff) * v) >>> 8) & 0xff00ff) | ((((a & 0xff00) * u + (b & 0xff00) * v) >>> 8) & 0xff00);
 }
-export type Ink = null | number | ((x: number, y: number, d: number, light: number) => number);
+export type Ink = number | ((x: number, y: number, d: number, light: number) => number);
 type Cut = { r: number; loops: Pair[][] };
 type Layer = { cuts: Cut[]; ink: Ink; key: number; dark: number; rim: number; edge: number; dx: number; dy: number; wall: number };
 
@@ -51,7 +51,6 @@ export class Press {
   }
   stroke(a: Pair, b: Pair, r: number) { this.cuts.push({ loops: [[a, b]], r }); }
   dot(x: number, y: number, r: number) { this.stroke([x, y], [x, y], r); }
-  // Null ink cuts through to the paint.
   print(ink: Ink, key = 0, dark = 0, rim = 0, edge = 0xfff9dd, dx = 0, dy = 0, wall = dark) {
     this.layers.push({ cuts: this.cuts, ink, key, dark, rim, edge, dx, dy, wall });
     this.cuts = []; this.bend = undefined;
@@ -154,11 +153,6 @@ function shade(sheet: Sheet, layer: Layer, x0: number, x1: number, y0: number, y
     if (rim && a < 1 + rim * scale) c = mix(edge, c, a - rim * scale);
     if (shift && c !== dark) c = mix(c, dark, d + border + .5);
     if (d > -.5) {
-      if (ink === null) {
-        rgba[z] = dark >> 16; rgba[z + 1] = dark >> 8 & 255; rgba[z + 2] = dark & 255;
-        rgba[z + 3] = 255 * clamp(.5 - d);
-        continue;
-      }
       const light = (field[i + 1] - field[i - 1] + field[i + w] - field[i - w]) * .35;
       const colour = typeof ink === 'number' ? ink : ink((x + .5) / sx + left, (y + .5) / sy + top, d / scale, light);
       c = key && d < .5 ? mix(c, colour, d + .5) : colour;

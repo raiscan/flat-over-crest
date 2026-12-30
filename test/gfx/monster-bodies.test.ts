@@ -353,7 +353,14 @@ test('the two hands keep their own skin tones and the same white bandage', async
   try {
     model = await CarModel.load(g, 'pogo', false, { look });
     await model.firstCoat(look, 0);
-    guest = model.twin(); guest.paint({ ...look, primary: '#0000ff' }, 0);
+    guest = model.twin(); guest.paint({ ...look, primary: '#0000ff', accent: '#00ffff' }, 0);
+    expect(model.colors).not.toBe(guest.colors);
+    expect(model.bumps).toBe(guest.bumps);
+    for (const name of ['skin', 'crepe']) {
+      const t = tile(name)!;
+      expect([t.w, t.h]).toEqual([model.colors.width, model.colors.height]);
+      expect([t.w, t.h]).toEqual([guest.colors.width, guest.colors.height]);
+    }
     const skin = model.names.indexOf('skin') * 8, band = model.names.indexOf('crepe') * 8;
     expect(model.materials[skin + 7]).toBeGreaterThanOrEqual(0);
     expect(model.materials[band + 7]).toBeGreaterThanOrEqual(0);

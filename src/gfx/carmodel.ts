@@ -6,6 +6,7 @@ import { assemble } from './monsters/coach.ts';
 import { bodyFor } from './monsters/rack.ts';
 import type { Body as Shell, Hinge } from './monsters/body.ts';
 import { paper, Signs } from './monsters/sign.ts';
+import { height as handHeight, width as handWidth } from './monsters/skin.ts';
 import { tile, tileSize } from './monsters/surface.ts';
 import { frameOf } from '../shared/bikes.ts';
 import { CAR_SPEC, METAL_PAINT, WRAPS, isTruck, type CarId, type CarSpec, type CoDriverId, type Livery, type WrapId } from '../contracts.ts';
@@ -175,8 +176,8 @@ export class CarModel {
   /** `guest`: the other player's car. Rays do not look for it, and where memory is short it comes in a lighter build */
   shell?: Shell; springs?: Hinge[];
   private signs?: Signs; private printedNumber?: number;
-  private constructor(private g: Device, readonly id: CarId, private readonly guest = false, readonly mate?: CoDriverId) {
-    const side = monsterFrame(id) ? tileSize : guest && room.small ? 512 : 1024, array = (format: 'srgb8a' | 'rgba8', name: string) => g.texture({ kind: 'array', width: side, height: side, depth: 8, format, levels: 0, filter: 'mip', wrap: 'repeat', aniso: 4, name });
+  private constructor(private g: Device, readonly id: CarId, private readonly guest = false, readonly mate?: CoDriverId, hand = false) {
+    const side = monsterFrame(id) ? tileSize : guest && room.small ? 512 : 1024, array = (format: 'srgb8a' | 'rgba8', name: string) => g.texture({ kind: 'array', width: hand ? handWidth : side, height: hand ? handHeight : side, depth: hand ? 2 : 8, format, levels: 0, filter: 'mip', wrap: 'repeat', aniso: 4, name });
     this.colors = array('srgb8a', 'car colours'); this.bumps = array('rgba8', 'car bumps'); this.livery = this.canvas(guest);
   }
   private canvas(guest: boolean): Tex { const n = (monsterFrame(this.id) ? 1024 : room.small ? 2048 : 4096) / (guest ? 2 : 1); return this.g.texture({ width: n, height: n, format: 'srgb8a', levels: 0, filter: 'mip', aniso: 8, name: 'livery' }); }
@@ -191,6 +192,11 @@ export class CarModel {
   twin(): CarModel {
     const t: CarModel = Object.assign(Object.create(CarModel.prototype), this, { of: this, guest: true, supplied: 0, mask: null, decals: null, digits: null, skin: null, sheets: new Map(), fetching: null, letGo: undefined, coat: null });
     t.borrowCrew();
+    if (this.shell?.id === 'helpinghand') {
+      t.works = this.works.slice();
+      t.colors = this.g.texture({ kind: 'array', width: handWidth, height: handHeight, depth: 2, format: 'srgb8a', levels: 0, filter: 'mip', wrap: 'repeat', aniso: 4, name: 'car colours' });
+      this.g.upload(t.colors, tile('crepe')!.px, { z: t.layerOf.get('crepe')! });
+    }
     t.livery = t.canvas(true); return t;
   }
   /** resolves when the paint is on; what was only needed for painting goes at once */
@@ -206,7 +212,7 @@ export class CarModel {
    */
   static async load(g: Device, id: CarId, guest = false, choice?: Choice, mate?: CoDriverId, clothes?: Promise<void>): Promise<CarModel> {
     const files = lightFiles(id); expect(files);
-    const m = new CarModel(g, id, guest, mate);
+    const m = new CarModel(g, id, guest, mate, id === 'pogo' && choice?.look.body === 'helpinghand');
     try {
       await m.bring(choice);
       // Even the first, lighter model would show a helmet with nobody under it.
@@ -305,7 +311,7 @@ export class CarModel {
     if (fine) { this.lods[0] = fine; hangUp(this.parts, this.index, nodes!); this.seat(nodes!, arms); this.table(table); this.wipers = []; this.findWipers(nodes!); this.fine = true; if (this.coat && this.coat[0].wrap !== 'none') this.paint(...this.coat); }
     if (!all) throw new Error('some of its bumps are missing');
   }
-  dispose() { this.gone = true; const g = this.g; this.strip(); if (this.of) { g.freeTexture(this.livery); return; } for (const l of new Set(this.lods)) { g.freeMesh(l.solid); g.freeMesh(l.glass); } for (const t of [this.colors, this.bumps, this.paintBumps, this.livery]) g.freeTexture(t); }
+  dispose() { this.gone = true; const g = this.g; this.strip(); if (this.of) { if (this.colors !== this.of.colors) g.freeTexture(this.colors); g.freeTexture(this.livery); return; } for (const l of new Set(this.lods)) { g.freeMesh(l.solid); g.freeMesh(l.glass); } for (const t of [this.colors, this.bumps, this.paintBumps, this.livery]) g.freeTexture(t); }
   private material(name: string) { let i = this.names.indexOf(name); if (i < 0) { i = this.names.length; this.names.push(name); } return Math.min(i, MAX_MATERIALS - 1); }
 
   /** position f32x3, normal s16x4, uv f32x2, colour u8x4, (part, material, and for tyres `outline`: under, lean) u8x4 */
@@ -471,8 +477,9 @@ void main() { a = uHas.x > 0.5 ? texture(uCol, vUV) : vec4(1.0); b = vec4(0.5, 0
     // The hand keeps its own roughness and pores in every colour. A borrowed truck has its own skin tone.
     const hand = this.springs ? this.names.indexOf('skin') : -1;
     if (hand >= 0) {
-      if (this.of && this.works === this.of.works) this.works = this.works.slice();
       this.works.set(A, hand * 8);
+      g.upload(this.colors, tile('skin')!.stain!(C), { z: this.layerOf.get('skin')! });
+      g.mips(this.colors);
     }
     const tone = (rgb: RGB, i: number): Tone => ({ rgb, shine: own && zones[i] < 0 ? 0 : 1 }), skin = l.plain || monsterFrame(this.id) ? null : this.stick(l.wrap, [tone(A, 0), kind === 'gold' ? { rgb: lin(l.secondary), shine: 0 } : tone(B, 1), tone(C, 2)]);
     const t = g.target([this.livery], null), p = paintProgram(g).use(), P = new Float32Array(32), K = new Float32Array(32); g.setTarget(t); g.blend('none');

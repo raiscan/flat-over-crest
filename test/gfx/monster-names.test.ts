@@ -2,6 +2,8 @@ import { expect, spyOn, test } from 'bun:test';
 import { BodyKit } from '../../src/gfx/monsters/body.ts';
 import { marks, type Name } from '../../src/gfx/monsters/names.ts';
 import { paper, Sign, Signs } from '../../src/gfx/monsters/sign.ts';
+import { width as tw, height as th, tattoo } from '../../src/gfx/monsters/skin.ts';
+import { tile } from '../../src/gfx/monsters/surface.ts';
 import { Press } from '../../src/gfx/monsters/press.ts';
 import { bodies } from '../../src/gfx/monsters/rack.ts';
 
@@ -25,20 +27,29 @@ class Proof extends Signs {
 
 function coverage(nodes: ReturnType<BodyKit['finish']>, sheet: Proof, id: Name, cols: number, rows: number) {
   const seen = new Uint8Array(cols * rows);
-  for (const { x, y, w, h, art } of sheet.names) {
+  // The tattoo is part of the skin itself. Check its actual UVs against the same stencil.
+  const targets = [...sheet.names].map(job => ({ ...job, material: 'paint' }));
+  if (id === tattoo.name) {
+    const art = new Sign();
+    art.name(tattoo.name, 0, 0, 100, 100);
+    targets.push({ x: tattoo.x * paper / tw, y: tattoo.y * paper / th, w: tattoo.w * paper / tw, h: tattoo.h * paper / th, material: 'skin', art, back: 'skin' });
+  }
+  for (const { x, y, w, h, art, material } of targets) {
     const [name, left, top, width, height] = art.mark!;
     expect(name).toBe(id);
     const x0 = x + left * w / 100, y0 = y + top * h / 100, sx = w * width / (100 * cols), sy = h * height / (100 * rows);
     // Count only the front of each printed triangle. The back of a fold has the opposite winding.
-    for (const node of nodes) for (const p of node.parts) if (p.material === 'paint') {
+    for (const node of nodes) for (const p of node.parts) if (p.material === material) {
       const uv = p.uv!, pos = p.position, indices = p.index;
       for (let i = 0; i < indices.length; i += 3) {
         const a = indices[i], b = indices[i + 1], c = indices[i + 2];
         const u = uv[2 * a] * paper, v = uv[2 * a + 1] * paper;
-        if (u < x || u > x + w || v < y || v > y + h || Math.abs(p.normal[3 * a]) < .01) continue;
+        if (material === 'paint' ? u < x || u > x + w || v < y || v > y + h : v >= paper / 2) continue;
+        if (Math.abs(p.normal[3 * a]) < .01) continue;
         const l = uv[2 * b] * paper - u, m = uv[2 * b + 1] * paper - v;
         const r = uv[2 * c] * paper - u, t = uv[2 * c + 1] * paper - v, area = l * t - r * m;
         if (area >= 0) continue;
+        if (material === 'skin' && (Math.max(u, u+l, u+r) < x || Math.min(u, u+l, u+r) > x+w || Math.max(v, v+m, v+t) < y || Math.min(v, v+m, v+t) > y+h)) continue;
         // Moving right along a row takes us towards the nose on the right and the tail on the left.
         const side = Math.sign(pos[3 * a] + node.translation[0]);
         const z = ((pos[3 * b + 2] - pos[3 * a + 2]) * t - (pos[3 * c + 2] - pos[3 * a + 2]) * m) / area;
@@ -58,15 +69,20 @@ function coverage(nodes: ReturnType<BodyKit['finish']>, sheet: Proof, id: Name, 
   return seen;
 }
 
-test('a cut through a printed scroll shows the paint and leaves the dark edge', () => {
-  const p = new Press();
-  p.add('0 0 100 0 100 100 0 100'); p.print(0xffddaa);
-  p.add('35 30 65 30 65 70 35 70'); p.print(null, 7, 0x161922);
-  const sheet = p.run(100, 100);
-  const at = (x: number) => (50 * 100 + x) * 4;
-  expect([...sheet.slice(at(18), at(19))]).toEqual([255, 221, 170, 255]);
-  expect([...sheet.slice(at(32), at(33))]).toEqual([22, 25, 34, 255]);
-  expect(sheet[at(50) + 3]).toBe(0);
+test('recolouring the tattoo leaves bare skin between the letters', () => {
+  const skin = tile('skin')!, dark = skin.stain!([0, 0, 0]), fair = skin.stain!([1, 1, 1]);
+  const { x, y, w, h } = tattoo;
+  let changed = 0, outside = 0;
+  for (let j = 0; j < th; j++) for (let i = 0; i < tw; i++) {
+    const k = 4 * (tw * j + i);
+    if (fair[k] === dark[k]) continue;
+    if (i < x || i >= x + w || j < y || j >= y + h) outside++;
+    changed++;
+  }
+  expect(outside).toBe(0);
+  expect(changed).toBeGreaterThan(w * h * .25);
+  expect(changed).toBeLessThan(w * h * .75);
+  expect(tile('crepe')!.stain).toBeUndefined();
 });
 
 for (const body of bodies) if (body.id !== 'pickup') test(body.name + ' reads from the left on both sides and carries no slogan', () => {

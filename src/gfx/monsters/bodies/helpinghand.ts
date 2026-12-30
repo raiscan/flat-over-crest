@@ -1,5 +1,6 @@
 import type { Body, BodyKit, Pair, V } from '../body.ts';
 import { add, cross, normal, sub, tau } from '../kit.ts';
+import { tattoo, width, height } from '../skin.ts';
 import { cage, count, faces, nails, seams } from '../hand.ts';
 
 const { sin, cos, abs, min, max, exp } = Math;
@@ -72,25 +73,35 @@ function nail(k: BodyKit, p: V[], digit: number) {
   }
 }
 
-const vein = (u: number, v: number) => bell(u/.054)*bell(v);
+const vein = (u: number, v: number) => bell(u/.067)*bell(v);
 const fold = (w: number) => bell((w-.031)/.018)+.8*bell((w+.049)/.022)+.45*bell((w-.106)/.018);
 
 function relief(p: V, normal: V) {
   const [x,y,z] = p, [,b,c] = normal;
   let h = 0, tint = .35, light = .99;
-  if (y > 3.29 && b > 0) {
-    const back = b*min(1, (y-3.29)*5), f = (1.7-z)/2.7;
+  // Four raised cords diverge as the wrist widens. Shade both gutters, then
+  // let the finer veins wind over the cords, crossing the dips between them.
+  if (b > 0 && z > -1.83 && z < 1.6) {
+    const back = b*min(1,max(0,(y-3.06+.16*z)*4), (1.6-z)*4, (z+1.83)*3);
+    const fan = (1.65-z)/2.7;
+    // The plaster draws the skin taut across the back of the hand.
+    const taut = 1 - .64*bell(((z-.17+.12*x)/.31)**2)*bell((x/.74)**4);
+    const span = bell((z-.01)/1.47);
     for (let i = 0; i < 4; i++) {
-      const dx = x - (joints[i][0]*(.38+.48*f)-.06);
-      const joint = bell((z+1.04-.045*(i-1)**2)/.21);
-      const tendon = bell(dx/.096)*bell((z-.16)/1.18);
-      h += back*(.053*tendon + .061*joint*bell(dx/.2));
-      light -= back*(.055*tendon + .18*joint*bell(dx/.21)*sin(64*z+15*dx*dx)**4);
-      tint += back*(.22*joint*bell(dx/.22) - .036*tendon);
+      const dx = x - (joints[i][0]*(.31+.54*fan)-.073+.02*sin(z*4+i));
+      const t = z+1.09-.069*(i-1)**2+.87*dx*dx+.011*sin(29*x);
+      const joint = bell(t/.238)*bell(dx/.244);
+      const cord = bell(dx/.112)*span;
+      const groove = bell((abs(dx)-.167)/.091)*span;
+      const wrinkle = joint*(.3+.7*sin(49*t+1.3*i)**4);
+      h += back*taut*(.089*cord - .022*groove + .064*joint - .019*wrinkle);
+      light += back*(.118*cord - .225*groove - .289*wrinkle);
+      tint += back*(.29*joint - .071*cord + .067*groove);
     }
-    const v = back*(vein(x+.43+.17*z+.063*sin(8*z), (z-.44)/1.19) + vein(x-.48+.12*z+.095*sin(5*z+sin(9*z)), (z-.31)/.9)
-        + vein(x+.16-.61*z+.066*sin(9*z), (z+.08)/.48));
-    h += .036*v; tint -= .27*v; light -= .065*v;
+    const v = back*min(1.1, vein(x+.55+.22*z+.072*sin(7*z+1), (z-.26)/1.02)
+      + vein(x-.51+.135*z+.094*sin(4.9*z+.4*sin(8*z)), (z-.22)/1.09)
+      + vein(x+.15-.73*z+.059*sin(7*z), (z-.24)/.74));
+    h += .042*v*taut; tint -= .34*v; light -= .097*v;
   }
   for (let i = 0; i < 4; i++) {
     const d = joints[i], e = ends[i], dx = x-d[0];
@@ -100,9 +111,9 @@ function relief(p: V, normal: V) {
     const joint = bell((x-e[0])/.19)*bell(u/.14);
     const ripple = .008*sin(38*x+6*z);
     const crease = knuckle*fold(t+.65*dx*dx+ripple) + joint*fold(u+.54*dx*dx-ripple);
-    h += (.027*knuckle+.018*joint)*max(0,top) - .018*crease;
-    light -= .435*crease + .071*joint + .052*knuckle;
-    tint += .23*knuckle+.17*joint+.195*max(0,min(1,(e[1]-y)*2));
+    h += (.037*knuckle+.026*joint)*max(0,top) - .018*crease;
+    light -= .53*crease + .071*joint + .052*knuckle;
+    tint += .269*knuckle+.2*joint+.195*max(0,min(1,(e[1]-y)*2));
     light -= .105*max(0,-c)*bell((u+.28)/.245)*bell((x-e[0])/.21);
     tint += .13*max(0,-top);
   }
@@ -123,7 +134,7 @@ function relief(p: V, normal: V) {
   }
   const grain = sin(15*x+9*z)*sin(19*y+3*x) + .55*cos(46*z+11*x)*sin(32*x-16*y);
   light -= .16*max(0,-b)*bell((y-2.9)/.46);
-  return { point: add(p, normal, h+.002*grain), light: light+.044*grain, uv: [(z+.83*x+.36*y)*1.48, min(.94,max(.04,tint+.055*grain))] as Pair };
+  return { point: add(p, normal, h+.002*grain), light: light+.044*grain, uv: [(z+.83*x+.36*y)*.37, .5+.5*min(.94,max(.04,tint+.055*grain))] as Pair };
 }
 
 // Average the area-weighted normals on the uncut surface. The second pass
@@ -161,7 +172,7 @@ function hand(k: BodyKit) {
     p[i] = point; shade.push(light); tex.push(uv);
   }
   smooth(p, f, normals);
-  details(k,p,f);
+  plaster(k,p,f);
   let start = 0;
   faces.forEach((size, digit) => {
     const end = start + size*4*4**n;
@@ -200,12 +211,14 @@ function hand(k: BodyKit) {
       loop.forEach((a, j) => indices.push(a, tip, loop[(j+1)%loop.length]));
     }
     const draw = () => {
+      const original = pts.length;
+      if (!digit) sign(pts, ns, indices, ao, uv);
       k.mesh('skin', pts, ns, indices, ao, uv);
       nail(k,p,digit);
       if (!digit && !k.lod) {
         // Use individual follicles from the refined surface, including its fine wrinkles.
         let hairs = 0, spots = 0;
-        for (let j = 0; j < pts.length; j++) {
+        for (let j = 0; j < original; j++) {
           const root = pts[j], [x,y,z] = root, seed = sin(629*x + 295*z);
           if (ns[j][1] < .69 || y < 3.25 || abs(x) > 1.27) continue;
           if ((z < -1.28 || z > .45 && abs(x) > .58) && seed > .989 && hairs++ < 41) {
@@ -242,21 +255,28 @@ const centre: V = [-.11, 2.85, 2.48];
 
 // The end is padded under the last turn. Two diagonal strips cross over it.
 function dressing(k: BodyKit) {
-  const n = k.pick(28,22,12), turns = k.pick(5,5,3);
+  const n = k.pick(32,22,12);
   const band = (z: number, r: number, tilt: number, cant: number) => ring(n, (s,c) => {
     const a = z + tilt*c + cant*s, tuck = .012*sin(17*c+2*z)*sin(12*s-3*z);
     const width = .94 + .19*(2-a) + r + tuck;
     return [-.11 + c*width, 2.85 + .19*(2-a) + s*(.58 + r + tuck - .04*c), a];
   });
   k.dark(.61, () => k.skin(cloth, [band(1.49,-.033,.03,0), band(2.27,0,0,0), band(2.42,-.06,0,0)]));
-  for (let j = 0; j < turns; j++) {
-    const u = j/(turns-1), z = 1.39 + .68*u, tilt = .134*sin(5*u+.4), cant = .085*cos(4*u);
-    const depth = .028 + .037*u, w = .26/(turns/5);
-    const rows = [[0,-.03],[.07,.005],[.22,0],[.66,.006],[.92,.012],[1,-.031]];
-    k.dark(.97-.117*sin(2*j), () => k.skin(cloth, rows.filter((_, i) => !k.lod || i !== 2 && (k.lod < 2 || i !== 3))
-      .map(([v,h]) => band(z+v*w, depth+h, tilt*(1-.55*u),cant))));
+  // First tuck the selvedge in, then roll the lip out over the cloth below.
+  for (const [z, tilt, cant, depth, w] of [[1.35,.13,.036,.036,.59], [1.665,-.147,.056,.082,.544], [1.965,.106,-.079,.119,.368]]) {
+    const rows = [[0,-.065,.44],[.036,-.013,.52],[.095,.017,1.04],[.235,.008,1],[.49,-.005,.82],[.74,-.008,.67],[.94,-.017,.66],[1,-.073,.46]]
+      .filter((_,i) => !k.lod || i !== 3 && i !== 5 && (k.lod < 2 || i !== 1 && i !== 6));
+    const turns = rows.map(([v,r]) => band(z+v*w, depth+r, tilt*(1-.52*v),cant));
+    k.skin(cloth, turns, rows.map(row => row[2]));
+    if (!k.lod && tilt < 0) for (let i = 0; i < 19; i++) {
+      const a = turns[2][i+1], b = turns[2][i+2], p = mix(a,b,.47+.39*sin(i*17));
+      const r = normal([p[0]+.11,p[1]-2.85,0]);
+      const tip = add(add(p,r,.011+.018*sin(7*i)**2), [.021*cos(i),.013*sin(5*i),-.046-.066*cos(19*i)**2]);
+      k.path(cloth,[add(p,r,-.009),add(mix(p,tip,.6),r,.016),tip],.0058,3,.0019);
+    }
   }
-  k.skin(cloth, [band(2.22,.051,0,0), band(2.345,.037,0,0), band(2.433,-.026,0,0), band(2.457,-.104,0,0)]);
+  k.dark(.73, () => k.skin(cloth, [band(2.205,.05,-.043,.09), band(2.299,.092,-.054,.059), band(2.412,.046,-.06,.028),
+    band(2.449,-.012,0,0), band(2.457,-.104,0,0)], [.51,1,1.29,1.18,.7]));
   for (const s of [-1,1]) {
     const m = k.pick(14,10,6);
     k.rotate(centre, [0,0,.45*s], () => {
@@ -264,7 +284,7 @@ function dressing(k: BodyKit) {
         const u = i/m*2-1, y = .19*b, x = .8*u;
         return [x-.11, 2.83+y-.057*cos(4*u+s), 2.489+.027*s+.05*a+.012*sin(15*u+5*b)-.23*u**6-.05*s*u*b];
       }));
-      k.dark(s < 0 ? .81 : .96, () => k.skin(cloth, strip));
+      k.dark(s < 0 ? .86 : 1.04, () => k.skin(cloth, strip));
     });
   }
   // A double turn of sprung wire. One leg goes through the cloth and into a folded brass hood.
@@ -347,72 +367,77 @@ function tailLights(k: BodyKit) {
   });
 }
 
-// Fit the ink and the sticking plaster to the actual surface at this distance.
+// Unwrap the flank directly on the triangles of the hand. Only the texture
+// coordinates change at the edge of the chart. No extra surface over the skin.
+function sign(pts: V[], ns: V[], indices: number[], ao: number[], uv: Pair[]) {
+  const copy = new Int32Array(pts.length);
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = indices[i], b = indices[i+1], c = indices[i+2];
+    const side = Math.sign(pts[a][0]);
+    if (side*ns[a][0] < .025 || (ns[a][0]+ns[b][0]+ns[c][0])*side < .27 || abs(pts[a][0]) < .54 || pts[a][1] < 2.4 || abs(pts[a][2]) > 1.52) continue;
+    const ab = sub(pts[b],pts[a]), ac = sub(pts[c],pts[a]);
+    if (side*(ab[1]*ac[2]-ab[2]*ac[1]) <= 0) continue;
+    for (let j = i; j < i+3; j++) {
+      const m = indices[j];
+      if (!copy[m]) {
+        const [,y,z] = pts[m];
+        const mid = side < 0 ? 3.26-.15*z : 3.14-.168*z-.232*bell((z+1.13)/.318)+.052*bell((z+.58)/.258);
+        const u = .5 - side*(z-.055)/2.21, v = .5 - (y-mid)/(.447-.097*bell((z+1.11)/.31));
+        copy[m] = pts.length;
+        pts.push(pts[m]); ns.push(ns[m]); ao.push(ao[m]);
+        uv.push([min(.994,max(.006,(tattoo.x+tattoo.w*u)/width)), min(.487,max(.013,(tattoo.y+tattoo.h*v)/height))]);
+      }
+      indices[j] = copy[m];
+    }
+  }
+}
+
+// Fit the sticking plaster to the actual surface at this distance.
 // Sort corners into narrow slices, then intersect each row of the print with the skin.
-function details(k: BodyKit, p: V[], f: number[]) {
-  function fit(rows: V[][], axis: number, side: number) {
-    const u = 2, v = 1-axis;
-    const samples = rows.flat().sort((a,b) => a[u]-b[u]), reach = samples.map(() => -Infinity);
-    const minV = min(...samples.map(a => a[v])), maxV = max(...samples.map(a => a[v]));
+function plaster(k: BodyKit, p: V[], f: number[]) {
+  function fit(rows: V[][]) {
+    const samples = rows.flat().sort((a,b) => a[2]-b[2]), reach = samples.map(() => -Infinity);
+    const minX = min(...samples.map(a => a[0])), maxX = max(...samples.map(a => a[0]));
     function first(z: number) {
       let l = 0, r = samples.length;
       while (l < r) {
         const i = (l+r) >> 1;
-        if (samples[i][u] < z) l = i+1;
+        if (samples[i][2] < z) l = i+1;
         else r = i;
       }
       return l;
     }
     for (let i = 0; i < faces[0]*4*4**(2-k.lod); i += 4) {
       const a = p[f[i]], c = p[f[i+2]];
-      if (side*a[axis] < (axis ? 3 : .3)) continue;
-      const du = c[u]-a[u], dv = c[v]-a[v];
+      if (a[1] < 3) continue;
+      const du = c[2]-a[2], dv = c[0]-a[0];
       for (let j = 1; j <= 3; j += 2) {
         const b = p[f[i+j]];
-        if (max(a[v],b[v],c[v]) < minV || min(a[v],b[v],c[v]) > maxV) continue;
-        const x = b[u]-a[u], y = b[v]-a[v], det = x*dv-y*du;
+        if (max(a[0],b[0],c[0]) < minX || min(a[0],b[0],c[0]) > maxX) continue;
+        const x = b[2]-a[2], y = b[0]-a[0], det = x*dv-y*du;
         if (abs(det) < 1e-10) continue;
-        const lo = min(a[u],b[u],c[u]), hi = max(a[u],b[u],c[u]);
-        for (let l = first(lo); l < samples.length && samples[l][u] <= hi; l++) {
+        const lo = min(a[2],b[2],c[2]), hi = max(a[2],b[2],c[2]);
+        for (let l = first(lo); l < samples.length && samples[l][2] <= hi; l++) {
           const point = samples[l];
-          const dx = point[u]-a[u], dy = point[v]-a[v], s = (dx*dv-dy*du)/det, t = (dy*x-dx*y)/det;
-          if (s >= 0 && t >= 0 && s+t <= 1) reach[l] = max(reach[l], side*(a[axis] + s*(b[axis]-a[axis]) + t*(c[axis]-a[axis])));
+          const dx = point[2]-a[2], dy = point[0]-a[0], s = (dx*dv-dy*du)/det, t = (dy*x-dx*y)/det;
+          if (s >= 0 && t >= 0 && s+t <= 1) reach[l] = max(reach[l], a[1] + s*(b[1]-a[1]) + t*(c[1]-a[1]));
         }
       }
     }
     samples.forEach((point,i) => {
       if (!Number.isFinite(reach[i])) throw Error('Print misses the hand at ' + point);
-      point[axis] = side*(reach[i]+k.pick(.016,.025,.05));
+      point[1] = reach[i]+k.pick(.016,.025,.05);
     });
   }
-  k.both(side => {
-    const ink = new Map<V, Pair>();
-    const rows = grid(k.pick(23,16,8), k.pick(5,4,2), (u,v) => {
-      const z = (1-2*u)*1.105*side+.055;
-      const y = side < 0 ? 3.26-.15*z : 3.14-.168*z-.232*bell((z+1.13)/.318)+.052*bell((z+.58)/.258);
-      const taper = bell((z+1.11)/.31);
-      // Cut close to the bow of the scroll, leaving a little room at the ends for the leaves.
-      const bow = (2*u-1)**2;
-      const t = .126*bow*(1-v) + (.833+.167*min(1,1.18*bow))*v;
-      const point: V = [side*1.15, y+(.435-.085*taper)*(.5-t), z];
-      ink.set(point, [u,t]);
-      return point;
-    });
-    fit(rows,0,side);
-    k.project(p => ink.get(p)!, () => k.drape(rows, [2.21,.435], 'primary', pen => {
-      pen.fill('accent',[1,18],[22,5],[46,0],[63,0],[99,18],[99,98],[76,86],[51,81],[24,86],[1,98]);
-      pen.name('helpinghand',0,0,100,100);
-    }));
-  });
   const pin: V = [0,3.7,.17];
-  const patch = (width: number, depth: number) => grid(k.pick(10,7,4),k.pick(4,3,2), (u,v) => {
+  const patch = (width: number, depth: number) => grid(k.pick(width>1 ? 19 : 10,9,4),k.pick(5,3,2), (u,v) => {
     const a = (u-.5)*width, b = (v-.5)*depth;
     return [a+.12*b,3.69,pin[2]+b-.12*a];
   });
   const plaster = patch(1.33,.464), number = patch(.62,.426), kiss = patch(.44,.26);
-  fit([...plaster,...number,...kiss],1,1);
+  fit([...plaster,...number,...kiss]);
   for (const row of plaster) for (const p of row) p[1] += .006;
-  for (const row of number) for (const p of row) p[1] += .018;
+  for (const row of number) for (const p of row) p[1] += .031;
   k.spring('plaster', pin, { lose: 9, toss: [-2,3,2.7], float: true }, () => {
     k.drape(plaster, [1.33,.464], tape, pen => {
       for (const x of [4,9,14,19,81,86,91,96]) for (const y of [12,31,50,69,88]) pen.disc('#956344', x,y,1,2.7);

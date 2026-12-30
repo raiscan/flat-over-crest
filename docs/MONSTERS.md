@@ -89,7 +89,7 @@ The [kit](../src/gfx/monsters/kit.ts) closes the solids, shades the corners and 
 | `k.path(m,points,r,sides?,endRadius?)` | A bent tube. Avoid a reversal in one bend. |
 | `k.panel(m,axis,at,thickness,outline,...holes)` | A sheet with straight cuts. For axis `'x'`, use pairs [Z,Y]. For `'y'` use [X,Z], and for `'z'` use [X,Y]. Pass a separate closed outline for each hole. No need to repeat the first point. |
 | `k.rail(m, rings)` | Join any matching convex sections with crisp edges. Each section is an array of points, anticlockwise looking back from the far end. |
-| `k.skin(m, rings)` | Join the same sections with a continuous curve around each ring. Use distinct corners, with no repeat at the seam. Both caps are flat. |
+| `k.skin(m, rings, shade?)` | Join the same sections with a continuous curve around each ring. Use distinct corners, with no repeat at the seam. Both caps are flat. For a shadow under a fold, give a shade per ring. |
 | `k.mesh(m, points, normals, indices, shade, uv)` | Supply corners and triangles by index. Give each corner a unit normal, a shade and a pair of texture coordinates. Use this when two moving parts need to share normals at a fold. |
 | `k.curve(m,[a,p,q,b],r,endRadius?,cuts?)` | A bar along a cubic curve with controls p and q. |
 | `k.hoop(m,axis,p,radius,thickness,sides?)` | A round ring. The axis goes through the hole. Thickness is the radius of the section. |
@@ -152,7 +152,7 @@ At a distance, `k.nap('#ffb54f',[.92,0,.52],m => k.box(m,centre,size))` gives on
 
 Use `primary`, `secondary`, `accent` for the player's colours. Use six-digit hex strings for fixed colours. For real materials use `metal_dark`, `metal_bright`, `bronze`, `verdigris`, `trim`, `glass`, `mirror`, `wood`, `rubber`, `fabric`, `matt`, `fur`, `scales`, `privet`. For lilac cloth lit from behind in the dark use `torch`. Check a light and a dark paint job. The player's stripe can be exactly the same colour as the door.
 
-Use `wool` for a matt red tuft or `fur` for a natural one. They share the same fibres. Use `crepe` for a ribbed bandage. The hand uses `skin` for the player's first colour with a dull sheen. Its first texture coordinate runs across the grain and the second chooses a tint from vein to knuckle to palm.
+Use `wool` for a matt red tuft or `fur` for a natural one. They share the same fibres. Helping Hand has two materials of its own, `crepe` for the ribbed bandage and `skin` for the player's first colour with a dull sheen.
 
 For a small coloured bulb use a material such as `bulb_ffda83`. The six digits are its colour. A bright colour lights up with the instruments at night, even from the side. Use `lamp_drive` only on the nose.
 
@@ -164,7 +164,7 @@ k.both(s => k.name(s < 0 ? 'left' : 'right', [s * 1.386, 2.212, 1.49], [2.516, .
 
 Add `'cut'` as the last argument to saw the board to the shape of the name and put it on brackets. For a curved panel pass a function instead, such as `(u, v) => .08 * (1 - (2 * u - 1) ** 2)`. It takes fractions from the left and top and returns the rise in metres. Use `pen.name(id, x, y, w, h)` inside an existing print, such as a folded blanket. For overlapping feathers put the calls to `k.drape` inside `k.project(to, draw)`. Give each piece the same print. For each point in metres, `to` returns its place on the print as fractions from the left and top. The reverse stays plain. Leave the rest of the paintwork free of slogans.
 
-To draw another name, follow `hometime(p: Press)` in [names.ts](../src/gfx/monsters/names.ts). Enter the width in heights and the drawing function in `marks`, as in `hometime: [6.25, hometime]`. Give the [test](../test/gfx/monster-names.test.ts) the garage name. Use your own units, right and down from the top left. Pass the corners as pairs in [`p.add('0 0 40 0 20 25')`](../src/gfx/monsters/press.ts). Use `Q` or `C` for a curve with one or two handles before its end, `/` for a hole and `|` for a new shape. The second argument is a radius for a round stroke. Set `p.bend` before drawing to lean the letters. A call like `p.print(0xffe568, 4, 0x182531)` fills them with yellow, adds a dark edge four units wide and starts a fresh layer. For letters in a player's colour, lay that paint under the name and use `p.print(null, 2, 0x182531)` to cut through to it, leaving a dark edge.
+To draw another name, follow `hometime(p: Press)` in [names.ts](../src/gfx/monsters/names.ts). Enter the width in heights and the drawing function in `marks`, as in `hometime: [6.25, hometime]`. Give the [test](../test/gfx/monster-names.test.ts) the garage name. Use your own units, right and down from the top left. Pass the corners as pairs in [`p.add('0 0 40 0 20 25')`](../src/gfx/monsters/press.ts). Use `Q` or `C` for a curve with one or two handles before its end, `/` for a hole and `|` for a new shape. The second argument is a radius for a round stroke. Set `p.bend` before drawing to lean the letters. A call like `p.print(0xffe568, 4, 0x182531)` fills them with yellow, adds a dark edge four units wide and starts a fresh layer.
 
 ![The corners of TIME, the tilted letters, the shading and the finished sign on Home Time](monster-names.webp)
 
@@ -273,9 +273,11 @@ Keep the source below 30,000 bytes compressed with Brotli. These limits are for 
 | Middle | 18,300 | 12,200 |
 | Far | 6,500 | 3,900 |
 
-The following drawings have room for 45,000 / 16,000 / 4,500 triangles, with the same corner limits. Brushweiler (`paws`) has 14,000 bytes, Hissy Fit (`numbernine`) and Count Crocula (`crocula`) have 20,000 each and Matador (`matador`) has 16,000. Helping Hand (`helpinghand`) has 30,000 including its [mesh](../src/gfx/monsters/hand.ts).
+The following drawings have room for 45,000 / 16,000 / 4,500 triangles, with the same corner limits. Brushweiler (`paws`) has 14,000 bytes, Hissy Fit (`numbernine`) and Count Crocula (`crocula`) have 20,000 each and Matador (`matador`) has 16,000. Helping Hand (`helpinghand`) has 30,000 including its [mesh](../src/gfx/monsters/hand.ts) and [skin](../src/gfx/monsters/skin.ts).
 
 [Helping Hand](../src/gfx/monsters/bodies/helpinghand.ts) starts with the right hand of a [spectator](../art/props/SOURCES.md). With the same CC0 MakeHuman data under `cache/props/mpfb`, run `blender -b --factory-startup -P art/monsters/hand.py` from the project root to rebuild it. The [script](../art/monsters/hand.py) poses the fingers and writes the four-sided faces, hinge outlines and nail beds. The game subdivides the whole hand twice up close, once in the middle and leaves it as it is in the distance. It puts the folds and tendons in before separating the fingers.
+
+The two sides of the hand share a drawing in the top half of the skin texture. The letters stain the skin without altering the pores or the sheen. In the lower half the first coordinate follows the grain and the second chooses a tint from vein to knuckle to palm. The hand fits both materials on two 512 by 256 layers. Two drivers share the relief and keep their own ink.
 
 The three drawings together may use 40 materials and eight repeating textures, including the frame. All bristle colours take one slot. Wool and fur share another.
 
