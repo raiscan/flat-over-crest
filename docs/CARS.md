@@ -60,6 +60,8 @@ from near and a belt from afar), add the car to `REDRAWN` there, and they travel
 `sixties` puts the driver in overalls and the reader in a pullover. `plain`, `bright` and `now` give them three generations of racing suit.
 `day` is for ordinary clothes.
 
+![The reader of a modern car in a quilted suit, the two in the van, the Bull's crew behind their scarves, and the Cricket's gloves from the driver's seat](crews.webp)
+
 [The seats](../src/gfx/people/seats.ts) and [the arms](../src/gfx/arms.ts) take their measurements from the drawings below.
 The packer keeps the marks, the profile of the rim, helmets, visors, notes and loose pieces. Running from source gives the same result when the car loads.
 The gloves go along with the wheel for about a quarter turn and then let the rim slide. The elbows bend and the shoulders lean with the driver.
