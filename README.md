@@ -61,7 +61,7 @@ Your first trophy opens all eight stages to drive on their own.
   In the **Rallycross World Cup** you have to win every final with the same car. The prize has six wheels.
 - **A career for beginners.** Five licences, each with four short tests and a little rally against seven others. It starts in an old banger.
 - **A career for grown-ups.** Five hundred pounds from a biscuit tin, a village paper full of old cars with things wrong with them, spanners, receipts
-  and a model of the whole world on a workbench that says what's on this weekend. Sixteen makers, a tuning shop by the stage,
+  and a model of the whole world on a workbench that says what's on this weekend. Twenty-one makers, a tuning shop by the stage,
   Dust Run every ten weeks from Club class onwards and a long way to the world title.
 - **A race** against a computer driver on the same road, or against somebody else in the house. Bumping is allowed.
 
@@ -115,7 +115,7 @@ The arrows move one machine at a time, past the ones for sale, the bikes, the ca
 </tr>
 </table>
 
-Twenty-six more cars are only at the dealers' in the career for grown-ups.
+Twenty-six more cars are only at the dealers' in the career for grown-ups. The three with fans, the motorbikes, the quads and the trucks of the garage are for sale there too.
 
 <table>
 <tr>

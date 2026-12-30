@@ -52,6 +52,11 @@ test('its film has no jumps but where somebody skips, and ends where it has park
   const far = look(24); expect(far.jumped).toBe(true); expect(far.events).toBe(0); expect(look(24.05).jumped).toBe(false); expect(look(900).s).toBeGreaterThan(L); expect(heard).toBeLessThan(6);
 });
 
+test('for money it waits for nobody and catches up with nobody', () => {
+  const time = (s: number, steady: boolean) => { const foe = new FoeDriver(FOES[0]!, stage, ground, 0.8, 0, false, 0, null, steady), me = { ...foe.car, s }; foe.go(); for (let n = 0; foe.time === null && n < 120 * 400; n++) foe.step(STEP, me, 'vesper'); return foe.time!; };
+  expect(time(-400, true)).toBeCloseTo(time(L + 400, true), 5); expect(time(-400, false)).toBeGreaterThan(time(L + 400, false) * 1.2);
+}, 60000);
+
 test('its speed comes from what one can do', () => {
   expect(paceFor(100, 100, 'full')).toBe(0.98); expect(paceFor(100, 200, 'off')).toBeCloseTo(0.49); expect(paceFor(100, null, 'full')).toBeLessThan(paceFor(100, null, 'light')); expect(paceFor(100, 900, 'full')).toBe(0.45);
 });

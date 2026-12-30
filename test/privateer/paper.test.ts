@@ -122,7 +122,7 @@ test('an unsigned extra column keeps the better car at the price agreed, however
 
 test('an open car never pays for an odd door, and the other columns do not move', () => {
   for (const [seed, week, model, value] of [[48, 28, 'hedgefund', 4450], [27, 37, 'brolly', 625], [159, 26, 'cricket', 3750]] as const) {
-    const { motor } = printPaper(seed, week, 25000)[4];
+    const { motor } = printPaper(seed, week, 25000, 'current', model)[4];
     expect(motor.id).toBe(model);
     expect(motor.door).toBeUndefined();
     expect(worth(motor)).toBe(value);
@@ -134,7 +134,7 @@ test('an open car never pays for an odd door, and the other columns do not move'
 
 test('the paper does not promise five gears or ask a single speed for third', () => {
   for (const [seed, week, id] of [[1,13,'pip'], [4,38,'pietrisco'], [106,27,'moonster'], [31,10,'halfstep']] as const) {
-    const a = printPaper(seed, week, 25000).find(a => a.motor.id === id)!;
+    const a = printPaper(seed, week, 25000, 'current', id).find(a => a.motor.id === id)!;
     expect(a.lines.join(' '), id).not.toMatch(/five gears|third gear/i);
   }
 });
@@ -176,10 +176,10 @@ test('a spare column in an older paper can outlive the one in the current editio
 
 test('the surprise stays out of new papers and dealer tickets until it is won', () => {
   let won = false;
-  const raw = JSON.stringify({ on: true, begun: true, seed: 106, week: 26, money: 25000 });
+  const raw = JSON.stringify({ on: true, begun: true, seed: 4, week: 16, money: 25000 });
   const readerWithPurse = reader(raw, () => won), p = readerWithPurse.open();
   (p as unknown as { turn(): void }).turn();
-  const full = printPaper(106, 27, 25000);
+  const full = printPaper(4, 17, 25000);
   expect(full.at(-1)!.motor.id).toBe('moonster');
   expect(p.ads.slice(0, -1)).toEqual(full.slice(0, -1));
   expect(p.ads.at(-1)!.motor.id).toBe('cabbage');

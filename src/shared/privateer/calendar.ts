@@ -5,6 +5,8 @@
 import type { StageSpec } from '../../contracts.ts';
 import { clamp } from '../mathx.ts';
 import { hash01, hash32 } from '../rng.ts';
+import { HILLS, type Hill } from '../climb.ts';
+import { NOSE } from '../nose.ts';
 import { REF } from './pace.ts';
 import { raidOf, type Raid } from './raid.ts';
 import { CLASSES, RIVALS, nextRound, type Season, type Region, paceFor, small, sprintOf, type Class, type Row, type Sprint } from './events.ts';
@@ -24,7 +26,17 @@ const SLOW = 90;
 export const hosts = (cls: Class, t: StageSpec): boolean => (REF[t.id]?.[CLASSES.indexOf(cls)] ?? 0) < SLOW;
 
 export interface Meeting { cls: Class; road: StageSpec; entry: number; prizes: number[] }
-export interface Weekend { week: number; /** the best class last */ rallies: Class[]; cross: Meeting | null; sprint: Sprint; clash: boolean; /** Dust Run, every ten weeks */ raid: Raid | null }
+/** the motorbikes on a hill: three tries, and the highest counts */
+export interface Ascent { /** the other way: down the cheese hill, against the cheese */ down?: true; cls: Class; hill: Hill; entry: number; prizes: number[] }
+export const climbName = (c: Pick<Ascent, 'hill' | 'down'>): string => `${c.hill.name} ${c.down ? 'downhill' : 'hill climb'}`;
+/** Every other weekend, on the four hills in turn, and then once down again behind the cheese. Now and then one class lower, as on the circuits */
+export function climbOf(seed: number, week: number, open: number): Ascent | null {
+  if ((week + (seed & 1)) & 1) return null;
+  const cls = CLASSES[open - 1 - Number(open > 1 && hash01(seed, week, 29) < 0.4)]!, turn = ((hash32(seed, 19) >>> 0) + (week >> 1)) % (HILLS.length + 1), hill = HILLS[turn] ?? HILLS.find(h => h.hill === 'cheese')!;
+  const down = turn === HILLS.length; // the cheese is no slower for a better class, so there is less to be had for it
+  return { ...(down && { down }), cls, hill, entry: small(cls.entry * (down ? 0.1 : 0.3)), prizes: cls.prizes.map(p => small(p * (down ? 0.15 : 0.4))) };
+}
+export interface Weekend { week: number; climb: Ascent | null; /** the best class last */ rallies: Class[]; cross: Meeting | null; sprint: Sprint; clash: boolean; /** Dust Run, every ten weeks */ raid: Raid | null }
 
 const holds = (seed: number, week: number, i: number): boolean => (week + (hash32(seed, 101 + i) >>> 0)) % EVERY[i]! === 0;
 /** Even when the paper has no room for the middle class, the club can put it back on the programme at its usual date. */
@@ -40,12 +52,13 @@ function meets(seed: number, week: number, open: number): boolean {
 /** the meeting there would be in this week; whether there is one, `weekendOf` knows */
 export function meetingOf(seed: number, week: number, open: number, tracks: readonly StageSpec[]): Meeting {
   const below = open > 1 && hash01(seed, week, 23) < 0.4, at = open - 1 - Number(below), cls = CLASSES[at]!, near = tracks.filter(t => hosts(cls, t)), n = near.length, /* now and then one class lower: for whoever finds the best one hard going */ turn = hash32(seed, 7) >>> 0, road = near[(turn + (week >> 1) + (week & 1) * (n >> 1)) % n]!; // round the country: never the same one twice running, and all of them also for somebody who has time in every other week only
-  return { cls, road, entry: small(cls.entry * ENTRY), prizes: cls.prizes.slice(0, 5).map(p => small(p * PURSE)) };
+  return meetingIn(cls, road);
 }
+export const meetingIn = (cls: Class, road: StageSpec): Meeting => ({ cls, road, entry: small(cls.entry * ENTRY), prizes: cls.prizes.slice(0, 5).map(p => small(p * PURSE)) });
 /** Two to four things each: the sprint, and what is big. Of three rallies on the same day the paper names the best one and the smallest: one to aim for, and one that pays for the aiming */
 export function weekendOf(seed: number, week: number, open: number, tracks: readonly StageSpec[], request?: Class): Weekend {
   const all = CLASSES.slice(0, open).filter((_, i) => holds(seed, week, i)), cross = tracks.length && meets(seed, week, open) ? meetingOf(seed, week, open, tracks) : null, rallies = all.length > 2 ? [request && all.includes(request) && request !== all.at(-1) ? request : all[0]!, all.at(-1)!] : all;
-  return { week, rallies, cross, raid: raidOf(seed, week, open), sprint: sprintOf(seed, week, open), clash: !!cross && rallies.at(-1) === cross.cls };
+  return { week, climb: climbOf(seed, week, open), rallies, cross, raid: raidOf(seed, week, open), sprint: sprintOf(seed, week, open), clash: !!cross && rallies.at(-1) === cross.cls };
 }
 /** weeks until this class has its next rally; 0: this weekend */
 export function untilRally(seed: number, week: number, open: number, cls: Class, tracks: readonly StageSpec[]): number { for (let n = 0; n < 24; n++) if (weekendOf(seed, week + n, open, tracks).rallies.includes(cls)) return n; return 24; }
@@ -63,7 +76,12 @@ export function crossTable(cls: Class, seed: number, week: number, spec: StageSp
 }
 
 /** A club can host the sprint instead. Same slot, class, entry, restrictions and purse. There is only one road on Tarrick. */
+/** the same road from its far end */
+export const reverse = (road: StageSpec): StageSpec => ({ ...road, id: road.id + '-back', name: 'Reverse ' + road.name, back: true });
+/** Two rounds one way, the third the other way round. The mountain only goes up */
 export function course(roads: readonly StageSpec[], club: Region, season?: Season): StageSpec {
+  if (club === 'nose') return NOSE;
   const choices = roads.filter(s => s.place === club), round = nextRound(season), road = choices[round % choices.length]!;
+  if (round === 2) return reverse(choices[(season?.won ?? 0) % choices.length]!); // whoever has won it gets the other road next time
   return club === 'island' && round === 1 ? { ...road, look: 'island_gold' } : road;
 }

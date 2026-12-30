@@ -1,12 +1,14 @@
 /** What can be wrong with a car, bought like that or broken on the way: one list for both. How bad it is goes from 0 to 1; what that does to the driving is in src/sim/workshop.ts. */
 import { CAR_SPEC, Hit, type HitKind } from '../../contracts.ts';
-import { lineOf, type PrivateCar } from './cars.ts';
+import { lineOf, saddled, type PrivateCar } from './cars.ts';
 
 export const FAULTS = ['engine', 'clutch', 'synchros', 'dampers', 'steering', 'discs', 'handbrake', 'radiator', 'sump', 'wiring', 'tyres', 'exhaust', 'lamp', 'sills', 'body'] as const;
 export type FaultId = (typeof FAULTS)[number];
 /** What an electric car has not got cannot break, and damp wires stop no diesel */
 const PETROL: ReadonlySet<FaultId> = new Set(['engine', 'clutch', 'synchros', 'radiator', 'sump', 'exhaust']);
-export const canHave = (id: PrivateCar, f: FaultId): boolean => !(CAR_SPEC[id].electric ? PETROL.has(f) : (lineOf(id).diesel && f === 'wiring') || (lineOf(id).airCooled && f === 'radiator'));
+/** nor has a motorbike any sills, or a lever between the seats */
+const DOORS: ReadonlySet<FaultId> = new Set(['handbrake', 'sills']);
+export const canHave = (id: PrivateCar, f: FaultId): boolean => !(saddled(id) && DOORS.has(f)) && !(CAR_SPEC[id].electric ? PETROL.has(f) : (lineOf(id).diesel && f === 'wiring') || (lineOf(id).airCooled && f === 'radiator'));
 export type Ills = Partial<Record<FaultId, number>>;
 
 export interface Fault {

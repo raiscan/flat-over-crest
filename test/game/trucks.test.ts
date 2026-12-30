@@ -24,12 +24,12 @@ import { dt, fixture, gas, winding } from '../sim/fixture.ts';
 const tilt = (q: ArrayLike<number>) => Math.asin(2 * (q[0]! * q[1]! + q[3]! * q[2]!)) * 180 / Math.PI;
 const store = () => { const kept = new Map<string, string>(); return { kept, getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); } }; };
 
-test('a truck is in no other list: no medal, no ghost number and no career goes by it', () => {
+test('a truck is in no other list: no medal and no ghost number goes by it, and only the grown-up career sells it', () => {
   const split = SHED.indexOf('secondwind') + 1, first = SHED.slice(0, split), later = SHED.slice(split);
   expect(ALL_CARS as readonly CarId[]).toEqual([...CARS, ...DEALER_ONLY, ...first, ...BIKES, ...TRUCKS, ...later]);
   expect(HOUSE_CARS).toEqual([...CARS, ...BIKES, ...first, ...TRUCKS, ...later]);
   for (const id of TRUCKS) {
-    expect(isTruck(id)).toBe(true); for (const list of [CARS, DEALER_ONLY, SHED, PRIVATE_CARS, ROW] as readonly (readonly CarId[])[]) expect(list).not.toContain(id);
+    expect(isTruck(id)).toBe(true); for (const list of [CARS, DEALER_ONLY, SHED, ROW] as readonly (readonly CarId[])[]) expect(list).not.toContain(id); expect(PRIVATE_CARS as readonly CarId[]).toContain(id);
     expect(WON.has(`car:${id}`)).toBe(true); expect(sold(id)).toBe(false); expect(CLASS[id]).toBe(9); expect(mayEnter(id)).toBe(false);
     for (const n of [1, 2, 3] as const) expect(PRICE.has(`engine:${id}:${n}`)).toBe(false);
   }

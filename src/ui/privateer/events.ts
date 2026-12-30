@@ -4,7 +4,8 @@ import { CLASSES, CONES, EXAM, SILVER, classOf, nextRound, NEED, PURIST, SIGNATU
 import { mile, newFit, type Motor } from '../../shared/privateer/motor.ts';
 import { purist } from '../../shared/privateer/tech.ts';
 import type { Kind } from '../../game/privateer.ts';
-import type { StageSpec } from '../../contracts.ts';
+import { CAR_SPEC, type StageSpec } from '../../contracts.ts';
+import { RING, TOURS, tourOf, type Tour } from '../../shared/privateer/arcade.ts';
 import { add, clear, h, toggle, type Child } from '../dom.ts';
 import { distance, placeWord, speedValue, stageTime } from '../format.ts';
 import { icon } from '../glyphs.ts';
@@ -12,7 +13,7 @@ import { Split, canPractise, accounts, finished, many, pounds, roadLine, say, si
 import { itinerary, stageOf } from './journey.ts';
 import { programme } from './programme.ts';
 
-export const WHY = { graphics: 'Reload before driving', busy: 'One thing at a time', closed: 'Not open yet', licence: 'Needs all four tests', date: 'Not this weekend', car: 'Needs a car', only: 'Not this kind of car', scrutineer: 'Not with this car', money: 'Not enough money' } as const;
+export const WHY = { graphics: 'Reload before driving', busy: 'One thing at a time', closed: 'Not open yet', licence: 'Needs all four tests', date: 'Not this weekend', car: 'Needs a car', bike: 'Needs a motorbike', only: 'Not this kind of car', season: 'Another car has begun this', scrutineer: 'Not with this car', money: 'Not enough money' } as const;
 /** what the scrutineer lets through and what not, and what he says about the first thing that is missing */
 export function scrutineer(cls: Class, m: Motor | null | undefined): Child[] {
   if (!cls.needs.length) return [say('No scrutineer. They look at the car, and then at the sky.', 'dim')]; if (!m) return [say('The scrutineer would like to see a car.', 'dim')]; const all = checks(cls, m), first = all.find(c => !c.ok && !c.unsure);
@@ -40,6 +41,7 @@ export abstract class Offers extends Split {
     const { sh, sh: { book } } = this, why = book.bar(kind, id);
     if (why === 'car') return [book.broke ? { label: 'No car. Ice-cream round', act: () => sh.go('events', 'round') } : { label: 'No car. Read the paper', act: () => sh.go('paper') }];
     if (why === 'licence') return [{ label: 'To the licence tests', act: () => sh.go('events', levelFor(book.classFor(kind, id)).tests.find(t => !book.has(t.id))?.id) }];
+    if (why === 'season') return this.other(tourOf(kind, id)!, () => this.redraw());
     return [why === 'scrutineer' ? remedy(this.sh, book.classFor(kind, id)) : why ? { label: why === 'money' ? `${pounds(book.fee(kind, id) - book.money)} short` : WHY[why], off: true, act: () => {} } : { label, act: () => this.go(kind, id) }];
   }
   protected roads(list: readonly StageSpec[]): Child { const { units } = this.sh.ctx.settings(); const { marks } = this.sh.book; return h('ol', 'pv-roads', ...list.map(r => h('li', '', h('b', '', r.name), h('span', '', roadLine(r, units)), marks[r.id] ? h('i', '', stageTime(marks[r.id]!.time)) : null))); }
@@ -60,6 +62,23 @@ export abstract class Offers extends Split {
   protected terms(cls: Class, rest: Child[]): Child[] { const m = this.sh.book.motor, look = scrutineer(cls, m); return m && checks(cls, m).some(c => !c.ok && !c.unsure) ? [...look, ...rest] : [...rest, ...look]; }
   protected extra(): Child { const m = this.sh.book.motor; return m && purist(m) ? say(`Nothing on this car helps: ${Math.round(PURIST * 100)}% more prize money.`, 'dim') : null; }
   protected price(first: number, entry: number): Child { return h('span', '', h('i', '', `first ${pounds(first)}`), ` ${pounds(entry)}`); }
+  /** the three races of the arcade, in the words of the calendar and the start line */
+  protected arcade(): Line[] {
+    const { sh: { book } } = this, { foe, road } = book.challenge, line = (kind: Kind, id: string, row: string, k: string, note: string, words: Child[]): Line => ({ id: row, k, note, v: this.price(book.prizes(kind, id)[0]!, book.fee(kind, id)), card: () => ({ body: [title(k, note), ...words, ...this.terms(book.classFor(kind, id), [])], buttons: this.press(kind, id, 'To the start line') }) });
+    const tour = (t: Tour, kind: Kind, id: string, row: string) => { const { name, roads } = TOURS[t], { done } = book.tours[t], next = book.ahead(t); return line(kind, id, row, name, `${done.length} of ${book.tourRoads(t).length} ${roads} done`, [...this.stakes(kind, id), kind === 'gold' ? this.roads([next]) : say(`Next: ${next.name}.`), kind === 'gold' ? null : programme(book, book.classFor(kind, id))]); };
+    return [line('duel', 'w', 'duel', 'Rival', `${foe.name}, on ${road.name}`, [...this.stakes('duel', 'w'), this.roads([road])]), tour('rwc', 'gold', 'w', 'gold'), ...(book.tourRoads('rxwc').length ? [tour('rxwc', 'cross', RING, RING)] : [])];
+  }
+  /** what has to be done there, and what for */
+  protected stakes(kind: Kind, id: string): Child[] {
+    const { sh: { book } } = this, first = pounds(book.prizes(kind, id)[0]!), tour = tourOf(kind, id); if (kind === 'duel') return [say(`${book.challenge.foe.name} in a ${CAR_SPEC[book.challenge.foe.car].name}, side by side. The winner takes ${first}. The other one drives home.`), say(`Your car sets the pace: ${book.league.name} class. A quicker one brings a quicker race, and more money.`, 'dim')]; if (!tour) return [];
+    const { name, prize, sum, roads } = TOURS[tour], { car } = book.tours[tour], of = book.tourRoads(tour).length;
+    return [say(kind === 'gold' ? `Beat ${stageTime(book.goldTime(book.ahead(tour)))} for gold and ${first}. Slower brings nothing, and you may come again.` : `Win the final, and the circuit is done. Any other place is paid too, but you have to come again.`), say(`All ${of} ${roads} with one car: ${pounds(sum)}${book.gifts.has(tour) ? '' : `, and a new ${CAR_SPEC[prize].name}`}.${car ? ` This ${name} belongs to the ${CAR_SPEC[car].name}.` : ''}`, 'dim')];
+  }
+  /** the way out when a championship was begun with another car: that car, or from nought with this one */
+  protected other(tour: Tour, then: () => void): Press[] {
+    const { sh, sh: { book } } = this, { car, done } = book.tours[tour], at = book.motors.findIndex(m => m.id === car);
+    return [...(at < 0 ? [] : [{ label: `Take the ${CAR_SPEC[car!].name}`, act: () => { book.choose(at); sh.show(null); then(); } }]), { label: 'Begin again with this one', sure: `Lose ${many(done.length, 'road')}?`, act: () => { book.afresh(tour); then(); } }];
+  }
   protected underWay(): Row {
     const { sh, sh: { book } } = this, e = book.event!;
     if (e.kind === 'raid') return { id: 'on', cls: 'big', k: book.nameOf(e), note: stageOf(e.times.length), card: () => ({ body: [title(book.road!.name, stageOf(e.times.length)), itinerary(sh, true)], buttons: [{ label: e.service ? 'Back to the camp' : 'To the start', act: () => sh.go('service') }] }) };

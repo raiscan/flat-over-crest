@@ -2,7 +2,7 @@
  * never in a second, invisible bill. Prices before the maker's multiplier. Weights in kg, net of what came off. */
 import type { Parts } from './parts.ts';
 import { CAR_SPEC, type Fit } from '../../contracts.ts';
-import { lineOf, type PrivateCar } from './cars.ts';
+import { lineOf, saddled, type PrivateCar } from './cars.ts';
 
 export const SHELVES = {
   engine: 'Engine', charger: 'Forced induction', control: 'Boost control', charge: 'Charge cooling', air: 'Breathing', pipe: 'Exhaust & oil', fuel: 'Fuel & maps',
@@ -91,6 +91,7 @@ export const EXTRAS = Object.keys(EXTRA) as Extra[];
 
 export function offered(id: PrivateCar, x: Extra): boolean {
   const { rack } = EXTRA[x], electric = CAR_SPEC[id].electric;
+  if (saddled(id)) return false; // all of this is made for something with a bonnet
   if (['pack', 'regen', 'cold'].includes(x)) return !!electric;
   if (electric) return !['engine', 'charger', 'control', 'charge', 'air', 'pipe', 'fuel', 'gearbox', 'drive'].includes(rack);
   if (lineOf(id).airCooled && x === 'radiator') return false;

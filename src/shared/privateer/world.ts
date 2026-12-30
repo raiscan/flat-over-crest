@@ -2,17 +2,17 @@
  * The world of the career for grown-ups, as it stands on the workbench: its lands, and everything in them that somebody may want to go to.
  * The rules stay where they are (calendar.ts, events.ts, paper.ts); here is only where things are, and what they are called there.
  */
-import { richer, type Weekend } from './calendar.ts';
+import { climbName, richer, type Weekend } from './calendar.ts';
 import { CUPS, levelFor, region, type Class, type Region } from './events.ts';
 import { MAKERS } from './makers.ts';
 import { CIRCUITS, OPEN, type PlaceId, type StageSpec } from '../../contracts.ts';
 
 /** a rally land for every place with rallies; the village is home, and the mainland is where one changes ferries */
-export type LandId = 'village' | 'mainland' | Region;
-export const LANDS: readonly LandId[] = ['village', 'mainland', ...OPEN.filter(region)];
+export type LandId = 'village' | 'mainland' | Exclude<Region, 'nose'>;
+export const LANDS: readonly LandId[] = ['village', 'mainland', ...OPEN.filter(region).filter(p => p !== 'nose')];
 /** the land a circuit lies in */
-export const CIRCUIT_IN: Partial<Record<PlaceId, LandId>> = { soggy: 'village', moose: 'jarvi', croc: 'outback', turnip: 'sakura', globe: 'noel', kettle: 'lava' };
-export const landOf = (place: PlaceId): LandId => (region(place) ? place : CIRCUIT_IN[place]!);
+export const CIRCUIT_IN: Partial<Record<PlaceId, LandId>> = { soggy: 'village', moose: 'jarvi', croc: 'outback', turnip: 'sakura', globe: 'noel', kettle: 'lava', dunes: 'savanna' };
+export const landOf = (place: PlaceId): LandId => (place === 'nose' ? 'col' : region(place) ? place : CIRCUIT_IN[place]!);
 
 /** Landmarks and the reach of their names. The waterline belongs to the model. */
 export const SURVEY = {
@@ -30,8 +30,8 @@ export const GREEN = {
 export type Point = readonly [number, number];
 export type Direction = 'left' | 'right' | 'up' | 'down';
 const WORKS: Partial<Record<Isle, Point[]>> = {
-  village: [[-1.22, -1.41], [0.09, -1.78], [1.36, -1.42]], mainland: [[-0.39, -0.52], [0.38, 0.36]],
-  glen: [[-0.88, 0.16]], coast: [[0.65, -0.34]], col: [[-0.73, 0.22]], fjell: [[-0.98, 0.17]], jarvi: [[-0.98, 0.25]],
+  village: [[-1.22, -1.41], [0.09, -1.78], [1.36, -1.42]], mainland: [[-0.39, -0.52], [0.38, 0.36], [0.36, -0.5]],
+  glen: [[-0.88, 0.16]], coast: [[0.65, -0.34], [-0.62, 0.12]], col: [[-0.73, 0.22]], fjell: [[-0.98, 0.17]], jarvi: [[-0.98, 0.25]],
   terra: [[-0.83, -0.02], [0.64, -0.21]], sakura: [[-0.62, -0.56], [0.43, -0.94], [-0.42, 0.69], [0.71, -0.04]],
 };
 export const offset = (land: Isle, x: number, z: number): Point => [SURVEY[land][0] + x, SURVEY[land][1] + z];
@@ -41,6 +41,9 @@ export const works = (land: Isle, i: number): Point => {
 };
 export const trackAt = (land: Isle): Point => land === 'village' ? [0.84, 1.58] : land === 'jarvi' ? [5.74, -3.37] : land === 'sakura' ? [7.53, 0.49] : offset(land, 0.55 * SURVEY[land][2], 0.39 * SURVEY[land][3]);
 export const clubAt = (land: Isle): Point => land === 'island' ? [-6.11, 3.31] : land === 'jarvi' ? [4.55, -2.32] : land === 'glen' ? [-3.88, -2.26] : land === 'outback' ? [6.24, 4.7] : offset(land, land === 'sakura' ? -0.2 : 0, SURVEY[land][3] * 0.67);
+
+/** where a club has its door; that of the mountain is high above the hairpins */
+export const doorOf = (club: Region): Point => club === 'nose' ? offset('col', 0.86, -0.5) : clubAt(club);
 
 /** Nearest in a cone about the chosen direction. A small step across a street beats a large step straight on. */
 export function neighbour<T extends { at: Point }>(all: readonly T[], from: T, key: Direction): T {
@@ -56,7 +59,7 @@ export function neighbour<T extends { at: Point }>(all: readonly T[], from: T, k
 }
 
 export interface Flag {
-  kind: 'rally' | 'sprint' | 'cross'; name: string; cls: Class; entry: number; first: number;
+  kind: 'rally' | 'sprint' | 'cross' | 'climb'; name: string; cls: Class; entry: number; first: number;
   roads: readonly StageSpec[];
 }
 export interface Spot {
@@ -80,11 +83,12 @@ export function sites(w: Weekend, practice = false): Spot[] {
     const { cls, entry, road, prizes } = w.cross;
     meeting('cross', { kind: 'cross', name: road.name + ' rallycross', cls, roads: [road], entry, first: first(cls, prizes[0]!) });
   }
+  if (w.climb) meeting('climb', { kind: 'climb', name: climbName(w.climb), cls: w.climb.cls, roads: [w.climb.hill], entry: w.climb.entry, first: w.climb.prizes[0]! });
   const { road, cls, entry, prizes } = w.sprint;
   meeting('sprint', { kind: 'sprint', name: road.name + ' sprint', cls, roads: [road], entry, first: prizes[0]! });
   for (const id of Object.keys(GREEN) as (keyof typeof GREEN)[]) spots.push({ id, kind: id, land: 'village', at: GREEN[id] });
   if (practice) spots.push({ id: 'track', kind: 'track', land: 'village', at: [-1.4, 1.52] });
-  for (const land of CUPS.filter(region)) spots.push({ id: land, kind: 'region', land, at: clubAt(land) });
+  for (const club of CUPS.filter(region)) spots.push({ id: club, kind: 'region', land: landOf(club), at: doorOf(club) });
   for (const id of CIRCUITS) if (w.cross?.road.place !== id) {
     const land = landOf(id); spots.push({ id, kind: 'circuit', land, at: trackAt(land) });
   }

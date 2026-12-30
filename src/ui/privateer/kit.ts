@@ -1,4 +1,5 @@
 /** What the privateer's pages are made of: a list on the left, a card on the right with buttons that ask once more before anything dear, and the figures. One gets about in the same way on all of them. */
+import { hillById } from '../../shared/climb.ts';
 import type { StageSpec } from '../../contracts.ts';
 import { suits } from '../../shared/fit.ts';
 import { SIGNATURES, levelFor, type Class } from '../../shared/privateer/events.ts';
@@ -31,7 +32,7 @@ export const listed = (all: readonly string[]): string => (all.length < 2 ? all.
 export const capital = (t: string): string => t.slice(0, 1).toUpperCase() + t.slice(1);
 /** what is under the wheels there */
 export const groundOf = (r: StageSpec): string => r.place === 'dunes' || r.place === 'storm' ? 'sand' : r.place === 'salt' ? 'salt' : r.place === 'medina' ? 'hard earth' : ({ gravel: 'gravel', road: 'tarmac', snow: 'snow' })[suits(r).tyres];
-export const roadLine = (r: StageSpec, units: 'mph' | 'kmh'): string => `${distance(r.length, units)} of ${groundOf(r)}, ${LOOK_NAME[r.look].toLowerCase()}`;
+export const roadLine = (r: StageSpec, units: 'mph' | 'kmh'): string => r.hill ? `${hillById(r.id)?.going}, ${LOOK_NAME[r.look].toLowerCase()}` : `${distance(r.length, units)} of ${groundOf(r)}, ${LOOK_NAME[r.look].toLowerCase()}`;
 export { placeWord };
 
 export interface Line {

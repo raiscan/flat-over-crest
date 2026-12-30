@@ -25,15 +25,18 @@ import { FAULTS, TROUBLE, canHave, repairPrice, type Ills } from '../src/shared/
 import { newFit, type Motor } from '../src/shared/privateer/motor.ts';
 import { GAINS } from '../src/shared/privateer/gains.ts';
 import { BEST, REF } from '../src/shared/privateer/pace.ts';
-import { FULL, GROUPS, steps, type GroupId } from '../src/shared/privateer/parts.ts';
+import { quad } from '../src/shared/quads.ts';
+import { FULL, GROUPS, fits, steps, type GroupId } from '../src/shared/privateer/parts.ts';
 import { createBot } from '../src/sim/index.ts';
 import { bench, CEILINGS, createOwned, tuned, type Build } from '../src/sim/workshop.ts';
 import { createGround, generateStage } from '../src/stage/index.ts';
 import { makePlan } from '../src/stage/plan.ts';
 import { EVERY, MEASURED, TRACKS } from '../src/stage/stages.ts';
 import { journey } from '../src/shared/dust.ts';
+import { reverse } from '../src/shared/privateer/calendar.ts';
+import { NOSE } from '../src/shared/nose.ts';
 
-const ALL: readonly StageSpec[] = [...ROADS, ...TRACKS, ...MEASURED, ...journey(EVERY)];
+const ALL: readonly StageSpec[] = [...ROADS, ...TRACKS, ...MEASURED, ...journey(EVERY), ...MEASURED.map(reverse), NOSE];
 const args = process.argv.slice(2), has = (n: string) => args.includes('--' + n), opt = (n: string, d: string) => { const i = args.indexOf('--' + n); return i < 0 || !args[i + 1] || args[i + 1]!.startsWith('--') ? d : args[i + 1]!; }, short = (r: StageSpec) => r.id.replace('random-career-', ''), find = (id: string) => ALL.find(r => short(r) === id)!;
 /** seconds for the longer way, once in a race on a circuit */ const JOKER = 4.4;
 /** the parts that can be seen on the clock */ const TIMED = ['engine', 'gearbox', 'diffs', 'suspension', 'body', 'tyres'] as const;
@@ -156,9 +159,9 @@ export const BEST: Record<string, number> = { ${Object.entries(best).map(([k, v]
   for (const g of GROUPS) for (let n = 1; n <= steps(g); n++) console.log(`${g} ${n}`.padEnd(26) + less(await time({ [g]: n }), none) + '   ' + less(await time({ ...FULL, [g]: n - 1 }), all));
 } else if (has('gains-of')) {
   const id = opt('gains-of', '') as Build['id'], grounds = [['cr2', 'cr3'], ['cr1'], ['nr2']], rubber = ['gravel', 'road', 'snow'] as const, known = new Map<string, number[]>(), mile = async (parts: Build['parts']) => {
-    const key = JSON.stringify(GROUPS.map(g => parts[g] ?? 0)); let out = known.get(key); if (out) return out; out = []; for (const [k, g] of grounds.entries()) { let s = 0; for (const r of g) { const spec = find(r), m = build({ id, parts, ills: {} }); m.fit.tyres = rubber[k]!; s += (await drive(spec, m, 1)).time / spec.length * 1609 / g.length; } out.push(s); } known.set(key, out); return out;
+    const key = JSON.stringify(GROUPS.map(g => parts[g] ?? 0)); let out = known.get(key); if (out) return out; out = []; for (const [k, g] of grounds.entries()) { let s = 0; for (const r of g) { const spec = find(r), m = build({ id, parts, ills: {} }); m.fit.tyres = rubber[k]!; s += (await drive(spec, m, quad(id) ? .6 /* faster, the bot runs wide */ : 1)).time / spec.length * 1609 / g.length; } out.push(s); } known.set(key, out); return out;
   }, by: Partial<Record<GroupId, number[][]>> = {};
-  for (const g of TIMED) { by[g] = []; for (let n = 1; n <= steps(g); n++) { const a = await mile({ [g]: n - 1 }), b = await mile({ [g]: n }), c = await mile({ ...FULL, [g]: n - 1 }), d = await mile({ ...FULL, [g]: n }); by[g]!.push(a.map((x, i) => Math.round(((1 - b[i]! / x) + (1 - d[i]! / c[i]!)) * 500))); } }
+  for (const g of TIMED.filter(g => fits(id, g))) { by[g] = []; for (let n = 1; n <= steps(g); n++) { const a = await mile({ [g]: n - 1 }), b = await mile({ [g]: n }), c = await mile({ ...FULL, [g]: n - 1 }), d = await mile({ ...FULL, [g]: n }); by[g]!.push(a.map((x, i) => Math.round(((1 - b[i]! / x) + (1 - d[i]! / c[i]!)) * 500))); } }
   console.log(JSON.stringify([id, (await mile({})).map(x => Math.round(x * 10) / 10), by]));
 } else if (has('gains')) {
   const some = opt('gains', '').split(',').filter(Boolean), todo = some.length ? some : Object.keys(LINES), rows = new Map<string, object>(Object.entries(GAINS)); await Promise.all(Array.from({ length: Number(opt('jobs', '3')) }, async () => { for (let id = todo.shift(); id; id = todo.shift()) { const p = Bun.spawn(['bun', '--smol', import.meta.path, '--gains-of', id], { stdout: 'pipe', stderr: 'inherit' }), [, mile, by] = JSON.parse(await new Response(p.stdout).text()) as [string, number[], object]; rows.set(id, { mile, by }); console.log(id, JSON.stringify(mile), JSON.stringify(by)); } }));

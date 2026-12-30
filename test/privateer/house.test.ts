@@ -374,7 +374,7 @@ test('the map without graphics: a turn and back, future flags, a local sprint an
   expect(row()).toContain('Stuffed Trout');
   root.querySelector('.pv-fold')!.click(); expect(root.querySelector('.pv-map')!.classList.contains('close')).toBe(false);
   expect(row()).toContain('Stuffed Trout'); key('ok'); expect(tab()).toBe('cups');
-  expect(root.querySelectorAll('.pv-silver')).toHaveLength(18); expect(text()).toContain('The Stuffed Trout');
+  expect(root.querySelectorAll('.pv-silver')).toHaveLength(20); expect(text()).toContain('The Stuffed Trout');
   key('ok'); expect(tab()).toBe('calendar'); expect(book.sprint.road.place).toBe('glen'); expect(row()).toContain('Round 1');
   key('down', 'ok'); expect(book.sprint.road.id).toBe(sprint.road.id); expect(book.club).toBeNull();
   expect([book.money, book.week, book.event]).toEqual([money, week, null]); expect(errors).toEqual([]);

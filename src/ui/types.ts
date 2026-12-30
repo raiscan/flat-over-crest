@@ -403,6 +403,8 @@ export interface CareerView {
 /** the career for grown-ups (src/game/privateer.ts). It has the Career door of the main menu while it is on */
 export interface PrivateerView {
   opening?(): void;
+  /** the car in the garage is one of this career, not the one of the normal game */ readonly inside?: boolean;
+  /** no more tries on this hill: the best one counts */ handIn?(): void;
   readonly on: boolean;
   /** the run on the road is one of its events: it is driven once, there is no second start */ readonly driving: boolean;
   /** what is given up by leaving the road now; null: the clock has not started, and the starter waits */ readonly lost: Kind | null;

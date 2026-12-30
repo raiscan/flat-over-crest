@@ -1,11 +1,11 @@
 import { expect, test } from 'bun:test';
 import { Privateer, readMotor, type Toll } from '../../src/game/privateer.ts';
 import { Rng } from '../../src/shared/rng.ts';
-import { Surface } from '../../src/contracts.ts';
+import { CAR_SPEC, Surface } from '../../src/contracts.ts';
 import { priceOf } from '../../tools/price.ts';
 import { sound } from '../../src/sim/workshop.ts';
 import { GAINS } from '../../src/shared/privateer/gains.ts';
-import { ROOM, forSale, lineOf } from '../../src/shared/privateer/cars.ts';
+import { ROOM, forSale, lineOf, apart } from '../../src/shared/privateer/cars.ts';
 import { CLASSES, ONLY, levelFor, wage } from '../../src/shared/privateer/events.ts';
 import { canHave, FAULTS } from '../../src/shared/privateer/faults.ts';
 import { ASKED, caller, CHEAP, dealer, GOODWILL, quote } from '../../src/shared/privateer/paper.ts';
@@ -97,6 +97,7 @@ test('the pricing command covers the whole garage and a new order follows the us
   let last = 0;
   for (const id of cars) {
     const { price, dear } = priceOf(id, GAINS[id]!);
+    if (apart(id)) continue; // priced by hand, see money.test.ts: nobody buys a fan, a bike or a truck by the mile
     expect(lineOf(id), id).toMatchObject({ price, dear });
     const order = quote(id, false, 7, 2)!;
     expect(order.price).toBeGreaterThanOrEqual(last);

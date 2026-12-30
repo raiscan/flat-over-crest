@@ -6,7 +6,7 @@ import { meetingRules } from '../../src/game/grid.ts';
 import { readMotor } from '../../src/game/privateer.ts';
 import { FOES, foeOf } from '../../src/shared/foes.ts';
 import { hosts, pack } from '../../src/shared/privateer/calendar.ts';
-import { PRIVATE_CARS } from '../../src/shared/privateer/cars.ts';
+import { PRIVATE_CARS, apart } from '../../src/shared/privateer/cars.ts';
 import { CLASSES, RIVALS, checks, classOf } from '../../src/shared/privateer/events.ts';
 import { entries, regulars, trim, WEEKS } from '../../src/shared/privateer/field.ts';
 import { GROUPS, steps } from '../../src/shared/privateer/parts.ts';
@@ -40,7 +40,7 @@ test('each driver keeps the car for the season, with a spare only if you bring t
       });
     }
   }
-  expect([...seen].sort()).toEqual([...PRIVATE_CARS].sort());
+  expect([...seen].sort()).toEqual(PRIVATE_CARS.filter(id => !apart(id)).sort());
 });
 
 test('the invited four bring the cars on the sheet, with their actual weight, voice and colours', async () => {

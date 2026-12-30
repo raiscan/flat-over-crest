@@ -1,10 +1,16 @@
 /** The cars of the privateer: one line for each. Nothing else in the rules, the workshop or the paper knows a car by its name. */
-import { ALL_CARS, CAR_SPEC, isTruck, type DEALER_ONLY, type CrossCar, type RallyCar } from '../../contracts.ts';
+import { ALL_CARS, CAR_SPEC, isTruck, type DEALER_ONLY, type CrossCar, type FanCar, type GarageBike, type RallyCar, type Truck } from '../../contracts.ts';
 import type { SystemId } from './tech.ts';
 
 /** Both sides of the club use this garage. The ordinary game keeps separate lists for its cups. */
-export type PrivateCar = RallyCar | CrossCar | (typeof DEALER_ONLY)[number];
-export const PRIVATE_CARS = ALL_CARS.filter((id): id is PrivateCar => !CAR_SPEC[id].fan && !CAR_SPEC[id].shed && !CAR_SPEC[id].bike && !isTruck(id));
+export type PrivateCar = RallyCar | CrossCar | FanCar | GarageBike | Truck | (typeof DEALER_ONLY)[number];
+/** a motorbike, a quad or a truck */
+export const odd = (id: PrivateCar): boolean => apart(id) && !CAR_SPEC[id].fan;
+export const PRIVATE_CARS = ALL_CARS.filter((id): id is PrivateCar => !CAR_SPEC[id].shed);
+/** two wheels, or a saddle on four or six: no doors, no cage and nobody strapped in */
+export const saddled = (id: PrivateCar): boolean => !!CAR_SPEC[id].bike;
+/** on a market of their own: they are priced by hand, stay out of the columns meant for cars, and no rival drives one */
+export const apart = (id: PrivateCar): boolean => saddled(id) || isTruck(id) || !!CAR_SPEC[id].fan;
 
 const FLOOR = ['Flat floor', 'Sheet metal from nose to tail, and the air under it pulls the car down. Nobody will ever see it.'] as const;
 /** ice-cream vans are this from the waist down */
@@ -26,6 +32,7 @@ export interface Line {
   /** the works reduction gives the motor more road speed for the same revs */ longer?: true;
   /** the road car came on high-grip summer tyres */ sportsTyres?: true;
   /** how often it turns up in the paper: 1 is usual */ often?: number;
+  /** never second-hand, neither at its maker's nor in the paper: nobody who has one lets it go */ newOnly?: true;
   /** what everybody writes who sells one */ said?: string;
   /** its maker's second and third colour; most have only the one */ trim?: readonly [string, string];
   /** it left the works with writing all over it, and never looks plain */ lettered?: true;
@@ -34,7 +41,7 @@ export interface Line {
   /** where the lamp pod sits, when it is a piece of its own in the model. In the others the big lamps are always there, and dark until somebody has paid for them */ pod?: string;
 }
 
-/** Every car has a line but the three with the fans: the career is typed for those it knows, so that nobody asks it for another. */
+/** Every car has a line: the career is typed for those it knows, so that nobody asks it for another. */
 export const LINES: Record<PrivateCar, Line> = {
   pip: { spots: 2, years: [1979, 1988], price: 420, dear: 0.3, kg: 960, kw: 54, shift: 0.38, grade: 0, humble: true, last: FLOOR },
   bull: { spots: 'roof', doorless: true, years: [1968, 1979], price: 1400, dear: 0.75, kg: 1720, kw: 96, shift: 0.7, grade: 0, often: 0.35, pod: 'wing', last: FLOOR },
@@ -86,10 +93,36 @@ export const LINES: Record<PrivateCar, Line> = {
   cabbage: { years: [1989, 1997], price: 600, dear: 0.5, kg: 1880, kw: 60, shift: 0.48, grade: 0, diesel: true, last: FLOOR, said: 'Diesel. Has done the same mile many times.' },
   moonster: { blower: .43, years: [1998, 2002], price: 14700, dear: 1.45, kg: 4920, kw: 690, shift: 0.24, grade: 0, often: 0.25, last: ['Belly pan', 'Keeps the mud out of the works. There is room for a great deal of it.'], said: 'We have the log book. We are still looking for the gate.' },
   snowbun: { years: [1962, 1965], price: 600, dear: 0.3, kg: 1130, kw: 67, shift: 0.464, grade: 1, often: 0.96, pod: 'lamp_pod', last: FLOOR, spots: 3, said: 'Two dents. One on each side.' },
+  // The three with the fans. In the ordinary game they are prizes; here they are for whoever has saved up for a very long time.
+  gale: { rearEngine: true, years: [2020, 2025], price: 70000, dear: 1.7, kg: 1080, kw: 488, shift: .1, grade: 2, sportsTyres: true, often: .2, spots: 2, said: 'Three seats. You get the good one.' },
+  midge: { newOnly: true, years: [2022, 2025], price: 140000, dear: 2.2, kg: 1530, kw: 620, shift: .14, grade: 2, sportsTyres: true, often: .2, said: 'It will pick up the drive if you let it.' },
+  peregrine: { newOnly: true, rearEngine: true, years: [2010, 2014], price: 125000, dear: 2, kg: 740, kw: 880, shift: .07, grade: 2, sportsTyres: true, often: .15, unassisted: true, last: FLOOR, spots: 2, said: 'Only flown at weekends.' },
+  // Bikes, quads and trucks from the garage of the ordinary game. Weight and power are nine hundredths more and a fifth less than those of the finished machine.
+  billycan: { unassisted: true, airCooled: true, years: [1977, 1984], price: 2400, dear: 0.5, kg: 251, kw: 18, shift: 0.24, grade: 1, often: .2, last: ['Screen and hand guards', 'The wind goes round you now, and so do the brambles.'], said: 'Has seen the desert. Some of it is still inside.' },
+  conker: { unassisted: true, airCooled: true, years: [1971, 1977], price: 650, dear: 0.3, kg: 199, kw: 9, shift: 0.2, grade: 0, often: .2, last: ['Screen and hand guards', 'The wind goes round you now, and so do the brambles.'], said: 'Little blue cloud included.' },
+  mousetrap: { unassisted: true, years: [1983, 1992], price: 1500, dear: 0.45, kg: 180, kw: 18, shift: 0.1, grade: 1, often: .2, last: ['Screen and hand guards', 'The wind goes round you now, and so do the brambles.'], said: 'Starts on the third kick, or bites.' },
+  lighthouse: { unassisted: true, years: [1988, 1996], price: 4200, dear: 0.7, kg: 343, kw: 43, shift: 0.2, grade: 1, often: .2, last: ['Screen and hand guards', 'The wind goes round you now, and so do the brambles.'], said: 'Two owners, both tall.' },
+  elbows: { unassisted: true, airCooled: true, years: [1981, 1987], price: 3000, dear: 0.6, kg: 305, kw: 27, shift: 0.26, grade: 1, often: .2, last: ['Screen and hand guards', 'The wind goes round you now, and so do the brambles.'], said: 'One small scrape on each side, at the same height.' },
+  carryon: { unassisted: true, years: [2022, 2025], price: 16000, dear: 1.4, kg: 388, kw: 95, shift: 0.12, grade: 2, often: .2, last: ['Screen and hand guards', 'The wind goes round you now, and so do the brambles.'], said: 'Suitcases come with it. They are empty. I looked.' },
+  organetto: { unassisted: true, airCooled: true, years: [1975, 1978], price: 7500, dear: 1.1, kg: 392, kw: 69, shift: 0.2, grade: 2, often: .2, last: ['Screen and hand guards', 'The wind goes round you now, and so do the brambles.'], said: 'The neighbours have asked me to sell it.' },
+  teaspoon: { unassisted: true, airCooled: true, years: [1967, 1969], price: 1100, dear: 0.35, kg: 152, kw: 10, shift: 0.09, grade: 1, often: .2, last: ['Screen and hand guards', 'The wind goes round you now, and so do the brambles.'], said: 'Suits a small rider who can count to fourteen.' },
+  toaster: { unassisted: true, years: [1997, 2001], price: 38000, dear: 1.6, kg: 234, kw: 106, shift: 0.08, grade: 2, often: .2, last: ['Screen and hand guards', 'The wind goes round you now, and so do the brambles.'], said: 'Only used on dry days, by somebody braver.' },
+  settee: { unassisted: true, years: [2018, 2025], price: 9500, dear: 1.1, kg: 496, kw: 73, shift: 0.15, grade: 1, often: .2, last: ['Screen and hand guards', 'The wind goes round you now, and so do the brambles.'], said: 'My husband fell asleep on it. On the back, luckily.' },
+  tembo: { unassisted: true, years: [2021, 2025], price: 8800, dear: 1, kg: 332, kw: 58, shift: 0.15, grade: 2, often: .2, last: ['Screen and hand guards', 'The wind goes round you now, and so do the brambles.'], said: 'Went to the end of the map, and came home again.' },
+  tabby: { unassisted: true, years: [2022, 2025], price: 10500, dear: 1.1, kg: 315, kw: 66, shift: 0.1, grade: 2, often: .2, last: ['Screen and hand guards', 'The wind goes round you now, and so do the brambles.'], said: 'Kept indoors. Fed on the best.' },
+  carousel: { unassisted: true, airCooled: true, years: [1979, 1983], price: 5200, dear: 0.8, kg: 234, kw: 52, shift: 0.17, grade: 1, often: .2, last: ['Screen and hand guards', 'The wind goes round you now, and so do the brambles.'], said: 'Turns left beautifully.' },
+  candles: { unassisted: true, years: [2003, 2006], price: 2600, dear: 0.5, kg: 270, kw: 35, shift: 0.15, grade: 1, often: .2, last: ['Screen and hand guards', 'The wind goes round you now, and so do the brambles.'], said: 'Four wheels, one thumb.' },
+  bog: { unassisted: true, years: [2004, 2005], price: 7000, dear: 0.8, kg: 507, kw: 50, shift: 0.22, grade: 1, often: .2, last: ['Screen and hand guards', 'The wind goes round you now, and so do the brambles.'], said: 'The winch works. Ask me how I know.' },
+  six: { unassisted: true, years: [1998, 2002], price: 32000, dear: 1.5, kg: 580, kw: 157, shift: 0.11, grade: 2, often: .2, last: ['Screen and hand guards', 'The wind goes round you now, and so do the brambles.'], said: 'Six new tyres. You will hear about it.' },
+  daft: { diesel: true, years: [1988, 1989], price: 64000, dear: 2.2, kg: 11450, kw: 1166, shift: 0.31, grade: 2, often: .2, last: ['Side boards', 'They keep the wind out from under it, and the sheep.'], said: 'No longer needed for furniture.' },
+  leek: { diesel: true, years: [1986, 1993], price: 9000, dear: 1.2, kg: 6980, kw: 176, shift: 0.41, grade: 0, often: .2, last: ['Side boards', 'They keep the wind out from under it, and the sheep.'], said: 'Mud is original.' },
+  grandad: { diesel: true, years: [1954, 1964], price: 7000, dear: 1.1, kg: 8280, kw: 211, shift: 0.61, grade: 0, often: .2, last: ['Side boards', 'They keep the wind out from under it, and the sheep.'], said: 'He starts when he is ready.' },
+  millepiedi: { diesel: true, years: [1987, 1995], price: 17000, dear: 1.5, kg: 10460, kw: 257, shift: 0.37, grade: 1, often: .2, last: ['Side boards', 'They keep the wind out from under it, and the sheep.'], said: 'All six wheels go round.' },
+  kitchensink: { diesel: true, years: [1985, 1995], price: 19000, dear: 1.6, kg: 10900, kw: 276, shift: 0.51, grade: 1, often: .2, last: ['Side boards', 'They keep the wind out from under it, and the sheep.'], said: 'Everything you see is included.' },
   feedbag: { years: [1982, 1985], price: 600, dear: 0.3, kg: 1070, kw: 50, shift: 0.466, grade: 0, pod: 'lamp_pod', spots: 2, said: 'Two coats of paint. The other one is blue.' },
 };
 export const lineOf = (id: PrivateCar): Line => LINES[id];
-/** is it a car that this career knows? The three with the fans are not: nobody advertises one in a village paper */
+/** is it a car that this career knows? Nothing out of the shed */
 export const known = (id: unknown): id is PrivateCar => (PRIVATE_CARS as readonly unknown[]).includes(id);
 
 /** what can be in the paper: every car players can see, and always the humble ones, or nobody could begin */

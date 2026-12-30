@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { CARS, GARAGE, CAR_SPEC, CROSS_CARS, RALLY_CARS, type CarId } from '../../src/contracts.ts';
-import { PRIVATE_CARS } from '../../src/shared/privateer/cars.ts';
+import { PRIVATE_CARS, odd } from '../../src/shared/privateer/cars.ts';
 import { Purse } from '../../src/game/purse.ts';
 import { circuitFoes } from '../../src/shared/foes.ts';
 import { CIRCUIT_PRIZE, circuitPrizes } from '../../src/shared/prizes.ts';
@@ -17,7 +17,7 @@ const roads = season(STAGES), gold = (i: number) => knownMedals(roads[i]!)!.gold
 
 test('a car sold only to privateers stays out of both championships, even with both cups won', () => {
   const doors = { rwc: true, rxwc: true };
-  for (const id of PRIVATE_CARS.filter(id => !CARS.includes(id))) {
+  for (const id of PRIVATE_CARS.filter(id => !CARS.includes(id) && !odd(id))) {
     expect(GARAGE).not.toContain(id); expect(mayEnter(id)).toBe(false);
     for (const spec of [STAGES[0]!, TRACKS[0]!]) expect(mayRace(id, spec, doors)).toBe(false);
   }

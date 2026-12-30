@@ -1,0 +1,81 @@
+/** Motorbikes in the grown-up career: the hills, their cup, and what fits a machine with a saddle. */
+import { expect, test } from 'bun:test';
+import { Privateer, readMotor } from '../../src/game/privateer.ts';
+import { HILLS, solo } from '../../src/shared/climb.ts';
+import { climbName, climbOf, course, reverse } from '../../src/shared/privateer/calendar.ts';
+import { PRIVATE_CARS, apart, forSale, lineOf, odd, saddled } from '../../src/shared/privateer/cars.ts';
+import { CLASSES, CUPS, STUCK, climbTable, downTable, height, reached, region } from '../../src/shared/privateer/events.ts';
+import { STAGES } from '../../src/stage/stages.ts';
+import { riders } from '../../src/shared/privateer/field.ts';
+import { FULL, GROUPS, fits } from '../../src/shared/privateer/parts.ts';
+import { CAR_SPEC } from '../../src/contracts.ts';
+
+const nothing = { ills: {}, side: 1 as const, metres: 300, spilt: 0, blame: {} };
+const store = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); } }; };
+const career = (ride: string) => { const s = store(), p = new Privateer(() => s, () => 0.4); p.toggle(true); p.motors = [readMotor({ id: ride, year: lineOf(ride as 'conker').years[0] })!]; p.chosen = 0; p.money = 500; while (!p.climb) p.week++; return { p, s }; };
+
+test('the hills take turns, every other weekend, and never a class that is not open yet', () => {
+  for (let seed = 1; seed < 40; seed++) for (let open = 1; open <= 5; open++) {
+    const met = Array.from({ length: 16 }, (_, w) => climbOf(seed, w + 1, open)), held = met.filter(c => c !== null);
+    expect(held).toHaveLength(8); met.forEach((c, i) => { if (i) expect(!!c).toBe(!met[i - 1]); });
+    expect(new Set(held.slice(0, 5).map(climbName)).size).toBe(HILLS.length + 1); // four up, one down
+    for (const c of held) { expect(CLASSES.indexOf(c.cls)).toBeLessThan(open); expect(c.entry).toBeLessThan(c.prizes[0]!); }
+  }
+});
+
+test('higher beats lower, over the top beats both, and there the clock decides', () => {
+  const over = (time: number) => reached({ height: 80, time }), up = (m: number) => reached({ height: m, time: null });
+  expect(over(20)).toBeLessThan(over(25)); expect(over(120)).toBeLessThan(up(79)); expect(up(60)).toBeLessThan(up(20)); expect(height(up(60))).toBe(60); expect(height(over(20))).toBeNull();
+  for (const cls of CLASSES) for (const hill of HILLS) for (let seed = 0; seed < 50; seed++) {
+    const rows = climbTable(cls, seed, hill, up(10)); expect(rows).toHaveLength(8); expect(new Set(rows.map(r => r.who)).size).toBe(8);
+    for (const r of rows) { const m = height(r.time); if (m === null) expect(r.time).toBeWithin(5, 200); else expect(m).toBeWithin(1, hill.rise); }
+  }
+  // it gets harder from class to class
+  const won = (i: number) => { let n = 0; for (let seed = 0; seed < 200; seed++) for (const hill of HILLS) n += Number(climbTable(CLASSES[i]!, seed, hill, over(hill.beat.billycan * 1.15))[0]!.who < 0); return n; };
+  expect(won(0)).toBeGreaterThan(won(2)); expect(won(2)).toBeGreaterThan(won(4));
+});
+
+test('only a motorbike may enter: no car, no truck and nothing on four wheels', () => {
+  for (const id of PRIVATE_CARS) { const { p } = career(id); expect([id, p.bar('climb', 'l')]).toEqual([id, solo(id) ? null : 'bike']); }
+  // to everything else one may bring what one likes: twelve tons to a rallycross, if one is silly enough
+  for (const id of PRIVATE_CARS.filter(apart)) { const { p } = career(id); while (!p.weekend().cross) p.week++; expect([id, p.bar('cross', 'l')]).toEqual([id, null]); expect([id, p.bar('sprint', 'l')]).toEqual([id, null]); }
+  for (let seed = 1; seed < 30; seed++) { const r = riders(seed); expect(r).toHaveLength(7); expect(new Set(r).size).toBe(7); expect(r.every(id => solo(id))).toBe(true); }
+});
+
+test('down behind the cheese the place is the one from the road, and never a record for the climb', () => {
+  for (let seed = 0; seed < 40; seed++) for (let place = 1; place <= 8; place++) for (const time of [9, 14.2, STUCK]) {
+    const rows = downTable(seed, place, time), at = rows.findIndex(r => r.who < 0); expect(rows).toHaveLength(8); expect(new Set(rows.map(r => r.who)).size).toBe(8);
+    expect(at + 1).toBe(time === STUCK ? 8 : place); rows.forEach((r, i) => { expect(r.time).toBeGreaterThan(4); if (i) expect(r.time).toBeGreaterThan(rows[i - 1]!.time); });
+  }
+  const { p } = career('conker'); while (!p.climb?.down) p.week++; expect(p.enter('climb', 'l')).toBeTruthy(); p.drive();
+  const r = p.finish({ time: 12, place: 3, bumps: 0, jump: 0, speed: 0, flicks: 0 }, nothing)!; expect([r.down, r.rally!.place, r.name]).toEqual([true, 3, 'Hard Cheese downhill']); expect(p.marks['climb-cheese']).toBeUndefined(); expect(r.cup).toMatchObject({ cup: 'climb', place: expect.any(Number) });
+});
+
+test('round three goes the other way, and whoever has won gets the other road', () => {
+  const back = new Set<string>(); for (const cup of CUPS) if (region(cup) && cup !== 'nose') for (const won of [0, 1]) back.add(course(STAGES, cup, { rounds: [[-1], [-1]], won }).id);
+  expect([...back].sort()).toEqual(STAGES.map(s => reverse(s).id).sort());
+});
+
+test('a used Gale waits for the World class, and the arcade for both cups', () => {
+  const { p } = career('conker'); expect(p.offered('gale')).toBe(true); expect(p.secondHand('gale')).toBe(false); expect(p.secondHand('pip')).toBe(true);
+  for (let seed = 1; seed < 400; seed++) { p.seed = seed; (p as unknown as { print(n: number): void }).print(9e4); expect(p.ads.map(a => a.motor.id)).not.toContain('gale'); }
+  for (const c of CLASSES.slice(0, 4)) (p as unknown as { signed: Record<string, number> }).signed[c.id] = 9; expect(p.secondHand('gale')).toBe(true);
+  expect(p.arcade).toBe(false); p.best.w = 5; expect(p.arcade).toBe(false); p.cabinet.cross = { rounds: [], won: 0, best: 4 }; expect(p.arcade).toBe(true);
+});
+
+test('three wins bring the Tall Ladder home and a new bike with it, once', () => {
+  const { p, s } = career('conker'); let given = 0;
+  for (let n = 0; n < 6; n++) {
+    while (!p.climb) p.week++; p.motors.forEach(m => { m.ills = {}; }); p.chosen = 0;
+    const had = p.money, { entry, prizes } = p.climb; expect(p.enter('climb', 'l')).toBeTruthy(); p.drive();
+    const r = p.finish({ time: 1, place: 1, bumps: 0, jump: 0, speed: 0, flicks: 0 }, nothing)!;
+    expect(r.rally!.place).toBe(1); expect(p.money).toBeGreaterThanOrEqual(had - entry + prizes[0]!); expect(p.event).toBeNull(); if (r.gift) { given++; expect(solo(r.gift)).toBe(true); expect(n).toBe(2); }
+  }
+  expect(given).toBe(1); expect(p.motors).toHaveLength(2); expect(p.cabinet.climb!.won).toBe(2);
+  const again = new Privateer(() => s, () => 0.4); expect(again.motors.map(m => m.id)).toEqual(p.motors.map(m => m.id)); expect(again.cabinet.climb).toEqual(p.cabinet.climb!); expect(again.gifts.has('climb')).toBe(true);
+});
+
+test('bikes and trucks are for sale, nothing from the shed is, and a saddle has no roll cage', () => {
+  expect(PRIVATE_CARS.filter(odd)).toHaveLength(21); expect(forSale().filter(id => CAR_SPEC[id].shed)).toEqual([]);
+  for (const id of PRIVATE_CARS.filter(saddled)) { expect(fits(id, 'cage')).toBe(false); expect(fits(id, 'engine')).toBe(true); const m = readMotor({ id, year: lineOf(id).years[0], parts: FULL })!; for (const g of GROUPS) expect([id, g, !!m.parts[g]]).toEqual([id, g, fits(id, g)]); }
+});

@@ -22,12 +22,12 @@ test('motorbikes count, everything else in the shed is for fun, and a ghost will
       'stilts', 'pogo', 'sixpence']);
 });
 
-test('the motorbikes of the garage stand right behind the cars one can buy, slowest first, and no career or championship has them', () => {
+test('the motorbikes of the garage stand right behind the cars one can buy, slowest first, and of the careers and championships only the grown-up one has them', () => {
   const from = Math.min(...BIKES.map(id => ROW.indexOf(id))), bikes = ROW.slice(from, from + BIKES.length); expect([...bikes].sort()).toEqual([...BIKES].sort());
   expect(bikes[0]).toBe('conker'); expect(bikes.map(slowness)).toEqual(bikes.map(slowness).sort((a, b) => b - a)); expect(sold(ROW[from - 1]!)).toBe(true); expect(sold(ROW[from + BIKES.length]!)).toBe(false);
   for (const id of BIKES) {
     const given = id === 'toaster' || id === 'six'; expect([inShed(id), motorbike(id), forFun(id), sold(id), PRICE.has(`engine:${id}:3`), WON.has(`car:${id}`)], id).toEqual([false, true, false, id !== 'conker' /* that one is everybody's */ && !given, !given, given]);
-    for (const list of [CARS, RALLY_CARS, CROSS_CARS, PRIVATE_CARS] as readonly (readonly CarId[])[]) expect(list, id).not.toContain(id); expect(HOUSE_CARS).toContain(id); expect(CLASS[id], id).toBe(9);
+    for (const list of [CARS, RALLY_CARS, CROSS_CARS] as readonly (readonly CarId[])[]) expect(list, id).not.toContain(id); expect(PRIVATE_CARS as readonly CarId[]).toContain(id); expect(HOUSE_CARS).toContain(id); expect(CLASS[id], id).toBe(9);
     expect([mayEnter(id), RWC.may(id, true), RXWC.may(id, true)], id).toEqual([false, false, false]); for (const set of [CAR_PACE.off, CAR_PACE.on]) expect(set[id]?.length, id).toBe(MEASURED.length);
     for (const spec of [...STAGES, ...TRACKS]) expect(mayRace(id, spec, { rwc: false, rxwc: false }), `${id} ${spec.id}`).toBe(true);
   }

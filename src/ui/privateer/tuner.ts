@@ -4,7 +4,8 @@ import { CAR_SPEC } from '../../contracts.ts';
 import { CLASSES } from '../../shared/privateer/events.ts';
 import { FAULT, TROUBLE } from '../../shared/privateer/faults.ts';
 import { GROUNDS, ill, nameOf, troubles, withPart, withoutPart, type Motor } from '../../shared/privateer/motor.ts';
-import { GROUPS, cures, groupOf, partPrice, partWorth, steps, type GroupId } from '../../shared/privateer/parts.ts';
+import { GROUPS, cures, fits, groupOf, partPrice, partWorth, steps, type GroupId } from '../../shared/privateer/parts.ts';
+import { saddled } from '../../shared/privateer/cars.ts';
 import { seconds } from '../../shared/privateer/split-times.ts';
 import { SHELVES, EXTRA, EXTRAS, extraPrice, offered, type Drawing, type Extra, type Rack } from '../../shared/privateer/specials.ts';
 import { SYSTEMS, SYSTEM, has, missing, setting, type SystemId } from '../../shared/privateer/tech.ts';
@@ -30,7 +31,7 @@ function shelves(sh: Shell, m: Motor): Shelf[] {
   return (Object.keys(SHELVES) as Rack[]).flatMap((id): Shelf[] => {
     const tiles: Stock[] = []; let from: string | undefined;
     const name = id === 'engine' || id === 'gearbox' ? groupOf(m.id,id).name : id === 'guard' ? groupOf(m.id,'guard').name+' & safety' : SHELVES[id];
-    for (const g of GROUPS.filter(g => rackOf(g) === id)) {
+    for (const g of GROUPS.filter(g => rackOf(g) === id && fits(m.id, g))) {
       const n = m.parts[g] ?? 0, used = sh.book.shelf.includes(g);
       groupOf(m.id,g).steps.forEach(({ name,line },i) => {
         const step = i+1, key = g+step, there = step <= n, next = i === n;
@@ -46,7 +47,7 @@ function shelves(sh: Shell, m: Motor): Shelf[] {
       if (there && !from) from = x;
       tiles.push({ id:x, name,line,drawing, extra:x, there, note: there ? 'Fitted' : socket === 'charger' || socket === 'map' || socket === 'diff' || socket === 'drive' ? 'Alternative' : 'New', mark: there ? tick(true) : pounds(extraPrice(m.id,x)) });
     }
-    if (id === 'systems') for (const x of SYSTEMS) {
+    if (id === 'systems' && !saddled(m.id)) for (const x of SYSTEMS) {
       const { name,line,price } = SYSTEM[x], there = has(m,x);
       tiles.push({ id:x, name,line, system:x, drawing:'spark', there, note: there ? setting(m,x) ? 'On' : 'Off' : 'New', mark: there ? tick(true) : pounds(price) });
     }

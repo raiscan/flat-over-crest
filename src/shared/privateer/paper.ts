@@ -1,7 +1,7 @@
 /** The Saturday paper: cars for sale with two lines from their owners, somebody to haggle with, and a box of second-hand parts. A week's paper is always the same, however often it is opened. */
-import { CARS } from '../../contracts.ts';
-import { Rng, hash32, seedFromText } from '../rng.ts';
-import { forSale, lineOf, type PrivateCar } from './cars.ts';
+import { CARS, CAR_SPEC } from '../../contracts.ts';
+import { Rng, hash01, hash32, seedFromText } from '../rng.ts';
+import { apart, forSale, lineOf, type PrivateCar, odd } from './cars.ts';
 import { makerOf, carsOf, type Maker } from './makers.ts';
 import { COLOURS, asSold, colourOf, shownIn } from './paint.ts';
 import { canHave, FAULT, FAULTS, TROUBLE, type FaultId } from './faults.ts';
@@ -87,9 +87,10 @@ export function printPaper(seed: number, week: number, reach: number, edition: P
   }
   for (let i = ads.length - 1; i > 0; i--) { const j = rng.int(0, i); [ads[i], ads[j]] = [ads[j]!, ads[i]!]; }
   if (ads.length < 6 && week > 2 && rng.chance(0.6)) {
-    const more = edition === 'trade' || edition === 'current' ? stock.filter(id => !firstEdition.has(id)) : EXTRA[edition];
+    const more = edition === 'trade' || edition === 'current' ? stock.filter(id => !firstEdition.has(id) && !apart(id)) : EXTRA[edition];
     if (more.length) {
-      const drawn = rng.pick(more), id = last && more.includes(last) ? last : drawn;
+      // Something out of the ordinary turns up by a draw of its own, and leaves every other column as it was: a bike or a truck now and then, a Gale once in a long while
+      const drawn = rng.pick(more), luck = edition === 'current' && !last ? hash01(seed, week, 907) : 1, others = stock.filter(odd), id = luck < 0.02 ? 'gale' : luck < 0.34 ? others[(hash32(seed, week * 7) >>> 0) % others.length]! : last && more.includes(last) ? last : drawn;
       ads.push(advert(drawCar(id, rng, rng.range(0.05, 0.8)), rng, rng.range(0.9, 1.35), taken, price(id)));
     }
   }
@@ -170,9 +171,10 @@ export function listPrice(id: PrivateCar): number {
 
 /** One or two cars on the forecourt. A very small works takes its own car back every week. */
 export function forecourt(maker: Maker, seed: number, week: number): PrivateCar[] {
-  const ids = carsOf(maker); if (ids.length < 2) return ids;
+  const all = carsOf(maker).filter(id => !lineOf(id).newOnly), ids = all.filter(id => !apart(id)), rest = all.filter(apart), extra = rest.length ? [rest[(hash32(seed, week * 3 + 1) >>> 0) % rest.length]!] : []; // one bike or truck beside the cars
+  if (ids.length < 2) return [...ids, ...extra];
   const r = new Rng(hash32(seed, week), seedFromText(maker.name)), first = r.int(0, ids.length - 1);
-  return ids.filter((_, i) => i === first || i === (first + 1) % ids.length && (ids.length > 2 || r.chance(0.45)));
+  return [...ids.filter((_, i) => i === first || i === (first + 1) % ids.length && (ids.length > 2 || r.chance(0.45))), ...extra];
 }
 
 /** A used price includes the ramp and the guarantee. Even mending everything free would leave nothing in it for a trader. */

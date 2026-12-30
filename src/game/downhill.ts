@@ -16,6 +16,7 @@ export interface DownResult {
   place: number;
   fallen: boolean;
   record: boolean;
+  /** in the grown-up career: which of three */ tries?: number;
 }
 
 export const rosette = (place: number): Medal => place === 1 ? 'gold' : place <= (RUNNERS.length + 1) / 2 ? 'silver' : 'bronze';

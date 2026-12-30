@@ -254,6 +254,7 @@ export class HillScore implements Screen {
   private round = h('div', 'round foc-plate-d rise');
   private spoken: string[] = [];
   private returnRace?: () => void;
+  private tries = 0;
   private bar: ActionBar;
   readonly el: HTMLElement;
   constructor(private ctx: Ctx) {
@@ -262,8 +263,8 @@ export class HillScore implements Screen {
   }
   show(data: HillResult) {
     this.returnRace = undefined;
-    if ('down' in data) { this.spoken = downhillScore(this.board, this.round, data); return; }
-    const { hill, ride, round, record } = data;
+    if ('down' in data) { this.tries = data.tries ?? 3; this.spoken = downhillScore(this.board, this.round, data); return; }
+    const { hill, ride, round, record } = data; this.tries = round.tries.length;
     const { units } = this.ctx.settings();
     const medal = inShed(ride.bike) ? null : ribbon(hill, ride);
     const target = inGarage(ride.bike) ? hill.beat[ride.bike] : 0;
@@ -281,13 +282,18 @@ export class HillScore implements Screen {
       const m = tries[i];
       row.appendChild(h('div', m === round.best ? 'mark high' : 'mark', m ? score(m, units) : '–'));
     }
-    if (hill.hill === 'cheese' && round.best?.time != null) {
+    if (hill.hill === 'cheese' && round.best?.time != null && !this.ctx.host.privateer?.driving) {
       if (tries.length === 3) this.returnRace = () => this.ctx.host.startStage(hill, { bike: ride.bike, ghost: ghostOn(), down: true });
       else if (ride.time !== null) this.round.appendChild(h('div', 'next new', 'Race them down in Hills'));
     }
   }
   enter() {
     const { host } = this.ctx;
+    if (host.privateer?.driving) { // one entry, three tries, and then the prizes
+      const left = this.tries < 3;
+      this.bar.set([...(left ? [{ label: 'Next try', act: () => host.retry() }] : []), { label: left ? 'That will do' : 'To the prizes', act: () => host.privateer.handIn?.() }]);
+      return;
+    }
     const choices = [{ label: 'Again', act: () => host.retry() }, { label: 'Replay', act: () => host.watchReplay() }, { label: 'Hills', act: () => host.quit() }];
     if (this.returnRace) choices.splice(1, 0, { label: BACK, act: this.returnRace });
     this.bar.set(choices);
@@ -295,7 +301,8 @@ export class HillScore implements Screen {
     this.bar.el.querySelectorAll('button').forEach((el, i) => el.prepend(icon(icons[i])));
   }
   nav(input: NavInput) {
-    if (input === 'back') { this.ctx.host.sound('back'); this.ctx.host.quit(); }
+    if (this.ctx.host.privateer?.driving && (input === 'back' || input === 'start')) { if (input === 'start') this.bar.nav('ok'); }
+    else if (input === 'back') { this.ctx.host.sound('back'); this.ctx.host.quit(); }
     else if (input === 'start') this.ctx.host.retry();
     else this.bar.nav(input);
   }

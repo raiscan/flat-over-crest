@@ -1,7 +1,7 @@
 import { expect, spyOn, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
-import { ALL_CARS, CAR_SPEC, DEALER_ONLY } from '../../src/contracts.ts';
-import { PRIVATE_CARS, lineOf } from '../../src/shared/privateer/cars.ts';
+import { ALL_CARS, CAR_SPEC, DEALER_ONLY, isTruck } from '../../src/contracts.ts';
+import { PRIVATE_CARS, lineOf, saddled } from '../../src/shared/privateer/cars.ts';
 import { assemble } from '../../src/gfx/monsters/coach.ts';
 import { undress } from '../../src/gfx/people/omit.ts';
 import { hangs, qturn } from '../../src/gfx/car.ts';
@@ -92,7 +92,8 @@ test('every car carries as many extra lamps as the shop promises, in the right p
     lenses.sort((a, b) => a[0]! - b[0]!);
     const lamps = lenses.filter((mid, i) => !lenses.slice(0, i).some(l => Math.hypot(l[0]! - mid[0]!, l[1]! - mid[1]!) < .05));
     const { name, line } = groupOf(id, 'lamps').steps[0]!;
-    const count = name === 'Long-range headlamps' ? 0 : /pair/.test(line) ? 2 : /Two/.test(line) ? 3 : /Four/.test(line) ? 4 : -1;
+    const count = name === 'Long-range headlamps' || saddled(id) /* a better bulb */ ? 0 : /pair/.test(line) ? 2 : /Two/.test(line) ? 3 : /Four/.test(line) ? 4 : -1;
+    if (isTruck(id)) { expect(lamps.length, id).toBeGreaterThan(0); continue; } // one, four or six: the words fit them all
     expect(lamps.length, id).toBe(count);
     expect(lamps.filter(l => l[1]! > 1.5).length, id).toBe(name === 'Roof lamps' ? 4 : /on the roof/.test(line) ? 1 : 0);
   }

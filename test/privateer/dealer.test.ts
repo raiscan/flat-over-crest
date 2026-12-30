@@ -1,11 +1,11 @@
 import { expect, test } from 'bun:test';
 import { Privateer, type Toll } from '../../src/game/privateer.ts';
 import { CAR_SPEC } from '../../src/contracts.ts';
-import { ROOM, forSale } from '../../src/shared/privateer/cars.ts';
+import { ROOM, forSale, lineOf, odd, saddled } from '../../src/shared/privateer/cars.ts';
 import { MAKERS, carsOf } from '../../src/shared/privateer/makers.ts';
 import { MILE, secret, troubles } from '../../src/shared/privateer/motor.ts';
 import { COLOURS, shownIn } from '../../src/shared/privateer/paint.ts';
-import { GROUPS } from '../../src/shared/privateer/parts.ts';
+import { GROUPS, fits } from '../../src/shared/privateer/parts.ts';
 import { listPrice, printPaper, forecourt, quote, caller, dealer } from '../../src/shared/privateer/paper.ts';
 
 const KEY = 'foc.v1.privateer';
@@ -29,13 +29,13 @@ test('an old reader keeps the very car that was inspected, sold or bid for in ea
 test('every car in the window can turn up in a private sale, and belongs to just one maker', () => {
   const all = forSale().sort(), ads = new Set<string>();
   for (let w = 1; w <= 600; w++) for (const a of printPaper(7, w, 80000)) ads.add(a.motor.id);
-  expect([...ads].sort()).toEqual(all); expect(MAKERS.flatMap(carsOf).sort()).toEqual(all);
+  expect([...ads].sort()).toEqual(all.filter(id => !lineOf(id).newOnly)); expect(all.filter(id => lineOf(id).newOnly)).toEqual(['midge', 'peregrine']); expect(MAKERS.flatMap(carsOf).sort()).toEqual(all);
 });
 
 test('Saturday stock turns over, is repeatable and declares all its faults, including what the last owner kept quiet', () => {
   const offered = new Set<string>(); let dents = 0, changes = 0;
   for (const m of MAKERS) for (let w = 1; w <= 24; w++) {
-    const ids = forecourt(m, 1, w); expect([1, 2]).toContain(ids.length);
+    const ids = forecourt(m, 1, w); expect([1, 2, 3].includes(ids.length) && ids.filter(odd).length < 2 || !ids.length && carsOf(m).every(id => lineOf(id).newOnly)).toBe(true);
     for (const id of ids) {
       const o = quote(id, true, 1, w)!; offered.add(id);
       expect(quote(id, true, 1, w)).toEqual(o);
@@ -44,7 +44,8 @@ test('Saturday stock turns over, is repeatable and declares all its faults, incl
       for (const f of troubles(o.motor)) { expect(['body', 'synchros', 'exhaust']).toContain(f); expect(o.motor.ills[f]).toBeLessThan(0.5); dents++; }
     }
   }
-  expect(changes).toBeGreaterThan(300); expect(dents).toBeGreaterThan(5); expect([...offered].sort()).toEqual(forSale().sort());
+  expect(changes).toBeGreaterThan(300); expect(dents).toBeGreaterThan(5); expect([...offered].sort()).toEqual(forSale().filter(id => !lineOf(id).newOnly).sort());
+  for (const id of ['midge', 'peregrine'] as const) for (let w = 1; w <= 300; w++) expect(quote(id, true, w * 31, w)).toBeNull(); // never second-hand
 });
 
 test('no model pays for itself even after a free overhaul and eight weeks waiting for a generous caller', () => {
@@ -111,11 +112,12 @@ test('insurance takes the rest on a loan, even on the way back, with no charge f
 });
 
 test('a part never pays for a dealer car in the same week, including a discounted part and a tuning extra', () => {
-  for (const maker of MAKERS) for (const id of carsOf(maker)) for (const used of [false, true]) {
+  for (const maker of MAKERS) for (const id of carsOf(maker)) for (const used of lineOf(id).newOnly ? [false] : [false, true]) {
     let week = 1; while (week < 60 && !quote(id, used, 7, week)) week++;
     const ticket = quote(id, used, 7, week)!;
     for (const group of [...GROUPS, 'rack'] as const) {
-      const { book: p } = saved({ week, money: 1e6 }, () => true); // this reader has won every car
+      if (group === 'rack' ? saddled(id) : !fits(id, group)) continue;
+      const { book: p } = saved({ week, money: 1e6, signed: { l: 9, c: 9, n: 9, i: 9 } }, () => true); // this reader has won every car, and drives in the World class
       const m = p.take(ticket)!;
       if (group === 'rack') expect(p.change(m, 'rack')).toBe(true);
       else { p.shelf = [group]; expect(p.fit(m, group)).toBe(true); }
