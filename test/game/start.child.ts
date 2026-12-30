@@ -122,3 +122,19 @@ test('a failed load after a finished run still returns cleanly to menu phase and
   for (let i = 0; i < 4; i++) { if (!now(making).over) await finish(making); if (!now(drawing).over) await finish(drawing); }
   expect([g.game.state.screen, g.game.state.ready, g.game.state.stage?.id]).toEqual(['menu', true, 'glen-1']);
 });
+
+test('when the page has been updated behind the game it says so, and the button asks the page around it for the new version', async () => {
+  await finish(making); await finish(drawing);
+  const line = { textContent: '' }, button: any = { focus() {} }, panel = { hidden: true, querySelector: (q: string) => q === 'p' ? line : button }, how: unknown[] = [];
+  const { fetch } = g, { querySelector } = g.document; let status = 200;
+  Object.assign(g, { __PRINTS__: {}, claude: { hot: { restart: (o: unknown) => how.push(o) } }, fetch: async () => new Response('', { status }) });
+  g.document.querySelector = (q: string) => q === '#graphics-error' ? panel : querySelector(q);
+  const tryNose = async () => { await start(NOSE); await finish(making); now(drawing).fail(new Error('ground/ice.book.webp: 403')); await rest(20); };
+  try {
+    await tryNose(); expect([g.game.state.screen, toasts.length, panel.hidden]).toEqual(['hills', 1, true]); // the page is still there: only this road would not come
+    status = 403; await tryNose(); expect([g.game.state.screen, toasts.length, panel.hidden]).toEqual(['hills', 2, false]);
+    expect(line.textContent).toBe('There is a newer version of the game. Reload to get it. Everything you have won is kept.');
+    button.onclick(); expect(how).toEqual([{ required: 'hard-reload' }]);
+    expect(said.splice(0).length).toBe(2);
+  } finally { delete g.__PRINTS__; delete g.claude; g.fetch = fetch; g.document.querySelector = querySelector; }
+});

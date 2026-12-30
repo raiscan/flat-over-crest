@@ -17,7 +17,7 @@ import { bodyFor, team } from '../gfx/monsters/rack.ts';
 import { CO_DRIVER } from '../shared/codrivers.ts';
 import { mateOf } from '../shared/onesies.ts';
 import { factsOf } from '../shared/places.ts';
-import { expect, Overtaken, tidy } from '../shared/files.ts';
+import { expect, Overtaken, replaced, tidy } from '../shared/files.ts';
 import { LEVELS, ROADS, testOf } from '../shared/career.ts';
 import { fitted, oneSet } from '../shared/fit.ts';
 import { circuitFoes, FOES, foeOf, type Foe } from '../shared/foes.ts';
@@ -480,13 +480,23 @@ class Rally {
     this.world?.resize(Math.round(innerWidth * devicePixelRatio), Math.round(innerHeight * devicePixelRatio));
   };
 
+  /** Something did not come. If the page has been updated meanwhile, nothing new comes to this one any more, and trying again is no use. */
+  private async neverCame(words: string): Promise<void> {
+    this.ui.toast(words);
+    if (await replaced() && this.phase === 'menu' && !this.error) this.fail('There is a newer version of the game. Reload to get it. Everything you have won is kept.');
+  }
+
   private fail(message: string): void {
     this.error = message;
     const panel = document.querySelector<HTMLDivElement>('#graphics-error')!;
     panel.hidden = false;
     panel.querySelector('p')!.textContent = message;
     // nothing else runs any more, so the keys and the controller are asked right here
-    const again = () => location.reload(), button = panel.querySelector('button')!;
+    const button = panel.querySelector('button')!, again = () => {
+      // On a hosted page the game sits in a frame. Only the page around it can bring a newer version; the frame alone would ask for the old one.
+      const host = (window as { claude?: { hot?: { restart?(how: { required: 'hard-reload' }): void } } }).claude?.hot;
+      if (host?.restart) { host.restart({ required: 'hard-reload' }); setTimeout(() => location.reload(), 4000); } else location.reload();
+    };
     button.onclick = again; button.focus();
     window.addEventListener('keydown', e => { if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') { e.preventDefault(); e.stopImmediatePropagation(); again(); } }, true);
     let held = true; // A may still be down from driving: it has to be let go first
@@ -534,7 +544,7 @@ class Rally {
   private async rollOut(): Promise<void> {
     const turn = ++this.roll;
     this.ui.waiting('Rolling out the car');
-    try { await this.world!.carReady(); } catch (error) { console.warn('This car could not be fetched', error); this.ui.toast('This car is stuck in traffic. Try again.'); }
+    try { await this.world!.carReady(); } catch (error) { console.warn('This car could not be fetched', error); void this.neverCame('This car is stuck in traffic. Try again.'); }
     if (turn === this.roll) this.ui.waiting(null);
   }
 
@@ -774,7 +784,7 @@ class Rally {
     }).catch(error => {
       if (request !== this.request) return;
       console.error(error);
-      if (race) { this.quit(undefined, undefined, true); this.ui.toast('This stage could not load. Try again.'); }
+      if (race) { this.quit(undefined, undefined, true); void this.neverCame('This stage could not load. Try again.'); }
       else setTimeout(() => { if (request === this.request && !this.current && !this.error) void this.queue(spec, request, false); }, 5000); // nobody asked for this one: it simply comes later
     }).finally(() => {
       if (this.loading === load) this.building = null;
