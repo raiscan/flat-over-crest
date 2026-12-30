@@ -88,6 +88,8 @@ export function bend(row: readonly number[], out = new Float64Array(16*12)) {
   return out;
 }
 export const bent = BENDS.map(row => bend(row));
+/** In every grip: the middle of the palm, then the ends of thumb, first, middle and little finger. */
+export const ENDS = bent.map(m => [[0, .085, .015], ...[0, 1, 2, 4].map(f => [0, 1, 2].map(r => { const o = (3 + 3*f)*12 + 4*r, t = TIPS[f]; return m[o]*t[0] + m[o+1]*t[1] + m[o+2]*t[2] + m[o+3]; }))]);
 
 /** Where a thing sits in the hand that holds it: its middle and two of its directions. */
 export interface Seat { o: V3; a: V3; b: V3 }

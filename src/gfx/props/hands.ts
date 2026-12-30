@@ -1,4 +1,4 @@
-import { Grip, SEATS, type Seat } from './grip.ts';
+import { ENDS, Grip, SEATS, type Seat } from './grip.ts';
 
 /**
  * Arms, wrists and hands of the people at the road. Everything here is a right arm, in metres and in the resting trunk: x runs outwards,
@@ -120,26 +120,38 @@ export function carry(side: number, w: number, style: number, grip: Grip, ox: nu
  * A thing for both hands has to be where both get to: with their arms, and beside the neighbours. First what each of them holds, that far
  * from the middle of the thing (x outwards for either, as in carry()); then shared() moves the middle there and leaves it in V.
  */
-const pair = new Float64Array(14);
+const pair = new Float64Array(14); let agreed = false;
+/** Both hands are where shared() has put them, and neither gives way by itself. */
+export function agree(yes: boolean) { agreed = yes; }
 export function half(side: number, style: number, grip: Grip, x: number, y: number, z: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number) {
   const o = 7 * side, s = side ? 1 : -1; seize(style, grip, ax, ay, az, bx, by, bz); pair[o] = s * (x - V[0]); pair[o + 1] = y - V[1]; pair[o + 2] = z - V[2]; pair[o + 6] = .045 + (WIDE[grip] ?? 0);
   rotate(Q, 0, 0, FINGERS * handSize(style), 0); pair[o + 3] = s * V[0]; pair[o + 4] = V[1]; pair[o + 5] = V[2];
 }
 export function shared(style: number, x: number, y: number, z: number) {
-  const i = style * ARM, full = armLength(style);
-  for (let pass = 0; pass < 6; pass++) for (let side = 0; side < 2; side++) {
-    const o = 7 * side, dx = x + pair[o] - (side ? 1 : -1) * arms[i], dy = y + pair[o + 1] - arms[i + 1], dz = z + pair[o + 2] - arms[i + 2], d = sqrt(dx * dx + dy * dy + dz * dz) + 1e-6, k = 1 - max(NEAR * full, min(.985 * full, d)) / d; x -= dx * k; y -= dy * k; z -= dz * k;
-    for (let j = 0; j < 4 * many; j += 4) {
-      const a = borders[j], b = borders[j + 1], c = borders[j + 2], over = a * (x + pair[o]) + b * (y + pair[o + 1]) + c * (z + pair[o + 2]) + max(0, a * pair[o + 3] + b * pair[o + 4] + c * pair[o + 5]) + pair[o + 6] - borders[j + 3];
-      if (over > 0) { x -= a * over; y -= b * over; z -= c * over; }
+  const i = style * ARM, full = armLength(style); let near = 0;
+  for (let pass = -1; pass < 6; pass++) {
+    const wasX = x, wasY = y, wasZ = z;
+    for (let side = 0; side < 2; side++) {
+      const o = 7 * side;
+      if (pass >= 0) {
+        const dx = x + pair[o] - (side ? 1 : -1) * arms[i], dy = y + pair[o + 1] - arms[i + 1], dz = z + pair[o + 2] - arms[i + 2], d = sqrt(dx * dx + dy * dy + dz * dz) + 1e-6, k = 1 - max(NEAR * full, min(.985 * full, d)) / d; x -= dx * k; y -= dy * k; z -= dz * k;
+        for (let j = 0; j < 4 * many; j += 4) {
+          const a = borders[j], b = borders[j + 1], c = borders[j + 2], over = a * (x + pair[o]) + b * (y + pair[o + 1]) + c * (z + pair[o + 2]) + max(0, a * pair[o + 3] + b * pair[o + 4] + c * pair[o + 5]) + pair[o + 6] - borders[j + 3];
+          if (over > 0) { x -= a * over; y -= b * over; z -= c * over; }
+        }
+      }
+      hand[0] = x + pair[o]; hand[1] = y + pair[o + 1]; hand[2] = z + pair[o + 2]; leave(side, pair[o + 3], pair[o + 4], pair[o + 5], 1, pass < 0, true);
+      x = hand[0] - pair[o]; y = hand[1] - pair[o + 1]; z = hand[2] - pair[o + 2];
+      const far = inside(x, y, z, .05, 1, true); if (pass < 0) near = far; else if (far > near) z -= far - near; // the thing itself, before the face
     }
+    if (pass >= 0 && abs(x - wasX) + abs(y - wasY) + abs(z - wasZ) < 1e-6) break;
   }
   V[0] = x; V[1] = y; V[2] = z;
 }
 
 /** The head's own turn in the trunk. Then a way or a point in front of the face, seen from the neck and coming along with it (x to the right). */
-const nod = new Float64Array(4); let neckY = 0, neckZ = 0;
-export function head(q: ArrayLike<number>, y: number, z: number) { for (let k = 0; k < 4; k++) nod[k] = q[k]; neckY = y; neckZ = z; }
+const nod = new Float64Array(4), skull = new Float64Array(3); let neckY = 0, neckZ = 0, egg = 1;
+export function head(q: ArrayLike<number>, y: number, z: number, large: number) { for (let k = 0; k < 4; k++) nod[k] = q[k]; neckY = y; neckZ = z; egg = large; before(0, .09 * egg, -.036 * egg); skull.set(V); }
 export function ahead(x: number, y: number, z: number) { rotate(nod, 0, x, y, z); }
 export function before(x: number, y: number, z: number) { rotate(nod, 0, x, y, z); V[1] += neckY; V[2] += neckZ; }
 
@@ -173,9 +185,9 @@ export function place(data: Float32Array, base: number, joint: number, parent: n
  * right, and how far the owner's side goes. No elbow, hand or finger crosses it. But an arm always keeps some place `beside` its own
  * body, which goes `wide` to the side and `deep` to the front.
  */
-const borders = new Float64Array(4 * 12); let many = 0, wide = 0, deep = 0, high = 0;
-/** Before the arms of the next one: how large the body is, nobody beside it yet, and so many seconds since their last picture. */
-export function begin(seconds: number, style: number, x: number, z: number) { many = 0; wide = x; deep = z; high = arms[style * ARM + 1]; passed = seconds; }
+const borders = new Float64Array(4 * 12); let many = 0, wide = 0, deep = 0, high = 0, hips = 0, seat = 0;
+/** Before the arms of the next one: how large the body is at the waist, to the front and at the hips, how high those are, nobody beside it yet, and so many seconds since their last picture. */
+export function begin(seconds: number, style: number, x: number, z: number, below: number, hipY: number) { many = 0; wide = x; deep = z; hips = below; seat = hipY; high = arms[style * ARM + 1]; passed = seconds; }
 export function border(x: number, y: number, z: number, far: number, beside: number) {
   if (many === 12 || far > 1.05) return; far = max(far, sqrt(x * x * wide * wide + z * z * deep * deep) + y * high + beside);
   borders[4 * many] = x; borders[4 * many + 1] = y; borders[4 * many + 2] = z; borders[4 * many++ + 3] = far;
@@ -184,6 +196,45 @@ export function border(x: number, y: number, z: number, far: number, beside: num
 const CHEST = .05, FINGERS = .18, NEAR = .30;
 /** What sticks out beside the hand that holds it. */
 const WIDE: Partial<Record<Grip, number>> = { [Grip.Side]: .06, [Grip.Pole]: .02, [Grip.Can]: .02, [Grip.Wave]: .03 };
+
+/**
+ * The own body as a hand feels it: the trunk an oval that narrows from the shoulders to the neck, the head an egg. The way out for a point so
+ * thick is left in `out`, straight from the middle or, for what both hands hold, to the front; how long it is comes back. x runs to the
+ * right, or outwards for the arm on side s.
+ */
+const out = new Float64Array(3), hand = new Float64Array(3), meant = new Float64Array(4), BEHIND = .14, THICK = [.02, .035];
+function inside(x: number, y: number, z: number, thick: number, s: number, front: boolean) {
+  const up = (y - high) / (neckY - high); let a = x, b = 0, c = z, w = 1, d = 1, h = 1, q = 1;
+  if (up < 1) {
+    const k = 1 - .55 * max(0, up); w = wide * k + (hips - wide) * max(0, min(1, (seat + .08 - y) * 12)) + thick; d = (z < 0 ? deep : BEHIND) * k + thick;
+    q = x * x / (w * w) + z * z / (d * d); if (front) d = deep * k + thick;
+  }
+  if (q >= 1) {
+    a -= s * skull[0]; b = y - skull[1]; c -= skull[2]; w = d = .10 * egg + thick; h = .125 * egg + thick;
+    q = (a * a + c * c) / (w * w) + b * b / (h * h); if (q >= 1) return 0;
+  }
+  if (front) { out[0] = out[1] = 0; out[2] = -c - d * sqrt(max(0, 1 - a * a / (w * w) - b * b / (h * h))); return max(0, -out[2]); }
+  const k = 1 / max(.1, sqrt(q)) - 1; out[0] = a * k; out[1] = b * k; out[2] = c * k; return k * sqrt(a * a + b * b + c * c);
+}
+/** The arm to a wrist in `hand`: the way there and how long it is, how far along it and beside it the elbow is, and which way. In V what fingers do from there: those that are turned to something reach on that way, others along the forearm. */
+const line = new Float64Array(9);
+function bend(o: number, w: number) {
+  const a = arms[o + 9], b = arms[o + 10], full = a + b, held = wish[w + HELD], long = FINGERS * arms[o + 20];
+  let x = hand[0] - arms[o], y = hand[1] - arms[o + 1], z = hand[2] - arms[o + 2], d = sqrt(x * x + y * y + z * z); if (d < 1e-4) { x = z = 0; y = -full; d = full; }
+  const len = min(full * .994, max(full * NEAR, d)), u = (len * len + a * a - b * b) / (2 * len), h = sqrt(max(0, a * a - u * u)); x /= d; y /= d; z /= d;
+  let px = wish[w + 3], py = wish[w + 4], pz = wish[w + 5]; const along = px * x + py * y + pz * z; px -= along * x; py -= along * y; pz -= along * z; const l = sqrt(px * px + py * py + pz * pz) || 1; px /= l; py /= l; pz /= l;
+  line[0] = x; line[1] = y; line[2] = z; line[3] = len; line[4] = u; line[5] = h; line[6] = px; line[7] = py; line[8] = pz;
+  rotate(wish, w + TURN, 0, long * held, 0); const t = (1 - held) * long / b; V[0] += (x * (len - u) - px * h) * t; V[1] += (y * (len - u) - py * h) * t; V[2] += (z * (len - u) - pz * h) * t;
+}
+/** The hand whose wrist is in `hand`, with fingers that way, leaves the own body as far as its gesture did not mean to be there. First that is noted (`note`). Was there anything to do? */
+function leave(side: number, fx: number, fy: number, fz: number, s: number, note: boolean, front = false) {
+  let went = false;
+  for (let k = 0; k < 2; k++) {
+    const far = inside(hand[0] + .5 * k * fx, hand[1] + .5 * k * fy, hand[2] + .5 * k * fz, THICK[k], s, front), i = 2 * side + k;
+    if (note) meant[i] = far; else if (far > meant[i]) { const t = 1 - meant[i] / far; hand[0] += out[0] * t; hand[1] += out[1] * t; hand[2] += out[2] * t; went = true; }
+  }
+  return went;
+}
 
 /** Where both hands have got to, for the second one to join in: a quaternion, the wrist and the size. */
 const got = new Float64Array(16);
@@ -198,7 +249,7 @@ export function way(side: number, x: number, y: number, z: number) { rotate(got,
  * For that they look at their last picture, unless it is more than a second old. The elbow's place and the forearm's turn are kept in the
  * unused fourth numbers of trunk and legs.
  */
-const MOVE = 5, ELBOW = 10, ROLL = 14, HAND = 18, KEPT = [0, 5, 6, 7, 8, 9, 10, 11].map(joint => ROOT + joint * 8 + 7); let passed = 9;
+const MOVE = 5, ELBOW = 10, HURRY = 2.5, ROLL = 14, HAND = 18, KEPT = [0, 5, 6, 7, 8, 9, 10, 11].map(joint => ROOT + joint * 8 + 7); let passed = 9;
 /** The last picture's arm as today's trunk sees it: the turn of the hand, the wrist, the elbow (from the shoulder), the forearm's turn. */
 const last = new Float64Array(11), back = new Float64Array(4);
 function recall(data: Float32Array, base: number, side: number, s: number) {
@@ -214,26 +265,33 @@ const mirror = (s: number) => { if (s < 0) { Q[1] = -Q[1]; Q[2] = -Q[2]; } };
 export function arm(data: Float32Array, base: number, style: number, side: number) {
   const o = style * ARM, w = side * SLOT, s = side ? 1 : -1, joint = 2 + side * 2;
   const sx = arms[o], sy = arms[o + 1], sz = arms[o + 2], a = arms[o + 9], b = arms[o + 10], full = a + b, old = passed < 1; if (old) recall(data, base, side, s);
-  let hx = wish[w] - sx, hy = wish[w + 1] - sy, hz = wish[w + 2] - sz, d = sqrt(hx * hx + hy * hy + hz * hz);
-  if (many) {
-    // Fingers that are turned to something reach on from the wrist. Others go the way of the arm, and that turns when the wrist gives way.
-    const g = w + GRIP, held = wish[w + HELD], long = FINGERS * arms[o + 20], thick = .045 + (WIDE[wish[g] as Grip] ?? 0) * (1 - wish[g + 2]) + (WIDE[wish[g + 1] as Grip] ?? 0) * wish[g + 2], on = 1 + (1 - held) * long / (d + .01);
-    rotate(wish, w + TURN, 0, long * held, 0); const lx = V[0], ly = V[1], lz = V[2];
-    for (let pass = 0; pass < 2; pass++) for (let i = 0; i < many; i++) {
-      const x = s * borders[4 * i], y = borders[4 * i + 1], z = borders[4 * i + 2], left = borders[4 * i + 3] - x * sx - y * sy - z * sz - max(0, x * lx + y * ly + z * lz) - thick;
-      const over = x * hx + y * hy + z * hz - (left > 0 ? left / on : left); if (over > 0) { hx -= x * over; hy -= y * over; hz -= z * over; }
+  hand[0] = wish[w]; hand[1] = wish[w + 1]; hand[2] = wish[w + 2]; const g = w + GRIP; bend(o, w); leave(side, V[0], V[1], V[2], s, true);
+  if (many && !agreed) {
+    const thick = .045 + (WIDE[wish[g] as Grip] ?? 0) * (1 - wish[g + 2]) + (WIDE[wish[g + 1] as Grip] ?? 0) * wish[g + 2];
+    const least = min(.85 * line[3], .62 * full); // an arm that is pushed in swings down or up, and at the height of the shoulder to the front: it doesn't fold like a wing
+    for (let pass = 0; pass < 3; pass++) {
+      let went = false;
+      for (let i = 0; i < 4 * many; i += 4) {
+        const x = s * borders[i], y = borders[i + 1], z = borders[i + 2], over = x * hand[0] + y * hand[1] + z * hand[2] + max(0, x * V[0] + y * V[1] + z * V[2]) + thick - borders[i + 3];
+        if (over > 0) { hand[0] -= x * over; hand[1] -= y * over; hand[2] -= z * over; went = true; }
+      }
+      const y = hand[1] - sy, z = hand[2] - sz, rest = least * least - (hand[0] - sx) ** 2 - z * z;
+      if (y * y < rest) { const c = sqrt(rest), t = max(-1, min(1, y / (.75 * c))); hand[1] = sy + c * t; hand[2] += abs(z) - sqrt(z * z + rest * (1 - t * t)); went = true; }
+      if (went) bend(o, w);
+      if (leave(side, V[0], V[1], V[2], s, false)) bend(o, w); else if (!went) break;
     }
-    d = sqrt(hx * hx + hy * hy + hz * hz);
   }
   if (old) {
-    const x = last[4] - sx, y = last[5] - sy, z = last[6] - sz, far = sqrt((hx - x) ** 2 + (hy - y) ** 2 + (hz - z) ** 2);
-    if (far > MOVE * passed) { const k = MOVE * passed / far; hx = x + (hx - x) * k; hy = y + (hy - y) * k; hz = z + (hz - z) * k; d = sqrt(hx * hx + hy * hy + hz * hz); }
+    const x = hand[0] - last[4], y = hand[1] - last[5], z = hand[2] - last[6], k = MOVE * passed / sqrt(x * x + y * y + z * z);
+    if (k < 1) {
+      hand[0] = last[4]; hand[1] = last[5]; hand[2] = last[6]; bend(o, w); const a = meant[2 * side], b = meant[2 * side + 1]; leave(side, V[0], V[1], V[2], s, true); // out of a pocket, say, no faster than an arm moves
+      meant[2 * side] = max(a, meant[2 * side] - .5 * MOVE * passed); meant[2 * side + 1] = max(b, meant[2 * side + 1] - .5 * MOVE * passed);
+      hand[0] += x * k; hand[1] += y * k; hand[2] += z * k; bend(o, w); leave(side, V[0], V[1], V[2], s, false);
+      const X = hand[0] - last[4], Y = hand[1] - last[5], Z = hand[2] - last[6], far = 1.1 * MOVE * passed / sqrt(X * X + Y * Y + Z * Z); if (far < 1) { hand[0] = last[4] + X * far; hand[1] = last[5] + Y * far; hand[2] = last[6] + Z * far; }
+      bend(o, w);
+    }
   }
-  if (d < 1e-4) { hy = -full; hx = hz = 0; d = full; }
-  const len = min(full * .994, max(full * NEAR, d)); hx /= d; hy /= d; hz /= d;
-  let px = wish[w + 3], py = wish[w + 4], pz = wish[w + 5]; const along = px * hx + py * hy + pz * hz;
-  px -= along * hx; py -= along * hy; pz -= along * hz; const pl = sqrt(px * px + py * py + pz * pz) || 1; px /= pl; py /= pl; pz /= pl;
-  const u = (len * len + a * a - b * b) / (2 * len), h = sqrt(max(0, a * a - u * u));
+  const hx = line[0], hy = line[1], hz = line[2], len = line[3], u = line[4], h = line[5]; let px = line[6], py = line[7], pz = line[8];
   let lx = px, ly = py, lz = pz; // where the elbow was, seen along the arm as it is now: that of a bent arm keeps its place, that of a straight one its side
   if (old) {
     const vx = last[4] - sx, vy = last[5] - sy, vz = last[6] - sz, m = (last[7] * vx + last[8] * vy + last[9] * vz) / (vx * vx + vy * vy + vz * vz + 1e-6);
@@ -241,23 +299,24 @@ export function arm(data: Float32Array, base: number, style: number, side: numbe
     x += t * vx; y += t * vy; z += t * vz; const k = x * hx + y * hy + z * hz; x -= k * hx; y -= k * hy; z -= k * hz; const l = sqrt(x * x + y * y + z * z);
     if (l > .003) { lx = x / l; ly = y / l; lz = z / l; }
   }
-  if (h > .01) for (let i = 0; i <= many; i++) { // the elbow turns round the line from shoulder to wrist until it is on its own side, and an arm across the chest until it lies before it, not in it
-    let x = 0, y = 0, z = 0, far = 0, least = -.35;
-    if (i < many) { x = s * borders[4 * i]; y = borders[4 * i + 1]; z = borders[4 * i + 2]; far = borders[4 * i + 3] - .055; }
-    else {
-      const a = sx + hx * u + px * h, b = sz + hz * u + pz * h, w = wide + CHEST, d = deep + CHEST; if (a > .8 * wide || hy * u + py * h > .06 || a * a / (w * w) + b * b / (d * d) >= 1) break;
-      x = -a / (w * w); z = max(.02, -b) / (d * d); const l = sqrt(x * x + z * z); x /= l; z /= l; far = -sqrt(x * x * w * w + z * z * d * d); least = -1;
+  if (h > .01) for (let again = 0; again < 2; again++) {
+    for (let i = 0; i <= many; i++) { // the elbow turns round the line from shoulder to wrist until it is on its own side, and an arm across the chest until it lies before it, not in it
+      let x = 0, y = 0, z = 0, far = 0, least = -.35;
+      if (i < many) { x = s * borders[4 * i]; y = borders[4 * i + 1]; z = borders[4 * i + 2]; far = borders[4 * i + 3] - .055; }
+      else {
+        const a = sx + hx * u + px * h, b = sz + hz * u + pz * h, w = wide + CHEST, d = deep + CHEST; if (a > .8 * wide || hy * u + py * h > .06 || a * a / (w * w) + b * b / (d * d) >= 1) break;
+        x = -a / (w * w); z = max(.02, -b) / (d * d); const l = sqrt(x * x + z * z); x /= l; z /= l; far = -sqrt(x * x * w * w + z * z * d * d); least = -1;
+      }
+      const k = x * hx + y * hy + z * hz; let qx = x - k * hx, qy = y - k * hy, qz = z - k * hz; const ql = sqrt(qx * qx + qy * qy + qz * qz);
+      if (ql < .1) continue; qx /= ql; qy /= ql; qz /= ql;
+      const most = max(least, (far - x * (sx + hx * u) - y * (sy + hy * u) - z * (sz + hz * u)) / (h * ql)), now = px * qx + py * qy + pz * qz; if (now <= most) continue;
+      // Two ways lead round. The last one stays until the other is clearly shorter.
+      const rx = hy * qz - hz * qy, ry = hz * qx - hx * qz, rz = hx * qy - hy * qx, rest = sqrt(1 - most * most) * (px * rx + py * ry + pz * rz + .5 * (lx * rx + ly * ry + lz * rz) < 0 ? -1 : 1);
+      px = qx * most + rx * rest; py = qy * most + ry * rest; pz = qz * most + rz * rest;
     }
-    const k = x * hx + y * hy + z * hz; let qx = x - k * hx, qy = y - k * hy, qz = z - k * hz; const ql = sqrt(qx * qx + qy * qy + qz * qz);
-    if (ql < .1) continue; qx /= ql; qy /= ql; qz /= ql;
-    const most = max(least, (far - x * (sx + hx * u) - y * (sy + hy * u) - z * (sz + hz * u)) / (h * ql)), now = px * qx + py * qy + pz * qz; if (now <= most) continue;
-    // Two ways lead round. The last one stays until the other is clearly shorter.
-    const rx = hy * qz - hz * qy, ry = hz * qx - hx * qz, rz = hx * qy - hy * qx, rest = sqrt(1 - most * most) * (px * rx + py * ry + pz * rz + .5 * (lx * rx + ly * ry + lz * rz) < 0 ? -1 : 1);
-    px = qx * most + rx * rest; py = qy * most + ry * rest; pz = qz * most + rz * rest;
-  }
-  if (old) {
-    const turn = atan2(hx * (ly * pz - lz * py) + hy * (lz * px - lx * pz) + hz * (lx * py - ly * px), lx * px + ly * py + lz * pz), most = ELBOW * passed;
-    if (abs(turn) > most) { const c = cos(most), t = turn < 0 ? -sin(most) : sin(most); px = lx * c + (hy * lz - hz * ly) * t; py = ly * c + (hz * lx - hx * lz) * t; pz = lz * c + (hx * ly - hy * lx) * t; }
+    if (!old) break;
+    const turn = atan2(hx * (ly * pz - lz * py) + hy * (lz * px - lx * pz) + hz * (lx * py - ly * px), lx * px + ly * py + lz * pz), most = ELBOW * passed * (again ? HURRY : 1); if (abs(turn) <= most) break;
+    const c = cos(most), t = turn < 0 ? -sin(most) : sin(most); px = lx * c + (hy * lz - hz * ly) * t; py = ly * c + (hz * lx - hx * lz) * t; pz = lz * c + (hx * ly - hy * lx) * t; // and from there once more: rather fast than in somebody else
   }
   const ex = hx * u + px * h, ey = hy * u + py * h, ez = hz * u + pz * h, kept = side * 4; data[base + KEPT[kept]] = ex; data[base + KEPT[kept + 1]] = ey; data[base + KEPT[kept + 2]] = ez;
   const nx = py * hz - pz * hy, ny = pz * hx - px * hz, nz = px * hy - py * hx; // the hinge
@@ -271,11 +330,20 @@ export function arm(data: Float32Array, base: number, style: number, side: numbe
   const Tx = tx * ct - nx * st, Ty = ty * ct - ny * st, Tz = tz * ct - nz * st, Px = -nx * ct - tx * st, Py = -ny * ct - ty * st, Pz = -nz * ct - tz * st;
   const Fx = fx * cf + Px * sf, Fy = fy * cf + Py * sf, Fz = fz * cf + Pz * sf;
   turnFrame(FORE[0], FORE[1], FORE[2], SIDE[0], SIDE[1], SIDE[2], Fx * cl + Tx * sl, Fy * cl + Ty * sl, Fz * cl + Tz * sl, Tx * cl - Fx * sl, Ty * cl - Fy * sl, Tz * cl - Fz * sl);
-  const g = side * 8, share = wish[w + HELD]; let q0 = Q[0], q1 = Q[1], q2 = Q[2], q3 = Q[3];
+  const at = side * 8, share = wish[w + HELD]; let q0 = Q[0], q1 = Q[1], q2 = Q[2], q3 = Q[3];
   if (share > 0) {
     const r = w + TURN, t = q0 * wish[r] + q1 * wish[r + 1] + q2 * wish[r + 2] + q3 * wish[r + 3] < 0 ? -share : share;
     q0 += wish[r] * t - q0 * share; q1 += wish[r + 1] * t - q1 * share; q2 += wish[r + 2] * t - q2 * share; q3 += wish[r + 3] * t - q3 * share;
     const l = 1 / sqrt(q0 * q0 + q1 * q1 + q2 * q2 + q3 * q3); q0 *= l; q1 *= l; q2 *= l; q3 *= l;
+  }
+  // A hand that isn't where its gesture wants it might go into the own body with its palm or a finger. It lies down there instead.
+  const X = sx + hx * len, Y = sy + hy * len, Z = sz + hz * len, off = min(1, 25 * sqrt((X - wish[w]) ** 2 + (Y - wish[w + 1]) ** 2 + (Z - wish[w + 2]) ** 2) - .25), ends = ENDS[wish[wish[g + 2] < .5 ? g : g + 1]];
+  if (off > 0 && ends && !agreed) for (let i = 0; i < 5; i++) {
+    const e = ends[i], z = arms[o + 20]; Q[0] = q0; Q[1] = q1; Q[2] = q2; Q[3] = q3; rotate(Q, 0, e[0] * z, e[1] * z, e[2] * z);
+    const vx = V[0], vy = V[1], vz = V[2]; if (!inside(X + vx, Y + vy, Z + vz, i ? .01 : .03, s, false)) continue;
+    const mx = vx + out[0] * off, my = vy + out[1] * off, mz = vz + out[2] * off; let a = vy * mz - vz * my, b = vz * mx - vx * mz, c = vx * my - vy * mx, d = vx * mx + vy * my + vz * mz + sqrt((vx * vx + vy * vy + vz * vz) * (mx * mx + my * my + mz * mz));
+    const l = 1 / sqrt(a * a + b * b + c * c + d * d); a *= l; b *= l; c *= l; d *= l;
+    q0 = d * Q[0] + a * Q[3] + b * Q[2] - c * Q[1]; q1 = d * Q[1] - a * Q[2] + b * Q[3] + c * Q[0]; q2 = d * Q[2] + a * Q[1] - b * Q[0] + c * Q[3]; q3 = d * Q[3] - a * Q[0] - b * Q[1] - c * Q[2];
   }
   if (old) {
     const t = last[0] * q0 + last[1] * q1 + last[2] * q2 + last[3] * q3, turn = 2 * acos(min(1, abs(t))), most = HAND * passed;
@@ -284,10 +352,10 @@ export function arm(data: Float32Array, base: number, style: number, side: numbe
       const l = 1 / sqrt(q0 * q0 + q1 * q1 + q2 * q2 + q3 * q3); q0 *= l; q1 *= l; q2 *= l; q3 *= l;
     }
   }
-  got[g] = q0; got[g + 1] = q1; got[g + 2] = q2; got[g + 3] = q3; got[g + 4] = sx + hx * len; got[g + 5] = sy + hy * len; got[g + 6] = sz + hz * len; got[g + 7] = arms[o + 20];
+  got[at] = q0; got[at + 1] = q1; got[at + 2] = q2; got[at + 3] = q3; got[at + 4] = X; got[at + 5] = Y; got[at + 6] = Z; got[at + 7] = arms[o + 20];
 
   // The two bones of a forearm turn round each other: most of a turn of the hand is spread along it.
-  rotate(got, g, FORE[0], FORE[1], FORE[2]); const vx = V[0], vy = V[1], vz = V[2]; rotate(got, g, SIDE[0], SIDE[1], SIDE[2]);
+  rotate(got, at, FORE[0], FORE[1], FORE[2]); const vx = V[0], vy = V[1], vz = V[2]; rotate(got, at, SIDE[0], SIDE[1], SIDE[2]);
   const k = (V[0] * fx + V[1] * fy + V[2] * fz) / max(.05, 1 + vx * fx + vy * fy + vz * fz), rx = V[0] - k * (vx + fx), ry = V[1] - k * (vy + fy), rz = V[2] - k * (vz + fz);
   let roll = max(-1.6, min(1.5, atan2(-(rx * nx + ry * ny + rz * nz), rx * tx + ry * ty + rz * tz))) * SHARE;
   if (old) roll = max(last[10] - ROLL * passed, min(last[10] + ROLL * passed, roll));
@@ -296,7 +364,7 @@ export function arm(data: Float32Array, base: number, style: number, side: numbe
   mirror(s); place(data, base, joint + 1, 0, s * arms[o + 3], arms[o + 4], arms[o + 5], s * (sx + ex), sy + ey, sz + ez);
 
   Q[0] = q0; Q[1] = q1; Q[2] = q2; Q[3] = q3; mirror(s);
-  place(data, base, 12 + side, 0, 0, 0, 0, s * got[g + 4], got[g + 5], got[g + 6]);
+  place(data, base, 12 + side, 0, 0, 0, 0, s * got[at + 4], got[at + 5], got[at + 6]);
   data[base + ROOT + (12 + side) * 8 + 7] = wish[w + GRIP] * 32 + wish[w + GRIP + 1] + .999 * max(0, min(1, wish[w + GRIP + 2]));
 }
 /** A point of the hand goes there, fingers this way, palm that way. */

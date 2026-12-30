@@ -33,9 +33,15 @@ const away = (p: Spectator) => p.escaping || p.x !== p.homeX || p.z !== p.homeZ;
 /** On a stand nobody moves. A catcher at the foot of the cheese hill has a floor too, but goes to every wheel. */
 const seated = (p: Spectator) => p.floor !== undefined && !p.duty;
 /** Whoever does not give way: a helper at work, and at a wall whoever stands at home. */
-const still = (p: Spectator) => !!p.duty || !!p.walled && !away(p);
-/** After a push: out of the car's way again, and on the ground. */
-const settle = (p: Spectator, ground: Ground) => { if (p.car) keepClear(p, p.car); p.y = ground.height(p.x, p.z); };
+const still = (p: Spectator) => !!p.duty || !!p.walls && !away(p);
+/** A push takes nobody nearer to the wall they stand at, or through it. After it they are out of the car's way again, and on the ground. */
+function push(p: Spectator, x: number, z: number, ground: Ground) {
+  if (p.walls) for (const [x0, z0, x1, z1, r] of p.walls) {
+    const dx = x1 - x0, dz = z1 - z0, t = Math.max(0, Math.min(1, ((p.x - x0) * dx + (p.z - z0) * dz) / (dx * dx + dz * dz || 1))), a = p.x - x0 - dx * t, b = p.z - z0 - dz * t, d = Math.sqrt(a * a + b * b) || 1;
+    const over = -(x * a + z * b) / d - Math.max(0, d - r - WALL); if (over > 0) { x += a / d * over; z += b / d * over; }
+  }
+  p.x += x; p.z += z; if (p.car) keepClear(p, p.car); p.y = ground.height(p.x, p.z);
+}
 
 /** Nobody runs through anybody. When all have made their step and before they are drawn, whoever has left their place goes round the others. */
 export class Jostle {
@@ -58,7 +64,9 @@ export class Jostle {
       for (let b = a + 1; b < out.length; b++) { const q = people[out[b]]; if (Math.abs(q.x - p.x) < wide && Math.abs(q.z - p.z) < wide) some = (reach ? this.part(p, q, ground) : this.meet(out[a], out[b])) || some; }
       for (let x = cell(p.x - wide), x1 = cell(p.x + wide); x <= x1; x++) for (let z = cell(p.z - wide), z1 = cell(p.z + wide); z <= z1; z++) {
         const there = homes.get(x * 65536 + z); if (!there) continue;
-        for (const i of there) { const q = people[i]; if (!away(q) && Math.abs(q.x - p.x) < wide && Math.abs(q.z - p.z) < wide) some = (reach ? this.part(p, q, ground) : this.meet(out[a], i)) || some; }
+        for (const i of there) { const q = people[i]; if (!away(q) && Math.abs(q.x - p.x) < wide && Math.abs(q.z - p.z) < wide) {
+          if (!reach) this.meet(out[a], i); else if (this.part(p, q, ground)) { some = true; if (away(q)) out.push(i); } // who has been pushed off their place counts from now on
+        } }
       }
     }
     return some;
@@ -77,9 +85,8 @@ export class Jostle {
     const scared = p.escaping || q.escaping, slip = scared ? .15 : .5;
     const mine = still(p) ? still(q) ? .5 : 0 : still(q) ? 1 : scared ? (p.clear ?? 0) > (q.clear ?? 0) ? .85 : .15 : far(p) < far(q) ? .85 : .15;
     if (!scared) { const w = mine > .5 ? p : q; if (!w.duty) w.hold = Math.max(w.hold, .2); }
-    p.x -= (x - z * slip) * short * mine; p.z -= (z + x * slip) * short * mine;
-    q.x += (x - z * slip) * short * (1 - mine); q.z += (z + x * slip) * short * (1 - mine);
-    settle(p, ground); settle(q, ground);
+    const dx = (x - z * slip) * short, dz = (z + x * slip) * short;
+    push(p, -dx * mine, -dz * mine, ground); push(q, dx * (1 - mine), dz * (1 - mine), ground);
     return true;
   }
 }
@@ -144,7 +151,8 @@ export function spread(people: Spectator[], rows: (Row | undefined)[], solid?: C
   for (let i = 0; i < n; i++) {
     const p = people[i], near: [number, number][] = [];
     round(p.x - ROUND, p.z - ROUND, p.x + ROUND, p.z + ROUND, j => { const q = people[j], d = Math.hypot(q.x - p.x, q.z - p.z); if (j !== i && d < ROUND && Math.abs(q.y - p.y) < 1.2) near.push([d, j]); });
-    p.walled = !!walls[i]?.some(([x0, z0, x1, z1, r]) => { const dx = x1 - x0, dz = z1 - z0, t = Math.max(0, Math.min(1, ((p.x - x0) * dx + (p.z - z0) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(p.x - x0 - dx * t, p.z - z0 - dz * t) < r + 2 * WALL; });
+    const beside = walls[i]?.filter(([x0, z0, x1, z1, r]) => { const dx = x1 - x0, dz = z1 - z0, t = Math.max(0, Math.min(1, ((p.x - x0) * dx + (p.z - z0) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(p.x - x0 - dx * t, p.z - z0 - dz * t) < r + 2 * WALL; });
+    if (beside?.length) p.walls = beside;
     p.near = near.sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, MANY).map(([, j]) => j);
   }
 }

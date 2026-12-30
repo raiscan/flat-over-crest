@@ -67,7 +67,7 @@ test('when a car comes nobody runs through anybody, and they all find their way 
 });
 
 test('nor do two rows of them on a slow computer', () => {
-  for (const [seed,hz,x] of [[63,30,5.4],[69,30,5.4],[70,20,4.2],[99,20,5.4]]) {
+  for (const [seed,hz,x] of [[63,30,5.4],[69,30,5.4],[70,20,4.2],[99,20,5.4],[96,20,2]]) {
     const { ran, least } = rush(lay([crowd(0,-24,30,seed),crowd(2,-20,15,seed+100,{ d: 7.6, path: [7.6,0,2,7.6,0,-20] })]),x,hz);
     expect(ran).toBeGreaterThan(8);
     expect(least).toBeGreaterThan(.22);
@@ -75,10 +75,10 @@ test('nor do two rows of them on a slow computer', () => {
 });
 
 test('whoever stands at a wall stays there when others squeeze past on their way home', () => {
-  const people = lay([crowd(0,-9,18,3)],[],[7,3,7,-12,.1,2,Hit.Wall]), jostle = new Jostle(people), there = people.filter(p => p.walled);
+  const people = lay([crowd(0,-9,18,3)],[],[7,3,7,-12,.1,2,Hit.Wall]), jostle = new Jostle(people), there = people.filter(p => p.walls);
   expect(there.length).toBeGreaterThan(4);
   for (const p of there) for (const q of p.near!.map(i => people[i])) {
-    if (q.walled) continue;
+    if (q.walls) continue;
     q.x = p.x-.3; q.z = p.z; // somebody else comes back right in front of them
     for (let i = 0; i < 1500 && (q.x !== q.homeX || q.z !== q.homeZ); i++) {
       for (const o of people) updateSpectator(o,flat,1/60,null);
@@ -89,17 +89,18 @@ test('whoever stands at a wall stays there when others squeeze past on their way
   }
 });
 
-test('whoever runs from a car pushes nobody through the wall behind them', () => {
-  let ran = 0, pictures = 0, most = 0;
+test('whoever runs from a car pushes nobody through the wall behind them, at their place or on the way back to it', () => {
+  let ran = 0, pictures = 0, most = 0, pushed = 0, through = 0;
   for (const seed of [1,5]) for (const x of [.9,2]) {
     const people = lay([crowd(0,-9,18,seed)],[],[7,3,7,-12,.1,2,Hit.Wall]), jostle = new Jostle(people), car = { pos: [x,0,90], vel: [0,0,-31] } as unknown as VehicleState, fled = new Set<Spectator>();
     for (let frame = 0; frame < 700; frame++) {
       car.pos[2] -= 31/60;
       for (const p of people) updateSpectator(p,flat,1/60,car.pos[2] > -200 ? car : null);
-      jostle.step(flat);
-      for (const p of people) {
+      const before = people.map(p => p.x); jostle.step(flat);
+      for (const [i,p] of people.entries()) {
+        if (p.x !== before[i]) { pushed++; if ((p.x-7)*(before[i]-7) < 0) through++; }
         if (p.escaping) { fled.add(p); ran++; } else if (p.x === p.homeX && p.z === p.homeZ) fled.delete(p);
-        if (!p.walled || fled.has(p)) continue;
+        if (!p.walls || fled.has(p)) continue;
         pictures++; most = Math.max(most,Math.abs(p.homeX-7)-(p.x-7)*Math.sign(p.homeX-7));
       }
     }
@@ -107,4 +108,6 @@ test('whoever runs from a car pushes nobody through the wall behind them', () =>
   expect(ran).toBeGreaterThan(500);
   expect(pictures).toBeGreaterThan(5000);
   expect(most).toBeLessThan(.01);
+  expect(pushed).toBeGreaterThan(300);
+  expect(through).toBe(0);
 });

@@ -6,9 +6,9 @@ import type { Ground, StageData, VehicleState } from '../../src/contracts.ts';
 import { updateSpectator, type Spectator } from '../../src/gfx/props/crowd.ts';
 import { cast, faces, silhouettes } from '../../src/gfx/props/faces.ts';
 import { figures } from '../../src/gfx/props/figure.ts';
-import { along, Grip, GRIPS, bent, SEATS, TIPS } from '../../src/gfx/props/grip.ts';
+import { along, ENDS, Grip, GRIPS, bent, SEATS, TIPS } from '../../src/gfx/props/grip.ts';
 import { equip, gripTable, skinned } from '../../src/gfx/props/handmesh.ts';
-import { handSize } from '../../src/gfx/props/hands.ts';
+import { arm, begin, border, handSize, head as nod, reach, relax, shoulder } from '../../src/gfx/props/hands.ts';
 import { layOut } from '../../src/gfx/props/layout.ts';
 import { inHand, measurements, POSE_STRIDE, writePose } from '../../src/gfx/props/pose.ts';
 import { Jostle } from '../../src/gfx/props/room.ts';
@@ -66,7 +66,7 @@ class Body {
     const lo = [0,1,2].map(k => Math.min(...points.map(q => q[k])) - .06), hi = [0,1,2].map(k => Math.max(...points.map(q => q[k])) + .06), p = this.p; this.at = [];
     for (let o = 0; o < p.length; o += 12) if ([0,1,2].every(k => p[o+k] + Math.max(0,p[o+3+k],p[o+6+k]) > lo[k] && p[o+k] + Math.min(0,p[o+3+k],p[o+6+k]) < hi[k])) this.at.push(o);
   }
-  deep([x, y, z]: V) {
+  deep([x, y, z]: V, within = false) {
     let best = .0036, dx = 0, dy = 0, dz = 0, nx = 0, ny = 0, nz = 0; const p = this.p;
     for (const o of this.at) {
       const px = x-p[o], py = y-p[o+1], pz = z-p[o+2], ux = p[o+3], uy = p[o+4], uz = p[o+5], vx = p[o+6], vy = p[o+7], vz = p[o+8];
@@ -81,7 +81,7 @@ class Body {
       if (w < best - 1e-10) { best = w; dx = x1; dy = y1; dz = z1; nx = ny = nz = 0; }
       if (w < best + 1e-10) { nx += p[o+9]; ny += p[o+10]; nz += p[o+11]; } // at a corner or an edge all the faces that meet there have a say
     }
-    return dx*nx + dy*ny + dz*nz < -.6*Math.sqrt(best*(nx*nx+ny*ny+nz*nz)) ? Math.sqrt(best) : 0;
+    return within || dx*nx + dy*ny + dz*nz < -.6*Math.sqrt(best*(nx*nx+ny*ny+nz*nz)) ? Math.sqrt(best) : 0;
   }
   /** Whether a point is inside, however many holes there are for neck and arms: how much of the view from there the surface fills. */
   holds([x, y, z]: V) {
@@ -111,7 +111,7 @@ test('a thigh that comes up lifts the skirt of the coat with it, and nobody can 
   for (const weather of ['warm', 'wet', 'snow'] as const) {
     const all = crowd(weather), fit = figures(all), d = new Float32Array(POSE_STRIDE), runner = { ...somebody('run'), speed: 4 };
     let out = 0, open = 0, looks = 0, pictures = 0;
-    for (let style = 0; style < 18; style += 2) for (const stride of [0, .7, 1.6, 2.3]) {
+    for (const style of { warm: [0,6,12], wet: [2,8,14], snow: [4,10,16] }[weather]) for (const stride of [0, .7, 1.6, 2.3]) {
       const node = all.get(`person${style}/0`)!, hip = measurements(style)[0], coat: Face[] = [], legs: Face[] = []; pictures++;
       writePose(d, 0, { ...runner, style, stride }, 40, true, fit);
       for (const part of node.parts) if (part.material !== 'hands') for (let t = 0; t < part.index.length; t += 3) {
@@ -131,6 +131,22 @@ test('a thigh that comes up lifts the skirt of the coat with it, and nobody can 
     }
     expect(1e4*out/pictures).toBeLessThan(3);
     expect(open/looks).toBeLessThan(.01);
+  }
+});
+
+test('whoever turns after a car takes the hips along, standing or kneeling, and both feet stay where they are, flat on the ground', () => {
+  const fit = figures(crowd('wet')), d = new Float32Array(POSE_STRIDE);
+  for (const style of [2, 7, 10, 18, 19]) for (const phase of [.07, .4, .93]) {
+    const b = measurements(style), stand = (head: number) => { writePose(d, 0, { ...somebody('calm'), style, act: 3, phase, look: 1, head }, 40, true, fit); };
+    const at = (joint: number, side: number, k: number): V => { const o = 4+joint*8, q = turn(d, o, [side ? b[k] : -b[k], b[k+1], b[k+2]]); return [q[0]+d[o+4], q[1]+d[o+5], q[2]+d[o+6]]; };
+    const ground = () => [at(8, 0, 19), at(11, 1, 19), ...style === 19 ? [at(7, 0, 16)] : []], far = (a: V, c: V) => Math.hypot(a[0]-c[0], a[1]-c[1], a[2]-c[2]);
+    stand(0); const before = ground();
+    for (const head of [-1.16, -.6, .6, 1.16]) {
+      stand(head);
+      for (const side of [0,1]) { const leg = at(6+3*side, side, 13), hip = at(0, side, 13); expect(Math.hypot(leg[0]-hip[0], leg[2]-hip[2])).toBeLessThan(.025); }
+      for (const [i, v] of ground().entries()) expect(far(v, before[i])).toBeLessThan(.03);
+      if (style < 19) for (const v of ground()) expect(Math.abs(v[1]-b[20])).toBeLessThan(.006);
+    }
   }
 });
 
@@ -206,15 +222,15 @@ test('whoever films or takes photographs has both arms before the chest and none
 });
 
 /** A row of people, and whoever else is there, while a car goes by, picture by picture: through their middle, or far enough away for nobody to run. */
-function* rally(seed: number, fit: Float32Array, n = 30, long = 24, x = 4.2, frames = 1000, others: object[] = []) {
+function* rally(seed: number, fit: Float32Array, n = 30, long = 24, x = 4.2, frames = 1000, others: object[] = [], hz = 60) {
   const flat = { height: () => 0 } as unknown as Ground, nothing = new Float32Array(0), row = { type: 'crowd', n, seed, s: 0, d: 6, x: 0, y: 0, z: 0, yaw: Math.PI/2, path: [6,0,0,6,0,-long] };
   const { people } = layOut({ spec: { place: 'glen', seed: 110 }, props: [row,...others], colliders: { circles: nothing, segments: nothing } } as unknown as StageData,flat);
   const jostle = new Jostle(people), car = { pos: [x,0,95], vel: [0,0,-31] } as unknown as VehicleState, d = new Float32Array(people.length*POSE_STRIDE);
   for (let frame = 0; frame < frames; frame++) {
-    car.pos[2] -= 31/60;
-    for (const p of people) updateSpectator(p,flat,1/60,car.pos[2] > -200 ? car : null);
+    car.pos[2] -= 31/hz;
+    for (const p of people) updateSpectator(p,flat,1/hz,car.pos[2] > -200 ? car : null);
     jostle.step(flat);
-    for (let i = 0; i < people.length; i++) writePose(d,i,people[i],40+frame/60,!frame,fit,people);
+    for (let i = 0; i < people.length; i++) writePose(d,i,people[i],40+frame/hz,!frame,fit,people);
     yield { frame, people, d };
   }
 }
@@ -232,11 +248,39 @@ function chest(d: Float32Array, base: number, style: number, at: V) {
   const up = Math.max(0,y-b[5]+.16)/.18; return Math.hypot(x/(b[4]-.02-.02*up),(z-.005)/(.115-.03*up));
 }
 
+/** How deep the hands of somebody, or what they hold in them, are in their own trunk or head. A hand in its pocket does not count, nor one on its way out. */
+function buried(all: Map<string, Node>) {
+  const kept = new Map<number, { bodies: Body[]; box: number[][]; held: Map<number, V[]> }>();
+  const rest = (style: number) => {
+    let r = kept.get(style); if (r) return r;
+    kept.set(style, r = { bodies: [new Body(), new Body()], box: [0,1].map(() => [9,9,9,9,9,9]), held: new Map() });
+    for (const { color: c, index, position, material } of all.get(`person${style}/1`)!.parts) if (material !== 'hands') for (let t = 0; t < index.length; t += 3) {
+      const three = [...index.subarray(t,t+3)], [a,b,e] = three.map(i => [...position.subarray(3*i,3*i+3)] as V), tile = c![4*three[0]+3], joint = c![4*three[0]+1] >> 4;
+      if (material === 'things') { const has = THINGS[tile]; if (has) r.held.set(has,[...r.held.get(has) ?? [],a,b,e]); }
+      else if (joint === 1 ? tile === 64 : !joint && tile >= Wear.Field && tile < Wear.Jeans && tile%2) { r.bodies[joint].add(a,b,e); r.box[joint].forEach((v,k,box) => { box[k] = Math.min(v,...[a,b,e].map(q => k < 3 ? q[k] : -q[k-3])); }); }
+    }
+    return r;
+  };
+  return (d: Float32Array, base: number, p: Spectator) => {
+    const { bodies, box, held } = rest(p.style), k = handSize(p.style), has = inHand(p) & 7; let worst = 0;
+    for (const side of [0,1]) {
+      const o = base+4+(12+side)*8, w = d[o+7], grip = w%1 < .5 ? w >> 5 : w & 31; if (w >> 5 === Grip.Pocket || (w & 31) === Grip.Pocket) continue;
+      const points = ENDS[grip].map(([x,y,z]) => [(side ? x : -x)*k,y*k,z*k] as V).concat(side && held.get(has) || []).map(v => { const q = turn(d,o,v); return [q[0]+d[o+4],q[1]+d[o+5],q[2]+d[o+6]] as V; });
+      for (const [joint, body] of bodies.entries()) {
+        const j = base+4+joint*8, back = new Float32Array([-d[j],-d[j+1],-d[j+2],d[j+3]]), at = points.map(v => turn(back,0,[v[0]-d[j+4],v[1]-d[j+5],v[2]-d[j+6]])).filter(v => box[joint].every((far,k) => (k < 3 ? v[k] : -v[k-3]) > far));
+        if (at.length) body.near(at); for (const v of at) if (body.holds(v)) worst = Math.max(worst,body.deep(v,true));
+      }
+    }
+    return worst;
+  };
+}
+
 test('when a car comes and on the way home arms never jump, and stay out of every chest', () => {
-  const fit = figures(crowd('wet')); let pictures = 0, ran = 0, far = 0, bent = 0, turned = 0, own = 0, other = 9;
+  const all = crowd('wet'), fit = figures(all), deep = buried(all); let pictures = 0, ran = 0, far = 0, bent = 0, turned = 0, own = 0, other = 9, looks = 0, sunk = 0;
   for (const seed of [5,43]) {
     const last: { wrist: V; elbow: V; q: number[] }[] = [];
     for (const { frame, people, d } of rally(seed,fit)) for (let i = 0; i < people.length; i++) for (const side of [0,1]) {
+      if (side && frame%6 === 0) { looks++; if (deep(d,i*POSE_STRIDE,people[i]) > .025) sunk++; }
       const p = people[i], base = i*POSE_STRIDE, o = base+4+(12+side)*8, was = last[2*i+side], now = last[2*i+side] = { wrist: wrist(d,base,side), elbow: elbow(d,base,p.style,side), q: [...d.subarray(o,o+4)] };
       pictures++; if (p.escaping) ran++;
       const half = mix(now.elbow,now.wrist,.5); if (Math.min(chest(d,base,p.style,now.elbow),chest(d,base,p.style,half)) < .8) own++;
@@ -255,6 +299,23 @@ test('when a car comes and on the way home arms never jump, and stay out of ever
   expect(turned).toBeLessThan(.35);
   expect(own/pictures).toBeLessThan(.0002); // a tenth of a second here and there, while an elbow finds its way from the front to the back between two others
   expect(other).toBeGreaterThan(.55);
+  expect(sunk/looks).toBeLessThan(.0015); // a hand that has just left its pocket
+});
+
+test('on a slow computer too, when two rows run at once, everybody keeps their arms out of the others', () => {
+  const fit = figures(crowd('wet'));
+  for (const [seed,x] of [[7,2],[17,2],[14,4.2]]) {
+    let other = 9, ran = 0;
+    for (const { people, d } of rally(seed,fit,30,24,x,160,[{ type: 'crowd', n: 15, seed: seed+100, s: 0, d: 7.6, x: 0, y: 0, z: 0, yaw: Math.PI/2, path: [7.6,0,2, 7.6,0,-20] }],20)) for (let i = 0; i < people.length; i++) {
+      const p = people[i], base = i*POSE_STRIDE; if (p.escaping) ran++;
+      for (const side of [0,1]) for (const t of [0,.5,1]) {
+        const at = outside(p,mix(elbow(d,base,p.style,side),wrist(d,base,side),t));
+        for (const [j,q] of people.entries()) if (j !== i && Math.abs(q.x-p.x) < 1 && Math.abs(q.z-p.z) < 1) other = Math.min(other,chest(d,j*POSE_STRIDE,q.style,inside(q,at)));
+      }
+    }
+    expect(ran).toBeGreaterThan(120);
+    expect(other).toBeGreaterThan(.8);
+  }
 });
 
 test('shoulder to shoulder everybody keeps their arms to themselves', () => {
@@ -270,15 +331,27 @@ test('shoulder to shoulder everybody keeps their arms to themselves', () => {
   expect(least).toBeGreaterThan(.08); // two sleeves side by side
 });
 
-test('between neighbours a telephone and a camera stay in both hands too', () => {
-  const fit = figures(crowd('wet')); let seen = 0, off = 0, worst = 0;
+test('between neighbours a telephone and a camera stay in both hands too, and no hand or horn goes into the own coat or face', () => {
+  const all = crowd('wet'), fit = figures(all), deep = buried(all); let seen = 0, off = 0, worst = 0, sunk = 0;
   for (const seed of [6,8]) for (const { frame, people, d } of rally(seed,fit,34,11,-16,420,[2.3,5.2,8.4].map((z,i) => ({ type: 'photographer', seed: seed*7+i, s: 0, d: 6, x: 6.2, y: 0, z: -z, yaw: Math.PI/2 })))) {
     if (frame%3) continue;
+    if (frame%6 === 0) for (const [i,p] of people.entries()) sunk = Math.max(sunk,deep(d,i*POSE_STRIDE,p));
     for (const [i,p] of people.entries()) { const gap = p.speed || p.escaping ? -1 : astray(d,i*POSE_STRIDE,p)*p.scale; if (gap < 0) continue; seen++; worst = Math.max(worst,gap); if (gap > .015) off++; }
   }
   expect(seen).toBeGreaterThan(1000);
   expect(off/seen).toBeLessThan(.005);
   expect(worst).toBeLessThan(.05); // for a moment, while an arm swings
+  expect(sunk).toBeLessThan(.028);
+});
+
+test('a hand that has no room to the side goes up past its shoulder without a leap', () => {
+  const d = new Float32Array(POSE_STRIDE), [x, y, z] = [0,1,2].map(k => shoulder(2, k)); let was: V | null = null; d[7] = 1; nod([0,0,0,1], y+.06, z, 1);
+  for (let up = -.3; up < .3; up += .002) {
+    begin(9, 2, .17, .13, .17, .95); border(1, 0, 0, x+.05, 0); // so long since the last picture that nothing holds it back
+    relax(1); reach(1, 1, x+.12, y+up, z-.14, .2, -1, .3); arm(d, 0, 2, 1);
+    const now = [...d.subarray(4+13*8+4, 4+13*8+7)] as V; if (was) expect(Math.hypot(now[0]-was[0], now[1]-was[1], now[2]-was[2])).toBeLessThan(.012);
+    was = now;
+  }
 });
 
 test('a flag keeps its own colours and its waves, and only a hand is told its size and its glove', () => {

@@ -1,7 +1,7 @@
 import type { Spectator } from './crowd.ts';
 import { duty } from './fair.ts';
 import { along, Grip, SEATS } from './grip.ts';
-import { ahead, armLength, before, carry, face, grasp, half, handSize, put, reach, relax, shared, shoulder, spot, V, way, wrist } from './hands.ts';
+import { agree, ahead, armLength, before, carry, face, grasp, half, handSize, put, reach, relax, shared, shoulder, spot, V, way, wrist } from './hands.ts';
 
 /** How somebody is just now. Written by pose.ts: everything between 0 and 1, but for the swings. */
 export const mood = {
@@ -119,9 +119,10 @@ export function gestures(p: Spectator, style: number, figures: ArrayLike<number>
   if (p.duty || p.point) duty(p, style, has);
   if (p.point) folded *= 1 - abs(p.point); // one of the folded hands is needed
   if (m.leap > 0) for (let side = 0; side < 2; side++) {
-    reach(side, m.leap, sx + L * (side ? .66 : .72), sy + L * (side ? .24 : .12), sz - L * (side ? .30 : .38), .4, -1, .3); wrist(side, m.leap, 1.0, -.35);
-    if (!(side && has)) grasp(side, m.leap, Grip.Wave);
+    reach(side, m.leap, sx + L * (side ? .66 : .72), sy + L * (side ? .24 : .12), sz - L * (side ? .30 : .38), .4, -1, .3);
+    if (!(side && has)) { wrist(side, m.leap, 1.0, -.35); grasp(side, m.leap, Grip.Wave); }
   }
+  agree((has === 3 || has === 5) && filming * (1 - m.leap) > .99);
 }
 
 /** The second hand joins the first one, which has just been placed: x is outwards for the second. */

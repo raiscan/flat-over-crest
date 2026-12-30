@@ -43,6 +43,22 @@ export function measurements(style: number) { return BODIES.slice(style * ROW, (
 
 measure(BODIES, ROW);
 
+/**
+ * A leg turns about its own length and its hip moves (ox, oz), but the foot stays on its place: how far forward and out to the right the leg
+ * has to swing then is left in `swung` and `spread`, and in `reach` how far under its hip the foot is. It pointed that way (was) and does so
+ * now (is), its shin turns on from there. Then its angles before, and the ways from hip to knee and from knee to foot.
+ */
+let swung = 0, spread = 0, reach = 0;
+function plant(was: number, is: number, on: number, thigh: number, inward: number, shin: number, kx: number, ky: number, kz: number, fx: number, fy: number, fz: number, ox: number, oz: number) {
+  const sb = Math.sin(shin), cb = Math.cos(shin), ct = Math.cos(thigh), tall = fz * sb - fy * cb - ky; let c = Math.cos(was), s = Math.sin(was);
+  const wide = kx + fx + tall * Math.sin(inward), deep = kz + fy * sb + fz * cb, x = wide * c + deep * s - ox, z = (deep * c - wide * s) * ct - tall * Math.sin(thigh) - oz;
+  c = Math.cos(on); s = Math.sin(on); const w = kx + fx * c + fz * s, d = kz + fy * sb + (fz * c - fx * s) * cb;
+  c = Math.cos(is); s = Math.sin(is); const across = (x - d * s) / c, back = d * c - across * s;
+  spread = Math.asin(Math.max(-1, Math.min(1, (across - w) / tall)));
+  swung = Math.asin(Math.max(-1, Math.min(1, (back * ct - z) / tall)));
+  reach = (tall * Math.cos(spread) - w * Math.sin(spread)) * Math.cos(swung) + back * Math.sin(swung);
+}
+
 /** A joint turned by three angles; x swings forward, z out to the right; the last three move the pivot. */
 function bone(data: Float32Array, base: number, joint: number, parent: number, jx: number, jy: number, jz: number, x: number, y: number, z: number, ox = 0, oy = 0, oz = 0) {
   const cx = Math.cos(x * .5), sx = Math.sin(x * .5);
@@ -64,6 +80,8 @@ export const shirtsleeves: Figures = Float32Array.from({ length: STYLES * FIT },
   return [x + .045, x - .02, .165, .165, 0, 0, 0][i % FIT];
 });
 
+/** Their heads are larger for their size. */
+export const child = (style: number) => style === 4 || style === 10 || style === 14;
 export const flagged = (style: number) => style === 3 || style === 12;
 export const horned = (style: number) => style === 8 || style === 15;
 
@@ -172,8 +190,8 @@ export function writePose(data: Float32Array, id: number, p: Spectator, time: nu
   bone(data, base, 1, 0, 0, BODIES[B + 2], BODIES[B + 3], .06 * p.look + .10 * run - .10 * knee + .8 * leaning - .04 * breath * idle + .14 * joy + .05 * m.both, m.head - (own3 - .5) * .22 * idle,
     bears * .05 * idle + .035 * sway * idle);
 
-  head(Q, BODIES[B + 2], BODIES[B + 3]);
-  begin(passed, style, figures[style * FIT + 1], figures[style * FIT + 3]); if (people) neighbours(p, people, data, base + ROOT, figures);
+  head(Q, BODIES[B + 2], BODIES[B + 3], child(style) ? 1.13 : 1);
+  begin(passed, style, figures[style * FIT + 1], figures[style * FIT + 3], figures[style * FIT], pelvisY); if (people) neighbours(p, people, data, base + ROOT, figures);
   gestures(p, style, figures, style * FIT, BODIES[B], BODIES[B + 2]);
   const first = m.has ? 1 : 0; arm(data, base, style, first); gestures.together(style); arm(data, base, style, 1 - first);
 
@@ -181,18 +199,26 @@ export function writePose(data: Float32Array, id: number, p: Spectator, time: nu
   const words = Math.max(0, Math.sin(swing * .31 + own * 40) - .55) * idle * (1 - level) * (p.style > 15 ? .3 : .9);
   data[base + MOUTH] = Math.min(1, SHOUT[kind] * thrill * (.72 + .28 * Math.sin(swing * 2.3 + own2 * 9)) + words * Math.abs(Math.sin(swing * 3.7)) + leap * .8);
 
-  // Legs: the feet stay where they are while the hips move over the leg that carries, and while they turn with the chest.
+  // Legs: the feet, and a knee on the ground, stay where they are while the hips move over the leg that carries, and while they turn with the chest.
   const hipX = BODIES[B + 13], hipY = BODIES[B + 14], hipZ = BODIES[B + 15], kneeX = BODIES[B + 16], kneeY = BODIES[B + 17], kneeZ = BODIES[B + 18], footX = BODIES[B + 19], footY = BODIES[B + 20], footZ = BODIES[B + 21];
-  const strideLength = .42 * walk + .89 * run, long = hipY - footY, turn = twist * (1 - knee), ct = Math.cos(turn), st = Math.sin(turn);
+  const strideLength = .42 * walk + .89 * run, ct = Math.cos(twist), st = Math.sin(twist), up = 1 - knee, turn = twist * up;
+  // Whoever kneels has one knee on the ground and a foot in front of it. That thigh swings along a little, or it would come out through the coat.
   for (let side = 0; side < 2; side++) {
     const s = side ? 1 : -1, j = 6 + side * 3, forward = side ? -step : step, rests = s === bears ? 0 : idle;
     const aside = s * hipX * (ct - 1) + (hipZ - pelvisZ) * st + hipShift, behind = (hipZ - pelvisZ) * (ct - 1) - s * hipX * st;
-    const shin = -Math.max(0, side ? step : -step) * (.60 * walk + 1.14 * run) - (side ? .41 : .56) * jump - (side ? .88 : 1.16) * knee - rests * (.16 + .20 * own) - .05 * idle;
-    const thigh = forward * strideLength + (side ? .13 : .43) * jump + (side ? 1.48 : -.38) * knee + rests * (.10 + .16 * own) + .025 * idle + behind / long;
-    const inward = -s * (.075 - .05 * own3 * idle - rests * .07 * own2) - Math.atan2(aside, long);
-    bone(data, base, j, -1, s * hipX, hipY, hipZ, thigh, (side ? -1 : 1) * (.06 + rests * .22 * own2) + .9 * turn, inward, aside, 0, behind);
-    bone(data, base, j + 1, j, s * kneeX, kneeY, kneeZ, shin, -.4 * turn, 0);
-    bone(data, base, j + 2, j + 1, s * footX, footY, footZ, -(thigh + shin) * (rests ? 1 : .62 + knee * .38), -.5 * turn, -inward * .8);
+    const lean = behind / (side ? kneeY - footY : hipY - kneeY), veer = side ? .3 * twist * knee : 0;
+    const shin = -Math.max(0, side ? step : -step) * (.60 * walk + 1.14 * run) - (side ? .41 : .56) * jump - (side ? .88 - 2.02 * lean : 1.16 + lean) * knee - rests * (.16 + .20 * own) - .05 * idle;
+    const thigh = forward * strideLength + (side ? .13 : .43) * jump + (side ? 1.48 - .73 * lean : lean - .38) * knee + rests * (.10 + .16 * own) + .025 * idle, inward = -s * (.075 - .05 * own3 * idle - rests * .07 * own2);
+    const aim = (side ? -1 : 1) * (.06 + rests * .22 * own2); swung = thigh; spread = inward; reach = hipY - footY;
+    if (still * up > 0 && (turn || hipShift)) {
+      plant(aim, aim + .9 * turn, -.4 * turn, thigh, inward, shin, s * (kneeX - hipX), kneeY - hipY, kneeZ - hipZ, s * (footX - kneeX), footY - kneeY, footZ - kneeZ, aside, behind);
+      swung = thigh + (swung - thigh) * still * up; spread = inward + (spread - inward) * still * up;
+    }
+    // The hip of the leg that rests sinks until its foot is on the ground, and so does the one over the knee.
+    const low = knee && !side ? thigh - lean * knee : thigh, sinks = (reach - hipY + footY) * idle + (hipY - kneeY) * (Math.cos(thigh) - Math.cos(low)) + (kneeZ - hipZ) * (Math.sin(thigh) - Math.sin(low));
+    bone(data, base, j, -1, s * hipX, hipY, hipZ, swung, aim + .9 * turn + veer, spread, aside, sinks, behind);
+    bone(data, base, j + 1, j, s * kneeX, kneeY, kneeZ, shin, -.4 * turn, -.6 * veer);
+    bone(data, base, j + 2, j + 1, s * footX, footY, footZ, -(swung + shin) * (rests ? 1 : .62 + knee * .38), -.5 * turn - veer, .6 * veer - spread * .8);
   }
   if (reset) data.copyWithin(base + FRAME, base, base + FRAME);
 }
