@@ -9,8 +9,8 @@ export const SHAPES: readonly Shape[] = ['box', 'gable', 'hip', 'round', 'cone',
 /** half the opening of an arch, and how high its pillars are, for one so wide and so high */
 export const archOf = (wide: number, high: number): [half: number, spring: number] => { const o = Math.min(0.39 * wide, 0.8 * high); return [o, Math.max(0.05, 0.9 * high - o)]; };
 /** what it is made of; how that looks is in src/gfx/desert/masonry.ts */
-export type Stuff = 'plaster' | 'stone' | 'mud' | 'slate' | 'tile' | 'wood' | 'steel' | 'paint' | 'crate' | 'cloth' | 'lamp' | 'concrete' | 'leaf' | 'snow';
-export const STUFFS: readonly Stuff[] = ['plaster', 'stone', 'mud', 'slate', 'tile', 'wood', 'steel', 'paint', 'crate', 'cloth', 'lamp', 'concrete', 'leaf', 'snow'];
+export type Stuff = 'plaster' | 'stone' | 'mud' | 'slate' | 'tile' | 'wood' | 'steel' | 'paint' | 'crate' | 'cloth' | 'lamp' | 'concrete' | 'leaf' | 'snow' | 'water' | 'shale';
+export const STUFFS: readonly Stuff[] = ['plaster', 'stone', 'mud', 'slate', 'tile', 'wood', 'steel', 'paint', 'crate', 'cloth', 'lamp', 'concrete', 'leaf', 'snow', 'water', 'shale'];
 /** rows of windows in its four sides: tall ones with bars, small ones deep in mud, round ones of a ship, large doors of a shed */
 export type Windows = 'none' | 'tall' | 'small' | 'round' | 'doors';
 export const WINDOWS: readonly Windows[] = ['none', 'tall', 'small', 'round', 'doors'];
@@ -49,7 +49,7 @@ export class Mason {
     for (let i = 0; i + 1 < points.length; i++) { const [ax, an] = points[i]!, [bx, bn] = points[i + 1]!, dx = bx - ax, dn = bn - an, long = Math.sqrt(dx * dx + dn * dn), parts = Math.max(1, Math.ceil(long / 14)), yaw = datan2(-dx, dn); for (let q = 0; q < parts; q++) { const t = (q + 0.5) / parts; this.put(ax + dx * t, an + dn * t, yaw, thick, high, long / parts + thick * 0.9, p); } }
   }
   /** hands everything on */
-  done(): void {
-    const { props, rng } = this.k; for (const path of this.chunks.values()) { if (!path.length) continue; const x = path[4]!, y = path[5]!, z = path[6]!; for (let i = 0; i < path.length; i += PIECE) { path[i + 4]! -= x; path[i + 5]! -= y; path[i + 6]! -= z; } props.push({ type: 'blocks', x, y, z, yaw: 0, s: 0, d: 0, path, seed: rng.int(0, 65535) } satisfies PropPlacement); } this.chunks.clear();
+  done(/** for foundations sunk deep into the hillside */ onGround = false): void {
+    const { props, rng } = this.k; for (const path of this.chunks.values()) { if (!path.length) continue; const x = path[4]!, z = path[6]!, y = onGround ? this.k.ground.height(x, z) : path[5]!; for (let i = 0; i < path.length; i += PIECE) { path[i + 4]! -= x; path[i + 5]! -= y; path[i + 6]! -= z; } props.push({ type: 'blocks', x, y, z, yaw: 0, s: 0, d: 0, path, seed: rng.int(0, 65535) } satisfies PropPlacement); } this.chunks.clear();
   }
 }

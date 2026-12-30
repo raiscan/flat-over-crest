@@ -1,14 +1,18 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { close, open, type El } from './page.ts';
-import { ALL_CARS, type CarId, type StageSpec } from '../../src/contracts.ts';
+import { ALL_CARS, CAR_SPEC, type CarId, type StageSpec } from '../../src/contracts.ts';
 import { DEFAULTS } from '../../src/game/records.ts';
+import { makePreview } from '../../src/game/rules.ts';
+import { PLANKS } from '../../src/shared/ascent.ts';
 import { FRAME } from '../../src/shared/bikes.ts';
+import { NOSE } from '../../src/shared/nose.ts';
 import { CLIMBERS, HILLS, solo } from '../../src/shared/climb.ts';
 import { HillBook, Round, type Try } from '../../src/game/climb.ts';
 import { altitude, HillScore, HillsScreen } from '../../src/ui/climb.ts';
-import type { Ctx } from '../../src/ui/core.ts';
+import type { Ctx, Plan } from '../../src/ui/core.ts';
 import { PauseScreen } from '../../src/ui/menus.ts';
 import { Hud } from '../../src/ui/hud.ts';
+import { generateStage } from '../../src/stage/index.ts';
 import { wantGhost } from '../../src/ui/stages.ts';
 import type { HudFrame, StartOptions } from '../../src/ui/types.ts';
 
@@ -17,8 +21,8 @@ beforeAll(open); afterAll(close);
 function rider(car: CarId, owns: CarId[], saved?: string) {
   const starts: StartOptions[] = [], where: string[] = [], settings = { ...DEFAULTS, car };
   const hillBook = new HillBook(() => ({ getItem: k => k === 'foc.v1.climb' ? saved ?? null : null, setItem() {}, removeItem() {} }));
-  const host = { hillBook, sound() {}, purse: { has: (key: string) => owns.includes(key.slice(4) as CarId) }, startStage: (hill: StageSpec, options: StartOptions) => { starts.push(options); where.push(hill.id); } };
-  const page = new HillsScreen({ host, device: 'keyboard', signs: 'letters', settings: () => settings, open: (screen: string) => where.push(screen) } as unknown as Ctx);
+  const host = { hillBook, record() { return null; }, sound() {}, purse: { has: (key: string) => owns.includes(key.slice(4) as CarId) }, startStage: (hill: StageSpec, options: StartOptions) => { starts.push(options); where.push(hill.id); } };
+  const page = new HillsScreen({ host, suit() {}, ready(plan: Plan) { where.push(plan.from!); plan.go(); }, device: 'keyboard', signs: 'letters', settings: () => settings, open: (screen: string) => where.push(screen) } as unknown as Ctx);
   page.enter();
   return { page, starts, where, settings, hillBook, el: page.el as unknown as El };
 }
@@ -27,7 +31,12 @@ test('a medal on the old hill shows on the card without an old clock', () => {
   const hill = HILLS[0], old = { bike: 'carryon', s: hill.length, x: -40, height: hill.rise, time: 8 };
   const { el, page, hillBook, settings } = rider('conker', [], JSON.stringify({ [hill.id]: old }));
   settings.units = 'kmh';
-  expect(el.querySelector('.lapel')!.textContent).toBe('gold');
+  expect(el.querySelector('.lapel')!.textContent).toBe('Gold');
+  for (const [height, word] of [[hill.silver, 'Silver'], [hill.bronze, 'Bronze']] as const) {
+    const saved = { ...old, height, time: null };
+    const other = rider('conker', [], JSON.stringify({ [hill.id]: saved }));
+    expect(other.el.querySelector('.lapel')!.textContent).toBe(word);
+  }
   hillBook.keep(hill, { ...old, bike: 'conker', height: 20, time: null }, () => null); page.enter();
   expect(el.querySelector('.lapel')!.textContent).toContain('20 m'); expect(hillBook.medal(hill)).toBe('gold');
 });
@@ -49,11 +58,23 @@ test('choose any available solo bike, and only those, with the two shoulder butt
   expect(starts[0].bike).toBe('mousetrap');
   expect(starts.map(o => String(o.bike)).sort()).toEqual(bikes.sort());
   expect(CLIMBERS.every(b => starts.some(x => x.bike === b))).toBe(true);
-  page.nav('tabL'); page.nav('left'); page.nav('ok');
+  page.nav('tabL'); page.nav('left'); page.nav('left'); page.nav('ok');
   expect(where.at(-1)).toBe(HILLS.at(-1)!.id); expect(settings.car).toBe('mousetrap');
   const one = rider('vesper', ['billycan']);
   one.page.nav('tabR'); one.el.querySelector('.ride')!.click();
   expect(one.starts[0].bike).toBe('billycan');
+});
+
+test('the road beside the hills takes the machine from the garage and comes back to the hills', () => {
+  for (const id of ['vesper', 'daft', 'conker', 'secondwind', 'soletrader', 'six', 'collie', 'pogo'] as const) {
+    const { page, el, starts, where, settings, hillBook } = rider(id, [id]);
+    page.nav('left'); expect(page.place()).toBe(NOSE.place); expect(el.textContent).toContain(NOSE.name);
+    expect(page.says()).toEqual(['Road', CAR_SPEC[id].name, 'Pick a road and beat the clock.']);
+    expect(el.textContent).toContain('One set of tyres'); expect(el.textContent).toContain('Choose');
+    page.nav('tabR'); page.nav('up'); page.nav('ok');
+    expect(where).toEqual(['hills', NOSE.id]); expect(starts).toEqual([{ ghost: true }]); expect(settings.car).toBe(id);
+    expect(hillBook.help).toBeUndefined(); page.nav('right'); expect(page.place()).toBe(HILLS[0].place);
+  }
 });
 
 test('the rider can try all the help on a hill and keep the old settings for the road', () => {
@@ -132,6 +153,50 @@ test('the push bike tells you which foot goes first and when to sound the horn',
   hud.setCar('conker'); hud.drawPrompts(); expect(gate.textContent).toContain('Go!');
 });
 
+test('the planks call for a lift until the rider has once been well past them', () => {
+  const book = new HillBook(() => ({ getItem: () => null, setItem() {}, removeItem() {} })), hill = HILLS[0];
+  const ctx = { device: 'keyboard', signs: 'letters', host: { hillBook: book, sound() {}, resetCar() {} } } as unknown as Ctx;
+  const hud = new Hud(ctx), sign = (hud.el as unknown as El).querySelector('.foc-climb-ease')!, lit = () => sign.classList.contains('is-in');
+  hud.setUnits('kmh'); hud.setCar('conker'); hud.drawPrompts();
+  const climb = { hill, id: 'conker' as const, height: 20, time: 5, end: null, started: true, ease: false };
+  const frame = { climb, climbTry: 1, speed: 9, gear: 2, rpm: 5000, rpmMax: 0, rpmRedline: 0, time: 5, countdown: -1, ghostGap: NaN } as HudFrame;
+  hud.frame(frame); expect(lit()).toBeFalse();
+  climb.ease = true; hud.frame(frame); expect(lit()).toBeTrue(); expect(sign.textContent).toContain('Let go!');
+  climb.ease = false; hud.frame(frame); expect(lit()).toBeFalse();
+  const mark = { bike: 'conker' as const, x: 0, time: null };
+  book.keep(hill, { ...mark, height: 30, s: PLANKS.sand + 2 }, () => null);
+  climb.ease = true; hud.frame(frame); expect(lit()).toBeTrue();
+  book.keep(hill, { ...mark, height: 45, s: PLANKS.sand + 20 }, () => null);
+  hud.frame(frame); expect(lit()).toBeFalse();
+  Object.assign(ctx, { device: 'gamepad' }); hud.drawPrompts(); expect(sign.textContent).toContain('RT');
+  hud.setCar('secondwind'); hud.drawPrompts(); expect(sign.textContent).toBe('Stop pedalling!');
+});
+
+test('leaving a hill puts the sign out, and a bike from the shed learns the planks for this visit', async () => {
+  const book = new HillBook(() => ({ getItem: () => null, setItem() {}, removeItem() {} })), hill = HILLS[0], { road } = await generateStage(hill);
+  const hud = new Hud({ device: 'keyboard', signs: 'letters', host: { hillBook: book, sound() {}, resetCar() {} } } as unknown as Ctx);
+  const sign = (hud.el as unknown as El).querySelector('.foc-climb-ease')!, lit = () => sign.classList.contains('is-in');
+  hud.setUnits('kmh'); hud.setCar('puddle');
+  const climb = { hill, id: 'puddle' as const, height: 28, time: 5, end: null, started: true, ease: true, markS: PLANKS.sand as number };
+  const frame = { climb, climbTry: 1, speed: 9, gear: 2, rpm: 5000, rpmMax: 0, rpmRedline: 0, time: 5, countdown: -1, ghostGap: NaN } as HudFrame;
+  hud.frame(frame); expect(lit()).toBeTrue();
+  hud.begin({ spec: hill, roads: { road }, notes: [], ghost: false, record: null, preview: makePreview(road) }); expect(lit()).toBeFalse();
+  hud.frame(frame); expect(lit()).toBeTrue();
+  climb.markS = PLANKS.sand + 20; hud.frame(frame); expect(lit()).toBeFalse();
+  climb.markS = PLANKS.sand; hud.frame(frame); expect(lit()).toBeFalse();
+  hud.frame({ ...frame, climb: { ...climb, hill: HILLS[1] } }); expect(lit()).toBeTrue();
+});
+
+test('the board says why the front wheel came up, and says nothing after any other fall', () => {
+  const page = new HillScore({ settings: () => DEFAULTS } as unknown as Ctx), round = new Round();
+  const ride: Try = { bike: 'conker', height: 25, x: 0, s: 78, time: null, end: 'back', planks: true };
+  const says = (now: Try) => { page.show({ hill: HILLS[0], ride: now, round, record: false }); return page.el.textContent; };
+  round.tries.push(ride); round.best = ride;
+  expect(says(ride)).toContain('Front wheel up? Let go of the gas!');
+  expect(says({ ...ride, bike: 'secondwind' })).toContain('Front wheel up? Stop pedalling!');
+  expect(says({ ...ride, planks: false })).not.toContain('Front wheel');
+});
+
 test('a tyre that stops inches short shows the fraction still to go in feet', () => {
   const page = new HillScore({ settings: () => ({ ...DEFAULTS, units: 'mph' }) } as unknown as Ctx);
   const round = new Round(), ride: Try = { bike: 'conker', height: 15.87, x: 0, s: 49, time: null, end: 'stuck' };
@@ -176,7 +241,8 @@ test('again comes first on the third try too, with the highest mark picked out',
 test('full help on the meadow still calls for a lift', () => {
   const { page, settings, el } = rider('conker', []);
   settings.help = 'extra'; page.enter();
-  page.nav('left'); page.nav('up');
+  page.nav('left'); page.nav('left'); page.nav('up');
+  expect(page.says()[0]).toBe('Hard Cheese');
   expect(el.textContent).toContain('The first cheese takes your line.');
   expect(el.textContent).toContain('Ease off at yellow.');
 });
@@ -185,12 +251,14 @@ test('the fourth card opens a race back down, with the same controls and a separ
   const { hillBook, page, starts, where, el } = rider('vesper', []);
   const back = el.querySelector('.way-back')!;
   expect(back.textContent).toContain('Get to the top');
-  page.nav('left'); page.nav('ok');
+  page.nav('left'); page.nav('left'); page.nav('ok');
   expect(where.at(-1)).toBe('climb-cheese'); expect(starts.at(-1)?.down).toBeUndefined();
   hillBook.down.unlock(); hillBook.down.keep('conker', 6.19, 2, () => null); page.enter();
   page.nav('right'); expect(page.says()[0]).toBe('Race'); expect(back.textContent).toContain('Race them down');
   expect(el.textContent).toContain('0:06.19');
   page.nav('ok'); expect(starts.at(-1)).toEqual({ ghost: true, bike: 'conker', down: true });
+  page.nav('right'); expect(page.place()).toBe(NOSE.place);
+  page.nav('left'); expect(page.says()[0]).toBe('Race');
   page.nav('left'); page.nav('ok'); expect(starts.at(-1)?.down).toBeUndefined();
   back.click(); expect(starts.at(-1)?.down).toBeTrue();
   hillBook.reset(); page.enter(); page.nav('ok'); expect(starts.at(-1)?.down).toBeUndefined();

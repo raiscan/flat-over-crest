@@ -28,6 +28,8 @@ export interface AirLook {
   /** colour laid over the sky's picture */ tint?: [number, number, number]; /** how much of the distance from middle grey bright and dark surroundings keep (see Renderer.local) */ local?: [number, number];
   /** how bright the car's lamps are next to this sky */ lampPower?: number;
   /** northern lights: how strong, and how far they are turned round the sky, radians */ aurora?: number; auroraTurn?: number; /** a clear night without them: how bright its stars are */ stars?: number; /** light from the sky that its picture does not hold (that of the northern lights), next to the light it does give */ glow?: [number, number, number];
+  /** a layer of cloud you can drive through, bottom and top in metres, the size of its billows and how much of it is broken */
+  inversion?: [number, number, number, number];
   /** shadows of clouds that race over the land (see sea/clouds.ts) */ clouds?: CloudShade;
   /** what sunlight looks like after it has come through a blossom; the last number is 1 where trees bloom */ petal?: [number, number, number, number];
   /** motes of dust or pollen shining in the sun, 0..1 */ motes?: number; /** somebody has the lights on: how bright the windows of the houses are, against middle grey */ windows?: number;

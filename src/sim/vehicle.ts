@@ -24,7 +24,7 @@ const wheel = (): WheelState => ({
 });
 
 export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'vesper', fit?: Fit | Tuning, jet = false): Vehicle {
-  const tuning = tuningOf(id,fit);
+  const tuning = tuningOf(id,fit,stage.spec);
   const { chassis: b, drive, steering, tyres, surfaces } = tuning;
   const dt = 1/b.hz, half = b.wheelbase/2, track = b.track/2, weight = b.gravity*b.mass/4, high = b.cg+b.lift;
   const tandem = id === 'six' ? hit() : null;
@@ -46,7 +46,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   /** what it does that no car does; a car: null, and nothing below is any different */ const antics = id === 'moonster' ? matador() : (CAR_SPEC[id].shed || CAR_SPEC[id].bike) && MACHINES[id as ShedCar].antics?.(tuning,stage,jet) || null;
   const lean = MACHINES[id as ShedCar]?.lean?.(tuning);
   const contacts = new Contacts(stage.colliders,tuning,factsOf(stage.spec.place)?.lap?.scrape);
-  const motors = tuning.electric ? new Motors(tuning,tuning.electric) : null, engine = motors ?? (id === 'soletrader' ? new Feet(tuning) : new Powertrain(tuning));
+  const motors = tuning.electric ? new Motors(tuning,tuning.electric) : null, engine = motors ?? (id === 'soletrader' ? new Feet(tuning) : new Powertrain(tuning, stage.spec.place === 'nose' && id !== 'secondwind' ? stage.road.y[-stage.road.s0] : undefined));
   const pencil = stage.spec.practice ? new FlickGauge(steering) : undefined;
   const gauges = { ...(pencil && { flick: pencil }), kw: 0, abs: false, tc: false, stability: false };
   const aero = tuning.aero ? new Aero(tuning,tuning.aero) : null, lift = tuning.aero?.at ?? 0, swift = !!CAR_SPEC[id].fan;
@@ -281,14 +281,25 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     const free = band && feel.lane < 1 && car.gear > 0 && speed > steering.helpSpeed && !input.handbrake && !held ? band.open(along) : 0;
     const most = free ? band!.limit(along,pos[0],pos[2],vel[0],vel[2],surfaces[wheels[0].surface][0]*b.gravity) : Infinity;
     if ((feel.lane || feel.pedals || spare < 1) && car.gear > 0 && !input.handbrake && !held) {
-      const guide = (coachAside && (car.joker || turning) ? coachAside : coach).control(car,dt,1,true);
+      const mountain = stage.spec.place === 'nose' && feel.lane === 1;
+      // Ease off as the line opens out. A fast bike on road tyres needs room to recover on the gravel.
+      const haste = mountain ? 1 - .12*saturate(Math.abs(car.d) - .3) : 1;
+      const guide = (coachAside && (car.joker || turning) ? coachAside : coach).control(car,dt,haste,true);
       if (spare < 1) { // two wheels lean before they turn, and the help sees the bend before the driver does: where somebody is late it leans in for them. In open country there is no bend
         const wants = Math.sign(guide.steer), least = Math.abs(guide.steer)-spare-free, side = Math.abs(stick) > .1 ? Math.sign(stick) : 0;
         if (side !== pulled) { pulled = side; meant = side !== 0 && side*guide.steer < .05; } // who pulls where the road does not go means to; who still pulls when the bend is over is only late
         against = stick*wants < -.02 ? against+dt : Math.max(0,against-3*dt);
         if (least > 0) stick = wants*Math.max(stick*wants,lerp(least,stick*wants,stick*wants < 0 && meant ? 1 : saturate((against-.5)*2.5)));
       }
-      const bias = feel.lane*(1 - steering.easyOverride*Math.abs(stick))*(1-free*saturate((most-speed)/8)); // out there it only takes the wheel of somebody who is about to leave
+      // A hand held hard over can usually overrule full help. Here there is air beyond the edge.
+      let room = 1;
+      if (mountain) {
+        const psi = road.psi[along]!, across = vel[0]*dcos(psi) - vel[2]*dsin(psi);
+        // Leave enough ground to catch a swing in either direction, even while crossing the middle.
+        // A heavy bike needs the same allowance for rolling back as on the way into a bend.
+        room = spare*saturate((2.35 - Math.abs(car.d) - .85*Math.abs(across))*.75);
+      }
+      const bias = feel.lane*(1 - steering.easyOverride*Math.abs(stick)*room)*(1-free*saturate((most-speed)/8)); // out there it only takes the wheel of somebody who is about to leave
       stick = lerp(stick,guide.steer,bias);
       if (feel.pedals && !free && speed > steering.helpSpeed) {
         pedal = Math.min(pedal,guide.throttle);

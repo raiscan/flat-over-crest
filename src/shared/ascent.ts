@@ -12,3 +12,5 @@ export const SILL = 79.3;
 export const SLAB = 65, SLAB_GATES = [56, SLAB - 1.4, 85.75, 94] as const;
 export const STEP = 72, STEP_BOARDS = [STEP - 1.4, -1.2, 3.15] as const;
 export const LIP = 75, DUNE_GATES = [[55, 4.3], [LIP - 1.4, 3.8], [100, 2.2]] as const;
+/** Striped planks lie across each hill here. Keep the gas on and the front wheel comes up. */
+export const PLANKS = { sand: LIP, grass: STEP, rock: SLAB, cheese: SILL } as const;

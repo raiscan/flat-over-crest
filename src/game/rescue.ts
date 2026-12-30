@@ -1,4 +1,5 @@
 import { Surface, type Controls, type Ground, type GroundHit, type PropPlacement, type RoadData, type StageData, type VehicleState } from '../contracts.ts';
+import { ICE } from '../shared/nose.ts';
 import { isShut } from '../stage/circuit.ts';
 
 /** how far from the middle of the road one may be, on the side on which `d` lies: to its edge, or in open country to the end of the band beside the track */
@@ -9,6 +10,13 @@ export const arrived = (road: RoadData, { s, d }: Pick<VehicleState, 's' | 'd'>)
 /** in a heat: whoever has got through the barriers is on a way that leads nowhere today. So many metres from the middle of the road, where it runs, one is on it and no longer beside the road */
 const ASIDE = 9;
 export const offLimits = (stage: StageData, { s, d }: Pick<VehicleState, 's' | 'd'>): boolean => { const { shut } = stage, q = s % stage.road.lap!; return isShut(stage) && (shut!.side ? d * shut!.side : Math.abs(d)) > ASIDE && q > shut!.from && q < shut!.to; };
+
+/** A car can come to rest on the face of the ridge well inside the usual twenty metres. */
+export const overEdge = (stage: StageData, car: VehicleState, at: number): boolean => stage.spec.place === 'nose' && car.pos[1] < stage.road.y[at]! - 4 && Math.abs(car.d) > room(stage.road, at, car.d);
+
+/** Half the garage can't move off on the blue ice, and the back wheels leave it last. Whoever has come to a stop there gets a run-up from the snow below. */
+export const stranded = ({ spec }: Pick<StageData, 'spec'>, s: number, { vel }: Pick<VehicleState, 'vel'>): boolean => spec.place === 'nose' && s > ICE[0] - 40 && s < ICE[1] + 2 && Math.hypot(vel[0], vel[2]) < 2;
+export const RUN_UP = ICE[0] - 10;
 
 /** seconds until the car is put back, and in a lake */
 const WAIT = 3, SINK = 1.7;

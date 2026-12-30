@@ -1,12 +1,13 @@
 import type { LookId, PlaceId, StageSpec } from '../contracts.ts';
 import { CIRCUITS, OPEN, RANDOM, UNFINISHED } from '../contracts.ts';
+import { NOSE } from '../shared/nose.ts';
 import { factsOf } from '../shared/places.ts';
 import { Rng, seedFromText } from '../shared/rng.ts';
 import { LATER, type OldPlace } from './places.ts';
 
 const stage = (id: string, name: string, place: PlaceId, look: LookId, seed: number, length: number, difficulty: number): StageSpec => ({ id, name, place, look, seed, length, difficulty });
 
-/** every fixed stage, also those of a place that is still being built; seeds chosen by looking at many */
+/** every fixed rally, circuit and Dust Run stage, also those of a place that is still being built; seeds chosen by looking at many */
 export const EVERY: StageSpec[] = [
   stage('glen-1', 'Glen Corrie', 'glen', 'glen_break', 8, 2600, 0.3),
   stage('glen-2', 'Black Water', 'glen', 'glen_rain', 23, 3600, 0.65),
@@ -27,9 +28,9 @@ export const TRACKS: StageSpec[] = CIRCUITS.filter(p => !UNFINISHED.includes(p))
 /** those whose times the computer works out, for the road and for every car (tools/medals.ts): all but a lap, whose times somebody has thought of */
 export const MEASURED: StageSpec[] = STAGES.filter(s => !factsOf(s.place)?.lap);
 /** Keep the lists used by cups, careers and championships one way only. */
-export const otherWay = (s: StageSpec): StageSpec => ({ ...s, id: s.id + '-back', back: true });
+export const otherWay = (s: StageSpec): StageSpec => s.place === 'nose' ? NOSE : ({ ...s, id: s.id + '-back', back: true });
 const BACK = EVERY.map(otherWay);
-export const stageById = (id: string | undefined): StageSpec | undefined => EVERY.find(s => s.id === id) ?? BACK.find(s => s.id === id);
+export const stageById = (id: string | undefined): StageSpec | undefined => id === NOSE.id ? NOSE : EVERY.find(s => s.id === id) ?? BACK.find(s => s.id === id);
 
 const LOOKS_OF: Record<OldPlace, LookId[]> = { glen: ['glen_mist', 'glen_rain', 'glen_break'], jarvi: ['jarvi_evening', 'jarvi_day'], fjell: ['fjell_dusk', 'fjell_night'], col: ['col_storm', 'col_clear'], terra: ['terra_low', 'terra_noon'] };
 const NAMES: Record<OldPlace, [string[], string[]]> = {

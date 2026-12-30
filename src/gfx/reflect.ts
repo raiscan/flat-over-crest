@@ -1,6 +1,6 @@
 import { FrameBlock, moveShadows, View } from './frame.ts';
 import type { Device, Program, Target, Tex } from './gl.ts';
-import { COMMON, FULL_VERTEX, GBUFFER_READ, HEAD, SURFACE } from './glsl.ts';
+import { COMMON, FULL_VERTEX, GBUFFER_READ, HEAD, SURFACE, UNCOVERED } from './glsl.ts';
 import { CAR_TRACE_GLSL } from './carrays.ts';
 import { MAPS_GLSL } from './maps.ts';
 import type { V3 } from './mat.ts';
@@ -94,7 +94,7 @@ void main() {
 }`.replace('fma1(1.0 - u.y, 1.0 + vh.z, -vh.z)', '((1.0 - u.y) * (1.0 + vh.z) - vh.z)');
 
 /** steadies the single noisy rays: neighbours now, and what this spot mirrored before */
-export const REFLECT_BLEND_FRAGMENT = `${HEAD}${COMMON}${SURFACE}${GBUFFER_READ}
+export const REFLECT_BLEND_FRAGMENT = `${HEAD}${COMMON}${SURFACE}${GBUFFER_READ}${UNCOVERED}
 in vec2 vUV; layout(location = 0) out vec4 o0; uniform sampler2D uNow, uHist, uVel; uniform vec4 uTrace; uniform float uReset;
 vec3 sq3(vec3 c) { return c / (1.0 + luma(c)); } vec3 un3(vec3 c) { return c / max(1.0 - luma(c), 1e-3); }
 void main() {
@@ -107,6 +107,6 @@ void main() {
   vec2 uv = (vec2(px) + 0.5) * uRes.zw, vel = texelFetch(uVel, px, 0).rg; vec3 virt = rel + normalize(rel) * min(c.a, 400.0) * saturate(1.0 - rough * 3.0); vec4 pc = uPrevVPn * vec4(virt + uCamDelta.xyz, 1.0), pn = uVPn * vec4(virt, 1.0); vec2 mirrorV = (pn.xy / pn.w - pc.xy / pc.w) * 0.5;
   bool carried = length(vel) < 0.35 * length(mirrorV) - 0.0005 && s.model != MODEL_PLAIN; vec2 huv = uv - (carried ? vel : mirrorV);
   vec3 o = cur; float cnt = 1.0;
-  if (uReset < 0.5 && all(greaterThan(huv, vec2(0.0))) && all(lessThan(huv, vec2(1.0)))) { vec4 h = textureLod(uHist, huv, 0.0); if (h.a > 0.0) { float g = 1.6; vec3 hc = clamp(sq3(h.rgb), m1 - sd * g - 0.01, m1 + sd * g + 0.01); cnt = min(h.a + 1.0, rough < 0.06 ? 8.0 : 20.0); o = mix(hc, cur, 1.0 / cnt); } }
+  if (uReset < 0.5 && all(greaterThan(huv, vec2(0.0))) && all(lessThan(huv, vec2(1.0)))) { vec4 h = textureLod(uHist, huv, 0.0); if (h.a > 0.0 && !uncovered(uDepth, uVel, huv, (uPrevVPn * vec4(rel + uCamDelta.xyz, 1.0)).w, vel, uTrace.x * uRes.zw)) { float g = 1.6; vec3 hc = clamp(sq3(h.rgb), m1 - sd * g - 0.01, m1 + sd * g + 0.01); cnt = min(h.a + 1.0, rough < 0.06 ? 8.0 : 20.0); o = mix(hc, cur, 1.0 / cnt); } }
   o0 = vec4(un3(o), cnt);
 }`;

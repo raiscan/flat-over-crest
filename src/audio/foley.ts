@@ -7,7 +7,7 @@ const seconds = {
   pull: .55, bounce: .99, cups: .48, feathers: .77, recline: .4, fall: 1.16, mount: .49, thump: .29, wheelie: .36, bravo: .55, pizza: .71,
   fly: .43, grunt: .49, squeak: 1.36, flap: 1, tread: 1, scrape: 1, push: 1.67, sprint: 1.04, page: .43, chatter: .29, bucket: .33,
   track: 1, crawl: 1, chain: 1, door: 1, squeal: 1, turret: 1,
-  notch: .7, pump: .31, creak: .29,
+  notch: .7, pump: .31, creak: .29, cowbells: 8,
   sizzle: SPIT + .1,
   spin: SPIN + .5,
   whistle: WHISTLE + .2, match: .7,
@@ -335,6 +335,22 @@ export function strike(what: Noise, take: number): Float32Array {
     case 'wave':
       // Six bumps from front to back, each a little lower, and the bellows breathe between them
       for (let n = 0; n < 6; n++) { const t = n * .11, hz = 236 - 19 * n; air(t, 150, 1500, .05, .36, .03); ring(t + .03, hz * k, .05, .19, hz * .55, .05); bump(t + .3, .13); }
+      break;
+    case 'cowbells':
+      // A clapper hits each side of a squat iron bell as it swings. Several of them, all out of step.
+      for (const hz of [483, 582, 672, 831]) {
+        const width = .13 + rand() * .064;
+        for (let t = rand() * .92; t < 7.69; t += .21 + rand() * 1.17) {
+          const strike = (at: number, power: number) => {
+            tin(at, hz, power);
+            ring(at, hz * 1.54, .16, power * .78);
+            ring(at, hz * 2.87, .098, power * .55);
+            ring(at, hz * 4.18, .064, power * .32);
+          };
+          const loud = .19 + .18 * rand();
+          strike(t, loud); strike(t + width, loud * (.49 + .25 * rand()));
+        }
+      }
       break;
     case 'dinner':
       // Five pans on their hooks. They ring for longer than anybody wants, and meet each other again on the way back.

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { close, open, type El } from './page.ts';
+import { NOSE, NOSE_PARTS } from '../../src/shared/nose.ts';
 import { Hud } from '../../src/ui/hud.ts';
 import type { Ctx } from '../../src/ui/core.ts';
 import { vehicleState } from '../../src/game/pose.ts';
@@ -66,6 +67,27 @@ test('every car has an age, a working gear display and room on the dial beyond i
   expect(asBuilt('cabbage')).toBe('square');
   expect(asBuilt('twostep')).toBe('screen');
   expect(asBuilt('peregrine')).toBe('works');
+});
+
+test('the mountain shows the height and names each place on the way up', () => {
+  const { hud, see } = panel(), el = hud.el as unknown as El, pose = vehicleState(), splits = NOSE_PARTS.slice(1).map(p => p[0]);
+  const run = { spec: NOSE, notes: [], ghost: false, record: null,
+    preview: { length: NOSE.length, xz: new Float32Array(6), y: new Float32Array([4, 340, 710]), surfaces: [], medals: { gold: 316, silver: 460, bronze: 1006 }, splits } };
+  hud.setUnits('kmh'); hud.setCar('conker'); hud.begin(run);
+  expect(el.classList.contains('ascent')).toBe(true);
+  pose.pos[1] = 321.7; see({ s: 3400, pose });
+  const next = el.querySelector('.next')!;
+  expect(next.textContent).toBe('Height 321 mThe ladder · 510 m');
+  for (const [i, s] of splits.entries()) {
+    see({ s: s - 30 }); expect(next.textContent).toContain(NOSE_PARTS[i + 1]![1]);
+    hud.showSplit({ index: i, time: 136, delta: -1, finish: false, against: 'best' });
+    expect(el.querySelector('.foc-split')!.textContent).toContain(NOSE_PARTS[i + 1]![1]);
+  }
+  hud.setUnits('mph'); pose.pos[1] = 701.9; see({ s: 6700 });
+  expect(next.textContent).toBe('Height 701 mFinish · 30 yd');
+  hud.begin({ ...run, spec: STAGES[0]! }); see({ s: 0 });
+  expect(el.classList.contains('ascent')).toBe(false);
+  expect(next.textContent).toContain('Split 1'); expect(next.textContent).not.toContain('Height');
 });
 
 test('the trip keeps turning on the way back and the distance returns to the previous split', () => {

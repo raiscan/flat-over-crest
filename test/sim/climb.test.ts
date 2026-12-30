@@ -1,11 +1,13 @@
 import { expect, test } from 'bun:test';
 import { Surface, type GroundHit, type SimEvent } from '../../src/contracts.ts';
 import { CLIMBERS, HILLS, summit } from '../../src/shared/climb.ts';
+import { PLANKS } from '../../src/shared/ascent.ts';
 import { LEVELS } from '../../src/shared/help.ts';
 import { tuningFor } from '../../src/sim/tuning.ts';
 import { HillBike } from '../../src/sim/climb.ts';
 import { createGround, generateStage, EVERY } from '../../src/stage/index.ts';
-import { trial } from '../../tools/climb.ts';
+import { Round } from '../../src/game/climb.ts';
+import { rider, trial } from '../../tools/climb.ts';
 import { gas } from './fixture.ts';
 
 const hill = HILLS[0], stage = await generateStage(hill), ground = createGround(stage);
@@ -104,6 +106,60 @@ test('every bike has a line round the bowls, and opening up on the lip costs the
     expect(clear.why, id).toBe('top');
     expect(clear.time, id).toBeLessThan(hill.beat[id]);
   }
+});
+
+test('the front wheel comes up on the planks and there is half a second to let go', async () => {
+  for (const { spec, land } of await Promise.all(HILLS.filter(h => h.hill !== 'cheese').map(async spec => ({ spec, land: await generateStage(spec) })))) {
+    const soil = createGround(land), planks = PLANKS[spec.hill];
+    for (const id of CLIMBERS) for (const [help, shut] of [['off', 0], ['medium', 0], ['light', .5]] as const) for (const late of [.4, Infinity]) {
+      const v = new HillBike(land, soil, id), hands = rider(spec, id, 'wide', help), events: SimEvent[] = [];
+      v.setAids(LEVELS[help]); v.step(1, hands.gate, events);
+      let up = 0, coming = 0, warned = false, control = hands.gate;
+      for (let i = 0; i < 120 * 20 && !v.end && v.state.s < planks + 14; i++) {
+        if (i % 6 === 0) control = { ...hands.ride(v.state) };
+        warned ||= v.ease && v.state.s < planks;
+        if (v.rearing) up += tick; else if (up && !v.state.wheels[0].contact) coming += tick;
+        v.step(tick, up > late ? { ...control, throttle: shut } : control, events);
+      }
+      const what = [spec.name, id, help, shut, late].join(' ');
+      expect(warned, what).toBeTrue();
+      if (late > 1) { expect(v.end, what).toBe('back'); expect(v.rearing, what).toBeTrue(); expect(up, what).toBeGreaterThan(.7); }
+      else { expect(v.end, what).not.toBe('back'); expect(v.rearing, what).toBeFalse(); expect(coming, what).toBeLessThan(.8); }
+      expect(events.filter(e => e.type === 'land' && e.speed === 4.5).length, what).toBe(1);
+    }
+  }
+});
+
+test('whoever lets go too late is told why, and a soft crossing asks for nothing', () => {
+  const planks = PLANKS.sand;
+  /** Rides the marked line. `hand` may change the throttle, for each tick with the ticks since the planks threw the wheel up. */
+  const ride = (hand: (up: number, v: HillBike) => number, watch?: (v: HillBike, up: number) => void) => {
+    const v = new HillBike(stage, ground, 'conker'), hands = rider(hill, 'conker', 'wide', 'medium'); let up = 0, control = hands.gate;
+    v.setAids(LEVELS.medium); v.step(1, hands.gate, []);
+    for (let i = 0; i < 120 * 20 && !v.end && v.state.s < planks + 14; i++) {
+      if (i % 6 === 0) control = { ...hands.ride(v.state) };
+      if (v.rearing || up) up++;
+      v.step(tick, { ...control, throttle: hand(up, v) }, []); watch?.(v, up);
+    }
+    return v;
+  };
+  const late = ride(up => up > 86 ? 0 : 1); // the front is past saving
+  expect(late.end).toBe('back'); expect(late.rearing).toBeFalse(); expect(new Round().finish(late).planks).toBeTrue();
+  const saved = ride(up => up > 40 && up < 100 ? 0 : 1);
+  expect(saved.end).toBeNull(); expect(saved.tipped).toBeFalse(); expect(new Round().finish(saved).planks).toBeFalse();
+  const back = PLANKS.sand - .2, rear = (v: HillBike) => v['s'];
+  let after = 0;
+  const soft = ride((_, v) => rear(v) > back - 1.8 && rear(v) < back + .05 ? .5 : 1, v => { if (rear(v) > back && !v.rearing) { after++; expect(v.ease).toBeFalse(); } });
+  expect(after).toBeGreaterThan(20); expect(soft.end).toBeNull();
+  const helped = ride(() => 1, (v, up) => { if (up === 12) v.setAids(LEVELS.full); if (up > 13) expect(v.rearing).toBeFalse(); });
+  expect(helped.end).toBeNull();
+});
+
+test('the steam bike chugs over the planks with the throttle open', async () => {
+  const grass = HILLS[1], land = await generateStage(grass), v = new HillBike(land, createGround(land), 'kettle'), hands = rider(grass, 'kettle', 'wide', 'off');
+  v.setAids(LEVELS.off); v.step(1, hands.gate, []);
+  while (!v.end && v.state.s < PLANKS.grass + 5) { v.step(.05, hands.ride(v.state), []); expect(v.ease).toBeFalse(); }
+  expect(v.end).toBeNull();
 });
 
 test('a child can earn bronze on any garage bike and steer for silver', () => {

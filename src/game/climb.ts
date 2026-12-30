@@ -16,7 +16,7 @@ export interface Mark {
   /** Only a ride over the top has a time. */
   time: number | null;
 }
-export interface Try extends Mark { end: End }
+export interface Try extends Mark { end: End; /** Thrown off by the planks with the throttle open. */ planks?: boolean }
 export type HillResult = DownResult | { hill: Hill; ride: Try; round: Round; record: boolean };
 export interface Best extends Mark { ghost?: string }
 interface Saved extends Best { earned?: Medal } // The preview kept medals beside the new mark.
@@ -90,7 +90,7 @@ export class Round {
   next() { if (this.tries.length >= 3) { this.tries.length = 0; this.best = null; } }
   finish(bike: HillBike): Try {
     const { end, height, markX: x, markS: s } = bike;
-    const ride: Try = { bike: bike.id, end: end ?? 'stuck', height, x, s, time: end === 'top' ? bike.time : null };
+    const ride: Try = { bike: bike.id, end: end ?? 'stuck', height, x, s, time: end === 'top' ? bike.time : null, planks: end === 'back' && bike.tipped };
     this.tries.push(ride);
     if (higher(ride, this.best)) this.best = ride;
     return ride;

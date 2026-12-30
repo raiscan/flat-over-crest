@@ -1,8 +1,8 @@
 import { LENS_GLSL } from './fx/lens.ts';
-import { COMMON, HEAD } from './glsl.ts';
+import { COMMON, HEAD, UNCOVERED } from './glsl.ts';
 
 /** Joins this frame's jittered samples with everything seen before: smooths edges and rebuilds a larger picture from a smaller one. */
-export const TAA_FRAGMENT = `${HEAD}${COMMON}
+export const TAA_FRAGMENT = `${HEAD}${COMMON}${UNCOVERED}
 in vec2 vUV; layout(location = 0) out vec4 o0; uniform sampler2D uNow, uVel, uDepth, uHist; uniform vec4 uOut; uniform float uReset;
 vec3 toY(vec3 c) { return vec3(dot(c, vec3(0.25, 0.5, 0.25)), dot(c, vec3(0.5, 0.0, -0.5)), dot(c, vec3(-0.25, 0.5, -0.25))); }
 vec3 fromY(vec3 c) { return vec3(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z); }
@@ -34,6 +34,7 @@ void main() {
   float gamma = mix(1.45, 0.95, saturate(speed * 0.06)) + 0.55 * still; vec3 a = max(lo, m1 - sd * gamma), b = min(hi, m1 + sd * gamma); a = min(a, cur); b = max(b, cur);
   vec3 mid = 0.5 * (a + b), ext = 0.5 * (b - a) + 1e-4, dv = hc - mid, u = abs(dv / ext); float over = max3(u); vec3 clipped = over > 1.0 ? mid + dv / over : hc;
   n = min(n, mix(32.0, 10.0, saturate(speed * 0.04)) + 28.0 * still); n *= over > 1.0 ? 1.0 / (1.0 + (over - 1.0) * 0.45) : 1.0; n = mix(n, 1.0, saturate(react * 0.75));
+  if (uncovered(uDepth, uVel, huv, zNear > 0.0 ? (uPrevVPn * vec4(viewRay(vUV) * linearDepth(zNear) + uCamDelta.xyz, 1.0)).w : linearDepth(0.0), vel, 1.5 * uRes.zw)) { n = 0.0; cur = clipped = mix(cur, m1, 0.5); } // one look alone is coarse: it borrows from its neighbours
   float conf = saturate(best * 1.15); float k = conf / (n + conf); k = max(k, mix(0.035, 0.016, still) * conf);
   float lc = cur.x, lh = clipped.x; // calm twinkling edges
   k *= 1.0 - 0.35 * saturate(abs(lc - lh) / max(max(lc, lh), 0.08)) * step(speed, 1.5);

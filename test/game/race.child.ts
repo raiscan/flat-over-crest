@@ -1,10 +1,11 @@
 import { afterAll, expect, mock, test } from 'bun:test';
-import type { AudioFrame, CarId, RivalFrame, StageSpec } from '../../src/contracts.ts';
+import { Hit, type AudioFrame, type CarId, type RivalFrame, type StageSpec } from '../../src/contracts.ts';
 import { HILLS } from '../../src/shared/climb.ts';
 import { rider } from '../../tools/climb.ts';
 import { makePreview } from '../../src/game/rules.ts';
 import { Stages } from '../../src/game/stages.ts';
 import { limitOf } from '../../src/contracts.ts';
+import { NOSE, noseKey } from '../../src/shared/nose.ts';
 import { REAL_SILVER } from '../../src/shared/prizes.ts';
 import { FOES } from '../../src/shared/foes.ts';
 import { testStage } from '../../src/game/teststage.ts';
@@ -145,7 +146,7 @@ test('a fresh pair of pedals at the gate, even with a foot still down', async ()
   for (let i = 0; i < 24 && state.phase === 'running'; i++) {
     const foot = i % 2 ? 'ArrowUp' : 'KeyS';
     // Two short bursts leave air in the bag when the lip throws the rider.
-    if (i === 10 || i === 14) key('keydown', 'KeyB');
+    if (i === 10 || i === 16) key('keydown', 'KeyB');
     if (i === 12) key('keyup', 'KeyB');
     key('keydown', foot); pictures(36); key('keyup', foot);
     if (i === 10) expect(state.car.shed[3]).toBeGreaterThan(.5);
@@ -214,3 +215,72 @@ test('get over Hard Cheese, race back down and keep the two ghosts apart', async
   page.replay({ type: 'exit' });
   page.quit(); await rest();
 }, 10000);
+
+test('on the mountain road each machine races its own ghost, and again goes straight to the lights', async () => {
+  page.quit(); await rest(); pictures(2);
+  g.game.settings({ real: false, car: 'vesper' });
+  const coins = page.purse.coins;
+  await g.game.start(NOSE.id); until('running'); pictures(60); expect(info.ghost).toBe(false);
+  g.game.finish(); pictures(1); expect(shown.at(-1)).toBe('results');
+  expect(results.found).toBeUndefined(); expect(results.medal).toBe('gold'); expect(results.ascent.board).toHaveLength(8); expect(results.ascent.board[0].who).toBe(-1);
+  expect(page.purse.coins).toBe(coins); expect(page.record(NOSE.id).best).toBe(results.time);
+  expect(kept.has('foc.v1.ghost.' + noseKey('vesper'))).toBe(true);
+  expect(JSON.parse(kept.get('foc.v1.ascent')!)[noseKey('vesper')].best).toBe(results.time);
+  expect(kept.get('foc.v1.records') ?? '').not.toContain(noseKey('vesper'));
+  const ground = g.game.state.data;
+  page.retry(); expect(g.game.state.phase).toBe('countdown'); expect(g.game.state.data).toBe(ground);
+  expect(info.ghost).toBe(true); expect(g.game.state.car.s).toBeCloseTo(0, 2);
+  until('running'); pictures(6); expect(g.game.state.scene.ghost).not.toBeNull();
+  toasts.length = 0; g.game.teleport(535); pictures(6);
+  expect(toasts).not.toContain('The vines');
+  page.quit(); await rest(); expect(shown.at(-1)).toBe('hills');
+  for (const car of ['conker', 'daft', 'six', 'collie'] as const) {
+    if (car === 'collie') g.game.shed.open(car); else page.purse.things.add('car:' + car);
+    g.game.settings({ car }); await g.game.start(NOSE.id); until('running'); pictures(90);
+    expect(info.ghost).toBe(false); expect(page.record(NOSE.id)).toBeNull();
+    g.game.finish(); pictures(1);
+    expect(info.preview.medals.gold).toBe(results.medals.gold); expect(info.preview.medals.silver).toBe(results.medals.silver);
+    expect(results.ascent.car).toBe(car); expect(results.ascent.board).toHaveLength(8); expect(results.medal).toBe('gold');
+    expect(kept.has('foc.v1.ghost.' + noseKey(car))).toBe(true);
+    page.retry(); expect(info.ghost).toBe(true);
+    page.quit(); await rest();
+  }
+  const best = kept.get('foc.v1.ascent');
+  for (const car of ['stilts', 'pogo', 'sixpence', 'soletrader', 'secondwind'] as const) {
+    g.game.shed.open(car); g.game.settings({ car });
+    await g.game.start(NOSE.id); until('running'); pictures(20); g.game.finish(); pictures(1);
+    expect(results.shed.car).toBe(car); expect(results.medal).toBeNull(); expect(results.ascent).toBeUndefined();
+    expect(results.next).toBeNull(); expect(results.opened).toBeUndefined(); expect(kept.get('foc.v1.ascent')).toBe(best);
+    page.quit(); await rest();
+  }
+  expect(page.purse.coins).toBe(coins);
+  g.game.settings({ car: 'vesper', real: true }); await g.game.start(NOSE.id); expect(info.ghost).toBe(false);
+  expect(page.record(NOSE.id).best).toBeNaN(); page.quit();
+});
+
+test('the mountain counts the tricks of a shed machine without giving out a key', async () => {
+  page.quit(); await rest(); g.game.settings({ car: 'runnerbean', help: 'off' });
+  await g.game.start(NOSE.id); g.game.skipCountdown();
+  g.game.drive({ steer: 0, throttle: 0, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false, aero: true }); pictures(4);
+  g.game.teleport(170); pictures(2);
+  const van = g.game.state.scene.parked.car, speed = Math.sign(van.d) * 18, psi = base.road.psi[Math.round(van.s - base.road.s0)];
+  g.game.teleport(van.s); g.game.state.car.vel[0] = speed * Math.cos(psi); g.game.state.car.vel[2] = -speed * Math.sin(psi); pictures(18);
+  g.game.finish(); pictures(1);
+  expect(results.shed.counts).toMatchObject({ mop: 1, tipped: 1 });
+  expect(g.game.shed.has('royal')).toBe(false); expect(results.found).toBeUndefined();
+  page.retry(); expect(g.game.shed.counts.size).toBe(0); page.quit(); await rest();
+  // A fence right across the road for the machine that flattens things.
+  const { road, colliders } = base, i = 200 - road.s0, x = road.x[i], z = road.z[i], c = Math.cos(road.psi[i]) * 3, q = Math.sin(road.psi[i]) * 3;
+  colliders.segments = Float32Array.of(x - c, z + q, x + c, z - q, .05, road.y[i] + 1.1, Hit.Fence);
+  g.game.shed.open('fishtank'); g.game.settings({ car: 'fishtank' }); await g.game.start(NOSE.id); g.game.skipCountdown(); colliders.segments = new Float32Array(0);
+  g.game.teleport(170); g.game.drive('bot'); pictures(500); g.game.finish(); pictures(1);
+  expect(results.shed.counts.knocks).toBeGreaterThan(0); expect(g.game.shed.knocks).toBe(0); page.quit();
+});
+
+test('a borrowed machine leaves no ghost behind on the next try', async () => {
+  await rest(); g.game.lend('bog'); await g.game.start(NOSE.id); g.game.skipCountdown(); pictures(60);
+  g.game.finish(); pictures(1);
+  expect(page.record(NOSE.id)).toBeNull(); page.retry();
+  expect(info.ghost).toBe(false); until('running'); pictures(3);
+  expect(g.game.state.scene.ghost).toBeNull(); page.quit();
+});

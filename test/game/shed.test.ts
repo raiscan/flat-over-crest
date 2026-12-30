@@ -114,6 +114,14 @@ test('the water in one ford counts once, and hard things stay standing', () => {
   s.begin(); s.event('royal', { ...tip, what: 'tip' }, 1); expect([...s.counts]).toEqual([['tip', 1]]);
 });
 
+test('where no keys are found the results still tell the tricks and what went over', () => {
+  const s = new Shed(shelf().store);
+  for (const kind of [Hit.Fence, Hit.Bale, Hit.Rock, -1] as const) s.tally({ type: 'impact', kind, pos: [0, 0, 0], normal: [0, 0, 1], speed: 4 });
+  s.tally({ type: 'trick', what: 'tipped', size: 1, pos: [0, 0, 0] }); s.tally({ type: 'splash', size: .5, pos: [0, 0, 0] });
+  expect([...s.counts]).toEqual([['knocks', 2], ['tipped', 1]]);
+  expect([s.knocks, s.splashes, s.has('royal'), s.has('fishtank')]).toEqual([0, 0, false, false]);
+});
+
 test('the table lends them, the shop cannot sell them or put parts on them', () => {
   const { store } = shelf(), shed = new Shed(store), purse = new Purse(STAGES, () => null, store, undefined, undefined, shed);
   const s = structuredClone(DEFAULTS); s.car = 'tarn'; const there = purse.borrow(s);

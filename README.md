@@ -34,6 +34,7 @@ Those pictures are the game itself, taken with its own photo mode.
   Four laps in the final. Now everybody has to take the longer way once. On one circuit it's through a duck pond, on another through the workshop where the toys are made.
 - **[Hill climb](docs/HILL-CLIMB.md).** Take a motorbike up a dune, through the mud or along a ledge. On the fourth hill, dodge the cheese on the way up and race it back down.
   Three tries, and one press puts you back at the gate. The push bike may have a go as well.
+  Or leave the bikes behind and race anything in the garage up **The Nosebleed**, nearly seven kilometres of road from the lake to an observatory above the clouds.
 
 **Dust Run**
 
