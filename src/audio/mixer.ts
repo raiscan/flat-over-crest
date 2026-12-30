@@ -8,6 +8,7 @@ import { Horn } from './horn';
 import { sound } from './foley';
 import { AudioLibrary, roadBeds } from './library';
 import type { Slice } from './library';
+import { menuMusic } from './menu-music';
 import { clamp, engineInput, filter, gain, level, panAt, readEngine, steer, tyreNoise, type Loop } from './nodes';
 import { OtherCar } from './other';
 import { Radio } from './radio';
@@ -139,7 +140,7 @@ export class RallyAudio {
   /** words beside the road: somebody says who they are, or a page is read out. The next ones cut them short, and so does every message */
   private aside?: { group: GainNode; page: boolean; since: number };
   private musicTrack: 'menu' | 'results' | 'none' = 'none';
-  private score?: { source: AudioBufferSourceNode; gain: GainNode };
+  private score?: { gain: GainNode; stop(time: number): void };
   private musicRequest = 0;
   private paused = false;
   private hidden = false;
@@ -713,27 +714,29 @@ export class RallyAudio {
     if (track === this.musicTrack) return;
     this.musicTrack = track;
     const id = ++this.musicRequest;
-    const time = this.now();
-    if (this.score) {
-      level(this.score.gain.gain, 0, time, 0.15);
-      this.score.source.stop(time + 0.85);
-      this.score = undefined;
-    }
+    this.score?.stop(this.now());
+    this.score = undefined;
     if (track === 'none') return;
+    if (track === 'menu') {
+      this.score = menuMusic(this.ctx, this.buses.music, this.now());
+      return;
+    }
     void this.library.decode(this.ctx, track).then(buffer => {
       if (id !== this.musicRequest) return;
-      this.startScore(track, buffer);
+      this.startScore(buffer);
     }).catch(() => { if (id === this.musicRequest) this.musicTrack = 'none'; });
   }
 
-  private startScore(track: 'menu' | 'results', buffer: AudioBuffer): void {
+  private startScore(buffer: AudioBuffer): void {
     const now = this.now();
     const source = this.ctx.createBufferSource();
     const output = gain(this.ctx, this.buses.music);
     source.buffer = buffer;
-    source.loop = track === 'menu';
     source.connect(output);
-    const score = { source, gain: output };
+    const score = { gain: output, stop(time: number) {
+      level(output.gain, 0, time, 0.15);
+      source.stop(time + 0.85);
+    } };
     source.onended = () => {
       source.disconnect();
       output.disconnect();

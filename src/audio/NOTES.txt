@@ -51,6 +51,13 @@ The shed (shed.ts, tricks.ts, foley.ts)
   shapes each puff with two moving mouth resonances. Each board prepares just its own passenger. Changing the passenger
   cancels the old takes and leaves the motor running. A fall loses the top notes on the way out and gets them back on the way in.
 
+Music in the menus (menu-music.ts)
+- 48 bars at 134 beats a minute. The bass stays on D. The top part moves between the minor and major third.
+  The kit is made once per context. The clock counts sixteenths and leaves the room and the echoes ringing across bar one.
+- Live play queues the next fifth of a second. An offline context queues the whole piece on the same clock.
+  Both go through the music control, so the score still steps back for a voice or an engine in the garage.
+- Results still plays results.mp3. The old menu.mp3 stays on disk for comparison.
+
 Delivered
 - Road and place beds, driving and interface effects, menu and results music.
 - The co-drivers: a voice each over a rally intercom. What they say besides the
