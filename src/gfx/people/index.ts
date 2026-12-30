@@ -29,7 +29,7 @@ export function patterns() {
     if (!worker) return here();
     worker.onmessage = e => { worker.terminate(); done(e.data); };
     worker.onerror = worker.onmessageerror = here;
-  });
+  }).catch(e => { work = undefined; throw e; });
 }
 
 /** The player and guests draw from these same three buffers. A car with a crew waits for the first set. There is no more to make on changing car. */

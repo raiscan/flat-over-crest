@@ -134,6 +134,14 @@ async function insist(url: string, rank: number, stop: AbortSignal): Promise<Arr
     catch (problem) { if (attempt >= 2 || stop.aborted) throw problem; await new Promise(done => setTimeout(done, 400 * (attempt + 1))); if (stop.aborted) throw problem; }
   }
 }
+/**
+ * A hosted page gives every version of the game an address of its own, and after an update nothing is served at the old one, not even the page itself.
+ * Whoever has it open can go on with what is here already, but nothing new will come.
+ */
+export async function replaced(): Promise<boolean> {
+  if (!globalThis.__PRINTS__) return false;
+  try { return [403, 404, 410].includes((await fetch(document.baseURI, { cache: 'no-store' })).status); } catch { return false; /* no line at all is something else */ }
+}
 /** Another stage has been chosen: whatever the one before still waits for is given up, except what the new one needs as well (`wanted`), which it now asks for. */
 export function overtake(wanted: string[]): void {
   turns++; const still = new Set(carriers(wanted)); for (const p of [...ahead.keys()]) if (rankOf(p) === RANK.stage && !still.has(p)) ahead.delete(p);

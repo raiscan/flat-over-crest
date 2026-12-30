@@ -294,7 +294,7 @@ export function crowdClothes(place: Place) {
       worker.onerror = worker.onmessageerror = local;
       try { worker.postMessage({ levels, weather }); } catch { local(); }
     });
-  }));
+  }).catch(e => { ready.delete(weather); throw e; }));
   return ready.get(weather)!;
 }
 

@@ -17,7 +17,7 @@ import { bodyFor, team } from '../gfx/monsters/rack.ts';
 import { CO_DRIVER } from '../shared/codrivers.ts';
 import { mateOf } from '../shared/onesies.ts';
 import { factsOf } from '../shared/places.ts';
-import { expect, Overtaken, tidy } from '../shared/files.ts';
+import { expect, Overtaken, replaced, tidy } from '../shared/files.ts';
 import { LEVELS, ROADS, testOf } from '../shared/career.ts';
 import { fitted, oneSet } from '../shared/fit.ts';
 import { circuitFoes, FOES, foeOf, type Foe } from '../shared/foes.ts';
@@ -480,13 +480,23 @@ class Rally {
     this.world?.resize(Math.round(innerWidth * devicePixelRatio), Math.round(innerHeight * devicePixelRatio));
   };
 
+  /** Something did not come. If the page has been updated meanwhile, nothing new comes to this one any more, and trying again is no use. */
+  private async neverCame(words: string): Promise<void> {
+    this.ui.toast(words);
+    if (await replaced() && this.phase === 'menu' && !this.error) this.fail('There is a newer version of the game. Reload to get it. Everything you have won is kept.');
+  }
+
   private fail(message: string): void {
     this.error = message;
     const panel = document.querySelector<HTMLDivElement>('#graphics-error')!;
     panel.hidden = false;
     panel.querySelector('p')!.textContent = message;
     // nothing else runs any more, so the keys and the controller are asked right here
-    const again = () => location.reload(), button = panel.querySelector('button')!;
+    const button = panel.querySelector('button')!, again = () => {
+      // On a hosted page the game sits in a frame. Only the page around it can bring a newer version; the frame alone would ask for the old one.
+      const host = (window as { claude?: { hot?: { restart?(how: { required: 'hard-reload' }): void } } }).claude?.hot;
+      if (host?.restart) { host.restart({ required: 'hard-reload' }); setTimeout(() => location.reload(), 4000); } else location.reload();
+    };
     button.onclick = again; button.focus();
     window.addEventListener('keydown', e => { if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') { e.preventDefault(); e.stopImmediatePropagation(); again(); } }, true);
     let held = true; // A may still be down from driving: it has to be let go first
@@ -534,7 +544,7 @@ class Rally {
   private async rollOut(): Promise<void> {
     const turn = ++this.roll;
     this.ui.waiting('Rolling out the car');
-    try { await this.world!.carReady(); } catch (error) { console.warn('This car could not be fetched', error); this.ui.toast('This car is stuck in traffic. Try again.'); }
+    try { await this.world!.carReady(); } catch (error) { console.warn('This car could not be fetched', error); void this.neverCame('This car is stuck in traffic. Try again.'); }
     if (turn === this.roll) this.ui.waiting(null);
   }
 
@@ -774,11 +784,10 @@ class Rally {
     }).catch(error => {
       if (request !== this.request) return;
       console.error(error);
-      if (race && this.duel?.racing) { this.quit(); this.ui.toast('This stage could not load. Try again.'); }
-      else if (race) { this.ui.go(this.door); this.ui.toast('This stage could not load. Try again.'); }
+      if (race) { this.quit(undefined, undefined, true); void this.neverCame('This stage could not load. Try again.'); }
       else setTimeout(() => { if (request === this.request && !this.current && !this.error) void this.queue(spec, request, false); }, 5000); // nobody asked for this one: it simply comes later
     }).finally(() => {
-      this.building = null;
+      if (this.loading === load) this.building = null;
       if (request !== this.request && this.loading === load && !this.current && !this.error) void this.queue(STAGES[0], this.request, false); // given up half-way, and nothing else was chosen
     });
     this.loading = load;
@@ -937,9 +946,10 @@ class Rally {
   /** the race of two is over for us: now the car that was picked too late for it. `stay`: the one on the road rolls on, for the other player may still be driving */
   private changeCar(stay = false): void { const { nextCar } = this; this.nextCar = null; if (!nextCar) return; if (stay) this.world?.drive(this.activeCar); this.applySettings({ ...this.settings, car: nextCar }); }
 
-  private quit(two = !!this.duel?.racing, to: 'two' | 'ready' | 'stages' | 'random' | 'privateer' | 'career' | 'rwc' | 'rxwc' | 'dust' | 'tracks' | 'hills' | 'menu' = two ? 'two' : this.door): void {
+  private quit(two = !!this.duel?.racing, to: 'two' | 'ready' | 'stages' | 'random' | 'privateer' | 'career' | 'rwc' | 'rxwc' | 'dust' | 'tracks' | 'hills' | 'menu' = two ? 'two' : this.door, failed = false): void {
     const running = this.phase === 'running';
-    const lost = this.hired && !this.requested?.spec.practice && (running || this.privateer.event?.kind === 'trial') && !this.privateer.retire(running ? this.toll : undefined);
+    const lost = !failed && this.hired && !this.requested?.spec.practice && (running || this.privateer.event?.kind === 'trial') && !this.privateer.retire(running ? this.toll : undefined);
+    if (failed) this.requested = null;
     if (this.duel?.racing) { if (this.phase === 'finished') this.duel.drop(); else this.duel.out(); }
     this.changeCar(); if (two) this.mount();
     if (two || this.against || this.pack.length) { void this.world?.rival(null); for (let i = 0; i < 4; i++) this.vehicle?.meet(null, undefined, 0, i); }
@@ -948,8 +958,8 @@ class Rally {
     this.waiting = null;
     this.request++;
     // the stage on its way is not wanted either, unless it is half on the screen already or the one that comes next anyway
-    if (this.building && !this.worldBusy && (this.current || !sameStage(this.building, STAGES[0]))) { this.stages.drop(); this.world?.expect(null, true); }
-    this.phase = 'menu';
+    if (this.building && !this.worldBusy && (failed || this.current || !sameStage(this.building, STAGES[0]))) { this.stages.drop(); this.world?.expect(null, true); if (failed) this.building = null; }
+    this.phase = 'menu'; this.unveil = 0; this.held = false;
     this.ghost = null;
     this.scene.hill = undefined; this.scene.hillMark = null;
     this.calls = null;
@@ -961,7 +971,7 @@ class Rally {
     if (this.vehicle) { this.vehicle.setHeld(false); this.place(0); }
     this.audio.music('menu');
     this.practice = undefined; this.ui.go(to); if (lost) this.ui.toast(MOVED);
-    if (!this.current) void this.queue(STAGES[0], this.request, false);
+    if (!this.current && !this.error) void this.queue(STAGES[0], this.request, false);
   }
 
   private skipIntro(): boolean {

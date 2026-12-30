@@ -282,3 +282,19 @@ test('a third try with a summit offers the race and a sliding finish still earns
   score.show({ down: true, hill, bike: 'puddle', place: 1, time: 5.8, fallen: false, record: false }); score.enter();
   expect(score.el.textContent).toContain('Just for fun'); expect(score.says()).toEqual(['First', 'Again']);
 });
+
+test('crossing other tiles with the mouse on the way to the button keeps the hill that was clicked', () => {
+  const { hillBook, page, starts, where, el } = rider('vesper', []);
+  hillBook.down.unlock(); page.enter();
+  const banks = el.querySelectorAll('.bank'), back = el.querySelector('.way-back')!, ride = el.querySelector('.ride')!;
+  banks[0]!.click();
+  banks[1]!.fire('pointerenter', { pointerType: 'mouse' });
+  banks[4]!.fire('pointerenter', { pointerType: 'mouse' });
+  back.fire('pointerenter', { pointerType: 'mouse' });
+  ride.click();
+  expect(where).toEqual([HILLS[0].id]); expect(starts.at(-1)?.down).toBeUndefined();
+  // Same for keys and controller after the mouse has passed over another tile.
+  banks[4]!.fire('pointerenter', { pointerType: 'mouse' });
+  page.nav('right'); page.nav('ok');
+  expect(where.at(-1)).toBe(HILLS[1].id);
+});

@@ -223,3 +223,15 @@ test('one stage asks once for each recording and hears the calls in order, even 
     check(await bad).toBe('Error');
   } finally { delete g.__PACKS__; }
 });
+
+test('a page whose version is no longer served knows it, and a broken line or a missing file is not taken for that', async () => {
+  const { fetch, __PRINTS__ } = g, asked: unknown[] = []; let answer = () => Promise.resolve(new Response('the page'));
+  g.fetch = (url: string, o: RequestInit) => { asked.push([url, o.cache]); return answer(); };
+  try {
+    check(await files.replaced()).toBe(false); check(asked).toEqual([['https://game.test/', 'no-store']]);
+    for (const status of [403, 404, 410]) { answer = async () => new Response('', { status }); check(await files.replaced()).toBe(true); }
+    answer = async () => new Response('', { status: 503 }); check(await files.replaced()).toBe(false);
+    answer = () => Promise.reject(new Error('no line')); check(await files.replaced()).toBe(false);
+    delete g.__PRINTS__; asked.length = 0; check(await files.replaced()).toBe(false); check(asked).toEqual([]); // while developing there are no versions
+  } finally { Object.assign(g, { fetch, __PRINTS__ }); }
+});
