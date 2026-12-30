@@ -10,7 +10,7 @@ CHEER = {'mouth-open': .40, 'mouth-part-later': .30, 'mouth-elevation': .20}
 A, B, C = (1, 0, 0), (0, 1, 0), (0, 0, 1)
 
 
-def p(gender, age, weight, muscle, tall, skin, eye, hair, face, race=A, extra=None, curl=.36, **o):
+def p(gender, age, weight, muscle, tall, skin, eye, hair, face, race=A, extra=None, curl=None, **o):
     return dict(gender=gender, age=age, weight=weight, muscle=muscle, tall=tall, skin=skin, eye=eye, hair=hair, face=face, race=race, extra=extra or {}, curl=curl, **o)
 
 
@@ -37,13 +37,15 @@ CAST = {
     15: p(1, .49, .8, .5, 1.77, 'm2', 'green', 'hair:short6', SOFT, extra={'head/head-round': .5}, fist=.95),
     16: p(1, .62, .6, .5, 1.78, 'm3', 'blue', 'hair:short5', WRY, extra={'chin/chin-jaw-drop-incr': .3}, fist=.95),
     17: p(0, .56, .5, .5, 1.69, 'f2', 'brown', 'hair:tail2', SOFT, fist=.95),
-    18: p(1, .57, .6, .5, 1.80, 'm1', 'green', 'hair:short1', KEEN, curl=.62),
-    19: p(0, .53, .45, .5, 1.70, 'f3', 'blue', 'hair:tail2', KEEN, curl=.62),
+    18: p(1, .57, .6, .5, 1.80, 'm1', 'green', 'hair:short1', KEEN, curl=.24),
+    19: p(0, .53, .45, .5, 1.70, 'f3', 'blue', 'hair:tail2', KEEN, curl=.24),
 }
 for k_ in (3, 8, 13, 15):  # a free fist to cheer with
-    CAST[k_]['left'] = .95
+    CAST[k_]['left'] = 1.3
+for k_ in (8, 15):  # the can of the air horn is thicker than a pole
+    CAST[k_]['fist'] = .66
 for k_, s_ in CAST.items():  # no two pairs of hands alike
-    s_['curl'] = .20 + .055 * (k_ * 5 % 7) if s_['curl'] == .36 else s_['curl']
+    s_['curl'] = s_['curl'] or .05 + .025 * (k_ * 5 % 7)
 TONE = {'m5': 'm5', 'f5': 'm5'}
 
 WET = {0: 'field jeansM brogue', 1: 'rain jeansF welly:navy beanie scarf', 2: 'field cords welly:green newsboy', 3: 'rain2 jeansD hiker cap', 4: 'rain jeansF welly:red beanie2 pompom',

@@ -30,7 +30,7 @@ class Ctx:
             race = ('caucasian', 'african', 'asian')[int(np.argmax(spec.get('race', (1, 0, 0))))]
             for k, a in face.items():
                 i, d = base.target(f'expression/units/{race}/{k}'); v[i] += d * a
-        self.v = hm.curl_hands(base, v, spec.get('curl', .34), spec.get('thumb', .5), spec.get('fist'), spec.get('left'))
+        self.v = hm.shape_hands(base, v, spec['curl'], spec.get('fist'), spec.get('left'))
         self.shout = np.zeros_like(self.v)  # where the face goes when the mouth opens for a cheer
         for k, a in (CHEER if face else {}).items():
             i, d = base.target(f'expression/units/{race}/{k}'); self.shout[i] += d * a
@@ -45,7 +45,7 @@ class Ctx:
 
 base = hm.Base()
 M12 = hm.joint12(base.bones)
-REF = Ctx(base, dict(gender=1, tall=1.78, curl=.36))
+REF = Ctx(base, dict(gender=1, tall=1.78, curl=.12))
 LIB = {}
 
 

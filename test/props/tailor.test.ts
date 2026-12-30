@@ -89,6 +89,26 @@ test('the two sides of every armhole meet and the sleeves reach the palms on bot
   }
 });
 
+test('every hand bends towards its palm, bare or gloved, hanging open or closed round something', () => {
+  for (const { models } of all) for (const n of models) {
+    if (n.name.endsWith('/2')) continue;
+    const b = measurements(Number(n.name.slice(6).split('/')[0]));
+    const [ax,ay,az,fx,fy,fz] = [7,8,9,10,11,12].map(i => b[i]-b[i-3]); // upper arm and forearm; hanging, the palm looks along forearm x upper arm
+    const px = fy*az-fz*ay, py = fz*ax-fx*az, pz = fx*ay-fy*ax;
+    for (const side of [-1,1]) {
+      const hand: [number, number][] = [];
+      for (const p of n.parts) for (let i = 0; i < p.position.length/3; i++) {
+        const tile = p.color![4*i+3];
+        if (p.color![4*i+1] >> 4 !== (side < 0 ? 3 : 5) || tile !== 64 && tile !== 66 && tile !== 71) continue;
+        const x = side*p.position[3*i]-b[10], y = p.position[3*i+1]-b[11], z = p.position[3*i+2]-b[12];
+        hand.push([(x*fx+y*fy+z*fz)/Math.hypot(fx,fy,fz), (x*px+y*py+z*pz)/Math.hypot(px,py,pz)]);
+      }
+      const reach = Math.max(...hand.map(h => h[0])), fingers = hand.filter(h => h[0] > .45*reach);
+      expect(fingers.reduce((sum,h) => sum+h[1],0)/fingers.length).toBeGreaterThan(.025);
+    }
+  }
+});
+
 test('the shade of the old scarf leaves the neck but the face keeps its own colouring and speech', () => {
   let bare = 0;
   for (const n of kept) {
