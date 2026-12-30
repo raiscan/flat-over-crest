@@ -121,7 +121,7 @@ def build_library():
         LIB[name] = it
     BR, DK, FA, GR, AU = (1, .78, .58), (1, .90, .84), (1, .84, .60), (1, .99, .97), (1, .66, .42)
     hair('hair:short1', 'short02', [0], BR, .30); hair('hair:short2', 'short03', [0], FA, .52); hair('hair:short3', 'short02', [0], DK, .14)
-    hair('hair:short4', 'short01', [0], GR, .58); hair('hair:short5', 'short03', [0], DK, .17); hair('hair:short6', 'short01', [0], AU, .36)
+    hair('hair:short4', 'short01', [0], GR, .50, contrast=.7); hair('hair:short5', 'short03', [0], DK, .17); hair('hair:short6', 'short01', [0], AU, .36)
     hair('hair:bob1', 'bob02', range(0, 5), BR, .34); hair('hair:bob2', 'bob01', [0], GR, .60); hair('hair:bob3', 'bob01', [0], DK, .15)
     hair('hair:tail1', 'ponytail01', [0, 1, 2], FA, .56); hair('hair:tail2', 'ponytail01', [0, 1, 2], BR, .27); hair('hair:long1', 'long01', [0], AU, .36, 420)
 
