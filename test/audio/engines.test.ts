@@ -278,3 +278,15 @@ test('the Biscuit does not fall silent while a gear goes in', () => {
   };
   expect(heard(engineVoices.biscuit)).toBeGreaterThan(-6); expect(heard({ ...engineVoices.biscuit, crack: 0 })).toBeLessThan(-6);
 });
+
+test('the Peregrine roars in two banks of five, blends into one scream at the top and does not thrash on the limiter', () => {
+  const below = orders('peregrine', 12000, 1, 20), top = orders('peregrine', 17600, 1, 20);
+  expect(at(below, 2.5)).toBeGreaterThan(-6); expect(at(below, 5)).toBeGreaterThan(-6); expect(at(top, 5)).toBe(0); expect(at(top, 2.5)).toBeLessThan(at(below, 2.5) - 3);
+  // the spark is held back for a tenth of a second, let go for a tenth, and so on: how far apart loud and quiet are, dB
+  const swing = (voice: typeof engineVoices.peregrine) => {
+    const rate = 48000, m = makeEngineModel(rate, voice), out = new Float32Array(rate / 10), inside = new Float32Array(out.length), heard = [0, 0];
+    for (let k = 0; k < 10; k++) { const cut = k % 2; m.render(out, inside, 17700, cut ? 0 : 1, 0.9, 0, !!cut, 1); if (k > 3) for (const v of out) heard[cut] += v * v; }
+    return 10 * Math.log10(heard[0] / heard[1]);
+  };
+  const now = swing(engineVoices.peregrine); expect(now).toBeWithin(0.5, 3); expect(swing({ ...engineVoices.peregrine, soft: undefined })).toBeGreaterThan(now + 3);
+});

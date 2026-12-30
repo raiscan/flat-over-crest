@@ -17,6 +17,7 @@ The engines (engine-model.ts)
   So the worklet, the loops of bank.ts and the other car in a race agree. `extras` gives only that, for what the loops play when the foot comes off.
 - `cam` is a second camshaft that takes over at one speed and lets go at a lower one. `rattle` is everything loose,
   `tear` the rasp of a thin pipe from one speed on, `brap` half of the cylinders going off late while a gear goes in.
+- `soft` is a limiter that holds the spark back but drops no beat: with ten unequal pipes, dropped beats thrash. `blend` lets unequal pipes grow into one note towards the top.
 - `diesel` is the one engine without a car of its own: the vans of the career for grown-ups have it (setCar's `own`). Hard, short pulses and a clatter on every beat,
   with the foot off as well; no bangs, and a whistle only with a turbocharger.
 - Electric (motor-model.ts): no cylinders. A growl while the motors push, two notes that sing while they charge, a gear wheel and air on top,
