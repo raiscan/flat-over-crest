@@ -277,6 +277,8 @@ The following drawings have room for 45,000 / 16,000 / 4,500 triangles, with the
 
 [Helping Hand](../src/gfx/monsters/bodies/helpinghand.ts) starts with the right hand of a [spectator](../art/props/SOURCES.md). With the same CC0 MakeHuman data under `cache/props/mpfb`, run `blender -b --factory-startup -P art/monsters/hand.py` from the project root to rebuild it. The [script](../art/monsters/hand.py) poses the fingers and writes the four-sided faces, hinge outlines and nail beds. The game subdivides the whole hand twice up close, once in the middle and leaves it as it is in the distance. It puts the folds and tendons in before separating the fingers.
 
+![Helping Hand on a gravel road, standing on its fingertips over the four wheels](helping-hand.webp)
+
 The two sides of the hand share a drawing in the top half of the skin texture. The letters stain the skin without altering the pores or the sheen. In the lower half the first coordinate follows the grain and the second chooses a tint from vein to knuckle to palm. The hand fits both materials on two 512 by 256 layers. Two drivers share the relief and keep their own ink.
 
 The three drawings together may use 40 materials and eight repeating textures, including the frame. All bristle colours take one slot. Wool and fur share another.
