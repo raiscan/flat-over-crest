@@ -94,6 +94,46 @@ class Body {
   }
 }
 
+test('a thigh that comes up lifts the skirt of the coat with it, and nobody can see through under the back of it', () => {
+  type Face = [V, V, V];
+  const less = (a: V, b: V): V => [a[0]-b[0], a[1]-b[1], a[2]-b[2]], dot = (a: V, b: V) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const cross = (a: V, b: V): V => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+  /** which side of the first of these faces one sees from here, and how far off it is */
+  const see = (faces: Face[], from: V, way: V) => {
+    let far = Infinity, side = 0;
+    for (const [a, b, c] of faces) {
+      const u = less(b,a), v = less(c,a), h = cross(way,v), det = dot(u,h); if (Math.abs(det) < 1e-12) continue;
+      const o = less(from,a), s = dot(o,h)/det, q = cross(o,u), t = dot(way,q)/det, d = dot(v,q)/det;
+      if (s >= 0 && t >= 0 && s+t <= 1 && d > 0 && d < far) { far = d; side = Math.sign(det); }
+    }
+    return { far, side };
+  };
+  for (const weather of ['warm', 'wet', 'snow'] as const) {
+    const all = crowd(weather), fit = figures(all), d = new Float32Array(POSE_STRIDE), runner = { ...somebody('run'), speed: 4 };
+    let out = 0, open = 0, looks = 0, pictures = 0;
+    for (let style = 0; style < 18; style += 2) for (const stride of [0, .7, 1.6, 2.3]) {
+      const node = all.get(`person${style}/0`)!, hip = measurements(style)[0], coat: Face[] = [], legs: Face[] = []; pictures++;
+      writePose(d, 0, { ...runner, style, stride }, 40, true, fit);
+      for (const part of node.parts) if (part.material !== 'hands') for (let t = 0; t < part.index.length; t += 3) {
+        const c = part.color!, three = [...part.index.subarray(t, t+3)], tile = c[4*three[0]+3], high = Math.max(...three.map(i => part.position[3*i+1]));
+        const cloth = tile >= Wear.Field && tile < Wear.Jeans && tile%2 || tile === Wear.Cuff || tile === Wear.Fold;
+        if (high < hip+.2 && high > hip-.3 && (cloth && c[4*three[0]+1] < 16 || tile === Wear.Jeans)) (cloth ? coat : legs).push(three.map(i => corner(part, i, d, 1)) as Face);
+      }
+      for (const [a, b, c] of legs) {
+        const n = cross(less(b,a), less(c,a)), size = Math.hypot(...n), way = n.map(x => x/size) as V, spot = [0,1,2].map(k => (a[k]+b[k]+c[k])/3) as V;
+        if (see(coat, spot, way.map(x => -x) as V).far < .04 && see(coat, spot, way).far > .3) out += size/2;
+      }
+      // From behind, from the height of the seat: under the hem one sees a leg or the lining, never the back of the cloth in front.
+      for (let i = -9; i <= 9; i++) for (let j = 0; j < 12; j++) {
+        const from: V = [i*.02, hip+.02-j*.02, 2], first = see([...coat, ...legs], from, [0, 0, -1]); if (first.far > 3) continue;
+        looks++; if (first.side < 0) open++;
+      }
+    }
+    expect(1e4*out/pictures).toBeLessThan(3);
+    expect(open/looks).toBeLessThan(.01);
+  }
+});
+
 test('whatever people do, no hand and nothing they hold goes into a coat, a leg, a face or the other hand', () => {
   const bad: string[] = [];
   for (const weather of ['warm', 'wet', 'snow'] as const) {

@@ -162,6 +162,9 @@ function fitting(style: number, weather: Wardrobe) {
       }
       if (panel === Panel.Scarf) { x *= .95; z *= .95; y -= .008; }
       if (panel === Panel.Tape) x *= .82;
+      if (panel === Panel.Edge && t < .021) { // The inside of the hem goes on up the back and the sides as a lining. One can see in there when a leg goes forward.
+        const far = max(unit(8*z+.5),unit(12*abs(x)-1)); x *= 1-.1*far; z *= 1-.1*far; t = y += .1*far;
+      }
       const arm = panel === Panel.Sleeve, leg = panel === Panel.Trouser || panel === Panel.Seat;
       const tile = panel === Panel.Skin ? Wear.Bare : panel === Panel.Stripe ? Wear.Turn : panel === Panel.Collar ? Wear.Rib :
         panel === Panel.Button ? Wear.Button : panel === Panel.Piping ? Wear.Fold :
@@ -192,7 +195,9 @@ function fitting(style: number, weather: Wardrobe) {
       color[4*j] = v[i+24]; color[4*j+1] = bones[a]*16+bones[b]; color[4*j+2] = v[i+30]; color[4*j+3] = tile;
       if (!a && !b && y < .19 && !leg && panel !== Panel.Hump && panel !== Panel.Webbing) {
         color[4*j+1] = x < 0 ? 6 : 9;
-        color[4*j+2] = Math.round(154*unit((.19-y)*5.6)*unit(abs(x)*9));
+        // A thigh that comes up lifts the front with it, or it would come out through the cloth. The back hangs more loosely.
+        const front = unit(.5-8*z);
+        color[4*j+2] = Math.round((170+60*front)*unit((.19-y)*5.6)*unit(abs(x)*(6+8*front)));
       }
     }
     const part = { material: 'cloth', position, normal, uv, color, index: Uint32Array.from(ix) };
