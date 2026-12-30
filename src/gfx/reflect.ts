@@ -105,8 +105,8 @@ void main() {
     float g = max(0.0, 1.0 - abs(wq - w) / (0.03 * w)) * pow(saturate(dot(nq, s.normal)), mix(400.0, 12.0, saturate(rough * 3.0))) * (rough < 0.045 ? 0.12 : 0.75); sum += k * g; ws += g; d = min(d, t.a); }
   vec3 cur = sum / ws; m1 /= n; m2 /= n; vec3 sd = sqrt(max(m2 - m1 * m1, 0.0));
   vec2 uv = (vec2(px) + 0.5) * uRes.zw, vel = texelFetch(uVel, px, 0).rg; vec3 virt = rel + normalize(rel) * min(c.a, 400.0) * saturate(1.0 - rough * 3.0); vec4 pc = uPrevVPn * vec4(virt + uCamDelta.xyz, 1.0), pn = uVPn * vec4(virt, 1.0); vec2 mirrorV = (pn.xy / pn.w - pc.xy / pc.w) * 0.5;
-  bool carried = length(vel) < 0.35 * length(mirrorV) - 0.0005 && s.model != MODEL_PLAIN; vec2 huv = uv - (carried ? vel : mirrorV);
+  bool carried = length(vel) < 0.35 * length(mirrorV) - 0.0005 && s.model != MODEL_PLAIN; vec2 back = carried ? vel : mirrorV, huv = uv - back;
   vec3 o = cur; float cnt = 1.0;
-  if (uReset < 0.5 && all(greaterThan(huv, vec2(0.0))) && all(lessThan(huv, vec2(1.0)))) { vec4 h = textureLod(uHist, huv, 0.0); if (h.a > 0.0 && !uncovered(uDepth, uVel, huv, (uPrevVPn * vec4(rel + uCamDelta.xyz, 1.0)).w, vel, 1.5 * uTrace.x * uRes.zw)) { float g = 1.6; vec3 hc = clamp(sq3(h.rgb), m1 - sd * g - 0.01, m1 + sd * g + 0.01); cnt = min(h.a + 1.0, rough < 0.06 ? 8.0 : 20.0); o = mix(hc, cur, 1.0 / cnt); } }
+  if (uReset < 0.5 && all(greaterThan(huv, vec2(0.0))) && all(lessThan(huv, vec2(1.0)))) { vec4 h = textureLod(uHist, huv, 0.0); if (h.a > 0.0 && !uncovered(uDepth, uVel, huv, (uPrevVPn * vec4(rel + uCamDelta.xyz, 1.0)).w, back, 1.5 * uTrace.x * uRes.zw)) { float g = 1.6; vec3 hc = clamp(sq3(h.rgb), m1 - sd * g - 0.01, m1 + sd * g + 0.01); cnt = min(h.a + 1.0, rough < 0.06 ? 8.0 : 20.0); o = mix(hc, cur, 1.0 / cnt); } }
   o0 = vec4(un3(o), cnt);
 }`;

@@ -91,7 +91,7 @@ vec3 fogSun(vec3 d) { float c = dot(d, uSun.xyz); return uSunCol.rgb * (phaseHG(
 export const UNCOVERED = `
 /** old: where the spot was in the last picture, was: how far away, moved: how far it has come since, wide: the distance between two looks */
 bool uncovered(sampler2D depth, sampler2D moves, vec2 old, float was, vec2 moved, vec2 wide) {
-  float slow = 0.1 * dot(moved, moved); vec2 looks = moved / wide; if (dot(looks, looks) < 0.1) return false; // half a pixel: too narrow to see
+  float slow = 0.1 * dot(moved, moved); vec2 looks = moved / wide; if (dot(looks, looks) < 0.25) return false; // three quarters of a pixel: too narrow to see, and the sky trembles by as much even when all stands still
   for (int i = 0; i < 5; i++) { // the middle, then the four corners
     vec2 q = old + (i == 0 ? vec2(0.0) : vec2(i & 1, (i >> 1) & 1) * 2.0 - 1.0) * wide; if (linearDepth(textureLod(depth, q, 0.0).r) > 0.96 * was) continue;
     vec2 v = textureLod(moves, q, 0.0).rg; if (dot(v, v) < slow) return true;
