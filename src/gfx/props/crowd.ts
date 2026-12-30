@@ -1,6 +1,6 @@
 import type { Ground, VehicleState } from '../../contracts.ts';
 
-export const LOOK_AHEAD = 1.2;
+export const LOOK_AHEAD = 1.4;
 /** They run from wherever the car may be by then. Whoever has not made it when it is this near, also in seconds, is moved by force. */
 const NEARLY_THERE = .4;
 export const CLEARANCE = 4;

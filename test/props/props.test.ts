@@ -77,13 +77,13 @@ describe('crowd safety', () => {
 
   test('whoever sees a car coming gets away on their own legs, and none in a bend sweeps them along the bank', () => {
     for (const hz of [30, 60]) for (const aside of [-4, -1.5, 0, .4, 3]) {
-      const p = person(aside, 0); let near = 9, fast = 0;
+      const p = { ...person(aside, 0), scale: .67, phase: 0 }; let near = 9, fast = 0; // nobody runs slower
       for (let z = 70; z > -20; z -= 31 / hz) {
         const { x, z: was } = p; updateSpectator(p, ground, 1 / hz, vehicle(0, z, 0, -31));
         fast = Math.max(fast, Math.hypot(p.x - x, p.z - was) * hz); near = Math.min(near, Math.hypot(p.x, p.z - z));
         const at = [p.x, p.z]; updateSpectator(p, ground, 0, vehicle(0, z, 0, -31)); expect([p.x, p.z]).toEqual(at); // a photograph in between moves nobody
       }
-      expect(fast).toBeLessThan(10); expect(near).toBeGreaterThan(CLEARANCE + .5);
+      expect(fast).toBeLessThan(5); expect(near).toBeGreaterThan(CLEARANCE + .5);
     }
     // 120 m round the corner. The way the car points goes over whoever stands outside, the car itself does not.
     const p = person(128.6, 0); let far = 0;
