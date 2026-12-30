@@ -5,6 +5,7 @@
  */
 
 import { RUNNERS } from '../shared/cheese.ts';
+import { PLANKS } from '../shared/ascent.ts';
 import { hillTarget } from '../shared/climb.ts';
 import { inShed } from '../shared/shed.ts';
 import { CAR_SPEC, type CarId, type PaceNote, type Settings } from '../contracts.ts';
@@ -44,6 +45,10 @@ export const HUD_CSS = PRACTICE_CSS + PEDAL_CSS + MAP_CSS + FACE_CSS + SIGNAL_CS
 .foc-climb-go .foc-key { margin-left: 15u; }
 .foc-climb-go .foc-key:first-child { margin-left: 0; }
 .foc-hud:not(.hill) .foc-climb-goal, .foc-hud:not(.hill) .foc-climb-go, .foc-climb-go.away, .foc.touching .foc-climb-go { display: none; }
+.foc-climb-ease { position: absolute; left: 50%; top: 150u; display: none; align-items: center; gap: 18u; padding: 14u 30u; transform: translateX(-50%); background: var(--sig); color: #17181b; font: 600 64u/1 'FOC Cond', sans-serif; }
+.foc-hud.hill .foc-climb-ease.is-in { display: flex; }
+.foc-climb-ease .foc-key { background: #17181b; color: var(--sig); }
+.foc.compact .foc-climb-ease { top: 105u; font-size: 44u; padding: 9u 20u; }
 .foc.compact .foc-climb-go { font-size: 24u; padding: 11u 16u; gap: 9u; }
 .foc.compact .foc-rise b { font-size: 65u; }
 .foc.compact .foc-rise, .foc.compact .foc-climb-goal { padding: 10u 17u; min-width: 165u; }
@@ -235,6 +240,8 @@ export class Hud {
   // clock
   private rise = h('b', ''); private hillWord = h('div', 'foc-label'); private high = -1;
   private gate = h('div', 'foc-plate-d foc-climb-go');
+  /** Shown until the rider has once been well past the planks on this hill. */
+  private ease = h('div', 'foc-climb-ease'); private easing = false;
   private tryWord = h('div', 'foc-label');
   private goal = h('div', 'goal');
   private personal = h('div', 'personal');
@@ -322,7 +329,7 @@ export class Hud {
     this.lights.appendChild(lamps); this.lights.appendChild(word);
     const big = (label: Text, now: Text, all: Text) => { const b = h('b', ''), small = h('small', ''), above = h('span', 'foc-label'); above.appendChild(label); b.appendChild(now); small.appendChild(all); b.appendChild(small); return h('div', '', above, b); }, face = h('span', ''); face.appendChild(this.cardText); this.card.appendChild(face); this.field.append(big(document.createTextNode('Place'), this.placeText, this.ofText), big(this.lapLabel, this.lapText, this.lapsText), this.card);
     this.el = h('div', 'foc-hud',
-      h('div', 'safe', h('div', 'foc-rise foc-plate-d', this.hillWord, this.rise), this.gate,
+      h('div', 'safe', h('div', 'foc-rise foc-plate-d', this.hillWord, this.rise), this.gate, this.ease,
         h('div', 'foc-plate-d foc-climb-goal', this.tryWord, this.goal, this.personal), this.field, clock, this.split, this.pen, this.mount, prog, this.notesEl, this.dash, this.signals.el, this.fan, this.trickSeat, this.hint, this.wrong, this.reset, this.lights));
     this.reset.addEventListener('click', () => this.ctx.host.resetCar());
     this.signals.begin(false); this.drawPrompts();
@@ -336,10 +343,13 @@ export class Hud {
     this.fanKey.textContent = pad ? 'L3' : 'L'; this.fanKey.style.display = touch || pad && this.ctx.signs === 'plain' ? 'none' : '';
     const word = (t: string, cls = '') => h('span', cls, t);
     for (const part of touch ? [word('Stuck? Tap'), icon('reset')] : [word('Stuck? Press'), pad ? padKey(this.ctx.signs, 'road') : h('span', 'foc-key', 'R'), word('to go back on the road', 'more')]) this.reset.appendChild(part);
-    clear(this.gate);
+    clear(this.gate); clear(this.ease);
+    const pedals = (this.dials?.car ?? this.car) === 'secondwind';
+    if (!touch && !pedals) this.ease.append(pad ? padKey(this.ctx.signs, 'go') : keyGlyph(this.ctx, 'up'));
+    this.ease.append(word(pedals ? 'Stop pedalling!' : 'Let go!'));
     if (!touch) {
       this.gate.append(keyGlyph(this.ctx, 'left', 'right'), word('Aim'));
-      if ((this.dials?.car ?? this.car) === 'secondwind') {
+      if (pedals) {
         this.gate.append(pad ? padKey(this.ctx.signs, 'brake') : h('span', 'foc-key', 'S'),
           pad ? padKey(this.ctx.signs, 'go') : keyGlyph(this.ctx, 'up'), word('Pedal in turn'),
           pad ? padKey(this.ctx.signs, 'horn') : h('span', 'foc-key', 'B'), word('Blow on the hill'));
@@ -490,6 +500,8 @@ export class Hud {
           this.goal.append(fun ? icon('flag') : medalDisc(which === 1 ? 'bronze' : which === 2 ? 'silver' : 'gold', undefined, 'bike'), h('span', '', hillTarget(next, feet)));
         }
       }
+      const ease = !!f.climb.ease && !(best && (best.time !== null || best.s > PLANKS[hill.hill] + 14));
+      if (ease !== this.easing) { this.easing = ease; toggle(this.ease, 'is-in', ease); }
       if (timed && Math.floor(f.time * 10) !== 10 * this.lSec + this.lTenth) this.goal.lastChild!.textContent = stageTime(f.time).slice(0, -1);
       if (code !== this.high) {
         this.high = code; this.rise.textContent = now + suffix;

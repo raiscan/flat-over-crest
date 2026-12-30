@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { close, open, type El } from './page.ts';
 import { ALL_CARS, type CarId, type StageSpec } from '../../src/contracts.ts';
 import { DEFAULTS } from '../../src/game/records.ts';
+import { PLANKS } from '../../src/shared/ascent.ts';
 import { FRAME } from '../../src/shared/bikes.ts';
 import { CLIMBERS, HILLS, solo } from '../../src/shared/climb.ts';
 import { HillBook, Round, type Try } from '../../src/game/climb.ts';
@@ -130,6 +131,35 @@ test('the push bike tells you which foot goes first and when to sound the horn',
   Object.assign(ctx, { device: 'gamepad' }); hud.drawPrompts();
   expect(gate.textContent).toContain('LT'); expect(gate.textContent).toContain('RT'); expect(gate.textContent).toContain('RB');
   hud.setCar('conker'); hud.drawPrompts(); expect(gate.textContent).toContain('Go!');
+});
+
+test('the planks call for a lift until the rider has once been well past them', () => {
+  const book = new HillBook(() => ({ getItem: () => null, setItem() {}, removeItem() {} })), hill = HILLS[0];
+  const ctx = { device: 'keyboard', signs: 'letters', host: { hillBook: book, sound() {}, resetCar() {} } } as unknown as Ctx;
+  const hud = new Hud(ctx), sign = (hud.el as unknown as El).querySelector('.foc-climb-ease')!, lit = () => sign.classList.contains('is-in');
+  hud.setUnits('kmh'); hud.setCar('conker'); hud.drawPrompts();
+  const climb = { hill, id: 'conker' as const, height: 20, time: 5, end: null, started: true, ease: false };
+  const frame = { climb, climbTry: 1, speed: 9, gear: 2, rpm: 5000, rpmMax: 0, rpmRedline: 0, time: 5, countdown: -1, ghostGap: NaN } as HudFrame;
+  hud.frame(frame); expect(lit()).toBeFalse();
+  climb.ease = true; hud.frame(frame); expect(lit()).toBeTrue(); expect(sign.textContent).toContain('Let go!');
+  climb.ease = false; hud.frame(frame); expect(lit()).toBeFalse();
+  const mark = { bike: 'conker' as const, x: 0, time: null };
+  book.keep(hill, { ...mark, height: 30, s: PLANKS.sand + 2 }, () => null);
+  climb.ease = true; hud.frame(frame); expect(lit()).toBeTrue();
+  book.keep(hill, { ...mark, height: 45, s: PLANKS.sand + 20 }, () => null);
+  hud.frame(frame); expect(lit()).toBeFalse();
+  Object.assign(ctx, { device: 'gamepad' }); hud.drawPrompts(); expect(sign.textContent).toContain('RT');
+  hud.setCar('secondwind'); hud.drawPrompts(); expect(sign.textContent).toBe('Stop pedalling!');
+});
+
+test('the board says why the front wheel came up, and says nothing after any other fall', () => {
+  const page = new HillScore({ settings: () => DEFAULTS } as unknown as Ctx), round = new Round();
+  const ride: Try = { bike: 'conker', height: 25, x: 0, s: 78, time: null, end: 'back', planks: true };
+  const says = (now: Try) => { page.show({ hill: HILLS[0], ride: now, round, record: false }); return page.el.textContent; };
+  round.tries.push(ride); round.best = ride;
+  expect(says(ride)).toContain('Front wheel up? Let go of the gas!');
+  expect(says({ ...ride, bike: 'secondwind' })).toContain('Front wheel up? Stop pedalling!');
+  expect(says({ ...ride, planks: false })).not.toContain('Front wheel');
 });
 
 test('a tyre that stops inches short shows the fraction still to go in feet', () => {

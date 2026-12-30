@@ -1,7 +1,8 @@
 /** A line of upright measuring poles. All the signs on a hill share one sheet and one draw. */
 import type { Ground, SceneFrame, StageData } from '../contracts.ts';
 import { hillById, hillTarget, room, shelf, type Hill } from '../shared/climb.ts';
-import { DUNE_GATES, GAP, SILL, SLAB_GATES, spine, STEP_BOARDS } from '../shared/ascent.ts';
+import { DUNE_GATES, GAP, PLANKS, SILL, SLAB_GATES, spine, STEP_BOARDS } from '../shared/ascent.ts';
+import { Rng } from '../shared/rng.ts';
 import { FOES } from '../shared/foes.ts';
 import { ATTR, type Mesh, type Tex } from './gl.ts';
 import type { Extra } from './place/index.ts';
@@ -23,6 +24,38 @@ export function hillPost(hill: Hill, ground: Ground, x: number, y: number, flag:
   if (at !== undefined) y = ground.height(x, z);
   if (Math.abs(ground.height(x, z) - y) > .08) return;
   return { x, y, z, hand };
+}
+
+/** Rows of boards pegged across the slope. From below, the paint shows where the front wheel is going to come up. Hard Cheese has no
+ * step in the ground to tip them towards the rider, so it gets two more rows and stripes that run straight up. */
+export function planks(hill: Hill, ground: Ground, v: number[], ix: number[]) {
+  const rng = new Rng(hill.seed, 77), at = PLANKS[hill.hill], wide = .29, bit = .6, flat = hill.hill === 'cheese';
+  const rock = hill.hill === 'rock', middle = rock ? shelf(at) : 0, half = rock ? room(at) + .1 : hill.width - .4;
+  const side = (x: number, s: number) => {
+    const dx = ground.height(x + .2, -s) - ground.height(x - .2, -s), ds = ground.height(x, -s - .2) - ground.height(x, -s + .2), l = Math.hypot(dx, ds, .4);
+    return [-dx / l, .4 / l, ds / l];
+  };
+  for (let row = 0, rows = flat ? 6 : 4; row < rows; row++) {
+    const s0 = at + .56 - (rows - row) * wide;
+    let x = middle - half - rng.range(0, 1.8);
+    while (x < middle + half) {
+      const bits = 3 + Math.floor(rng.next() * 3), board = Math.floor(rng.next() * 90), low = rng.range(.035, .06), high = rng.range(.035, .06), slip = rng.range(-.025, .025);
+      for (let i = 0; i < bits; i++) {
+        const a = Math.max(middle - half, x + i * bit + (i ? 0 : .012)), b = Math.min(middle + half, x + (i + 1) * bit - (i === bits - 1 ? .012 : 0));
+        if (b - a < .05) continue;
+        // The lowest row also shows its edge.
+        for (const lip of row ? [false] : [true, false]) {
+          const base = v.length / 12;
+          ix.push(base, base + 1, base + 2, base, base + 2, base + 3);
+          for (const [px, top] of [[a, 0], [b, 0], [b, 1], [a, 1]]) {
+            const up = row + (lip ? .02 : .02 + top * .96), s = s0 + slip + (lip ? 0 : top * (wide - .02)), lift = lip ? (top ? low : -.12) : top ? high : low, n = lip ? [0, .3, .95] : side(px, s);
+            v.push(px, ground.height(px, -s) + lift, -s, board + .5, n[0], n[1], n[2], -3 - up, flat ? px - .3 * up : px, 0, -1e4, 0);
+          }
+        }
+      }
+      x += bits * bit;
+    }
+  }
 }
 
 export class HillPosts implements Extra {
@@ -47,12 +80,26 @@ export class HillPosts implements Extra {
           float wave = .15 * reach * sin(phase);
           rel.z += wave; prevRel.z += .15 * reach * sin(phase + 6.8 * uTime.y);
           normal.x -= .45 * reach * cos(phase);
-        }`,
+        }
+#ifndef PASS_SHADOW
+        // Coarser ground further off would swallow the planks. Bring them a hair nearer along the same line of sight.
+        if (aUV.x < -2.) { rel *= .992; prevRel *= .992; }
+#endif
+        `,
       surfaceHead: 'uniform sampler2D uBoards;',
       surface: `if (vSight <= ign(gl_FragCoord.xy)) discard;
         vec3 ink = texture(uBoards, vec2(s.front ? vUV.x : 1.0 - vUV.x, vUV.y)).rgb;
         vec3 pole = mod(vHeight, 0.5) < .24 ? vec3(.93, .16, .02) : vec3(.88);
-        s.albedo = vUV.x < 0.0 ? pole : ink; s.rough = .67;`,
+        s.albedo = vUV.x < 0.0 ? pole : ink; s.rough = .67;
+        if (vUV.x < -2.) {
+          float up = -3. - vUV.x, row = floor(up), along = vUV.y, board = floor(vHeight);
+          float grain = fbm2(vec2(along * 1.6 + 13. * board, up * 8.)), fine = vnoise(vec2(along * 5., up * 47. + 9. * board));
+          vec3 wood = mix(vec3(.17, .11, .062), vec3(.42, .31, .2), saturate(1.3 * grain - .16)) * (.8 + .34 * fine);
+          vec3 coat = fract(along * .8 + up * .24) < .5 ? vec3(.92, .57, .012) : vec3(.026, .027, .03);
+          float worn = smoothstep(.56, .7, .74 * grain + .3 * fine + .07 * hash21(vec2(board, row)));
+          s.albedo = row < .5 && up > .03 ? wood : mix(coat, wood, worn);
+          s.rough = mix(.62, .86, worn);
+        }`,
     });
   }
 
@@ -141,7 +188,7 @@ export class HillPosts implements Extra {
     if (!this.down) {
       const y = (hill.hill === 'grass' ? 7 : 8) * 128;
       c.fillStyle = '#ffb000'; c.fillRect(0, y, 256, 128);
-      c.fillStyle = '#17181b'; c.font = '600 99px "FOC Cond", sans-serif'; c.textAlign = 'center'; c.fillText('EASE', 128, y + 99, 226);
+      c.fillStyle = '#17181b'; c.font = '600 78px "FOC Cond", sans-serif'; c.textAlign = 'center'; c.fillText('EASE OFF', 128, y + 92, 236);
       for (let i = 0; i < 256; i += 32) for (const dy of [0, 116]) c.fillRect(i, y + dy, 16, 12);
     }
     if (hill.hill === 'cheese' && !this.down) {
@@ -171,6 +218,7 @@ export class HillPosts implements Extra {
         for (const [at, centre, width] of GAP) post(centre + side * width, 0, 10, true, at, side);
       }
     }
+    if (!this.down) planks(hill, this.ground, v, index);
     const image = page.transferToImageBitmap();
     this.words = g.texture({ width: image.width, height: image.height, format: 'srgb8a', filter: 'mip', levels: 0 });
     g.upload(this.words, image); image.close(); g.mips(this.words);

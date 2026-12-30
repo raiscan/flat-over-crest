@@ -213,7 +213,8 @@ function table(hill: Hill, bikes: Bike[], rides: Trial[], check: boolean) {
   const garage = rides.filter(x => inGarage(x.id)), firsts = garage.filter(x => x.way === 'first'), known = garage.filter(x => x.way === 'knows');
   if (bikes.length > 1 && garage.length) {
     const silver = total(firsts, hill.silver) / firsts.length, success = total(known) / known.length;
-    if (silver < .3 || silver > .5) fail('silver on the first evening');
+    // On Hard Cheese silver is less than a metre above the planks.
+    if (silver < .3 || silver > (hill.hill === 'cheese' ? .6 : .5)) fail('silver on the first evening');
     if (success < .3 || success > .6) fail('knowing the hill');
   }
   return scores;

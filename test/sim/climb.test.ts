@@ -1,11 +1,12 @@
 import { expect, test } from 'bun:test';
 import { Surface, type GroundHit, type SimEvent } from '../../src/contracts.ts';
 import { CLIMBERS, HILLS, summit } from '../../src/shared/climb.ts';
+import { PLANKS } from '../../src/shared/ascent.ts';
 import { LEVELS } from '../../src/shared/help.ts';
 import { tuningFor } from '../../src/sim/tuning.ts';
 import { HillBike } from '../../src/sim/climb.ts';
 import { createGround, generateStage, EVERY } from '../../src/stage/index.ts';
-import { trial } from '../../tools/climb.ts';
+import { rider, trial } from '../../tools/climb.ts';
 import { gas } from './fixture.ts';
 
 const hill = HILLS[0], stage = await generateStage(hill), ground = createGround(stage);
@@ -103,6 +104,28 @@ test('every bike has a line round the bowls, and opening up on the lip costs the
     const clear = trial(v, 'exact', 'medium');
     expect(clear.why, id).toBe('top');
     expect(clear.time, id).toBeLessThan(hill.beat[id]);
+  }
+});
+
+test('the front wheel comes up on the planks and there is half a second to let go', async () => {
+  for (const { spec, land } of await Promise.all(HILLS.filter(h => h.hill !== 'cheese').map(async spec => ({ spec, land: await generateStage(spec) })))) {
+    const soil = createGround(land), planks = PLANKS[spec.hill];
+    for (const id of CLIMBERS) for (const [help, shut] of [['off', 0], ['medium', 0], ['light', .5]] as const) for (const late of [.4, Infinity]) {
+      const v = new HillBike(land, soil, id), hands = rider(spec, id, 'wide', help), events: SimEvent[] = [];
+      v.setAids(LEVELS[help]); v.step(1, hands.gate, events);
+      let up = 0, coming = 0, warned = false, control = hands.gate;
+      for (let i = 0; i < 120 * 20 && !v.end && v.state.s < planks + 14; i++) {
+        if (i % 6 === 0) control = { ...hands.ride(v.state) };
+        warned ||= v.ease && v.state.s < planks;
+        if (v.rearing) up += tick; else if (up && !v.state.wheels[0].contact) coming += tick;
+        v.step(tick, up > late ? { ...control, throttle: shut } : control, events);
+      }
+      const what = [spec.name, id, help, shut, late].join(' ');
+      expect(warned, what).toBeTrue();
+      if (late > 1) { expect(v.end, what).toBe('back'); expect(v.rearing, what).toBeTrue(); expect(up, what).toBeGreaterThan(.7); }
+      else { expect(v.end, what).not.toBe('back'); expect(v.rearing, what).toBeFalse(); expect(coming, what).toBeLessThan(.8); }
+      expect(events.filter(e => e.type === 'land' && e.speed === 4.5).length, what).toBe(1);
+    }
   }
 });
 

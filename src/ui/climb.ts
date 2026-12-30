@@ -248,6 +248,7 @@ export class HillScore implements Screen {
     this.board.append(h('div', 'foc-label', result[ride.end]),
       h('div', 'jumbo', medal ? medalDisc(medal, undefined, 'bike') : null, score(ride, units)),
       h('div', 'next', record ? h('span', 'new', 'New best!  ') : null, next));
+    if (ride.planks) this.board.append(h('div', 'next new', ride.bike === 'secondwind' ? 'Front wheel up? Stop pedalling!' : 'Front wheel up? Let go of the gas!'));
     const tries = round.tries, row = h('div', 'row');
     this.round.append(h('div', 'foc-label', tries.length === 3 ? 'Best of three' : 'Try ' + tries.length + ' of 3'), row);
     for (let i = 0; i < 3; i++) {
