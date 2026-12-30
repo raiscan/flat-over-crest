@@ -10,7 +10,9 @@ import { Device } from '../../src/gfx/gl.ts';
 import { line, plugIn, unplug } from './fakecard.ts';
 import { assemble } from '../../src/gfx/monsters/coach.ts';
 import { BodyKit, type Body } from '../../src/gfx/monsters/body.ts';
+import helpinghand from '../../src/gfx/monsters/bodies/helpinghand.ts';
 import pickup from '../../src/gfx/monsters/bodies/pickup.ts';
+import { Panel } from '../../src/gfx/people/cut.ts';
 import { rotate } from '../../src/gfx/mat.ts';
 import { springs } from '../../src/gfx/monsters/springs.ts';
 import { vehicleState } from '../../src/game/pose.ts';
@@ -259,6 +261,15 @@ test('a panel that drops only when the horn sounds must still miss the tyre', ()
   expect(() => checkShell('pogo', 2, lift(-.5))).toThrow('tyre');
 });
 
+test('the bench swings a loose end even when the first knock has to uncover it', () => {
+  const end = draw(k => {
+    k.spring('clip', [0, 3, 0], { lose: 4 }, () => {});
+    k.spring('tail', [1.25, 2.47, 1.45], { show: 'clip', flutter: .2, limit: 1 }, () =>
+      k.box('crepe', [1.25, 2.47, 2.13], [.1, .1, .1]));
+  });
+  expect(() => checkShell('pogo', 2, end)).toThrow('tyre');
+});
+
 test('a row of bottles lights up once on entry to a clean bend and remembers the speed', () => {
   const k = new BodyKit('stilts', 0), car = vehicleState();
   let age = 0, speed = 0;
@@ -336,6 +347,76 @@ test('red wool has a matt finish and shares the short fur on the card', async ()
   } finally { model?.dispose(); stub.mockRestore(); unplug(); }
 });
 
+test('the two hands keep their own skin tones and the same white bandage', async () => {
+  const g = new Device(plugIn());
+  const look = { ...CAR_SPEC.pogo.works, primary: '#00ff00', number: 5, wrap: 'none' as const, body: helpinghand.id };
+  let model: CarModel | undefined, guest: CarModel | undefined;
+  try {
+    model = await CarModel.load(g, 'pogo', false, { look });
+    await model.firstCoat(look, 0);
+    guest = model.twin(); guest.paint({ ...look, primary: '#0000ff', accent: '#00ffff' }, 0);
+    expect(model.colors).not.toBe(guest.colors);
+    expect(model.bumps).toBe(guest.bumps);
+    for (const name of ['skin', 'crepe']) {
+      const t = tile(name)!;
+      expect([t.w, t.h]).toEqual([model.colors.width, model.colors.height]);
+      expect([t.w, t.h]).toEqual([guest.colors.width, guest.colors.height]);
+    }
+    const skin = model.names.indexOf('skin') * 8, band = model.names.indexOf('crepe') * 8;
+    expect(model.materials[skin + 7]).toBeGreaterThanOrEqual(0);
+    expect(model.materials[band + 7]).toBeGreaterThanOrEqual(0);
+    expect(model.materials[skin + 7]).not.toBe(model.materials[band + 7]);
+    expect([...model.materials.slice(skin, skin + 3)]).toEqual([0, 1, 0]);
+    model.paint({ ...look, primary: '#ffffff' }, 0);
+    expect([...guest.materials.slice(skin, skin + 3)]).toEqual([0, 0, 1]);
+    expect(guest.materials.slice(band, band + 8)).toEqual(model.materials.slice(band, band + 8));
+    // Neither driver wears the skin of their hand.
+    const sleeve = (m: CarModel) => [...m.crew[0].dyes.slice(4 * Panel.Sleeve, 4 * Panel.Sleeve + 3)];
+    expect(sleeve(guest)).toEqual(sleeve(model));
+    expect(sleeve(model)[1]).toBeGreaterThan(3 * sleeve(model)[0]);
+  } finally { guest?.dispose(); model?.dispose(); unplug(); }
+});
+
+test('Helping Hand drums from the little finger and opens on a jump', () => {
+  const s = springs(assemble('pogo', 2, helpinghand).hinges, 'pogo'), car = vehicleState();
+  const m: Moment = { car, time: 0, dt: 1 / 120, events: [], push: [0, 0, 0], parked: false, inside: false };
+  const taps = new Set<string>(), fingers = ['index', 'middle', 'ring', 'little'];
+  const lift = (finger: string) => s.pose('spring_' + finger)!.q[0];
+  function step() { m.time += m.dt; s.update(m); }
+  for (let i = 0; i < 384; i++) {
+    step();
+    for (const finger of fingers) if (lift(finger) > .02) taps.add(finger);
+  }
+  expect([...taps]).toEqual(['little', 'ring', 'middle', 'index']);
+  expect(fingers.every(f => Math.abs(lift(f)) < .001)).toBeTrue();
+  m.parked = true;
+  for (let i = 0; i < 12; i++) step();
+  expect(lift('little')).toBeGreaterThan(.03);
+  expect(lift('middle')).toBe(0);
+  m.parked = false;
+  car.speed = 10; car.airTime = .3;
+  for (let i = 0; i < 25; i++) step();
+  expect(fingers.every(f => lift(f) > .05)).toBeTrue();
+  car.airTime = 0; car.wheels[0].travel = car.wheels[1].travel = TRAVEL.pogo.bump;
+  for (let i = 0; i < 25; i++) step();
+  expect(fingers.every(f => lift(f) < -.01)).toBeTrue();
+});
+
+test('the first knock uncovers a kiss and the second lets out the bandage, also on film', () => {
+  const s = springs(assemble('pogo', 2, helpinghand).hinges, 'pogo'), car = vehicleState();
+  const m: Moment = { car, time: 0, dt: 1 / 60, events: [], push: [0, 0, 0], parked: false, inside: false };
+  m.reel = { time: 0, duration: 7, sample() {}, events: [1, 2, 2.03, 3].map(time => ({
+    time, event: { type: 'impact', speed: time === 1 ? 8 : 10, kind: -1, pos: car.pos, normal: car.vel },
+  })) };
+  for (const t of [1.8, 2.6, 6.5, 2.2, 0]) {
+    m.reel.time = t; s.update(m);
+    expect(!!s.pose('spring_under_plaster')).toBe(t >= 2);
+    expect(!!s.pose('spring_plaster')).toBe(t < 6);
+    expect(!!s.pose('spring_unrolled')).toBe(t >= 3);
+    expect(!!s.pose('spring_tuck')).toBe(t < 3);
+  }
+});
+
 test('a smooth section shares the closing edge and keeps the cut ends flat', () => {
   const k = new BodyKit('stilts', 0);
   k.skin('trim', [0, 1, 2].map(z => [[1, 0, z], [0, 1, z], [-1, 0, z], [0, -1, z]]));
@@ -363,7 +444,7 @@ test('one eye can follow the front wheels even as the back points the other way'
 });
 
 test('the intricate shapes must still pack small', () => {
-  for (const [id, bytes] of [['paws', 14000], ['numbernine', 20000], ['crocula', 20000], ['matador', 16000], ['other', 30000]] as const) {
+  for (const [id, bytes] of [['paws', 14000], ['numbernine', 20000], ['crocula', 20000], ['matador', 16000], ['helpinghand', 30000], ['other', 30000]] as const) {
     expect(() => checkBody({ ...pickup, id }, bytes + 1)).toThrow('Limit is ' + bytes);
   }
 });

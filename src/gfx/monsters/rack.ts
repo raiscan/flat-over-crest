@@ -16,6 +16,7 @@ import snooze from './bodies/snooze.ts';
 import numbernine from './bodies/numbernine.ts';
 import lamb from './bodies/lamb.ts';
 import paws from './bodies/paws.ts';
+import helpinghand from './bodies/helpinghand.ts';
 import hedge from './bodies/hedge.ts';
 import movinghouse from './bodies/movinghouse.ts';
 import slipper from './bodies/slipper.ts';
@@ -25,7 +26,7 @@ import crocula from './bodies/crocula.ts';
 export const bodies: readonly Body[] = [
   pickup,
   triple, wobbly, fullfat, unhitched, graham, hometime, nobumping, matador,
-  overbite, snooze, numbernine, lamb, paws,
+  overbite, snooze, numbernine, lamb, paws, helpinghand,
   hedge, movinghouse, slipper, ducks, crocula,
 ];
 const racks = new Map<string, readonly Body[]>(MONSTERS.map(id => [id, bodies.filter(b => b.frames.includes(id))]));

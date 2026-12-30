@@ -25,12 +25,15 @@ export async function readBody(file: string) {
 }
 export function packed(file: string) {
   const source = readFileSync(pathOf(file), 'utf8');
-  // Charge each jet truck the whole engine, even when two share one drawing.
-  const engine = /from ['"]\.\.\/jet\.ts['"]/.test(source) ? brotliCompressSync(readFileSync(home + '../jet.ts')).byteLength : 0;
-  return brotliCompressSync(source).byteLength + engine;
+  // Count the whole engine or hand mesh and its skin as part of the drawing.
+  let bytes = brotliCompressSync(source).byteLength;
+  for (const [, file] of source.matchAll(/from ['"](\.\.\/(?:jet|hand|skin)\.ts)['"]/g)) {
+    bytes += brotliCompressSync(readFileSync(home + file)).byteLength;
+  }
+  return bytes;
 }
-// Curved wings, brush tufts and the turbine trade a tighter size limit for more triangles.
-const sculpture = new Map([['paws', 14000], ['numbernine', 20000], ['crocula', 20000], ['matador', 16000]]);
+// These drawings use the higher triangle limits. Count the source against the budget for each one.
+const sculpture = new Map([['paws', 14000], ['numbernine', 20000], ['crocula', 20000], ['matador', 16000], ['helpinghand', 30000]]);
 type Tri = [V, V, V];
 const dot = (a: V, b: V) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 function pierce([a, b, c]: Tri, eye: V, ray: V) {
@@ -277,7 +280,8 @@ export function checkShell(id: Monster | 'moonster', lod: number, body: Body, sh
         const sweep = (points: Tri, depth: number) => {
           if (depth === chain.length) { if (depth) verify(points, p.material, false, panel); return; }
           const h = chain[depth], spec = h.spec, { hop } = spec;
-          const rotates = !spec.show && (spec.force || spec.wind || spec.throttle || spec.move || spec.flutter || spec.hang || spec.rear || spec.horn || spec.spin || spec.motor);
+          // A hidden part may swing once its clip has gone.
+          const rotates = spec.force || spec.wind || spec.throttle || spec.move || spec.flutter || spec.hang || spec.rear || spec.horn || spec.spin || spec.motor;
           // A horn can move the pin itself. The spring lags behind, so test the stops again halfway and all the way up.
           for (const f of !rotates ? [0] : chain.length === 1 ? [-1, -.5, 0, .5, 1] : [-1, 0, 1]) {
             const pose = f ? turn(points, h, f) : points;

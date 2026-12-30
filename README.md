@@ -248,7 +248,7 @@ You can race a sofa against a tank without troubling the record book.
 
 ![The Sole Trader at full tilt, legs in a blur](docs/pictures/feet.webp)
 
-**The monster trucks** live in there too. Three frames, each with a rack of bodies to drop on, seventeen of them silly.
+**The monster trucks** live in there too. Three frames, each with a rack of bodies to drop on, eighteen of them silly.
 Things fall off and come back at the next start. Click the left stick or press **L** and the back wheels steer as well.
 
 | | |
