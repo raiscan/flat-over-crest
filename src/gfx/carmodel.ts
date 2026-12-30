@@ -135,6 +135,7 @@ export function outline(p: Float32Array): { under: Uint8Array; lean: Uint8Array;
 
 /** The models are open underneath, and a low sun would shine through them in bright bars. Two flat boxes close them, out of sight: one from nose to tail between the wheels, one from sill to sill. */
 const bellyOf = ({ size, track, tyre, wheelbase, radius }: CarSpec) => { const x = track / 2 - tyre - 0.07, X = size[0] / 2 - 0.14, z = wheelbase / 2 - radius - 0.12; return [[-x, x, 0.28, 0.48, 0.5 - size[2] / 2, size[2] / 2 - 0.34], [-X, X, 0.28, 0.42, -z, z]]; };
+const SCRUBS: RGB = [.05, .33, .29];
 const BOX = [0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6, 0, 1, 4, 1, 5, 4, 2, 6, 3, 3, 6, 7, 0, 4, 2, 2, 4, 6, 1, 3, 5, 3, 7, 5];
 
 /** gives every node with something in it a number */
@@ -473,9 +474,10 @@ void main() { a = uHas.x > 0.5 ? texture(uCol, vUV) : vec4(1.0); b = vec4(0.5, 0
     const lin = (h: string): RGB => { const n = parseInt(h.replace('#', ''), 16) || 0; return [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }) as RGB; };
     const kind = CAR_SPEC[this.id].paint, m = this.metals, order = [m.gold, m.silver, m.bronze], zones = [l.primary, l.secondary, l.accent].map(c => (METAL_PAINT as readonly string[]).indexOf(c)), own = kind === 'colours';
     const [A, B, C] = own ? [l.primary, l.secondary, l.accent].map((c, i) => order[zones[i]] ?? lin(c)) : kind === 'gold' ? [m.gold, m.gold.map((v, i) => v * [0.72, 0.62, 0.5][i]) as RGB, m.gold.map((v, i) => Math.min(0.97, v * [1.08, 1.25, 1.9][i])) as RGB] : [order[metal % 3], order[(metal + 1) % 3], order[(metal + 2) % 3]];
-    colours(this.crew, A, B, C);
-    // The hand keeps its own roughness and pores in every colour. A borrowed truck has its own skin tone.
     const hand = this.springs ? this.names.indexOf('skin') : -1;
+    // In a suit of the hand's own colour the driver would look undressed. A surgeon's green goes with every skin.
+    colours(this.crew, hand >= 0 ? SCRUBS : A, B, C);
+    // The hand keeps its own roughness and pores in every colour. A borrowed truck has its own skin tone.
     if (hand >= 0) {
       this.works.set(A, hand * 8);
       g.upload(this.colors, tile('skin')!.stain!(C), { z: this.layerOf.get('skin')! });

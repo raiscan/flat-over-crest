@@ -12,6 +12,7 @@ import { assemble } from '../../src/gfx/monsters/coach.ts';
 import { BodyKit, type Body } from '../../src/gfx/monsters/body.ts';
 import helpinghand from '../../src/gfx/monsters/bodies/helpinghand.ts';
 import pickup from '../../src/gfx/monsters/bodies/pickup.ts';
+import { Panel } from '../../src/gfx/people/cut.ts';
 import { rotate } from '../../src/gfx/mat.ts';
 import { springs } from '../../src/gfx/monsters/springs.ts';
 import { vehicleState } from '../../src/game/pose.ts';
@@ -369,6 +370,10 @@ test('the two hands keep their own skin tones and the same white bandage', async
     model.paint({ ...look, primary: '#ffffff' }, 0);
     expect([...guest.materials.slice(skin, skin + 3)]).toEqual([0, 0, 1]);
     expect(guest.materials.slice(band, band + 8)).toEqual(model.materials.slice(band, band + 8));
+    // Neither driver wears the skin of their hand.
+    const sleeve = (m: CarModel) => [...m.crew[0].dyes.slice(4 * Panel.Sleeve, 4 * Panel.Sleeve + 3)];
+    expect(sleeve(guest)).toEqual(sleeve(model));
+    expect(sleeve(model)[1]).toBeGreaterThan(3 * sleeve(model)[0]);
   } finally { guest?.dispose(); model?.dispose(); unplug(); }
 });
 

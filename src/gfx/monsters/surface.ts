@@ -73,9 +73,9 @@ export function tile(name: string): Tile | undefined {
       // runs down the side of the hand and can no longer choose a tint.
       const blush = 2 + 2*Math.sin(tau*(2*x-y));
       flank[4*q] = a + blush; flank[4*q+1] = flank[4*q+2] = a - blush; flank[4*q+3] = 255;
-      px[4*q] = Math.min(255, a - 82*Math.max(0, 1-y*4.5) + 22*flush + 26*Math.max(0, 3*y-2));
-      px[4*q+1] = Math.min(255, a - 25*flush + 34*Math.max(0, 3*y-2));
-      px[4*q+2] = Math.min(255, a + 27*Math.max(0,1-y*4) - 21*flush + 42*Math.max(0, 3*y-2));
+      px[4*q] = Math.min(255, a - 47*Math.max(0, 1-y*4.5) + 22*flush + 26*Math.max(0, 3*y-2));
+      px[4*q+1] = Math.min(255, a - 13*Math.max(0, 1-y*4.5) - 25*flush + 34*Math.max(0, 3*y-2));
+      px[4*q+2] = Math.min(255, a + 11*Math.max(0,1-y*4) - 21*flush + 42*Math.max(0, 3*y-2));
       px[4*q+3] = 255; relief[q] = h;
       continue;
     } else if (name === 'crepe') {

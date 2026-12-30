@@ -73,7 +73,7 @@ function nail(k: BodyKit, p: V[], digit: number) {
   }
 }
 
-const vein = (u: number, v: number) => bell(u/.067)*bell(v);
+const vein = (u: number, v: number) => bell(u/.086)*bell(v);
 const fold = (w: number) => bell((w-.031)/.018)+.8*bell((w+.049)/.022)+.45*bell((w-.106)/.018);
 
 function relief(p: V, normal: V) {
