@@ -385,7 +385,7 @@ export function createProps(r: Renderer, cloth: People): Props {
           }
           const d2 = p.d2, far = main && d2 >= l1 * l1 && p.far;
           if (d2 > range * range || !sphereVisible(view.planes, view.planeCount, x - cx, y + p.boundsY - cy, z - cz, p.radius)) continue;
-          if (person) state.poses.show(p.person, mirror ? 12 : !main ? 8 : d2 >= l1 * l1 ? 12 : d2 >= l0 * l0 ? 24 : 60, main, r.reset);
+          if (person) state.poses.show(p.person, mirror ? 6 : !main ? 8 : d2 >= l1 * l1 ? 12 : d2 >= l0 * l0 ? 24 : 60, main, r.reset);
           if (main && p.far) {
             if (far) far.scratch[0][far.selected[0]++] = p.id;
             else state.rows.enter(p,b,d2,zoom);
