@@ -33,8 +33,8 @@ const FORE = [-.0796, .9958, -.0452] as const, SIDE = [.99682, .07952, -.00361] 
 /** The hand all others are sizes of belongs to a forearm of this length. */
 const MADE = .2588;
 
-/** For everybody: shoulder, elbow, wrist, both lengths, the axes of upper arm and forearm (length, hinge), size of the hand, and the hand at rest. */
-const ARM = 25; let arms = new Float64Array(0);
+/** For everybody: shoulder, elbow, wrist, both lengths, the axes of upper arm and forearm (length, hinge), size of the hand, the hand at rest, thigh and shin. */
+const ARM = 27; let arms = new Float64Array(0);
 export function measure(bodies: readonly number[], row: number) {
   const n = bodies.length / row; arms = new Float64Array(n * ARM);
   for (let i = 0; i < n; i++) {
@@ -43,11 +43,14 @@ export function measure(bodies: readonly number[], row: number) {
     const fx = arms[o + 6] - arms[o + 3], fy = arms[o + 7] - arms[o + 4], fz = arms[o + 8] - arms[o + 5], fl = Math.hypot(fx, fy, fz);
     const nx = uy * fz - uz * fy, ny = uz * fx - ux * fz, nz = ux * fy - uy * fx, nl = Math.hypot(nx, ny, nz);
     arms.set([ul, fl, ux / ul, uy / ul, uz / ul, nx / nl, ny / nl, nz / nl, fx / fl, fy / fl, fz / fl, max(.84, min(1.04, fl / MADE))], o + 9);
+    arms[o + 25] = bodies[i * row + 14] - bodies[i * row + 17]; arms[o + 26] = bodies[i * row + 17] - bodies[i * row + 20];
   }
 }
 export const handSize = (style: number) => arms[style * ARM + 20];
 export const shoulder = (style: number, k: number) => arms[style * ARM + k];
 export const armLength = (style: number) => arms[style * ARM + 9] + arms[style * ARM + 10];
+/** How far the body comes down when somebody goes so far (0 to 1) down on one knee: as far as the leg in front folds, slowly at first. */
+export const sunk = (style: number, knee: number) => arms[style * ARM + 25] * (1 - Math.cos(1.48 * knee)) + arms[style * ARM + 26] * (1 - Math.cos(.6 * knee));
 /** Where a point of the hand is while the body stands as it was modelled: for the end that is sewn to the forearm. */
 export function atRest(style: number, x: number, y: number, z: number) {
   const o = style * ARM, fx = arms[o + 17], fy = arms[o + 18], fz = arms[o + 19], nx = arms[o + 14], ny = arms[o + 15], nz = arms[o + 16], k = arms[o + 20];
@@ -187,7 +190,7 @@ export function place(data: Float32Array, base: number, joint: number, parent: n
  */
 const borders = new Float64Array(4 * 12); let many = 0, wide = 0, deep = 0, high = 0, hips = 0, seat = 0;
 /** Before the arms of the next one: how large the body is at the waist, to the front and at the hips, how high those are, nobody beside it yet, and so many seconds since their last picture. */
-export function begin(seconds: number, style: number, x: number, z: number, below: number, hipY: number) { many = 0; wide = x; deep = z; hips = below; seat = hipY; high = arms[style * ARM + 1]; passed = seconds; }
+export function begin(seconds: number, style: number, x: number, z: number, below: number, hipY: number) { many = 0; wide = x; deep = z; hips = below; seat = hipY; high = arms[style * ARM + 1]; passed = seconds; agreed = false; }
 export function border(x: number, y: number, z: number, far: number, beside: number) {
   if (many === 12 || far > 1.05) return; far = max(far, sqrt(x * x * wide * wide + z * z * deep * deep) + y * high + beside);
   borders[4 * many] = x; borders[4 * many + 1] = y; borders[4 * many + 2] = z; borders[4 * many++ + 3] = far;

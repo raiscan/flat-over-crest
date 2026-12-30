@@ -1,7 +1,7 @@
 import type { Device, Tex } from '../gl.ts';
 import { jumpLength, type Spectator } from './crowd.ts';
 import { gestures, mood } from './gestures.ts';
-import { arm, begin, border, head, measure, place, Q, ROOT } from './hands.ts';
+import { arm, begin, border, head, measure, place, Q, ROOT, sunk } from './hands.ts';
 import { BACK, share } from './room.ts';
 
 const BONES = 14;
@@ -178,7 +178,8 @@ export function writePose(data: Float32Array, id: number, p: Spectator, time: nu
   const hipShift = bears * (.018 + .028 * own2 + .006 * sway) * idle;
 
   data[base] = p.x;
-  data[base + 1] = p.y - knee * .43 * p.scale + (jump * (.23 + .12 * p.phase) + bounce * (.023 * walk + .052 * run)) * p.scale;
+  const down = sunk(style, knee);
+  data[base + 1] = p.y - down * p.scale + (jump * (.23 + .12 * p.phase) + bounce * (.023 * walk + .052 * run)) * p.scale;
   data[base + 2] = p.z;
   data[base + 3] = p.yaw;
   const pelvisY = BODIES[B], pelvisZ = BODIES[B + 1];
@@ -215,7 +216,7 @@ export function writePose(data: Float32Array, id: number, p: Spectator, time: nu
       swung = thigh + (swung - thigh) * still * up; spread = inward + (spread - inward) * still * up;
     }
     // The hip of the leg that rests sinks until its foot is on the ground, and so does the one over the knee.
-    const low = knee && !side ? thigh - lean * knee : thigh, sinks = (reach - hipY + footY) * idle + (hipY - kneeY) * (Math.cos(thigh) - Math.cos(low)) + (kneeZ - hipZ) * (Math.sin(thigh) - Math.sin(low));
+    const low = knee && !side ? thigh - lean * knee : thigh, sinks = (reach - hipY + footY + down) * idle + (hipY - kneeY) * (Math.cos(thigh) - Math.cos(low)) + (kneeZ - hipZ) * (Math.sin(thigh) - Math.sin(low));
     bone(data, base, j, -1, s * hipX, hipY, hipZ, swung, aim + .9 * turn + veer, spread, aside, sinks, behind);
     bone(data, base, j + 1, j, s * kneeX, kneeY, kneeZ, shin, -.4 * turn, -.6 * veer);
     bone(data, base, j + 2, j + 1, s * footX, footY, footZ, -(swung + shin) * (rests ? 1 : .62 + knee * .38), -.5 * turn - veer, .6 * veer - spread * .8);

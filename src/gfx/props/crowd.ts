@@ -35,6 +35,7 @@ export interface Spectator {
   /** the height of whatever they stand on, when it is not the ground. They need not run from there */ floor?: number;
   /** who stands next to them at home, the nearest first, and who else is there now that somebody has run off */ near?: number[]; beside?: number[];
   /** the car they have to keep away from, how far its path is, and the walls and trees next to their place: from here to there and half as thick */ car?: VehicleState | null; clear?: number; walls?: number[][];
+  /** how often others have been in their way home. In the end they go first */ tried?: number;
 }
 
 const wrap = (a: number) => Math.abs(a) < Math.PI ? a : Math.atan2(Math.sin(a), Math.cos(a));

@@ -6,7 +6,7 @@ import { clamp, smoothstep } from '../../shared/mathx.ts';
 import type { Spectator } from './crowd.ts';
 import type { PropInstance } from './layout.ts';
 import { Grip } from './grip.ts';
-import { armLength, before, carry, face, grasp, handSize, put, reach, shoulder, V, wrist } from './hands.ts';
+import { armLength, before, carry, face, grasp, handSize, put, reach, shoulder, sunk, V, wrist } from './hands.ts';
 
 export interface Duty {
   role: string;
@@ -151,7 +151,7 @@ export function duty(p: Spectator, style: number, has: number) {
   const catchIt = job.role === 'catcher', power = catchIt ? smoothstep(-17, 10, w.z) : 1 - smoothstep(0, 34, w.age);
   const dx = (w.x - p.x) / p.scale, dz = (w.z - p.z) / p.scale, r = CHEESES[w.kind].radius / p.scale;
   const c = Math.cos(p.yaw), s = Math.sin(p.yaw);
-  const x = c * dx - s * dz, z = c * dz + s * dx, y = (w.y - p.y) / p.scale + .43 * job.bend;
+  const x = c * dx - s * dz, z = c * dz + s * dx, y = (w.y - p.y) / p.scale + sunk(style, job.bend);
   // Both hands lie on the rim, on the near half of it, each on its own side of the middle.
   const up = clamp(sy + L * .1 - y, -r * .75, r * .75), back = Math.sqrt(Math.max(.04 * r * r, r * r - up * up));
   for (let hand = 0; hand < 2; hand++) {

@@ -30,7 +30,7 @@ Everybody at the road shares [one right hand](../art/props/people/hand.json). A 
 2. Add a row to `BENDS` in [grip.ts](../src/gfx/props/grip.ts). It says in degrees how far each finger bends. `SEATS` says where the thing lies in that hand.
 3. Say in [gestures.ts](../src/gfx/props/gestures.ts) when it comes up and where to. `carry` takes the thing to a place, `before` finds the face, and `hips`, `belly` and `chest` say how far today's coat reaches.
 
-[hands.ts](../src/gfx/props/hands.ts) bends the arm to suit and keeps the elbows out of the ribs and out of the neighbours. [room.ts](../src/gfx/props/room.ts) moves people apart who would stand in one another.
+[hands.ts](../src/gfx/props/hands.ts) bends the arm to suit and keeps the elbows out of the ribs and out of the neighbours. [room.ts](../src/gfx/props/room.ts) moves people apart who would stand in one another, and lets nobody run through anybody, or into those on some low steps. On their way home they let each other by, and whoever has waited too long goes first.
 
 [The test](../test/props/hands.test.ts) dresses 288 people at random, lets them clap, drink, wave and run, and turns red when a hand goes into a coat, a leg or a face. It can't see whether a grip looks right. Look at a new one from the thumb’s side, in snow gloves too.
 
