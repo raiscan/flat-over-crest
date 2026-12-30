@@ -35,6 +35,12 @@ test('the last family in a full stand still gets faces in a close photograph', (
   rows.enter(stand[209],thin,30*30,1);
   rows.pick();
   expect([near.selected[1],thin.selected[1],far.selected[0]]).toEqual([208,0,2]);
+  // Nor may it have the buttonholes somebody nearer missed.
+  for (const b of [near,thin,far]) b.selected.fill(0);
+  for (let i = 0; i < 56; i++) rows.enter(stand[i],near,10*10,1);
+  rows.enter(stand[56],thin,12*12,1);
+  rows.pick();
+  expect([near,thin].map(b => Array.from(b.selected))).toEqual([[55,1],[0,1]]);
   near.selected.fill(0);
   rows.enter(stand[0],near,19*19,2);
   rows.enter(stand[1],near,35*35,2);
