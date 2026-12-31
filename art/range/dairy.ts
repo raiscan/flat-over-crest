@@ -49,7 +49,7 @@ function running(p: Press, spec: CarSpec) {
         [x-s*.054+.046*cos(10*Math.PI*t),r+.014+.266*t,z+.046*sin(10*Math.PI*t)]), .009, Y);
       p.tube(body, chrome, [x-s*.054,r,z], [x-s*.054,.63,z], .019);
     }
-    p.tube(body, dark, [-half,r,s*base], [half,r,s*base], .06);
+    p.tube(s > 0 && spec === CAR_SPEC.earlyriser ? 'axle_R' : body, dark, [-half,r,s*base], [half,r,s*base], .06);
     p.tube(body, dark, [-span,.628,s*base], [span,.628,s*base], .032);
   }
 }

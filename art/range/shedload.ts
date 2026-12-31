@@ -48,7 +48,7 @@ function house(p: Press) {
       const r = t ? .412/Math.max(Math.abs(sin(a)),Math.abs(cos(a))) : .365;
       return [jet[0]+r*sin(a),jet[1]+r*cos(a),z];
     }, mul(Z,s));
-    p.box(body,'spruce',[-.403,1.572,z],[.814,.076,.048]);
+    p.box(body,'spruce',[-.403,1.578,z],[.814,.098,.048]);
     p.box(body,'spruce',[-.402,2.035,z],[.806,.048,.068]);
     p.box(body,cream,[.41,2.016,z],[.802,.1,.064]);
     // Felt, verge boards, the last loose corner and the bent nails that still hold the rest.
