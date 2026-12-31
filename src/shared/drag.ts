@@ -4,7 +4,7 @@ import { DRAG_TIMES } from './drag-times.ts';
 import { FOES, type Foe } from './foes.ts';
 import { clamp } from './mathx.ts';
 import { STRIPS } from './strip.ts';
-import { coat } from './topfuel.ts';
+import { coat, OWNERS } from './topfuel.ts';
 
 /** how a change of gear went */
 export type Change = 'perfect' | 'good' | 'soon' | 'late';
@@ -41,6 +41,6 @@ export function fairFoe(car: CarId, real: boolean, spec: StageSpec, aim: number,
 }
 /** Whoever drives this machine: its owner, if it belongs to one of the seven. */
 export function driverOf(car: CarId, luck: () => number): Foe {
-  const foe = FOES.find(f => f.car === car) ?? FOES[Math.min(FOES.length - 1, Math.floor(luck() * FOES.length))]!;
+  const foe = FOES.find(f => isDragster(car) ? f.name === OWNERS[car] : f.car === car) ?? FOES[Math.min(FOES.length - 1, Math.floor(luck() * FOES.length))]!;
   return { ...foe, car, ...(isDragster(car) && { livery: coat(car, foe.livery.number), metal: 0 }) };
 }
