@@ -45,10 +45,10 @@ const wants = (...names: string[]) => !only.length || only.some(o => names.some(
 const shot = async (name: string, ms = 700) => { if (only.length && !only.includes(name) && !(only.includes('dust') && name.startsWith('dust-')) && !(only.includes('privateer-raid') && name.startsWith('privateer-raid-'))) return; await wait(ms); const f = `${out}-${String(files.length).padStart(2, '0')}-${name}.jpg`; await page.screenshot({ path: f, type: 'jpeg', quality: 93 }); files.push(f); console.log(((Date.now() - t0) / 1000).toFixed(1).padStart(6), name.padEnd(16), JSON.stringify(await state())); };
 /** moves on until the thing in focus begins with these words */
 const find = async (css: string, name: string, way: NavInput) => { for (let i = 0; i < 18; i++) { if ((await text(css)).trim().startsWith(name)) return; await press(way); } throw new Error(`"${name}" is not on the page ${(await state()).screen}`); };
-const RACES = ['Rally', 'Rallycross', 'Rival', 'Career', 'Cups', 'Two players', 'Random stage'], races = async () => { await find('.foc-item.is-focus .name', 'Race', 'down'); await press('ok'); await on('race'); await wait(300); };
+const RACES = ['Rally', 'Rallycross', 'Rival', 'Career', 'Cups', 'Play together', 'Random stage'], races = async () => { await find('.foc-item.is-focus .name', 'Race', 'down'); await press('ok'); await on('race'); await wait(300); };
 const choose = async (name: string) => { if (RACES.includes(name) && (await state()).screen === 'menu') await races(); await find('.foc-item.is-focus .name', name, 'down'); await press('ok'); await wait(500); }, next = async (name: string) => { await find('.foc-action.is-focus', name, 'right'); await press('ok'); await wait(500); }, row = (name: string) => find('.foc-row.is-focus', name, 'down');
 const home = async () => { await press('back'); await wait(400); if ((await state()).screen === 'race') await press('back'); await on('menu'); await wait(300); };
-/** whether there is such an entry behind Race: two players need a table, and grown-ups have no rival */
+/** whether there is such an entry behind Race: playing together needs a house that can be heard, and grown-ups have no rival */
 const offered = async (name: string) => { await races(); const there = await page.evaluate(name => [...document.querySelectorAll('.foc-screen.is-in .foc-item .name')].some(e => e.textContent === name), name); await home(); if (!there) console.log(`       no "${name}" behind Race`); return there; };
 /** a cup has been won: its car waits in front of the menu */
 const prizes = async () => { // cars that were won and the Christmas present come one after the other, in whatever order
@@ -97,7 +97,7 @@ try {
     await hold(pad ? 'pad' : null); await wait(200); await key('Escape'); await on('options'); await press('tabR'); await home();
   }
   if (wants('howto')) { await choose('How to drive'); await on('howto'); await shot('howto'); await press('right'); await shot('howto-2'); await home(); }
-  if (wants('two') && await offered('Two players')) { await choose('Two players'); await on('two'); await shot('two', 1200); await home(); }
+  if (wants('together') && await offered('Play together')) { await choose('Play together'); await on('together'); await shot('together', 1200); await choose('Host a race'); await on('lobby'); await shot('together-lobby', 1200); await press('back'); await on('together'); await home(); }
   if (wants('career') && await offered('Career')) { // the car behind the curtain, all of the first licence and its rally; the computer drives a little and is set down at the line
     const game = (work: string) => page.evaluate(`(g => { ${work} })(window.game)`), own = (await state()).car, at = () => text('.foc-tile.at b');
     await choose('Career'); await until('the curtain', "['prize', 'career'].includes(g?.state.screen)", 8); await shot('career-curtain', 300); if ((await state()).screen === 'prize') { await until('the first car', "document.querySelector('.foc-prize.open')", 20); await shot('career-car', 1600); await press('ok'); }

@@ -459,7 +459,7 @@ export class Uncover implements Screen {
   private at = 0; private timer = 0;
   private plate = h('div', 'foc-machine foc-shadow');
   private prompts: Prompts;
-  constructor(private ctx: Ctx, private ids: (ShedCar | 'matador')[], private back: 'results' | 'shed' | 'two' = 'results') {
+  constructor(private ctx: Ctx, private ids: (ShedCar | 'matador')[], private back: 'results' | 'shed' | 'lobby' = 'results') {
     this.prompts = new Prompts(ctx);
     this.el = h('div', 'foc-screen foc-uncover', h('div', 'foc-shade left'),
       h('div', 'foc-safe', pageHead('The shed'), this.plate, this.prompts.el));

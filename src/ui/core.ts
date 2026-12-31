@@ -62,7 +62,8 @@ export interface Ctx {
   suit(spec: StageSpec): void;
   /** the cars that can be chosen now: in the career those of the licence */
   /** those that can be taken now; `kind`: those that may go there */ cars(kind?: RaceKind): readonly CarId[];
-  /** what a car is looked for, where that is settled already: on the way to a road; at the table of two every car is lent. null: the garage asks */ bound(): RaceKind | 'any' | null;
+  /** what a car is looked for, where that is settled already: on the way to a road, alone or together. null: the garage asks */ bound(): RaceKind | 'any' | null;
+  /** takes the car that was driven last on roads like this one, if the chosen one may not go there */ seat(spec: StageSpec): void;
   /** the last page before an event: car, set-up and help, and then Go! */
   ready(plan: Plan): void;
   /** feed a navigation input as if a key had been pressed (prompts clicked with the mouse) */

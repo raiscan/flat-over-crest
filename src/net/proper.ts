@@ -1,14 +1,13 @@
 /**
- * Anybody in the house can send anything to the table, by mistake or for fun. Only what a page of this game would say is let through: the other
- * player's page believes what it is told.
+ * Anybody can send anything over a line, by mistake or for fun, and the host may be a stranger as well. Only what this game would say is let through:
+ * the others believe what they are told. No message holds words that reach the screen.
  */
-import { CAR_SPEC, CO_DRIVERS, HORN_KINDS, HOUSE_CARS, LOOKS, PLACES, SURFACE_COUNT, TRICKS, TYRES, WRAPS, type SimEvent, type StageSpec } from '../contracts.ts';
+import { CAR_SPEC, CO_DRIVERS, HORN_KINDS, HOUSE_CARS, SURFACE_COUNT, TRICKS, TYRES, WRAPS, type SimEvent } from '../contracts.ts';
 import { bodyKey, monster } from '../shared/monsters.ts';
 import { isName } from '../shared/names.ts';
 import { readBuild } from '../shared/build.ts';
-import * as party from './party.ts';
+import { MOST, type Entry, type FromGuest, type Seat, type ToGuest } from './party.ts';
 import { properRoad } from './road.ts';
-import type { Entry, FromGuest } from './table.ts';
 
 /** what can stand in a garage today */ const SEEN = HOUSE_CARS.filter(id => !CAR_SPEC[id].soon);
 type Loose = Record<string, unknown>;
@@ -20,10 +19,9 @@ const colour = (x: unknown) => typeof x === 'string' && /^#([0-9a-f]{3}){1,2}$/i
 const one = (list: readonly unknown[], x: unknown) => list.includes(x);
 const point = (x: unknown) => Array.isArray(x) && x.length === 3 && x.every(v => number(v));
 
-const entry = (x: unknown): x is Entry => thing(x) && (x.ways === undefined || x.ways === true) && one(SEEN, x.car) && (x.tyres === 'team' || one(TYRES, x.tyres)) && one(HORN_KINDS, x.horn) && whole(x.metal, 0, 2) && (x.real === undefined || typeof x.real === 'boolean') && (x.mate === undefined || one(CO_DRIVERS, x.mate))
+const entry = (x: unknown): x is Entry => thing(x) && one(SEEN, x.car) && (x.tyres === 'team' || one(TYRES, x.tyres)) && one(HORN_KINDS, x.horn) && whole(x.metal, 0, 2) && (x.mate === undefined || one(CO_DRIVERS, x.mate))
   && thing(x.livery) && colour(x.livery.primary) && colour(x.livery.secondary) && colour(x.livery.accent) && whole(x.livery.number, 0, 9999) && one(WRAPS, x.livery.wrap)
   && (x.livery.body === undefined || typeof x.car === 'string' && monster(x.car) && bodyKey(x.livery.body));
-const stage = (x: unknown): x is StageSpec => thing(x) && text(x.id) && (x.id.endsWith('-back') ? x.back === true : x.back === undefined) && text(x.name) && one(PLACES, x.place) && one(LOOKS, x.look) && whole(x.seed, 0, 2 ** 32 - 1) && number(x.length, 200, 40000) && number(x.difficulty, 0, 1);
 function event(x: unknown): x is SimEvent {
   if (!thing(x)) return false;
   switch (x.type) {
@@ -38,29 +36,12 @@ function event(x: unknown): x is SimEvent {
   }
 }
 
-export function proper(m: unknown): m is FromGuest | { t: 'bye' } {
+const build = (x: unknown) => x === '' || typeof x === 'string' && x.length < 80 && readBuild(x) !== null, race = (x: unknown) => whole(x, 0, 1e9);
+export function properFromGuest(m: unknown): m is FromGuest {
   if (!thing(m)) return false;
   switch (m.t) {
-    case 'hello': return text(m.key) && entry(m.entry);
+    case 'hello': return text(m.key) && build(m.build) && isName(m.name) && entry(m.entry);
     case 'entry': return entry(m.entry);
-    case 'stage': return stage(m.spec);
-    case 'ready': return typeof m.on === 'boolean';
-    case 'loaded': case 'out': return number(m.race);
-    case 'done': return number(m.race) && number(m.time, 0);
-    case 'event': return number(m.race) && event(m.event);
-    case 'ping': return number(m.at, 0, Infinity);
-    case 'bye': return true;
-    default: return false;
-  }
-}
-
-// ---- the table that the host's game keeps (party.ts). The host may be a stranger as well: what it says is looked at like everything else
-const car = (x: unknown): x is party.Entry => entry(x) && (x as unknown as Loose).ways === undefined && x.real === undefined, build = (x: unknown) => x === '' || typeof x === 'string' && x.length < 80 && readBuild(x) !== null, race = (x: unknown) => whole(x, 0, 1e9);
-export function properFromGuest(m: unknown): m is party.FromGuest {
-  if (!thing(m)) return false;
-  switch (m.t) {
-    case 'hello': return text(m.key) && build(m.build) && isName(m.name) && car(m.entry);
-    case 'entry': return car(m.entry);
     case 'road': return properRoad(m.road);
     case 'real': case 'ready': return typeof m.on === 'boolean';
     case 'loaded': case 'out': return race(m.race);
@@ -71,14 +52,14 @@ export function properFromGuest(m: unknown): m is party.FromGuest {
     default: return false;
   }
 }
-const seat = (x: unknown): x is party.Seat | null => x === null || thing(x) && isName(x.name) && car(x.entry) && [x.here, x.ready, x.loaded, x.out].every(b => typeof b === 'boolean') && (x.time === null || number(x.time, 0)) && whole(x.wins, 0, 1e6);
-const list = (x: unknown, each: (y: unknown) => boolean): x is unknown[] => Array.isArray(x) && x.length > 0 && x.length <= party.MOST && x.every(each);
-export function properFromHost(m: unknown): m is party.ToGuest {
+const seat = (x: unknown): x is Seat | null => x === null || thing(x) && isName(x.name) && entry(x.entry) && [x.here, x.ready, x.loaded, x.out].every(b => typeof b === 'boolean') && (x.time === null || number(x.time, 0)) && whole(x.wins, 0, 1e6);
+const list = (x: unknown, each: (y: unknown) => boolean): x is unknown[] => Array.isArray(x) && x.length > 0 && x.length <= MOST && x.every(each);
+export function properFromHost(m: unknown): m is ToGuest {
   if (!thing(m)) return false;
   switch (m.t) {
-    case 'party': { const p = m.party; return thing(p) && list(p.seats, seat) && whole(m.you, 0, p.seats.length - 1) && p.seats[m.you as number] !== null && (p.road === null || properRoad(p.road)) && typeof p.real === 'boolean' && one(['lobby', 'loading', 'race'], p.phase) && (p.cars === null || list(p.cars, c => c === null || car(c))) && race(p.race) && number(p.go, 0, 1e13); }
+    case 'party': { const p = m.party; return thing(p) && list(p.seats, seat) && whole(m.you, 0, p.seats.length - 1) && p.seats[m.you as number] !== null && (p.road === null || properRoad(p.road)) && typeof p.real === 'boolean' && one(['lobby', 'loading', 'race'], p.phase) && (p.cars === null || list(p.cars, c => c === null || entry(c))) && race(p.race) && number(p.go, 0, 1e13); }
     case 'no': return one(['build', 'full'], m.why) && build(m.build);
-    case 'event': return race(m.race) && whole(m.from, 0, party.MOST - 1) && event(m.event);
+    case 'event': return race(m.race) && whole(m.from, 0, MOST - 1) && event(m.event);
     case 'pong': return number(m.at, 0, 1e13) && number(m.now, 0, 1e13);
     case 'taken': case 'gone': return true;
     default: return false;

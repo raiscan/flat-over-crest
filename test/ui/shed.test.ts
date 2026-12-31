@@ -14,16 +14,16 @@ import { RearSign } from '../../src/ui/rear.ts';
 import type { TouchPad } from '../../src/ui/touch.ts';
 import { TrickSign, trickPic } from '../../src/ui/shed.ts';
 import type { Ctx } from '../../src/ui/core.ts';
-import type { HudFrame, TwoHost } from '../../src/ui/types.ts';
+import type { HudFrame, PartyUI } from '../../src/ui/types.ts';
 import { createUI, type NavInput, type UIHost } from '../../src/ui/index.ts';
 
 beforeAll(() => { open(); put({ requestAnimationFrame: () => 1 }); }); afterAll(close);
 
-function game(saved?: Shed, car: Settings['car'] = 'vesper', two?: TwoHost) {
+function game(saved?: Shed, car: Settings['car'] = 'vesper', party?: PartyUI) {
   const root = new El('div'), nowhere = () => { throw new Error('closed'); }, shed = saved ?? new Shed(nowhere), purse = new Purse(STAGES, () => null, nowhere, undefined, undefined, shed);
   let settings = structuredClone(DEFAULTS); settings.car = car;
   const hello: string[] = [];
-  const host = { two, hello(who: string) { hello.push(who); }, stages: STAGES, tracks: TRACKS, purse, shed, career: { away: null, begun: false, leave() {} }, privateer: { on: false, leave() {} }, dust: { on: null, best: {}, arrived: {}, roads: [], roadsOpen: false }, rwc: { won: 0, roads: [] }, rxwc: { won: 0, roads: [] },
+  const host = { party, hello(who: string) { hello.push(who); }, stages: STAGES, tracks: TRACKS, purse, shed, career: { away: null, begun: false, leave() {} }, privateer: { on: false, leave() {} }, dust: { on: null, best: {}, arrived: {}, roads: [], roadsOpen: false }, rwc: { won: 0, roads: [] }, rxwc: { won: 0, roads: [] },
     getSettings: () => settings, setSettings: (s: Settings) => { settings = s; }, record: () => null, preview: () => new Promise(() => {}), sound() {}, firstGesture() {}, screenChanged() {} } as unknown as UIHost;
   const ui = createUI(root as unknown as HTMLElement, host); ui.scenery(null);
   return { root, ui, shed, purse, hello, settings: () => settings, car: () => settings.car, press: (...keys: NavInput[]) => { for (const k of keys) ui.nav(k, 'keyboard'); return ui.screen; } };
@@ -84,14 +84,15 @@ test('the garage comes up for the kind of race the machine was taken for, so a l
   press('back'); ui.go('garage'); expect(kind()).toBe('Rallies'); press('right'); /* it still points at that row */ expect([kind(), car()]).toEqual(['Rallycross', 'piggyback']); expect(settings().taken).toEqual(taken); ui.dispose();
 });
 
-test('a car picked at the table of two is for the race there: both memories stay, and the garage shows it in the row it stands in', () => {
-  const table = { view: () => ({ line: 'on', phase: 'lobby', me: null, other: null, won: null, stage: null, addresses: ['here'] }), join() {}, leave() {}, ready() {}, rest() {} } as unknown as TwoHost;
-  const { root, ui, car, settings, press } = game(undefined, 'biscuit', table), taken = { rally: 'fubuki', cross: 'biscuit' } as const; settings().taken = { ...taken };
+test('a car picked in the lobby is one for the road there, and the garage remembers it like any other for such roads', () => {
+  const me = { name: 'Muddy Badger', me: true, host: true, car: 'vesper', here: true, ready: false, time: null, out: false, wins: 0 }, view = { line: 'on', hosting: true, me, others: [], seats: 2, road: STAGES[0], real: false, phase: 'lobby', won: null, name: me.name, build: '', theirBuild: '', games: [] }, did: string[] = [];
+  const party = { view: () => view, look() {}, newName() {}, host() {}, join() {}, leave() { did.push('leave'); }, ready() {}, pick() {}, rest() {} } as unknown as PartyUI;
+  const { root, ui, car, settings, press } = game(undefined, 'biscuit', party); settings().taken = { rally: 'fubuki', cross: 'biscuit' };
   const kind = () => root.querySelectorAll('.foc-row').findLast(r => r.style.display !== 'none' && r.querySelector('.k')?.textContent === 'For')?.querySelector('.txt')!.textContent;
-  ui.go('two'); press('down', 'down', 'ok'); expect([ui.screen, kind()]).toEqual(['garage', undefined]);
-  for (let i = 0; i < 80 && car() !== 'tarn'; i++) press('right'); expect(car()).toBe('tarn'); expect(settings().taken).toEqual(taken);
-  press('back', 'back'); expect(ui.screen).toBe('race'); ui.go('garage'); expect([kind(), car()]).toEqual(['Rallies', 'tarn']); expect(settings().taken).toEqual(taken);
-  press('back'); settings().taken = { rally: 'vesper', cross: 'tarn' }; /* saved like that before */ ui.go('garage'); expect(kind()).toBe('Rallies'); ui.dispose();
+  // the circuit car may not go to a rally, and that rally car is not theirs: they get the one everybody has
+  ui.go('lobby'); expect(car()).toBe('vesper'); press('down', 'down', 'down', 'ok'); expect([ui.screen, kind()]).toEqual(['garage', undefined]); const seen = new Set<string>(); for (let i = 0; i < 80 && !seen.has(car()); i++) { seen.add(car()); press('right'); } expect(seen.has('biscuit')).toBe(false);
+  for (let i = 0; i < 80 && car() !== 'tarn'; i++) press('right'); expect(car()).toBe('tarn'); press('back'); expect(ui.screen).toBe('lobby'); expect(settings().taken).toEqual({ rally: 'tarn', cross: 'biscuit' });
+  press('back'); expect(ui.screen).toBe('together'); expect(did).toEqual(['leave']); press('back'); expect(ui.screen).toBe('race'); ui.go('garage'); expect([kind(), car()]).toEqual(['Rallies', 'tarn']); ui.dispose();
 });
 
 test('the unlocked board offers every co-driver and a silent pig, all through the ordinary voice setting', () => {
@@ -292,8 +293,8 @@ test('the red sheet has its own Cheat only after a rose, including in a full she
     expect(root.querySelectorAll('.foc-machine .bud')).toHaveLength(2);
     expect(root.textContent).not.toMatch(/honk in|different truck/i);
     expect(root.querySelector('.foc-take')?.textContent).toBe('Cheat');
-    expect(car()).toBe('vesper'); expect(purse.owns('car:moonster')).toBeFalse();
-    press('ok'); expect(purse.owns('car:moonster')).toBeTrue();
+    expect(car()).toBe('vesper'); expect(purse.has('car:moonster')).toBeFalse();
+    press('ok'); expect(purse.has('car:moonster')).toBeTrue();
     expect(root.querySelector('.foc-uncover')).toBeTruthy();
     press('ok'); expect(shed.pending).toBeFalse(); expect(ui.screen).toBe('shed');
     expect(car()).toBe('vesper'); expect(shed.has('stilts')).toBeTrue();
@@ -306,7 +307,7 @@ test('all of them includes a red sheet only once somebody has found it', () => {
     const { root, ui, shed, purse, press } = game();
     if (earned) shed.catchRose('pogo', 'pickup');
     ui.go('shed'); root.querySelector('.all')!.click();
-    expect(purse.owns('car:moonster')).toBe(earned); expect(SHED.every(id => shed.has(id))).toBeTrue();
+    expect(purse.has('car:moonster')).toBe(earned); expect(SHED.every(id => shed.has(id))).toBeTrue();
     if (earned) press('back');
     expect(shed.pending).toBeFalse(); ui.dispose();
   }

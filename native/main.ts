@@ -33,7 +33,7 @@ app.whenReady().then(() => {
   Menu.setApplicationMenu(null); useBridge(require('koffi'));
   protocol.handle('app', async (q: Request) => {
     const u = new URL(q.url), got: Response = wish.from.startsWith('file:') ? await net.fetch(wish.from + (u.pathname === '/' ? '/index.html' : u.pathname)).catch(() => new Response('not found', { status: 404 })) : await net.fetch(wish.from + u.pathname + u.search); /* who asks is nobody's business: with it the files of the game would be refused */ if (u.pathname !== '/' || !got.ok) return got;
-    return new Response((await got.text()).replace(/<meta name="foc-(window|table)"[^>]*>/g, '').replace(/<head>/i, '<head><meta name="foc-window" content="">'), { headers: { 'content-type': 'text/html; charset=utf-8' } });
+    return new Response((await got.text()).replace(/<meta name="foc-(window|home)"[^>]*>/g, '').replace(/<head>/i, '<head><meta name="foc-window" content="">'), { headers: { 'content-type': 'text/html; charset=utf-8' } });
   });
   session.defaultSession.setPermissionRequestHandler((_: unknown, what: string, done: (yes: boolean) => void) => done(what === 'fullscreen' || what === 'pointerLock'));
 

@@ -180,7 +180,7 @@ export class CupsScreen implements Screen {
   private medals(id: CupId) { return this.ctx.host.stages.filter(s => s.place === id).map(s => shownMedal(this.ctx.host.record(s.id))); }
   refresh(): void { this.prompts.set([{ nav: 'ok', label: 'Go there' }, { nav: 'left', label: 'Move' }, { nav: 'back', label: 'Back' }]); }
   enter(): void {
-    const { purse } = this.ctx.host; this.purse.update(); clear(this.secrets); add(this.secrets, CARS.filter(id => CAR_SPEC[id].fan).map(id => darkCar(id, purse.owns(`car:${id}`))));
+    const { purse } = this.ctx.host; this.purse.update(); clear(this.secrets); add(this.secrets, CARS.filter(id => CAR_SPEC[id].fan).map(id => darkCar(id, purse.has(`car:${id}`))));
     for (const { id, el, cup, got, prize } of this.cards) {
       const car = PRIZE[id], grade = purse.cups[id], mine = car ? purse.has(`car:${car}`) : grade === 3; clear(cup); cup.appendChild(trophy(grade)); clear(got); clear(prize); toggle(el, 'mine', mine);
       add(got, id === 'all' ? FIRST.map(p => trophy(purse.cups[p])) : this.medals(id).map(m => medalDisc(m)));

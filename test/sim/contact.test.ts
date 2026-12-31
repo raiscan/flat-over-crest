@@ -93,7 +93,7 @@ test('one car flying over the other does not touch it', () => {
 /** The same two computers with everything the game has in between: poses sixty times a second, `delay` ms on the way, blended and carried forward. */
 function wired(kinds: [CarId, CarId], delay: number, phase = 0) {
   const cars = kinds.map(id => fixture().vehicle(id)) as [Vehicle, Vehicle], events: [SimEvent[], SimEvent[]] = [[], []];
-  const duels = kinds.map(() => { const d = new Duel([], 'ws://nowhere', { start() {}, off() {}, changed() {} }, () => 0); d.rival.clear(1500); return d; }), way: { at: number; to: number; bytes: ArrayBuffer }[] = [];
+  const duels = kinds.map(() => { const d = new Duel({ start() {}, off() {}, changed() {} }, { home: { look() {}, host() {}, knock: () => Promise.reject(new Error('nobody')) }, exchange: { call() { throw new Error('nobody'); }, answer: () => Promise.reject(new Error('nobody')) }, build: '', time: () => 0 }); d.rival.clear(1500); return d; }), way: { at: number; to: number; bytes: ArrayBuffer }[] = [];
   let frame = 60, sent = 0, ticks = [120, 120];
   return {
     cars, events, duels,

@@ -27,6 +27,7 @@ export function village() {
     } satisfies Exchange,
     /** every line breaks; `for ever`: and nobody opens any more */
     cut(forEver = false) { shut = forEver; for (const l of lines.splice(0)) l.close(); },
+    /** they do again */ mend() { shut = false; },
   };
 }
 export const until = async (what: () => unknown, ms = 3000) => { const from = performance.now(); while (!what()) { if (performance.now() - from > ms) throw new Error(`after ${ms} ms still not: ${what}`); await Bun.sleep(4); } return performance.now() - from; };

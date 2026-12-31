@@ -62,7 +62,7 @@ export function rose() {
     bloom());
 }
 
-export function underCover(host: UIHost): boolean { return !!host.shed?.roses && !host.purse.owns('car:moonster'); }
+export function underCover(host: UIHost): boolean { return !!host.shed?.roses && !host.purse.has('car:moonster'); }
 
 /** The other two buds are a question. No rule book on the wall. */
 export function stems(host: UIHost, n = host.shed?.roses ?? 0) {
