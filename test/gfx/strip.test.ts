@@ -7,6 +7,7 @@ import { createEffects } from '../../src/gfx/fx/index.ts';
 import { AIRS } from '../../src/gfx/places.ts';
 import type { Puffs } from '../../src/gfx/fx/puffs.ts';
 import { Renderer } from '../../src/gfx/renderer.ts';
+import { Strip } from '../../src/gfx/strip.ts';
 import { STRIPS } from '../../src/shared/strip.ts';
 import { STAGES } from '../../src/stage/index.ts';
 import { plugIn, unplug } from './fakecard.ts';
@@ -36,3 +37,14 @@ test('spinning tyres smoke on the drag strip, and on any other road only those o
 test('only the strip has light from masts for its smoke, and the lamps stand in two rows', () => {
   expect(Object.entries(AIRS).filter(([, a]) => a.masts).map(([k]) => k)).toEqual(['strip_dusk']); expect(MASTS.count % 2).toBe(0);
 });
+
+test('fire lights the smoke beside it, as bright as it lights the ground, and nothing is lit once the strip is gone', async () => {
+  const canvas = plugIn();
+  try {
+    const r = new Renderer(canvas), strip = new Strip(r); expect(r.fire).toBeNull(); await strip.load(); expect(r.fire).not.toBeNull();
+    const car = vehicleState(); car.pos = [0, .4, -100]; car.shed = [1, 1, 0, 0]; const scene = { car, camera: newCamera(), strip: { car: 'longstory', line: 402, lamp: [5, 5], clock: [1, 1], speed: [50, 50], won: 0 } } as unknown as SceneFrame;
+    r.air = { ...r.air, exposure: 1 }; strip.update(scene, 1); const plain = r.fire![3]!; expect(plain).toBeGreaterThan(25); expect(r.fire![7]).toBe(0);
+    r.air = { ...r.air, exposure: 1.5 }; strip.update(scene, 1); expect(r.fire![3]).toBeCloseTo(plain / 1.5, 3); // a brighter film needs less light, like the masts'
+    strip.unload(); expect(r.fire).toBeNull();
+  } finally { unplug(); }
+}, 20000);
