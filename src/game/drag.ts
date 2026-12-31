@@ -1,5 +1,5 @@
 /** A day at the drag strip, around the racing itself (strip.ts): the best runs, who is in the other lane, and what is printed on the slip. */
-import { CAR_SPEC, type CarId, type StageSpec } from '../contracts.ts';
+import { CAR_SPEC, isDragster, type CarId, type StageSpec } from '../contracts.ts';
 import { rack, team } from '../gfx/monsters/rack.ts';
 import { DRAG_TIMES } from '../shared/drag-times.ts';
 import { aimFor, dragMedals, dragPace, driverOf, expected, fairFoe, headStart, type Slip } from '../shared/drag.ts';
@@ -58,7 +58,7 @@ export class DragBook {
 
 /** Who comes to the other lane. `seen`: the player may know that this machine exists. */
 export function opponent(want: Opponent, car: CarId, real: boolean, spec: StageSpec, best: number | undefined, seen: (id: CarId) => boolean, last: CarId | null, luck = Math.random): Foe {
-  const foe = want.rival !== 'fair' && seen(want.rival) ? driverOf(want.rival, luck) : fairFoe(car, real, spec, expected(car, real, spec, best), seen, luck, last);
+  const foe = want.rival !== 'fair' && (isDragster(want.rival) || seen(want.rival)) ? driverOf(want.rival, luck) : fairFoe(car, real, spec, expected(car, real, spec, best), seen, luck, last);
   if (!monster(foe.car)) return foe;
   const bodies = rack(foe.car).filter(b => b.id !== 'matador' /* nobody is to see that one before they have it */), body = bodies[Math.min(bodies.length - 1, Math.floor(luck() * bodies.length))]!.id;
   return { ...foe, livery: { ...foe.livery, ...team(foe.car, body), body } };
