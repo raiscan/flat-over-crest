@@ -890,11 +890,11 @@ class Rally {
     const { seat: car } = this, tuning = stripTuning(tuningFor(car, stripFit(stage.spec, this.fit, car, this.real), this.real), stage.spec);
     return Object.assign(createVehicle(stage, ground, car, tuning, this.shell()?.jet), { tuning });
   }
-  private todays = { key: '', pace: [0, 0] as Pace };
+  private todays: { key: string; pace?: Pace } = { key: '' };
   /** What the car does on the strip as it is set up now, if that is not how the team sends it out: a fair rival has to know. */
   private today(spec: StageSpec): Pace | undefined {
     const { seat: car, fit, real } = this, key = JSON.stringify([car, fit, real, spec.id]); if (car === 'secondwind' || !fit.gears && !fit.engine) return;
-    if (this.todays.key !== key) { const run = (ace: boolean) => paceOf(car, tuningFor(car, stripFit(spec, fit, car, real), real), spec, HELP.strong, ace); this.todays = { key, pace: [run(false), run(true)] }; } return this.todays.pace;
+    if (this.todays.key !== key) { const run = (ace: boolean) => paceOf(car, tuningFor(car, stripFit(spec, fit, car, real), real), spec, HELP.strong, ace); const hold = run(false), best = run(true); this.todays = { key, ...(hold + best < Infinity && { pace: [hold, best] }) }; } return this.todays.pace;
   }
 
   private installCar(car: Vehicle, s = 0): void {

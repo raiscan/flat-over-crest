@@ -3,7 +3,7 @@ import { ALL_CARS, CAR_SPEC, DRAGSTERS, HOUSE_CARS, SHED, isDragster, type CarId
 import { DragBook, FAIR, FuelBook, opponent, planFor } from '../../src/game/drag.ts';
 import { vehicleState } from '../../src/game/pose.ts';
 import { awardMedal } from '../../src/game/rules.ts';
-import { BEAT, CORD, FORGOTTEN, LAG, paceOf, StripFoe, StripRace, straight, stripAids, stripTuning, type Rules } from '../../src/game/strip.ts';
+import { BEAT, CORD, FORGOTTEN, LAG, paceOf, StripFoe, StripRace, straight, stripAids, stripTuning, timed, type Rules } from '../../src/game/strip.ts';
 import { MASTS } from '../../src/gfx/airfield.ts';
 import { DRAG_TIMES } from '../../src/shared/drag-times.ts';
 import { aimFor, dragMedals, dragPace, driverOf, expected, HASTE, headStart, rivalPace } from '../../src/shared/drag.ts';
@@ -152,6 +152,10 @@ describe('the times', () => {
   }, 20000);
   test('an empty runway tells the same time as the strip', () => {
     for (const [id, real] of [['vesper', false], ['biscuit', true], ['bull', false]] as const) for (const ace of [false, true]) expect(paceOf(id, tuningFor(id, stripFit(QUARTER, TEAM, id, real), real), QUARTER, LEVELS.strong, ace)).toBeCloseTo(run(stage, ground, id, real, ace).time, 1);
+  });
+  test('a trial run that leaves its lane or stands about has no time, and nobody waits for it', () => {
+    const go = (hands: Partial<Controls>) => { const tuning = stripTuning(tuningFor('vesper', stripFit(QUARTER, TEAM, 'vesper', false)), QUARTER), car = createVehicle(stage, ground, 'vesper', tuning); return timed(car, tuning, QUARTER, 'vesper', false, () => ({ steer: 0, throttle: 1, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false, ...hands })).time; };
+    expect(go({ steer: 1 })).toBe(Infinity); expect(go({ throttle: 0 })).toBe(Infinity); expect(go({})).toBeLessThan(20);
   });
   test('the distances have words for both kinds of people', () => {
     expect(STRIPS.map(s => wordFor(s, true))).toEqual(['Quarter mile', 'Half mile', 'One mile']); expect(STRIPS.map(s => wordFor(s, false))).toEqual(['402 metres', '805 metres', '1,609 metres']); expect(distanceOf(STRIPS[2]!)).toBeCloseTo(1609.344, 6);
