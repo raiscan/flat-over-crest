@@ -72,3 +72,43 @@ for (const file of levels) test(file+': the pages lift off the print, the bookma
     }
   }
 });
+
+for (const file of levels) test(file+': the heel clears the helmet, blower and tyres and the claw never lets go', async () => {
+  const {picture,points,node} = await model('flipflop',file,['sandal','crab','ticket']);
+  const pose = (name:string) => ({at:node(name).translation,q:node(name).rotation});
+  const pivot = node('sandal').translation;
+  const upright = points('crew_driver',pose('crew_driver'),'helmet');
+  const hood = points('body',pose('body'),'enamel').filter(([x,y,z])=>z<-.88 && y>.86);
+  const spring = points('body',pose('body'),'sun').filter(([,y,z])=>z>1 && z<1.7 && y>.55);
+  const fixed = [...upright,...hood,...spring];
+  expect(hood.length).toBeGreaterThan(0);
+  for (const lift of [0,.1,.24,.3,.44,.56,.76,.95,1]) {
+    const {sandal,crab,ticket} = picture(110,12,lift), [s,,,w] = sandal.q;
+    expect(Math.atan2(-s,w)*360/Math.PI).toBeCloseTo(28*lift,5);
+    expect(sandal.at).toEqual(pivot);
+    // Measure in sandal space, so the port through the foam always lies flat.
+    const back = (q:V):V=>{
+      const p: V = [0,0,0];
+      offset(p,pivot,[-s,0,0,w],q[0]-pivot[0],q[1]-pivot[1],q[2]-pivot[2]); return p;
+    };
+    expect(back(crab.at).map(v=>+v.toFixed(5))).toEqual(node('crab').translation.map(v=>+v.toFixed(5)));
+    expect(back(ticket.at).map(v=>+v.toFixed(5))).toEqual(node('ticket').translation.map(v=>+v.toFixed(5)));
+    const surface = (z:number) => 1.052+.067*z+.026*Math.cos(3*z)+.024*Math.max(0,-z-1.86);
+    for (const [x,y,z] of fixed.map(back)) {
+      if (y<=surface(z)-.165 || y>=surface(z)) continue;
+      expect(z<0 ? z> -1.69 && z<-.8 && Math.abs(x)<.269 : z<1.093 && Math.abs(x)<.392).toBe(true);
+    }
+    const shell = points('sandal',sandal);
+    expect(shell.every(v=>v.every(Number.isFinite))).toBe(true);
+    // Full bump. Check the inside edge of the slicks as well as the top.
+    for (const [z,r,edge] of [[-1.55,.31,.62],[1.55,.44,.48]]) {
+      const clearance = shell.filter(([x,,b])=>Math.abs(x)>=edge && Math.abs(b-z)<r).map(([,y,b])=>Math.hypot(y-r-.06,b-z)-r);
+      if (lift===0) expect(clearance.length).toBeGreaterThan(0);
+      expect(Math.min(...clearance)).toBeGreaterThan(.003);
+    }
+    const feet = points('crab',crab).map(back);
+    const overHeel = (x:number,z:number) => Math.abs(x-.037*Math.sin(2.07*z))<(.885-.055*z-.095*Math.cos((z-.38)*2.47))*Math.sqrt(Math.max(0,1-(z/2.5)**6));
+    expect(feet.every(([x,y,z])=>!overHeel(x,z) || y>surface(z)-.003)).toBe(true);
+    expect(points('ticket',ticket,'ticket').map(back).every(([x,y])=>x>.868 && y>1.1)).toBe(true);
+  }
+});

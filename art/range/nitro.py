@@ -62,3 +62,41 @@ if sys.argv[1] == 'longstory':
     d.line((44,40,467,40),scarlet,4)
     d.line((44,468,467,468),gilt,5)
     page.save(tex/'page.webp',quality=89)
+
+if sys.argv[1] == 'flipflop':
+    # Metres across and along the sandal. The print has rubbed the little cups nearly flat.
+    from PIL import ImageFilter
+    import random
+    rng = random.Random(187)
+    mask = Image.new('L',(512,1024))
+    d = ImageDraw.Draw(mask)
+    def cup(x,z,r,h,v):
+        a,b = 256+216*x,512+200*z
+        d.ellipse((a-r*216,b-h*200,a+r*216,b+h*200),v)
+    cup(-.04,1.53,.566,.766,249)
+    cup(.26,.51,.378,1.145,225)
+    cup(.351,-.38,.365,1.047,233)
+    cup(-.054,-1.079,.834,.558,255)
+    for x,z,r,h in [(-.442,-1.99,.246,.288),(.006,-2.029,.148,.21),(.333,-1.975,.128,.183),(.603,-1.839,.104,.16),(.812,-1.677,.077,.135)]:
+        cup(x,z,r,h,255)
+    mask = mask.filter(ImageFilter.GaussianBlur(3.5))
+    sea = Image.new('RGB',mask.size,'#36c7c3')
+    d = ImageDraw.Draw(sea)
+    for j in range(110):
+        for i in range(46):
+            x,y = 12*i+6*(j%2),10*j
+            d.ellipse((x-4,y-3,x+4,y+5),'#82ded7')
+            d.ellipse((x-4,y-4,x+4,y+3),'#189dad')
+            d.ellipse((x-3,y-2,x+3,y+3),'#36bfb9')
+    sea = Image.composite(Image.blend(sea, Image.new('RGB',mask.size,'#005769'),.946),sea,mask)
+    d = ImageDraw.Draw(sea)
+    for i in range(2000):
+        x,y = rng.gauss(203,129),rng.gauss(52,18)
+        r = rng.uniform(.24,1.3)
+        d.ellipse((x-r,y-r,x+r,y+r),rng.choice(['#deb674','#fff1c1','#f7d697','#846338']))
+    sea.save(tex/'bed.webp',quality=82)
+    ticket = Image.new('RGB',(512,256),paper)
+    d = ImageDraw.Draw(ticket)
+    d.rounded_rectangle((12,12,500,244),18,outline=scarlet,width=8)
+    label(ticket,(32,64,448,128),'SIZE 187',ink)
+    ticket.save(tex/'ticket.webp',quality=98)
