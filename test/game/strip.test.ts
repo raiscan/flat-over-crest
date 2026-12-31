@@ -173,7 +173,14 @@ describe('who comes to the other lane', () => {
     const [hold] = dragPace('vesper', false, QUARTER)!; expect(expected('vesper', false, QUARTER, undefined, hold + 1)).toBeCloseTo(hold + 1, 6); expect(expected('vesper', false, QUARTER, hold - 1)).toBeLessThan(hold - .7);
     const short = expected('vesper', false, QUARTER, hold - .6, hold + 1); expect(short).toBeGreaterThan(hold + .5); expect(short).toBeLessThanOrEqual(hold + 1); // the best run was driven with better gears
     expect(expected('vesper', false, QUARTER, undefined, hold - 1.5)).toBeCloseTo(hold - 1.5, 6); // an engine from the shop
-    expect(planFor(FAIR, driverOf('biscuit', () => 0), 'vesper', false, QUARTER, undefined, 0, () => .5, 15).plan.time).toBeCloseTo(15, 6);
+    expect(planFor(FAIR, driverOf('biscuit', () => 0), 'vesper', false, QUARTER, undefined, 0, () => .5, [15, 14]).plan.time).toBeCloseTo(15, 6);
+  });
+  test('whoever does nearly everything right can win every fair race, however many they have won before', () => {
+    for (const real of [false, true]) for (const spec of STRIPS) for (const id of ALL_CARS) for (const lost of [0, -2, -9]) for (const share of [null, 0, .5]) {
+      const [hold, best] = dragPace(id, real, spec)!, own = share === null ? undefined : best + share * (hold - best), foe = opponent(FAIR, id, real, spec, own, () => true, null, () => .5), { plan, wait } = planFor(FAIR, foe, id, real, spec, own, lost, () => 0 /* it is their day */);
+      if (plan.time + wait < best + .099) expect(`${id} ${real} ${spec.id} after ${-lost} wins: ${(plan.time + wait).toFixed(2)}`).toBe(`after ${best}`);
+    }
+    expect(planFor(FAIR, driverOf('biscuit', () => 0), 'vesper', false, QUARTER, undefined, -9, () => 0, [15, 14.6]).plan.time).toBeCloseTo(14.7, 6); // in the wrong gears that is later
   });
   test('in a fair race whoever comes can also be home on time, however slow or quick the player is', () => {
     let n = 0; const luck = () => (n = (n * 16807 + 11) % 2147483647) / 2147483647, mid = () => .5;
