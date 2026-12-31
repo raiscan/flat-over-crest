@@ -119,6 +119,7 @@ describe('the slip', () => {
   test('in a top fuel evening a win leads to the next race, a defeat to the same one, and the last one to the cup', () => {
     const strip = (round: number): Opponent => ({ rival: 'flipflop', ahead: false, ride: 'longstory', round }), of = (round: number, won: boolean, cup: 0 | 2 = 0) => print({ against: strip(round), evening: { ride: 'longstory', round, won, lost: 1, cup } });
     const first = of(0, true); expect(told(first.page)).toContain('Race 1 of 3'); expect(told(first.page)).toContain('On to the half mile!'); first.page.nav('start'); expect(first.starts).toEqual([['strip-2', { ghost: false, strip: { rival: 'shedload', ahead: false, ride: 'longstory', round: 1 } }]]);
+    expect(told(of(1, true).page)).toContain('On to the mile!');
     const lost = of(1, false); expect(told(lost.page)).toContain('Race again.'); lost.page.nav('ok'); expect(lost.did).toEqual(['again']);
     const last = of(2, true, 2); expect(told(last.page)).toContain('Silver cup!'); expect(last.page.says()).toContain('Silver cup!'); last.page.nav('ok'); expect(last.starts[0]![0]).toBe('strip-1');
   });
