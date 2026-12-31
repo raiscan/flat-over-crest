@@ -68,7 +68,7 @@ import { Privateer, type Toll } from './privateer.ts';
 import { DustRun } from './dust.ts';
 import { DragBook, FAIR, opponent, planFor, type DragCard } from './drag.ts';
 import { paceOf, StripFoe, StripRace, stripAids, stripTuning, type Rules } from './strip.ts';
-import { dragMedals, expected } from '../shared/drag.ts';
+import { dragMedals, expected, type Pace } from '../shared/drag.ts';
 import { isStrip } from '../shared/strip.ts';
 import { classOf as dustClass, companion, dustTimes, isLegend, legend, withoutWreck } from '../shared/dust.ts';
 import { Season } from './rwc.ts';
@@ -325,7 +325,7 @@ class Rally {
       preview: spec => this.stages.preview(spec),
       otherWay: s => this.openWay(s), otherMedal: id => otherMedal(id, this.carMedals, this.dust),
       record: id => this.records.shown(id === NOSE.id ? noseKey(this.settings.car) : this.requested?.spec.id === id ? recordKey(this.requested.spec) : id, this.settings.real),
-      hillBook: this.hillBook, drags: this.drags, usual: spec => expected(this.settings.car, this.real, spec, this.drags.best(this.settings.car, this.real, spec)?.time, this.today(spec)), seen: id => this.seen(id), purse: this.purse, shed: this.shed, medals: this.carMedals,
+      hillBook: this.hillBook, drags: this.drags, usual: spec => expected(this.settings.car, this.real, spec, this.drags.best(this.settings.car, this.real, spec)?.time, this.today(spec)?.[0]), seen: id => this.seen(id), purse: this.purse, shed: this.shed, medals: this.carMedals,
       career: this.careerView(),
       privateer: this.privateerView(),
       rwc: this.rwcView(this.season), rxwc: this.rwcView(this.crossSeason), dust: this.dustView(),
@@ -879,11 +879,11 @@ class Rally {
     const { car } = this.settings, tuning = stripTuning(tuningFor(car, stripFit(stage.spec, this.fit, car, this.real), this.real), stage.spec);
     return Object.assign(createVehicle(stage, ground, car, tuning, this.shell()?.jet), { tuning });
   }
-  private todays = { key: '', time: 0 };
-  /** Seconds down the strip with the foot down, if the car is not as the team sends it out: a fair rival has to know. */
-  private today(spec: StageSpec): number | undefined {
+  private todays = { key: '', pace: [0, 0] as Pace };
+  /** What the car does on the strip as it is set up now, if that is not how the team sends it out: a fair rival has to know. */
+  private today(spec: StageSpec): Pace | undefined {
     const { car } = this.settings, { fit, real } = this, key = JSON.stringify([car, fit, real, spec.id]); if (car === 'secondwind' || !fit.gears && !fit.engine) return;
-    if (this.todays.key !== key) this.todays = { key, time: paceOf(car, tuningFor(car, stripFit(spec, fit, car, real), real), spec, HELP.strong, false) }; return this.todays.time;
+    if (this.todays.key !== key) { const run = (ace: boolean) => paceOf(car, tuningFor(car, stripFit(spec, fit, car, real), real), spec, HELP.strong, ace); this.todays = { key, pace: [run(false), run(true)] }; } return this.todays.pace;
   }
 
   private installCar(car: Vehicle, s = 0): void {
