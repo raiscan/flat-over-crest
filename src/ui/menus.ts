@@ -1,6 +1,6 @@
 /** Title, main menu, pause, options, random stage, garage, how to drive. */
 
-import { CARS, CAR_SPEC, SHED, type ShedCar, DIAL, INSTRUMENTS, NAVIGATION, METAL_PAINT, RANDOM, isTruck, liveryOf, type CameraMode, type CarId, type HelpLevel, type PaceNote, type PlaceId, type Quality, type RaceKind, type Settings, type StageSpec } from '../contracts.ts';
+import { CARS, CAR_SPEC, SHED, type ShedCar, DIAL, INSTRUMENTS, NAVIGATION, METAL_PAINT, RANDOM, isDragster, isTruck, liveryOf, type CameraMode, type CarId, type HelpLevel, type PaceNote, type PlaceId, type Quality, type RaceKind, type Settings, type StageSpec } from '../contracts.ts';
 import { bodyFor, rack, team } from '../gfx/monsters/rack.ts';
 import { monster, monsterFrame } from '../shared/monsters.ts';
 import { pointed } from './aloud.ts';
@@ -773,7 +773,7 @@ const SPOILER: (typeof CONTROLS)[number] = ['Horn \u00b7 Spoiler', k => [padKey(
 const FAN: (typeof CONTROLS)[number] = ['Horn \u00b7 Fan (hold: off)', SPOILER[1], SPOILER[2], SPOILER[3]];
 
 /** instead of the handbrake, which nobody has on the drag strip */
-const NEXT: (typeof CONTROLS)[number] = ['Next gear', k => [padKey(k, 'hand')], 'Space', 'Handbrake button'];
+const NEXT: (typeof CONTROLS)[number] = ['Next gear', k => [padKey(k, 'hand')], 'Space', 'Handbrake button'], CHUTE: (typeof CONTROLS)[number] = ['Next gear \u00b7 Parachute', NEXT[1], NEXT[2], NEXT[3]];
 
 function sample(kind: PaceNote['kind'], dir?: 'L' | 'R', grade?: number, mods: PaceNote['mods'] = []): PaceNote {
   return { s: 0, apex: 0, kind, dir, grade, mods, gap: 0, into: false, text: '', voice: [] };
@@ -834,14 +834,14 @@ export class HowToScreen implements Screen {
   refresh(): void {
     this.prompts.set([{ nav: 'tabL', label: 'Page' }, { nav: 'tabR', label: 'Page' }, { nav: 'back', label: 'Back' }]);
     const { cols, ctx } = this, car = this.riding?.() ?? ctx.settings().car, { pops, fan } = CAR_SPEC[car];
-    const truck = monsterFrame(car), word = inShed(car) || car === 'moonster' ? trickWord(ctx, car) : '';
+    const truck = monsterFrame(car), fuel = isDragster(car), word = inShed(car) && !fuel || car === 'moonster' ? trickWord(ctx, car) : '';
     const horn: (typeof CONTROLS)[number] | null = word ? [word, k => [padKey(k, 'horn')], truck ? 'B' : 'B · L', word] : DIAL.includes(car) ? FAN : pops && !fan ? SPOILER : null;
     clear(cols); toggle(cols, 'pedals', car === 'secondwind'); toggle(cols, 'truck', truck);
     const controls = CONTROLS.slice();
     if (truck) controls.splice(1, 0, ['Rear steering', () => ['L3, then right stick'], 'L, then J or K', 'Tap the wheels']);
     for (const head of ['', 'Controller', 'Keyboard', 'Touch']) cols.appendChild(h('div', 'hd foc-label sig', head));
     for (const row of controls) {
-      const [what, pad, keys, touch] = car === 'secondwind' ? PEDALS[row[0]] ?? row : row[0] === 'Horn' && horn ? horn : row[0] === 'Handbrake' && this.straight?.() ? NEXT : row;
+      const [what, pad, keys, touch] = car === 'secondwind' ? PEDALS[row[0]] ?? row : row[0] === 'Horn' && horn ? horn : row[0] === 'Handbrake' && fuel ? CHUTE : row[0] === 'Handbrake' && this.straight?.() ? NEXT : row;
       add(cols, [h('div', 'what', what), h('div', 'pad', ...pad(ctx.signs)), h('div', '', keys), h('div', '', touch)]);
     }
   }

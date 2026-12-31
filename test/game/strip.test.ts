@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from 'bun:test';
-import { ALL_CARS, CAR_SPEC, DRAGSTERS, HOUSE_CARS, SHED, type CarId, type Controls, type Ground, type SimEvent, type StageData } from '../../src/contracts.ts';
+import { ALL_CARS, CAR_SPEC, DRAGSTERS, HOUSE_CARS, SHED, isDragster, type CarId, type Controls, type Ground, type SimEvent, type StageData } from '../../src/contracts.ts';
 import { DragBook, FAIR, FuelBook, opponent, planFor } from '../../src/game/drag.ts';
 import { vehicleState } from '../../src/game/pose.ts';
 import { awardMedal } from '../../src/game/rules.ts';
@@ -177,7 +177,7 @@ describe('who comes to the other lane', () => {
   });
   test('in a fair race whoever comes can also be home on time, however slow or quick the player is', () => {
     let n = 0; const luck = () => (n = (n * 16807 + 11) % 2147483647) / 2147483647, mid = () => .5;
-    for (const real of [false, true]) for (const spec of STRIPS) for (const id of ALL_CARS) for (let i = 0; i < 4; i++) {
+    for (const real of [false, true]) for (const spec of STRIPS) for (const id of ALL_CARS) for (let i = 0; i < 4 && !isDragster(id) /* those are lent for an evening of their own */; i++) {
       const foe = opponent(FAIR, id, real, spec, undefined, () => true, null, luck), { plan, wait } = planFor(FAIR, foe, id, real, spec, undefined, 0, mid), haste = (plan.best - .1) / (plan.time - plan.react);
       expect(haste).toBeWithin(HASTE[0] - 1e-9, HASTE[1] + 1e-9); expect(plan.time + wait).toBeCloseTo(expected(id, real, spec), 6); if (Math.abs(wait) > 1) expect(id).toBe('secondwind'); // on pedals: there is nothing else as slow
     }
@@ -212,6 +212,9 @@ describe('a top fuel evening', () => {
     const again = new FuelBook(store); expect([again.cup('flipflop'), again.round('shedload')]).toEqual([3, 1]); expect([...kept.keys()]).toEqual(['foc.v1.topfuel']);
     for (const junk of ['{', '[]', '7', '{"flipflop":[4,0,0]}', '{"flipflop":[1,3,0]}', '{"flipflop":[1,0]}', '{"flipflop":[1,0.5,0]}', '{"vesper":[1,0,0]}']) { kept.set('foc.v1.topfuel', junk); expect(new FuelBook(store).cup('flipflop')).toBe(0); }
     const full = new FuelBook(() => ({ getItem: () => null, setItem() { throw new Error('full'); }, removeItem() {} })); full.enter('longstory', 0, true); expect(full.round('longstory')).toBe(1);
+    // full from now on: what is played in this window counts, and not the older page in the store
+    let room = true; const tight = new FuelBook(() => ({ ...store(), setItem: (k, v) => { if (!room) throw new Error('full'); kept.set(k, v); } })); tight.reset(); tight.enter('earlyriser', 0, true); room = false; tight.enter('earlyriser', 1, true); expect(tight.round('earlyriser')).toBe(2); expect(tight.enter('earlyriser', 2, true)).toBe(3); expect(tight.cup('earlyriser')).toBe(3);
+    room = true; tight.enter('flipflop', 0, false); expect(new FuelBook(store).cup('earlyriser')).toBe(3);
   });
 });
 

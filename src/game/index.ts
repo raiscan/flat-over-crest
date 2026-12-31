@@ -335,7 +335,7 @@ class Rally {
       startStage: (spec, options) => { void this.start(spec, options); },
       retry: () => {
         if (this.vehicle instanceof HillBike && this.requested?.spec.hill) { if (!this.hired || Math.max(this.round.tries.length, this.falls.length) < 3) this.climb(this.vehicle); }
-        else if (this.strip) this.again();
+        else if (this.strip) { const { card } = this; if (card?.evening?.won) this.ui.go('slip', card); /* it stands in the book already, and the next race waits behind that page */ else this.again(); }
         else if (!this.hired && this.requested?.spec.place === 'nose' && this.current?.stage.spec.place === 'nose' && !this.worldBusy && !this.stale()) {
           this.installCar(this.build(this.current)); this.begin(this.current); this.skipIntro();
         } else if (this.requested && !this.hired) void this.start(this.requested.spec, this.requested.options);

@@ -66,10 +66,10 @@ export type Cup = 0 | 1 | 2 | 3;
 type Evening = [cup: Cup, round: number, lost: number];
 /** Top fuel evenings, one for each of the four machines. Whoever loses races again; the cup says how often that was. */
 export class FuelBook {
-  private rows: Partial<Record<Dragster, Evening>> = {};
+  private rows: Partial<Record<Dragster, Evening>> = {}; /** the store took nothing: what stands there is older than this */ private alone = false;
   constructor(private readonly store: () => Store = () => localStorage) { this.read(); }
   private read(): void {
-    let old: unknown = null; try { old = JSON.parse(this.store().getItem(FUEL) ?? 'null'); } catch { /* A damaged book is an empty one. */ }
+    if (this.alone) return; let old: unknown = null; try { old = JSON.parse(this.store().getItem(FUEL) ?? 'null'); } catch { /* A damaged book is an empty one. */ }
     if (old && typeof old === 'object') for (const id of DRAGSTERS) {
       const row = (old as Record<string, unknown>)[id]; if (!Array.isArray(row) || row.length !== 3 || !row.every(v => Number.isInteger(v) && v >= 0) || row[0] > 3 || row[1] >= ROUNDS) continue;
       this.rows[id] = [Math.max(row[0], this.rows[id]?.[0] ?? 0) as Cup, row[1], row[2]];
@@ -83,7 +83,7 @@ export class FuelBook {
   enter(id: Dragster, round: number, won: boolean): Cup {
     this.read(); let [best, next, lost] = this.row(id), cup: Cup = 0; if (round !== next) return 0;
     if (!won) lost++; else if (++next === ROUNDS) { cup = Math.max(1, 3 - lost) as Cup; best = Math.max(best, cup) as Cup; next = lost = 0; }
-    this.rows[id] = [best, next, lost]; try { this.store().setItem(FUEL, JSON.stringify(this.rows)); } catch { /* It stands for this visit. */ }
+    this.rows[id] = [best, next, lost]; try { this.store().setItem(FUEL, JSON.stringify(this.rows)); this.alone = false; } catch { this.alone = true; }
     return cup;
   }
   reset(): void { this.rows = {}; try { this.store().removeItem(FUEL); } catch { /* memory only */ } }
