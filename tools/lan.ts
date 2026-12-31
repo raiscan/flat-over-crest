@@ -5,13 +5,15 @@
  * Both players open the address it prints (on this computer http://127.0.0.1:5200 works as well), then "Two players".
  * Only the files of the game are served, only to computers at home, and only two players fit.
  */
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { join, normalize, resolve, sep } from 'node:path';
 import type { ServerWebSocket } from 'bun';
 import { proper } from '../src/net/proper.ts';
 import { LEAD, TableHost, TAKEN, type Side } from '../src/net/table.ts';
 import { POSE_BYTES } from '../src/net/wire.ts';
+import { buildWords } from '../src/shared/build.ts';
+import { MADE_OF, buildOf, stampOf } from './stamp.ts';
 
 const TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', txt: 'text/plain; charset=utf-8', md: 'text/plain; charset=utf-8', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', mp3: 'audio/mpeg', woff2: 'font/woff2' };
 
@@ -82,9 +84,15 @@ export function serve({ port = 5200, dir = 'dist/web', from = '', hostname = '0.
 /** when anything the game is made of was changed last */
 const newest = (path: string): number => { const info = statSync(path); return info.isDirectory() ? Math.max(0, ...readdirSync(path).map(f => newest(join(path, f)))) : info.mtimeMs; };
 
-/** puts the game together when anything it is made of is newer than what lies in `dir` */
+/** whether the page was made from what lies here now: nothing is newer, and the menu would show the right code. Without git the age has to do */
+function fresh(home: string, page: string): boolean {
+  if (MADE_OF.some(p => existsSync(join(home, p)) && newest(join(home, p)) > statSync(page).mtimeMs)) return false;
+  const now = buildOf(home); return !now || buildWords(stampOf(readFileSync(page, 'utf8'))) === buildWords(now);
+}
+
+/** puts the game together when what lies in `dir` was made from something else */
 export function upToDate(home: string, dir: string, always = false): boolean {
-  const page = join(dir, 'index.html'); if (!always && existsSync(page) && (dir !== join(home, 'dist/web') || ['src', 'assets', 'tools/build.ts'].every(p => newest(join(home, p)) <= statSync(page).mtimeMs))) return true;
+  const page = join(dir, 'index.html'); if (!always && existsSync(page) && (dir !== join(home, 'dist/web') || fresh(home, page))) return true;
   console.log('One moment, the game is being put together ...');
   const code = Bun.spawnSync(['bun', join(home, 'tools/build.ts'), '--web'], { cwd: home, stdout: 'ignore', stderr: 'inherit' }).exitCode;
   if (!code || code === 3 /* more than a hosted page may hold, which is no matter for a window or a server of one's own */) return true; console.log('That did not work. The lines above say why.'); return false;

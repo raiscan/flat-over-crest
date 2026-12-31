@@ -20,9 +20,11 @@ import { GROUNDS } from '../src/gfx/places.ts';
 import { kindsOf } from '../src/stage/species.ts';
 import { gameScripts, ROOT, workerScript } from './bundle.ts';
 import { REDRAWN } from './levels.ts';
+import { buildOf, stamped } from './stamp.ts';
 import { crowdSheet, lighter, lightModel, lightText, several } from './lighter.ts';
 
 const args = process.argv.slice(2), both = !args.includes('--web') && !args.includes('--offline'), web = both || args.includes('--web'), offline = both || args.includes('--offline');
+const build = buildOf(ROOT); if (!build) console.log('No git here, so this game gets no build code.'); // asked before anything is read: what changes meanwhile is a change
 const A = join(ROOT, 'assets'), D = join(ROOT, 'dist'), mb = (n: number) => (n / 1e6).toFixed(1) + ' MB', b64 = (b: Uint8Array) => Buffer.from(b).toString('base64');
 const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(join(dir, e.name)) : [relative(A, join(dir, e.name)).replaceAll('\\', '/')]).sort();
 const put = (file: string, data: string | Uint8Array) => { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, data); return typeof data === 'string' ? Buffer.byteLength(data) : data.length; };
@@ -140,7 +142,7 @@ const data = `globalThis.__PACKS__=${js(where)};globalThis.__PARTS__=${js(parts)
 /** the hosted page keeps what it has fetched under these: see files.ts */
 const prints = Object.fromEntries([...Object.entries(texts).map(([f, t]) => [f, print(t)]), ...Object.entries(books).map(([f, b]) => [f, print(b)]), ...files.map(f => [f, print(read(f))])]);
 const about = 'A realistic point-to-point rally driving game that runs in the browser. Pick a place, from wet forest gravel to an Arctic night and an Alpine pass, choose a car and drive the stage against the clock while a co-driver calls the corners. Medals bring coins, cups and new cars. Stages can also be made at random. Photo-real look with reflections, dust, rain and snow; works with a controller, keyboard or touch. Also known as: rally simulator, stage rally, time trial, 3D driving game.';
-const page = readFileSync(join(ROOT, 'src/index.html'), 'utf8').replace('</title>', `</title>\n<meta name="claude:search" content="${about}">`).replace(', viewport-fit=cover', '');
+const page = stamped(readFileSync(join(ROOT, 'src/index.html'), 'utf8').replace('</title>', `</title>\n<meta name="claude:search" content="${about}">`).replace(', viewport-fit=cover', ''), build);
 const swap = (html: string, with_: string) => { const a = '<script src="./workers.js"></script>\n<script type="module" src="./app.js"></script>'; if (!html.includes(a)) throw new Error('index.html has changed'); return html.replace(a, () => with_); };
 const credits = readFileSync(join(ROOT, 'docs/CREDITS.txt'), 'utf8');
 
