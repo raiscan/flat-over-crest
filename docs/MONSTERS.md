@@ -289,4 +289,4 @@ Spend the triangles where the silhouette changes. Reduce counts through `k.pick`
 
 Import the default export in [rack.ts](../src/gfx/monsters/rack.ts) and add it to `bodies`. Keep the pickup first. The garage takes the order from this list and the fit from `frames`. The saved paint and the entry sent to the other driver carry just the short `id`. A missing name or a name on the wrong frame shows the pickup. Loading the model builds the frame and the selected body at all three distances, with one sheet for the signwriting.
 
-Run `bun test ./test/gfx/monster-bodies.test.ts` to check all the bodies. [The garage test](../test/ui/shed.test.ts) changes the paint and the body, and [the table test](../test/game/two.test.ts) starts two trucks with the same frame and different bodies. There is no car file to export.
+Run `bun test ./test/gfx/monster-bodies.test.ts` to check all the bodies. [The garage test](../test/ui/shed.test.ts) changes the paint and the body, and [the test of a race together](../test/game/two-cars.test.ts) starts two trucks with the same frame and different bodies. There is no car file to export.

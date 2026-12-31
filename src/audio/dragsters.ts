@@ -34,7 +34,7 @@ export const DRAGSTER_VOICES: Record<Dragster, EngineVoice> = {
 };
 
 export const DRAGSTER_HORNS: Record<Dragster, HornSpec> = {
-  longstory: { tune: [], chord: [233, 294, 349], flare: 1900, ring: 3.2, soft: .95, attack: .012, scoop: .97, least: .2, level: .115 },
+  longstory: { tune: [], chord: [233, 294, 349], flare: 1900, ring: 3.2, soft: .95, attack: .012, scoop: .97, least: .2, level: .1 },
   flipflop: { tune: [[0, 587, .1], [.13, 440, .16]], chord: [], flare: 2300, ring: 3, soft: 1.3, attack: .006, scoop: 1, least: .03, level: .12 },
   shedload: { tune: [], chord: [196, 247], flare: 1300, ring: 2.6, soft: .9, attack: .02, scoop: .92, least: .2, level: .125 },
   earlyriser: { tune: [[0, 1568, .22], [.18, 1319, .34]], chord: [], flare: 4100, ring: 3, soft: 1.9, attack: .003, scoop: 1, least: .03, level: .1 },

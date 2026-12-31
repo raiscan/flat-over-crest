@@ -89,7 +89,7 @@ test('the test track has its own welcome and gives the normal loading page back 
 });
 
 test('the heat calls itself qualifying over one lap, on the way in and on its page, and says what the place is good for', () => {
-  const load = new LoadingScreen({ ...ctx, host: { ...host, two: undefined, privateer: undefined } } as unknown as Ctx), spec = TRACKS[0]!; load.begin(spec, undefined, true); expect(told(load)).toContain('Qualifying: one lap'); expect(load.says()[0]).toContain('place on the grid'); expect(load.says()[0]).toContain('The joker is closed');
+  const load = new LoadingScreen({ ...ctx, host: { ...host, party: undefined, privateer: undefined } } as unknown as Ctx), spec = TRACKS[0]!; load.begin(spec, undefined, true); expect(told(load)).toContain('Qualifying: one lap'); expect(load.says()[0]).toContain('place on the grid'); expect(load.says()[0]).toContain('The joker is closed');
   load.begin(spec); expect(told(load)).not.toContain('Qualifying'); expect(load.says()[0]).toContain('the long way round');
   const chosen: string[] = [], page = new ResultsScreen({ ...ctx, consider: s => chosen.push(s.id), open: name => chosen.push(name) }, { next() {}, final() { started.push('final'); }, season() {}, journey() {}, replay() {}, retry() {}, quit() {} }), table = ['Dusty Road', 'You', 'Mudwina', 'Sid Ways', 'Hans Brake'].map((name, i) => ({ name, time: 60 + i, you: name === 'You' }));
   const run: ResultsData = { spec, time: 61, penalty: 0, medal: null, medals: { gold: 220, silver: 240, bronze: 260 }, splits: [{ time: 61, delta: NaN }], against: 'none', previousBest: null, record: false, topSpeed: 30, longestJump: 0, next: null, reward: null, standing: { heat: true, place: 2, table } };
@@ -117,7 +117,7 @@ test('platinum: not a word of it before somebody has it, and then like the other
 });
 
 test('three cars in the dark: not a name before they are won, no price and no engine for them, and then the curtain', () => {
-  const mine = new Set<string>(), purse = { ...host.purse, fresh: [] as string[], owns: (t: string) => mine.has(t), has: () => true }, c = { ...ctx, host: { ...host, purse, medals: undefined } } as unknown as Ctx, cups = new CupsScreen(c), names = /Midge|Gale|Peregrine|Thimble|Updraught|Fairweather/;
+  const mine = new Set<string>(), purse = { ...host.purse, fresh: [] as string[], has: (t: string) => !/^car:(midge|gale|peregrine)$/.test(t) || mine.has(t) }, c = { ...ctx, host: { ...host, purse, medals: undefined } } as unknown as Ctx, cups = new CupsScreen(c), names = /Midge|Gale|Peregrine|Thimble|Updraught|Fairweather/;
   cups.enter(); expect(told(cups).match(/\?/g)).toHaveLength(3); expect(told(cups)).not.toMatch(names); mine.add('car:midge'); cups.enter(); expect(told(cups).match(/\?/g)).toHaveLength(2);
   for (const [id, head] of [['midge', 'A secret prize'], ['peregrine', 'A secret prize'], ['gale', 'Rally World Cup'], ['six', 'Rallycross World Cup']] as const) { purse.fresh = [id]; const page = new PrizeScreen(c); page.enter(); expect(told(page)).toContain(head); expect(page.says()).toEqual(['You won it! And with it comes \u2026']); page.leave(); }
   const was = s.car; s.car = 'midge'; const shop = new ShopScreen(c); shop.enter(); expect(told(shop)).toContain('There is no stronger engine than this one.'); shop.nav('right'); expect(s.cars.midge.fit.engine).toBe(0); expect(shop.says()[1]).toBe('Normal'); s.car = was;

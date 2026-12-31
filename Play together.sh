@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Two players at home: starts the game for both computers and says what to open on them.
+# Playing together at home in a browser: starts the game for every computer in the house and says what to open on them. The game's own window needs none of this.
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
 PATH="$PATH:$HOME/.bun/bin"
 if ! command -v bun >/dev/null; then

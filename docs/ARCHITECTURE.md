@@ -12,7 +12,7 @@ post-processing are our own deferred renderer in `src/gfx/`. `src/contracts.ts` 
 | `src/sim/` | car physics, collisions, reference driver ("bot") |
 | `src/stage/` | stage generator (runs in web workers), ground sampler, pace notes |
 | `src/audio/`, `assets/audio/` | engine, tyres, surroundings, co-driver, music |
-| `src/net/`, `src/game/duel.ts`, `tools/lan.ts` | two players in one house; `src/gfx/guest.ts` and `src/audio/other.ts` are the other one's car |
+| `src/net/`, `src/game/duel.ts`, `tools/home.ts` | playing together in one house (see `src/net/NOTES.txt`); `src/gfx/guest.ts` and `src/audio/other.ts` are the other one's car |
 | `src/ui/`, `assets/ui/` | menus, HUD, results, options, touch controls |
 | `tools/`, `test/` | build, dev server, screenshot tools, tests (`test/<part>/`) |
 

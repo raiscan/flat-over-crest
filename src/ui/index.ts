@@ -48,7 +48,8 @@ import { STAGES_CSS, StagesScreen, ghostOn, rivalry } from './stages.ts';
 import { SlipScreen, STRIP_CSS, StripHud, StripsScreen } from './strip.ts';
 import { TRACKS_CSS, TracksScreen, heatPlan } from './tracks.ts';
 import { TOUCH_CSS, TouchPad } from './touch.ts';
-import { TWO_CSS, TwoScreen } from './two.ts';
+import { LOBBY_CSS, LobbyScreen } from './lobby.ts';
+import { TOGETHER_CSS, TogetherScreen } from './together.ts';
 
 export type * from './types.ts';
 
@@ -78,7 +79,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   if (!style) {
     style = document.createElement('style');
     style.id = STYLE_ID;
-    style.textContent = BASE_CSS + ROUTE_CSS + MENUS_CSS + SETUP_CSS + SHOP_CSS + STICKERS_CSS + CUPS_CSS + PRESENT_CSS + STAGES_CSS + TRACKS_CSS + CLIMB_CSS + STRIP_CSS + BACKDROP_CSS + RACE_CSS + CAREER_CSS + HUD_CSS + TOUCH_CSS + TWO_CSS + PAD_CSS + HELP_CSS + READY_CSS + PRIVATEER_CSS + RWC_CSS + DUST_CSS + SHED_CSS + ROSE_CSS + REAR_CSS;
+    style.textContent = BASE_CSS + ROUTE_CSS + MENUS_CSS + SETUP_CSS + SHOP_CSS + STICKERS_CSS + CUPS_CSS + PRESENT_CSS + STAGES_CSS + TRACKS_CSS + CLIMB_CSS + STRIP_CSS + BACKDROP_CSS + RACE_CSS + CAREER_CSS + HUD_CSS + TOUCH_CSS + LOBBY_CSS + TOGETHER_CSS + PAD_CSS + HELP_CSS + READY_CSS + PRIVATEER_CSS + RWC_CSS + DUST_CSS + SHED_CSS + ROSE_CSS + REAR_CSS;
     document.head.appendChild(style);
   }
   root.classList.add('foc');
@@ -120,7 +121,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       const next: Settings = structuredClone(cur);
       for (const own of Object.values(next.cars)) if (metalOf(own.paint.primary) < 0) own.plain = own.paint.primary;
       edit(next);
-      if (!parked && next.car !== cur.car && !host.two?.view().me) {
+      if (!parked && next.car !== cur.car) {
         if (!inShed(cur.car) && !inGarage(cur.car) && !isTruck(cur.car) && host.purse.has(`car:${cur.car}`)) normal = cur.car;
         if (inShed(next.car)) host.shed?.remember(normal);
       }
@@ -137,7 +138,8 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     racing: () => stack.includes('pause'),
     // on the way to a road only those that may go there; in the garage all of them
     cars: kind => { const to = ctx.bound() ?? kind; return host.career.away ? host.career.cars() : to && to !== 'any' ? garage().filter(id => mayGo(id, to, doors())) : garage(); },
-    bound: () => (host.career.away !== null ? 'rally' : stack.includes('ready') && plan ? open(plan.spec) ? 'any' : kindOf(plan.spec) : stack.includes('two') ? 'any' : null),
+    bound: () => (host.career.away !== null ? 'rally' : stack.includes('ready') && plan ? open(plan.spec) ? 'any' : kindOf(plan.spec) : stack.includes('lobby') ? kindOf(host.party?.view().road ?? ctx.mind()) : null),
+    seat: spec => seat(spec),
     ready(next) { prepare(next); ctx.open('ready', true); },
     press(input) { api.nav(input); },
     portrait: new Portrait(),
@@ -146,7 +148,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   const doors = () => ({ rwc: host.rwc.won > 0, rxwc: host.rxwc.won > 0 });
   /** the mountain and the drag strip take anything in the garage */
   const open = (spec: StageSpec) => spec.place === 'nose' || isStrip(spec);
-  const garage = () => [...ROW, ...TRUCK_ROW].filter(id => (!CAR_SPEC[id].soon || id === host.purse.loan) && (sold(id) || host.purse.has(`car:${id}`) /* what has to be won is a surprise */ || host.purse.offers(id)) && (id !== 'pip' || host.career.begun || !!host.two && host.two.view().line !== 'off')).concat(host.shed && !parked ? SHED : []); // the old banger comes with the career; at the table of two there is every car
+  const garage = () => [...ROW, ...TRUCK_ROW].filter(id => (!CAR_SPEC[id].soon || id === host.purse.loan) && (sold(id) || host.purse.has(`car:${id}`) /* what has to be won is a surprise */ || host.purse.offers(id)) && (id !== 'pip' || host.career.begun)).concat(host.shed && !parked ? SHED : []); // the old banger comes with the career
 
   const reader = new Reader(texts => host.read?.(texts));
   /** nothing is read out before the first scenery is there: the voice would have to be fetched in front of it */
@@ -164,13 +166,16 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     const against = rivalry.against(spec); host.startStage(spec, against ? { ghost: false, against } : { ghost: ghostOn() });
   };
 
+  /** a car that may go to this road: the chosen one, or the last that was taken on such a road; `fixed`: this one, and no memory is touched */
+  const seat = (spec: StageSpec, fixed?: CarId) => {
+    if (open(spec)) return;
+    const { car: now, taken } = host.getSettings(), kind = kindOf(spec), last = garage().includes(taken[kind]) ? taken[kind] : undefined, car = fixed ?? (mayRace(now, spec, doors()) ? now : instead(last, spec, doors()));
+    if (car !== now || !fixed && taken[kind] !== car) ctx.change(x => { x.car = car; if (!fixed) x.taken[kind] = car; });
+  };
   /** an event is chosen: its road is on its way while one looks at the car, and left-over tyres are off before they are shown */
   const prepare = (next: Plan) => {
     plan = next;
-    if (!open(next.spec)) {
-      const { car: now, taken } = host.getSettings(), kind = kindOf(next.spec), last = garage().includes(taken[kind]) ? taken[kind] : undefined, car = next.car ?? (mayRace(now, next.spec, doors()) ? now : instead(last, next.spec, doors()));
-      if (car !== now || !next.car && taken[kind] !== car) ctx.change(x => { x.car = car; if (!next.car) x.taken[kind] = car; });
-    }
+    seat(next.spec, next.car);
     ctx.consider(next.spec); ctx.suit(next.spec);
   };
   const drive = (spec: StageSpec): Plan => ({ spec, go: () => startStage(spec), get against() { return rivalry.against(spec); } });
@@ -202,7 +207,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       case 'hills': return new HillsScreen(ctx);
       case 'strips': return new StripsScreen(ctx);
       case 'stages': return new StagesScreen(ctx, spec => ctx.ready(drive(spec)));
-      case 'random': return new RandomScreen(ctx, spec => ctx.ready(drive(spec)));
+      case 'random': return new RandomScreen(ctx, spec => { if (stack.includes('lobby')) { host.party!.pick(spec); ctx.back(); } else ctx.ready(drive(spec)); }, () => stack.includes('lobby'));
       case 'ready': return new ReadyScreen(ctx, () => plan ?? drive(ctx.mind()));
       case 'garage': return new GarageScreen(ctx);
       case 'shed': return new ShedScreen(ctx);
@@ -217,7 +222,8 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       case 'rxwc': return new RwcScreen(ctx, 'rxwc');
       case 'dust': return new DustScreen(ctx);
       case 'present': return new PresentScreen(ctx);
-      case 'two': return new TwoScreen(ctx);
+      case 'together': return new TogetherScreen(ctx);
+      case 'lobby': return new LobbyScreen(ctx);
       case 'options': return new OptionsScreen(ctx, () => ctx.racing() ? race?.dials : undefined);
       case 'howto': return new HowToScreen(ctx, () => ctx.racing() ? race?.dials?.car : undefined, () => ctx.racing() && isStrip(race?.spec));
       case 'help': return new HelpScreen(ctx);
@@ -399,8 +405,8 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       if (next === 'hillScore' && data) hillScore.show(data as HillResult);
       if (next === 'slip' && data) slip.show(data as DragCard);
       if (next === 'results' && data) { const d = data as ResultsData; results.show(d); if (host.shed?.pending) uncover = new Uncover(ctx, ['matador', ...d.found ?? []]); else if (d.found?.length) uncover = new Uncover(ctx, d.found); if (d.career) career.show(d, d.career); if (d.privateer) privateer.show(d, d.privateer); }
-      if (next === 'two' && screen === 'drive' && host.shed?.pending && host.two?.view().me?.time != null) uncover = new Uncover(ctx, ['matador'], 'two');
-      if (next === 'two' && data) (((made.two ??= make('two')!) as TwoScreen).brought = data as Reward);
+      if (next === 'lobby' && screen === 'drive' && host.shed?.pending && host.party?.view().me?.time != null) uncover = new Uncover(ctx, ['matador'], 'lobby');
+      if (next === 'lobby' && data) (((made.lobby ??= make('lobby')!) as LobbyScreen).brought = data as Reward);
       show(next);
     },
 
@@ -431,7 +437,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
 
     settingsChanged() { hud.choose(host.getSettings()); current?.enter?.(); },
     setHudVisible(visible) { hudWanted = visible; toggle(hud.el, 'is-hidden', !hudWanted); },
-    twoChanged() { if (made.two instanceof TwoScreen) made.two.update(screen === 'two'); },
+    partyChanged() { if (made.together instanceof TogetherScreen && screen === 'together') made.together.update(); if (made.lobby instanceof LobbyScreen) made.lobby.update(screen === 'lobby'); },
     shedChanged() { if (current instanceof ShedScreen) current.update(); else if (current instanceof GarageScreen) current.enter(); },
     ole() { if (screen === 'drive') ole(hud.el); },
     found(id) { ctx.toast('Yours now  ·  ' + CAR_SPEC[id].name); toastEl.appendChild(trickPic(id)); },

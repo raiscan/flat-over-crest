@@ -1,5 +1,6 @@
-/** Runs beside the game's page before the page does, and puts `card` there (src/shared/card.ts). The page itself gets nothing else of the system. */
+/** Runs beside the game's page before the page does, and puts `card` (src/shared/card.ts) and `atHome` (src/net/home.ts) there. The page itself gets nothing else of the system. */
 import type { Card } from '../src/shared/card.ts';
+import { remote, type FromHouse } from '../src/net/home.ts';
 import { useBridge } from './card/calls.ts';
 import { driver, webgl } from './card/gl.ts';
 import * as linux from './card/linux.ts';
@@ -51,3 +52,4 @@ const card: Card = {
 let job: ((stamp: number) => void) | null = null, busy = false; const bell = new MessageChannel(), ring = () => bell.port2.postMessage(0);
 bell.port1.onmessage = () => { const draw = job; job = null; if (!draw) return; busy = true; let seen = false; try { draw(performance.now()); seen = !!line && (line.screen.drawn || !!menus?.fresh); turn(); } finally { busy = false; if (job) { if (seen) ring(); else setTimeout(ring, 4); } } };
 page.card = card;
+const house = remote(m => ipcRenderer.send('house', m)); ipcRenderer.on('house', (_: unknown, m: FromHouse) => house.hear(m)); page.atHome = house.home;
