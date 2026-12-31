@@ -64,8 +64,8 @@ const vesper: EngineVoice = {
 };
 
 
-/** every car has an engine of its own, and the old vans of the career for grown-ups share a diesel */
-export type EngineId = CarId | 'diesel';
+/** every car has an engine of its own, the old vans of the career for grown-ups share a diesel, and the Daft begins there with one of its two */
+export type EngineId = CarId | 'diesel' | 'single';
 export const engineVoices: Record<EngineId, EngineVoice> = {
   ...SHED_VOICES,
   vesper,
@@ -406,6 +406,7 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
   },
   // Nothing burns in the exhaust. The whistle is for whoever has bolted a turbocharger on.
   diesel,
+  single: { ...TRUCK_VOICES.daft, twin: undefined, turbos: 1, pops: undefined },
   ...TRUCK_VOICES,
   // No cylinders at all. Two motors that growl while they push and sing while they slow it down; the numbers above are not used.
   twostep: {

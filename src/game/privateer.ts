@@ -96,8 +96,8 @@ function readFit(f: Record<string, unknown>): Fit {
 }
 /** a car from the store, or nothing */
 export function readMotor(x: unknown): Motor | null {
-  const k = obj(x), { id } = k; if (!known(id)) return null; const { years } = lineOf(id), p = obj(k.paint), parts = obj(k.parts), ills = obj(k.ills), set = obj(k.set), f = obj(k.fit), year = Math.round(num(k.year, years[0], years[1], years[0]));
-  const m: Motor = { id, year, miles: Math.round(num(k.miles, 0, 1e7, 60000)), paid: Math.round(num(k.paid, 0, 1e6, 0)), ...(num(k.since, 1, 1e5, 0) && { since: Math.floor(k.since as number) }), side: k.side === -1 ? -1 : 1, ills: {}, known: [...new Set(list(k.known))].filter((q): q is FaultId => FAULTS.includes(q as FaultId)), parts: {}, fitted: SYSTEMS.filter(s => list(k.fitted).includes(s)), set: {},
+  const k = obj(x), { id } = k; if (!known(id)) return null; const { years } = lineOf(id), p = obj(k.paint), first = id === 'daft' && num(k.year, 0, 1e4, 0) > years[1] /* the Daft once came with both engines and ABS, and only then was it this young: it keeps them */, parts: Record<string, unknown> = { ...obj(k.parts), ...(first && { engine: 3 }) }, ills = obj(k.ills), set = obj(k.set), f = obj(k.fit), year = first ? years[1] : Math.round(num(k.year, years[0], years[1], years[0]));
+  const m: Motor = { id, year, miles: Math.round(num(k.miles, 0, 1e7, 60000)), paid: Math.round(num(k.paid, 0, 1e6, 0)), ...(num(k.since, 1, 1e5, 0) && { since: Math.floor(k.since as number) }), side: k.side === -1 ? -1 : 1, ills: {}, known: [...new Set(list(k.known))].filter((q): q is FaultId => FAULTS.includes(q as FaultId)), parts: {}, fitted: SYSTEMS.filter(s => list(k.fitted).includes(s) || first && s === 'abs'), set: {},
     paint: { primary: hex(p.primary, '#8a6a45'), secondary: hex(p.secondary, '#8a6a45'), accent: hex(p.accent, '#8a6a45') },
     fit: readFit(f) };
   // No receipts in an old book. Never cut an existing offer back to the purchase price.

@@ -53,7 +53,7 @@ export interface Effects {
   readonly dust: { bind(p: Program): void; behind(rear: Rear): void; mirror: number };
   /** northern lights drawn over the sky; set aurora.strength = 0 if the sky shader calls aurora() itself */
   readonly aurora: AuroraLayer;
-  /** the player's car: flames and steam come out of its pipes, its tyres leave tracks as wide as they are */ car: CarSpec; noPipes?: boolean;
+  /** the player's car: flames and steam come out of its pipes, its tyres leave tracks as wide as they are */ car: CarSpec; noPipes?: boolean; /** it has one engine where there is room for two, and only the chimneys of that one */ single?: boolean;
   /** The actual moving turbine. Zero is our own, −1 our ghost, then the rest of the field from 1. */
   turbine?: (seat: number) => Place | null | undefined;
   /** what it drags along on a rope, and what the other player's car does */ towed: Load | null; guestTowed: Load | null;
@@ -124,7 +124,7 @@ class Fx implements Effects {
   /** tops of the chimneys where somebody has the stove on */ private chimneys: Vec3[] = [];
   /** switches for looking at one thing at a time */
   readonly show = { wheels: true, weather: true };
-  noPipes = false; car: CarSpec = CAR_SPEC.vesper; towed: Load | null = null; guestTowed: Load | null = null; /** when the foot came off, and how many of the bangs are over */ private readonly lifts: Record<number, { was: number; at: number; done: number }> = {};
+  noPipes = false; single = false; private half: CarSpec['pipes'] = []; private halfOf: CarSpec | null = null; car: CarSpec = CAR_SPEC.vesper; towed: Load | null = null; guestTowed: Load | null = null; /** when the foot came off, and how many of the bangs are over */ private readonly lifts: Record<number, { was: number; at: number; done: number }> = {};
   /** the wheel being worked on, for throwN */
   private k = { dt: 0, now: 0, px: 0, py: 0, pz: 0, vx: 0, vz: 0, tx: 0, tz: 0, slip: 0, speed: 0 }; private spot: [number, number] = [0, 0]; private view: SceneFrame['camera'] | null = null;
 
@@ -165,7 +165,7 @@ class Fx implements Effects {
       if (car && this.show.wheels) { this.wheels(car, dt, now); if (this.towed) this.drag(this.towed, 128, dt, now); this.marks(car, now, other, scene.cheese); }
       const smoke = OILY.get(this.car), pot = BOIL.get(this.car); if (car && smoke) this.oil(car, dt, now, smoke); if (car?.shed && pot) this.boil(car, dt, now, pot);
       if (this.car === CAR_SPEC.secondwind && car && pedalState(car.shed, scene.hill)?.[3]) this.breath(car, dt, now);
-      if (car && this.car.up && !bars.has(this.car)) this.stacks(car, dt, now); if (car && this.car.soot) this.soot(car, dt, now);
+      if (car && this.car.up && !this.single && !bars.has(this.car)) this.stacks(car, dt, now); if (car && this.car.soot) this.soot(car, dt, now);
       if (car && scene.fumes && !this.car.electric) this.fumes(car, scene.fumes, dt, now);
       for (const e of scene.events) this.event(e, car, now);
       if (car && (this.car === CAR_SPEC.stilts || this.car === CAR_SPEC.moonster)) this.jet(0, car, scene.camera.pos, dt, now, false, this.car === CAR_SPEC.moonster);
@@ -416,6 +416,10 @@ class Fx implements Effects {
     if (tail) this.puff(now, tail.x, tail.y, tail.z, tail.vx, tail.vy, tail.vz, tail.y - 3, GREY, .32, .83, .47, .37, 0, 3, .4);
   }
 
+  private get pipes() {
+    const { car } = this; if (!this.single || this.desk) return car.pipes;
+    if (this.halfOf !== car) { this.halfOf = car; this.half = car.pipes.length > 2 ? car.pipes.slice(2) : car.pipes.slice(0, 1); } return this.half;
+  }
   /** two pipes that point at the sky: small flames as long as it bellows, and one with every bang when the foot comes off */
   private stacks(car: VehicleState, dt: number, now: number) {
     const l = this.lifts[this.desk] ??= { was: 0, at: -9, done: 9 }, open = car.throttle, revs = car.rpm / this.car.limit; if (l.was > 0.61 && open < 0.29 && revs > 0.4) { l.at = now; l.done = 0; } if (open > 0.61 || open < 0.29) l.was = open; if (now < l.at) l.done = 9;
@@ -425,7 +429,7 @@ class Fx implements Effects {
 
   /** what an old diesel says to a heavy foot before its turbochargers have an answer */
   private soot(car: VehicleState, dt: number, now: number) {
-    const { pipes, brawn = 0 } = this.car, { quat: q, pos: p, vel: v } = car, hard = car.throttle * (1.15 - car.boost + 0.5 * Math.max(0, brawn - 1)); // the Dafter never quite clears
+    const { pipes } = this, { brawn = 0 } = this.car, { quat: q, pos: p, vel: v } = car, hard = car.throttle * (1.15 - car.boost + 0.5 * Math.max(0, brawn - 1)); // the Dafter never quite clears
     for (let n = this.due(58, 4 + 60 * hard * (1 + 0.5 * brawn), dt, 6); n > 0; n--) {
       const ex = pipes[Math.floor(this.rnd() * pipes.length)]!, at = turn(q, ex[0], ex[1], ex[2]), a = this.rnd() * dt, k = 0.3 + 0.7 * Math.min(1, hard);
       this.puff(now - a, p[0] + at[0] - v[0] * a, p[1] + at[1] - v[1] * a, p[2] + at[2] - v[2] * a, v[0] * 0.75 + this.sym() * 0.5, v[1] * 0.5 + 2.4 * k + this.rnd(), v[2] * 0.75 + this.sym() * 0.5, p[1], SOOT, 0.16, 1.7 + this.rnd(), 0.9 + 0.8 * this.rnd(), 1.1 * k, 1, 1.5, 0.7);
@@ -435,7 +439,7 @@ class Fx implements Effects {
   /** flames out of the tail pipes. k: how fierce; only: just this pipe */
   private flare(car: VehicleState, now: number, k = 1, tongues = 8, only = -1) {
     const q = car.quat, cv = car.vel, up = this.car.up;
-    this.car.pipes.forEach((ex, n) => {
+    this.pipes.forEach((ex, n) => {
       if (only >= 0 && only !== n) return; const at = turn(q, ex[0], ex[1], ex[2]), x = car.pos[0] + at[0], y = car.pos[1] + at[1], z = car.pos[2] + at[2], out = up ? turn(q, 0, 1, 0) : turn(q, 0, 0, 1), big = (up ? 2 : 1) * k, long = up ? 1.7 : 1;
       // a few tongues of different length: short fat ones at the pipe, thin ones that reach further
       for (let i = 0; i < tongues; i++) { const far = i / Math.max(1, tongues - 1), s = (1 + 6 * far * (0.6 + 0.4 * this.rnd())) * (up ? 1.3 * k : 1); this.specks.add(now, SPECK.Flame, x, y, z, cv[0] + out[0] * s + this.sym() * 0.5, cv[1] + out[1] * s + this.sym() * 0.4 + 0.2, cv[2] + out[2] * s + this.sym() * 0.5, y - 2, (0.055 - 0.03 * far) * (0.8 + 0.5 * this.rnd()) * big, (0.045 + 0.05 * this.rnd()) * long, 3, -0.1, 1.2, 1, 1, 1, 1, this.rnd()); }

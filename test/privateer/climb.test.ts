@@ -1,5 +1,7 @@
 /** Motorbikes in the grown-up career: the hills, their cup, and what fits a machine with a saddle. */
 import { expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { voiceOf } from '../../src/audio/engine.ts';
 import { Privateer, readMotor } from '../../src/game/privateer.ts';
 import { HILLS, solo } from '../../src/shared/climb.ts';
 import { climbName, climbOf, course, reverse } from '../../src/shared/privateer/calendar.ts';
@@ -7,10 +9,11 @@ import { PRIVATE_CARS, apart, forSale, lineOf, odd, rider, saddled } from '../..
 import { CLASSES, CUPS, STUCK, climbTable, downTable, height, reached, region } from '../../src/shared/privateer/events.ts';
 import { STAGES } from '../../src/stage/stages.ts';
 import { riders } from '../../src/shared/privateer/field.ts';
-import { FULL, GROUPS, fits, groupOf } from '../../src/shared/privateer/parts.ts';
-import { newFit } from '../../src/shared/privateer/motor.ts';
+import { FULL, GROUP, GROUPS, fits, groupOf, lookOf, partPrice } from '../../src/shared/privateer/parts.ts';
+import { newFit, withoutPart } from '../../src/shared/privateer/motor.ts';
 import { CEILINGS, bargain, bench, kilowatts, rating, sound, type Build } from '../../src/sim/workshop.ts';
 import { tuningFor } from '../../src/sim/tuning.ts';
+import { parseGLB } from '../../src/gfx/glb.ts';
 import { CAR_SPEC, isTruck } from '../../src/contracts.ts';
 
 const nothing = { ills: {}, side: 1 as const, metres: 300, spilt: 0, blame: {} };
@@ -99,7 +102,7 @@ test('a new bike weighs what it does in the normal game, the same rider gets ont
 test('a new truck weighs what it does in the normal game and stays in the lowest class, and each of them has a turbo to cool and to turn up', () => {
   const build = (id: Build['id'], parts = {}): Build => ({ id, parts, ills: {}, side: 1, fit: newFit() }), trucks = PRIVATE_CARS.filter(isTruck); expect(trucks).toHaveLength(5);
   for (const id of trucks) {
-    const { kg } = lineOf(id); if (id !== 'daft') { expect([id, kg, bench(build(id)).weight]).toEqual([id, tuningFor(id).chassis.mass, kg]); expect(bench(build(id, FULL)).weight, id).toBeCloseTo(kg * .95, 6); for (const parts of [{}, FULL]) expect(rating(build(id, parts)), id).toBeLessThanOrEqual(CEILINGS[0]!); }
+    const { kg } = lineOf(id); if (id !== 'daft') /* is built up: below */ { expect([id, kg, bench(build(id)).weight]).toEqual([id, tuningFor(id).chassis.mass, kg]); expect(bench(build(id, FULL)).weight, id).toBeCloseTo(kg * .95, 6); for (const parts of [{}, FULL]) expect(rating(build(id, parts)), id).toBeLessThanOrEqual(CEILINGS[0]!); }
     for (const x of ['air', 'gate', 'controller'] as const) expect([id, x, bargain(readMotor({ id })!, x).need]).toEqual([id, x, '']);
     expect(groupOf(id, 'engine').steps.map(s => s.name)).not.toContain('Turbocharger');
   }
@@ -107,10 +110,38 @@ test('a new truck weighs what it does in the normal game and stays in the lowest
   for (const id of ['errand', 'cabbage'] as const) for (const [engine, need] of [[0, 'Fit a compressor first.'], [1, 'Fit a compressor first.'], [2, '']] as const) expect(bargain(readMotor({ id, parts: { engine } })!, 'air').need, id).toBe(need);
 });
 
+test('the Daft is sold as a van with one engine, and its parts make it the Daft and then the Dafter', () => {
+  const build = (parts: Build['parts'] = {}): Build => ({ id: 'daft', parts, ills: {}, side: 1, fit: newFit() }), kw = kilowatts(tuningFor('daft')), { kg, tuned } = lineOf('daft');
+  const row = (parts?: Build['parts']) => { const { weight, power } = bench(build(parts)); return [Math.round(weight), Math.round(power), CEILINGS.findIndex(most => rating(build(parts)) <= most)]; };
+  expect(row()).toEqual([kg, 261, 0]); expect(row({ engine: 1 })).toEqual([11000, 374, 0]); expect(row({ engine: 2 })).toEqual([11000, 747, 0]);
+  expect(row({ engine: 3 })).toEqual([11950, 1494, 2]); expect(row({ engine: 3, body: 1 })[2]).toBe(2); expect(row({ engine: 3, body: 2 })).toEqual([tuningFor('daft').chassis.mass, Math.round(kw), 2]); expect(row({ engine: 3, body: 3 })[2]).toBe(3); expect(row(FULL)).toEqual([tuningFor('dafter').chassis.mass, Math.round(kw), 3]);
+  for (const [n, x] of tuned!.entries()) expect(Math.abs(bench(build({ engine: n + 1 })).power / x - 1)).toBeLessThan(.001);
+  // the last of its horses come from the shelf with the extras
+  expect(CEILINGS.findIndex(most => rating({ ...build(FULL), kit: { gate: 'gate', controller: 'controller' } }) <= most)).toBe(4);
+  // one engine drives the back wheels, the second one those in front
+  for (const engine of [0, 1, 2, 3]) { const { drive: d } = sound(build({ engine })); expect([engine, d.rearShare === 1, !!(d as { single?: boolean }).single]).toEqual([engine, engine < 3, engine < 3]); expect(voiceOf('daft', d)).toBe(engine < 3 ? 'single' : 'daft'); }
+  for (const id of ['leek', 'grandad'] as const) expect(voiceOf(id, sound({ ...build(), id }).drive)).toBe(id);
+  // with every part it drives like the Dafter in all but its power
+  const all = sound(build(FULL)), real = tuningFor('dafter', undefined, true, true); expect({ ...all, drive: { ...all.drive, torque: 0 } } as object).toEqual({ ...real, drive: { ...real.drive, torque: 0 } }); expect(all.drive.torque).toEqual(tuningFor('daft').drive.torque);
+  // what can be seen: the front engine with its chimney, the tail lift, and what has become of the van
+  const nodes = (id: string) => { const raw = readFileSync(`assets/car/${id}/car.glb`); return parseGLB(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length) as ArrayBuffer).map(n => n.name); };
+  expect(nodes('daft')).toContain('twin'); expect(nodes('daft')).toContain('lift'); expect(nodes('dafter')).toContain('twin'); expect(nodes('dafter')).not.toContain('lift');
+  const seen = (parts: Build['parts']) => { const { as, bare } = lookOf('daft', parts); return [as, bare.includes('twin'), bare.includes('lift')]; };
+  expect([seen({}), seen({ engine: 2, body: 1 }), seen({ engine: 3 }), seen({ engine: 3, body: 3 })]).toEqual([[undefined, true, false], [undefined, true, true], [undefined, false, false], ['dafter', false, true]]);
+  // the van is cheap and its parts are not: together they cost what the finished one used to, 64000 with parts at their usual price
+  const usual = GROUPS.reduce((sum, g) => sum + GROUP[g].steps.reduce((n, s) => n + s.price * (GROUP[g].flat ? 1 : 2.2), 0), 64000), now = GROUPS.reduce((sum, g) => sum + GROUP[g].steps.reduce((n, _, i) => n + partPrice('daft', g, i + 1), 0), lineOf('daft').price); expect(Math.abs(now / usual - 1)).toBeLessThan(.01);
+});
+
+test('a Daft from an old save keeps both its engines and its ABS, and a van bought since does not get a second one as a present', () => {
+  const old = readMotor({ id: 'daft', year: 1988, parts: { engine: 1, body: 2 }, set: { abs: 3 } })!; expect([old.year, old.parts.engine, old.parts.body, old.fitted, old.set.abs]).toEqual([1987, 3, 2, ['abs'], 3]);
+  expect(readMotor(JSON.parse(JSON.stringify(old)))).toEqual(old); expect(readMotor(JSON.parse(JSON.stringify(withoutPart(old, 'engine'))))!.parts.engine).toBe(2);
+  const van = readMotor({ id: 'daft', year: 1987, parts: {} })!; expect([van.parts, van.fitted]).toEqual([{}, []]); expect(readMotor({ id: 'leek', year: 1995, parts: {} })!.parts).toEqual({});
+});
+
 test('a new bike or truck is as strong as in the normal game, and each engine part adds what its line says: most to an old engine, hardly any to a race engine', () => {
   const build = (id: Build['id'], engine = 0): Build => ({ id, parts: engine ? { engine } : {}, ills: {}, side: 1, fit: newFit() });
   for (const id of PRIVATE_CARS) {
-    const { kw, tuned, mill, twoStroke } = lineOf(id); expect([id, !!tuned]).toEqual([id, saddled(id) || isTruck(id) && id !== 'daft']); if (!tuned) { expect(mill).toBeUndefined(); continue; }
+    const { kw, tuned, mill, twoStroke } = lineOf(id); expect([id, !!tuned]).toEqual([id, saddled(id) || isTruck(id)]); if (!tuned || id === 'daft') { expect(mill).toBeUndefined(); continue; }
     const real = tuningFor(id).drive.torque; expect(Math.abs(kilowatts(tuningFor(id)) / kw - 1), id).toBeLessThan(.005);
     const got = [0, 1, 2, 3].map(n => bench(build(id, n)).power); for (const [n, x] of [kw, ...tuned].entries()) { expect(Math.abs(got[n]! / x - 1), `${id} ${n}`).toBeLessThan(.005); if (n) expect(got[n]!, id).toBeGreaterThan(got[n - 1]!); }
     expect(tuned[2] / kw - 1, id).toBeWithin(.02, mill === 'racer' ? .05 : isTruck(id) ? .61 : .36);

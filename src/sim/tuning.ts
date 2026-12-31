@@ -136,7 +136,8 @@ export type Changes = {
   drive?: Partial<Omit<typeof drive, "limit">> & { /** rpm from one torque to the next, for an engine whose whole life lies below 2500 */ step?: number;
     /** Both wheels on the rear shaft drive. The handbrake lets go of the clutch. */ solidRear?: boolean;
     /** how far the throttle has to be open for the clutch hand to hold the launch revs, for an engine with nothing below them; else the revs follow the throttle */ bite?: number;
-    /** a gearbox that changes up under load: so much of the pull gets through meanwhile, and the pressure stays. Without it there is none */ through?: number };
+    /** a gearbox that changes up under load: so much of the pull gets through meanwhile, and the pressure stays. Without it there is none */ through?: number;
+    /** one engine where the normal game has two */ single?: true };
   tyres?: Partial<typeof tyres>;
   steering?: Partial<typeof steering>;
   driver?: Partial<typeof driver>;
@@ -1229,13 +1230,13 @@ const withWeight = ['yawInertia', 'pitchInertia', 'rollInertia', 'spring', 'comp
 
 export const liftOf = (fit: Fit) => fit.springs < 0 ? soft.lift : fit.springs ? stiff.lift : 0;
 
-/** `real`: with "Real cars" on; `career`: the finished car of the career for grown-ups, a real one too */
-export function tuningFor(id: CarId, fit: Fit = TEAM, real = false, career = false) {
+/** `real`: with "Real cars" on; `career`: the finished car of the career for grown-ups, a real one too; `engine`: another one than its own */
+export function tuningFor(id: CarId, fit: Fit = TEAM, real = false, career = false, engine?: Changes['drive']) {
   const spec = CAR_SPEC[id], delta = changes[id];
   // CAR_SPEC stores size in game-axis order (width, height, length).
   const [width, roof, length] = spec.size;
   const { wheelbase, track, radius } = spec, limit = career && delta.career?.limit || limitOf(id,real);
-  const body = { ...chassis, ...delta.chassis }, gears = { ...drive, ...delta.drive }, wheel = { ...steering, ...delta.steering }, rubber = { ...tyres, ...delta.tyres };
+  const body = { ...chassis, ...delta.chassis }, gears = { ...drive, ...delta.drive, ...engine }, wheel = { ...steering, ...delta.steering }, rubber = { ...tyres, ...delta.tyres };
   if (real && delta.real) {
     // A heavier car has springs, dampers and brakes to match, and is as hard to turn as its weight says.
     const more = (delta.real.chassis?.mass ?? body.mass)/body.mass; for (const k of withWeight) body[k] *= more; gears.brake *= more;
@@ -1262,10 +1263,10 @@ export function tuningFor(id: CarId, fit: Fit = TEAM, real = false, career = fal
   }
   // 160 mph is not the end for them any more, 213 is; as the team sends them out, only the largest gets that far
   if (real && !career && delta.real && (fit.gears > 0 || fit.engine)) { body.maxSpeed = 95.2; rubber.maxSpin = 330; }
-  const engine = tuned[fit.engine];
-  if (engine) {
-    gears.speeds = gears.speeds.map((x, i) => i > 1 ? x*(1+(engine.top-1)*(i-1)/(last-1)) : x); // first gear stays, the last one gains most
-    gears.pull = [gears.pull[0]*engine.pull, gears.pull[1]*engine.pull, gears.pull[2], gears.pull[3]]; rubber.traction *= engine.traction;
+  const shop = tuned[fit.engine];
+  if (shop) {
+    gears.speeds = gears.speeds.map((x, i) => i > 1 ? x*(1+(shop.top-1)*(i-1)/(last-1)) : x); // first gear stays, the last one gains most
+    gears.pull = [gears.pull[0]*shop.pull, gears.pull[1]*shop.pull, gears.pull[2], gears.pull[3]]; rubber.traction *= shop.traction;
   }
   if (fit.springs || fit.tyres !== 'team') {
     const grip = fit.tyres === 'team' ? null : tread[fit.tyres], k = !fit.springs ? null : fit.springs < 0 ? soft : stiff;
