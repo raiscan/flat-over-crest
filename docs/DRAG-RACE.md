@@ -52,3 +52,9 @@ The first prints the times of two machines. The second compares all of them with
 - [The race](../src/game/strip.ts) is two `Lane`s, each with a green light, a clock and a gearbox of its own. It knows nothing about pages or pictures, because the tool above times the machines with the same code. The longer the race, the longer the gears the team fits (`stripTuning`).
 - [Who comes](../src/shared/drag.ts), when they mean to be home and what a fair head start is. Your rival drives a real car of the game's, dead straight, and changes gear on the light. Their time runs a little faster or slower than yours (`haste`) so that they come home when they mean to.
 - [The day at the strip](../src/game/drag.ts) keeps the book of best runs. [The pages](../src/ui/strip.ts) are the choice of race, the lights on the screen and the slip.
+
+## Top fuel
+
+[Shedload](../art/range/shedload.ts) has a jet down the left side and a stable door on the right.
+Six lengths of weathered timber make up the overlapping boards. The compressor and the vane turn with the front wheels.
+The [back door](../src/gfx/shed/shedload.ts) hangs from its top hinge and swings with the thrust. The felt still lifts when the driver cuts the jet.
