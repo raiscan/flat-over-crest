@@ -14,6 +14,8 @@ There's a quicker way. Hold the gas and the brake together and let go of the bra
 
 **The lane.** Stay on your side of the middle line. Over it, and the other one wins.
 
+**The set-up.** You don't have to touch it. The team fits road tyres and the gears your machine is quickest with over that distance. Short ones push a slow machine harder, long ones suit whatever is still pulling at the far end. If you've chosen gears yourself you drive with those. The thumbs-up says whether they're right, and a **Fair** rival knows how your car is set up.
+
 Whatever has one gear only has the start to worry about. On the Second Wind, wait for green and pedal as you do on the road.
 
 Once you're over the line the car brakes by itself. There's another kilometre of runway for that.
@@ -56,13 +58,13 @@ bun tools/drag.ts --only vesper,daft
 bun tools/drag.ts --check --jobs 4
 ```
 
-The first prints the times of two machines. The second compares all of them with [the table](../src/shared/drag-times.ts). Leave out `--check` to write the table again after changing a machine, the driving or the rules of the strip. There are two times for each distance. One driver holds the gas and does nothing else, the other one does everything right.
+The first prints the times of two machines. The second compares all of them with [the table](../src/shared/drag-times.ts). Leave out `--check` to write the table again after changing a machine, the driving or the rules of the strip. It tries all three sets of gears and keeps the quickest. There are two times for each distance. One driver holds the gas and does nothing else, the other one does everything right.
 
 ## Under the wheels
 
 - [The runway](../src/shared/strip.ts) is one straight road. The middle of your lane is x = 0, the other lane runs 6.4 metres to the right of it and metres past the line are -z everywhere, so nobody needs a map to put something down there. The three races are three stages on the same ground.
 - [The place](../src/stage/strip.ts) has the people, the stands, what is solid about the walls and the cameras for the film. [The buildings](../src/gfx/airfield.ts) are numbers in code, not files: masts with floodlights, the boards over the lines, hangars, a tower, two old planes and a tea bar. [One shader](../src/gfx/strip.ts) paints them all. A veil over the finished picture puts the light of the masts on whatever drives under them.
-- [The race](../src/game/strip.ts) is two `Lane`s, each with a green light, a clock and a gearbox of its own. It knows nothing about pages or pictures, because the tool above times the machines with the same code. The longer the race, the longer the gears the team fits (`stripTuning`).
+- [The race](../src/game/strip.ts) is two `Lane`s, each with a green light, a clock and a gearbox of its own. It knows nothing about pages or pictures, because the tool above times the machines with the same code. The team fits the quickest set (`stripFit` in [fit.ts](../src/shared/fit.ts)) and a longer final drive the longer the race is (`stripTuning`).
 - [Who comes](../src/shared/drag.ts), when they mean to be home and what a fair head start is. Your rival drives a real car of the game's, dead straight, and changes gear on the light. Their time runs a little faster or slower than yours (`haste`) so that they come home when they mean to.
 - [The day at the strip](../src/game/drag.ts) keeps the book of best runs. [The pages](../src/ui/strip.ts) are the choice of race, the lights on the screen and the slip.
 

@@ -1,10 +1,11 @@
 import { beforeAll, describe, expect, test } from 'bun:test';
 import { ALL_CARS, CAR_SPEC, DRAGSTERS, HOUSE_CARS, SHED, type CarId, type Controls, type Ground, type SimEvent, type StageData } from '../../src/contracts.ts';
 import { DragBook, FAIR, FuelBook, opponent, planFor } from '../../src/game/drag.ts';
-import { BEAT, CORD, FORGOTTEN, LAG, StripFoe, StripRace, straight, stripAids, stripTuning, type Rules } from '../../src/game/strip.ts';
+import { BEAT, CORD, FORGOTTEN, LAG, paceOf, StripFoe, StripRace, straight, stripAids, stripTuning, type Rules } from '../../src/game/strip.ts';
 import { MASTS } from '../../src/gfx/airfield.ts';
 import { DRAG_TIMES } from '../../src/shared/drag-times.ts';
 import { aimFor, dragMedals, dragPace, driverOf, expected, headStart } from '../../src/shared/drag.ts';
+import { stripFit, suits } from '../../src/shared/fit.ts';
 import { FOES } from '../../src/shared/foes.ts';
 import { LEVELS } from '../../src/shared/help.ts';
 import { monster } from '../../src/shared/monsters.ts';
@@ -26,7 +27,7 @@ const letGo = (after: number): Hands => (race, c) => { c.throttle = 1; c.brake =
 
 /** A race as the game drives it. The other lane is empty without `them`. */
 function start(id: CarId = 'vesper', { rules = {}, them, wait = 0, aim = 14 }: { rules?: Partial<Rules>; them?: CarId; wait?: number; aim?: number } = {}) {
-  const tuning = stripTuning(tuningFor(id, { ...TEAM, tyres: 'road' }), QUARTER), car = createVehicle(stage, ground, id, tuning); car.setAids(stripAids(LEVELS.strong));
+  const tuning = stripTuning(tuningFor(id, stripFit(QUARTER, TEAM, id, false)), QUARTER), car = createVehicle(stage, ground, id, tuning); car.setAids(stripAids(LEVELS.strong));
   const rival = them ? new StripFoe(driverOf(them, () => 0), stage, ground, { time: aim, react: .3, best: dragPace(them, false, QUARTER)![1] }, false) : null;
   const race = new StripRace(stage, car, tuning, id, { strict: false, byHand: false, ...rules }, rival, wait, 0), events: SimEvent[] = [];
   const go = (hands: Hands, until: (r: StripRace) => boolean) => {
@@ -127,6 +128,17 @@ describe('the times', () => {
   test('a few of them, measured again', async () => {
     for (const [id, real] of [['vesper', false], ['biscuit', true], ['secondwind', false], ['daft', false]] as const) for (const ace of [false, true]) expect(run(stage, ground, id, real, ace).time).toBeCloseTo(dragPace(id, real, QUARTER)![Number(ace)]!, 1);
   });
+  test('the thumbs-up is for the gears that are quickest, and the team fits them for whoever has not chosen any', async () => {
+    const mile = await generateStage(STRIPS[2]!), long = createGround(mile);
+    for (const [id, real, at] of [['vesper', false, stage], ['vesper', false, mile], ['pip', true, stage], ['errand', false, mile], ['highc', false, stage]] as const) {
+      const times = ([-1, 0, 1] as const).map(g => run(at, at === stage ? ground : long, id, real, false, g).time + run(at, at === stage ? ground : long, id, real, true, g).time), want = suits(at.spec, id, real);
+      expect(times[want.gears + 1]! - Math.min(...times)).toBeLessThan(.05); expect(stripFit(at.spec, TEAM, id, real)).toEqual({ ...TEAM, tyres: 'road', gears: want.gears });
+    }
+    const own = { ...TEAM, gears: -1 } as const; expect(stripFit(QUARTER, own, 'vesper', false).gears).toBe(-1); expect(new Set(ALL_CARS.map(id => suits(QUARTER, id).gears)).size).toBe(3);
+  }, 20000);
+  test('an empty runway tells the same time as the strip', () => {
+    for (const [id, real] of [['vesper', false], ['biscuit', true], ['bull', false]] as const) for (const ace of [false, true]) expect(paceOf(id, tuningFor(id, stripFit(QUARTER, TEAM, id, real), real), QUARTER, LEVELS.strong, ace)).toBeCloseTo(run(stage, ground, id, real, ace).time, 1);
+  });
   test('the distances have words for both kinds of people', () => {
     expect(STRIPS.map(s => wordFor(s, true))).toEqual(['Quarter mile', 'Half mile', 'One mile']); expect(STRIPS.map(s => wordFor(s, false))).toEqual(['402 metres', '805 metres', '1,609 metres']); expect(distanceOf(STRIPS[2]!)).toBeCloseTo(1609.344, 6);
   });
@@ -142,6 +154,12 @@ describe('who comes to the other lane', () => {
   test('a fair race is close, easier after a few lost ones and harder after a few won ones', () => {
     const at = (lost: number) => aimFor(13, lost, .5); expect(at(0)).toBeCloseTo(13, 6); expect(at(2)).toBeGreaterThan(at(1)); expect(at(-2)).toBeLessThan(at(0)); expect(at(99)).toBeLessThan(13 * 1.07); expect(at(-99)).toBeGreaterThan(13 * .98);
     const { plan, wait } = planFor(FAIR, driverOf('biscuit', () => 0), 'vesper', false, QUARTER, undefined, 0, () => .5); expect(wait).toBe(0); expect(plan.time).toBeCloseTo(expected('vesper', false, QUARTER), 6);
+  });
+  test('a fair rival knows how the car is set up today', () => {
+    const [hold] = dragPace('vesper', false, QUARTER)!; expect(expected('vesper', false, QUARTER, undefined, hold + 1)).toBeCloseTo(hold + 1, 6); expect(expected('vesper', false, QUARTER, hold - 1)).toBeLessThan(hold - .7);
+    const short = expected('vesper', false, QUARTER, hold - .6, hold + 1); expect(short).toBeGreaterThan(hold + .5); expect(short).toBeLessThanOrEqual(hold + 1); // the best run was driven with better gears
+    expect(expected('vesper', false, QUARTER, undefined, hold - 1.5)).toBeCloseTo(hold - 1.5, 6); // an engine from the shop
+    expect(planFor(FAIR, driverOf('biscuit', () => 0), 'vesper', false, QUARTER, undefined, 0, () => .5, 15).plan.time).toBeCloseTo(15, 6);
   });
   test('whoever is slower leaves first, if the player wants that', () => {
     const quick = ALL_CARS.reduce((a, b) => dragPace(b, false, QUARTER)![1] < dragPace(a, false, QUARTER)![1] ? b : a), mid = () => .5;

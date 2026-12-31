@@ -26,8 +26,10 @@ export function dragMedals(car: CarId, real: boolean, spec: StageSpec): { gold: 
   return { gold: cents(hold - .06 - .65 * shifts), silver: cents(hold + .15), bronze: cents(hold * 1.08 + 1) };
 }
 
-/** What the player will probably take: near their best time, once there is one. */
-export const expected = (car: CarId, real: boolean, spec: StageSpec, best?: number): number => { const hold = dragPace(car, real, spec)?.[0] ?? 60; return best ? Math.min(hold, best * 1.015) : hold; };
+/** What the player will probably take: near their best time, once there is one. `now`: with the foot down in the car as it is set up today, which may be slower than it was on its best day */
+export function expected(car: CarId, real: boolean, spec: StageSpec, best?: number, now?: number): number {
+  const usual = dragPace(car, real, spec)?.[0] ?? 60, hold = now ?? usual; return best ? Math.min(hold, best * 1.015 * Math.max(1, hold / usual)) : hold;
+}
 /** When the rival means to be home, in seconds after the player's green light: a close race, and an easier one after each that was lost. `lost` is below zero after races won, `luck` 0..1. */
 export const aimFor = (usual: number, lost: number, luck: number): number => usual * (1 + clamp(lost > 0 ? lost * .012 : lost * .004, -.016, .06) + (luck - .5) * .02);
 /** So many seconds later than the player's comes the green light of a rival who takes `theirs` where the player takes `mine`. Below zero: earlier. Nobody waits longer than twenty. */
