@@ -14,7 +14,7 @@ const colours = {
   wing: finish([.023,.133,.121],.42), ginger: finish([.858,.343,.084],.84), cinnamon: finish([.374,.081,.019],.73),
   pink: finish([.865,.312,.277]), straw: finish([.736,.526,.268],.82), carton: finish([.41,.612,.551],.92),
 };
-const face: V = [0,.679,-1.942], front = mul(Z,-1);
+const face: V = [0,.603,-1.942], front = mul(Z,-1);
 const beak: V = [0,2.327,-.597];
 
 function cab(p: Press) {
@@ -30,8 +30,8 @@ function cab(p: Press) {
   p.box(body,black,[0,1.502,-.501],[1.207,.587,.034],.012);
   p.box(body,milk,[0,1.946,-.016],[1.651,.143,3.686],.061);
   p.box(body,navy,[0,1.886,-.016],[1.669,.042,3.704],.014);
-  p.box(body,milk,[0,.724,.67],[1.585,.083,2.269],.015);
-  p.box(body,navy,[0,.689,.67],[1.603,.054,2.306],.008);
+  p.box(body,milk,[0,.749,.67],[1.585,.033,2.269],.009);
+  p.box(body,navy,[0,.704,.67],[1.152,.062,2.306],.008);
   p.box(body,blue,[0,.547,1.715],[1.585,.283,.179],.026);
   for (const s of sides) {
     p.lathe(body,dark,[s*.347,.518,1.816],Z,[[-.031,.123],[.003,.127],[.009,.094]],24);
@@ -65,8 +65,9 @@ function cab(p: Press) {
     p.skin(body,sign,1,1,(u,v)=>[s*.85,1.946+.216*(.5-v),-.008-3.561*s*(u-.5)],mul(X,s),(_,u,v)=>[u,(2+158*v)/1024]);
     for (const f of sides) {
       const z = f*1.15, angles = steps(p.count(22,12,6),0,PI);
-      const curve = (a:number,r:number): V => [s*.792,.295+r*sin(a),z-r*cos(a)];
-      p.skin(body,blue,angles,1,(a,v)=>v?[s*.792,.708,z-.397*cos(a)]:curve(a,.397),mul(X,s));
+      const rise = f>0 ? .34 : .295;
+      const curve = (a:number,r:number): V => [s*.792,rise+r*sin(a),z-r*cos(a)];
+      p.skin(body,blue,angles,1,(a,v)=>v?[s*.792,.744,z-.397*cos(a)]:curve(a,.397),mul(X,s));
       p.skin(body,navy,angles,1,(a,v)=>plus(curve(a,.389),X,s*(.021-.247*v)),a=>[0,-sin(a),cos(a)]);
       p.skin(body,milk,angles,1,(a,v)=>plus(curve(a,.389+.031*v),X,s*.022),mul(X,s));
       if (!p.lod) thread(p,body,chrome,angles.map(a=>plus(curve(a,.425),X,s*.016)),.008,X);
@@ -90,7 +91,7 @@ function alarm(p: Press) {
     p.box(body,navy,plus(face,[0,s*h*.434,-.019]),[s>0?.026:.043,h*.971,.019],.008);
     p.box(body,navy,plus(face,[0,s*h*.878,-.019]),[.063,.063,.019],.006,undefined,roll(.786));
     p.box(body,brass,plus(face,[0,s*h*.878,-.031]),[.028,.028,.009],0,undefined,roll(.786));
-    const axis: V = [.436*s,.9,0], pivot: V = [s*.45,1.14,-1.86];
+    const axis: V = [.436*s,.9,0], pivot: V = [s*.45,1.064,-1.86];
     p.tube(body,dark,plus(pivot,axis,-.248),pivot,.036);
     p.lathe(body,brass,pivot,axis,[[-.014,.004],[-.012,.214],[.001,.231],[.024,.227],[.037,.209],[.102,.187],[.155,.131],[.18,.064],[.181,.001]],p.count(40,20,12));
     p.lathe(body,chrome,pivot,axis,[[.173,.035],[.211,.037],[.219,.004]],10);
@@ -99,11 +100,11 @@ function alarm(p: Press) {
   }
   p.lathe(body,brass,face,front,[[.017,.051],[.041,.043],[.044,.001]],n);
   p.lathe(body,'red',face,front,[[.044,.023],[.059,.021],[.06,.001]],12);
-  const h: V = [0,1.142,-1.86];
+  const h: V = [0,1.066,-1.86];
   p.node('hammer',h);
   p.tube('hammer',dark,h,plus(h,Y,.204),.014);
   p.lathe('hammer','red',plus(h,Y,.203),X,[[-.074,.001],[-.066,.044],[.066,.044],[.074,.001]],16);
-  p.tube(body,chrome,[0,1.073,-1.855],h,.034,10,true);
+  p.tube(body,chrome,[0,.997,-1.855],h,.034,10,true);
 }
 
 function twin(p: Press, s: number) {
@@ -180,16 +181,17 @@ function bottom(p: Press) {
   const roller = .083, z = 2.015, y = .3+(roller-.3+(z-1.15)*sin(.4))/cos(.4);
   for (const s of sides) {
     const x = .569*s;
-    for (const a of [.309,.611]) p.tube(body,steel,[x,a,1.325],[x,y,z],.027);
-    p.tube(body,chrome,[x-.08,y,z],[x+.08,y,z],.023,8,true);
+    p.tube('axle_R',steel,[x,.3,1.15],[x,.498,1.15],.026);
+    for (const a of [.3,.498]) p.tube('axle_R',steel,[x,a,1.15],[x,y,z],.024);
+    p.tube('axle_R',chrome,[x-.08,y,z],[x+.08,y,z],.023,8,true);
     const name = 'roller'+tag(s), at: V = [x,y,z];
     p.node(name,at);
-    p.lathe(name,black,at,X,[[-.049,.024],[-.049,.074],[-.037,roller],[.037,roller],[.049,.074],[.049,.024]],p.count(24,12,8));
+    p.lathe(name,black,at,X,[[-.049,.024],[-.049,.074],[-.037,roller],[.037,roller],[.049,.074],[.049,.024]],p.count(24,16,16));
     p.lathe(name,brass,at,mul(X,s),[[.043,.052],[.053,.049],[.053,.018]],12);
-    p.tube(name,steel,[x+.054*s,y-.039,z],[x+.054*s,y+.039,z],.006,5);
+    if (p.lod<2) p.tube(name,steel,[x+.054*s,y-.039,z],[x+.054*s,y+.039,z],.006,5);
   }
-  p.box(body,steel,[0,.354,1.648],[1.159,.044,.447],.012,undefined,pitch(-.248));
-  for (const x of [-.504,0,.504]) p.box(body,chrome,[x,.331,1.645],[.03,.021,.433],.006,undefined,pitch(-.248));
+  p.box(body,steel,[0,.342,1.599],[1.049,.044,.361],.012,undefined,pitch(-.248));
+  for (const x of [-.504,0,.504]) p.box(body,chrome,[x,.319,1.596],[.03,.021,.352],.006,undefined,pitch(-.248));
   // Six dimples pressed into pulp with a single folded catch.
   p.box(body,navy,[0,.772,1.789],[.59,.067,.367],.011);
   for (const x of [-.162,0,.162]) for (const z of [1.72,1.858])
