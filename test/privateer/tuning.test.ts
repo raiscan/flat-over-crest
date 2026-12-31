@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { SimEvent } from '../../src/contracts.ts';
-import { type PrivateCar, PRIVATE_CARS } from '../../src/shared/privateer/cars.ts';
+import { type PrivateCar, PRIVATE_CARS, lineOf, saddled } from '../../src/shared/privateer/cars.ts';
 import { Privateer, readMotor } from '../../src/game/privateer.ts';
 import { CLASSES, ONLY, checks } from '../../src/shared/privateer/events.ts';
 import { newFit, worth } from '../../src/shared/privateer/motor.ts';
@@ -9,7 +9,7 @@ import { EXTRA, EXTRAS, extraPrice, offered, trade, type Kit } from '../../src/s
 import { seconds } from '../../src/shared/privateer/split-times.ts';
 import { purist } from '../../src/shared/privateer/tech.ts';
 import { CHARGERS, Pressure, pull, type Drive } from '../../src/sim/induction.ts';
-import { CEILINGS, bench, createOwned, rating, sound } from '../../src/sim/workshop.ts';
+import { CEILINGS, bargain, bench, createOwned, rating, sound } from '../../src/sim/workshop.ts';
 import { fixture } from '../sim/fixture.ts';
 
 function garage(id: PrivateCar = 'pip') {
@@ -114,6 +114,21 @@ test('every fitting sold to each car has a finite torque curve and leaves the wo
   }
   expect(offered('errand','anti')).toBe(false); expect(offered('bull','compound')).toBe(false);
   expect(offered('twostep','big')).toBe(false); expect(bench(build('twostep',{ pack:'pack' })).sprint).toBeLessThan(bench(build('twostep')).sprint);
+});
+
+test('a four-stroke bike takes a small turbo, an electric compressor or a belt-driven one, made to measure and dear; a two-stroke takes none', () => {
+  const need = ['forged', 'small', 'centrifugal', 'electric', 'air'], fuel = ['pump', 'jets'];
+  for (const id of PRIVATE_CARS.filter(saddled)) {
+    const { twoStroke, mill, price } = lineOf(id), sold = EXTRAS.filter(x => offered(id,x));
+    expect({ id, sold: [...sold].sort().join(' ') }).toEqual({ id, sold: (twoStroke ? [] : mill === 'carbs' ? need : [...need, ...fuel]).sort().join(' ') });
+    expect(readMotor({ id, kit:{ charger:'small', map:'kev' } })?.kit).toEqual(twoStroke ? undefined : { charger:'small' }); if (twoStroke) continue;
+    const power = (kit?: Kit) => bench(build(id,kit)).power, plain = power(), [turbo,electric,belt] = (['small','electric','centrifugal'] as const).map(charger => power({ charger })/plain);
+    expect(turbo, id).toBeWithin(1.25,1.4); expect(electric, id).toBeWithin(1.08,1.16); expect(belt, id).toBeWithin(1.55,1.75);
+    expect(bargain(readMotor({ id })!,'air').need, id).toBe('Fit a compressor first.');
+    for (const x of ['small','electric','centrifugal'] as const) { const asked = extraPrice(id,x); expect(asked/(EXTRA[x].price*Math.sqrt(lineOf(id).dear)), id).toBeCloseTo(2.5,1); expect(asked, id).toBeGreaterThan(price*.09); }
+    // what the card says about the clock was measured on this very bike, and all of them are quicker for it
+    const a = readMotor({ id })!; for (const x of sold) { const kit = { ...(EXTRA[x].needs && { charger:'centrifugal' as const }), [EXTRA[x].socket]:x }, said = seconds(a,readMotor({ id, kit })!); expect(said, `${id} ${x}`).not.toBeNull(); expect(said!.measured).toBe(!EXTRA[x].needs); if (EXTRA[x].rack === 'charger') for (const s of said!.seconds) expect(s, `${id} ${x}`).toBeWithin(-2.5,0); }
+  }
 });
 
 test('a new meeting keeps its class on reload and an old meeting keeps its original rules', () => {

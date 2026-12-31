@@ -99,13 +99,13 @@ test('a new bike weighs what it does in the normal game, the same rider gets ont
 test('a new bike is as strong as in the normal game, and each engine part adds what its line says: most to an old engine, hardly any to a race engine', () => {
   const build = (id: Build['id'], engine = 0): Build => ({ id, parts: engine ? { engine } : {}, ills: {}, side: 1, fit: newFit() });
   for (const id of PRIVATE_CARS) {
-    const { kw, tuned, mill } = lineOf(id); expect([id, !!tuned]).toEqual([id, saddled(id)]); if (!tuned) { expect(mill).toBeUndefined(); continue; }
+    const { kw, tuned, mill, twoStroke } = lineOf(id); expect([id, !!tuned]).toEqual([id, saddled(id)]); if (!tuned) { expect(mill).toBeUndefined(); continue; }
     const real = tuningFor(id).drive.torque; expect(Math.abs(kilowatts(tuningFor(id)) / kw - 1), id).toBeLessThan(.005);
     const got = [0, 1, 2, 3].map(n => bench(build(id, n)).power); for (const [n, x] of [kw, ...tuned].entries()) { expect(Math.abs(got[n]! / x - 1), `${id} ${n}`).toBeLessThan(.005); if (n) expect(got[n]!, id).toBeGreaterThan(got[n - 1]!); }
     expect(tuned[2] / kw - 1, id).toBeWithin(.02, mill === 'racer' ? .05 : .36);
     for (const [i, x] of sound(build(id, 3)).drive.torque.entries()) expect(x, `${id} ${i}`).toBeGreaterThanOrEqual(real[i]! * .995); // no part takes pull away anywhere
-    const words = groupOf(id, 'engine').steps.map(s => s.name + ' ' + s.line).join(' '); if (mill) expect(words, id).not.toMatch(/chip|injector/i); if (mill === 'twostroke' || mill === 'racer') expect(words, id).not.toMatch(/cams?\b|valve/i);
+    const words = groupOf(id, 'engine').steps.map(s => s.name + ' ' + s.line).join(' '); if (mill) expect(words, id).not.toMatch(/chip|injector/i); if (twoStroke || mill === 'racer') expect(words, id).not.toMatch(/cams?\b|valve/i); if (twoStroke && !mill) expect(words, id).toMatch(/ported cylinder/i);
   }
   // what has to be mixed with oil has no valves to work on
-  for (const id of ['conker', 'mousetrap', 'teaspoon', 'toaster'] as const) expect(['twostroke', 'racer']).toContain(lineOf(id).mill!);
+  expect(PRIVATE_CARS.filter(id => lineOf(id).twoStroke).sort()).toEqual(['conker', 'mousetrap', 'teaspoon', 'toaster']);
 });

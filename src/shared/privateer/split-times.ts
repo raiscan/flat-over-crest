@@ -1,6 +1,6 @@
 /** Hundredths of a second per mile, with one fitting on the dealer's car. tools/tuning.ts --all,
  * same three surfaces as GAINS. Blank means no such fitting on the car as delivered. */
-import { lineOf, rider } from './cars';
+import { lineOf, rider, saddled, type PrivateCar } from './cars';
 import { mile, type Motor } from './motor';
 import { EXTRA, type Extra } from './specials';
 import { GAINS } from './gains';
@@ -75,17 +75,34 @@ const CLOCK: Partial<Record<Extra, readonly Times[]>> = {
   cold: [null, null, null, null, null, null, null, null, null, null, [-15,-8,-2]],
 };
 
+/** The same for every bike there is a compressor for, on the bike itself. The cooler was measured behind the belt-driven one, the Four Candles on tarmac with better tyres: the bot leaves the road there without */
+const BIKES: Partial<Record<PrivateCar, Partial<Record<Extra, readonly number[]>>>> = {
+  billycan: { small: [-180,-129,-65], electric: [-79,-57,-41], centrifugal: [-185,-116,-79], air: [-11,-3,-7], forged: [1,-2,1] },
+  lighthouse: { small: [-54,-31,-17], electric: [-13,-11,-23], centrifugal: [-66,-35,-26], air: [5,5,-5], forged: [1,0,6] },
+  elbows: { small: [-155,-90,-37], electric: [-77,-39,-33], centrifugal: [-170,-84,-43], air: [-9,-1,-6], forged: [0,1,-2] },
+  carryon: { small: [-14,-10,-12], electric: [-5,-11,-14], centrifugal: [-10,-3,-16], air: [2,-2,-5], forged: [0,-1,-1], pump: [0,-1,-1], jets: [-3,-1,-2] },
+  organetto: { small: [-25,-22,-13], electric: [-8,-7,-14], centrifugal: [-26,-4,-13], air: [5,2,-3], forged: [0,1,-1] },
+  settee: { small: [-21,-23,-9], electric: [-2,-4,-8], centrifugal: [-17,-10,-12], air: [3,4,-2], forged: [1,2,0], pump: [1,2,0], jets: [-2,-1,0] },
+  tembo: { small: [-32,-19,-22], electric: [-11,-7,-24], centrifugal: [-27,-5,-28], air: [0,2,-5], forged: [1,0,-1], pump: [1,0,-1], jets: [-4,-3,-2] },
+  tabby: { small: [-39,-12,-17], electric: [-23,-9,-21], centrifugal: [-39,-4,-21], air: [-4,1,-4], forged: [0,1,-1], pump: [0,1,-1], jets: [-3,-2,-1] },
+  carousel: { small: [-5,-29,-28], electric: [-16,-36,-31], centrifugal: [-36,-29,-30], air: [-5,-6,-7], forged: [-2,-3,-2] },
+  candles: { small: [-47,-24,-22], electric: [-27,-26,-25], centrifugal: [-67,-27,-39], air: [-9,-6,-7], forged: [0,-1,-2] },
+  bog: { small: [-102,-97,-52], electric: [-50,-56,-29], centrifugal: [-125,-118,-61], air: [-6,-5,-3], forged: [0,1,0], pump: [0,1,0], jets: [-7,-7,-4] },
+  six: { small: [-26,-28,-11], electric: [-16,-16,-8], centrifugal: [-42,-46,-13], air: [-2,-1,-2], forged: [0,0,0], pump: [0,0,0], jets: [-2,-2,-1] },
+};
+const clock = (id: PrivateCar, index: number, x: Extra): Times | undefined => saddled(id) ? BIKES[id]?.[x] : CLOCK[x]?.[index] ?? CLOCK[x]?.[1];
+
 function change(m: Motor, index: number, times: number[]) {
   const sum = [0,0,0], power = [0,0,0]; let powered = 0;
   for (const x of Object.values(m.kit ?? {})) {
-    const row = CLOCK[x], seconds = row?.[index] ?? row?.[1];
+    const seconds = clock(m.id,index,x);
     if (!seconds) continue;
     const rack = EXTRA[x].rack, out = ['charger','fuel','air','pipe','engine','charge','control'].includes(rack) ? power : sum;
     if (out === power) powered++;
     for (let i=0; i<3; i++) out[i] += seconds[i];
   }
   // Quicker builds spend less time accelerating. Do not give them the full saving over and over.
-  const base = GAINS[sample[index]]!.mile;
+  const base = GAINS[saddled(m.id) ? m.id : sample[index]]!.mile;
   return times.map((t,i) => t+(sum[i]+power[i]/(1+Math.max(0,powered-1)*.015))*.01*t/base[i]);
 }
 
@@ -95,7 +112,7 @@ export function seconds(a: Motor, b: Motor) {
   const { kg,kw } = lineOf(a.id), ref = sample.indexOf(a.id as typeof sample[number]);
   const index = ref >= 0 ? ref : kw/(kg+rider(a.id)) < .08 ? 0 : 1;
   const kits = [a,b].flatMap(m => Object.values(m.kit ?? {}));
-  if (kits.some(x => !CLOCK[x]) || kits.some(x => EXTRA[x].socket === 'drive' && (!CLOCK[x]?.[index] || ref < 0))) return null;
+  if (kits.some(x => saddled(a.id) ? !clock(a.id,index,x) : !CLOCK[x]) || kits.some(x => EXTRA[x].socket === 'drive' && (!CLOCK[x]?.[index] || ref < 0))) return null;
   const time = (m:Motor) => change(m,index,mile(m.id,m.parts)), before = time(a), after = time(b);
-  return { seconds: after.map((t,i) => t-before[i]), measured: ref >= 0 && kits.length === 1 && !!CLOCK[kits[0]]?.[index] && !Object.keys(a.parts).length && !Object.keys(b.parts).length && !Object.keys(a.ills).length && !Object.keys(a.knobs ?? {}).length };
+  return { seconds: after.map((t,i) => t-before[i]), measured: (ref >= 0 || saddled(a.id)) && kits.length === 1 && !!(ref >= 0 ? CLOCK[kits[0]]?.[index] : clock(a.id,index,kits[0])) && !Object.keys(a.parts).length && !Object.keys(b.parts).length && !Object.keys(a.ills).length && !Object.keys(a.knobs ?? {}).length };
 }
