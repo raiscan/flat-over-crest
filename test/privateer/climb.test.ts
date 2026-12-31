@@ -3,11 +3,14 @@ import { expect, test } from 'bun:test';
 import { Privateer, readMotor } from '../../src/game/privateer.ts';
 import { HILLS, solo } from '../../src/shared/climb.ts';
 import { climbName, climbOf, course, reverse } from '../../src/shared/privateer/calendar.ts';
-import { PRIVATE_CARS, apart, forSale, lineOf, odd, saddled } from '../../src/shared/privateer/cars.ts';
+import { PRIVATE_CARS, apart, forSale, lineOf, odd, rider, saddled } from '../../src/shared/privateer/cars.ts';
 import { CLASSES, CUPS, STUCK, climbTable, downTable, height, reached, region } from '../../src/shared/privateer/events.ts';
 import { STAGES } from '../../src/stage/stages.ts';
 import { riders } from '../../src/shared/privateer/field.ts';
 import { FULL, GROUPS, fits } from '../../src/shared/privateer/parts.ts';
+import { newFit } from '../../src/shared/privateer/motor.ts';
+import { CEILINGS, bench, rating, type Build } from '../../src/sim/workshop.ts';
+import { tuningFor } from '../../src/sim/tuning.ts';
 import { CAR_SPEC } from '../../src/contracts.ts';
 
 const nothing = { ills: {}, side: 1 as const, metres: 300, spilt: 0, blame: {} };
@@ -78,4 +81,17 @@ test('three wins bring the Tall Ladder home and a new bike with it, once', () =>
 test('bikes and trucks are for sale, nothing from the shed is, and a saddle has no roll cage', () => {
   expect(PRIVATE_CARS.filter(odd)).toHaveLength(21); expect(forSale().filter(id => CAR_SPEC[id].shed)).toEqual([]);
   for (const id of PRIVATE_CARS.filter(saddled)) { expect(fits(id, 'cage')).toBe(false); expect(fits(id, 'engine')).toBe(true); const m = readMotor({ id, year: lineOf(id).years[0], parts: FULL })!; for (const g of GROUPS) expect([id, g, !!m.parts[g]]).toEqual([id, g, fits(id, g)]); }
+});
+
+test('a new bike weighs what it does in the normal game, the same rider gets onto each of them, and spanners take a twentieth off the bike alone', async () => {
+  const cards = await Bun.file(new URL('../../art/bikes/machines.json', import.meta.url)).json() as Record<string, { kerb: number } | undefined>, quads: Record<string, number> = { candles: 173, bog: 390, six: 457 };
+  const build = (id: Build['id'], parts = {}): Build => ({ id, parts, ills: {}, side: 1, fit: newFit() });
+  for (const id of PRIVATE_CARS.filter(saddled)) {
+    const alone = cards[id]?.kerb ?? quads[id]!, fresh = bench(build(id)).weight, bare = bench(build(id, FULL)).weight;
+    expect([id, rider(id), lineOf(id).kg, fresh]).toEqual([id, 75, alone, tuningFor(id).chassis.mass]); expect(bare - 75, id).toBeCloseTo(alone * .95, 6);
+  }
+  expect([lineOf('tabby').kg, lineOf('mousetrap').kg, rider('vesper'), rider('daft')]).toEqual([214, 90, 0, 0]);
+  // the class each of them belongs to as it is sold
+  const sold = { conker: 0, teaspoon: 1, billycan: 1, mousetrap: 1, elbows: 1, bog: 1, lighthouse: 2, candles: 2, settee: 3 } as Record<string, number>;
+  for (const id of PRIVATE_CARS.filter(saddled)) expect([id, CEILINGS.findIndex(most => rating(build(id)) <= most)]).toEqual([id, sold[id] ?? 4]);
 });

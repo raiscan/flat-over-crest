@@ -4,6 +4,7 @@ import { close, open, type El } from './page.ts';
 import { Privateer } from '../../src/game/privateer.ts';
 import { bench } from '../../src/sim/workshop.ts';
 import { DealerPage } from '../../src/ui/privateer/dealer.ts';
+import { figures } from '../../src/ui/privateer/workshop.ts';
 import type { Motor } from '../../src/shared/privateer/motor.ts';
 import { dealer, listPrice } from '../../src/shared/privateer/paper.ts';
 import { MAKERS } from '../../src/shared/privateer/makers.ts';
@@ -93,6 +94,13 @@ test('the ticket and the comparison quote the same parts as the shop this week',
   expect(card()).toContain('All the jobs for National£' + national.toLocaleString('en-GB'));
   const own = book.priceOf(book.motor!, 'tyres'); book.motor!.parts.tyres = 2; click('Compare');
   expect(card()).toContain('Tyres£' + own + '£' + tyre);
+});
+
+test('a bike is weighed without anybody on it: on the ticket, beside another car and in the workshop', () => {
+  const { page, card, queue, press, click, to } = visit(); to('Wade'); for (let i = 0; i < 20 && queue.at(-1)!.m.id !== 'tabby'; i++) press('right');
+  expect(queue.at(-1)!.m.id).toBe('tabby'); expect(card()).toContain('214 kg'); press('ok'); expect(card()).toContain('per tonne with you on it');
+  click('Compare'); expect(card()).toContain('Weight1425 kg214 kg');
+  expect(figures((page as unknown as { sh: Parameters<typeof figures>[0] }).sh, queue.at(-1)!.m).textContent).toContain('214 kg');
 });
 
 test('the dealer shows the Matador only to a driver who has won it', () => {

@@ -1,6 +1,6 @@
 /** Hundredths of a second per mile, with one fitting on the dealer's car. tools/tuning.ts --all,
  * same three surfaces as GAINS. Blank means no such fitting on the car as delivered. */
-import { lineOf } from './cars';
+import { lineOf, rider } from './cars';
 import { mile, type Motor } from './motor';
 import { EXTRA, type Extra } from './specials';
 import { GAINS } from './gains';
@@ -93,7 +93,7 @@ function change(m: Motor, index: number, times: number[]) {
 export function seconds(a: Motor, b: Motor) {
   if (!GAINS[a.id]) return null;
   const { kg,kw } = lineOf(a.id), ref = sample.indexOf(a.id as typeof sample[number]);
-  const index = ref >= 0 ? ref : kw/kg < .08 ? 0 : 1;
+  const index = ref >= 0 ? ref : kw/(kg+rider(a.id)) < .08 ? 0 : 1;
   const kits = [a,b].flatMap(m => Object.values(m.kit ?? {}));
   if (kits.some(x => !CLOCK[x]) || kits.some(x => EXTRA[x].socket === 'drive' && (!CLOCK[x]?.[index] || ref < 0))) return null;
   const time = (m:Motor) => change(m,index,mile(m.id,m.parts)), before = time(a), after = time(b);

@@ -1,7 +1,7 @@
 /** The garage: the cars and the job card. The set-up: tyres, springs, gears, and everything that helps by wire. */
 import { CAR_SPEC, TYRES, type AidStep, type Fit, type StageSpec } from '../../contracts.ts';
 import { suits } from '../../shared/fit.ts';
-import { ROOM, lineOf } from '../../shared/privateer/cars.ts';
+import { ROOM, lineOf, rider } from '../../shared/privateer/cars.ts';
 import { FAULT, TROUBLE, WEAR_WORD, repairMinutes } from '../../shared/privateer/faults.ts';
 import { mileage, called, card, feelOf, fitOf, ill, nameOf, troubles, type Motor } from '../../shared/privateer/motor.ts';
 import { COLOURS, DECALS, TRIMS, colourOf } from '../../shared/privateer/paint.ts';
@@ -20,7 +20,7 @@ const metres = (x: number) => (Number.isFinite(x) ? `${x.toFixed(0)} m` : 'never
 /** measured on the bench of src/sim/workshop.ts: this car, and the same car with something else on it */
 export function figures(sh: Shell, now: Motor, then?: Motor): HTMLElement {
   const a = sh.ctx.host.privateer.bench(now), b = then && sh.ctx.host.privateer.bench(then), miles = sh.ctx.settings().units === 'mph', row = (k: string, get: (x: typeof a) => number, show: (x: number) => string, up: boolean): Fact => ({ k, v: show(get(a)), ...(b ? { then: show(get(b)), better: get(b) === get(a) || get(b) > get(a) === up } : {}) });
-  return facts([row('Power', x => x.power, x => (miles ? `${Math.round(x * 1.341)} bhp` : `${Math.round(x)} kW`), true), row('Weight', x => x.weight, x => `${Math.round(x).toLocaleString('en-GB')} kg`, false), ...(CAR_SPEC[now.id].electric ? [] : [row('Gear change', x => x.shift, x => `${x.toFixed(2)} s`, false)]), ...(miles ? [row('0 to 60 mph, gravel', x => x.sixty.sprint, secs, false), row('60 to 0, gravel', x => x.sixty.stop, metres, false)] : [row('0 to 100 km/h, gravel', x => x.sprint, secs, false), row('100 to 0, gravel', x => x.stop, metres, false)]), row('Such stops until they fade', x => x.stops, x => String(x), true)]);
+  return facts([row('Power', x => x.power, x => (miles ? `${Math.round(x * 1.341)} bhp` : `${Math.round(x)} kW`), true), row('Weight', x => x.weight - rider(now.id), x => `${Math.round(x).toLocaleString('en-GB')} kg`, false), ...(CAR_SPEC[now.id].electric ? [] : [row('Gear change', x => x.shift, x => `${x.toFixed(2)} s`, false)]), ...(miles ? [row('0 to 60 mph, gravel', x => x.sixty.sprint, secs, false), row('60 to 0, gravel', x => x.sixty.stop, metres, false)] : [row('0 to 100 km/h, gravel', x => x.sprint, secs, false), row('100 to 0, gravel', x => x.stop, metres, false)]), row('Such stops until they fade', x => x.stops, x => String(x), true)]);
 }
 const none = (sh: Shell): Row[] => [{ head: 'The garage' }, { id: 'none', k: 'No car', note: 'The paper has some', ok: () => sh.go('paper'), card: () => ({ body: [title('An empty garage'), say(sh.book.broke ? `Nothing left to sell, and nothing in the paper for ${pounds(sh.book.money)}. Mr Frost still needs somebody for his van.` : 'It smells of oil and hope. The bicycle is not for sale.')], buttons: sh.book.broke ? [{ label: 'Drive for Mr Frost', act: () => sh.go('events', 'round') }, { label: 'Start over', act: () => sh.go('over') }] : [{ label: 'Read the paper', act: () => sh.go('paper') }] }) }];
 /** nobody works on a car that is in the middle of a rally */

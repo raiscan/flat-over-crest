@@ -3,7 +3,7 @@
  * lets the faults loose on it; with every part and no fault it is that machine to the last digit. `createOwned` drives it: there it also gets hot, wears and breaks.
  */
 import { Hit, Surface, type Controls, type Fit, type Ground, type SimEvent, type StageData, type SurfaceId, type Vehicle, type VehicleState } from '../contracts';
-import { lineOf, odd, saddled, type PrivateCar } from '../shared/privateer/cars';
+import { lineOf, odd, rider, saddled, type PrivateCar } from '../shared/privateer/cars';
 import { HOT_GRACE, HOT_WEAR, MET, PER_KM, TROUBLE, oilWear, canHave, knock, thump, type Blame, type FaultId, type Ills } from '../shared/privateer/faults';
 import type { Extras, Extra } from '../shared/privateer/specials';
 import { deal, missingKit, modify, risks } from './adjust';
@@ -59,10 +59,10 @@ function maker(d: Tuning['drive'], id: PrivateCar): Tuning['drive'] | null {
 
 /** as the dealer sold it: heavier, softer, weaker, with long gears and differentials that send the power to the wheel in the air */
 function street(t: Tuning, id: PrivateCar): Tuning {
-  const { kg, kw, shift, sportsTyres } = lineOf(id), { chassis: b, tyres, steering } = t, seat = saddled(id), made = maker(t.drive,id), d = made ?? { ...t.drive, shiftUp: t.drive.shiftUp*(seat ? 1 : .95), ...(t.electric ? { efficiency: t.drive.efficiency*.95 } : {}) /* nothing to shift faster: what the better gears save is lost on the way */ } /* open differentials let the wheels run ahead of the road: a box that waits for the road would howl on the limiter */, heavy = kg/b.mass, weak = kw/kilowatts({ ...t, drive: d });
+  const { kg, kw, shift, sportsTyres } = lineOf(id), { chassis: b, tyres, steering } = t, seat = saddled(id), made = maker(t.drive,id), d = made ?? { ...t.drive, shiftUp: t.drive.shiftUp*(seat ? 1 : .95), ...(t.electric ? { efficiency: t.drive.efficiency*.95 } : {}) /* nothing to shift faster: what the better gears save is lost on the way */ } /* open differentials let the wheels run ahead of the road: a box that waits for the road would howl on the limiter */, mass = kg+rider(id), heavy = mass/b.mass, weak = kw/kilowatts({ ...t, drive: d });
   return {
     ...t,
-    chassis: { ...b, mass: kg, yawInertia: b.yawInertia*heavy, pitchInertia: b.pitchInertia*heavy, rollInertia: b.rollInertia*heavy, cg: seat ? b.cg : b.cg+.02, // whatever has a saddle falls over with a car's soft springs, and the wind takes hold of its rider
+    chassis: { ...b, mass, yawInertia: b.yawInertia*heavy, pitchInertia: b.pitchInertia*heavy, rollInertia: b.rollInertia*heavy, cg: seat ? b.cg : b.cg+.02, // whatever has a saddle falls over with a car's soft springs, and the wind takes hold of its rider
       spring: b.spring*(seat ? .93 : .74), compression: b.compression*(seat ? .86 : .68), rebound: b.rebound*(seat ? .86 : .68), antiRollFront: b.antiRollFront*(seat ? 1 : .64), antiRollRear: b.antiRollRear*(seat ? 1 : .6), fastCompression: b.fastCompression*.8, bump: b.bump*.93,
       downforce: b.downforce*.12, drag: ROAD[id]?.drag ?? b.drag*(seat ? 1.12 : .88) },
     drive: { ...d, torque: d.torque.map(x => x*weak), revRise: d.revRise*.78, spool: d.spool*.8, bangs: false, ...(made ? {} : gears(d,d.speeds.map((x,i) => i ? x*(seat ? .91 : 1.07) : x))), shiftTime: shift,
@@ -71,6 +71,12 @@ function street(t: Tuning, id: PrivateCar): Tuning {
     steering: { ...steering, rate: steering.rate*.86 },
     surfaces: t.surfaces.map((row,i) => [row[0]*(sportsTyres && (i === Surface.Tarmac || i === Surface.WetTarmac) ? 1.03 : ROADWEAR[i]),...row.slice(1)]),
   };
+}
+
+/** A bike leaves the shop as heavy as it is in the normal game. What a spanner can take off is a twentieth of it, and nothing of its rider */
+function bare(t: Tuning, id: PrivateCar): Tuning {
+  const { chassis: b } = t, light = 1-.05*(1-rider(id)/b.mass);
+  return { ...t, chassis: { ...b, mass: b.mass*light, yawInertia: b.yawInertia*light, pitchInertia: b.pitchInertia*light, rollInertia: b.rollInertia*light } };
 }
 
 /** The works never made one of these. This is what comes of it when a man, a shed and a winter are left alone together */
@@ -100,7 +106,7 @@ function cogs(road: Tuning['drive'], best: Tuning['drive'], limit: number, p: nu
 /** the whole car, sound: its parts, no faults */
 type Sound = Pick<Build, 'id' | 'parts' | 'fit' | 'kit' | 'knobs' | 'ceiling'>;
 function standard({ id, parts, fit }: Sound): Tuning {
-  const bolted = fitOf({ parts, fit }), base = tuningFor(id,bolted,true,true), road = street(base,id), best = lineOf(id).humble ? shed(base) : base, at = (g: Parameters<typeof share>[1]) => fits(id,g) ? share(parts,g) : 1;
+  const bolted = fitOf({ parts, fit }), base = tuningFor(id,bolted,true,true), road = street(base,id), best = lineOf(id).humble ? shed(base) : saddled(id) ? bare(base,id) : base, at = (g: Parameters<typeof share>[1]) => fits(id,g) ? share(parts,g) : 1;
   if (lightness(parts) === 1 && (['engine','gearbox','diffs','suspension','brakes','body','tyres'] as const).every(g => at(g) === 1)) return best;
   const engine = from(road.drive,best.drive,DRIVE.engine,at('engine'));
   return {
@@ -133,10 +139,10 @@ export function rating(m: Sound): number {
 const BALD = [.20, .22, .34, .18, .2, .06, .30, .32, .3, .2, .3, .2, .1, .1, .1, 0, .2, .2];
 
 /** What an engine has to give in first gear to creep up the steepest road there is, over soft ground as well: newton metres. Whatever breaks, that much is left. The worst car of all goes uphill at a walk, but it arrives */
-const creep = ({ chassis: b, drive: d }: Tuning): number => b.mass*9.81*.26*(30/Math.PI)*d.speeds[1]!/(d.limit*3.6*d.efficiency);
+const creep = ({ chassis: b, drive: d }: Tuning, id: PrivateCar): number => b.mass*(saddled(id) ? 1.09 : 1) /* a light bike would come to a stop with less */ *9.81*.26*(30/Math.PI)*d.speeds[1]!/(d.limit*3.6*d.efficiency);
 /** the least throttle that gives as much from a standstill, where a turbo is half asleep and loses its breath at every misfire */
 function least(t: Tuning, id: PrivateCar): number {
-  const { drive: d } = t, need = creep(t)*(odd(id) ? 1.35 : 1);
+  const { drive: d } = t, need = creep(t,id)*(odd(id) ? 1.35 : 1);
   for (let gas = .4; gas < 1; gas += .05) { const rpm = lerp(d.idle,d.launch,gas), i = Math.floor(rpm/1000), boost = d.turboShare ? .65*gas*saturate((rpm-d.boostStart)/(d.boostFull-d.boostStart)) : 1; if (gas*lerp(d.torque[i]!,d.torque[i+1]!,rpm/1000-i)*(1-d.turboShare*(1-boost)) >= need) return gas; }
   return 1;
 }
@@ -148,7 +154,7 @@ export function tuned(m: Build): Tuning {
   return {
     ...t,
     chassis: { ...b, compression: b.compression*hold, rebound: b.rebound*hold, fastCompression: b.fastCompression*hold, drag: b.drag*(1+.25*s('body')) },
-    drive: { ...d, torque: d.torque.map(x => x*strong), revRise: d.revRise*(1-.3*s('engine')), clutch: s('clutch') > .3 ? Math.max(creep(t),most*(1.32-.8*s('clutch'))*(m.kit?.clutch ? 1.24 : 1)) : Infinity, shiftTime: d.shiftTime*(1+1.5*s('synchros')),
+    drive: { ...d, torque: d.torque.map(x => x*strong), revRise: d.revRise*(1-.3*s('engine')), clutch: s('clutch') > .3 ? Math.max(creep(t,m.id),most*(1.32-.8*s('clutch'))*(m.kit?.clutch ? 1.24 : 1)) : Infinity, shiftTime: d.shiftTime*(1+1.5*s('synchros')),
       brake: d.brake*(1-.14*s('discs')), handbrake: d.handbrake*(1-.85*s('handbrake')) },
     steering: { ...t.steering, pull: s('steering') ? -m.side*.035*s('steering') : 0 },
     surfaces: s('tyres') ? t.surfaces.map((row,i) => [row[0]*(1-BALD[i]*s('tyres')),...row.slice(1)]) : t.surfaces,

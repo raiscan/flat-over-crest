@@ -1,7 +1,7 @@
 /** The dealers. The list has the makers, and the strip below the cars of the one that is chosen. OK opens the list of that car: its condition, its paint, the test drive, the part exchange and the bill. */
 import { CAR_SPEC } from '../../contracts.ts';
 import { LANE } from '../../game/privateer.ts';
-import { ROOM, lineOf, type PrivateCar } from '../../shared/privateer/cars.ts';
+import { ROOM, lineOf, rider, type PrivateCar } from '../../shared/privateer/cars.ts';
 import { CLASSES, NEED, checks } from '../../shared/privateer/events.ts';
 import { FAULTS, TROUBLE, WEAR_WORD, canHave } from '../../shared/privateer/faults.ts';
 import { MAKERS, carsOf, crest, makerOf, type Maker } from '../../shared/privateer/makers.ts';
@@ -198,7 +198,7 @@ export class DealerPage implements Page {
   private book(): void {
     const { m, maker } = this, { id } = m, bad = troubles(m);
     const worn = FAULTS.filter(f => ill(m, f) && ill(m, f) < TROUBLE);
-    const times = mile(id, m.parts), { kw, kg } = lineOf(id), pull = kw * 1000 / kg, { wheelbase } = CAR_SPEC[id];
+    const times = mile(id, m.parts), { kw, kg } = lineOf(id), pull = kw * 1000 / (kg + rider(id)), { wheelbase } = CAR_SPEC[id];
     const field = pull < 60 ? 'Keep it rolling. Every slow corner costs you up the next hill.' : pull < 110 ? 'On a tight rallycross lap the start matters more than top speed.' : 'Plenty for the long straights. Feed it in gently out of a loose bend.';
     const cover = (['engine', 'clutch', 'synchros', 'dampers', 'wiring'] as const).filter(f => canHave(id, f)).map(f => f === 'wiring' ? 'electrics' : f);
     const guard = groupOf(id, 'guard').name, need = checks(CLASSES[2]!, m).filter(c => !c.ok);
@@ -211,7 +211,7 @@ export class DealerPage implements Page {
       h('h4', '', `${COVER[this.used ? 'used' : 'new']} weeks under guarantee`),
       h('p', '', `New faults in the ${listed(cover)} put right after each road. No knocks, tyres or brakes.`),
       h('h4', '', 'Rally and rallycross'),
-      h('p', '', `${this.power(pull)} per tonne. ${field}`),
+      h('p', '', `${this.power(pull)} per tonne${rider(id) ? ' with you on it' : ''}. ${field}`),
       figure('Wheelbase', `${wheelbase.toFixed(2)} m`),
       ...(times[0] ? [h('p', 'dl-small', 'The club tried a sound one over three roads. Seconds to the mile.'),
         ...GROUNDS.map((ground, i) => figure(capital(ground), `${times[i]!.toFixed(1)} s`))] : []),
@@ -229,7 +229,7 @@ export class DealerPage implements Page {
     const row = (k: string, x: string, y: string) => h('div', 'dl-versus', h('span', '', k), h('b', '', x), h('b', '', y));
     const x = mph ? us.sixty : us, y = mph ? them.sixty : them;
     add(this.body, [row('On gravel', CAR_SPEC[a.id].name, CAR_SPEC[b.id].name), row('Power', this.power(us.power), this.power(them.power)),
-      row('Weight', `${Math.round(us.weight)} kg`, `${Math.round(them.weight)} kg`),
+      row('Weight', `${Math.round(us.weight - rider(a.id))} kg`, `${Math.round(them.weight - rider(b.id))} kg`),
       row(`0 to ${speed}`, time(x.sprint), time(y.sprint)), row(`${speed} to rest`, length(x.stop), length(y.stop)),
       row('Tyres', pounds(this.sh.book.priceOf(a, 'tyres', 1)), pounds(this.sh.book.priceOf(b, 'tyres', 1))),
       h('p', '', `Your ${nameOf(a.id)} as it stands today. We’d allow ${pounds(dealer(a))} for it.`),
