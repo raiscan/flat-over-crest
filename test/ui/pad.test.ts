@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { close, El, open, put } from './page.ts';
+import { DRAGSTERS } from '../../src/contracts.ts';
 import type { PadHost, PadMove, PadSigns } from '../../src/ui/types.ts';
 import { PAD_MOVES } from '../../src/ui/types.ts';
 import { keyGlyph, padKey, type Ctx } from '../../src/ui/core.ts';
@@ -24,6 +25,12 @@ test('the spoiler stands among the controls only for whoever drives a car that h
   const rows = (car: string, signs: PadSigns = 'letters') => { const page = new HowToScreen({ device: 'gamepad', signs, host: { sound() {} }, settings: () => ({ car }), press() {}, back() {} } as unknown as Ctx); page.nav('right'); return (page.el as unknown as El).querySelector('.cols')!.textContent; };
   expect(rows('teatime')).toContain('Horn \u00b7 SpoilerRB\u00b7 Press left stickB \u00b7 LHorn button'); expect(rows('teatime', 'plain')).toContain('Horn \u00b7 SpoilerB \u00b7 L'); for (const car of ['vesper', 'bock', 'twostep', 'peregrine']) expect(rows(car)).not.toContain('Spoiler');
   for (const car of ['midge', 'gale']) expect(rows(car)).toContain('Horn \u00b7 Fan (hold: off)RB\u00b7 Press left stickB \u00b7 LHorn button'); // one button for one car, two meanings: a tap for more, held for off
+});
+
+test('on the drag strip the button of the handbrake changes gear, and the page says so', () => {
+  const rows = (car: string, strip: boolean) => { const page = new HowToScreen({ device: 'gamepad', signs: 'letters', host: { sound() {} }, settings: () => ({ car }), press() {}, back() {} } as unknown as Ctx, () => car as never, () => strip); page.nav('right'); return (page.el as unknown as El).querySelector('.cols')!.textContent; };
+  expect(rows('vesper', false)).toContain('HandbrakeASpace'); expect(rows('vesper', true)).toContain('Next gearASpace'); expect(rows('vesper', true)).not.toContain('HandbrakeASpace'); expect(rows('secondwind', true)).toContain('Brake lever');
+  for (const id of DRAGSTERS) expect(rows(id, true)).toContain('Next gear \u00b7 ParachuteASpace');
 });
 
 test('the page about the controller: nothing there, a new one, a lesson, and one it knows', () => {

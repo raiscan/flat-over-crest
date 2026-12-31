@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { close, open, type El } from './page.ts';
 import { CAR_SPEC, DRAGSTERS, HOUSE_CARS, type CarId, type Controls, type Ground, type StageData, type StageSpec } from '../../src/contracts.ts';
-import { DragBook, FAIR, FuelBook, type DragCard, type Opponent } from '../../src/game/drag.ts';
+import { DragBook, FAIR, FuelBook, planFor, type DragCard, type Opponent } from '../../src/game/drag.ts';
 import { DEFAULTS } from '../../src/game/records.ts';
 import { StripFoe, StripRace, straight, stripAids, stripTuning } from '../../src/game/strip.ts';
 import { dragMedals, dragPace, driverOf } from '../../src/shared/drag.ts';
@@ -38,6 +38,19 @@ describe('the page of the strip', () => {
     page.nav('right'); do page.nav('tabR'); while (!told(page).includes(' before ')); const { rival } = (page.nav('ok'), starts[1]![1].strip as Opponent); expect(starts[1]![0]).toBe('strip-2'); expect(rival).not.toBe('fair'); expect(plans[1]!.against).toBe(CAR_SPEC[rival as CarId].name); expect(told(page)).toContain('Head start');
     page.nav('up'); page.nav('ok'); expect(starts[2]![1].strip).toEqual({ rival, ahead: false }); expect(told(page)).toContain('Both of you get the green light together.');
     page.nav('right'); page.nav('ok'); expect(starts[3]![0]).toBe('strip-4'); page.enter(); page.nav('ok'); expect(starts[4]![1].strip).toEqual({ rival, ahead: false }); // it stays chosen
+  });
+  test('the page promises the head start that there is', () => {
+    const { ctx, starts, settings } = hall('kettle'), page = new StripsScreen(ctx); page.enter(); let said = 0;
+    for (let i = 0; i < HOUSE_CARS.length + 1; i++) {
+      page.nav('tabR'); page.nav('ok'); const want = starts.at(-1)![1].strip as Opponent, words = told(page); if (want.rival === 'fair') continue;
+      const { wait } = planFor(want, driverOf(want.rival, () => 0), 'kettle', settings.real, STRIPS[0]!, undefined, 0, () => .5), n = Math.max(1, Math.round(Math.abs(wait)));
+      if (Math.abs(wait) < .5) expect(words).toContain('just about as quick'); else { said++; expect(words).toContain(`${wait > 0 ? 'You start' : 'They start'} ${n} second${n > 1 ? 's' : ''} before`); }
+    }
+    expect(said).toBeGreaterThan(40);
+  });
+  test('the same machine in both lanes has its photograph twice', () => {
+    const { ctx, starts } = hall(), page = new StripsScreen(ctx), photos = () => (page.el as unknown as El).querySelectorAll('.seat').map(s => s.kids[0]!.kids.length); page.enter(); expect(photos()).toEqual([1, 1]);
+    do { page.nav('tabR'); page.nav('ok'); } while ((starts.at(-1)![1].strip as Opponent).rival !== 'vesper'); expect(photos()).toEqual([1, 1]);
   });
   test('a machine the player does not know about is not even offered', () => {
     const { ctx, starts } = hall(), page = new StripsScreen(ctx), offered = new Set<string>(); page.enter(); for (let i = 0; i < HOUSE_CARS.length + 7; i++) { page.nav('tabR'); page.nav('ok'); offered.add(String((starts.at(-1)![1].strip as Opponent).rival)); }

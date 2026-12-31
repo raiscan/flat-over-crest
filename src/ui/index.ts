@@ -219,7 +219,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       case 'present': return new PresentScreen(ctx);
       case 'two': return new TwoScreen(ctx);
       case 'options': return new OptionsScreen(ctx, () => ctx.racing() ? race?.dials : undefined);
-      case 'howto': return new HowToScreen(ctx, () => ctx.racing() ? race?.dials?.car : undefined);
+      case 'howto': return new HowToScreen(ctx, () => ctx.racing() ? race?.dials?.car : undefined, () => ctx.racing() && isStrip(race?.spec));
       case 'help': return new HelpScreen(ctx);
       case 'pad': return host.pad ? new PadScreen(ctx, host.pad) : null;
       case 'pause': return race?.practice ? new ClubPause(ctx, race.practice, () => show('drive')) : new PauseScreen(ctx, {
