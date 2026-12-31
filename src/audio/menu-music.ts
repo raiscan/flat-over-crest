@@ -81,12 +81,15 @@ const kits = new WeakMap<BaseAudioContext, Kit>();
 
 /** One row per bar. Time in sixteenths, pitch in semitones above D4. */
 type Note = [step: number, note: number, length: number, slideFrom?: number, echo?: number];
+// Jump a fifth, then two quick pairs down. The last D comes a sixteenth early.
 const hook: Note[][] = [
-  [[2, 0, .8], [5, 7, 2.8, 3], [9, 5, .7], [10, 3, 1.4], [14, 2, 2.6, 3, .55]],
-  [[3, 0, 2.3], [7, -2, .7], [8, 0, 1.4], [11, -5, 2.2, -2, .8]],
+  [[2, 0, .8], [5, 7, 2.8, 3], [9, 5, .7], [10, 3, 1.4], [14, 2, .6], [15, 0, 3.7, 2, .63]],
+  [[7, -2, .7], [8, 0, 1.4], [11, -5, 2.2, -2, .8]],
   [[2, 0, .8], [5, 7, 2.8, 4], [9, 5, .7], [10, 4, 1.5], [14, 7, 1.1]],
   [[1, 9, 1.7, 7], [4, 7, .7], [6, 2, 1.5], [9, 0, 3.7, 2, .86]],
 ];
+// At the top of the last climb, strike D cleanly and save the slide for the fifth.
+const peak: Note[] = [[2, 12, .92], [5, 19, 2.9, 15], [9, 17, .63], [10, 15, 1.6], [14, 14, .6], [15, 12, 2.6, 14, .48]];
 const reply: Note[][] = [
   [[3, -5, 1.1], [6, 0, .9], [10, -2, 2.2, 0, .8]],
   [[2, -5, 1.2], [5, -2, .8], [7, 0, 2.5, -2], [13, 3, 1.7, 0, .5]],
@@ -346,7 +349,8 @@ export function menuMusic(ctx: BaseAudioContext, to: AudioNode, time = ctx.curre
     const phrase = lean || bar >= 12 && bar < 16 || bar < 2 || bar === 46 ? reply
       : bar >= 28 && bar < 36 || bar >= 40 && bar < 44 ? lift : hook;
     if (bar >= 20 && bar < 24 && line % 2 || air && s < 8) return;
-    for (const note of phrase[line]) if (s === note[0]) {
+    const notes = bar === 40 ? peak : phrase[line];
+    for (const note of notes) if (s === note[0]) {
       const amp = phrase === reply ? .094 : .126;
       stab(at, note, amp * (bar < 2 || air ? .71 : 1), colour, phrase === reply);
     }

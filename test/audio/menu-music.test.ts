@@ -6,9 +6,11 @@ const cycle = MENU_BARS * 16 * MENU_TICK;
 
 class Param {
   value = 0;
+  first?: number;
   initialJump?: number;
   setValueAtTime(value: number, time: number) {
     if (!Number.isFinite(value + time) || time < 0) throw Error('Bad automation');
+    this.first ??= value;
     this.initialJump ??= value - this.value;
     this.value = value;
   }
@@ -94,6 +96,25 @@ test('two complete turns on one straight grid, including the sends and release o
   expect(parts.filter(n => n.kind === 'Delay')).toHaveLength(2);
   clock.dispatchEvent(new Event('complete'));
   expect(parts.every(p => !p.to.size)).toBe(true);
+});
+
+test('the title jumps a fifth, answers in major and climbs an octave only once', () => {
+  const { play, parts, clock } = card(cycle);
+  play();
+  // Follow one of the two detuned saws to the end of each pitch slide.
+  const lead = parts.filter(p => p.kind === 'Oscillator' && p.detune.value === 8);
+  const step = (p: Part) => Math.round(p.from! / MENU_TICK);
+  const key = (p: Part) => Math.round(69 + 12 * Math.log2(p.frequency.value / 440));
+  const bar = (i: number) => lead.filter(p => Math.floor(step(p) / 16) === i).map(p => [step(p) % 16, key(p)]);
+  const theme = [[2, 62], [5, 69], [9, 67], [10, 65], [14, 64], [15, 62]];
+  expect(bar(4)).toEqual(theme);
+  expect(bar(6).slice(0, 4)).toEqual([[2, 62], [5, 69], [9, 67], [10, 66]]);
+  expect(bar(40)).toEqual(theme.map(([s, pitch]) => [s, pitch + 12]));
+  expect(lead.filter(p => key(p) === 81)).toHaveLength(1);
+  // A long scoop would swallow the high D before the leap to A.
+  const d = lead.find(p => step(p) === 40 * 16 + 2)!.frequency;
+  expect(Math.abs(12 * Math.log2(d.first! / d.value))).toBeLessThan(1);
+  clock.dispatchEvent(new Event('complete'));
 });
 
 test('the drum kit is repeatable across contexts and reused on restart', () => {

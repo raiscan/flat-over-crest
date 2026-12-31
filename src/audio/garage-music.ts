@@ -115,11 +115,15 @@ const calls: Note[][] = [
   [[2, 0, 126], [5, 7, 72, .78], [8, 12, 183], [8, 16, 126, .51], [13, 10, 83]],
   [[0, 7, 221], [6, 5, 81], [7, 7, 151], [12, 0, 181]],
 ];
+// Hint at the title with C natural. When the pluck comes back, answer with C sharp.
+const hint: Note[] = [[2, 0, 124], [5, 7, 186], [9, 5, 71, .78], [10, 3, 146]];
+const crest: Note[] = [[2, 0, 128], [5, 7, 211], [9, 5, 72, .8], [10, 4, 143], [14, 2, 68, .78], [15, 0, 185]];
 const answers: Note[][] = [
   [[2, 12, 218], [6, 7, 79], [7, 0, 154], [13, 7, 187]],
   [[1, 12, 91], [3, 12, 167], [8, 7, 82], [10, 0, 204]],
-  [[2, 12, 193], [6, 7, 74], [7, 0, 148], [11, 7, 126], [14, 16, 113, .84]],
-  [[1, 12, 172], [3, 7, 71, .78], [8, 0, 207], [8, 7, 139, .67]],
+  // Up an octave in the bass break. Let the echo play the next A on its own.
+  [[2, 12, 141], [5, 19, 207], [9, 17, 73, .77], [10, 16, 145], [14, 14, 81, .81], [15, 12, 201]],
+  [[3, 7, 71, .78], [8, 0, 207], [8, 7, 139, .67]],
 ];
 const wah: Note[][] = [
   [[1, 0, 129], [6, 0, 94], [9, -2, 87], [10, 0, 176]],
@@ -183,7 +187,7 @@ function arrange() {
       }
     }
     if (bar >= 12 && bar < 30) {
-      const phrase = bare ? answers[(bar - 18) % 4] : calls[line];
+      const phrase = bare ? answers[(bar - 18) % 4] : bar === 16 ? hint : bar === 24 ? crest : calls[line];
       for (const [s, pitch, ms, touch = 1] of phrase) {
         if (bar >= 24 && s === 6 || bar === 23 && s >= 10) continue;
         put(s, 'pipe', touch * (bare ? 1.1 : 1), pitch, ms, 4);

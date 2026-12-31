@@ -120,6 +120,22 @@ test('the break keeps the kick and backbeat when the monophonic bass leaves', ()
   expect(bass.some(p => step(p) === 24 * 16)).toBe(true);
 });
 
+test('the hollow voice hands the last A to the echo, then answers an octave lower with the bass', () => {
+  const { parts, play, clock } = card(48000, garageLoopFrames(48000));
+  play();
+  const pipes = parts.filter(p => p.kind === 'Oscillator' && p.detune.value === 3);
+  const step = (p: Part) => Math.round(p.from / GARAGE_TICK);
+  // The low A speaks through the second harmonic of the reed.
+  const bar = (i: number) => pipes.filter(p => Math.floor(step(p) / 16) === i)
+    .map(p => [step(p) % 16, p.frequency.value === 110 ? 0 : Math.round(12 * Math.log2(p.frequency.value / 220))]);
+  const theme = [[2, 0], [5, 7], [9, 5], [10, 4], [14, 2], [15, 0]];
+  expect(bar(16)).toEqual([[2, 0], [5, 7], [9, 5], [10, 3]]);
+  expect(bar(20)).toEqual(theme.map(([s, pitch]) => [s, pitch + 12]));
+  expect(bar(21)[0][0]).toBe(3);
+  expect(bar(24)).toEqual(theme);
+  clock.dispatchEvent(new Event('complete'));
+});
+
 test('one dry output and four darkening repeats, each 10 ms later on the right', () => {
   const { parts, play, bus } = card();
   const song = play();

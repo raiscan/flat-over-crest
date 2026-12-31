@@ -93,6 +93,34 @@ test('two complete turns on one audio clock with a held pickup, one shared room 
   expect(parts.every(p => !p.to.size)).toBe(true);
 });
 
+test('the organ moves the title across the bar line and takes it back from the piano', () => {
+  const { play, parts, clock, samples } = card(cycle);
+  play();
+  const organ = new Map<number, number>(), piano = new Map<number, number>();
+  // The upper piano bank starts at D4 and samples every fourth semitone.
+  const keys = samples.filter(data => data.length === clock.sampleRate * .52);
+  for (const p of parts) {
+    if (p.from === undefined) continue;
+    const step = Math.round(p.from / SHED_TICK);
+    if (p.wave?.[4] === 1) {
+      const key = Math.round(69 + 12 * Math.log2(p.frequency.value / 440));
+      organ.set(step, Math.max(organ.get(step) ?? 0, key));
+    }
+    const i = p.buffer ? keys.indexOf(p.buffer.getChannelData(0)) : -1;
+    if (i >= 0) piano.set(step, 62 + i * 4 + Math.round(12 * Math.log2(p.playbackRate.value)));
+  }
+  const tune = (hand: Map<number, number>, bar: number, start: number) =>
+    [0, 3, 7, 8, 12, 13].map(s => hand.get(bar * 16 + start + s));
+  const home = [67, 74, 72, 71, 69, 67];
+  expect(tune(organ, 0, 6)).toEqual(home);
+  expect(tune(organ, 6, 1)).toEqual([60, 67, 65, 63, 62, 60]);
+  expect(tune(organ, 14, 2)).toEqual(home);
+  expect(tune(organ, 17, 1)).toEqual([60, 67, 65, 64, 62, 60]);
+  expect(tune(piano, 27, 2)).toEqual(home);
+  expect(tune(organ, 28, 6)).toEqual(home);
+  clock.dispatchEvent(new Event('complete'));
+});
+
 test('a long capture queues the same notes in smaller batches between offline clock pauses', async () => {
   const a = card(9.25), b = card(9.25);
   const pauses: number[] = [], sizes: number[] = [];

@@ -52,6 +52,8 @@ The shed (shed.ts, tricks.ts, foley.ts)
   cancels the old takes and leaves the motor running. A fall loses the top notes on the way out and gets them back on the way in.
 
 Music in the menus (menu-music.ts, garage-music.ts, shed-music.ts)
+- Listen for the same jump up a fifth and two quick pairs of notes on the way down.
+  The title plays it on D, the garage echoes it on A and the shed passes it between organ and piano in G.
 - Main menus (menu-music.ts): 48 bars at 134 beats a minute. The bass stays on D; the top part moves between the minor and major third.
 - Garage, setup, shop and stickers (garage-music.ts): 32 bars at 84.89 beats a minute. Staggered breakbeat, A–E–G bass, hollow synth replies and a 350/360 ms stereo echo. Keeps playing across those four pages without restarting.
 - Behind the garage (shed-music.ts): 32 bars at 90 beats a minute in G major. Two-octave organ, rounder middle register, right-panned struck-string replies, chromatic walking bass, left reed harmony and hand percussion.
