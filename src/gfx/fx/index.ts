@@ -119,7 +119,7 @@ class Fx implements Effects {
   private burners = new Map<Place, Burner>();
   own: OwnAir | null = null; private lent: Tools;
   private puffs: Puffs; private specks: Specks; private weather: Weather; private stones: Stones; readonly tracks: Tracks; readonly lens: Lens; readonly aurora: AuroraLayer; get dust() { return this.puffs; } private hitWater = 0; private hitMud = 0;
-  private place: OldPlace = 'glen'; private air: AirLook = AIRS.glen_mist; private pal: Palette = PALETTES.glen; private veils = 1; private ground: Ground | null = null; /** where everybody's tyres smoke when they spin, and not only a truck's */ private rubber = false;
+  private place: OldPlace = 'glen'; private air: AirLook = AIRS.glen_mist; private pal: Palette = PALETTES.glen; private veils = 1; private ground: Ground | null = null; /** a drag strip: swept clean, so no dust, and everybody's tyres smoke when they spin, not only a truck's */ private rubber = false;
   private seed = 0x2f6e2b1; private owe = new Float32Array(296 + 3 * 64 + 3); /** where in there the car being worked on keeps its fractions: ours, the other one, our load, theirs; after them what a place has of its own (`lent`) */ private desk = 0; private hit: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, wet: 0, s: 0, d: 0 };
   private finish: StageData['props'][number] | undefined;
   private ringAt = -1; private reel = -1; private trail: [number, number, number] = [0, 0, 0]; private spec: PuffSpec = { size: 0.4, grow: 3, life: 7, drag: 1.6, lift: 0.2, thick: 1.5, r: 0.5, g: 0.5, b: 0.5, kind: 0 };
@@ -280,7 +280,7 @@ class Fx implements Effects {
         }
       }
       // ---- dust: a tight jet at the tyre, then billows that hang
-      if (m.dust > 0.02) {
+      if (m.dust > 0.02 && !(this.rubber && w.surface === Surface.Tarmac)) {
         const k = m.dust * (rear ? 1 : 0.55);
         for (let n = this.due(o, k * (speed * 0.9 + slip * 4.5) * Math.min(1, load + 0.3), dt, 6); n > 0; n--) {
           const up = 0.7 + 1.6 * this.rnd() + slip * 0.12, life = 6 + 4 * this.rnd(), a = this.rnd() * dt;

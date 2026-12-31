@@ -18,7 +18,7 @@ const LIDS: Partial<Record<CarId, readonly [number, number, number, number]>> = 
 const flicker = (time: number, seed: number) => { const x = Math.sin(Math.floor(time * 31) * 12.9898 + seed * 78.233) * 43758.5453; return x - Math.floor(x); };
 
 export class Flames implements Veil {
-  order = 3; power = 1; /** the fire of each lane as one lamp: where it is in the world, and how bright */ readonly glow = new Float32Array(8);
+  order = 3; power = 1; /** the fire of each lane as one lamp: where it is in the world, and how bright (see Renderer.fire) */ readonly glow = new Float32Array(8);
   private readonly p: Program; private count = 0; private readonly at: Vec3 = [0, 0, 0]; private readonly to: Vec3 = [0, 0, 0];
   private readonly mouth = new Float32Array(MOST * 4); private readonly way = new Float32Array(MOST * 4); private readonly how = new Float32Array(MOST * 4);
   private readonly lid = new Float32Array(MOST * 4); private readonly edge = new Float32Array(MOST * 4); private readonly up: Vec3 = [0, 0, 0]; private readonly aft: Vec3 = [0, 0, 0];
@@ -78,7 +78,7 @@ void main() {
       for (let k = 0; k < 3; k++) { const p = car.pos[k]! + at[k]!; mouth[o + k] = p; way[o + k] = to[k]!; glow[g + k]! += (p + to[k]! * far * .4) / pipes.length; }
       if (roof) { const [y, z, end, rise] = roof, k = 1 / Math.hypot(1, rise), n = pipes[i]!; over[0] = 0; over[1] = k; over[2] = -rise * k; aft[0] = aft[1] = 0; aft[2] = 1; rotate(car.quat, over, over); rotate(car.quat, aft, aft); lid[o + 3] = k * (y - n[1] - (z - n[2]) * rise); edge[o + 3] = z - n[2]; how[o + 3] = end - n[2]; } else lid[o + 3] = 1; // straight above the pipe the lid is that far away
       for (let k = 0; k < 3; k++) { lid[o + k] = roof ? over[k]! : 0; edge[o + k] = roof ? aft[k]! : 0; }
-      mouth[o + 3] = far; way[o + 3] = jet ? .5 : up ? .16 + .08 * much : .2 + .08 * much; how[o] = Math.min(1, .35 + much); how[o + 1] = jet ? 1 : 0; how[o + 2] = seed; glow[g + 3]! += much * (.7 + .6 * wild) * 46 / pipes.length;
+      mouth[o + 3] = far; way[o + 3] = jet ? .5 : up ? .16 + .08 * much : .2 + .08 * much; how[o] = Math.min(1, .35 + much); how[o + 1] = jet ? 1 : 0; how[o + 2] = seed; glow[g + 3]! += much * (.7 + .6 * wild) * 46 * this.power / pipes.length;
     }
   }
   draw(c: VeilContext) {
