@@ -35,11 +35,11 @@ for (const id of DRESSED.filter(id => id !== 'dafter')) test(`the ${CAR_SPEC[id]
 
 test('they stand in the shed under their sheets, not in the garage; a small deed on the road brings each of them, once', () => {
   const s = store(), shed = new Shed(() => s), p = new Purse(STAGES, () => null, () => s, undefined, undefined, shed), car = vehicleState(), on = (surface: SurfaceId, gear = 3) => { car.gear = gear; for (const w of car.wheels) { w.contact = true; w.surface = surface; } }, step = (speed: number, seconds: number) => { let got: string[] = []; for (let t = 0; t < seconds; t += dt) { const id = shed.drove(car, speed, dt); if (id) got.push(id); } return got; };
-  for (const id of DRESSED) { expect(SHED).toContain(id); expect(GARAGE as readonly CarId[]).not.toContain(id); expect(p.owns(`car:${id}`)).toBe(false); expect(p.owns(`car:${TWIN[id]}`)).toBe(false); }
+  for (const id of DRESSED) { expect(SHED).toContain(id); expect(GARAGE as readonly CarId[]).not.toContain(id); expect(p.has(`car:${id}`)).toBe(false); expect(p.has(`car:${TWIN[id]}`)).toBe(false); }
   on(Surface.Gravel); expect(step(FLAT - 1, 30)).toEqual([]); expect(step(FLAT + 1, 1)).toEqual(['dafter']); expect(step(FLAT + 1, 1)).toEqual([]);
   on(Surface.Gravel, -1); expect(step(5, BACKWARDS / 5 - 1)).toEqual([]); shed.begin(); /* a new run */ expect(step(5, BACKWARDS / 5 - 1)).toEqual([]); expect(step(5, 2)).toEqual(['centopiedi']);
   on(Surface.Grass); car.wheels[0]!.surface = Surface.Gravel; expect(step(9, FIELD + 5)).toEqual([]); on(Surface.Grass); expect(step(1, FIELD + 5)).toEqual([]); /* standing about is no drive */ expect(step(9, FIELD + 1)).toEqual(['marketday']);
-  expect(shed.deed('slow')).toBe('greatgrandad'); expect(shed.deed('supper')).toBe('soupkitchen'); for (const q of [shed, new Shed(() => s)]) for (const id of DRESSED) expect(q.has(id)).toBe(true); for (const id of DRESSED) expect(p.owns(`car:${TWIN[id]}`)).toBe(false); // never the one in the garage
+  expect(shed.deed('slow')).toBe('greatgrandad'); expect(shed.deed('supper')).toBe('soupkitchen'); for (const q of [shed, new Shed(() => s)]) for (const id of DRESSED) expect(q.has(id)).toBe(true); for (const id of DRESSED) expect(p.has(`car:${TWIN[id]}`)).toBe(false); // never the one in the garage
 });
 
 test('what one sees of the tricks: six bunches of leeks go up and come down, a peak nods once, a ripple goes from head to tail, pans swing until they hang still', () => {

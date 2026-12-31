@@ -11,7 +11,7 @@ import { clamp } from '../shared/mathx.ts';
 import { copyCar, interpolateCar, vehicleState } from '../game/pose.ts';
 import { readPose, Signal, type PoseHead } from './wire.ts';
 
-const SLOTS = 48;
+const KEPT = 48, /** one more, so that what comes can be read before it is taken */ SLOTS = KEPT + 1;
 /** how far in the past we blend, ms */
 const PAST = 45;
 /** a car we have heard nothing of for this long stands still, ms */
@@ -42,7 +42,7 @@ export class Rival {
   /** what happened to it since the last picture */
   readonly events: SimEvent[] = [];
   private readonly heard: SimEvent[] = [];
-  private readonly ring: Slot[] = Array.from({ length: SLOTS }, () => ({ head: { at: 0, race: 0, signals: 0, jump: 0 }, car: vehicleState() }));
+  private readonly ring: Slot[] = Array.from({ length: SLOTS }, () => ({ head: { at: 0, race: 0, signals: 0, jump: 0, no: 0 }, car: vehicleState() }));
   /** slots in order of time: `count` of them, the newest at `last` */
   private last = -1;
   private count = 0;
@@ -60,12 +60,19 @@ export class Rival {
 
   /** bytes from the line; `race` is the one we are driving, `go` its start on the common clock */
   take(bytes: ArrayBuffer, race: number, go: number): boolean {
-    const slot = this.ring[(this.last + 1) % SLOTS];
+    const { ring, last } = this, free = (last + 1) % SLOTS, slot = ring[free]; let k = 0;
     if (!readPose(bytes, slot.head, slot.car) || slot.head.race !== (race & 0xffff)) return false;
-    const back = this.count ? this.ring[this.last].head.at - slot.head.at : -1;
-    if (back > 250) this.count = 0; // nothing overtakes on this line: the other computer has set its clock right, and what it said before was wrong
-    else if (back >= 0) return false; // twice
-    this.last = (this.last + 1) % SLOTS; this.count = Math.min(SLOTS, this.count + 1);
+    if (this.count) {
+      const newest = ring[last].head, newer = (slot.head.no - newest.no) << 16 >> 16 > 0, back = newest.at - slot.head.at;
+      if (newer) { if (back > 250) this.count = 0; /* the other computer has set its clock right, and what it said before was wrong */ else if (back >= 0) return false; }
+      else { // overtaken on the way, or twice: it goes where it belongs in time
+        if (back <= 0) return false; const at = (n: number) => ring[(last + SLOTS - n) % SLOTS].head.at;
+        while (k < this.count && at(k) > slot.head.at) k++;
+        if (k === this.count ? k === KEPT : at(k) === slot.head.at) return false;
+        for (let n = 0; n < k; n++) ring[(free + SLOTS - n) % SLOTS] = ring[(last + SLOTS - n) % SLOTS]; ring[(free + SLOTS - k) % SLOTS] = slot;
+      }
+    }
+    this.last = free; this.count = Math.min(KEPT, this.count + 1);
     if (go && slot.head.at >= go) this.passes.pass(slot.car.s, (slot.head.at - go) / 1000);
     return true;
   }

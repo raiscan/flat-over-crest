@@ -85,5 +85,5 @@ test('every circuit has somebody who is at home there, and whoever comes in a ra
 });
 test('a won final brings the car of that circuit, once it is finished', () => {
   const gold = (id: string) => (id === 'moose-1' ? 'gold' as const : id === 'croc-1' ? 'silver' as const : null); expect(circuitPrizes(TRACKS, gold)).toEqual(['flatpack']); const kept = store(), purse = () => new Purse(STAGES, () => null, () => kept as never, () => false, () => circuitPrizes(TRACKS, gold));
-  const had = CAR_SPEC.flatpack.soon; try { CAR_SPEC.flatpack.soon = true; expect(purse().owns('car:flatpack')).toBe(false); delete CAR_SPEC.flatpack.soon; expect(purse().owns('car:flatpack')).toBe(true); expect(purse().fresh).toContain('flatpack'); expect(purse().owns('car:cricket')).toBe(false); expect(purse().owns('car:biscuit')).toBe(true); expect(purse().buy('car:moonster')).toBe(false); } finally { if (had) CAR_SPEC.flatpack.soon = true; }
+  const had = CAR_SPEC.flatpack.soon; try { CAR_SPEC.flatpack.soon = true; expect(purse().has('car:flatpack')).toBe(false); delete CAR_SPEC.flatpack.soon; expect(purse().has('car:flatpack')).toBe(true); expect(purse().fresh).toContain('flatpack'); expect(purse().has('car:cricket')).toBe(false); expect(purse().has('car:biscuit')).toBe(true); expect(purse().buy('car:moonster')).toBe(false); } finally { if (had) CAR_SPEC.flatpack.soon = true; }
 });

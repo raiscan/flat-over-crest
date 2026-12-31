@@ -7,7 +7,7 @@ import { Purse } from '../../src/game/purse.ts';
 import { Ghost, Records, packGhost } from '../../src/game/records.ts';
 import { Shed } from '../../src/game/shed.ts';
 import { whole } from '../../src/game/showroom.ts';
-import { proper } from '../../src/net/proper.ts';
+import { properFromGuest } from '../../src/net/proper.ts';
 import { CLASS } from '../../src/shared/career.ts';
 import { PRICE, ROW, TRUCK_ROW, WON, sold } from '../../src/shared/prizes.ts';
 import { FOES } from '../../src/shared/foes.ts';
@@ -40,18 +40,18 @@ test('a truck is in no other list: no medal and no ghost number goes by it, and 
 const player = (things: string[] = [], coins = 1e6) => { const s = store(); s.kept.set('foc.v1.purse', JSON.stringify({ coins, cups: {}, things, fresh: [] })); const p = new Purse(STAGES, () => null, () => s); return { s, p, run: new DustRun(EVERY, p, () => s) }; };
 const BOUGHT = ['leek', 'millepiedi', 'kitchensink'] as const;
 
-for (const id of TRUCKS) test(`nobody sees ${CAR_SPEC[id].name} before Dust Run, buys it or borrows it`, () => {
+for (const id of TRUCKS) test(`nobody sees ${CAR_SPEC[id].name} before Dust Run or buys it`, () => {
   expect(CAR_SPEC[id].soon).toBeUndefined(); expect(GARAGE).not.toContain(id); const it = `car:${id}` as const, { p, run } = player();
   const unseen = () => { expect(p.offers(id)).toBe(false); expect(p.buy(it)).toBe(false); expect(p.has(it)).toBe(false); expect(p.coins).toBe(1e6); expect(p.fresh).not.toContain(id); }; unseen(); expect(run.opens('truck')).toBe(false); expect(run.begin(id)).toBe(false);
-  const now = new Records(() => store() as unknown as Storage).settings(), lent = p.borrow(now); unseen(); expect(p.allowed({ ...lent, car: id }).car).toBe('vesper'); p.handBack(now, true);
-  const says = (car: string) => proper({ t: 'entry', entry: { car, livery: { ...CAR_SPEC.vesper.works, number: 7, wrap: 'none' }, metal: 0, tyres: 'team', horn: 'own', real: false } }); expect(says(id)).toBe(true); // whoever has one brings it to the race of two
+  const now = new Records(() => store() as unknown as Storage).settings(); expect(p.allowed({ ...now, car: id }).car).toBe('vesper');
+  const says = (car: string) => properFromGuest({ t: 'entry', entry: { car, livery: { ...CAR_SPEC.vesper.works, number: 7, wrap: 'none' }, metal: 0, tyres: 'team', horn: 'own' } }); expect(says(id)).toBe(true); // whoever has one brings it to a race together
 });
 
 test('a medal on all eight stages brings Grandad alone, and from then on three more have a price, the weakest first', () => {
   expect(TRUCK_ROW).toEqual(['grandad', 'leek', 'millepiedi', 'kitchensink', 'daft']); expect([...TRUCK_ROW].sort()).toEqual([...TRUCKS].sort()); expect(TRUCK_ROW.map(id => PRICE.get(`car:${id}`) ?? 0)).toEqual([0, 20, 30, 35, 0]);
   const power = BOUGHT.map(id => kilowatts(tuningFor(id))); expect(power).toEqual([...power].sort((a, b) => a - b));
   for (const c of ['car', 'bike'] as const) {
-    const { p, run } = player(); run.marks[c].fill(1); run.prize(); expect(TRUCKS.filter(id => p.owns(`car:${id}`))).toEqual(['grandad']); expect(p.fresh).toEqual(['grandad']); expect(run.opens('truck')).toBe(true); expect(run.begin('grandad')).toBe(true);
+    const { p, run } = player(); run.marks[c].fill(1); run.prize(); expect(TRUCKS.filter(id => p.has(`car:${id}`))).toEqual(['grandad']); expect(p.fresh).toEqual(['grandad']); expect(run.opens('truck')).toBe(true); expect(run.begin('grandad')).toBe(true);
     expect(TRUCK_ROW.filter(id => p.offers(id))).toEqual([...BOUGHT]); expect(p.buy('car:daft')).toBe(false);
     for (const n of [1, 2, 3] as const) for (const id of TRUCKS) expect(p.buy(`engine:${id}:${n}`)).toBe(false);
   }
@@ -62,29 +62,28 @@ test('a truck goes on every rally road and on no circuit, whatever has been won'
   expect(instead('grandad', STAGES[0]!, { rwc: false, rxwc: false })).toBe('grandad'); expect(instead('grandad', TRACKS[0]!, { rwc: false, rxwc: false })).toBe('biscuit');
 });
 
-test('a truck is paid for once, stays, and is neither lent nor sold at the table of two', () => {
+test('a truck is paid for once and stays', () => {
   const { s, p, run } = player([], 49); run.marks.bike.fill(1); run.prize(); const now = new Records(() => store() as unknown as Storage).settings();
-  p.borrow(now); expect(p.has('car:grandad')).toBe(true); for (const id of BOUGHT) { expect(p.has(`car:${id}`)).toBe(false); expect(p.offers(id)).toBe(false); expect(p.buy(`car:${id}`)).toBe(false); } expect(p.coins).toBe(49); p.handBack(now, true);
+  expect(p.has('car:grandad')).toBe(true); for (const id of BOUGHT) { expect(p.has(`car:${id}`)).toBe(false); expect(p.offers(id)).toBe(true); } expect(p.coins).toBe(49);
   expect(p.buy('car:millepiedi')).toBe(true); expect(p.coins).toBe(19); expect(p.buy('car:millepiedi')).toBe(true); expect(p.coins).toBe(19); expect(p.offers('millepiedi')).toBe(false); expect(p.buy('car:leek')).toBe(false); expect(p.offers('leek')).toBe(true); /* one coin is missing */ expect(p.fresh).not.toContain('millepiedi');
-  const later = new Purse(STAGES, () => null, () => s); expect(later.owns('car:millepiedi')).toBe(true); expect(later.allowed({ ...now, car: 'millepiedi' }).car).toBe('millepiedi'); expect(later.allowed({ ...now, car: 'leek' }).car).toBe('vesper');
+  const later = new Purse(STAGES, () => null, () => s); expect(later.has('car:millepiedi')).toBe(true); expect(later.allowed({ ...now, car: 'millepiedi' }).car).toBe('millepiedi'); expect(later.allowed({ ...now, car: 'leek' }).car).toBe('vesper');
 });
 
 test('whoever had the trucks before they had a price keeps them, with every coin', () => {
   const four = ['leek', 'grandad', 'millepiedi', 'kitchensink'] as const, s = store(); // as the game of 28 December 2026 left it
   s.kept.set('foc.v1.purse', JSON.stringify({ coins: 12, cups: {}, things: ['horn:cow', ...four.map(id => `car:${id}`)], fresh: ['kitchensink'], given: 2026 })); s.kept.set('foc.v1.dust', JSON.stringify({ count: 1, marks: { car: Array(8).fill(3), bike: Array(8).fill(0), truck: Array(8).fill(0) }, best: { car: 3 }, on: null }));
   const p = new Purse(STAGES, () => null, () => s), run = new DustRun(EVERY, p, () => s), now = new Records(() => store() as unknown as Storage).settings();
-  for (const id of four) { expect(p.owns(`car:${id}`)).toBe(true); expect(p.offers(id)).toBe(false); expect(p.allowed({ ...now, car: id }).car).toBe(id); expect(run.begin(id)).toBe(true); run.giveUp(); } expect(p.coins).toBe(12); expect(p.fresh).toEqual(['kitchensink']); expect(p.owns('car:daft')).toBe(false);
-  run.marks.truck.fill(3); run.prize(); expect(p.owns('car:daft')).toBe(true); expect(p.coins).toBe(12);
+  for (const id of four) { expect(p.has(`car:${id}`)).toBe(true); expect(p.offers(id)).toBe(false); expect(p.allowed({ ...now, car: id }).car).toBe(id); expect(run.begin(id)).toBe(true); run.giveUp(); } expect(p.coins).toBe(12); expect(p.fresh).toEqual(['kitchensink']); expect(p.has('car:daft')).toBe(false);
+  run.marks.truck.fill(3); run.prize(); expect(p.has('car:daft')).toBe(true); expect(p.coins).toBe(12);
 });
 
-test('one motorbike is nobody’s: not for sale, not to borrow, not a word about it, until it is given', async () => {
+test('one motorbike is nobody’s: not for sale, not a word about it, until it is given', async () => {
   const id = 'toaster', thing = `car:${id}` as const; expect(WON.has(thing)).toBe(true); expect(PRICE.has(thing)).toBe(false); for (const n of [1, 2, 3] as const) expect(PRICE.has(`engine:${id}:${n}`)).toBe(false); expect(sold(id)).toBe(false); expect(mayEnter(id)).toBe(false);
   const s = store(), p = new Purse(STAGES, () => 'gold', () => s), now = new Records(() => store() as unknown as Storage).settings(); p.earn(1e6);
   expect(p.buy(thing)).toBe(false); expect(p.has(thing)).toBe(false); expect(p.fresh).not.toContain(id); expect(p.allowed({ ...now, car: id }).car).toBe('vesper');
-  const lent = p.borrow(now); expect(p.has('car:billycan')).toBe(true); expect(p.has(thing)).toBe(false); expect(p.allowed({ ...lent, car: id }).car).toBe('vesper'); p.handBack(now, true); // the table of two
   const home = `${import.meta.dir}/../../`, silent = [...new Bun.Glob('src/ui/**/*.ts').scanSync(home)].filter(f => !f.endsWith('scales.ts') /* the year of every vehicle */); expect(silent.length).toBeGreaterThan(20);
   for (const file of [...silent, 'README.md', 'docs/SHED.md']) expect((await Bun.file(home + file).text()).toLowerCase()).not.toContain(id);
-  p.give(id); for (const q of [p, new Purse(STAGES, () => null, () => s)]) { expect(q.fresh).toContain(id); expect(q.owns(thing)).toBe(true); expect(q.allowed({ ...now, car: id }).car).toBe(id); }
+  p.give(id); for (const q of [p, new Purse(STAGES, () => null, () => s)]) { expect(q.fresh).toContain(id); expect(q.has(thing)).toBe(true); expect(q.allowed({ ...now, car: id }).car).toBe(id); }
 });
 
 for (const id of TRUCKS) test(`a test drive in ${CAR_SPEC[id].name} leaves nothing behind`, () => {

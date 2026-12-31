@@ -6,7 +6,7 @@ import { MainMenu, RaceMenu } from '../../src/ui/menus.ts';
 
 beforeAll(open); afterAll(close);
 
-const ctx = { settings: () => structuredClone(DEFAULTS), open() {}, look() {}, host: { sound() {}, tracks: [], privateer: { on: false }, rxwc: { roads: [] }, two: null, purse: { coins: 0, cups: {}, fresh: [], has: () => true }, career: { away: null, leave() {} } } } as unknown as Ctx;
+const ctx = { settings: () => structuredClone(DEFAULTS), open() {}, look() {}, host: { sound() {}, tracks: [], privateer: { on: false }, rxwc: { roads: [] }, party: null, purse: { coins: 0, cups: {}, fresh: [], has: () => true }, career: { away: null, leave() {} } } } as unknown as Ctx;
 const shown = (menu: { el: HTMLElement }) => (menu.el as unknown as El).querySelector('.build')?.textContent;
 
 test('the main menu shows which build this is, and the page behind Race does not', () => {

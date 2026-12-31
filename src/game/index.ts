@@ -47,11 +47,12 @@ import { redOf, topOf } from '../ui/hud/scales.ts';
 import type {
   CareerView, DustView, HudFrame, PhotoParams, PrivateerView, RaceInfo, ReplayCommand, ReplayFrame, ResultsData, RwcView, SplitEvent, StartOptions, UIScreen,
 } from '../ui/types.ts';
-import type { Entry } from '../net/table.ts';
+import type { Entry } from '../net/party.ts';
 import { Signal } from '../net/wire.ts';
 import { CameraRig, DRIVE_CAMERAS, newCamera, type ViewMode } from './camera.ts';
 import { CarMedals, openWay, otherMedal } from './carmedals.ts';
 import { Career, tractor } from './career.ts';
+import { trouble } from '../net/line.ts';
 import { Duel } from './duel.ts';
 import { FoeDriver, LANE, mercyFor, NEWS, paceFor, steadyPace } from './foe.ts';
 import { Verge } from './verge.ts';
@@ -86,7 +87,7 @@ import { awardMedal, Calls, COUNTDOWN, DAZED, INTRO, lineTime, STEP, makePreview
 import { type LoadedStage, sameStage, Stages } from './stages.ts';
 
 /** pages that show the chosen car in the garage; behind the others lies the landscape */
-const HOME = new Set<UIScreen>(['who', 'menu', 'race', 'hills', 'tracks', 'career', 'privateer', 'rwc', 'rxwc', 'dust', 'two', 'ready', 'garage', 'shed', 'setup', 'stickers', 'shop', 'cups', 'prize', 'present', 'options', 'howto', 'pad', 'help']);
+const HOME = new Set<UIScreen>(['who', 'menu', 'race', 'hills', 'tracks', 'career', 'privateer', 'rwc', 'rxwc', 'dust', 'together', 'lobby', 'ready', 'garage', 'shed', 'setup', 'stickers', 'shop', 'cups', 'prize', 'present', 'options', 'howto', 'pad', 'help']);
 /** and those on which one walks round it */
 const ROUND = new Set<UIScreen>(['garage', 'shed', 'stickers', 'prize']);
 /** showroom pages that share the garage music */
@@ -141,7 +142,8 @@ interface GameTest {
   lend(car: CarId): void;
   now(): number;
   readonly world: WorldView | null;
-  /** two players: only on a page that came from tools/lan.ts */ readonly duel: Duel | null;
+  /** playing together: only where the house can be heard */ readonly duel: Duel | null;
+  /** makes the line to the others worse, for tests (src/net/line.ts) */ line(change: Partial<typeof trouble>): void;
   /** the car that the computer drives in a race */ readonly foe: FoeDriver | null; /** everybody else on a circuit */ readonly field: Field | null;
 }
 declare global { interface Window { game?: GameTest } }
@@ -163,7 +165,7 @@ class Rally {
   private readonly season = new Season(STAGES, this.purse, () => this.records.store); private readonly crossSeason = new Season(TRACKS, this.purse, () => this.records.store, RXWC);
   private readonly dust = new DustRun(EVERY, this.purse, () => this.records.store);
   /** the career for grown-ups. While its car is out, the settings of the normal game wait in `house`: nothing the privateer does reaches them, the times or the purse */
-  private readonly privateer = new Privateer(() => this.records.store, undefined, undefined, () => this.purse.owns('car:moonster'));
+  private readonly privateer = new Privateer(() => this.records.store, undefined, undefined, () => this.purse.has('car:moonster'));
   private house: Settings | null = null; private motor: Motor | null = null; private owned: Owned | null = null; private bare: string[] = []; private bruises = 0; private readonly fumes: [number, number] = [0, 0]; private newsAt = 0;
   private readonly stages = new Stages();
   private readonly audio = createAudio('assets/');
@@ -201,22 +203,22 @@ class Rally {
     get rival() { return race.current?.stage.spec.place === 'medina' && race.world?.company ? race.foe : null; },
   }))(this.tape, this);
   private readonly playback: ReplayFrame = { time: 0, duration: 0, playing: false, speed: 1, cameraName: REPLAY_VIEWS[0].name };
-  /** the other player in the house */
+  /** the others in the house */
   private readonly duel = Duel.find({
     start: spec => { void this.start(spec, { ghost: false }); },
     off: () => { this.quit(true); this.ui.toast('The other player has left'); },
-    changed: () => this.ui.twoChanged(),
+    changed: () => this.ui.partyChanged(),
   });
   private readonly rivalFrame: RivalFrame = { car: vehicleState(), id: 'vesper', livery: { primary: '', secondary: '', accent: '', number: 0, wrap: 'none' }, metal: 0, tyres: 'gravel', ringed: false, lights: { head: false, brake: false, reverse: false }, horn: false, hornKind: 'own', events: [], jumped: false };
   /** whoever is raced against by somebody who plays alone, from loading the stage until it is left, and the car with them in it */
   private against: Foe | null = null; private foe: FoeDriver | null = null; /** races lost in a row, below zero: won in a row */ private lost = 0;
   /** our stage stands, but nobody has said yet when it starts */
   private waiting: LoadedStage | null = null;
-  /** two players: the car picked while the start was on its way. It has to wait until this race is over */ private nextCar: CarId | null = null;
+  /** together: the car picked while the start was on its way. It has to wait until this race is over */ private nextCar: CarId | null = null;
   private readonly say = (clips: string[], urgent: boolean) => this.audio.speak(clips, urgent);
   private partner: Settings['coDriver'] = 'off';
 
-  private settings = this.purse.handBack(this.records.settings(), this.career.begun);
+  private settings = this.purse.mine(this.records.settings(), this.career.begun);
   /** A visit to the garage during a run must leave the same body on the road, on the film and at the other end of the table. */
   private activeTruck?: Livery;
   private activeCar: CarId = this.settings.car; /** the car on the road is a real one */ private activeReal = false;
@@ -362,10 +364,9 @@ class Rally {
       sound: sound => { try { this.audio.ui(sound); } catch (error) { console.warn('No sound', error); } }, // a silent button still has to work
       firstGesture: this.unlock,
       get pad() { return rally.input.host; },
-      two: this.duel && {
-        view: () => this.duel!.view(),
-        join: () => { const s = this.purse.borrow(this.settings); if (s !== this.settings) this.applySettings(s); this.duel!.join(this.entry()); },
-        leave: () => { this.duel!.leave(); this.applySettings(this.purse.handBack(this.settings, this.career.begun)); },
+      party: this.duel && {
+        view: () => this.duel!.view(), look: on => this.duel!.watch(on), newName: () => this.duel!.rename(),
+        host: () => this.duel!.host(this.entry(), this.settings.real), join: id => this.duel!.join(id, this.entry()), leave: () => this.duel!.leave(),
         ready: on => { if (on) this.applySettings(this.purse.allowed(this.settings)); this.duel!.ready(on); }, // the other computer has to know the car we shall really drive
         pick: spec => this.duel!.pick(spec),
         rest: () => { if (this.phase !== 'menu') this.quit(true); },
@@ -458,7 +459,7 @@ class Rally {
       settings(change) { rally.applySettings({ ...rally.settings, ...change }); return rally.settings; },
       lend(car) { rally.records.trying = rally.shed.trying = true; rally.purse.loan = car; rally.applySettings({ ...rally.settings, car }); rally.ui.toast('Only a test drive: nothing is saved.'); },
       now() { return rally.clock; },
-      get world() { return rally.world; }, get duel() { return rally.duel; }, get foe() { return rally.foe; }, get field() { return rally.field; },
+      get world() { return rally.world; }, get duel() { return rally.duel; }, line: change => { Object.assign(trouble, change); }, get foe() { return rally.foe; }, get field() { return rally.field; },
     };
     nextPicture(this.frame);
     void this.boot();
@@ -524,7 +525,7 @@ class Rally {
     }
     this.mount(); this.audio.setHorn(value.horn);
     if (this.screen === 'garage' && changed) { this.sheet(); this.audio.setCar(value.car, this.real, null, value.cars[value.car].body); }
-    if (!this.house) this.duel?.look(this.entry());
+    if (!this.house) this.duel?.look(this.entry(), this.settings.real);
     this.applyVolumes();
     this.vehicle?.setAids(this.aids);
     this.vehicle?.setAutoGears(value.autoGears);
@@ -579,7 +580,7 @@ class Rally {
     if (screen === 'privateer') return 'privateer';
     if (CHAMPS_MUSIC.has(screen)) return 'champs';
     if (screen === 'dust') return 'dust';
-    if (screen === 'two') return 'two';
+    if (screen === 'together' || screen === 'lobby') return 'two';
     return 'menu';
   }
 
@@ -699,7 +700,7 @@ class Rally {
     const s = this.owned.strain; return { ills: { ...s.ills }, side: s.side, metres: s.metres, seconds: this.ticks * STEP, hot: s.hot, spilt: s.spilt, blame: s.blame }; }
 
   /** what the other computer needs to know about our car */
-  private entry(): Entry { const s = this.settings; return { car: s.car, livery: liveryOf(s), metal: s.metal, tyres: this.fit.tyres, horn: s.horn, real: s.real, mate: mateOf(s.coDriver), ways: true }; }
+  private entry(): Entry { const s = this.settings; return { car: s.car, livery: liveryOf(s), metal: s.metal, tyres: this.fit.tyres, horn: s.horn, mate: mateOf(s.coDriver) }; }
 
   private openWay(s: StageSpec) { return openWay(s, this.records, this.carMedals, this.dust); }
 
@@ -854,7 +855,7 @@ class Rally {
   private stale(): boolean { return this.choice() !== this.built || this.current !== this.builtOn; }
   private built = ''; private builtOn: LoadedStage | null = null;
   private get fit(): Fit { return this.settings.cars[this.settings.car].fit; }
-  /** real cars: as the option says, and in a race of two as the table does. The licences were measured with the others, and stay with them; the career for grown-ups has real ones out of its own workshop */
+  /** real cars: as the option says, and in a race together as the host does. The licences were measured with the others, and stay with them; the career for grown-ups has real ones out of its own workshop */
   private get real(): boolean { return this.duel?.racing ? this.duel.real : this.settings.real && !this.house && this.career.away === null; }
   private get ceiling() { const e = this.privateer.event; return e?.limited ? CEILINGS[CLASSES.indexOf(classOf(e.id))] : undefined; }
   private build({ stage, ground }: { stage: StageData; ground: Ground }): Vehicle {
@@ -966,7 +967,7 @@ class Rally {
     this.syncPose();
     this.audio.music('none');
     const roads = { road: stage.road, once: stage.once, joker: stage.joker };
-    this.ui.stageReady({ spec: stage.spec, roads, dials: this.dials, preview, notes: stage.notes, record: this.record, ghost: !!this.ghost, rival: !!this.duel?.racing, against: this.foe?.who.name });
+    this.ui.stageReady({ spec: stage.spec, roads, dials: this.dials, preview, notes: stage.notes, record: this.record, ghost: !!this.ghost, rival: this.duel?.racing ? this.duel.rivalName : undefined, against: this.foe?.who.name });
     this.ui.go('drive');
     if (this.against && !this.foe) this.ui.toast(`${this.against.name} is stuck in traffic. You drive alone.`);
     this.greeting = this.welcome.words(id, stage.spec.place);
@@ -986,7 +987,7 @@ class Rally {
   /** the race of two is over for us: now the car that was picked too late for it. `stay`: the one on the road rolls on, for the other player may still be driving */
   private changeCar(stay = false): void { const { nextCar } = this; this.nextCar = null; if (!nextCar) return; if (stay) this.world?.drive(this.activeCar); this.applySettings({ ...this.settings, car: nextCar }); }
 
-  private quit(two = !!this.duel?.racing, to: 'two' | 'ready' | 'stages' | 'random' | 'privateer' | 'career' | 'rwc' | 'rxwc' | 'dust' | 'tracks' | 'hills' | 'menu' = two ? 'two' : this.door, failed = false): void {
+  private quit(two = !!this.duel?.racing, to: 'lobby' | 'ready' | 'stages' | 'random' | 'privateer' | 'career' | 'rwc' | 'rxwc' | 'dust' | 'tracks' | 'hills' | 'menu' = two ? 'lobby' : this.door, failed = false): void {
     const running = this.phase === 'running';
     const lost = !failed && this.hired && !this.requested?.spec.practice && (running || this.privateer.event?.kind === 'trial') && !this.privateer.retire(running ? this.toll : undefined);
     if (failed) this.requested = null;
@@ -1282,7 +1283,7 @@ class Rally {
           this.roseAt = this.clock;
           this.purse.roses();
           const frame = this.activeCar, body = bodyFor(frame, this.activeTruck?.body);
-          this.shed.rose = monster(frame) && body && !this.purse.owns('car:moonster') ? this.shed.catchRose(frame, body.id) : 'cheer';
+          this.shed.rose = monster(frame) && body && !this.purse.has('car:moonster') ? this.shed.catchRose(frame, body.id) : 'cheer';
           if (this.shed.won) this.purse.roses();
         }
         this.oleUntil = this.clock + CHEER;
@@ -1369,7 +1370,7 @@ class Rally {
     const car = this.activeCar, own = special(car) && !job && !this.duel?.racing ? { car, before: this.shed.best(car, recordKey(spec) + (heat ? '.one' : '') /* a heat has one lap; times under '.heat' are from when it had three */, time), counts: Object.fromEntries(this.shed.counts) } : null;
     if (justForFun) {
       this.audio.music('results');
-      if (this.duel?.racing) { this.duel.done(time); this.changeCar(true); this.ui.go('two'); this.audio.ui('finish'); return; }
+      if (this.duel?.racing) { this.duel.done(time); this.changeCar(true); this.ui.go('lobby'); this.audio.ui('finish'); return; }
       if (own && inShed(own.car)) {
         this.results.shed = { ...own, car: own.car };
         if (bodyFor(car, this.activeTruck?.body)?.jet) this.results.shed.jet = true;
@@ -1416,7 +1417,7 @@ class Rally {
     this.audio.music('results');
     if (locked && (medal || mine?.medal) && !this.records.trying) this.results.opened = this.openWay(spec) ?? undefined;
     if (isRecord && (medal || record)) this.tell(['newrecord'], true); else if (medal || won) this.tell(['praise' + (Math.floor(time * 10) % 6 + 1)], true);
-    if (this.duel?.racing) { this.duel.done(time); this.changeCar(true); this.ui.go('two', reward); this.audio.ui(medal ? 'medal' : 'finish'); return; }
+    if (this.duel?.racing) { this.duel.done(time); this.changeCar(true); this.ui.go('lobby', reward); this.audio.ui(medal ? 'medal' : 'finish'); return; }
     this.ui.go('results', this.results);
   }
 

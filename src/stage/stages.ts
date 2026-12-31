@@ -42,8 +42,10 @@ const NAMES: Record<OldPlace, [string[], string[]]> = {
 };
 
 /** any text gives a stage; the same text always gives the same one */
-export function randomStage(seedText: string, place?: PlaceId, length?: number, difficulty?: number): StageSpec {
-  const seed = seedFromText(seedText.trim().toLowerCase()), rng = new Rng(seed, 9), p = place ?? rng.pick(RANDOM), later = p in LATER ? LATER[p as keyof typeof LATER] : null, [a, b] = later?.names ?? NAMES[p as OldPlace], first = rng.pick(a), second = rng.pick(b), gap = later ? later.gap ?? '' : p === 'glen' ? ' ' : '';
+export const randomStage = (seedText: string, place?: PlaceId, length?: number, difficulty?: number): StageSpec => randomFrom(seedFromText(seedText.trim().toLowerCase()), place, length, difficulty);
+/** the same from the number that the text comes to. Without a place the dice choose one, and all that they say afterwards is different */
+export function randomFrom(seed: number, place?: PlaceId, length?: number, difficulty?: number): StageSpec {
+  const rng = new Rng(seed, 9), p = place ?? rng.pick(RANDOM), later = p in LATER ? LATER[p as keyof typeof LATER] : null, [a, b] = later?.names ?? NAMES[p as OldPlace], first = rng.pick(a), second = rng.pick(b), gap = later ? later.gap ?? '' : p === 'glen' ? ' ' : '';
   const name = first.toLowerCase() === second.trim().toLowerCase() ? first : first + gap + second, look = rng.pick(later?.looks ?? LOOKS_OF[p as OldPlace]), len = Math.round(rng.range(22, 42)) * 100, diff = Math.round(rng.range(0.15, 0.85) * 20) / 20;
   return { id: `random-${p}-${seed}`, name, place: p, look, seed, length: length ?? len, difficulty: difficulty ?? diff };
 }
