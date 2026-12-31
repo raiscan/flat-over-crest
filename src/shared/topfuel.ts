@@ -5,8 +5,8 @@ import { CAR_SPEC, DRAGSTERS, type Dragster, type Livery, type Vec3 } from '../c
 export const CORDS: Record<Dragster, Vec3> = {
   longstory: [0, .741, 4.05],
   flipflop: [0, .57, 2.5],
-  shedload: [0, .75, 1.6],
-  earlyriser: [0, .8, 1.95],
+  shedload: [-.365, 1.833, 1.67],
+  earlyriser: [0, .904, 1.95],
 };
 /** Nobody repaints them. */
 export const coat = (id: Dragster, number: number): Livery => ({ ...CAR_SPEC[id].works, number, wrap: 'none' });

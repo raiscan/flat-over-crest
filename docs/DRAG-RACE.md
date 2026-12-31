@@ -62,3 +62,11 @@ The wheels tell the paper how far the wind has blown, so the picture can run bac
 [Flip Flop](../art/range/flipflop.ts) has a pin across the toe and two holes in the foam, for the blower and the driver.
 The frame, the seat and the bucket stay down when the heel rises. The crab swings round the pin in its claw and the ticket turns on its string.
 Both cars share [an eight, a set of slicks and a rev counter](../art/range/nitro.ts). The green lamp beside it comes on at 6,900 rpm.
+
+[Shedload](../art/range/shedload.ts) has a jet down the left side and a stable door on the right.
+Six lengths of weathered timber make up the overlapping boards. The compressor and the vane turn with the front wheels.
+The [back door](../src/gfx/shed/shedload.ts) hangs from its top hinge and swings with the thrust. The felt still lifts when the driver cuts the jet.
+
+[Early Riser](../art/range/earlyriser.ts) has a V-twin on each side behind the cab. The engine pipes run inboard of the back wheels.
+At full pitch the rollers under the tail touch down and the belly reads the right way up from in front.
+[The hammer](../src/gfx/shed/earlyriser.ts) starts with the float. The cockerel raises his wings with the nose. Alternate bottles rock in opposite directions.
