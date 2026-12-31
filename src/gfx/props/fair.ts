@@ -5,6 +5,8 @@ import { landing, slide } from '../../shared/climb.ts';
 import { clamp, smoothstep } from '../../shared/mathx.ts';
 import type { Spectator } from './crowd.ts';
 import type { PropInstance } from './layout.ts';
+import { Grip } from './grip.ts';
+import { armLength, before, carry, face, grasp, handSize, put, reach, shoulder, sunk, V, wrist } from './hands.ts';
 
 export interface Duty {
   role: string;
@@ -126,29 +128,34 @@ export function direct(p: Spectator, race: CheeseFrame, car: VehicleState | null
   }
 }
 
-type Reach = (hand: number, weight: number, x: number, y: number, z: number, ex: number, ey: number, ez: number, roll?: number) => void;
-export function gesture(p: Spectator, reach: Reach) {
-  const job = p.duty;
+/** What the hands of a volunteer do, and of everybody who sees a cheese go by or smells one. Metres in the resting trunk, see hands.ts. */
+export function duty(p: Spectator, style: number, has: number) {
+  const job = p.duty, L = armLength(style), H = handSize(style), sx = shoulder(style, 0), sy = shoulder(style, 1), sz = shoulder(style, 2);
   if (!job) {
-    if (p.point && p.point < 0) reach(1, -p.point, -.29, .2, -.37, .6, -.9, .8, .8);
-    else if (p.point) reach(0, p.point, .43, .52, -.93, .7, -.6, 0);
+    if (p.point && p.point < 0) { // thumb and forefinger on the nose, if there is a hand to spare
+      const hand = has ? 0 : 1; before(0, .082, -.158);
+      if (has !== 3 && has !== 5) carry(hand, -p.point, style, Grip.Pinch, hand ? V[0] : -V[0], V[1], V[2], .86, 0, .51, -.12, 1, .10, .7, -1, .1);
+    } else if (p.point) { reach(0, p.point, sx + L * .38, sy + L * .46, sz - L * .80, .7, -.6, 0); face(0, p.point, .38, .48, -.80, -.5, -.8, 0); grasp(0, p.point, Grip.Point); }
     return;
   }
   if (job.role === 'starter') {
-    reach(1, 1, .42, -.78 + 1.68 * job.signal, -.45, .8, -.5, .1);
+    const up = job.signal; carry(1, 1, style, Grip.Pole, sx + L * (.16 + .20 * up), sy + L * (-.42 + 1.26 * up), sz - L * (.50 - .16 * up), .15, 1, -.25 + .15 * up, -.6, 0, -.8, .8, -.7, .2);
     return;
   }
   if (job.signal) {
-    for (let hand = 0; hand < 2; hand++) reach(hand, job.signal, .12, .61 - .85 * job.bend, -.78, .93, -.76, .1);
+    for (let hand = 0; hand < 2; hand++) { reach(hand, job.signal, sx + L * .12, sy + L * (.61 - .85 * job.bend), sz - L * .72, .93, -.76, .1); wrist(hand, job.signal, .2, -.2); grasp(hand, job.signal, Grip.Flat); }
     return;
   }
   const w = job.wheel;
   if (!w) return;
   const catchIt = job.role === 'catcher', power = catchIt ? smoothstep(-17, 10, w.z) : 1 - smoothstep(0, 34, w.age);
-  const dx = (w.x - p.x) / p.scale, dz = (w.z - p.z) / p.scale, r = CHEESES[w.kind].radius;
+  const dx = (w.x - p.x) / p.scale, dz = (w.z - p.z) / p.scale, r = CHEESES[w.kind].radius / p.scale;
   const c = Math.cos(p.yaw), s = Math.sin(p.yaw);
-  const x = c * dx - s * dz, z = c * dz + s * dx;
-  const y = (w.y - p.y) / p.scale - 1.43 + .43 * job.bend;
-  const up = clamp(y - r * (.46 - .76 * job.bend), -.56, .54);
-  for (let hand = 0; hand < 2; hand++) reach(hand, power, (x * (hand ? 1 : -1) + .06) * 1.86, up * 1.86, (z + r * (catchIt ? .83 : .53)) * 1.86, 1, -.8, .16, .6);
+  const x = c * dx - s * dz, z = c * dz + s * dx, y = (w.y - p.y) / p.scale + sunk(style, job.bend);
+  // Both hands lie on the rim, on the near half of it, each on its own side of the middle.
+  const up = clamp(sy + L * .1 - y, -r * .75, r * .75), back = Math.sqrt(Math.max(.04 * r * r, r * r - up * up));
+  for (let hand = 0; hand < 2; hand++) {
+    const ny = up / r, nz = back / r;
+    put(hand, power, style, 0, .085, .018 * H, (hand ? x : -x) + .055, y + up, z + back, -.25, nz, -ny, 0, -ny, -nz, 1, -.8, .16); grasp(hand, power, Grip.Hold);
+  }
 }

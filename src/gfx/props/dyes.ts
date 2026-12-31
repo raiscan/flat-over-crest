@@ -46,7 +46,7 @@ export const waterproof = [
 ];
 export const cotton = waterproof.slice();
 cotton[3] = [.437,.047,.026]; cotton[8] = [.826,.630,.043]; cotton[10] = [.444,.035,.067];
-export const skin = [[.63,.297,.178],[.268,.127,.073]];
+export const skin = [[.63,.297,.178],[.120,.050,.027]];
 
 // White, sand, sky, sage, brick, mustard, navy, rose, grey and teal.
 // Some pairs look like bare arms when mixed. Take the first thread in
@@ -56,7 +56,7 @@ export const shirts = [
   [.62,.40,.10], [.07,.11,.20], [.62,.35,.33], [.36,.38,.40], [.08,.30,.31],
 ];
 const cool = [2,0,1,3,6,8,9], deep = [2,0,3,6,8,9];
-const pairs = [cool, cool, [2,4], [4], cool, [6], deep, cool, [...cool,5], [9,0,1,2,3,4,6,8], [6,4], deep];
+const pairs = [cool, cool, [2,4], [4], cool, [8,2,3,4,9], deep, cool, [...cool,5], [9,0,1,2,3,4,6,8], [6,4], deep];
 export function thread(dye: number, wanted = Math.floor((dye+.5)*shirts.length/cotton.length)) {
   const choices = pairs[dye];
   return shirts[choices.includes(wanted) ? wanted : choices[0]];

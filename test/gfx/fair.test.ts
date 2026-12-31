@@ -1,15 +1,17 @@
 import { expect, test } from 'bun:test';
 import { updateSpectator } from '../../src/gfx/props/crowd.ts';
 import { direct } from '../../src/gfx/props/fair.ts';
+import { Grip } from '../../src/gfx/props/grip.ts';
 import { layOut } from '../../src/gfx/props/layout.ts';
 import { inHand, POSE_STRIDE, writePose } from '../../src/gfx/props/pose.ts';
+import { Jostle } from '../../src/gfx/props/room.ts';
 import { HILLS } from '../../src/shared/climb.ts';
 import { CameraRig, newCamera } from '../../src/game/camera.ts';
 import { act, KNOT } from '../../src/gfx/shed/bikes.ts';
 import type { Moment } from '../../src/gfx/shed/index.ts';
 import { offset } from '../../src/gfx/shed/crew.ts';
 import { FRAME } from '../../src/shared/bikes.ts';
-import type { SimEvent, Vec3 } from '../../src/contracts.ts';
+import type { SimEvent, Vec3, VehicleState } from '../../src/contracts.ts';
 import { CHEESES } from '../../src/shared/cheese.ts';
 import { LEVELS } from '../../src/shared/help.ts';
 import { HillBike } from '../../src/sim/climb.ts';
@@ -50,6 +52,25 @@ test('a flag, four people for the giant and one pair for each ordinary cheese', 
   expect(Math.abs(starter.x)).toBeGreaterThan(hill.width);
   expect(team.every(p => p.duty!.wheel !== wheel)).toBeTrue();
   expect(poses.every(Number.isFinite)).toBeTrue();
+});
+
+test('a smelly cheese: noses are held with the hand that is free', () => {
+  const { people } = layOut(stage, ground), race = new CheeseRun(hill, ground), a = new Float32Array(POSE_STRIDE), b = new Float32Array(POSE_STRIDE), seen = new Set<number>();
+  race.reset(2);
+  const grip = (d: Float32Array, side: number) => { const held = d[4 + (12 + side) * 8 + 7]; return held % 1 < .5 ? held >> 5 : held & 31; };
+  for (const p of people) {
+    if (p.duty || p.style > 15) continue;
+    const has = inHand(p), car = { pos: [0, p.y, p.z], vel: [0, 0, 0] } as unknown as VehicleState; seen.add(has);
+    writePose(a, 0, p, 30, true);
+    direct(p, { ...race.live, wheels: [], tick: 300, smell: 100 } as unknown as typeof race.live, car, ground);
+    expect(p.point).toBe(-1);
+    writePose(b, 0, p, 30, true);
+    const both = has === 3 || has === 5;
+    expect(grip(b, 0) === Grip.Pinch).toBe(!!has && !both);
+    expect(grip(b, 1) === Grip.Pinch).toBe(!has);
+    if (has) expect(grip(b, 1)).toBe(grip(a, 1)); // what they hold stays in the other one
+  }
+  expect(seen.size).toBeGreaterThan(4);
 });
 
 test('a quick retry and a rewind put the pair who jumped clear back at their wheel', () => {
@@ -225,4 +246,19 @@ test('the scarf stays on the rider when the push bike goes down on its side', ()
   }
   expect(bike.down!.fallen).toBeGreaterThan(1);
   expect(loose).toBeLessThan(1e-6);
+});
+
+test('two helpers never stand in one place, whichever wheels they are after', () => {
+  let least = 9, met = 0;
+  for (const [row,down] of [[1,false],[0,true]] as const) {
+    const { people } = layOut(stage, ground), race = new CheeseRun(hill, ground), jostle = new Jostle(people), team = people.filter(p => p.duty); race.reset(row, down);
+    for (let frame = 0; frame < 1200; frame++) {
+      race.step(0, false); race.step(0, false);
+      for (const p of people) { updateSpectator(p, ground, 1 / 60, null); direct(p, race.live, null, ground); }
+      jostle.step(ground);
+      for (const [i, p] of team.entries()) for (const q of team.slice(i + 1)) { const d = Math.hypot(p.x - q.x, p.z - q.z) / (p.scale + q.scale); if (d < .5) met++; least = Math.min(least, d); }
+    }
+  }
+  expect(met).toBeGreaterThan(100);
+  expect(least).toBeGreaterThan(.22);
 });

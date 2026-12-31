@@ -18,13 +18,25 @@ A new cloth costs 87,380 bytes including the smaller copies for distant views. M
 
 ![Spectators in the desert, in the snow, by a wet coast and in the stands of the Mud City, before in the top row and now below](crowd.webp)
 
-Choose a cut in [the four rows of clothes](../src/gfx/props/tailor.ts). Each row follows [the twenty sets of measurements](../src/gfx/props/pose.ts), starting at zero. A [worker](../src/crowd/worker.ts) fits the crew's two smaller patterns to those shoulders, elbows and knees while the road loads. [Faces and hands](../src/gfx/props/faces.ts) travel once, with different hats and mittens for the snow. When a hat moves on the [packed picture](../tools/portraits.ts), all three sets of coordinates go with it. [Outdoors](../src/gfx/props/outdoors.ts) gives the cloth its weave and [dyes.ts](../src/gfx/props/dyes.ts) chooses different jackets for neighbours. For a summer shirt, try a thread from its dye’s row. [The colour check](../test/props/clothes.test.ts) compares it to both bare arms in daylight and at sunset.
-
-The fingers are bent once, when [the builder](../art/props/people/make.py) stores the people. `shape_hands` in [hm.py](../art/props/people/hm.py) knows three thumbs: beside the fingers, round a can and across a fist. Look at a new hand from the thumb’s side. [The fitting test](../test/props/tailor.test.ts) turns red when one bends the wrong way.
-
-![A wave, a telephone, a flagpole, a cup and a winter glove, before in the top row and now below](hands.webp)
+Choose a cut in [the four rows of clothes](../src/gfx/props/tailor.ts). Each row follows [the twenty sets of measurements](../src/gfx/props/pose.ts), starting at zero. A [worker](../src/crowd/worker.ts) fits the crew's two smaller patterns to those shoulders, elbows and knees while the road loads. [Faces](../src/gfx/props/faces.ts) travel once, with different hats for the snow. So `bare_head` in [the builder](../art/props/people/make.py) only takes away skin that every one of somebody's hats covers. When a hat moves on the [packed picture](../tools/portraits.ts), all three sets of coordinates go with it. [Outdoors](../src/gfx/props/outdoors.ts) gives the cloth its weave and [dyes.ts](../src/gfx/props/dyes.ts) chooses different jackets for neighbours. For a summer shirt, try a thread from its dye’s row. [The colour check](../test/props/clothes.test.ts) compares it to both bare arms in daylight and at sunset.
 
 Try a crowded bend at speed, then photograph the back row. Check the sleeves with the flags up and the cuffs with the hands in pockets.
+
+## Give them something to hold
+
+Everybody at the road shares [one right hand](../art/props/people/hand.json). A left hand is its mirror image, and a glove is the same hand a little fatter.
+
+1. Build the thing in [things.ts](../src/gfx/props/things.ts) from boxes and round parts, and give it a tile of its own.
+2. Add a row to `BENDS` in [grip.ts](../src/gfx/props/grip.ts). It says in degrees how far each finger bends. `SEATS` says where the thing lies in that hand.
+3. Say in [gestures.ts](../src/gfx/props/gestures.ts) when it comes up and where to. `carry` takes the thing to a place, `before` finds the face, and `hips`, `belly` and `chest` say how far today's coat reaches.
+
+[hands.ts](../src/gfx/props/hands.ts) bends the arm to suit and keeps the elbows out of the ribs and out of the neighbours. [room.ts](../src/gfx/props/room.ts) moves people apart who would stand in one another, and lets nobody run through anybody, or into those on some low steps. On their way home they let each other by, and whoever has waited too long goes first.
+
+[crowd.ts](../src/gfx/props/crowd.ts) sends them out of a car's way on their own legs, as soon as its next 1.4 seconds would bring it too near. A car never touches anybody: whoever has not made it by the time it is there gets moved. Try a change with a car that leaves the road and heads for them. Straight past, it always looks fine.
+
+[The test](../test/props/hands.test.ts) dresses 288 people at random, lets them clap, drink, wave and run, and turns red when a hand goes into a coat, a leg or a face. It can't see whether a grip looks right. Look at a new one from the thumb’s side, in snow gloves too.
+
+![A telephone, a cup, an air horn, a flag and a hand beside a neighbour, before in the top row and now below](hands.webp)
 
 ## Check the fit
 

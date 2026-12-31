@@ -1,9 +1,10 @@
 import type { Device, Tex } from '../gl.ts';
-import { gesture } from './fair.ts';
 import { jumpLength, type Spectator } from './crowd.ts';
+import { gestures, mood } from './gestures.ts';
+import { arm, begin, border, head, measure, place, Q, ROOT, sunk } from './hands.ts';
+import { BACK, share } from './room.ts';
 
-const BONES = 12;
-const ROOT = 4;
+const BONES = 14;
 const FRAME = ROOT + BONES * 8;
 export const POSE_PREVIOUS = FRAME / 4;
 export const POSE_WIDTH = POSE_PREVIOUS * 2;
@@ -12,7 +13,7 @@ export const POSE_STRIDE = POSE_WIDTH * 4;
 /**
  * Where the joints of the twenty people are while their arms hang half out to the side, as they were modelled; written by
  * `art/props/people/make.py -- OUT --joints`. A row: y and z of hips and neck, then x y z of shoulder, elbow, wrist, hip, knee, ankle
- * (x = distance from the middle). Joints: 0 trunk, 1 head, 2 3 left arm, 4 5 right arm, 6 7 8 left leg, 9 10 11 right leg.
+ * (x = distance from the middle). Joints: 0 trunk, 1 head, 2 3 left arm, 4 5 right arm, 6 7 8 left leg, 9 10 11 right leg, 12 13 the hands.
  */
 const ROW = 22;
 const BODIES = [
@@ -40,54 +41,22 @@ const BODIES = [
 const STYLES = BODIES.length / ROW;
 export function measurements(style: number) { return BODIES.slice(style * ROW, (style + 1) * ROW); }
 
-/** For each person and arm: shoulder, elbow, wrist, both lengths, and the axes of upper arm and forearm (length, hinge). */
-const ARM = 23, arms = new Float64Array(STYLES * 2 * ARM);
-for (let style = 0; style < STYLES; style++) for (let side = 0; side < 2; side++) {
-  const from = style * ROW + 4, o = (style * 2 + side) * ARM, s = side ? 1 : -1;
-  for (let k = 0; k < 9; k++) arms[o + k] = BODIES[from + k] * (k % 3 ? 1 : s);
-  const ux = arms[o + 3] - arms[o], uy = arms[o + 4] - arms[o + 1], uz = arms[o + 5] - arms[o + 2], ul = Math.hypot(ux, uy, uz);
-  const fx = arms[o + 6] - arms[o + 3], fy = arms[o + 7] - arms[o + 4], fz = arms[o + 8] - arms[o + 5], fl = Math.hypot(fx, fy, fz);
-  const nx = uy * fz - uz * fy, ny = uz * fx - ux * fz, nz = ux * fy - uy * fx, nl = Math.hypot(nx, ny, nz);
-  arms.set([ul, fl, ux / ul, uy / ul, uz / ul, nx / nl, ny / nl, nz / nl, fx / fl, fy / fl, fz / fl], o + 9);
-}
+measure(BODIES, ROW);
 
-/** Quaternion that turns the rest axes (length a, hinge n) into the new ones (length b, hinge m), left in Q. */
-const Q = new Float64Array(4);
-function turnFrame(ax: number, ay: number, az: number, nx: number, ny: number, nz: number, bx: number, by: number, bz: number, mx: number, my: number, mz: number) {
-  const cx = ay * nz - az * ny, cy = az * nx - ax * nz, cz = ax * ny - ay * nx;
-  const dx = by * mz - bz * my, dy = bz * mx - bx * mz, dz = bx * my - by * mx;
-  const m00 = bx * ax + mx * nx + dx * cx, m01 = bx * ay + mx * ny + dx * cy, m02 = bx * az + mx * nz + dx * cz;
-  const m10 = by * ax + my * nx + dy * cx, m11 = by * ay + my * ny + dy * cy, m12 = by * az + my * nz + dy * cz;
-  const m20 = bz * ax + mz * nx + dz * cx, m21 = bz * ay + mz * ny + dz * cy, m22 = bz * az + mz * nz + dz * cz;
-  const trace = m00 + m11 + m22;
-  if (trace > 0) { const s = Math.sqrt(trace + 1) * 2; Q[0] = (m21 - m12) / s; Q[1] = (m02 - m20) / s; Q[2] = (m10 - m01) / s; Q[3] = s / 4; }
-  else if (m00 > m11 && m00 > m22) { const s = Math.sqrt(1 + m00 - m11 - m22) * 2; Q[0] = s / 4; Q[1] = (m01 + m10) / s; Q[2] = (m02 + m20) / s; Q[3] = (m21 - m12) / s; }
-  else if (m11 > m22) { const s = Math.sqrt(1 + m11 - m00 - m22) * 2; Q[0] = (m01 + m10) / s; Q[1] = s / 4; Q[2] = (m12 + m21) / s; Q[3] = (m02 - m20) / s; }
-  else { const s = Math.sqrt(1 + m22 - m00 - m11) * 2; Q[0] = (m02 + m20) / s; Q[1] = (m12 + m21) / s; Q[2] = s / 4; Q[3] = (m10 - m01) / s; }
-}
-
-/** Places a joint: its own turn (in Q) after its parent's, about the pivot j, which has moved to n in the parent's rest frame. */
-function place(data: Float32Array, base: number, joint: number, parent: number, jx: number, jy: number, jz: number, nx: number, ny: number, nz: number) {
-  let qx = Q[0], qy = Q[1], qz = Q[2], qw = Q[3], worldX = nx, worldY = ny, worldZ = nz;
-  if (parent >= 0) {
-    const o = base + ROOT + parent * 8;
-    const ax = data[o], ay = data[o + 1], az = data[o + 2], aw = data[o + 3];
-    const ux = 2 * (ay * nz - az * ny), uy = 2 * (az * nx - ax * nz), uz = 2 * (ax * ny - ay * nx);
-    worldX += data[o + 4] + aw * ux + ay * uz - az * uy;
-    worldY += data[o + 5] + aw * uy + az * ux - ax * uz;
-    worldZ += data[o + 6] + aw * uz + ax * uy - ay * ux;
-    const bx = qx, by = qy, bz = qz, bw = qw;
-    qx = aw * bx + ax * bw + ay * bz - az * by;
-    qy = aw * by - ax * bz + ay * bw + az * bx;
-    qz = aw * bz + ax * by - ay * bx + az * bw;
-    qw = aw * bw - ax * bx - ay * by - az * bz;
-  }
-  const tx = 2 * (qy * jz - qz * jy), ty = 2 * (qz * jx - qx * jz), tz = 2 * (qx * jy - qy * jx);
-  const i = base + ROOT + joint * 8;
-  data[i] = qx; data[i + 1] = qy; data[i + 2] = qz; data[i + 3] = qw;
-  data[i + 4] = worldX - jx - qw * tx - qy * tz + qz * ty;
-  data[i + 5] = worldY - jy - qw * ty - qz * tx + qx * tz;
-  data[i + 6] = worldZ - jz - qw * tz - qx * ty + qy * tx;
+/**
+ * A leg turns about its own length and its hip moves (ox, oz), but the foot stays on its place: how far forward and out to the right the leg
+ * has to swing then is left in `swung` and `spread`, and in `reach` how far under its hip the foot is. It pointed that way (was) and does so
+ * now (is), its shin turns on from there. Then its angles before, and the ways from hip to knee and from knee to foot.
+ */
+let swung = 0, spread = 0, reach = 0;
+function plant(was: number, is: number, on: number, thigh: number, inward: number, shin: number, kx: number, ky: number, kz: number, fx: number, fy: number, fz: number, ox: number, oz: number) {
+  const sb = Math.sin(shin), cb = Math.cos(shin), ct = Math.cos(thigh), tall = fz * sb - fy * cb - ky; let c = Math.cos(was), s = Math.sin(was);
+  const wide = kx + fx + tall * Math.sin(inward), deep = kz + fy * sb + fz * cb, x = wide * c + deep * s - ox, z = (deep * c - wide * s) * ct - tall * Math.sin(thigh) - oz;
+  c = Math.cos(on); s = Math.sin(on); const w = kx + fx * c + fz * s, d = kz + fy * sb + (fz * c - fx * s) * cb;
+  c = Math.cos(is); s = Math.sin(is); const across = (x - d * s) / c, back = d * c - across * s;
+  spread = Math.asin(Math.max(-1, Math.min(1, (across - w) / tall)));
+  swung = Math.asin(Math.max(-1, Math.min(1, (back * ct - z) / tall)));
+  reach = (tall * Math.cos(spread) - w * Math.sin(spread)) * Math.cos(swung) + back * Math.sin(swung);
 }
 
 /** A joint turned by three angles; x swings forward, z out to the right; the last three move the pivot. */
@@ -101,44 +70,21 @@ function bone(data: Float32Array, base: number, joint: number, parent: number, j
 }
 
 /**
- * What both hands are after: the wrist seen from the shoulder in arm lengths (x outward, y up, z back), where the elbow points
- * and how far the forearm is rolled. `reach` mixes the next wish into what is there.
+ * How far the clothes of the day reach, in metres: at the hips and at the waist to the side, at the belly and at the chest to the front, and the
+ * opening of the right pocket. Without a tailor everybody is in shirtsleeves.
  */
-const wish = new Float64Array(14);
-function reach(side: number, w: number, x: number, y: number, z: number, ex: number, ey: number, ez: number, roll = 0) {
-  if (w <= 0) return;
-  const o = side * 7, round = w * (1 - w) * Math.abs(y - wish[o + 1]) * 1.1; // a hand on its way up goes round in front, not through the shoulder
-  wish[o] += (x - wish[o]) * w; wish[o + 1] += (y - wish[o + 1]) * w; wish[o + 2] += (z - wish[o + 2]) * w - round;
-  wish[o + 3] += (ex - wish[o + 3]) * w; wish[o + 4] += (ey - wish[o + 4]) * w; wish[o + 5] += (ez - wish[o + 5]) * w;
-  wish[o + 6] += (roll - wish[o + 6]) * w;
-}
+export const FIT = 7;
+export type Figures = Float32Array;
+export const shirtsleeves: Figures = Float32Array.from({ length: STYLES * FIT }, (_, i) => {
+  const b = Math.floor(i / FIT) * ROW, x = BODIES[b + 4];
+  return [x + .045, x - .02, .165, .165, 0, 0, 0][i % FIT];
+});
 
-function arm(data: Float32Array, base: number, style: number, side: number) {
-  const o = (style * 2 + side) * ARM, w = side * 7, s = side ? 1 : -1, joint = 2 + side * 2;
-  const sx = arms[o], sy = arms[o + 1], sz = arms[o + 2], a = arms[o + 9], b = arms[o + 10], full = a + b;
-  let hx = wish[w] * s * full, hy = wish[w + 1] * full, hz = wish[w + 2] * full, d = Math.sqrt(hx * hx + hy * hy + hz * hz);
-  if (d < 1e-4) { hy = -full; hx = hz = 0; d = full; }
-  const len = Math.min(full * .992, Math.max(full * .34, d)); hx /= d; hy /= d; hz /= d;
-  let px = wish[w + 3] * s, py = wish[w + 4], pz = wish[w + 5]; const along = px * hx + py * hy + pz * hz;
-  px -= along * hx; py -= along * hy; pz -= along * hz; const pl = Math.sqrt(px * px + py * py + pz * pz) || 1; px /= pl; py /= pl; pz /= pl;
-  const u = (len * len + a * a - b * b) / (2 * len), h = Math.sqrt(Math.max(0, a * a - u * u));
-  const ex = hx * u + px * h, ey = hy * u + py * h, ez = hz * u + pz * h;
-  let nx = py * hz - pz * hy, ny = pz * hx - px * hz, nz = px * hy - py * hx;
-  turnFrame(arms[o + 11], arms[o + 12], arms[o + 13], arms[o + 14], arms[o + 15], arms[o + 16], ex / a, ey / a, ez / a, nx, ny, nz);
-  place(data, base, joint, 0, sx, sy, sz, sx, sy, sz);
-  const fx = (hx * len - ex) / b, fy = (hy * len - ey) / b, fz = (hz * len - ez) / b, roll = wish[w + 6] * s;
-  if (roll) {
-    const c = Math.cos(roll), t = Math.sin(roll), qx = fy * nz - fz * ny, qy = fz * nx - fx * nz, qz = fx * ny - fy * nx;
-    nx = nx * c + qx * t; ny = ny * c + qy * t; nz = nz * c + qz * t;
-  }
-  turnFrame(arms[o + 17], arms[o + 18], arms[o + 19], arms[o + 14], arms[o + 15], arms[o + 16], fx, fy, fz, nx, ny, nz);
-  place(data, base, joint + 1, 0, arms[o + 3], arms[o + 4], arms[o + 5], sx + ex, sy + ey, sz + ez);
-}
-
+/** Their heads are larger for their size. */
+export const child = (style: number) => style === 4 || style === 10 || style === 14;
 export const flagged = (style: number) => style === 3 || style === 12;
-const horned = (style: number) => style === 8 || style === 15;
+export const horned = (style: number) => style === 8 || style === 15;
 
-/** What the shader shows in the right hand: 1 a telephone, 2 a flag, 3 the camera with the long lens. */
 const ONE_ARM = 0, BOTH_ARMS = 1, CLAP = 2, FILM = 3, LEAN = 4, POINT = 5, HOP = 6;
 /** What somebody does when the car comes: no two neighbours the same, and only one in four throws up both arms. */
 function reaction(p: Spectator, q: number) {
@@ -153,23 +99,47 @@ function reaction(p: Spectator, q: number) {
     default: return q < .35 ? POINT : q < .85 ? LEAN : HOP;
   }
 }
-/** What is in the right hand: 1 a telephone, 2 a flag, 3 a long lens, 4 a cup. */
+/** What is in the right hand: 1 a telephone upright, 2 a flag, 3 a long lens, 4 a cup, 5 a telephone across, 6 an air horn, 7 a marshal's board. */
 export function inHand(p: Spectator) {
   if (p.duty && p.duty.role !== 'starter') return 0;
-  if (p.style >= 16) return p.style >= 18 ? 3 : 0;
+  if (p.style >= 16) return p.style >= 18 ? 3 : 7;
   if (flagged(p.style)) return 2;
-  if (horned(p.style)) return 0;
+  if (horned(p.style)) return 6;
   const kind = reaction(p, p.phase * 53.71 % 1);
-  return kind === FILM ? 1 : kind === LEAN ? 4 : 0;
+  return kind === FILM ? p.phase * 733.1 % 1 > .5 ? 5 : 1 : kind === LEAN ? 4 : 0;
 }
 
+/** How far somebody goes that way, with an arm beside or before the body. Behind it there is none. */
+function bulk(p: Spectator, x: number, z: number, figures: Figures) {
+  const s = Math.sin(p.yaw), c = Math.cos(p.yaw), back = x * s + z * c, o = p.style * FIT;
+  const a = (x * c - z * s) * (figures[o + 1] + .10), b = back * (back > 0 ? BACK : figures[o + 3] + .10); return Math.sqrt(a * a + b * b) * p.scale;
+}
+/** How much of the way to somebody else is their own: what both like to have, unless one of them is too broad for that. The other one gets the rest. */
+function half(p: Spectator, q: Spectator, x: number, z: number, d: number, figures: Figures) {
+  const own = bulk(p, x, z, figures), its = bulk(q, -x, -z, figures), mine = share(p, x, z);
+  return own + its > d ? d * own / (own + its) : Math.min(Math.max(d * mine / (mine + share(q, -x, -z)), own), d - its);
+}
+/** Tells the arms how much of the space between them and everybody next to them is theirs. The closer somebody squeezes past, the more an arm keeps to its own body. */
+function neighbours(p: Spectator, people: readonly Spectator[], data: Float32Array, trunk: number, figures: Figures) {
+  const s = Math.sin(p.yaw), c = Math.cos(p.yaw), qx = -data[trunk], qy = -data[trunk + 1], qz = -data[trunk + 2], qw = data[trunk + 3];
+  for (let k = 0, n = p.near?.length ?? 0, m = n + (p.beside?.length ?? 0); k < m; k++) {
+    const q = people[k < n ? p.near![k] : p.beside![k - n]]; let x = q.x - p.x, z = q.z - p.z; const d = Math.sqrt(x * x + z * z); if (d > 1.9 || d < .1 || Math.abs(q.y - p.y) > 1.2) continue;
+    x /= d; z /= d; const a = x * c - z * s, b = x * s + z * c; // that way in their own axes, then in those of the trunk, which leans
+    const tx = 2 * qy * b, ty = 2 * (qz * a - qx * b), tz = -2 * qy * a;
+    border(a + qw * tx + qy * tz - qz * ty, qw * ty + qz * tx - qx * tz, b + qw * tz + qx * ty - qy * tx,
+      half(p, q, x, z, d, figures) / p.scale - a * data[trunk + 4] - b * data[trunk + 6], Math.max(.03, Math.min(.10, .60 - 2 * d / (p.scale + q.scale))));
+  }
+}
+
+/** How fast the upper body turns on the hips at most, in radians a second. */
+const TWIST = 4;
 /** How wide the mouth opens for it. */
 const SHOUT = [.8, 1, .45, .12, .2, .65, 1];
 
 /** Each person's own small memory sits in the unused fourth numbers of the arm joints: since when they are excited, how much, and the last time. */
 const MOUTH = ROOT + 1 * 8 + 7, SINCE = ROOT + 2 * 8 + 7, LEVEL = ROOT + 3 * 8 + 7, LAST = ROOT + 4 * 8 + 7;
 
-export function writePose(data: Float32Array, id: number, p: Spectator, time: number, reset: boolean) {
+export function writePose(data: Float32Array, id: number, p: Spectator, time: number, reset: boolean, figures = shirtsleeves, people?: readonly Spectator[]) {
   const base = id * POSE_STRIDE, style = p.style % STYLES, B = style * ROW;
   if (!reset) data.copyWithin(base + FRAME, base, base + FRAME);
   const gait = Math.min(1, p.speed / 1.33), run = Math.min(1, Math.max(0, (p.speed - 1.4) / 3.7));
@@ -189,109 +159,67 @@ export function writePose(data: Float32Array, id: number, p: Spectator, time: nu
   else if (!awake) since = -1;
   else if (since < 0) since = time;
   const into = since < 0 ? -1 : time - since - 1.2 * own, want = into < 0 ? 0 : into % (hold + pause) < hold ? 1 : .12;
-  const pace = Math.max(0, time - data[base + LAST]) * (1.3 + 1.1 * own2);
+  const passed = reset ? 9 : Math.max(0, time - data[base + LAST]), pace = passed * (1.3 + 1.1 * own2);
   level = reset ? want : level + Math.max(-pace, Math.min(pace, want - level));
   data[base + SINCE] = since; data[base + LEVEL] = level; data[base + LAST] = time;
   level *= level * (3 - 2 * level); // arms neither start nor stop with a jerk
   const swing = time * (2.0 + p.phase * .7) + p.phase * 17.4;
   const wave = Math.sin(swing * 2.85), sway = Math.sin(swing * .7), breath = Math.sin(swing * .9);
   const thrill = level * (.45 + .55 * p.look) * still;
-  const camera = p.style >= 18, flag = flagged(p.style), horn = horned(p.style), marshal = p.style === 16 || p.style === 17;
-  const free = !flag && !horn && !marshal; // nothing in the right hand that would be in the way
-  const filming = kind === FILM ? still : 0;
   // The leap out of the way spreads the arms.
   const leap = fleeing ? jump : 0, joy = jump - leap;
-  const armsUp = kind === BOTH_ARMS || kind === HOP && own > .5 ? thrill : 0;
-  const oneArm = kind !== ONE_ARM ? 0 : flag ? Math.max(.72 * still, thrill) : marshal ? thrill * .8 : thrill;
-  const clapping = kind === CLAP || kind === HOP && own <= .5 ? Math.min(1, thrill * 1.3) : 0, pointing = kind === POINT ? thrill : 0;
+  const m = mood, clap = kind === CLAP || kind === HOP && own <= .5;
+  m.has = inHand(p); m.own = own; m.own2 = own2; m.own3 = own3; m.swing = swing; m.wave = wave; m.sway = sway; m.level = level; m.step = step;
+  m.still = still; m.walk = walk; m.run = run; m.leap = leap; m.joy = joy; m.thrill = thrill;
+  m.film = kind === FILM ? m.has === 3 ? Math.max(0, 1 - 2 * gait) : 1 : 0; m.clap = clap ? Math.min(1, thrill * 1.3) : 0; m.point = kind === POINT ? thrill : 0; m.one = kind === ONE_ARM ? thrill : 0;
+  m.both = kind === BOTH_ARMS || kind === HOP && !clap ? thrill : 0;
   const leaning = (kind === LEAN ? .36 : .04) * thrill;
-  const idle = still * (1 - jump) * (1 - knee), carry = own < .5 ? -1 : 1;
-  const hipShift = carry * (.018 + .028 * own2 + .006 * sway) * idle;
+  const idle = m.idle = still * (1 - jump) * (1 - knee), bears = own < .5 ? -1 : 1;
+  const hipShift = bears * (.018 + .028 * own2 + .006 * sway) * idle;
 
   data[base] = p.x;
-  data[base + 1] = p.y - knee * .43 * p.scale + (jump * (.23 + .12 * p.phase) + bounce * (.023 * walk + .052 * run)) * p.scale;
+  const down = sunk(style, knee);
+  data[base + 1] = p.y - down * p.scale + (jump * (.23 + .12 * p.phase) + bounce * (.023 * walk + .052 * run)) * p.scale;
   data[base + 2] = p.z;
   data[base + 3] = p.yaw;
   const pelvisY = BODIES[B], pelvisZ = BODIES[B + 1];
-  bone(data, base, 0, -1, 0, pelvisY, pelvisZ, -.20 * run - .04 * walk - .12 * jump - leaning + knee * .11 + .012 * breath, .06 * sway * idle + .10 * step * gait + (own3 - .5) * .22 * idle,
-    -carry * (.03 + .035 * own2) * idle + .012 * sway * idle, hipShift);
-  bone(data, base, 1, 0, 0, BODIES[B + 2], BODIES[B + 3], .06 * p.look + .10 * run - .10 * knee + .8 * leaning - .04 * breath * idle + .14 * joy + .05 * armsUp, p.head - (own3 - .5) * .22 * idle,
-    carry * .05 * idle + .035 * sway * idle);
+  // Who looks to the side turns the chest too, most of all with something before the eyes: then both arms reach it. But never all of a sudden, not even to run.
+  const loose = .06 * sway * idle + .10 * step * gait + (own3 - .5) * .22 * idle, was = 2 * Math.atan2(data[base + ROOT + 1], data[base + ROOT + 3]);
+  const twist = Math.max(was - TWIST * passed, Math.min(was + TWIST * passed, loose + p.head * (kind === FILM ? .55 : .2) * still)) - loose; m.head = p.head - twist;
+  bone(data, base, 0, -1, 0, pelvisY, pelvisZ, -.20 * run - .04 * walk - .12 * jump - leaning + knee * .11 + .012 * breath, loose + twist,
+    -bears * (.03 + .035 * own2) * idle + .012 * sway * idle, hipShift);
+  bone(data, base, 1, 0, 0, BODIES[B + 2], BODIES[B + 3], .06 * p.look + .10 * run - .10 * knee + .8 * leaning - .04 * breath * idle + .14 * joy + .05 * m.both, m.head - (own3 - .5) * .22 * idle,
+    bears * .05 * idle + .035 * sway * idle);
 
-  // Hands. Hanging loosely first, each arm a little differently.
-  const half = BODIES[B + 4] / (arms[(style * 2) * ARM + 9] + arms[(style * 2) * ARM + 10]); // the middle of the chest seen from a shoulder
-  const full = arms[style * 2 * ARM + 9] + arms[style * 2 * ARM + 10]; // the wrist of a hand in the pocket, seen from the shoulder
-  const pocketX = (BODIES[B + 13] + .055 - BODIES[B + 4]) / full, pocketY = (BODIES[B + 14] + .115 - BODIES[B + 5]) / full, pocketZ = (BODIES[B + 15] - .02 - BODIES[B + 6]) / full;
-  for (let side = 0; side < 2; side++) {
-    const o = side * 7, mine = side ? own : own3; wish.fill(0, o, o + 7);
-    reach(side, 1, .125 + .05 * mine, -.965 + .035 * mine, -.05 - .10 * own2 + .015 * sway, .3, -.05, 1, .35);
-    const busy = side === 1 && !free; // a horn, a flag or a board does not go into a pocket
-    const habit = (own2 * 7 + side * (own3 > .45 ? 0 : 2.6)) % 7;
-    if (own3 > .84 && free) reach(side, idle, -half + .05, -.70 + .03 * side, -.36, 1, -.25, .5, .5); // both hands folded before the belly
-    else if (habit < 3.2 && !busy) reach(side, idle, pocketX, pocketY, pocketZ, 1, 0, .9, .15); // in the pocket of the jacket
-    const swingArm = (side ? 1 : -1) * step;
-    reach(side, walk, .16, -.90, -.10 - .22 * swingArm, .3, 0, 1, .35);
-    reach(side, run, .10 - .10 * Math.max(0, swingArm), -.52 + .10 * swingArm, -.18 - .42 * swingArm, .35, -.3, 1, .3);
-  }
-  // a cup of something warm, held before the chest; nobody is thrilled all the time, so now and then a sip
-  if (kind === LEAN) {
-    const sip = Math.max(0, Math.min(1, (Math.sin(swing * .21 + own * 30) - .72) * 6)) * (1 - level) * idle;
-    reach(1, 1 - .7 * run, -half + .17, -.40 + .015 * sway, -.56, .6, -.8, .3, .75);
-    reach(1, sip, -half + .13, .02, -.50, .6, -1, .2, .75);
-  }
-  // clapping: palms meet before the chest
-  if (clapping > 0) {
-    const open = Math.max(0, Math.sin(swing * 4.4 + p.phase * 5)) * .20, high = -.18 + .22 * own2;
-    for (let side = 0; side < 2; side++) reach(side, clapping, -half + .055 + open * (side ? 1 : .8), high + (side ? .03 : -.02), -.62, .85, -.8, .15, .9);
-  }
-  // watching through a telephone, or the photographer behind the long lens
-  if (filming > 0) {
-    if (camera) {
-      reach(1, filming, -half + .16, .20, -.36, .8, -1, 0, .5);
-      reach(0, filming, -half - .01, .17, -.64, .35, -1, 0, 1.3);
-    } else {
-      // held low while nothing comes, up before the chin for the car
-      const up = .2 + .8 * level, high = -.34 + (.36 + .16 * own2) * up, out = -.60 - .12 * up;
-      reach(1, filming, -half + .22, high, out, .7, -1, 0, .7);
-      if (own3 > .6) reach(0, filming, -half + .20, high, out, .7, -1, 0, .7);
-    }
-  }
-  if (pointing > 0) { // at the car, with the arm on its side; when it has gone by the other arm takes over
-    const right = Math.min(1, Math.max(0, .5 - p.head * 2.5)), away = Math.sin(p.head) * .93, ahead = -Math.cos(p.head) * .93;
-    reach(1, pointing * right, -away, .06 + .05 * wave * own, ahead, .3, -1, .2, .5);
-    reach(0, pointing * (1 - right), away, .06 + .05 * wave * own, ahead, .3, -1, .2, .5);
-  }
-  if (armsUp > 0) for (let side = 0; side < 2; side++) {
-    const mine = side ? own : own3, pump = Math.sin(swing * 3.1 + mine * 2.4 + side * .5) * (1 - joy * .6);
-    reach(side, armsUp, .30 + .30 * mine + .06 * pump, .74 - .22 * mine + .12 * pump * mine + .05 * joy, -.24 + .12 * own2, 1, -.35, .05 + .3 * mine, .3);
-  }
-  if (oneArm > 0) {
-    const side = !free || own2 > .35 ? 1 : 0;
-    if (flag) reach(1, oneArm, .30 + .20 * wave * thrill, .60 + .10 * p.look, -.42, 1, -.6, .1, .2);
-    else if (horn) reach(1, oneArm, .30 + .10 * own, .78 + .04 * wave, -.22, 1, -.5, .1, .4); // the air horn, well away from the ears
-    else if (marshal) reach(1, oneArm, .34 + .06 * sway, -.10, -.62, .7, -1, .1, .4); // the board held out
-    else if (own3 > .5) reach(side, oneArm, .42 + .20 * wave, .70, -.24, 1, -.5, .1, .5); // waving
-    else reach(side, oneArm, .22, .52 + .24 * wave, -.40, .8, -.8, .1, .3); // a fist in the air
-  }
-  if (p.duty || p.point) gesture(p, reach);
-  if (leap > 0) { reach(0, leap, .72, .12, -.38, .4, -1, .3, .2); reach(1, leap, .66, .24, -.30, .4, -1, .3, .2); }
-  arm(data, base, style, 0); arm(data, base, style, 1);
+  head(Q, BODIES[B + 2], BODIES[B + 3], child(style) ? 1.13 : 1);
+  begin(passed, style, figures[style * FIT + 1], figures[style * FIT + 3], figures[style * FIT], pelvisY); if (people) neighbours(p, people, data, base + ROOT, figures);
+  gestures(p, style, figures, style * FIT, BODIES[B], BODIES[B + 2]);
+  const first = m.has ? 1 : 0; arm(data, base, style, first); gestures.together(style); arm(data, base, style, 1 - first);
 
   // The mouth: open for a shout, now and then a few words to a neighbour.
   const words = Math.max(0, Math.sin(swing * .31 + own * 40) - .55) * idle * (1 - level) * (p.style > 15 ? .3 : .9);
   data[base + MOUTH] = Math.min(1, SHOUT[kind] * thrill * (.72 + .28 * Math.sin(swing * 2.3 + own2 * 9)) + words * Math.abs(Math.sin(swing * 3.7)) + leap * .8);
 
-  // Legs: the feet stay where they are while the hips move over the leg that carries.
+  // Legs: the feet, and a knee on the ground, stay where they are while the hips move over the leg that carries, and while they turn with the chest.
   const hipX = BODIES[B + 13], hipY = BODIES[B + 14], hipZ = BODIES[B + 15], kneeX = BODIES[B + 16], kneeY = BODIES[B + 17], kneeZ = BODIES[B + 18], footX = BODIES[B + 19], footY = BODIES[B + 20], footZ = BODIES[B + 21];
-  const strideLength = .42 * walk + .89 * run, tilt = Math.atan2(hipShift, hipY - footY);
+  const strideLength = .42 * walk + .89 * run, ct = Math.cos(twist), st = Math.sin(twist), up = 1 - knee, turn = twist * up;
+  // Whoever kneels has one knee on the ground and a foot in front of it. That thigh swings along a little, or it would come out through the coat.
   for (let side = 0; side < 2; side++) {
-    const s = side ? 1 : -1, j = 6 + side * 3, forward = side ? -step : step, rests = s === carry ? 0 : idle;
-    const shin = -Math.max(0, side ? step : -step) * (.60 * walk + 1.14 * run) - (side ? .41 : .56) * jump - (side ? .88 : 1.16) * knee - rests * (.16 + .20 * own) - .05 * idle;
-    const thigh = forward * strideLength + (side ? .13 : .43) * jump + (side ? 1.48 : -.38) * knee + rests * (.10 + .16 * own) + .025 * idle;
-    const inward = -s * (.075 - .05 * own3 * idle - rests * .07 * own2) - tilt;
-    bone(data, base, j, -1, s * hipX, hipY, hipZ, thigh, (side ? -1 : 1) * (.06 + rests * .22 * own2), inward, hipShift);
-    bone(data, base, j + 1, j, s * kneeX, kneeY, kneeZ, shin, 0, 0);
-    bone(data, base, j + 2, j + 1, s * footX, footY, footZ, -(thigh + shin) * (rests ? 1 : .62 + knee * .38) - (rests ? 0 : 0), 0, -inward * .8);
+    const s = side ? 1 : -1, j = 6 + side * 3, forward = side ? -step : step, rests = s === bears ? 0 : idle;
+    const aside = s * hipX * (ct - 1) + (hipZ - pelvisZ) * st + hipShift, behind = (hipZ - pelvisZ) * (ct - 1) - s * hipX * st;
+    const lean = behind / (side ? kneeY - footY : hipY - kneeY), veer = side ? .3 * twist * knee : 0;
+    const shin = -Math.max(0, side ? step : -step) * (.60 * walk + 1.14 * run) - (side ? .41 : .56) * jump - (side ? .88 - 2.02 * lean : 1.16 + lean) * knee - rests * (.16 + .20 * own) - .05 * idle;
+    const thigh = forward * strideLength + (side ? .13 : .43) * jump + (side ? 1.48 - .73 * lean : lean - .38) * knee + rests * (.10 + .16 * own) + .025 * idle, inward = -s * (.075 - .05 * own3 * idle - rests * .07 * own2);
+    const aim = (side ? -1 : 1) * (.06 + rests * .22 * own2); swung = thigh; spread = inward; reach = hipY - footY;
+    if (still * up > 0 && (turn || hipShift)) {
+      plant(aim, aim + .9 * turn, -.4 * turn, thigh, inward, shin, s * (kneeX - hipX), kneeY - hipY, kneeZ - hipZ, s * (footX - kneeX), footY - kneeY, footZ - kneeZ, aside, behind);
+      swung = thigh + (swung - thigh) * still * up; spread = inward + (spread - inward) * still * up;
+    }
+    // The hip of the leg that rests sinks until its foot is on the ground, and so does the one over the knee.
+    const low = knee && !side ? thigh - lean * knee : thigh, sinks = (reach - hipY + footY + down) * idle + (hipY - kneeY) * (Math.cos(thigh) - Math.cos(low)) + (kneeZ - hipZ) * (Math.sin(thigh) - Math.sin(low));
+    bone(data, base, j, -1, s * hipX, hipY, hipZ, swung, aim + .9 * turn + veer, spread, aside, sinks, behind);
+    bone(data, base, j + 1, j, s * kneeX, kneeY, kneeZ, shin, -.4 * turn, -.6 * veer);
+    bone(data, base, j + 2, j + 1, s * footX, footY, footZ, -(swung + shin) * (rests ? 1 : .62 + knee * .38), -.5 * turn - veer, .6 * veer - spread * .8);
   }
   if (reset) data.copyWithin(base + FRAME, base, base + FRAME);
 }
@@ -306,7 +234,7 @@ export class Poses {
   private readonly bounds: { y: number; height: number };
   private readonly dirty: Uint8Array;
   private frame = 1; private time = 0;
-  constructor(private people: Spectator[]) {
+  constructor(private people: Spectator[], private figures = shirtsleeves) {
     const n = people.length;
     this.data = new Float32Array(POSE_STRIDE * Math.max(1, n));
     this.seen = new Uint32Array(n); this.posed = new Float64Array(n); this.moved = new Uint8Array(n);
@@ -323,7 +251,7 @@ export class Poses {
     // Stagger the smaller figures by their own phase. Never hold a leap or a duck.
     if (reset || p.escaping || p.hold || p.jump || p.duck || p.speed > .01
       || Math.floor(this.time * hz + p.phase) !== Math.floor(this.posed[i] * hz + p.phase)) {
-      writePose(this.data, i, p, this.time, reset);
+      writePose(this.data, i, p, this.time, reset, this.figures, this.people);
       this.posed[i] = this.time; this.moved[i] = 1;
     } else {
       if (!main || !this.moved[i]) return;

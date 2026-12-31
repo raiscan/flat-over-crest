@@ -1,7 +1,9 @@
 import type { Node, Part } from '../glb.ts';
 import { bind, hill, Panel, Piece, sole, stride, tau, unit, type Pattern } from '../people/cut.ts';
 import { UPPER, THIGH } from '../shed/crew.ts';
+import { handSize } from './hands.ts';
 import { measurements } from './pose.ts';
+import { inner, lay, standing, trunk } from './straps.ts';
 import { cuff, HEM, outside, outline } from './trim.ts';
 
 // Each top has two cutting directions, across the back and down the sleeve.
@@ -27,9 +29,9 @@ export type Wardrobe = keyof typeof racks;
 // with the shortest turn from vertical, shortening the arm between them, never across it.
 function fitting(style: number, weather: Wardrobe) {
   const b = measurements(style), top = racks[weather][style], broad = style === 2 || style === 8 || style === 15;
-  const slight = b[4] < .175, child = style === 4 || style === 10 || style === 14;
+  const slight = b[4] < .175, child = style === 4 || style === 10 || style === 14, hips = max(0,1.4*b[13]/b[4]-.84);
   const size = slight ? .89 : broad ? 1.12 : 1, width = b[4]/.19, height = (b[5]-b[0])/.45;
-  const hot = weather === 'warm', snow = weather === 'snow', short = top === Tee || top === Polo;
+  const hot = weather === 'warm', snow = weather === 'snow', short = top === Tee || top === Polo, hand = handSize(style);
   const light = short || top === Shirt, cropped = hot && (child || style === 5);
   const padding = light ? -.034 : snow ? .143 : top === Down ? .109 : top === Wool || top === Cardigan ? .012 : .053;
   // The idle hands go into pockets. The taller people have longer fingers.
@@ -64,7 +66,7 @@ function fitting(style: number, weather: Wardrobe) {
       const big = (broad ? .18 : child ? .075 : 0) * hill((h-.196)*5);
       const ease = (light ? .044 : slight ? .057 : .098)*hill((h-.178)*8);
       const full = (seat ? .97 : 1+padding+ease) + big;
-      const X = width*full + skirt*(.054 + (slight ? .056 : 0)), Z = size*full + skirt*(.107 + .243*min(1,abs(x)*6));
+      const X = width*full + skirt*(.054 + (slight ? .056 : 0) + hips), Z = size*full + skirt*(.107 + .243*min(1,abs(x)*6));
       const long = length*hang;
       out[i] += normal ? weight*x/X : weight*x*X;
       out[i+1] += normal ? weight*y/height : weight*(b[0] + h*height*(seat ? .67 : 1) - long);
@@ -76,10 +78,11 @@ function fitting(style: number, weather: Wardrobe) {
       if (panel === Panel.Skin) {
         const arm = (joint-1)%5 < 2;
         radius *= arm ? .829 : .89;
-        if (arm) {
-          const wrist = unit((-y-.067)*16), end = unit((-y-.115)*59);
-          radius *= 1-.19*wrist-.38*end;
-          y -= .012*wrist+.009*end;
+        if (arm) { // The arm reaches the first ring of the hand and turns in there, so that the wrist bends in the hand alone.
+          y = min(y,.31); // and it starts just inside the hem: further up it would come out through the cap of a sleeve that gives way
+          const slim = unit((.045-y)*10.5), wrist = unit((-y-.050)*14.5), end = unit((-y-.119)*77), own = 1-wrist;
+          radius = radius*(1-.09*slim)*own + hand*(.0265-.0090*end)*wrist/Math.hypot(x-m.x,z-m.z);
+          y = y*own + (hand*(.050-.006*end)/Math.hypot(m.dx,m.dy,m.dz)-.132)*wrist;
         } else y = max(y,-.838); // the runner has bare feet, the spectator has shoes
       } else if (panel === Panel.Trouser) {
         const lap = unit((y+.21)*6.6), hip = unit((y+.12)*12);
@@ -102,7 +105,7 @@ function fitting(style: number, weather: Wardrobe) {
   const pack = style >= 18 || weather !== 'market' && (style === 6 || style === 7 && !snow || style === 11 || style === 13);
   const scarf = !hot && weather !== 'market' && (style === 1 || style === 5 || style === 9 || style === 10 || style === 15 || style === 19 || snow && style === 2);
   const boots = snow || weather === 'wet' && (style === 1 || style === 2 || style === 4 || style === 5 || style === 10 || style === 12 || style === 17);
-  return (cut: Pattern, extra = false, far = false): Part => {
+  return (cut: Pattern, extra = false, far = false, worn?: Part): Part => {
     const { vertices: v, starts, index } = cut, bytes = new Int8Array(v.buffer, v.byteOffset, v.byteLength), f = new Float32Array(v.buffer, v.byteOffset, v.length/4);
     const from: number[] = [], at = new Int32Array(v.length/stride), ix: number[] = [];
     function add(start: Piece, end: Piece, only?: Panel) {
@@ -113,7 +116,7 @@ function fitting(style: number, weather: Wardrobe) {
           const p = index[k]*8, q = index[k+1]*8, r = index[k+2]*8;
           const low = min(f[p+5],f[q+5],f[r+5]);
           if (cropped && panel === Panel.Trouser && low > .56) continue;
-          if (panel === Panel.Skin && (start === Piece.Runner ? v[index[k]*stride+28] % 5 !== 1 : low > .81 || low < .46)) continue;
+          if (panel === Panel.Skin && (start === Piece.Runner ? v[index[k]*stride+28] % 5 !== 1 : low > .81 || low < .53)) continue; // the bare calf starts inside the turn-up
           if (panel === Panel.Tape && top === Field && low > .23 || panel === Panel.Sleeve && low > .563) continue;
           if (panel === Panel.Seat && low > -.025 || panel === Panel.Trouser && max(f[p+5],f[q+5],f[r+5]) < .04) continue;
           if (start === Piece.Wax && !(panel === Panel.Tape || panel === Panel.Pocket && (low < .13 || low > .23))) continue;
@@ -159,6 +162,9 @@ function fitting(style: number, weather: Wardrobe) {
       }
       if (panel === Panel.Scarf) { x *= .95; z *= .95; y -= .008; }
       if (panel === Panel.Tape) x *= .82;
+      if (panel === Panel.Edge && t < .021) { // The inside of the hem goes on up to the hips as a lining. One can see in there when a leg goes forward or a knee comes up.
+        x *= .4; z *= .5; t = y += .16;
+      }
       const arm = panel === Panel.Sleeve, leg = panel === Panel.Trouser || panel === Panel.Seat;
       const tile = panel === Panel.Skin ? Wear.Bare : panel === Panel.Stripe ? Wear.Turn : panel === Panel.Collar ? Wear.Rib :
         panel === Panel.Button ? Wear.Button : panel === Panel.Piping ? Wear.Fold :
@@ -189,10 +195,24 @@ function fitting(style: number, weather: Wardrobe) {
       color[4*j] = v[i+24]; color[4*j+1] = bones[a]*16+bones[b]; color[4*j+2] = v[i+30]; color[4*j+3] = tile;
       if (!a && !b && y < .19 && !leg && panel !== Panel.Hump && panel !== Panel.Webbing) {
         color[4*j+1] = x < 0 ? 6 : 9;
-        color[4*j+2] = Math.round(154*unit((.19-y)*5.6)*unit(abs(x)*9));
+        // A thigh that comes up lifts the front with it, or it would come out through the cloth. The back hangs more loosely.
+        const front = unit(.5-8*z);
+        color[4*j+2] = Math.round((170+40*front)*unit((.19-y)*(5.6+4*front))*unit(abs(x)*(6+12*front)));
       }
     }
-    return { material: 'cloth', position, normal, uv, color, index: Uint32Array.from(ix) };
+    const part = { material: 'cloth', position, normal, uv, color, index: Uint32Array.from(ix) };
+    // Straps and the flaps of slanting pockets lie on whatever cloth is under them and move with it.
+    if (worn) for (const tile of [Wear.Welt, Wear.Strap]) {
+      const corners: number[] = [], chest = new Float32Array(3*n), off = new Float32Array(n);
+      for (let j = 0; j < n; j++) if (color[4*j+3] === tile) {
+        const i = from[j]*stride, q = i/4;
+        fit(chest,3*j,...inner(f[q],f[q+1]),0,1,Panel.Webbing,false);
+        corners.push(j); off[j] = standing(v[i+25]);
+      }
+      const loose = (tile: number) => tile === Wear.Strap || tile === Wear.Welt || tile === Wear.Bag || tile === Wear.Scarf;
+      if (corners.length) lay(part,corners,chest,off,trunk(worn,loose),trunk(part,loose),tile === Wear.Strap);
+    }
+    return part;
   };
 }
 
@@ -202,7 +222,7 @@ export function tailor(levels: Pattern[], weather: Wardrobe) {
   const extra = [outside(1), outside(2)], far = outline();
   return racks[weather].map((_,i) => {
     const fit = fitting(i,weather);
-    const sizes = extra.map((trim,lod) => [fit(levels[lod]),fit(trim,true)]);
+    const sizes = extra.map((trim,lod) => { const worn = fit(levels[lod]); return [worn,fit(trim,true,false,worn)]; });
     if (i === 0 || i === 1 || i === 16) sizes.push([fit(far,false,true)]);
     return sizes;
   });
@@ -210,6 +230,7 @@ export function tailor(levels: Pattern[], weather: Wardrobe) {
 
 export function dress(faces: Node[], clothes: ReturnType<typeof tailor>) {
   return faces.map(n => {
+    if (!n.name.startsWith('person')) return n;
     const [id,lod] = n.name.slice(6).split('/').map(Number);
     return { ...n, parts: [...n.parts, ...clothes[id][lod]] };
   });
