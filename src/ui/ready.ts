@@ -133,7 +133,7 @@ export class ReadyScreen implements Screen {
     clear(this.help); add(this.help, [HELP_NAME[now.help], ...(now.help === 'custom' ? [] : [1, 2, 3, 4, 5].map(i => h('i', i <= HELP_LEVELS.indexOf(now.help) ? 'on' : '')))]);
     this.focus(0, false);
   }
-  private road(p: Parameters<typeof roadFacts>[1]): void { clear(this.facts); this.facts.append(...roadFacts(this.plan().spec, p, this.ctx.settings().units)); }
+  private road(p: Parameters<typeof roadFacts>[1]): void { const { spec } = this.plan(); clear(this.facts); this.facts.append(...roadFacts(spec, p, this.ctx.settings().units).slice(Number(isStrip(spec)) /* its name is its length */)); }
   private focus(i: number, sound = true): void {
     i = (i + this.cards.length) % this.cards.length; if (sound && i !== this.index) this.ctx.host.sound('move');
     this.index = i; this.cards.forEach((c, k) => toggle(c.el, 'is-focus', k === i)); this.note.textContent = this.cards[i]!.note();

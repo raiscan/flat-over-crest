@@ -35,6 +35,8 @@ Those pictures are the game itself, taken with its own photo mode.
 - **[Hill climb](docs/HILL-CLIMB.md).** Take a motorbike up a dune, through the mud or along a ledge. On the fourth hill, dodge the cheese on the way up and race it back down.
   Three tries, and one press puts you back at the gate. The push bike may have a go as well.
   Or leave the bikes behind and race anything in the garage up **The Nosebleed**, nearly seven kilometres of road from the lake to an observatory above the clouds.
+- **[Drag race](docs/DRAG-RACE.md).** Two lanes on an old airfield over a quarter of a mile, half a mile or the whole mile. Go on green and change gear on the light.
+  Put a sofa beside a tank and the slower one gets a head start.
 
 **Dust Run**
 
@@ -340,7 +342,7 @@ Those that put pictures together need ImageMagick.
 | `publish-check.ts` | the finished build, hosted and offline |
 | `two.ts` | a whole meeting of two players, both sides photographed at the same moment, also over a bad line (`tools/slow.ts`) |
 
-For the driving there are `tools/medals.ts --check` (the medal times), `tools/dust.ts` (the times for Dust Run),
+For the driving there are `tools/medals.ts --check` (the medal times), `tools/dust.ts` (the times for Dust Run), `tools/drag.ts` (the times for the drag strip),
 `tools/clumsy.ts` (drivers who keep the throttle down and turn a bit late), `tools/setups.ts` (what each kind of
 tyres, springs, gears and engine gains or loses) and `tools/career.ts` (finds roads that suit a lesson, measures what is possible on them).
 

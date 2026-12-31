@@ -138,7 +138,7 @@ export class StripsScreen implements Screen {
   }
   refresh(): void {
     const { rival } = this;
-    this.prompts.set([{ nav: 'ok', label: 'Race!' }, { nav: 'left', label: 'Distance', only: 'keys' }, { nav: 'tabL', pair: 'tabR', label: 'Rival', only: 'keys' }, ...(rival === 'fair' ? [] : [{ nav: 'up' as const, label: 'Head start', only: 'keys' as const }]), { nav: 'back', label: 'Race' }]);
+    this.prompts.set([{ nav: 'ok', label: 'Race!' }, { nav: 'left', label: 'Distance', only: 'keys' }, { nav: 'tabL', pair: 'tabR', label: 'Rival', only: 'keys' }, ...(rival === 'fair' ? [] : [{ nav: 'up' as const, label: 'Head start', only: 'keys' as const }]), { nav: 'back', label: 'Back' }]);
   }
   private update(): void {
     const { rival, spec, ahead } = this, { car, real } = this.ctx.settings(); this.tiles.forEach(({ el }, i) => toggle(el, 'is-focus', i === this.line));
