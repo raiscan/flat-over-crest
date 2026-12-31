@@ -160,7 +160,7 @@ export class LobbyScreen implements Screen {
     if (line === 'build') title = 'You can’t join yet';
     else if (line === 'full') { title = 'Full'; under = 'Both places are taken.'; }
     else if (line === 'left') { title = home ? 'You are home!' : 'Oh!'; under = 'The host has left.'; }
-    else if (line === 'silent') { title = 'Can’t connect'; under = 'Their game doesn’t answer. Ask a grown-up to check the firewall.'; }
+    else if (line === 'silent') { title = 'Can’t connect'; under = 'Their game doesn’t answer. Ask for help with the firewall.'; }
     else if (!me || line !== 'on') { title = home ? 'You are home!' : 'One moment'; under = 'Looking for the other computer …'; }
     else if (v.phase !== 'lobby' && home) { title = 'You are home!'; under = on.length ? still : ''; }
     else if (v.phase !== 'lobby') under = me.out ? 'They’re still driving. You’re in the next one.' : still;
