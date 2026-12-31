@@ -11,6 +11,7 @@ import { ActionBar, Form, Prompts, cycle, pageHead, type Ctx, type FormRow, type
 import { css } from './css.ts';
 import { NOSE_PARTS } from '../shared/nose.ts';
 import { hillById, hillTarget } from '../shared/climb.ts';
+import { isStrip, wordFor } from '../shared/strip.ts';
 import { Payout, PurseTag, confetti } from './cups.ts';
 import { clear, h, toggle } from './dom.ts';
 import { LOOK_NAME, QUALIFYING, delta, distance, medalWord, placeWord, speedValue, stageTime, stageTimeWhole, whereabouts } from './format.ts';
@@ -149,6 +150,12 @@ export const RACE_CSS = css`
 
 // ------------------------------------------------------------------------------------------------ loading
 
+const STRIP_TIPS = [
+  'Keep the gas down and change gear when the light turns green.',
+  'For a quicker start, hold the gas and the brake. Let go of the brake on green.',
+  'Press just as the light turns green, and the next gear is in twice as fast.',
+  'Whoever has the slower machine gets a head start.',
+];
 const TIPS = [
   'The more the arrow bends, the slower the corner.',
   'Green signs: keep your foot down. Red signs: brake hard.',
@@ -194,7 +201,14 @@ export class LoadingScreen implements Screen {
   refresh(): void { this.prompts.set(this.free ? [{ nav: 'back', label: 'Back' }] : []); }
   begin(spec: StageSpec, against?: string, heat = false): void {
     const hill = spec.hill && hillById(spec.id);
-    this.map.el.hidden = !!hill || !!spec.practice;
+    const strip = isStrip(spec); this.map.el.hidden = !!hill || !!spec.practice || strip;
+    if (strip) {
+      this.serial++; this.hasMap = true;
+      this.placeEl.textContent = 'Drag race'; this.name.textContent = wordFor(spec, this.ctx.settings().units === 'mph');
+      this.facts.textContent = against ? `You against ${against}` : '';
+      this.tipWord.textContent = 'How to be quick'; this.tip.textContent = STRIP_TIPS[this.tipIdx++ % STRIP_TIPS.length]!;
+      this.shots.show(spec.id); this.progress(0, 'Warming up the tyres'); return;
+    }
     if (spec.practice) {
       this.serial++; this.hasMap = true;
       this.placeEl.textContent = 'Test track'; this.name.textContent = spec.name;

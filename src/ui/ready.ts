@@ -9,6 +9,7 @@ import type { NavInput } from './types.ts';
 import { Prompts, pageHead, type Ctx, type Plan, type Screen } from './core.ts';
 import { css } from './css.ts';
 import { monster } from '../shared/monsters.ts';
+import { isStrip, wordFor } from '../shared/strip.ts';
 import { inShed } from '../shared/shed.ts';
 import { shedDoor, showDoor, trickFace, trickPic, trickWord } from './shed.ts';
 import { carPhoto } from './cups.ts';
@@ -110,7 +111,7 @@ export class ReadyScreen implements Screen {
   refresh(): void { showDoor(this.ctx, this.door, !this.plan().car); this.prompts.set([{ nav: 'ok', label: 'Choose' }, { nav: 'left', label: 'Move' }, { nav: 'back', label: 'Back' }]); }
   enter(): void {
     const { ctx } = this, now = ctx.settings(), { fit } = now.cars[now.car], own = CAR_SPEC[now.car], { spec, over, against } = this.plan(), wants = suits(spec).tyres, { portrait } = ctx;
-    clear(this.over); add(this.over, [h('div', 'foc-label sig', (over ?? whereabouts(spec)) + (spec.back ? '  ·  The other way' : '')), against ? h('div', 'foe', `You against ${against}`) : null]); this.name.textContent = spec.name; this.road(null);
+    clear(this.over); add(this.over, [h('div', 'foc-label sig', (over ?? whereabouts(spec)) + (spec.back ? '  ·  The other way' : '')), against ? h('div', 'foe', `You against ${against}`) : null]); this.name.textContent = isStrip(spec) ? wordFor(spec, now.units === 'mph') : spec.name; this.road(null);
     ctx.host.preview(spec).then(p => { if (this.plan().spec === spec) this.road(p); }, () => { /* the page works without */ });
     // the car as it stood in the garage a moment ago, in its own colours; otherwise its photograph
     const look = lookOf(now);

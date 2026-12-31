@@ -47,6 +47,7 @@ export class CameraRig {
   private recheck = 0;
   private time = 0;
   downhill?: SceneFrame['cheese'];
+  /** on the drag strip: whoever is in the lane on the right. The camera steps over a little so that both are in the picture */ rival?: VehicleState; private nudge = 0;
   private heading = 0;
   private aimHeading = 0;
   private aimPitch = 0;
@@ -492,12 +493,13 @@ export class CameraRig {
       const lean = Math.sign(aside), ax = side * Math.sin(this.heading), az = side * Math.cos(this.heading);
       if (lean) { const room = this.clearance(ax, az, -lean * az, lean * ax, 3 + speed * 0.15, distance + 1, this.rideY + height); this.room = cut || lean !== this.lean ? room : lerp(this.room, room, damp(room < this.room ? 9 : 1.5, dt)); }
       this.lean = lean; round = aside * Math.min(1, Math.asin(Math.min(1, this.room / distance)) / ASIDE); // round the car as far as there is room; the rest of the way only the look turns
-      const sin = Math.sin(this.heading - round), cos = Math.cos(this.heading - round);
-      this.placeArm(p[0] + side * sin * distance + (jitter + roar) * Math.sin(phase) * cos,
-        this.rideY + height + (jitter + roar) * Math.sin(phase * 1.17), p[2] + side * cos * distance - (jitter + roar) * Math.sin(phase) * sin, dt, cut);
+      const near = this.rival && !lookBack ? 1 - smoothstep(6, 46, Math.abs(this.rival.s - car.s + 2)) : 0, over = this.nudge = cut ? near : lerp(this.nudge, near, damp(1.6, dt));
+      const sin = Math.sin(this.heading - round), cos = Math.cos(this.heading - round), away = distance + .8 * over;
+      this.placeArm(p[0] + side * sin * away + (jitter + roar) * Math.sin(phase) * cos + 2.3 * over * az,
+        this.rideY + height + (jitter + roar) * Math.sin(phase * 1.17), p[2] + side * cos * away - (jitter + roar) * Math.sin(phase) * sin - 2.3 * over * ax, dt, cut);
       const heading = this.heading + corner * 0.33 - round;
       const ahead = side * (3 + speedMix * 3.3) * Math.min(1, this.distance / 2);
-      aim[0] = p[0] - Math.sin(heading) * ahead; aim[1] = p[1] + (board ? (far ? 1.65 : 1.43) + .31 * wings : roof ? far ? 1.94 : 1.6 : rack && !far ? .95 : behind ? bodyHeight * 0.62 : 0.8); aim[2] = p[2] - Math.cos(heading) * ahead;
+      aim[0] = p[0] - Math.sin(heading) * ahead + 1.2 * over * az; aim[1] = p[1] + (board ? (far ? 1.65 : 1.43) + .31 * wings : roof ? far ? 1.94 : 1.6 : rack && !far ? .95 : behind ? bodyHeight * 0.62 : 0.8); aim[2] = p[2] - Math.cos(heading) * ahead - 1.2 * over * ax;
       fov = (far ? 47 : roof || board ? 54 : rack ? 53 : 50) + speedMix * 9 + rush * 7;
     }
 

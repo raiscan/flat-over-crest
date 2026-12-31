@@ -46,6 +46,8 @@ import type { CupId, Grade, Reward, Thing } from '../shared/prizes.ts';
 import type { RwcResults } from '../shared/rwc.ts';
 import type { DustResults, DustRow } from '../shared/dust.ts';
 import type { DustRun } from '../game/dust.ts';
+import type { DragBook, DragCard, Opponent } from '../game/drag.ts';
+import type { StripRace } from '../game/strip.ts';
 import type { Bench, Strain } from '../sim/workshop.ts';
 
 // ---------------------------------------------------------------------------------------------- input
@@ -56,8 +58,8 @@ export type NavInput = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'start
 export type InputDevice = 'keyboard' | 'gamepad' | 'mouse' | 'touch';
 
 export type UIScreen =
-  | 'title' | 'who' | 'menu' | 'race' | 'hills' | 'tracks' | 'stages' | 'random' | 'ready' | 'garage' | 'shed' | 'setup' | 'stickers' | 'shop' | 'cups' | 'prize' | 'present' | 'options' | 'howto' | 'pad' | 'help'
-  | 'career' | 'privateer' | 'rwc' | 'rxwc' | 'dust' | 'two' | 'loading' | 'drive' | 'pause' | 'results' | 'hillScore' | 'replay' | 'photo';
+  | 'title' | 'who' | 'menu' | 'race' | 'hills' | 'strips' | 'tracks' | 'stages' | 'random' | 'ready' | 'garage' | 'shed' | 'setup' | 'stickers' | 'shop' | 'cups' | 'prize' | 'present' | 'options' | 'howto' | 'pad' | 'help'
+  | 'career' | 'privateer' | 'rwc' | 'rxwc' | 'dust' | 'two' | 'loading' | 'drive' | 'pause' | 'results' | 'hillScore' | 'slip' | 'replay' | 'photo';
 
 /** what is written on a controller's buttons: letters; a cross, a circle, a square, a triangle (`older`: the same, with another word beside them); letters the other way round; nothing we know */
 export type PadSigns = 'letters' | 'shapes' | 'older' | 'turned' | 'plain';
@@ -175,6 +177,7 @@ export interface TwoHost {
 
 export interface StartOptions {
   /** Start on the summit after winning the climb. */ down?: boolean;
+  /** on the drag strip: who comes to the other lane */ strip?: Opponent;
   /** Borrowed or chosen for this climb. The garage selection stays as it was. */ bike?: Bike;
   ghost: boolean;
   /** the test or rally of the career this is driven for */ career?: string;
@@ -195,6 +198,7 @@ export interface StartOptions {
 export interface HudFrame {
   climb?: Pick<HillBike, 'id' | 'height' | 'time' | 'hill' | 'end' | 'started' | 'down'> & { ease?: boolean; markS?: number };
   climbTry?: number;
+  /** on the drag strip: both lanes with their lights, borrowed like the poses */ strip?: StripRace;
   /** m/s along the car's nose (the interface converts to the chosen units) */
   speed: number;
   /** -1 reverse, 0 neutral, 1..6 */
@@ -457,6 +461,7 @@ export interface UIHost {
   /** the cars' own medals: how many a car has, and whether it has earned the golden sticker */
   medals?: { count(car: CarId): [gold: number, silver: number, bronze: number]; golden(car: CarId): boolean };
   readonly hillBook?: Pick<HillBook, 'best' | 'medal' | 'help' | 'down'>;
+  /** the drag strip: the best runs, and the machines the player may know about */ readonly drags?: Pick<DragBook, 'best' | 'medal'>; seen?(id: CarId): boolean;
   readonly purse: PurseView;
   readonly shed?: Pick<Shed, 'has' | 'open' | 'last' | 'remember' | 'knocks' | 'splashes' | 'best' | 'tried' | 'rose' | 'roses' | 'pending' | 'cheatRose' | 'uncover'>;
   /** Try one in the shed without changing the car for the next race. */
@@ -475,7 +480,7 @@ export interface UIHost {
   /** from the pause menu or results: same stage again */
   retry(): void;
   /** leave the stage; the host answers with ui.go('menu') */
-  /** `ready`: not to the menu, but to the page before the next event */ quit(to?: 'ready' | 'stages' | 'random' | 'tracks' | 'hills' | 'menu'): void;
+  /** `ready`: not to the menu, but to the page before the next event */ quit(to?: 'ready' | 'stages' | 'random' | 'tracks' | 'hills' | 'strips' | 'menu'): void;
   /** from results: the host shows the replay and calls ui.go('replay') */
   watchReplay(): void;
   replay(command: ReplayCommand): void;
@@ -545,6 +550,7 @@ export interface GameUI {
   go(screen: 'loading', data: { spec: StageSpec; /** whoever is raced against */ against?: string; /** on a circuit: the one lap for the place on the grid */ heat?: boolean }): void;
   go(screen: 'results', data: ResultsData): void;
   go(screen: 'hillScore', data: HillResult): void;
+  go(screen: 'slip', data: DragCard): void;
   go(screen: 'two', earned?: Reward): void;
   go(screen: Exclude<UIScreen, 'loading' | 'results'>): void;
 
@@ -574,6 +580,8 @@ export interface GameUI {
   settingsChanged(): void;
   /** hide or show the whole HUD (a player's choice, or for the host's own screenshots) */
   setHudVisible(visible: boolean): void;
+  /** the drag strip: the other one is home as well */
+  slipChanged(): void;
   /** something has changed at the table of two (UIHost.two.view()) */
   twoChanged(): void;
   /** straight from the wheel to photo mode; does nothing on any other screen */

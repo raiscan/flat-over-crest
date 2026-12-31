@@ -8,6 +8,7 @@ import { NOSE_PARTS } from '../shared/nose.ts';
 import { RUNNERS } from '../shared/cheese.ts';
 import { PLANKS } from '../shared/ascent.ts';
 import { hillTarget } from '../shared/climb.ts';
+import { isStrip } from '../shared/strip.ts';
 import { inShed } from '../shared/shed.ts';
 import { CAR_SPEC, type CarId, type PaceNote, type Settings } from '../contracts.ts';
 import type { HudFrame, RaceInfo, SplitEvent } from './types.ts';
@@ -410,7 +411,7 @@ export class Hud {
     this.club?.el.remove(); toggle(this.el, 'club', !!info.practice);
     this.club = info.practice && new ClubHud(info.practice, info.preview);
     if (this.club) this.el.firstElementChild!.appendChild(this.club.el);
-    const raid = standing(this.ctx.host.privateer); toggle(this.el, 'raid', !!raid); this.clockLabel.textContent = raid || 'Stage time';
+    const raid = standing(this.ctx.host.privateer); toggle(this.el, 'raid', !!raid); const strip = isStrip(info.spec); toggle(this.el, 'strip', strip); this.clockLabel.textContent = raid || (strip ? 'Time' : 'Stage time');
     toggle(this.el, 'hill', !!info.spec.hill); this.high = this.target = -1; toggle(this.ease, 'is-in', this.easing = false);
     this.dials = info.dials; this.fit(); if (info.spec.hill) this.drawPrompts(); this.signals.begin(!!info.dials?.blown);
     this.roads = info.roads; this.silver = info.preview.medals.silver; this.navigate();

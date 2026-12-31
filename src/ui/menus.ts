@@ -295,6 +295,7 @@ export class RaceMenu extends Doors {
       { name: 'Cups', blurb: 'Win cups, and get new cars.', shields: ctx.host.rxwc.roads.length ? ['rwc', 'rxwc'] : ['rwc'], act: () => ctx.open('cups', true) },
       ...(ctx.host.two ? [{ name: 'Two players', blurb: 'Two computers, one road. Race each other.', act: () => ctx.open('two') }] : []),
       { name: 'Hill climb', blurb: 'Ride a bike straight up a hill or race the clock on the mountain road.', act: () => ctx.open('hills') },
+      { name: 'Drag race', blurb: 'Two lanes and one green light. Change gear when it tells you to!', act: () => ctx.open('strips') },
       { name: 'Random stage', blurb: 'A brand-new road from a few words. Give the code to a friend and race the same one.', act: () => ctx.open('random', true) },
     ], [pageHead('Main menu / Race')], 'menu', 'Main menu');
   }

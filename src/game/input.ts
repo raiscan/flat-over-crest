@@ -121,7 +121,7 @@ export class GameInput {
     const at = performance.now(); if (e.repeat && (at - e.timeStamp > 100 || at - this.keyAt < 105)) return; this.keyAt = at;
     this.use('keyboard');
     this.keys.set(key, this.ui.screen);
-    if (this.ui.screen === 'hillScore' && key === 'KeyR') { this.actions.reset(); return; }
+    if ((this.ui.screen === 'hillScore' || this.ui.screen === 'slip') && key === 'KeyR') { this.actions.reset(); return; }
     if (driving && this.actions.skipIntro()) return;
     if (!driving || nav === 'start') {
       if (nav) this.ui.nav(nav, 'keyboard');
@@ -287,7 +287,7 @@ export class GameInput {
       if (pressed & UP) this.actions.photo();
       return;
     }
-    if (screen === 'hillScore' && (pressed & ROAD)) { this.actions.reset(); return; }
+    if ((screen === 'hillScore' || screen === 'slip') && (pressed & ROAD)) { this.actions.reset(); return; }
     let nav: NavInput | undefined;
     if (screen === 'title') { if (pressed || engaged && Math.max(state.lt, state.rt) > 0.5) this.ui.nav('ok', 'gamepad'); return; }
     if (pressed & OK) nav = 'ok';
