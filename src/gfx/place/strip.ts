@@ -85,7 +85,7 @@ export const strip: LaterLook = {
   ground: { ...ground([0.09, 0.10, 0.06], 0.95, [
     { name: 'coast_tarmac', size: 4, bump: 1, road: true }, { name: 'asphalt_edge', size: 3.4, bump: 1.1, road: true }, { name: 'gravel_pale', size: 1.9, bump: 1.4, road: true }, { ...day[3]!, tint: [0.78, 1.02, 0.58] },
     day[4]!, day[5]!, day[6]!, { name: 'grass_dry', size: 2.6, bump: 1, tint: [0.70, 0.86, 0.46] }], FIELD, { TARMAC: 1, SMOOTH: 1 }) },
-  airs: { strip_dusk: { ...dusk, sunSide: 0.55, exposure: 1.5, tint: [1.06, 0.98, 1.0], fog: { ...dusk.fog, density: 0.00045, haze: 0.00009, banks: 0.35 }, wet: 0, grade: grade(1.5, 1.2, 0.02), motes: 0, masts: [2.6, 2.37, 1.98] } },
+  airs: { strip_dusk: { ...dusk, sunSide: 0.55, exposure: 1.5, tint: [1.06, 0.98, 1.0], fog: { ...dusk.fog, density: 0.00045, haze: 0.00009, banks: 0.35 }, wet: 0, grade: grade(1.5, 1.2, 0.02), motes: 0, masts: [1.74, 1.58, 1.32] } },
   herds: [], birds: { loop: ['crow', 1.4, 5] }, extras: r => [new Strip(r)], sight: undefined,
   things: { models: 'island', also: 'rallycross', reach: { ...SEEN, stand: 1600 } },
   lay: layCircuit,
