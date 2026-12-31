@@ -217,46 +217,26 @@ test('the timer only queues new work and keeps a bounded number of voices throug
   }
 });
 
-test('only results asks for a recording, and a late decode or ending cannot replace the new menu', async () => {
+test('all eight procedural scores run without fetching recordings and clean up cleanly across switches', () => {
   const { advance, parts, ctx, bus, clock } = card();
-  const request = Promise.withResolvers<AudioBuffer>(), reads: string[] = [];
-  const library = { decode(_: unknown, name: string) { reads.push(name); return request.promise; } };
+  const reads: string[] = [];
+  const library = { decode(_: unknown, name: string) { reads.push(name); return Promise.reject(Error('unexpected')); } };
   const mixer: RallyAudio = Object.assign(Object.create(RallyAudio.prototype), {
-    ctx, buses: { music: bus }, now: () => clock.currentTime, library, musicTrack: 'none', musicRequest: 0,
+    ctx, buses: { music: bus }, now: () => clock.currentTime, library, musicTrack: 'none',
   });
-  mixer.music('menu');
-  const initial = parts.length;
-  mixer.music('menu');
-  expect(parts).toHaveLength(initial);
-  expect(parts.filter(p => p.to.has(bus))).toHaveLength(1);
-  advance(.1);
-  mixer.music('results'); mixer.music('none'); mixer.music('menu');
-  const recording = {} as AudioBuffer;
-  request.resolve(recording); await request.promise;
-  expect(parts.some(p => p.buffer === recording)).toBe(false);
-  advance(.5);
-  expect(parts.filter(p => p.to.has(bus))).toHaveLength(1);
-  mixer.music('results'); await request.promise;
-  const result = parts.find(p => p.buffer === recording)!;
-  expect(result.from).toBe(.5);
-  mixer.music('menu');
-  expect(result.until).toBeGreaterThan(.5);
-  advance(1.5);
-  expect(parts.filter(p => p.to.has(bus))).toHaveLength(1);
-  mixer.music('garage');
-  const garageCount = parts.length;
-  mixer.music('garage');
-  expect(parts).toHaveLength(garageCount);
-  advance(3);
-  expect(parts.filter(p => p.to.has(bus))).toHaveLength(1);
-  mixer.music('shed');
-  const shedCount = parts.length;
-  mixer.music('shed');
-  expect(parts).toHaveLength(shedCount);
-  advance(4.5);
-  expect(parts.filter(p => p.to.has(bus))).toHaveLength(1);
+  const rooms = ['menu', 'garage', 'shed', 'privateer', 'champs', 'dust', 'two', 'results'] as const;
+  let t = 0;
+  for (const room of rooms) {
+    mixer.music(room);
+    const count = parts.length;
+    mixer.music(room);
+    expect(parts).toHaveLength(count);
+    t += 1.5;
+    advance(t);
+    expect(parts.filter(p => p.to.has(bus))).toHaveLength(1);
+  }
   mixer.music('none');
-  advance(6.5);
+  advance(t + 2);
   expect(parts.every(p => !p.to.size)).toBe(true);
-  expect(reads).toEqual(['results', 'results']);
+  expect(reads).toEqual([]);
 });

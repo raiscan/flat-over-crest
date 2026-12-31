@@ -91,6 +91,8 @@ const HOME = new Set<UIScreen>(['who', 'menu', 'race', 'hills', 'tracks', 'caree
 const ROUND = new Set<UIScreen>(['garage', 'shed', 'stickers', 'prize']);
 /** showroom pages that share the garage music */
 const GARAGE_MUSIC = new Set<UIScreen>(['garage', 'setup', 'shop', 'stickers']);
+/** championship and circuit hubs that share the championships music */
+const CHAMPS_MUSIC = new Set<UIScreen>(['career', 'rwc', 'rxwc', 'tracks']);
 type Phase = 'menu' | 'intro' | 'countdown' | 'running' | 'finished' | 'replay';
 const freewheel: Controls = { ...neutral, handbrake: .3 };
 const rolling: Controls = { ...neutral, brake: 0.3 };
@@ -571,8 +573,14 @@ class Rally {
     });
   }
 
-  private homeMusic(screen: UIScreen = this.screen): 'menu' | 'garage' | 'shed' {
-    return screen === 'shed' ? 'shed' : GARAGE_MUSIC.has(screen) ? 'garage' : 'menu';
+  private homeMusic(screen: UIScreen = this.screen): 'menu' | 'garage' | 'shed' | 'privateer' | 'champs' | 'dust' | 'two' {
+    if (screen === 'shed') return 'shed';
+    if (GARAGE_MUSIC.has(screen)) return 'garage';
+    if (screen === 'privateer') return 'privateer';
+    if (CHAMPS_MUSIC.has(screen)) return 'champs';
+    if (screen === 'dust') return 'dust';
+    if (screen === 'two') return 'two';
+    return 'menu';
   }
 
   private sheet(): void {

@@ -8,9 +8,14 @@ import { Horn } from './horn';
 import { sound } from './foley';
 import { AudioLibrary, roadBeds } from './library';
 import type { Slice } from './library';
+import { champsMusic } from './champs-music';
+import { dustMusic } from './dust-music';
 import { garageMusic } from './garage-music';
 import { menuMusic } from './menu-music';
+import { privateerMusic } from './privateer-music';
+import { resultsMusic } from './results-music';
 import { shedMusic } from './shed-music';
+import { twoMusic } from './two-music';
 import { clamp, engineInput, filter, gain, level, panAt, readEngine, steer, tyreNoise, type Loop } from './nodes';
 import { OtherCar } from './other';
 import { Radio } from './radio';
@@ -22,6 +27,10 @@ import type { VoicePiece } from './voice';
 
 const volumes: Volumes = { master: 0.85, engine: 0.84, effects: 0.8, voice: 1, music: 0.6 };
 const channels = ['master', 'engine', 'effects', 'voice', 'music'] as const;
+const SCORES = {
+  menu: menuMusic, garage: garageMusic, shed: shedMusic, privateer: privateerMusic,
+  champs: champsMusic, dust: dustMusic, two: twoMusic, results: resultsMusic,
+} as const;
 export const impactSample: Record<HitKind, string> = {
   [Hit.Tree]: 'tree', [Hit.Rock]: 'rock', [Hit.Wall]: 'rock', [Hit.Barrier]: 'barrier', [Hit.Post]: 'post', [Hit.Bush]: 'bush', [Hit.Bale]: 'straw',
   [Hit.Building]: 'tree', [Hit.SnowBank]: 'land', [Hit.Fence]: 'fence', [Hit.Pole]: 'pole', [Hit.Block]: 'board', [Hit.Kerb]: 'land',
@@ -143,7 +152,6 @@ export class RallyAudio {
   private aside?: { group: GainNode; page: boolean; since: number };
   private musicTrack: MusicTrack = 'none';
   private score?: { gain: GainNode; stop(time: number): void };
-  private musicRequest = 0;
   private paused = false;
   private hidden = false;
   private previousBrakeLever = 0;
@@ -712,42 +720,13 @@ export class RallyAudio {
   get musicBus(): AudioNode { return this.buses.music; }
 
   music(track: MusicTrack): void {
-    if ((track === 'menu' || track === 'garage' || track === 'shed') && this.fair) { this.fair.stop(this.now()); this.fair = undefined; }
+    if (track !== 'none' && track !== 'results' && this.fair) { this.fair.stop(this.now()); this.fair = undefined; }
     if (track === this.musicTrack) return;
     this.musicTrack = track;
-    const id = ++this.musicRequest;
     this.score?.stop(this.now());
     this.score = undefined;
     if (track === 'none') return;
-    if (track === 'menu' || track === 'garage' || track === 'shed') {
-      const play = track === 'garage' ? garageMusic : track === 'shed' ? shedMusic : menuMusic;
-      this.score = play(this.ctx, this.buses.music, this.now());
-      return;
-    }
-    void this.library.decode(this.ctx, track).then(buffer => {
-      if (id !== this.musicRequest) return;
-      this.startScore(buffer);
-    }).catch(() => { if (id === this.musicRequest) this.musicTrack = 'none'; });
-  }
-
-  private startScore(buffer: AudioBuffer): void {
-    const now = this.now();
-    const source = this.ctx.createBufferSource();
-    const output = gain(this.ctx, this.buses.music);
-    source.buffer = buffer;
-    source.connect(output);
-    const score = { gain: output, stop(time: number) {
-      level(output.gain, 0, time, 0.15);
-      source.stop(time + 0.85);
-    } };
-    source.onended = () => {
-      source.disconnect();
-      output.disconnect();
-      if (this.score === score) this.score = undefined;
-    };
-    source.start(now);
-    level(output.gain, 0.9, now, 0.14);
-    this.score = score;
+    this.score = SCORES[track](this.ctx, this.buses.music, this.now());
   }
 
   setVolumes(next: Volumes): void {

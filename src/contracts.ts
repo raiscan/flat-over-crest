@@ -473,7 +473,7 @@ export interface GameAudio {
   setVolumes(v: Volumes): void;
 }
 
-export type MusicTrack = 'menu' | 'garage' | 'shed' | 'results' | 'none';
+export type MusicTrack = 'menu' | 'garage' | 'shed' | 'privateer' | 'champs' | 'dust' | 'two' | 'results' | 'none';
 
 // ------------------------------------------------------------------------------------------------ settings
 
