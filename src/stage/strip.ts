@@ -38,7 +38,7 @@ function cut(noise: Noise2) {
       height[o] = y - .05 * grass * smoothstep(0, 3, -hard(x, -z)) * (1 + rough);
       mask[4 * o + 1] = 255 * smoothstep(.10, .34, grove(noise, x, z));
       mask[4 * o + 2] = hard(x, -z) > .7 ? 255 : 0; // bare: nothing grows here and no stones lie about
-      mask[4 * o + 3] = 255 * grass * (aside < 70 ? .55 + .2 * rough : .8 + .2 * rough);
+      mask[4 * o + 3] = 255 * grass * (.55 + .25 * smoothstep(40, 120, aside) + .2 * rough);
     }
     return { level, ix, iz, height, d, s, mask };
   };

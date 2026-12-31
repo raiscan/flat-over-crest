@@ -94,7 +94,7 @@ float figure(vec2 p, int n) {
   if ((on & 8) != 0) d = min(d, stroke(p, vec2(0.18, 0.16), vec2(0.82, 0.16))); if ((on & 16) != 0) d = min(d, stroke(p, vec2(0.13, 0.94), vec2(0.13, 0.21))); if ((on & 32) != 0) d = min(d, stroke(p, vec2(0.13, 1.79), vec2(0.13, 1.06)));
   if ((on & 64) != 0) d = min(d, stroke(p, vec2(0.18, 1.0), vec2(0.82, 1.0))); return d;
 }
-/** four figures, so many of them behind the point; no noughts in front. p in widths of a figure */
+/** four figures, so many of them behind the point (hundredths only once the clock has stopped: nobody can read them before); no noughts in front. p in widths of a figure */
 float number(vec2 p, float value, int after) {
   p.x -= (p.y - 1.0) * 0.10; int k = int(floor(p.x / 1.28)); if (k < 0 || k > 3) return 9.0;
   int n = int(value * (after == 2 ? 100.0 : after == 1 ? 10.0 : 1.0) + 0.02), q = k == 0 ? n / 1000 : k == 1 ? n / 100 : k == 2 ? n / 10 : n; float d = figure(p - vec2(float(k) * 1.28, 0.0), q == 0 && 3 - k > after ? -1 : q % 10);
@@ -140,7 +140,7 @@ void lamp(inout Surf s, vec3 colour, float much) { s.model = MODEL_GLOW; s.albed
     }
   } else if (kind == ${FIGURES}) { // rows of small lamps
     vec4 L = vOwn.y < 0.5 ? uMine : uTheirs; bool live = vOwn.z == uStrip.x; float cell = 0.058, near = 1.0 - smoothstep(0.25, 0.6, px.x / cell); vec2 g = fract(q / cell) - 0.5, p = mix(q, (floor(q / cell) + 0.5) * cell, near);
-    float aa = mix(1.4 * px.x, 0.02, near), a = L.y >= 0.0 ? number((p - vec2(0.34, 0.88)) / 0.70 * vec2(0.80, 1.0), L.y, L.y < 99.995 ? 2 : 1) * 0.70 : 9.0, b = L.z > 0.0 ? number((p - vec2(1.74, 0.16)) / 0.29 * vec2(0.86, 1.0), L.z, 0) * 0.29 : 9.0;
+    float aa = mix(1.4 * px.x, 0.02, near), a = L.y >= 0.0 ? number((p - vec2(0.34, 0.88)) / 0.70 * vec2(0.80, 1.0), L.y, L.z > 0.0 && L.y < 99.995 ? 2 : 1) * 0.70 : 9.0, b = L.z > 0.0 ? number((p - vec2(1.74, 0.16)) / 0.29 * vec2(0.86, 1.0), L.z, 0) * 0.29 : 9.0;
     float on = live ? max(1.0 - smoothstep(0.085 - aa, 0.085 + aa, a), 1.0 - smoothstep(0.042 - aa, 0.042 + aa, b)) : 0.0, bulb = mix(0.62, 1.0 - smoothstep(0.30, 0.46, length(g)), near);
     vec3 tone = L.x > 5.5 ? vec3(1.0, 0.05, 0.03) : L.w > 0.5 ? vec3(0.08, 1.0, 0.24) : vec3(1.0, 0.50, 0.04);
     if (on * bulb > 0.03) lamp(s, tone, 17.0 * on * bulb); else { s.albedo = vec3(0.012) + 0.02 * bulb; s.rough = 0.35; }
