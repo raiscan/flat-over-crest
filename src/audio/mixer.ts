@@ -1,5 +1,5 @@
 import { CAR_SPEC, Hit, PLACES, Surface, limitOf } from '../contracts';
-import type { AudioFrame, CarId, CoDriverId, HitKind, HornKind, OwnEngine, PlaceId, SimEvent, Thud, UiSound, VehicleState, Volumes } from '../contracts';
+import type { AudioFrame, CarId, CoDriverId, HitKind, HornKind, MusicTrack, OwnEngine, PlaceId, SimEvent, Thud, UiSound, VehicleState, Volumes } from '../contracts';
 import { factsOf } from '../shared/places';
 import { createEngine, voiceOf, type Engine } from './engine';
 import type { EngineId } from './engine-model';
@@ -8,7 +8,9 @@ import { Horn } from './horn';
 import { sound } from './foley';
 import { AudioLibrary, roadBeds } from './library';
 import type { Slice } from './library';
+import { garageMusic } from './garage-music';
 import { menuMusic } from './menu-music';
+import { shedMusic } from './shed-music';
 import { clamp, engineInput, filter, gain, level, panAt, readEngine, steer, tyreNoise, type Loop } from './nodes';
 import { OtherCar } from './other';
 import { Radio } from './radio';
@@ -139,7 +141,7 @@ export class RallyAudio {
   private page = 0;
   /** words beside the road: somebody says who they are, or a page is read out. The next ones cut them short, and so does every message */
   private aside?: { group: GainNode; page: boolean; since: number };
-  private musicTrack: 'menu' | 'results' | 'none' = 'none';
+  private musicTrack: MusicTrack = 'none';
   private score?: { gain: GainNode; stop(time: number): void };
   private musicRequest = 0;
   private paused = false;
@@ -709,16 +711,17 @@ export class RallyAudio {
 
   get musicBus(): AudioNode { return this.buses.music; }
 
-  music(track: 'menu' | 'results' | 'none'): void {
-    if (track === 'menu' && this.fair) { this.fair.stop(this.now()); this.fair = undefined; }
+  music(track: MusicTrack): void {
+    if ((track === 'menu' || track === 'garage' || track === 'shed') && this.fair) { this.fair.stop(this.now()); this.fair = undefined; }
     if (track === this.musicTrack) return;
     this.musicTrack = track;
     const id = ++this.musicRequest;
     this.score?.stop(this.now());
     this.score = undefined;
     if (track === 'none') return;
-    if (track === 'menu') {
-      this.score = menuMusic(this.ctx, this.buses.music, this.now());
+    if (track === 'menu' || track === 'garage' || track === 'shed') {
+      const play = track === 'garage' ? garageMusic : track === 'shed' ? shedMusic : menuMusic;
+      this.score = play(this.ctx, this.buses.music, this.now());
       return;
     }
     void this.library.decode(this.ctx, track).then(buffer => {

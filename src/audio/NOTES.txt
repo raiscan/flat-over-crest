@@ -51,11 +51,11 @@ The shed (shed.ts, tricks.ts, foley.ts)
   shapes each puff with two moving mouth resonances. Each board prepares just its own passenger. Changing the passenger
   cancels the old takes and leaves the motor running. A fall loses the top notes on the way out and gets them back on the way in.
 
-Music in the menus (menu-music.ts)
-- 48 bars at 134 beats a minute. The bass stays on D. The top part moves between the minor and major third.
-  The kit is made once per context. The clock counts sixteenths and leaves the room and the echoes ringing across bar one.
-- Live play queues the next fifth of a second. An offline context queues the whole piece on the same clock.
-  Both go through the music control, so the score still steps back for a voice or an engine in the garage.
+Music in the menus (menu-music.ts, garage-music.ts, shed-music.ts)
+- Main menus (menu-music.ts): 48 bars at 134 beats a minute. The bass stays on D; the top part moves between the minor and major third.
+- Garage, setup, shop and stickers (garage-music.ts): 32 bars at 84.89 beats a minute. Staggered breakbeat, A–E–G bass, hollow synth replies and a 350/360 ms stereo echo. Keeps playing across those four pages without restarting.
+- Behind the garage (shed-music.ts): 32 bars at 90 beats a minute in G major. Two-octave organ, rounder middle register, right-panned struck-string replies, chromatic walking bass, left reed harmony and hand percussion.
+- Each builds its kit once per context and runs on a shared audio clock with effects ringing across bar one. Live play queues ahead; an offline context queues the whole piece on the same clock. Both go through the music control, so each score still steps back for a voice or an engine in the garage.
 - Results still plays results.mp3. The old menu.mp3 stays on disk for comparison.
 
 Delivered

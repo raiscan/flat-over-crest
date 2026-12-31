@@ -469,9 +469,11 @@ export interface GameAudio {
   crank(): void;
   /** how hard it has banged in the exhaust since the last call, 0..1: our engine, or the other player's. Whoever draws the flames asks */
   bang(other?: boolean): number;
-  music(track: 'menu' | 'results' | 'none'): void;
+  music(track: MusicTrack): void;
   setVolumes(v: Volumes): void;
 }
+
+export type MusicTrack = 'menu' | 'garage' | 'shed' | 'results' | 'none';
 
 // ------------------------------------------------------------------------------------------------ settings
 

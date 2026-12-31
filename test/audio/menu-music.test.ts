@@ -49,7 +49,7 @@ function card(seconds?: number, sampleRate = 44100) {
       return { duration: frames / sampleRate, getChannelData: (i: number) => data[i] };
     },
     createPeriodicWave() { return {}; },
-    ...Object.fromEntries(['Gain', 'BiquadFilter', 'Delay', 'StereoPanner', 'Convolver', 'WaveShaper', 'Oscillator', 'BufferSource']
+    ...Object.fromEntries(['Gain', 'BiquadFilter', 'Delay', 'StereoPanner', 'ChannelMerger', 'Convolver', 'WaveShaper', 'Oscillator', 'BufferSource']
       .map(kind => ['create' + kind, make(kind)])),
   });
   const bus = new Part('music'), ctx = clock as unknown as BaseAudioContext;
@@ -222,8 +222,20 @@ test('only results asks for a recording, and a late decode or ending cannot repl
   expect(result.until).toBeGreaterThan(.5);
   advance(1.5);
   expect(parts.filter(p => p.to.has(bus))).toHaveLength(1);
+  mixer.music('garage');
+  const garageCount = parts.length;
+  mixer.music('garage');
+  expect(parts).toHaveLength(garageCount);
+  advance(3);
+  expect(parts.filter(p => p.to.has(bus))).toHaveLength(1);
+  mixer.music('shed');
+  const shedCount = parts.length;
+  mixer.music('shed');
+  expect(parts).toHaveLength(shedCount);
+  advance(4.5);
+  expect(parts.filter(p => p.to.has(bus))).toHaveLength(1);
   mixer.music('none');
-  advance(2);
+  advance(6.5);
   expect(parts.every(p => !p.to.size)).toBe(true);
   expect(reads).toEqual(['results', 'results']);
 });
