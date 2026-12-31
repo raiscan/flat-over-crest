@@ -49,6 +49,7 @@ export class Duel {
   /** the race we gave up last: the table may still talk about it */
   private left = 0;
   private jumps = 0;
+  /** counts what we send: on some lines one message overtakes the other */ private sent = 0;
   /** both cars as they stood on the table when this race began: whatever is chosen, wiped or bought meanwhile is for the next one */
   private cars: [mine: Entry | null, theirs: Entry | null] | null = null;
   private sentAt = 0;
@@ -135,7 +136,7 @@ export class Duel {
   send(car: VehicleState, at: number, signals: number): void {
     if (this.alone || at < this.sentAt + BEAT - 2) return;
     this.sentAt = Math.max(this.sentAt + BEAT, at - BEAT);
-    this.link.sendPose(writePose({ at: at + this.link.clock.ahead, race: this.racing, signals, jump: this.jumps }, car, this.pose));
+    this.link.sendPose(writePose({ at: at + this.link.clock.ahead, race: this.racing, signals, jump: this.jumps, no: this.sent++ }, car, this.pose));
   }
 
   /** once per picture: the other car as it is at this moment of our clock */
