@@ -27,8 +27,9 @@ vec3 mast(float i) { float s = FIRST + i * EVERY, side = mod(i, 2.0) * 2.0 - 1.0
 float past(vec3 rel, vec3 v, vec4 pos, vec4 turn, vec4 size) {
   if (pos.w < 0.5) return 1.0; vec3 h = vec3(size.x, size.w * 0.5, size.y) * vec3(0.94, 0.9, 0.96), p = rel - (pos.xyz - uCam.xyz); if (dot(p, p) > 900.0) return 1.0;
   p = qinv(turn, p) - vec3(0.0, h.y + 0.2, 0.0); if (rel.y + uCam.y > 0.05 && all(lessThan(abs(p), h + 0.16))) return 1.0;
-  vec3 d = qinv(turn, v), t = 1.0 / (d + (1.0 - step(1e-6, abs(d))) * 1e-6), a = (-h - p) * t, b = (h - p) * t, lo = min(a, b), hi = max(a, b);
-  return 1.0 - 0.92 * smoothstep(0.0, 0.8, (min(hi.x, min(hi.y, hi.z)) - max(max3(lo), 0.0)) * length(d));
+  vec3 d = qinv(turn, v), t = 1.0 / (d + (1.0 - step(1e-6, abs(d))) * 1e-6), a = (-h - p) * t, b = (h - p) * t, hi = max(a, b); float enter = max(max3(min(a, b)), 0.0), leave = min(hi.x, min(hi.y, hi.z)); if (leave <= enter) return 1.0;
+  vec3 rim = h - abs(p + d * (0.5 * (enter + leave))); // halfway through: light that only just catches the nose, the tail or a side finds less of a car there than of a box
+  return 1.0 - 0.92 * smoothstep(0.0, 0.8, (leave - enter) * length(d)) * smoothstep(0.0, 0.55, rim.z) * smoothstep(0.0, 0.3, rim.x);
 }
 /** what a lamp throws into the air along this line of sight, up to whatever stands behind */
 float halo(vec3 at, vec3 dir, float len) { float along = dot(at, dir), h = sqrt(max(dot(at, at) - along * along, 0.0) + 0.5); return max(0.0, (atan((len - along) / h) + atan(along / h)) / h - 0.16); }
