@@ -51,6 +51,13 @@ test('a car driver can ride at once and keeps the car', () => {
   expect(starts[1].ghost).toBe(false);
 });
 
+test('a scooter from the shed does not push in front of a bike that can win a medal', () => {
+  const { page, starts } = rider('vesper', ['vesper', 'margherita', 'conker']);
+  page.nav('ok'); expect(starts[0].bike).toBe('conker');
+  page.nav('tabL'); page.enter(); page.nav('ok'); expect(starts[1].bike).toBe('margherita'); // chosen by hand it stays
+  const parked = rider('margherita', ['margherita', 'conker']); parked.page.nav('ok'); expect(parked.starts[0].bike).toBe('margherita');
+});
+
 test('choose any available solo bike, and only those, with the two shoulder buttons', () => {
   const { page, starts, where, settings } = rider('mousetrap', [...ALL_CARS]);
   const bikes = Object.keys(FRAME).filter(solo);
