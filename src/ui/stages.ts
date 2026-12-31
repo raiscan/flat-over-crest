@@ -196,6 +196,9 @@ export class Shots {
   }
 }
 
+/** whose photograph a road shows: its own, or for a random one that of the road which looks most like it */
+export const shotOf = (own: readonly StageSpec[], spec: StageSpec): string | null => spec.place === 'nose' ? spec.id : (own.find(q => q.id === spec.id.replace(/-back$/, '')) ?? own.find(q => q.look === spec.look) ?? own.find(q => q.place === spec.place))?.id ?? null;
+
 /** a lap: alone, alone in the evening, or behind somebody */
 const WAYS: readonly number[] = [0, 1, 2];
 

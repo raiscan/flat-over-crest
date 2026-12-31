@@ -23,7 +23,7 @@ import { RouteMap } from './route.ts';
 import { dustLine, dustTable, trucksLine } from './dust.ts';
 import { rwcLine, rxwcLine } from './rwc.ts';
 import type { Series } from './shields.ts';
-import { Shots, rivalry } from './stages.ts';
+import { Shots, shotOf, rivalry } from './stages.ts';
 
 export const RACE_CSS = css`
 /* ---------- loading */
@@ -229,12 +229,11 @@ export class LoadingScreen implements Screen {
     this.facts.textContent = [distance(spec.length, this.ctx.settings().units), LOOK_NAME[spec.look], against && `You against ${against}`].filter(Boolean).join('  \u00b7  ');
     const club = this.ctx.host.privateer?.driving, exam = club && this.ctx.host.privateer.book.event;
     const lesson = spec.place === 'nose' ? 'The dam is the quickest bit. Brake before the rock at the far end.' : exam && exam.kind === 'test' && exam.id === 'i3' ? EXAM.i3[1] : lessonOf(spec, heat);
-    const car = this.ctx.settings().car, other = this.ctx.host.two?.view().other?.car;
+    const car = this.ctx.settings().car, other = this.ctx.host.party?.view().others[0]?.car;
     this.tip.textContent = raid ? 'Take care of the car. It has to get you home as well.' : inShed(car) ? `Try the horn.  ·  ${trickWord(this.ctx, car)}` : lesson ?? TIPS[(club ? this.ctx.host.privateer.book.week : this.tipIdx) % TIPS.length];
     if (!inShed(car) && !(other && inShed(other)) && !lesson && !club) { this.tipIdx++; try { localStorage.setItem('foc.ui.tip', String(this.tipIdx % TIPS.length)); } catch { /* fine */ } }
     this.map.clear(); this.hasMap = false;
-    const own = this.ctx.host.stages; // a random stage borrows the photograph of the fixed one that looks most like it
-    this.shots.show(spec.place === 'nose' ? spec.id : (own.find(q => q.id === spec.id) ?? own.find(q => q.look === spec.look) ?? own.find(q => q.place === spec.place))?.id ?? null);
+    this.shots.show(shotOf(this.ctx.host.stages, spec));
     this.progress(0, 'Unfolding the map');
     const mine = ++this.serial;
     this.ctx.host.preview(spec).then(p => { if (mine === this.serial) this.setPreview(p); }, () => { /* no map */ });

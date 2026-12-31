@@ -69,7 +69,7 @@ The little bars above the footprints show how much breath is left. On the flat t
 
 ## The onesies
 
-Choose **Co-driver** just below **Car** in the Piggyback garage. It’s the same choice as in **Options**. You can even pause on the road and change there. The face on the Fly button tells you who’s on your shoulders. Choose **Nobody** for a quiet pig. At the table of two, each of you picks your own. Change it during a race of two and the new onesie goes on for the next one.
+Choose **Co-driver** just below **Car** in the Piggyback garage. It’s the same choice as in **Options**. You can even pause on the road and change there. The face on the Fly button tells you who’s on your shoulders. Choose **Nobody** for a quiet pig. When you play together, each of you picks your own. Change it during a race and the new onesie goes on for the next one.
 
 | Co-driver | Onesie | Co-driver | Onesie |
 |---|---|---|---|
@@ -105,7 +105,7 @@ The two seats at the table show the frame and the body. A change during the race
 
 ## Where you can drive
 
-Take one on any rally road, a random road, against a rival or into a rallycross heat and final. A place on the grid won with a machine for fun belongs to that machine. Change to an ordinary car or a motorbike in between and you start with a new heat. Drivers at the table of two can borrow any of them. Race the Fish Tank against the sofa. You give the keys back when you leave. Do the deeds away from the table. Both careers and both world championships have their own cars, and the last ordinary car stands in at the shop.
+Take one on any rally road, a random road, against a rival or into a rallycross heat and final. A place on the grid won with a machine for fun belongs to that machine. Change to an ordinary car or a motorbike in between and you start with a new heat. Bring one of your own when you play together. Race the Fish Tank against the sofa. Do the deeds when you drive alone. Both careers and both world championships have their own cars, and the last ordinary car stands in at the shop.
 
 The shed keeps a best time for each machine on each road. A heat and a final have separate times.
 
@@ -115,7 +115,7 @@ The shed keeps a best time for each machine on each road. A heat and a final hav
 
 Two things are different. A platinum medal won on a motorbike counts, but the island still asks for one from an ordinary car without fans: some of their horns push. And a bike has no room for the golden sticker.
 
-**Everything else in the shed is just for fun.** A run with the push bike, the Sole Trader, the sofa, the tank, the pig or a car on three wheels, even a race of two where just one driver took one, earns no coins, cups, medals, prizes or dots. It writes no official time or ghost, and teaches the other drivers nothing about your pace. You can still watch the replay.
+**Everything else in the shed is just for fun.** A run with the push bike, the Sole Trader, the sofa, the tank, the pig or a car on three wheels, even a race together where just one driver took one, earns no coins, cups, medals, prizes or dots. It writes no official time or ghost, and teaches the other drivers nothing about your pace. You can still watch the replay.
 
 How quick they are, with a very good driver, in seconds:
 
@@ -140,7 +140,7 @@ Without the horn the Boil Wash and the Full English win gold, the Kettle bronze,
 3. Put the trick event in `TRICKS`. Choose a word and a figure for the finish in [shared/shed.ts](../src/shared/shed.ts). The driver's own trick events count automatically by `what`. For anything else call `this.shed.count(word)` while driving. Draw its sign, choose the typing word and add the deed text in [ui/shed.ts](../src/ui/shed.ts). Make room on the shelf for the new tile.
 4. Add the deed to `DEEDS` and call `this.shed.deed(name)` in the game when it happens. [game/shed.ts](../src/game/shed.ts) keeps keys, totals, first tries and times in `foc.v1.shed`. It reads again before writing and reconciles keys from other windows. Wiping progress clears it. Leave the finish gate (`forFun`) in front of all competitive scoring.
 5. A motorbike that is to win medals goes to the end of `MOTORBIKES`. Then `bun tools/medals.ts --bikes` works out the times for its own medals; say there under `HORN` how much its trick is worth, if it has one.
-6. Check [the complete run](../test/game/shed-run.test.ts), [the garage](../test/ui/shed.test.ts) and [two drivers](../test/game/two.test.ts). With `bun tools/dev.ts --port 5305` running, use `bun tools/check-shed.ts --port 5305` for a silent browser run with a fresh save. It drives the Fish Tank by default. Use `--soletrader` to change readers, run on the spot and dash, `--piggyback` to fly the board or `--onesies` to try all fourteen readers in the garage and change again on the road. `tools/two.ts` with `--cars piggyback,piggyback --mates gran,hamish` puts two boards at the table of two and checks that each player sees the other's onesie. Add `--out shots/shed --card` for pictures on a graphics card.
+6. Check [the complete run](../test/game/shed-run.test.ts), [the garage](../test/ui/shed.test.ts) and [two drivers](../test/game/two-cars.test.ts). With `bun tools/dev.ts --port 5305` running, use `bun tools/check-shed.ts --port 5305` for a silent browser run with a fresh save. It drives the Fish Tank by default. Use `--soletrader` to change readers, run on the spot and dash, `--piggyback` to fly the board or `--onesies` to try all fourteen readers in the garage and change again on the road. `tools/two.ts` with `--cars piggyback,piggyback --mates gran,hamish` puts two boards in one race and checks that each player sees the other's onesie. Add `--out shots/shed --card` for pictures on a graphics card.
 
 ### Four feet and no engine
 

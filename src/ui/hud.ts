@@ -428,7 +428,7 @@ export class Hud {
     this.lSec = this.lTenth = this.lProg = this.lDist = this.lLight = -1; this.lRace = -1;
     this.lGhost = -2;
     this.ghost.style.display = this.gap.style.display = info.ghost || info.rival || info.against ? 'block' : 'none';
-    this.gapWho.data = info.rival ? 'Player 2' : info.against ?? 'Ghost'; toggle(this.ghost, 'rival', !!(info.rival || info.against));
+    this.gapWho.data = info.rival ?? info.against ?? 'Ghost'; toggle(this.ghost, 'rival', !!(info.rival || info.against));
     this.lGap = 99999; this.gapText.data = '';
     toggle(this.split, 'is-in', false); toggle(this.pen, 'is-in', false);
     this.measure();

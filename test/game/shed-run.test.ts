@@ -459,7 +459,7 @@ test('one rose per truck, kept even when the winning run stops short', async () 
     expect(root.querySelector('.foc-ole')?.textContent).toBe('OLÉ!');
     expect(game.shed.rose).toBe(expected);
     if (expected === 3) {
-      host.quit(); expect(game.shed.pending).toBeTrue(); expect(host.purse.owns('car:moonster')).toBeTrue();
+      host.quit(); expect(game.shed.pending).toBeTrue(); expect(host.purse.has('car:moonster')).toBeTrue();
       expect(host.purse.fresh).not.toContain('moonster'); game.shed.uncover(); continue;
     }
     game.finish();
@@ -497,9 +497,9 @@ test('a third rose kept through a retry has one unveiling, at the next finish or
 
 test('the four letters do nothing before the first flower and never change the chosen car', () => {
   host.resetProgress(); game.settings({ car: 'vesper' }); menus.go('shed');
-  type('rose'); expect(host.purse.owns('car:moonster')).toBeFalse();
+  type('rose'); expect(host.purse.has('car:moonster')).toBeFalse();
   game.shed.catchRose('pogo', 'pickup'); type('rose');
-  expect(host.purse.owns('car:moonster')).toBeTrue(); expect(game.state.garage.shed?.red).toBeTrue();
+  expect(host.purse.has('car:moonster')).toBeTrue(); expect(game.state.garage.shed?.red).toBeTrue();
   menus.nav('back'); expect(game.settings({}).car).toBe('vesper');
   expect(game.shed.pending).toBeFalse(); menus.nav('back');
 });
