@@ -36,7 +36,7 @@ Everybody at the road shares [one right hand](../art/props/people/hand.json). A 
 
 [The test](../test/props/hands.test.ts) dresses 288 people at random, lets them clap, drink, wave and run, and turns red when a hand goes into a coat, a leg or a face. It can't see whether a grip looks right. Look at a new one from the thumb’s side, in snow gloves too.
 
-![Hands with a telephone, a cup, a flag and nothing at all, before in the top row and now below](hands.webp)
+![A telephone, a cup, an air horn, a flag and a hand beside a neighbour, before in the top row and now below](hands.webp)
 
 ## Check the fit
 
