@@ -14,6 +14,7 @@ import { clamp, lerp, saturate } from '../shared/mathx';
 import { hash01 } from '../shared/rng';
 import { dcos, dsin } from '../stage/dmath';
 import { ROAD } from './road';
+import { TRUCK_CHANGES, VAN_ENGINES } from './trucks';
 import { tuningFor, type Tuning } from './tuning';
 import { createVehicle } from './vehicle';
 
@@ -60,7 +61,7 @@ function maker(d: Tuning['drive'], id: PrivateCar): Tuning['drive'] | null {
 
 /** as the dealer sold it: heavier, softer, weaker, with long gears and differentials that send the power to the wheel in the air */
 function street(t: Tuning, id: PrivateCar): Tuning {
-  const { kg, kw, shift, sportsTyres } = lineOf(id), { chassis: b, tyres, steering } = t, seat = saddled(id), made = maker(t.drive,id), d = made ?? { ...t.drive, shiftUp: t.drive.shiftUp*(seat ? 1 : .95), ...(t.electric ? { efficiency: t.drive.efficiency*.95 } : {}) /* nothing to shift faster: what the better gears save is lost on the way */ } /* open differentials let the wheels run ahead of the road: a box that waits for the road would howl on the limiter */, mass = kg+rider(id), heavy = mass/b.mass, weak = kw/kilowatts({ ...t, drive: d });
+  const { kg, kw, shift, sportsTyres } = lineOf(id), { chassis: b, tyres, steering } = t, seat = saddled(id), made = maker(t.drive,id), d = made ?? { ...t.drive, shiftUp: t.drive.shiftUp*(seat ? 1 : .95), ...(t.electric ? { efficiency: t.drive.efficiency*.95 } : {}) /* nothing to shift faster: what the better gears save is lost on the way */ } /* open differentials let the wheels run ahead of the road: a box that waits for the road would howl on the limiter */, mass = id === 'daft' ? b.mass+LOAD : kg+rider(id), heavy = mass/b.mass, weak = kw/kilowatts({ ...t, drive: d });
   return {
     ...t,
     chassis: { ...b, mass, yawInertia: b.yawInertia*heavy, pitchInertia: b.pitchInertia*heavy, rollInertia: b.rollInertia*heavy, cg: seat ? b.cg : b.cg+.02, // whatever has a saddle falls over with a car's soft springs, and the wind takes hold of its rider
@@ -78,6 +79,13 @@ function street(t: Tuning, id: PrivateCar): Tuning {
 function bare(t: Tuning, id: PrivateCar): Tuning {
   const { chassis: b, drive: d } = t, light = 1-.05*(1-rider(id)/b.mass), { kw, tuned = [kw,kw,kw] } = lineOf(id), more = tuned[2]/kw-1, slow = ((d as Drive).step ?? 1000)/peak(t)[1];
   return { ...t, drive: { ...d, torque: d.torque.map((x,i) => x*(1+more*Math.min(1,(i+1)*slow))) }, chassis: { ...b, mass: b.mass*light, yawInertia: b.yawInertia*light, pitchInertia: b.pitchInertia*light, rollInertia: b.rollInertia*light } };
+}
+
+/** The Daft is sold as a removal van with one engine, and built up from there: a race engine, a second one for the front wheels, and when the last of the body is out it is the Dafter. Kilograms: that second engine, and all that can be thrown out */
+const SECOND = 950, LOAD = 2950;
+function plinth({ engine = 0, body = 0 }: Parts, fit: Fit): Tuning {
+  const two = engine > 2, t = tuningFor(body > 2 ? 'dafter' : 'daft',fit,true,true,two ? { torque: TRUCK_CHANGES.daft.drive!.torque! } : VAN_ENGINES[engine]), { chassis: b } = t, mass = 9000-(two ? 0 : SECOND), light = mass/b.mass;
+  return { ...t, chassis: { ...b, mass, yawInertia: b.yawInertia*light, pitchInertia: b.pitchInertia*light, rollInertia: b.rollInertia*light } };
 }
 
 /** The works never made one of these. This is what comes of it when a man, a shed and a winter are left alone together */
@@ -107,12 +115,12 @@ function cogs(road: Tuning['drive'], best: Tuning['drive'], limit: number, p: nu
 /** the whole car, sound: its parts, no faults */
 type Sound = Pick<Build, 'id' | 'parts' | 'fit' | 'kit' | 'knobs' | 'ceiling'>;
 function standard({ id, parts, fit }: Sound): Tuning {
-  const bolted = fitOf({ parts, fit }), base = tuningFor(id,bolted,true,true), road = street(base,id), best = lineOf(id).humble ? shed(base) : lineOf(id).tuned ? bare(base,id) : base, at = (g: Parameters<typeof share>[1]) => fits(id,g) ? share(parts,g,id) : 1;
-  if (lightness(parts) === 1 && (['engine','gearbox','diffs','suspension','brakes','body','tyres'] as const).every(g => at(g) === 1)) return best;
+  const bolted = fitOf({ parts, fit }), daft = id === 'daft', base = daft ? plinth(parts,bolted) : tuningFor(id,bolted,true,true), road = street(base,id), best = daft ? base : lineOf(id).humble ? shed(base) : lineOf(id).tuned ? bare(base,id) : base, at = (g: Parameters<typeof share>[1]) => fits(id,g) && !(daft && g === 'engine') ? share(parts,g,id) : 1, light = lightness(parts,id);
+  if (light === 1 && (['engine','gearbox','diffs','suspension','brakes','body','tyres'] as const).every(g => at(g) === 1)) return best;
   const engine = from(road.drive,best.drive,DRIVE.engine,at('engine'));
   return {
     ...best,
-    chassis: { ...best.chassis, ...from(road.chassis,best.chassis,CHASSIS.weight,lightness(parts)), ...from(road.chassis,best.chassis,CHASSIS.springs,at('suspension')), ...from(road.chassis,best.chassis,CHASSIS.wing,at('body')) },
+    chassis: { ...best.chassis, ...from(road.chassis,best.chassis,CHASSIS.weight,light), ...from(road.chassis,best.chassis,CHASSIS.springs,at('suspension')), ...from(road.chassis,best.chassis,CHASSIS.wing,at('body')) },
     drive: { ...best.drive, ...engine, ...from(road.drive,best.drive,DRIVE.gearbox,at('gearbox')), ...(ROAD[id] && cogs(road.drive,best.drive,engine.limit!,at('gearbox'))), ...from(road.drive,best.drive,DRIVE.diffs,at('diffs')), ...from(road.drive,best.drive,DRIVE.brakes,at('brakes')) },
     tyres: { ...best.tyres, ...from(road.tyres,best.tyres,['traction'],at('diffs')) },
     steering: { ...best.steering, rate: mix(road.steering.rate,best.steering.rate,at('suspension')) },

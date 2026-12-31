@@ -1,11 +1,11 @@
-import { ALL_CARS } from '../contracts';
+import { ALL_CARS, isTruck } from '../contracts';
 import type { CarId, OwnEngine } from '../contracts';
 import { BRAP, makeBank, type Bank } from './bank';
 import { engineVoices, makeEngineModel, type EngineId } from './engine-model';
 import { makeMotorModel } from './motor-model';
 
-/** The two vans and the taxi have a different motor in the career. The estate always burns diesel. */
-export const voiceOf = (id: CarId, own?: OwnEngine | null): EngineId => own?.diesel && id !== 'passe' ? 'diesel' : id;
+/** The two vans and the taxi have a different motor in the career. The estate and the trucks always burn diesel; the Daft may have only one of its two engines. */
+export const voiceOf = (id: CarId, own?: OwnEngine | null): EngineId => own?.single ? 'single' : own?.diesel && id !== 'passe' && !isTruck(id) ? 'diesel' : id;
 
 interface EngineInput {
   rpm: number;
@@ -28,7 +28,7 @@ export interface Engine {
 }
 
 /** in the order in which the worklet has them */
-const ENGINES: readonly EngineId[] = [...ALL_CARS, 'diesel'];
+const ENGINES: readonly EngineId[] = [...ALL_CARS, 'diesel', 'single'];
 const parameters = ['rpm', 'throttle', 'boost', 'gearHz', 'limiter', 'doppler', 'shift', 'note'] as const;
 const paramSteps = [1, 0.003, 0.003, 0.5, 0.5, 0.001, 0.5, 0.5];
 

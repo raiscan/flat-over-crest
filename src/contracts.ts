@@ -533,7 +533,7 @@ export type CoDriverId = (typeof CO_DRIVERS)[number];
 export const HORN_KINDS = ['own', 'duck', 'cow', 'train', 'bells', 'whoopee'] as const;
 export type HornKind = (typeof HORN_KINDS)[number];
 /** one car the way its owner likes it */
-export interface OwnCar { body?: string; paint: Paint; /** the last body colour that was no metal: what is under the gold */ plain: string; /** the stickers on it */ wrap: WrapId; fit: Fit }
+export interface OwnCar { /** the shell on a monster truck, or what the Daft of the career has become */ body?: string; paint: Paint; /** the last body colour that was no metal: what is under the gold */ plain: string; /** the stickers on it */ wrap: WrapId; fit: Fit }
 
 export interface CarSpec {
   maker: string; name: string; /** one line for the garage */ line: string;
@@ -668,7 +668,7 @@ export const CAR_SPEC: Record<CarId, CarSpec> = {
   ...MONSTER_SPEC,
 };
 /** an engine that is not the one CAR_SPEC speaks of: rpm where it stops, and whether it is a diesel */
-export interface OwnEngine { limit: number; diesel: boolean; note?: number }
+export interface OwnEngine { limit: number; diesel: boolean; note?: number; /** half of the Daft's */ single?: boolean }
 /** rpm where the limiter cuts in; `real`: with "Real cars" on */
 export const limitOf = (id: CarId, real = false): number => real && CAR_SPEC[id].real || CAR_SPEC[id].limit;
 /** the ones made for the circuits. The last of them can only be won, and not with a cup (src/game/roses.ts) */

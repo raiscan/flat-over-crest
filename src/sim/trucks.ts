@@ -95,6 +95,14 @@ export const TRUCK_CHANGES: Record<(typeof TRUCKS)[number], Changes> = {
   },
 };
 
+/** The career sells the Daft as the removal van it once was. This is what turns its back wheels as it is sold, with bigger turbochargers, and with one of its two race engines. With the second it has the figures above (`plinth` in workshop.ts). */
+const van: Changes['drive'] = { single: true, rearShare: 1, centreLock: 0, idle: 600, launch: 1100, shiftDown: 950, through: 0, revRise: 3000, revFall: 2100, engineBrake: 300, speeds: [14, 22, 34, 51, 74, 104, 140] };
+export const VAN_ENGINES: readonly Changes['drive'][] = [
+  { ...van, torque: [227, 415, 633, 870, 1118, 1335, 1454, 1483, 1464, 1385, 1236, 1048, 752, 297], turboShare: .35, boostStart: 700, boostFull: 1200, spool: 2.4 },
+  { ...van, torque: [230, 420, 640, 880, 1200, 1560, 1860, 2030, 2060, 1980, 1780, 1500, 1060, 420], turboShare: .45, boostStart: 850, boostFull: 1450, spool: 2 },
+  { single: true, rearShare: 1, centreLock: 0, shiftDown: 1250, engineBrake: 450, speeds: [18, 36, 55, 82, 118, 164, 224], torque: TRUCK_CHANGES.daft.drive!.torque!.map(nm => nm / 2) },
+];
+
 /** The Daft for the shed (shed/trucks.ts): everything thrown out that weighs something but the sofa, everything opened that can be opened. Nobody has counted the horses. Soft springs, so that its nose comes up. */
 const { chassis, drive, tyres, steering, driver } = TRUCK_CHANGES.daft;
 export const DAFTER: Changes = {

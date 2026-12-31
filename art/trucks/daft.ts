@@ -87,44 +87,46 @@ function box(p: Press) {
   plate(p, 'bumper_R', at(.78, -3.572, 1.44), .5);
 }
 
-/** The tail lift, up and shut: a ribbed platform before the door, on two arms with their rams */
+/** The tail lift, up and shut, a piece of its own: a ribbed platform before the door, on two arms with their rams */
 function lift(p: Press) {
-  const Y0 = -3.50, low = 1.575, high = 3.36, W = 1.07; p.box(body, 'alu', at(0, Y0 - .012, (low + high) / 2), [2 * W, high - low, .035], p.lod ? 0 : .008);
-  for (const z of steps(p.count(9, 5, 2)!, low + .05, high - .05)) p.box(body, 'alu', at(0, Y0 - .040, z), [2 * W - .10, .045, .030], p.lod ? 0 : .008); for (const x of [-W + .03, -.36, .36, W - .03]) p.box(body, 'alu', at(x, Y0 - .044, (low + high) / 2), [.055, high - low, .036], p.lod ? 0 : .008);
+  const Y0 = -3.50, low = 1.575, high = 3.36, W = 1.07; p.box('lift', 'alu', at(0, Y0 - .012, (low + high) / 2), [2 * W, high - low, .035], p.lod ? 0 : .008);
+  for (const z of steps(p.count(9, 5, 2)!, low + .05, high - .05)) p.box('lift', 'alu', at(0, Y0 - .040, z), [2 * W - .10, .045, .030], p.lod ? 0 : .008); for (const x of [-W + .03, -.36, .36, W - .03]) p.box('lift', 'alu', at(x, Y0 - .044, (low + high) / 2), [.055, high - low, .036], p.lod ? 0 : .008);
   for (const s of sides) {
-    pipe(p, body, dark, [at(s * .62, -3.16, 1.30), at(s * .62, -3.42, 1.30), at(s * .62, -3.60, 1.40), at(s * .62, -3.60, 1.86)], .040, p.count(14, 7, 3)!, p.count(10, 6, 4)!); p.tube(body, dark, at(s * .50, -3.10, 1.18), at(s * .50, -3.38, 1.28), .042, p.count(12, 7, 4), true); p.tube(body, bright, at(s * .50, -3.38, 1.28), at(s * .50, -3.59, 1.42), .024, p.count(10, 6, 4));
-    if (p.lod < 2) { for (const z of [1.70, 3.24]) p.box(body, 'caliper', at(s * (W - .13), Y0 - .064, z), [.20, .07, .006], 0); for (const z of [2.2, 3.0]) { p.box(body, black, at(s * 1.115, -3.475, z), [.05, .12, .05], .008); p.box(body, bright, at(s * 1.09, -3.545, z), [.09, .035, .02], 0); } }
+    pipe(p, 'lift', dark, [at(s * .62, -3.16, 1.30), at(s * .62, -3.42, 1.30), at(s * .62, -3.60, 1.40), at(s * .62, -3.60, 1.86)], .040, p.count(14, 7, 3)!, p.count(10, 6, 4)!); p.tube('lift', dark, at(s * .50, -3.10, 1.18), at(s * .50, -3.38, 1.28), .042, p.count(12, 7, 4), true); p.tube('lift', bright, at(s * .50, -3.38, 1.28), at(s * .50, -3.59, 1.42), .024, p.count(10, 6, 4));
+    if (p.lod < 2) { for (const z of [1.70, 3.24]) p.box('lift', 'caliper', at(s * (W - .13), Y0 - .064, z), [.20, .07, .006], 0); for (const z of [2.2, 3.0]) { p.box('lift', black, at(s * 1.115, -3.475, z), [.05, .12, .05], .008); p.box('lift', bright, at(s * 1.09, -3.545, z), [.09, .035, .02], 0); } }
   }
 }
 
-/** The two engines lie low, one behind the other. Each has a turbo to either side, and each turbo a chimney. */
+/** The two engines lie low, one behind the other. Each has a turbo to either side, and each turbo a chimney. Whatever belongs to the front one is the piece `twin`: in the career it is bought later. */
 function engines(p: Press) {
   p.skin('underbody', 'underbody', [-1.03, 1.17], [1.4, 2.16], (y, z) => at(0, y, z), X); p.skin('underbody', 'underbody', [-1.26, 1.26], [-1.03, 1.17], (x, y) => at(x, y, 2.158), mul(Y, -1));
   for (const y of [-1.03, 1.17]) p.skin('underbody', 'underbody', [-1.26, 1.26], [1.45, 2.16], (x, z) => at(x, y, z), y < 0 ? F : Z);
   for (const y of [.64, -.46]) {
-    p.box(body, dark, at(0, y, 1.72), [1.24, .36, .98], p.lod ? 0 : .04); p.box(body, 'caliper', at(0, y, 1.955), [1.06, .12, .94], p.lod ? 0 : .03);
+    const engine = y > 0 ? 'twin' : body;
+    p.box(engine, dark, at(0, y, 1.72), [1.24, .36, .98], p.lod ? 0 : .04); p.box(engine, 'caliper', at(0, y, 1.955), [1.06, .12, .94], p.lod ? 0 : .03);
     for (const s of sides) {
-      if (p.lod < 2) for (const i of steps(5, -.40, .40)) p.box(body, 'alu', at(s * .66, y + i, 1.83), [.13, .15, .125], p.lod ? 0 : .02);
-      pipe(p, body, 'rust', [at(s * .80, y - .46, 1.80), at(s * .80, y, 1.795), at(s * .80, y + .46, 1.80)], .052, 4, p.count(12, 8, 5));
-      if (p.lod < 2) for (const i of steps(5, -.40, .40)) p.tube(body, 'rust', at(s * .70, y + i, 1.83), at(s * .80, y + i, 1.80), .036, p.count(9, 6, 4));
+      if (p.lod < 2) for (const i of steps(5, -.40, .40)) p.box(engine, 'alu', at(s * .66, y + i, 1.83), [.13, .15, .125], p.lod ? 0 : .02);
+      pipe(p, engine, 'rust', [at(s * .80, y - .46, 1.80), at(s * .80, y, 1.795), at(s * .80, y + .46, 1.80)], .052, 4, p.count(12, 8, 5));
+      if (p.lod < 2) for (const i of steps(5, -.40, .40)) p.tube(engine, 'rust', at(s * .70, y + i, 1.83), at(s * .80, y + i, 1.80), .036, p.count(9, 6, 4));
       // the turbo: a snail in front of the hot part
-      const o = at(s * .93, y, 1.63), ax = F, n = p.count(28, 16, 8); p.lathe(body, 'alu', o, ax, [[.02, .06], [.03, .155], [.08, .175], [.13, .155], [.14, .09], [.24, .085], [.25, .072], [.18, .06], [.16, .001]], n); p.lathe(body, 'rust', o, ax, [[-.19, .001], [-.19, .11], [-.15, .14], [-.07, .14], [-.02, .08], [.02, .06]], n);
+      const turbo = DRESSED || s < 0 ? engine : 'twin', o = at(s * .93, y, 1.63), ax = F, n = p.count(28, 16, 8); p.lathe(turbo, 'alu', o, ax, [[.02, .06], [.03, .155], [.08, .175], [.13, .155], [.14, .09], [.24, .085], [.25, .072], [.18, .06], [.16, .001]], n); p.lathe(turbo, 'rust', o, ax, [[-.19, .001], [-.19, .11], [-.15, .14], [-.07, .14], [-.02, .08], [.02, .06]], n);
     }
   }
   if (!DRESSED) for (const s of sides) { // both turbos of a side go into one chimney
-    const n = p.count(26, 14, 8)!, way = [at(s * 1.12, .06, 1.70), at(s * 1.26, .06, 1.78), at(s * 1.385, .06, 2.06), at(s * 1.40, .06, 3.0), at(s * 1.40, .06, 3.95), at(s * 1.40, .06, 4.66), at(s * 1.40, -.02, 4.92), at(s * 1.41, -.24, 5.12)], { way: w, ways } = pipe(p, body, bright, way, .115, p.count(34, 18, 9)!, n), end = w.at(-1)!, d = ways.at(-1)!;
-    p.lathe(body, black, end, d, [[-.16, .001], [-.16, .105], [.0, .108]], n, undefined, .5); p.lathe(body, bright, end, d, [[-.02, .115], [-.004, .122], [.004, .120], [.004, .108]], n);
-    for (const [y, q] of [[.42, .28], [-.68, -.22]] as const) pipe(p, body, 'rust', [at(s * .93, y, 1.63), at(s * 1.02, (y + q) / 2, 1.62), at(s * 1.13, q, 1.66), at(s * 1.17, .06, 1.72)], .085, p.count(14, 7, 4)!, p.count(16, 10, 6)!);
-    if (p.lod < 2) for (const z of [2.46, 4.30]) { p.box(body, black, at(s * 1.33, .06, z), [.14, .05, .10]); p.lathe(body, black, at(s * 1.40, .06, z), Y, [[-.028, .115], [-.024, .128], [.024, .128], [.028, .115]], n); }
-    p.skin(body, 'alu', steps(p.count(14, 8, 4)!, -1.75, 1.75), [0, 1], (a, t) => at(s * (1.40 + .148 * cos(a)), .06 + .148 * sin(a), 2.58 + 1.60 * t), (a: number) => [s * cos(a), 0, -sin(a)]); if (!p.lod) for (const z of steps(13, 2.66, 4.10)) for (const a of [-1.2, -.6, 0, .6, 1.2]) p.box(body, black, at(s * (1.40 + .149 * cos(a)), .06 + .149 * sin(a), z), [.006, .060, .036], 0, undefined, [[s * cos(a), 0, -sin(a)], Y, [s * sin(a), 0, cos(a)]]);
+    const chimney = s < 0 ? body : 'twin';
+    const n = p.count(26, 14, 8)!, way = [at(s * 1.12, .06, 1.70), at(s * 1.26, .06, 1.78), at(s * 1.385, .06, 2.06), at(s * 1.40, .06, 3.0), at(s * 1.40, .06, 3.95), at(s * 1.40, .06, 4.66), at(s * 1.40, -.02, 4.92), at(s * 1.41, -.24, 5.12)], { way: w, ways } = pipe(p, chimney, bright, way, .115, p.count(34, 18, 9)!, n), end = w.at(-1)!, d = ways.at(-1)!;
+    p.lathe(chimney, black, end, d, [[-.16, .001], [-.16, .105], [.0, .108]], n, undefined, .5); p.lathe(chimney, bright, end, d, [[-.02, .115], [-.004, .122], [.004, .120], [.004, .108]], n);
+    for (const [y, q] of [[.42, .28], [-.68, -.22]] as const) pipe(p, y > 0 ? 'twin' : chimney, 'rust', [at(s * .93, y, 1.63), at(s * 1.02, (y + q) / 2, 1.62), at(s * 1.13, q, 1.66), at(s * 1.17, .06, 1.72)], .085, p.count(14, 7, 4)!, p.count(16, 10, 6)!);
+    if (p.lod < 2) for (const z of [2.46, 4.30]) { p.box(chimney, black, at(s * 1.33, .06, z), [.14, .05, .10]); p.lathe(chimney, black, at(s * 1.40, .06, z), Y, [[-.028, .115], [-.024, .128], [.024, .128], [.028, .115]], n); }
+    p.skin(chimney, 'alu', steps(p.count(14, 8, 4)!, -1.75, 1.75), [0, 1], (a, t) => at(s * (1.40 + .148 * cos(a)), .06 + .148 * sin(a), 2.58 + 1.60 * t), (a: number) => [s * cos(a), 0, -sin(a)]); if (!p.lod) for (const z of steps(13, 2.66, 4.10)) for (const a of [-1.2, -.6, 0, .6, 1.2]) p.box(chimney, black, at(s * (1.40 + .149 * cos(a)), .06 + .149 * sin(a), z), [.006, .060, .036], 0, undefined, [[s * cos(a), 0, -sin(a)], Y, [s * sin(a), 0, cos(a)]]);
   }
   if (DRESSED) for (const [i, y] of [.98, -.86].entries()) for (const s of sides) {
-    const k = i ? -1 : 1, n = p.count(26, 14, 8), long = p.count(34, 18, 9), way = [at(s * .92, y - .22 * k, 1.60), at(s * 1.16, y - .06 * k, 1.74), at(s * 1.385, y, 2.06), at(s * 1.395, y, 3.0), at(s * 1.395, y, 3.95), at(s * 1.395, y, 4.75), at(s * 1.395, y - .08, 5.02), at(s * 1.40, y - .36, 5.24)];
-    const { way: w, ways } = pipe(p, body, bright, way, .135, long, n), end = w.at(-1)!, d = ways.at(-1)!;
-    p.lathe(body, black, end, d, [[-.16, .001], [-.16, .125], [.0, .128]], n, undefined, .5); for (const q of p.lod === 2 ? [0] : [0, .16]) p.lathe(body, 'gold', plus(end, d, -q), d, [[-.03, .137], [-.027, .148], [.004, .148], [.006, .128]], n);
-    if (p.lod < 2) for (const z of [2.62, 4.20]) { p.box(body, black, at(s * 1.50, y, z), [.10, .05, .33]); for (const f of sides) p.box(body, black, at(s * 1.40, y + f * .155, z), [.28, .05, .024]); }
+    const chimney = i ? body : 'twin', k = i ? -1 : 1, n = p.count(26, 14, 8), long = p.count(34, 18, 9), way = [at(s * .92, y - .22 * k, 1.60), at(s * 1.16, y - .06 * k, 1.74), at(s * 1.385, y, 2.06), at(s * 1.395, y, 3.0), at(s * 1.395, y, 3.95), at(s * 1.395, y, 4.75), at(s * 1.395, y - .08, 5.02), at(s * 1.40, y - .36, 5.24)];
+    const { way: w, ways } = pipe(p, chimney, bright, way, .135, long, n), end = w.at(-1)!, d = ways.at(-1)!;
+    p.lathe(chimney, black, end, d, [[-.16, .001], [-.16, .125], [.0, .128]], n, undefined, .5); for (const q of p.lod === 2 ? [0] : [0, .16]) p.lathe(chimney, 'gold', plus(end, d, -q), d, [[-.03, .137], [-.027, .148], [.004, .148], [.006, .128]], n);
+    if (p.lod < 2) for (const z of [2.62, 4.20]) { p.box(chimney, black, at(s * 1.50, y, z), [.10, .05, .33]); for (const f of sides) p.box(chimney, black, at(s * 1.40, y + f * .155, z), [.28, .05, .024]); }
     // a shield with slots, so that nobody leans on it
-    if (p.lod < 2) { p.skin(body, 'alu', steps(p.count(10, 6, 2), -1.25, 1.25), [0, 1], (a, t) => at(s * (1.395 + .156 * cos(a)), y + .156 * sin(a), 2.72 + 1.02 * t), (a: number) => [s * cos(a), 0, -sin(a)]); if (!p.lod) for (const z of steps(6, 2.86, 3.60)) p.box(body, black, at(s * 1.551, y, z), [.006, .025, .10]); }
+    if (p.lod < 2) { p.skin(chimney, 'alu', steps(p.count(10, 6, 2), -1.25, 1.25), [0, 1], (a, t) => at(s * (1.395 + .156 * cos(a)), y + .156 * sin(a), 2.72 + 1.02 * t), (a: number) => [s * cos(a), 0, -sin(a)]); if (!p.lod) for (const z of steps(6, 2.86, 3.60)) p.box(chimney, black, at(s * 1.551, y, z), [.006, .025, .10]); }
   }
 }
 

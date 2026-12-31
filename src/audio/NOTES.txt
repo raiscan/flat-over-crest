@@ -19,7 +19,8 @@ The engines (engine-model.ts)
   `tear` the rasp of a thin pipe from one speed on, `brap` half of the cylinders going off late while a gear goes in.
 - `soft` is a limiter that holds the spark back but drops no beat: with ten unequal pipes, dropped beats thrash. `blend` lets unequal pipes grow into one note towards the top.
 - `diesel` is the one engine without a car of its own: the vans of the career for grown-ups have it (setCar's `own`). Hard, short pulses and a clatter on every beat,
-  with the foot off as well; no bangs, and a whistle only with a turbocharger.
+  with the foot off as well; no bangs, and a whistle only with a turbocharger. The five trucks keep their own voices there. `single` is the Daft
+  with one of its two engines and one turbo: the career sells it so.
 - Electric (motor-model.ts): no cylinders. A growl while the motors push, two notes that sing while they charge, a gear wheel and air on top,
   a shove when the foot goes down, and a hum of two notes when it stands. readEngine() in nodes.ts takes the speed of each motor from the
   wheels of its axle and the power from VehicleState.power (from the feet where nobody says it). As loops: power -1 and 1 at eight speeds, and the hum in one of its own.

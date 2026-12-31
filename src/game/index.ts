@@ -667,7 +667,8 @@ class Rally {
     this.showroom.close(); this.rollers = undefined;
     const house = this.house ??= this.settings, now = this.settings; this.motor = m; if (!m) { this.applySettings({ ...now, car: house.car, cars: house.cars, horn: house.horn }); return; }
     const car = bodyOf(m.id), look = lookOf(m.id, m.parts), paint = { ...m.paint, plain: look.plain }; this.bare = look.bare; this.bruises = ill(m, 'body') * m.side;
-    this.applySettings({ ...now, car, metal: 0, horn: 'own', cars: { ...house.cars, [car]: { paint, plain: paint.primary, wrap: look.plain ? 'none' : m.wrap ?? 'none', fit: fitOf(m) } } });
+    const own = { ...(look.as && { body: look.as }), paint, plain: paint.primary, wrap: look.plain ? 'none' : m.wrap ?? 'none', fit: fitOf(m) } as const;
+    this.applySettings({ ...now, car, metal: 0, horn: 'own', cars: { ...house.cars, [car]: own, ...(look.as && { [look.as]: own }) } });
   }
   /** the normal game's car stands there again, as it was left */
   private undress(): void { this.showroom.close(); this.rollers = undefined; const { house } = this; if (house) { this.house = this.motor = null; this.applySettings(house); } }

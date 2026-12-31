@@ -86,6 +86,19 @@ const OIL: typeof MAINS = {
     { name: 'Works diesel', line: 'A rebuilt pump, reshaped inlets and a matched turbo. It keeps pulling where the old one ran out of breath.' },
   ] },
 };
+/** The Daft is a removal van until somebody builds it up. Its engine parts cost what a truck costs, so the van itself does not */
+const VAN: Partial<Record<GroupId, { name: string; steps: readonly (Pick<Step, 'name' | 'line'> & Partial<Step>)[] }>> = {
+  engine: { name: 'Engine', steps: [
+    { name: 'Two bigger turbochargers', line: 'It came with one small one. These pack in far more air, and the new injectors have the fuel for it.', price: 1800 },
+    { name: 'Race engine', line: 'Built to cross a desert, with three turbochargers on top and longer gears behind it.', price: 8900 },
+    { name: 'A second engine', line: 'The same again, for the front wheels. It weighs almost a ton and brings a chimney of its own.', price: 22700 },
+  ] },
+  body: { name: 'Body', steps: [
+    { name: 'Tail lift out', line: 'Out with the lift, the ramps and a hundred blankets. The piano will have to walk.', light: 19 },
+    { name: 'Light box and a paint job', line: 'Thin panels on a thin frame. It comes back with stripes and a number, in colours of your own.', light: 30.15 },
+    { name: 'Everything out but the sofa', line: 'The sofa stays, half out of the door. So does the ironing.', light: 47.85 },
+  ] },
+};
 /** a truck came with a turbo */
 const BIGGER = { name: 'Bigger turbocharger', line: 'It packs in far more air than the old one. The new injectors have the fuel for it.' };
 /** the road car has drive in front only */
@@ -151,7 +164,7 @@ const INDOORS: ReadonlySet<GroupId> = new Set(['diffs', 'cage', 'harness', 'exti
 export const fits = (id: PrivateCar, g: GroupId): boolean => !(saddled(id) && INDOORS.has(g));
 /** a group of parts, in the words that fit this car */
 export function groupOf(id: PrivateCar, g: GroupId): Group {
-  const all = GROUP[g], { mill, twoStroke } = lineOf(id), seat = g === 'engine' ? mill ? MILL[mill] : twoStroke && MILL.twostroke : saddled(id) && SADDLE[g];
+  const all = GROUP[g], { mill, twoStroke } = lineOf(id), seat = id === 'daft' && VAN[g] || (g === 'engine' ? mill ? MILL[mill] : twoStroke && MILL.twostroke : saddled(id) && SADDLE[g]);
   if (seat) return { ...all, name: seat.name, steps: all.steps.map((s, i) => ({ ...s, ...seat.steps[i] })) };
   if (g === 'lamps') {
     if (isTruck(id)) return { ...all, steps: [{ ...all.steps[0]!, name: 'Work lamps', line: 'For loading in the dark, and for the long way home.' }] };
@@ -171,7 +184,7 @@ export function groupOf(id: PrivateCar, g: GroupId): Group {
 
 export const steps = (g: GroupId): number => GROUP[g].steps.length;
 const tidy = (x: number) => (x < 200 ? Math.round(x / 5) * 5 : x < 2000 ? Math.round(x / 10) * 10 : Math.round(x / 50) * 50);
-export const partPrice = (id: PrivateCar, g: GroupId, step: number): number => { const { flat, steps } = GROUP[g]; return Math.max(5, tidy(steps[step - 1]!.price * (flat ? 1 : lineOf(id).dear))); };
+export const partPrice = (id: PrivateCar, g: GroupId, step: number): number => { const { flat, steps } = groupOf(id, g); return Math.max(5, tidy(steps[step - 1]!.price * (flat ? 1 : lineOf(id).dear))); };
 /** what somebody gives for it, second-hand */
 export const partWorth = (id: PrivateCar, g: GroupId, step: number): number => tidy(partPrice(id, g, step) * 0.5);
 export const allParts = (id: PrivateCar, parts: Parts): number => GROUPS.reduce((sum, g) => { for (let s = 1; s <= (parts[g] ?? 0); s++) sum += partWorth(id, g, s); return sum; }, 0);
@@ -182,11 +195,11 @@ export const share = (parts: Parts, g: GroupId, id?: PrivateCar): number => {
   return !n ? 0 : tuned ? (tuned[n - 1]! - kw) / (tuned[2] - kw) : GROUP[g].steps[n - 1]!.share;
 };
 /** how far the car is on its way from the dealer's weight (0) to that of the machine (1) */
-export const lightness = (parts: Parts): number => Math.min(1, GROUPS.reduce((sum, g) => sum + GROUP[g].steps.slice(0, parts[g] ?? 0).reduce((n, s) => n + (s.light ?? 0), 0), 0) / 100);
+export const lightness = (parts: Parts, id?: PrivateCar): number => Math.min(1, GROUPS.reduce((sum, g) => sum + (id ? groupOf(id, g) : GROUP[g]).steps.slice(0, parts[g] ?? 0).reduce((n, s) => n + (s.light ?? 0), 0), 0) / 100);
 
 /** what can be seen of it from outside */
-export interface Look { /** what it has not got, by the beginning of its name in the model */ bare: string[]; /** no number, no sponsors, one colour: a car like any other */ plain: boolean }
-export function lookOf(id: PrivateCar, { body = 0, lamps, guard, cage }: Parts): Look {
+export interface Look { /** it has become another one: its shape, in the colours it has */ as?: 'dafter'; /** what it has not got, by the beginning of its name in the model */ bare: string[]; /** no number, no sponsors, one colour: a car like any other */ plain: boolean }
+export function lookOf(id: PrivateCar, { engine = 0, body = 0, lamps, guard, cage }: Parts): Look {
   const { pod, lettered } = lineOf(id); // 'drive': its big lamps are dark. Every car has head lamps and tail lamps
-  return { plain: body < 2 && !lettered, bare: [...(body > 2 || pod === 'wing' ? [] : ['wing']), ...(body > 1 ? [] : ['pins', 'roof_vent', 'vent']), ...(lamps ? [] : ['drive', ...(pod ? [pod] : [])]), ...(guard ? [] : ['flap', 'guard']), ...(cage ? [] : ['cage'])] };
+  return { ...(id === 'daft' && body > 2 && { as: 'dafter' as const }), plain: body < 2 && !lettered, bare: [...(body > 2 || pod === 'wing' ? [] : ['wing']), ...(body > 1 ? [] : ['pins', 'roof_vent', 'vent']), ...(lamps ? [] : ['drive', ...(pod ? [pod] : [])]), ...(guard ? [] : ['flap', 'guard']), ...(cage ? [] : ['cage']), ...(id !== 'daft' ? [] : [...(engine > 2 ? [] : ['twin']), ...(body ? ['lift'] : [])])] };
 }

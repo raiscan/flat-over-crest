@@ -131,6 +131,8 @@ bun tools/carphotos.ts --cars daft --port <port>   # its photograph for the shel
 
 `kit.ts` holds what the other four use too: wheel, live axle, bent pipes, slabs, and mud that reaches as high as on a truck. Driver, steering wheel, gloves and needles come from the works cabin, the co-driver from the Pip (`seats` there), and so do all pictures but three: livery, lettering, dials. One sheet of 4096 dots holds the whole truck at .105 of the sheet to a metre; `daft.ts` and `print.py` share that number.
 
+Two pieces are nodes of their own, because the career for grown-ups sells the Daft as a van and lets one build the rest: `twin` is the front engine with its turbo and chimney (in the Dafter with both of its chimneys), `lift` the tail lift. `lookOf` in `src/shared/privateer/parts.ts` says when they are left out.
+
 **Driving one without winning it.** On the development server `http://127.0.0.1:<port>/?car=daft` lends it, `?car=daft&stage=savanna-1` goes straight to a road; on any page `game.lend('daft')` in the console does the same. From then on nothing is saved until the page is loaded again: no time, no medal, no coins, no setting. `leek`, `grandad`, `millepiedi` and `kitchensink` work in the same way.
 
 ### As somebody who comes past, and as a wreck

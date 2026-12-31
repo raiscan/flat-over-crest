@@ -17,7 +17,7 @@ const SECONDS = 0.972, TURNS = [4, 10, 19, 31, 47, 68, 96, 130];
 /** so far into `lift` a gearbox that says brap changes to a higher gear */
 export const BRAP = 0.6;
 
-const spec = (id: EngineId) => CAR_SPEC[id === 'diesel' ? 'errand' : id];
+const spec = (id: EngineId) => CAR_SPEC[id === 'diesel' ? 'errand' : id === 'single' ? 'daft' : id];
 
 export function speedsOf(id: EngineId): number[] {
   const { limit, electric } = spec(id), { cam } = engineVoices[id];
