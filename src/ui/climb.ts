@@ -145,7 +145,8 @@ export class HillsScreen implements Screen {
     const { car, units } = this.ctx.settings();
     this.bikes = [...MOTORBIKES, 'secondwind'].filter(solo).filter(id => this.ctx.host.purse.has(`car:${id}`));
     if (!this.bikes.some(b => !inShed(b))) this.bikes.unshift('conker');
-    if (!this.chosen || !this.bikes.includes(this.bike)) this.bike = solo(car) && this.bikes.includes(car) ? car : this.bikes[0];
+    // bikes from the shed ride for fun: unless one is parked in the hall, start with a bike that can win a medal
+    if (!this.chosen || !this.bikes.includes(this.bike)) this.bike = solo(car) && this.bikes.includes(car) ? car : this.bikes.find(b => !inShed(b))!;
     this.banks.forEach(({ tall, best }, i) => {
       if (i === HILLS.length) {
         const record = this.ctx.host.record(NOSE.id);
