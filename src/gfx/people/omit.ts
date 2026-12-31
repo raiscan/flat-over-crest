@@ -44,6 +44,7 @@ export const clothes: Partial<Record<string, Clothes>> = {
   hedgefund: now, knucklebone: now, midge: now, oni: now, passe: now, pietrisco: now, quickmarch: now, shortcrust: now,
   tarn: now, teatime: now, tentpeg: now, treeline: now, trophee: now, twostep: now, vesper: now,
   stilts: now, pogo: bright, moonster: now, sixpence: now,
+  longstory: now, flipflop: bright, shedload: day, earlyriser: day,
 } satisfies Record<CarId, Clothes>;
 
 /** The names and pivots stay with the machine. They feed the same pose table as the head, bars and pegs. */

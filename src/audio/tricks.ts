@@ -2,7 +2,7 @@ import { Bend, listen, type BodySound, type Steps } from '../shared/monster-soun
 import { bodyNoise, hornGain } from './monster.ts';
 import { knockSpeed } from '../shared/monster-impact.ts';
 import { monster } from '../shared/monsters.ts';
-import type { AudioFrame, CoDriverId, GarageBike, HornKind, ShedCar, SimEvent, Trick, Vec3, VehicleState } from '../contracts';
+import type { AudioFrame, CoDriverId, Dragster, GarageBike, HornKind, ShedCar, SimEvent, Trick, Vec3, VehicleState } from '../contracts';
 import { frameOf } from '../shared/bikes';
 import { sound, type Noise } from './foley';
 import { pedalState } from '../shared/secondwind';
@@ -21,7 +21,8 @@ const button: Partial<Record<ShedCar | GarageBike, Trick>> = { runnerbean: 'mop'
   soletrader: 'dash', collie: 'fetch', buspass: 'hare', stilts: 'jack', pogo: 'rearup', sixpence: 'crab' };
 // Use idle time in the garage and on the start line. A tap before then can still make its own sound immediately.
 const dressed = ['call', 'fly', 'grunt', 'squeak', 'mount'] as const;
-const loose: Record<ShedCar | GarageBike, Noise[]> = {
+const loose: Record<ShedCar | GarageBike | Dragster, Noise[]> = {
+  longstory: [], flipflop: [], shedload: [], earlyriser: [],
   runnerbean: ['mop', 'twang', 'tip', 'wheel', 'bucket'], royal: ['lean', 'tip', 'wheel', 'right', 'chatter'],
   potato: ['pull', 'bounce', 'cups', 'recline', 'feathers', 'chatter', 'bravo'], fishtank: ['fire', 'slosh', 'slap', 'blub'],
   puddle: ['wheelie', 'thump', 'fall', 'mount', 'bravo', 'chatter'], margherita: ['pizza', 'fall', 'mount', 'chatter'],
