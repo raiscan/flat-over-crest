@@ -822,6 +822,7 @@ export interface SceneFrame {
 }
 /** What the drag strip shows; in each pair our lane comes first. */
 export interface StripView {
+  /** what the player sits in */ car: CarId;
   /** which of its lines they race to, 0..2 */ line: number;
   /** the start lights: 0 dark, 1 in place, 2 to 4 amber, 5 green, 6 red */ lamp: [number, number];
   /** seconds; below zero: dark */ clock: [number, number]; /** over the line, in the player's units; 0: not there yet */ speed: [number, number];
