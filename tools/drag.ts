@@ -30,7 +30,7 @@ async function part(cars: readonly CarId[], first: number, step: number) {
     const id = cars[i]!; let gears = ''; // 0 short, 1 the usual ones, 2 long, for each distance: in normal cars and then in real ones
     const time = (real: boolean) => strips.flatMap(({ stage, ground }) => {
       const tried = ([0, -1, 1] as const).filter(g => !g || id !== 'secondwind' && !isDragster(id)).map(g => ({ g, t: [false, true].map(ace => Math.round(run(stage, ground, id, real, ace, g).time * 100) / 100) }));
-      const best = tried.reduce((a, b) => sum(b.t) < sum(a.t) - .04 ? b : a); gears += best.g + 1; return best.t;
+      const best = tried.reduce((a, b) => sum(b.t) < sum(a.t) - .04 ? b : a); if (sum(best.t) === Infinity) throw new Error(`${id} does not get there in its lane`); gears += best.g + 1; return best.t;
     }) as unknown as DragTimes;
     const normal = time(false), same = JSON.stringify(tuningFor(id, TEAM, false)) === JSON.stringify(tuningFor(id, TEAM, true)), real = same ? undefined : time(true);
     console.log(JSON.stringify([id, [same ? gears + gears : gears, normal, ...(real ? [real] : [])]]));
