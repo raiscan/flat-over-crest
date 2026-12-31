@@ -74,7 +74,7 @@ function street(t: Tuning, id: PrivateCar): Tuning {
   };
 }
 
-/** A bike leaves the shop as heavy and as strong as it is in the normal game. What a spanner can take off is a twentieth of it, and nothing of its rider. What the engine parts add is in its line: all of it where the engine is strongest, less the slower it turns */
+/** A bike or a truck leaves the shop as heavy and as strong as it is in the normal game. What a spanner can take off is a twentieth of it, and nothing of a bike's rider. What the engine parts add is in its line: all of it where the engine is strongest, less the slower it turns */
 function bare(t: Tuning, id: PrivateCar): Tuning {
   const { chassis: b, drive: d } = t, light = 1-.05*(1-rider(id)/b.mass), { kw, tuned = [kw,kw,kw] } = lineOf(id), more = tuned[2]/kw-1, slow = ((d as Drive).step ?? 1000)/peak(t)[1];
   return { ...t, drive: { ...d, torque: d.torque.map((x,i) => x*(1+more*Math.min(1,(i+1)*slow))) }, chassis: { ...b, mass: b.mass*light, yawInertia: b.yawInertia*light, pitchInertia: b.pitchInertia*light, rollInertia: b.rollInertia*light } };
@@ -107,7 +107,7 @@ function cogs(road: Tuning['drive'], best: Tuning['drive'], limit: number, p: nu
 /** the whole car, sound: its parts, no faults */
 type Sound = Pick<Build, 'id' | 'parts' | 'fit' | 'kit' | 'knobs' | 'ceiling'>;
 function standard({ id, parts, fit }: Sound): Tuning {
-  const bolted = fitOf({ parts, fit }), base = tuningFor(id,bolted,true,true), road = street(base,id), best = lineOf(id).humble ? shed(base) : saddled(id) ? bare(base,id) : base, at = (g: Parameters<typeof share>[1]) => fits(id,g) ? share(parts,g,id) : 1;
+  const bolted = fitOf({ parts, fit }), base = tuningFor(id,bolted,true,true), road = street(base,id), best = lineOf(id).humble ? shed(base) : lineOf(id).tuned ? bare(base,id) : base, at = (g: Parameters<typeof share>[1]) => fits(id,g) ? share(parts,g,id) : 1;
   if (lightness(parts) === 1 && (['engine','gearbox','diffs','suspension','brakes','body','tyres'] as const).every(g => at(g) === 1)) return best;
   const engine = from(road.drive,best.drive,DRIVE.engine,at('engine'));
   return {
