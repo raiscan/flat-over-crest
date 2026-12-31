@@ -1,5 +1,6 @@
 import { Surface, TILE_CELLS, TILE_N, type Ground, type GroundHit, type StageData, type SurfaceId, type TerrainLevel } from '../contracts.ts';
 import { SHORE } from './carve.ts';
+import { hard, isStrip } from '../shared/strip.ts';
 import { afloat, seaside } from './coast.ts';
 import { LATER, PLACE, type Later } from './places.ts';
 import { TileIndex } from './tiles.ts';
@@ -9,7 +10,7 @@ import { PLANKS, YARD } from './yard.ts';
 export function createGround(stage: StageData): Ground {
   const L = stage.terrain.levels, dex = L.map(l => new TileIndex(l)), N = TILE_N, c = N * N, road = stage.road, place = PLACE[stage.spec.place].like;
   const offRoad: SurfaceId = place === 'fjell' ? Surface.DeepSnow : place === 'terra' ? Surface.Dirt : Surface.Grass, inForest: SurfaceId = place === 'fjell' ? Surface.DeepSnow : place === 'terra' ? Surface.Dirt : Surface.Forest;
-  const later = LATER[stage.spec.place as keyof typeof LATER] as Later | undefined, open = !!later?.open, trodden = !!later?.drawn?.firm, firm = later?.open?.firm ?? Surface.FirmSand, edgeSurface: SurfaceId = place === 'fjell' ? Surface.Snow : place === 'col' ? Surface.Gravel : Surface.LooseGravel, tarmac = PLACE[stage.spec.place].tarmac, yards = !!later?.drawn, earth = (later?.circuit ?? later?.open)?.plan.earth ?? Surface.Gravel, planks = !!(later?.circuit?.plan.pond?.bridge || later?.circuit?.plan.floor);
+  const later = LATER[stage.spec.place as keyof typeof LATER] as Later | undefined, open = !!later?.open, trodden = !!later?.drawn?.firm, firm = later?.open?.firm ?? Surface.FirmSand, edgeSurface: SurfaceId = place === 'fjell' ? Surface.Snow : place === 'col' ? Surface.Gravel : Surface.LooseGravel, tarmac = PLACE[stage.spec.place].tarmac, yards = !!later?.drawn, earth = (later?.circuit ?? later?.open)?.plan.earth ?? Surface.Gravel, planks = !!(later?.circuit?.plan.pond?.bridge || later?.circuit?.plan.floor), runway = isStrip(stage.spec);
   // last place found: queries come in clusters round the car
   let lev: TerrainLevel = L[0], base = 0, fx = 0, fz = 0, li = 0;
   const table0 = dex[0].table, ax = dex[0].ix0, az = dex[0].iz0, nx = dex[0].nx, nz = dex[0].nz, h0 = L[0].height;
@@ -46,6 +47,7 @@ export function createGround(stage: StageData): Ground {
       out.surface = ad <= half ? road.surface[i0] as SurfaceId : lane > .16 && lane < .55 ? Surface.Gravel : byte(1) > .5 ? Surface.DeepSnow : ad < half + .8 ? Surface.LooseGravel : Surface.Grass;
       return out;
     }
+    if (runway) { out.surface = hard(x, -z) > 0 ? Surface.Tarmac : byte(1) > .45 ? Surface.Forest : Surface.Grass; return out; }
     if (ad < half + 0.15) {
       surface = road.surface[i] as SurfaceId;
       if (wet > SHORE + 0.12) surface = Surface.Water;
