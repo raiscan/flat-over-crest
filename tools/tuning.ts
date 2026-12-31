@@ -1,8 +1,9 @@
 /** The specials on the clock. bun tools/tuning.ts [pip vesper citizen] [--all | --plumbing]
  * Same roads and surfaces as tools/privateer.ts --gains. Drive the singles, then a few builds that
- * could never be in a one-part table. Print seconds per mile against this same car without them. */
+ * could never be in a one-part table. Print seconds per mile against this same car without them.
+ * On a bike, what needs a compressor is measured behind the belt-driven one. --tyres: with better tyres on, where the bot leaves the road without. */
 import type { SimEvent } from '../src/contracts';
-import type { PrivateCar } from '../src/shared/privateer/cars';
+import { saddled, type PrivateCar } from '../src/shared/privateer/cars';
 import { ROADS } from '../src/shared/career';
 import { readMotor } from '../src/game/privateer';
 import { newFit } from '../src/shared/privateer/motor';
@@ -24,7 +25,7 @@ for (const r of ['cr2','cr3','cr1','nr2']) {
   roads.push({ stage, ground: createGround(stage) });
 }
 for (const id of ids.length ? ids : ['pip','vesper','citizen'] as const) {
-  const m: Build = { id, parts: {}, fit: newFit(), ills: {}, side: 1 };
+  const m: Build = { id, parts: args.includes('--tyres') ? { tyres: 1 } : {}, fit: newFit(), ills: {}, side: 1 };
   function run(kit?: Kit) {
     const times = roads.map(({ stage, ground }) => {
       const car = createOwned(stage,ground,{ ...m, kit }), c = car.state, bot = createBot(stage,1,id,car.tuning), events: SimEvent[] = [];
@@ -40,11 +41,12 @@ for (const id of ids.length ? ids : ['pip','vesper','citizen'] as const) {
   }
   const car = readMotor(m)!;
   const start = run();
-  const print = (name: string, kit: Kit) => console.log(id,name,...run(kit).map((t,i) => (t-start[i]).toFixed(2)));
+  const print = (name: string, kit: Kit, from = start) => console.log(id,name,...run(kit).map((t,i) => (t-from[i]).toFixed(2)));
   console.log(id,'base',...start.map(t => t.toFixed(2)));
   for (const x of EXTRAS) {
     const { socket,rack } = EXTRA[x];
     if (args.includes('--plumbing') && !['control','charge'].includes(rack) && x !== 'flat') continue;
+    if (saddled(id) && offered(id,x) && EXTRA[x].needs) { const blown: Kit = { charger: 'centrifugal' }; print(x,{ ...blown, [socket]: x },run(blown)); continue; }
     if (!offered(id,x) || !args.includes('--all') && !args.includes('--plumbing') && socket !== 'charger' || bargain(car,x).need) continue;
     print(x,{ [socket]: x });
   }

@@ -127,7 +127,7 @@ const SADDLE: typeof MAINS = {
   guard: { name: 'Bash plate', steps: [{ name: 'Bash plate', line: 'A thick plate under the engine. Stones hit that instead.' }] },
 };
 /** An engine with a saddle over it, by what it is: a two-stroke has no cams, an old one has no chip, and a race engine has little left to find */
-const MILL: Record<NonNullable<ReturnType<typeof lineOf>['mill']>, NonNullable<(typeof MAINS)['engine']>> = {
+const MILL: Record<'twostroke' | NonNullable<ReturnType<typeof lineOf>['mill']>, NonNullable<(typeof MAINS)['engine']>> = {
   twostroke: { name: 'Engine', steps: [
     { name: 'Fat pipe and new jets', line: 'The pipe is shaped to push fresh fuel back into the cylinder before it gets away. New jets give it more.' },
     { name: 'Ported cylinder, big carburettor', line: 'The holes in the cylinder wall are cut higher and wider, with a new piston to match. It wakes up late, and all at once.' },
@@ -149,7 +149,7 @@ const INDOORS: ReadonlySet<GroupId> = new Set(['diffs', 'cage', 'harness', 'exti
 export const fits = (id: PrivateCar, g: GroupId): boolean => !(saddled(id) && INDOORS.has(g));
 /** a group of parts, in the words that fit this car */
 export function groupOf(id: PrivateCar, g: GroupId): Group {
-  const all = GROUP[g], { mill } = lineOf(id), seat = g === 'engine' ? mill && MILL[mill] : saddled(id) && SADDLE[g];
+  const all = GROUP[g], { mill, twoStroke } = lineOf(id), seat = g === 'engine' ? mill ? MILL[mill] : twoStroke && MILL.twostroke : saddled(id) && SADDLE[g];
   if (seat) return { ...all, name: seat.name, steps: all.steps.map((s, i) => ({ ...s, ...seat.steps[i] })) };
   if (g === 'lamps') {
     if (isTruck(id)) return { ...all, steps: [{ ...all.steps[0]!, name: 'Work lamps', line: 'For loading in the dark, and for the long way home.' }] };

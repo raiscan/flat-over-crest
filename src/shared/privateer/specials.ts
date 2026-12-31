@@ -89,9 +89,12 @@ export type Socket = typeof EXTRA[Extra]['socket'];
 export type Kit = { [S in Socket]?: { [K in Extra]: typeof EXTRA[K]['socket'] extends S ? K : never }[Extra] };
 export const EXTRAS = Object.keys(EXTRA) as Extra[];
 
+/** what there is room for beside an engine with a saddle over it. The rest is made for something with a bonnet */
+const PILLION: ReadonlySet<Extra> = new Set<Extra>(['small', 'centrifugal', 'electric', 'air', 'forged', 'pump', 'jets']);
+
 export function offered(id: PrivateCar, x: Extra): boolean {
   const { rack } = EXTRA[x], electric = CAR_SPEC[id].electric;
-  if (saddled(id)) return false; // all of this is made for something with a bonnet
+  if (saddled(id)) return PILLION.has(x) && !lineOf(id).twoStroke && !(rack === 'fuel' && lineOf(id).mill === 'carbs'); // no injectors, and the fuel runs down by itself
   if (['pack', 'regen', 'cold'].includes(x)) return !!electric;
   if (electric) return !['engine', 'charger', 'control', 'charge', 'air', 'pipe', 'fuel', 'gearbox', 'drive'].includes(rack);
   if (lineOf(id).airCooled && x === 'radiator') return false;
@@ -105,7 +108,9 @@ export function offered(id: PrivateCar, x: Extra): boolean {
   if (lineOf(id).kg < 750 && (rack === 'drive' || rack === 'charger' && !['small', 'centrifugal'].includes(x))) return false;
   return true;
 }
-export const extraPrice = (id: PrivateCar, x: Extra): number => Math.max(10, 5 * Math.round(EXTRA[x].price * Math.sqrt(lineOf(id).dear) / 5));
+/** Nobody has a compressor for a bike on the shelf: every bracket and pipe is made for it. The belt-driven one costs half as much as a new Tabby, as real kits do */
+const MADE = 2.5;
+export const extraPrice = (id: PrivateCar, x: Extra): number => Math.max(10, 5 * Math.round(EXTRA[x].price * (saddled(id) && EXTRA[x].rack === 'charger' ? MADE : 1) * Math.sqrt(lineOf(id).dear) / 5));
 export const trade = (id: PrivateCar, x: Extra): number => Math.round(extraPrice(id, x) * 0.4);
 export const extraWorth = (id: PrivateCar, kit?: Kit): number => kit ? Object.values(kit).reduce((a, x) => a + trade(id, x), 0) : 0;
 
