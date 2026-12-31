@@ -1,6 +1,7 @@
 import { statSync, readdirSync } from 'node:fs';
 import { join, normalize } from 'node:path';
 import { bundle, gameScripts, workerScript, ROOT } from './bundle.ts';
+import { buildOf, stamped } from './stamp.ts';
 
 const port = Number(process.argv[process.argv.indexOf('--port') + 1]) || 5199;
 
@@ -37,7 +38,8 @@ const server = Bun.serve({
       if (path === '/opening.js') return js((await game()).opening);
       if (path === '/workers.js') return js(await cached('workers', () => workerScript()));
       if (path.startsWith('/part/')) return js(await cached(path, () => bundle(normalize(path.slice(6)))));
-      const file = Bun.file(join(ROOT, path === '/' ? 'src/index.html' : normalize(path)));
+      if (path === '/') { const build = buildOf(ROOT); return new Response(stamped(await Bun.file(join(ROOT, 'src/index.html')).text(), build && { ...build, change: build.change || 'live' }), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } }); }
+      const file = Bun.file(join(ROOT, normalize(path)));
       if (await file.exists()) return new Response(file, { headers: { 'cache-control': path.startsWith('/assets/') ? 'max-age=60' : 'no-store' } });
     } catch (problem) {
       const text = String((problem as Error)?.message ?? problem); console.error(text);
