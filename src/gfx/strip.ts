@@ -60,12 +60,13 @@ void main() {
       sum *= fogThrough(fogDepth(rel)) * 620.0;
     }
   }
-  // Which lamp in each row does this line of sight pass closest to? Only that one can be seen to have a halo.
+  // Every lamp whose halo this line of sight goes through. Only the nearest in each row will not do: where the next one takes over, a round edge would stand in the sky.
   float haze = 0.0; vec2 q = dir.xy; float qq = max(dot(q, q), 1e-6);
-  for (int row = 0; row < 2; row++) {
-    float side = float(row) * 2.0 - 1.0, wide = ${f(MASTS.near - .45)}, s = 0.0;
-    for (int k = 0; k < 2; k++) { vec2 to = vec2(${f(MID)} + side * wide - uCam.x, ${f(MASTS.high)} - uCam.y); s = -uCam.z - dir.z * clamp(dot(to, q) / qq, 0.0, 1500.0); wide = s < ${f(MASTS.stands)} ? ${f(MASTS.back - .45)} : ${f(MASTS.near - .45)}; }
-    float i = clamp(floor((s - FIRST - float(row) * EVERY) / (2.0 * EVERY) + 0.5) * 2.0 + float(row), 0.0, COUNT - 1.0); vec3 at = mast(i); haze += halo(at, dir, len) * exp(-length(at) * 0.004);
+  for (int part = 0; part < 4; part++) { // two rows, and each of them stands further back beside the stands
+    float row = float(part & 1), from = ceil((${f(MASTS.stands)} - FIRST - row * EVERY) / (2.0 * EVERY)); bool along = part < 2; vec2 to = vec2(${f(MID)} + (row * 2.0 - 1.0) * (along ? ${f(MASTS.back - .45)} : ${f(MASTS.near - .45)}) - uCam.x, ${f(MASTS.high)} - uCam.y);
+    float c = dot(to, q), room = 385.0 - dot(to, to) + c * c / qq; if (room <= 0.0) continue; // 385: so far from the lamp, squared, its halo has come to nothing
+    float mid = (-uCam.z - dir.z * c / qq - FIRST - row * EVERY) / (2.0 * EVERY), reach = sqrt(room / qq) / (2.0 * EVERY), last = min(floor(mid + reach), along ? from - 1.0 : floor((COUNT - 1.0 - row) * 0.5));
+    for (float n = max(ceil(mid - reach), along ? 0.0 : from); n <= last; n++) { vec3 at = mast(n * 2.0 + row); haze += halo(at, dir, len) * exp(-length(at) * 0.004); }
   }
   o = vec4(((sum + haze * 0.05) * vec3(1.0, 0.91, 0.76) + warm) * uPower, 0.0);
 }`);

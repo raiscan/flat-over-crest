@@ -60,7 +60,7 @@ void main() {
   vTop = shIrradiance(vec3(0.0, 1.0, 0.0)) * open.x * mix(0.6, 1.0, high);
   vSide = (shIrradiance(normalize(vec3(-dir.x, 0.25, -dir.z))) * 0.6 + shIrradiance(normalize(vec3(dir.x, 0.25, dir.z))) * 0.4) * mix(0.6, 1.0, open.x) + uBounce.rgb * (1.0 - open.x);
   vLow = uBounce.rgb * 2.2 + vTop * 0.22 + vSun * 0.06;
-  vLamp = lampSpeck(pos, 0.45) + carGlow(pos) + lavaGlow(pos);
+  vLamp = lampSpeck(pos, 0.45) + carGlow(pos) + lavaGlow(pos) + uMasts * 0.17;
   vCol = vec4(unpack(d.z), od); vSoft = vec2(max(0.12, s * 0.45), dot(dir, uSun.xyz));
   vFogT = fogThrough(fogDepth(rel)); vec3 haze = fogAmbient(dir); vFogS = (haze + fogSun(dir)) * (1.0 - vFogT); vFloor = haze * 0.55; // a cloud is never darker than half the mist behind it: the same sky lights both
   if (uLampCol.w > 0.0) { // looking into the lamps, the lit air between the camera and the puff lies over it like over everything else
