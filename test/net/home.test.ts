@@ -67,6 +67,14 @@ test('the page and the program talk about it in between', async () => {
   expect(await guest.home.knock(games[0]!.id, NOTE)).toBe(NOTE); await expect(guest.home.knock(games[0]!.id, NOTE + 'a=mid:1\r\n')).rejects.toThrow(); await expect(guest.home.knock('nobody', NOTE)).rejects.toThrow();
   host.home.host(null); await until(() => !games.length, 500); for (const rubbish of [null, 5, {}, { t: 'host', sign: 5 }, { t: 'knock' }, { t: 'answer', no: 'x' }]) host.hear(rubbish); // stops nothing
 }, 10_000);
+test('a page on another computer: its note says where that one is, and not where we are', async () => {
+  const hidden = 'a=candidate:1 1 udp 2122129151 3c5e2f10-aa01.local 62338 typ host', note = NOTE + hidden + '\r\n', twins = (n: string) => n.split('\r\n').filter(l => l.startsWith('a=candidate')).map(l => l.split(' ')[4]);
+  for (const [from, there] of [['::ffff:192.168.1.30', '192.168.1.30'], ['192.168.1.30', '192.168.1.30'], ['127.0.0.1', '127.0.0.1'], ['::1', '127.0.0.1']] as const) { // a page of our own computer is where the call comes from
+    const { houses: [one, two] } = await village(2), page = (h: House) => { const r = remote(m => queueMicrotask(() => hear(m))), hear = attend(h, m => queueMicrotask(() => r.hear(m)), from); return r.home; };
+    const host = page(one!), guest = page(two!); let games: Game[] = [], got = ''; guest.look(g => { games = g; }); host.host(sign, async n => { got = n; return note; }); await until(() => games.length, 1500);
+    const back = await guest.knock(games[0]!.id, note); for (const n of [got, back]) expect([from, twins(n)]).toEqual([from, ['3c5e2f10-aa01.local', there]]); one!.close(); two!.close();
+  }
+}, 10_000);
 test('pages that this computer serves find each other over it, others are not let in', async () => {
   const { houses } = await village(2), left = [...houses], { server, stop } = serve({ port: 0, dir: '.', hostname: '127.0.0.1', house: () => left.shift()! }), at = `127.0.0.1:${server.port}/home`;
   try {

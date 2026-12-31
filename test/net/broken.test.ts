@@ -18,4 +18,4 @@ test('the host leaves: said, or simply gone', async () => {
     await Bun.sleep(900); expect(you.got.states.at(-1)).toBe('left'); expect(you.got.party).not.toBeNull(); // the last one stays, for the picture behind it
   }
 }, 20_000);
-test('a game that is not there any more', async () => { const { v, me, visit, there } = house(); await there(); void me; v.cut(true); const you = visit({ patience: 1500 }); expect(await until(() => you.guest.state === 'left', 4000)).toBeGreaterThan(1400); }, 15_000);
+test('a game that is not there any more', async () => { const { v, me, visit, there } = house(); await there(); void me; v.cut(true); const you = visit({ patience: 1500 }); expect(await until(() => you.guest.state === 'silent', 4000)).toBeGreaterThan(1400); /* nobody ever answered: that is not a host who has left */ expect(you.got.states).toEqual(['calling', 'silent']); }, 15_000);

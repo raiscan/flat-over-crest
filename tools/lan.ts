@@ -44,7 +44,7 @@ export function serve({ port = 5200, dir = 'dist/web', from = '', hostname = '0.
     },
     websocket: {
       maxPayloadLength: 64 * 1024, idleTimeout: 30, perMessageDeflate: false,
-      open(socket) { const { data } = socket; data.hear = attend(data.house, m => { socket.send(JSON.stringify(m)); }); },
+      open(socket) { const { data } = socket; data.hear = attend(data.house, m => { socket.send(JSON.stringify(m)); }, socket.remoteAddress); },
       message(socket, data) {
         if (typeof data !== 'string') return; let m: unknown; try { m = JSON.parse(data); } catch { return; } socket.data.hear?.(m);
       },

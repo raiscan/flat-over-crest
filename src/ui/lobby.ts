@@ -147,7 +147,7 @@ export class LobbyScreen implements Screen {
 
   /** draws what the table says; `seen` = this page is on the screen */
   update(seen: boolean): void {
-    const v = this.host.view(), { me, others, won, line } = v, was = this.was, lobby = line === 'on' && v.phase === 'lobby', sits = line !== 'build' && line !== 'left' && line !== 'full'; this.was = v;
+    const v = this.host.view(), { me, others, won, line } = v, was = this.was, lobby = line === 'on' && v.phase === 'lobby', sits = line !== 'build' && line !== 'left' && line !== 'silent' && line !== 'full'; this.was = v;
     this.be(!sits ? 'out' : v.hosting ? 'host' : 'guest');
     // a car that may go there, before anybody sees another one
     if (seen && lobby && v.road && this.fitted !== v.road.id) { this.fitted = v.road.id; this.ctx.seat(v.road); }
@@ -155,18 +155,19 @@ export class LobbyScreen implements Screen {
     const all = [...me ? [me] : [], ...others], driven = v.phase !== 'lobby' || all.some(s => s.wins) || me?.time != null, home = driven && me?.time != null, on = others.filter(o => !o.out && o.time === null);
     const time = (s: PartySide): number | null => driven && !s.out ? s.time : null, mine = me && time(me), rest = others.map(time).filter(t => t !== null), best = Math.min(...rest), waits = others.filter(o => !o.ready);
     const still = on.length === 1 ? `${on[0]!.name} is still driving.` : `${on.length} are still driving.`;
+    const asks = !others.length ? 'Waiting for a friend. On the other computer, choose Play together.' : !me ? '' : me.ready ? waits.length === 1 ? `Waiting for ${waits[0]!.name} …` : waits.length ? 'Waiting for the others …' : '' : others.length === 1 && others[0]!.ready ? `${others[0]!.name} is ready!` : '';
     let title = 'Play together', under = '';
     if (line === 'build') title = 'You can’t join yet';
     else if (line === 'full') { title = 'Full'; under = 'Both places are taken.'; }
     else if (line === 'left') { title = home ? 'You are home!' : 'Oh!'; under = 'The host has left.'; }
+    else if (line === 'silent') { title = 'Can’t connect'; under = 'Their game doesn’t answer. Ask a grown-up to check the firewall.'; }
     else if (!me || line !== 'on') { title = home ? 'You are home!' : 'One moment'; under = 'Looking for the other computer …'; }
     else if (v.phase !== 'lobby' && home) { title = 'You are home!'; under = on.length ? still : ''; }
     else if (v.phase !== 'lobby') under = me.out ? 'They’re still driving. You’re in the next one.' : still;
     else if (mine !== null && rest.length) { title = won?.me ? 'You win!' : won ? `${won.name} wins!` : others.length > 1 ? 'A tie!' : 'Both win!'; under = !won ? 'Exactly the same time!' : `By ${Math.max(0.1, Math.abs(mine - best)).toFixed(1)} seconds`; }
-    else if (home) { title = 'You are home!'; under = others.length === 1 ? `${others[0]!.name} stopped.` : ''; }
+    else if (home) { title = 'You are home!'; under = others.length === 1 && others[0]!.stopped && !me.ready && !others[0]!.ready ? `${others[0]!.name} stopped.` : asks; }
     else if (won && !won.me) title = `${won.name} wins!`;
-    else if (!others.length) under = 'Waiting for a friend. On the other computer, choose Play together.';
-    else under = me.ready ? waits.length === 1 ? `Waiting for ${waits[0]!.name} …` : waits.length ? 'Waiting for the others …' : '' : others.length === 1 && others[0]!.ready ? `${others[0]!.name} is ready!` : '';
+    else under = asks;
     setText(this.title, title); setText(this.under, under); toggle(this.head, 'won', !!won?.me && mine !== null); toggle(this.head, 'long', title.length > 14);
 
     const flower = this.head.querySelector('.foc-rose-line'), rose = home && this.ctx.host.shed?.rose;

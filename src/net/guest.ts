@@ -5,8 +5,8 @@ import type { Line } from './line.ts';
 import { PATIENCE, type FromGuest, type Hello, type Party } from './party.ts';
 import { properFromHost } from './proper.ts';
 
-/** `full` goes on asking, `build` and `left` do not */
-export type GuestState = 'off' | 'calling' | 'on' | 'full' | 'build' | 'left';
+/** `full` goes on asking, `build`, `left` and `silent` do not. `silent`: the host has never said a word, so there may be something between the two computers */
+export type GuestState = 'off' | 'calling' | 'on' | 'full' | 'build' | 'left' | 'silent';
 export interface GuestEvents { state(state: GuestState): void; party(party: Party, you: number): void; pose(bytes: ArrayBuffer, from: number): void; event(race: number, from: number, event: SimEvent): void }
 
 /** ms: after a broken line, and while all places are taken */ const AGAIN = 700, LATER = 2500;
@@ -28,6 +28,7 @@ export class Guest {
   private again: ReturnType<typeof setTimeout> | undefined;
   private asking: ReturnType<typeof setTimeout> | undefined;
   /** runs while nobody answers */ private waiting: ReturnType<typeof setTimeout> | undefined;
+  /** the host has said something */ private met = false;
   private asked = 0;
   private wrong = 0;
   private you = -1;
@@ -40,13 +41,13 @@ export class Guest {
   now(): number { return this.time() + this.clock.ahead; }
 
   open(dial: () => Line, hello: () => Omit<Hello, 't' | 'key'>): void {
-    if (this.line) return; if (this.state !== 'full') this.set('calling'); this.waiting ??= setTimeout(() => this.end('left'), this.patience);
+    if (this.line) return; if (this.state !== 'full') this.set('calling'); this.waiting ??= setTimeout(() => this.end(this.met ? 'left' : 'silent'), this.patience);
     const line = this.line = dial(), mine = () => this.line === line;
     line.hear({
       open: () => { if (!mine()) return; this.asked = this.wrong = 0; this.clock.clear(); this.say({ t: 'hello', key: this.key, ...hello() }); this.ask(); },
       word: text => { if (mine()) this.word(text); },
       pose: bytes => { if (mine() && this.others.length === 1) this.on.pose(bytes, this.others[0]!); },
-      gone: () => { if (!mine()) return; this.line = null; clearTimeout(this.asking); if (this.state !== 'full') this.set('calling'); this.waiting ??= setTimeout(() => this.end('left'), this.patience); this.again = setTimeout(() => this.open(dial, hello), this.state === 'full' ? LATER : AGAIN); },
+      gone: () => { if (!mine()) return; this.line = null; clearTimeout(this.asking); if (this.state !== 'full') this.set('calling'); this.waiting ??= setTimeout(() => this.end(this.met ? 'left' : 'silent'), this.patience); this.again = setTimeout(() => this.open(dial, hello), this.state === 'full' ? LATER : AGAIN); },
     });
   }
   close(): void { this.say({ t: 'bye' }); this.end('off'); }
@@ -57,7 +58,7 @@ export class Guest {
   private say(m: FromGuest): void { this.line?.say(JSON.stringify(m)); }
   private word(text: string): void {
     let m: unknown; try { m = JSON.parse(text); } catch { /* not proper either */ }
-    if (!properFromHost(m)) { if (++this.wrong >= RUBBISH) this.line?.close(); return; } this.wrong = 0;
+    if (!properFromHost(m)) { if (++this.wrong >= RUBBISH) this.line?.close(); return; } this.wrong = 0; this.met = true;
     if (m.t === 'pong') this.clock.answer(m.at, this.time(), m.now);
     else if (m.t === 'party') { this.answered(); this.you = m.you; this.others = m.party.seats.flatMap((s, i) => s && i !== m.you ? [i] : []); this.set('on'); this.on.party(m.party, m.you); }
     else if (m.t === 'event') this.on.event(m.race, m.from, m.event);
@@ -66,7 +67,7 @@ export class Guest {
     else this.end('left');
   }
   private answered(): void { clearTimeout(this.waiting); this.waiting = undefined; }
-  private end(state: GuestState): void { this.answered(); clearTimeout(this.again); clearTimeout(this.asking); const { line } = this; this.line = null; line?.close(); this.set(state); }
+  private end(state: GuestState): void { this.met = false; this.answered(); clearTimeout(this.again); clearTimeout(this.asking); const { line } = this; this.line = null; line?.close(); this.set(state); }
   private ask(): void { this.say({ t: 'ping', at: this.time() }); this.asking = setTimeout(() => this.ask(), ++this.asked < 10 ? 120 : 1000); }
   private set(state: GuestState): void { if (this.state !== state) { this.state = state; this.on.state(state); } }
 }

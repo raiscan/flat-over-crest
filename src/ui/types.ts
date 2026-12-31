@@ -154,10 +154,11 @@ export interface PartySide {
   ready: boolean;
   /** seconds, in the race before */ time: number | null;
   /** gave up, or was not in it */ out: boolean;
+  /** was in it, and gave up */ stopped?: boolean;
   wins: number;
 }
 export interface PartyView {
-  /** the line to the host; 'full': all places are taken; 'build': they play another build; 'left': there is no host any more */ line: GuestState;
+  /** the line to the host; 'full': all places are taken; 'build': they play another build; 'left': there is no host any more; 'silent': there never was an answer */ line: GuestState;
   /** we are the host */ hosting: boolean;
   me: PartySide | null; others: PartySide[];
   /** how many places there are */ seats: number;

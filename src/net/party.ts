@@ -137,7 +137,7 @@ export class PartyHost {
     if (changed) { this.settle(); this.tellAll(); }
   }
 
-  private clear(at: number): void { this.party.seats[at] = null; this.keys[at] = ''; }
+  private clear(at: number): void { const { seats, cars } = this.party; seats[at] = null; this.keys[at] = ''; if (cars) cars[at] = null; /* whoever comes next was not in that race */ }
 
   private settle(): void {
     const p = this.party, all = p.seats.filter(s => s !== null);

@@ -203,7 +203,7 @@ export class Duel {
 
   // ---- for the pages
   view(): PartyView {
-    const { party: p, you, o: { build } } = this, all = p?.seats.map((s, i): PartySide | null => s && { name: nameOf(s.name), me: i === you, host: !i, car: s.entry.car, body: s.entry.livery.body, here: s.here, ready: s.ready, time: s.time, out: s.out, wins: s.wins }) ?? [];
+    const { party: p, you, o: { build } } = this, all = p?.seats.map((s, i): PartySide | null => s && { name: nameOf(s.name), me: i === you, host: !i, car: s.entry.car, body: s.entry.livery.body, here: s.here, ready: s.ready, time: s.time, out: s.out, stopped: s.out && !!p.cars?.[i], wins: s.wins }) ?? [];
     const me = all[you] ?? null; if (me && this.home !== null) { me.time = this.home; me.out = false; }
     // nobody has won anything yet, or our line was away for so long that the table gave us up, though we are home now
     const open = !p || this.alone || p.phase !== 'lobby' || !all.some(s => s?.wins) || this.home !== null && p.seats[you]!.time === null, won = open ? null : first(p);

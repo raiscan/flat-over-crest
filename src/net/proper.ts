@@ -54,10 +54,12 @@ export function properFromGuest(m: unknown): m is FromGuest {
 }
 const seat = (x: unknown): x is Seat | null => x === null || thing(x) && isName(x.name) && entry(x.entry) && [x.here, x.ready, x.loaded, x.out].every(b => typeof b === 'boolean') && (x.time === null || number(x.time, 0)) && whole(x.wins, 0, 1e6);
 const list = (x: unknown, each: (y: unknown) => boolean): x is unknown[] => Array.isArray(x) && x.length > 0 && x.length <= MOST && x.every(each);
+/** a race has a car for every seat that is in it, ours too unless we sit it out */
+const begun = (seats: (Seat | null)[], cars: unknown, you: number) => Array.isArray(cars) && cars.length === seats.length && (cars[you] !== null || seats[you]!.out);
 export function properFromHost(m: unknown): m is ToGuest {
   if (!thing(m)) return false;
   switch (m.t) {
-    case 'party': { const p = m.party; return thing(p) && list(p.seats, seat) && whole(m.you, 0, p.seats.length - 1) && p.seats[m.you as number] !== null && (p.road === null || properRoad(p.road)) && typeof p.real === 'boolean' && one(['lobby', 'loading', 'race'], p.phase) && (p.cars === null || list(p.cars, c => c === null || entry(c))) && race(p.race) && number(p.go, 0, 1e13); }
+    case 'party': { const p = m.party; return thing(p) && list(p.seats, seat) && whole(m.you, 0, p.seats.length - 1) && p.seats[m.you as number] !== null && (p.phase === 'lobby' || begun(p.seats as (Seat | null)[], p.cars, m.you as number) && p.road !== null) && (p.road === null || properRoad(p.road)) && typeof p.real === 'boolean' && one(['lobby', 'loading', 'race'], p.phase) && (p.cars === null || list(p.cars, c => c === null || entry(c))) && race(p.race) && number(p.go, 0, 1e13); }
     case 'no': return one(['build', 'full'], m.why) && build(m.build);
     case 'event': return race(m.race) && whole(m.from, 0, MOST - 1) && event(m.event);
     case 'pong': return number(m.at, 0, 1e13) && number(m.now, 0, 1e13);

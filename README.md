@@ -285,19 +285,20 @@ Both start full screen. Add `--framed` for a title bar. Each keeps its own saved
 
 ## Play together
 
-Start the game in its own window (`Play.cmd`, `./Play.sh`) on two computers in the same house. Both choose **Race**, then **Play together**.
+Run `bun native/run.ts` on two computers in the same house. In the game both choose **Race**, then **Play together**.
 One chooses **Host a race**. The other finds that game in the list. No address to type, and no internet needed.
 
 The host picks a rally road or a random one. Everybody drives a car from their own garage, and bumping is allowed.
 Both need the same version of the game. If they differ, the page shows both build codes and says which one is older.
 
-Windows may ask once whether to let the game through its firewall. Choose **Allow**. One of the two is enough.
+Windows may ask once whether to let the game through its firewall. Choose **Allow**.
+If the page says **Can't connect**, a firewall on one of the two is in the way.
 
 The two games talk to each other directly. Each drives its own car and tells the other where it is up to sixty times a second.
 They find each other with a call through the house (UDP, port 5207). `src/net/NOTES.txt` has the rest.
 
-No window, only a browser? Run `bun tools/lan.ts` or `./Play\ together.sh` on one computer and open the addresses it gives you.
-Each address has a saved game of its own.
+Would you rather use a browser? Run `bun tools/lan.ts` or `./Play\ together.sh` on one computer and open the addresses it gives you.
+Each address has a saved game of its own. The Firefox window of `Play.cmd` and `Play.sh` can't play together yet.
 
 ## Where things are
 

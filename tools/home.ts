@@ -110,14 +110,18 @@ export class House implements Home {
   }
 }
 
-/** the other end of `remote` (src/net/home.ts): a house for a page. Gives the ear for what the page says */
-export function attend(house: House, send: (m: FromHouse) => void): (m: unknown) => void {
+/**
+ * The other end of `remote` (src/net/home.ts): a house for a page. Gives the ear for what the page says.
+ * `from`: the address of the computer the page is open on. If that is another one, its notes must say so here already: they travel on from us, and would seem to come from us
+ */
+export function attend(house: House, send: (m: FromHouse) => void, from = ''): (m: unknown) => void {
+  const ip = from.replace(/^::ffff:/i, ''), theirs = !ip || /^127\.|^::1$/.test(ip) ? (note: string) => note : (note: string) => reachable(note, ip);
   let no = 0; const asked = new Map<number, { yes(note: string): void; no(): void }>(), open = (note: string) => new Promise<string>((yes, not) => { asked.set(++no, { yes, no: () => not(new Error('they do not want them')) }); send({ t: 'knock', no, note }); });
   return what => {
     if (typeof what !== 'object' || what === null) return; const m = what as ToHouse;
     if (m.t === 'look') house.look(m.on ? games => send({ t: 'games', games }) : null);
     else if (m.t === 'host') { if (m.sign === null) house.host(null); else if (properSign(m.sign)) house.host(m.sign, open); }
-    else if (m.t === 'knock') { const { no } = m; void (properNote(m.note) ? house.knock(String(m.id), m.note) : Promise.reject()).then(note => send({ t: 'answer', no, note }), () => send({ t: 'answer', no, note: null })); }
-    else if (m.t === 'answer') { const a = asked.get(m.no); asked.delete(m.no); if (properNote(m.note)) a?.yes(m.note); else a?.no(); }
+    else if (m.t === 'knock') { const { no } = m; void (properNote(m.note) ? house.knock(String(m.id), theirs(m.note)) : Promise.reject()).then(note => send({ t: 'answer', no, note }), () => send({ t: 'answer', no, note: null })); }
+    else if (m.t === 'answer') { const a = asked.get(m.no); asked.delete(m.no); if (properNote(m.note)) a?.yes(theirs(m.note)); else a?.no(); }
   };
 }

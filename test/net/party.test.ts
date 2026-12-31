@@ -67,6 +67,10 @@ test('whoever comes during a race is in the next one', () => {
 test('two of three get their road ready: they drive, the third one sits it out', () => {
   const t = table(5, 2), { host, p } = t; t.pick(); t.ready(); host.hear(0, { t: 'loaded', race: 1 }); host.hear(1, { t: 'loaded', race: 1 }); t.pass(SLOWEST + 1); expect(p.phase).toBe('race'); expect(p.seats.map(s => s?.out)).toEqual([false, false, true, undefined, undefined]);
 });
+test('whoever sits down after a race was not in it, on whichever chair', () => {
+  const t = table(); t.pick(); t.ready(); t.loaded(); t.all({ t: 'done', race: 1, time: 60 }); expect(t.p.phase).toBe('lobby'); expect(t.p.cars!.map(c => !!c)).toEqual([true, true]);
+  t.host.leave(1); expect(t.host.enter(hello('c'))).toBe(1); expect(t.p.cars!.map(c => !!c)).toEqual([true, false]); expect(t.p.seats[1]!.out).toBe(true);
+});
 test('only the same build sits down', () => {
   const { host } = table(2, 0); for (const build of ['', BUILD + ' live', BUILD.replace('d0', 'e0'), BUILD.replace('31', '30')]) expect(host.enter(hello('b', { build }))).toBe('build'); expect(host.enter(hello('b'))).toBe(1);
   const none = new PartyHost(() => 0, () => {}, ''); expect(none.enter(hello('a', { build: '' }))).toBe('build'); // without a code nobody can tell
@@ -96,5 +100,6 @@ test('no message from the host is believed unseen', () => {
   for (const m of [{ t: 'no', why: 'build', build: BUILD }, { t: 'no', why: 'full', build: '' }, { t: 'event', race: 1, from: 0, event: { type: 'land', speed: 3 } }, { t: 'pong', at: 1, now: 2 }, { t: 'taken' }, { t: 'gone' }]) expect(properFromHost(m)).toBe(true);
   const seat = party.seats[0]!, bent = (change: object) => ({ ...full, party: { ...party, ...change } }), bad = (change: object) => bent({ seats: [{ ...seat, ...change }, ...party.seats.slice(1)] });
   for (const m of [null, { t: 'hello' }, { ...full, you: 5 }, { ...full, you: -1 }, { ...full, you: 3 } /* an empty place */, bent({ seats: Array(11).fill(seat) }), bent({ seats: [] }), bent({ seats: 'words' }), bent({ phase: 'party' }), bent({ go: Infinity }), bent({ go: null }), bent({ race: 1.5 }), bent({ real: 'yes' }), bent({ road: { stage: 0, back: false, name: 'words' } }), bent({ cars: [entry, { ...entry, car: 'nothing' }] }), bent({ cars: Array(11).fill(null) }),
+    /* a race without a road, or without our car */ bent({ road: null }), bent({ cars: null }), bent({ cars: [] }), bent({ cars: party.cars!.slice(1) }), bent({ cars: party.cars!.map((c, i) => i === 1 ? null : c) }),
     bad({ name: NAMES }), bad({ name: 'Rude Words' }), bad({ entry: { ...entry, car: 'nothing' } }), bad({ time: 'soon' }), bad({ wins: -1 }), bad({ here: 1 }), { t: 'no', why: 'words', build: '' }, { t: 'no', why: 'build', build: 'words' }, { t: 'event', race: 1, from: 10, event: { type: 'land', speed: 3 } }, { t: 'pong', at: 1, now: null }]) expect(properFromHost(m)).toBe(false);
 });

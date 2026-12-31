@@ -17,7 +17,9 @@ sits at it like everybody else, over a line inside the page. There is no server.
 HOW A GAME IS FOUND
   A page cannot listen to the house, so the program around it does (native/main.ts, or tools/lan.ts for a browser). The host says once a second on every
   network what it plays: a sign with a name, a road and the build, all of it numbers. UDP, port 5207. Whoever looks asks as well, so one open ear is
-  enough: it does not matter whose firewall lets nothing in. To join, the guest sends a note (the offer of its line) and gets one back.
+  enough, as long as the closed firewall lets the answer to a call through. Windows does. A strict one on Linux may not: then the page says "Can't connect". To join, the guest sends a note (the offer of its line) and gets one back.
+  A browser hides its address behind a made-up name. The program that carries the note adds where it came from (reachable in tools/home.ts), for a page
+  on another computer already in tools/lan.ts.
   Only addresses at home are heard, and at most twenty knocks in ten seconds are answered.
 
 A RACE
