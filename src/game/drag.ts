@@ -2,8 +2,9 @@
 import { CAR_SPEC, type CarId, type StageSpec } from '../contracts.ts';
 import { rack, team } from '../gfx/monsters/rack.ts';
 import { DRAG_TIMES } from '../shared/drag-times.ts';
-import { aimFor, dragMedals, dragPace, driverOf, expected, fairFoe, headStart, type Slip } from '../shared/drag.ts';
+import { aimFor, dragMedals, driverOf, expected, fairFoe, HASTE, headStart, rivalPace, type Slip } from '../shared/drag.ts';
 import type { Foe } from '../shared/foes.ts';
+import { clamp } from '../shared/mathx.ts';
 import { monster } from '../shared/monsters.ts';
 import type { Medal, StageRecord } from '../ui/types.ts';
 import { awardMedal } from './rules.ts';
@@ -49,7 +50,7 @@ export class DragBook {
   /** the same for pages that know nothing but roads */
   record(car: CarId, real: boolean, spec: StageSpec): StageRecord | null { const run = this.best(car, real, spec); return run && { best: run.time, medal: this.medal(car, real, spec), splits: [] }; }
   keep(car: CarId, real: boolean, spec: StageSpec, run: Slip): boolean {
-    this.read(); const row = FIELDS.map(f => Math.round(run[f] * 1000) / 1000); if (!valid(row) || !this.put(car, placeOf(car, real, spec), row)) return false;
+    this.read(); const row = FIELDS.map(f => Math.floor(run[f] * 1000) / 1000) /* never up: the slip has already been read out */; if (!valid(row) || !this.put(car, placeOf(car, real, spec), row)) return false;
     try { this.store().setItem(KEY, JSON.stringify(this.runs)); } catch { /* It stands for this visit. */ }
     return true;
   }
@@ -66,7 +67,7 @@ export function opponent(want: Opponent, car: CarId, real: boolean, spec: StageS
 
 /** When they mean to be home, and how much later than ours their light turns green. `lost`: races lost in a row, below zero: won. `now`: what our car does as it is set up today */
 export function planFor(want: Opponent, foe: Foe, car: CarId, real: boolean, spec: StageSpec, best: number | undefined, lost: number, luck = Math.random, now?: number): { plan: Plan; wait: number } {
-  const [hold, quick] = dragPace(foe.car, real, spec) ?? [60, 59], own = foe.car === 'secondwind' /* no computer pedals as well as you do */ ? hold : quick, react = .2 + .12 * luck(), aim = aimFor(expected(car, real, spec, best, now), lost, luck());
-  if (want.rival === 'fair') return { plan: { time: aim, react, best: own }, wait: 0 };
-  const time = own * 1.02 + react; return { plan: { time, react, best: own }, wait: want.ahead ? headStart(aim, time) : 0 };
+  const own = rivalPace(foe.car, real, spec) ?? 59, react = .2 + .12 * luck(), aim = aimFor(expected(car, real, spec, best, now), lost, luck()), fair = want.rival === 'fair';
+  // Nobody is anywhere near as slow as a push bike. In a fair race whatever they cannot lose or make up on the way is a head start for one of the two.
+  const time = fair ? clamp(aim, react + (own - .1) / HASTE[1], react + (own - .1) / HASTE[0]) : own * 1.02 + react; return { plan: { time, react, best: own }, wait: fair || want.ahead ? headStart(aim, time) : 0 };
 }

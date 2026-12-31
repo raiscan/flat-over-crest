@@ -19,6 +19,10 @@ const lineOf = (s: StageSpec): number => Math.max(0, STRIPS.findIndex(x => x.id 
 export function dragPace(car: CarId, real: boolean, spec: StageSpec): readonly [hold: number, best: number] | null {
   const row = DRAG_TIMES[car], t = row && (real && row[1] || row[0]), i = lineOf(spec) * 2; return t ? [t[i]!, t[i + 1]!] : null;
 }
+/** What the computer takes in the other lane, with its own clock running true: it makes no mistakes, but it pedals no better than anybody */
+export function rivalPace(car: CarId, real: boolean, spec: StageSpec): number | null { const t = dragPace(car, real, spec); return t && t[car === 'secondwind' ? 0 : 1]; }
+/** That clock is set so that they come home when they mean to. So much slower or faster it may run */
+export const HASTE = [.7, 1.3] as const;
 /** Silver is for whoever keeps the foot down. Gold takes a quick start and most of the changes on the light, bronze is for arriving. */
 export function dragMedals(car: CarId, real: boolean, spec: StageSpec): { gold: number; silver: number; bronze: number } {
   const [hold, best] = dragPace(car, real, spec) ?? [60, 59], shifts = Math.max(0, hold - best - .17);
@@ -36,8 +40,8 @@ export const headStart = (mine: number, theirs: number): number => clamp(mine - 
 
 /** Somebody for a fair race: one of the seven, in a machine that takes about as long over this distance. `seen`: the player may know that it exists. */
 export function fairFoe(car: CarId, real: boolean, spec: StageSpec, aim: number, seen: (id: CarId) => boolean, luck: () => number, last: CarId | null = null): Foe {
-  const near = HOUSE_CARS.flatMap(id => { const t = id !== car && id !== last && seen(id) && dragPace(id, real, spec); return t ? [{ id, off: Math.abs(Math.log((t[1] + .15) / aim)) }] : []; }).sort((a, b) => a.off - b.off);
-  const close = near.filter(n => n.off < .06), pool = close.length > 4 ? close : near.slice(0, 5), pick = <T>(list: readonly T[]): T => list[Math.min(list.length - 1, Math.floor(luck() * list.length))]!;
+  const near = HOUSE_CARS.flatMap(id => { const t = id !== car && id !== last && seen(id) && rivalPace(id, real, spec); return t ? [{ id, t, off: Math.abs(Math.log((t + .15) / aim)) }] : []; }).sort((a, b) => a.off - b.off);
+  const close = near.filter(n => n.off < .06), pool = close.length > 4 ? close : near.slice(0, 5).filter((n, i) => !i || aim - n.t / HASTE[0] < 20 /* that is how long they can wait for the slowest of all */), pick = <T>(list: readonly T[]): T => list[Math.min(list.length - 1, Math.floor(luck() * list.length))]!;
   return driverOf(pool.length ? pick(pool).id : 'vesper', luck);
 }
 /** Whoever drives this machine: its owner, if it belongs to one of the seven. */

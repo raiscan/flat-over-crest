@@ -2,7 +2,7 @@
 import { CAR_SPEC, HOUSE_CARS, type CarId, type StageSpec } from '../contracts.ts';
 import type { DragCard } from '../game/drag.ts';
 import type { StripRace } from '../game/strip.ts';
-import { dragMedals, dragPace, expected, headStart, type Change, type Slip } from '../shared/drag.ts';
+import { dragMedals, dragPace, expected, headStart, rivalPace, type Change, type Slip } from '../shared/drag.ts';
 import { STRIPS, wordFor } from '../shared/strip.ts';
 import { ActionBar, keyGlyph, padKey, pageHead, Prompts, type Ctx, type Screen } from './core.ts';
 import { carPhoto } from './cups.ts';
@@ -91,14 +91,14 @@ type Rival = CarId | 'fair';
 /** a photograph with a name on it */
 class Seat {
   readonly label = h('div', 'foc-label'); readonly name = h('b', ''); private who = h('div', 'who');
-  private static photos = new Map<CarId, HTMLElement>();
+  /** its own, for the same machine may stand in both lanes */ private photos = new Map<CarId, HTMLElement>();
   readonly el: HTMLElement; private photo = h('div', '');
   constructor(cls: string, ...kids: Node[]) { this.photo.style.cssText = 'position:absolute;inset:0'; this.el = h('div', 'seat ' + cls, this.photo, h('div', 'name foc-shadow', this.label, this.name), ...kids); }
   show(id: Rival, label: string): void {
     clear(this.photo);
     if (id === 'fair') { this.who.textContent = '?'; this.photo.append(this.who); }
     else {
-      let el = Seat.photos.get(id); if (!el) { el = h('div', ''); el.style.cssText = 'position:absolute;inset:0;background:center/cover no-repeat'; Seat.photos.set(id, el); carPhoto(id, el); }
+      let el = this.photos.get(id); if (!el) { el = h('div', ''); el.style.cssText = 'position:absolute;inset:0;background:center/cover no-repeat'; this.photos.set(id, el); carPhoto(id, el); }
       this.photo.append(el);
     }
     this.label.textContent = label; this.name.textContent = id === 'fair' ? 'Fair race' : CAR_SPEC[id].name; toggle(this.name, 'long', this.name.textContent.length > 15);
@@ -145,7 +145,7 @@ export class StripsScreen implements Screen {
     this.them.show(rival, 'In the other lane'); this.lead.style.visibility = rival === 'fair' ? 'hidden' : ''; toggle(this.lead, 'on', ahead); this.state.textContent = ahead ? 'On' : 'Off';
     if (rival === 'fair') { this.how.textContent = 'Who will it be?'; this.note.textContent = 'Somebody about as quick as you are. It is going to be close!'; }
     else {
-      const mine = this.ctx.host.usual?.(spec) ?? expected(car, real, spec), theirs = dragPace(rival, real, spec)![1] * 1.02 + .26, gap = headStart(mine, theirs), n = Math.max(1, Math.round(Math.abs(gap)));
+      const mine = this.ctx.host.usual?.(spec) ?? expected(car, real, spec), theirs = rivalPace(rival, real, spec)! * 1.02 + .26, gap = headStart(mine, theirs), n = Math.max(1, Math.round(Math.abs(gap)));
       this.how.textContent = Math.abs(gap) < .5 ? 'A close one' : gap > 0 ? 'They are quicker' : 'You are quicker';
       this.note.textContent = Math.abs(gap) < .5 ? 'You two are just about as quick.' : !ahead ? 'Both of you get the green light together.' : `${gap > 0 ? 'You start' : 'They start'} ${n} second${n > 1 ? 's' : ''} before ${gap > 0 ? 'them' : 'you'}, to make it fair.`;
     }
