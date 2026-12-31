@@ -52,3 +52,13 @@ The first prints the times of two machines. The second compares all of them with
 - [The race](../src/game/strip.ts) is two `Lane`s, each with a green light, a clock and a gearbox of its own. It knows nothing about pages or pictures, because the tool above times the machines with the same code. The longer the race, the longer the gears the team fits (`stripTuning`).
 - [Who comes](../src/shared/drag.ts), when they mean to be home and what a fair head start is. Your rival drives a real car of the game's, dead straight, and changes gear on the light. Their time runs a little faster or slower than yours (`haste`) so that they come home when they mean to.
 - [The day at the strip](../src/game/drag.ts) keeps the book of best runs. [The pages](../src/ui/strip.ts) are the choice of race, the lights on the screen and the slip.
+
+## Top fuel
+
+[Long Story](../art/range/longstory.ts) has six flats. The cutter leaves a scallop on each and the two sides each take two rows of print.
+The rear wing is a book on four stays. Four loose corners lift off it and the bookmark bends in three places.
+The wheels tell the paper how far the wind has blown, so the picture can run backwards. The rope comes out of the rubber.
+
+[Flip Flop](../art/range/flipflop.ts) has a pin across the toe and two holes in the foam, for the blower and the driver.
+The frame, the seat and the bucket stay down when the heel rises. The crab swings round the pin in its claw and the ticket turns on its string.
+Both cars share [an eight, a set of slicks and a rev counter](../art/range/nitro.ts). The green lamp beside it comes on at 6,900 rpm.

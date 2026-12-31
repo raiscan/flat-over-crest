@@ -619,7 +619,7 @@ export class Car implements Drawable {
   }
   private bindBody(p: Program, m: CarModel, rig: Rig, eye: ArrayLike<number>, ghost: boolean) {
     const round = !ghost && this.tyres[0] === 1 && CAR_SPEC[m.id].bike && !quad(m.id);
-    const plain = ghost || m.springs || m.truckWheels || quad(m.id) || m.shaped && (!!CAR_SPEC[m.id].rear || this.tyres[0] !== m.fitted); // the tread and ring are in the mesh
+    const plain = ghost || m.id === 'longstory' || m.id === 'flipflop' || m.springs || m.truckWheels || quad(m.id) || m.shaped && (!!CAR_SPEC[m.id].rear || this.tyres[0] !== m.fitted); // smooth slicks, or tread and ring in the mesh
     const materials = (ghost ? this.ghostAct : this.act)?.materials?.(m.names, m.materials) ?? m.materials;
     if (m.id === 'soletrader' && m.crew?.length) skin(m.crew[1], materials, m.names.indexOf('nut'));
     const at = rig.pos, was = rig.was, pe = this.r.view.prevPos; p.t('uParts', rig.table).f('uAt', at[0] - eye[0], at[1] - eye[1], at[2] - eye[2], this.scraped && !ghost ? 1 : 0).f('uWas', was[0] - pe[0], was[1] - pe[1], was[2] - pe[2], 0).f('uBodyQuat', ...rig.quat).v('uMat', materials).f('uDirt', ...(ghost ? [0, 0, 0, 0] : this.dirt) as [number, number, number, number]).f('uDirtCol', ...this.dirtColor, ghost ? 0.18 / this.r.air.exposure : 0).v('uDent', ghost ? NONE : this.dents).f('uTyre', round ? (m.fitted ? 3 : 4) : plain ? 0 : this.tyres[0], m.tread[0], m.tread[1], m.springs ? 2 : plain ? 0 : this.tyres[1]).f('uTyreBack', m.tread[2], m.tread[3]);
