@@ -88,8 +88,8 @@ export class PartyHost {
     this.party = { seats: Array(seats).fill(null), road: null, real: false, phase: 'lobby', cars: null, race: 0, go: 0 }; this.keys = Array(seats).fill(''); this.gone = Array(seats).fill(0);
   }
 
-  /** a seat for a newcomer, or their old one back; the first to come is the host */
-  enter({ key, build, name, entry }: Hello): number | 'build' | 'full' {
+  /** a seat for a newcomer, or their old one back; the first to come is the host. `sit`: is told which, before everybody hears of it */
+  enter({ key, build, name, entry }: Hello, sit: (at: number) => void = () => {}): number | 'build' | 'full' {
     if (!build || build !== this.build) return 'build';
     const { seats } = this.party; let at = seats.findIndex((s, i) => s && this.keys[i] === key); if (at < 0) at = seats.findIndex(s => !s); if (at < 0) return 'full';
     const old = seats[at];
@@ -98,7 +98,7 @@ export class PartyHost {
       while (seats.some(s => s?.name === name)) name = (name + 1) % NAMES;
       seats[at] = { name, entry, here: true, ready: false, loaded: false, time: null, out: true, wins: 0 }; for (const s of seats) if (s) s.wins = 0;
     }
-    this.keys[at] = key; this.tellAll(); return at;
+    this.keys[at] = key; sit(at); this.tellAll(); return at;
   }
 
   hear(at: number, m: FromGuest): void {
