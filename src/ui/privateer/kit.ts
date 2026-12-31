@@ -35,7 +35,7 @@ export const capital = (t: string): string => t.slice(0, 1).toUpperCase() + t.sl
 export const groundOf = (r: StageSpec): string => r.place === 'dunes' || r.place === 'storm' ? 'sand' : r.place === 'salt' ? 'salt' : r.place === 'medina' ? 'hard earth' : ({ gravel: 'gravel', road: 'tarmac', snow: 'snow' })[suits(r).tyres];
 /** a length of the strip is called by its miles or its metres */
 export const roadName = (r: StageSpec, units: 'mph' | 'kmh'): string => isStrip(r) ? wordFor(r, units === 'mph') : r.name;
-export const roadLine = (r: StageSpec, units: 'mph' | 'kmh'): string => isStrip(r) ? `concrete, dead straight, ${LOOK_NAME[r.look].toLowerCase()}` : r.hill ? `${hillById(r.id)?.going}, ${LOOK_NAME[r.look].toLowerCase()}` : `${distance(r.length, units)} of ${groundOf(r)}, ${LOOK_NAME[r.look].toLowerCase()}`;
+export const roadLine = (r: StageSpec, units: 'mph' | 'kmh'): string => isStrip(r) ? `Concrete, dead straight, ${LOOK_NAME[r.look].toLowerCase()}` : r.hill ? `${hillById(r.id)?.going}, ${LOOK_NAME[r.look].toLowerCase()}` : `${distance(r.length, units)} of ${groundOf(r)}, ${LOOK_NAME[r.look].toLowerCase()}`;
 export { placeWord };
 
 export interface Line {

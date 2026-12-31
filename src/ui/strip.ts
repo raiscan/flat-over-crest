@@ -10,7 +10,7 @@ import { ActionBar, keyGlyph, padKey, pageHead, Prompts, type Ctx, type Screen }
 import { carPhoto } from './cups.ts';
 import { css } from './css.ts';
 import { clear, h, toggle } from './dom.ts';
-import { medalWord, placeWord, speedValue, stageTime } from './format.ts';
+import { medalWord, placeWord, secs, speedValue } from './format.ts';
 import { icon, medalDisc, type IconName } from './glyphs.ts';
 import { Shots } from './stages.ts';
 import type { HudFrame, NavInput } from './types.ts';
@@ -81,8 +81,6 @@ export const STRIP_CSS = css`
 .foc.compact .foc-slip .foc-actions { padding: 6u 24u; gap: 26u; } .foc.compact .foc-slip .foc-action { font-size: 31u; } .foc.compact .foc-slip .foc-action svg { width: 29u; height: 29u; }
 `;
 
-/** 13.248 -> "13.24", 72.1 -> "1:12.10" */
-const secs = (t: number): string => stageTime(t).replace(/^0:0?/, '');
 /** what one could win next with this machine, and in what time. After gold there is only the run in which everything goes right */
 function goal(car: CarId, real: boolean, spec: StageSpec, time = Infinity): string {
   const medals = dragMedals(car, real, spec), best = dragPace(car, real, spec)?.[1] ?? 0, next = time > medals.bronze ? 'bronze' : time > medals.silver ? 'silver' : time > medals.gold ? 'gold' : null;

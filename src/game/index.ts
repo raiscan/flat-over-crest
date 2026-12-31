@@ -1184,7 +1184,7 @@ class Rally {
 
   /** In a meeting it counts at once: whoever shuts the window behind the line has raced all the same. */
   private judge(race: StripRace): void {
-    const { mine, rival, winner } = race, them = rival?.lane, foul = mine.soon || mine.wide, { spec } = this.current!.stage, m = this.motor!;
+    const { mine, rival, winner } = race, them = rival?.lane, foul = mine.soon ? 'soon' : mine.wide ? 'wide' : undefined, { spec } = this.current!.stage, m = this.motor!;
     const paper = this.privateer.finish({ time: mine.time, bumps: 0, jump: 0, speed: mine.speed, flicks: 0, foul, ...(them && { won: winner > 0, by: race.lead, ...(them.time && { foe: them.time }) }) }, this.toll);
     if (!paper) { this.quit(); this.ui.toast(MOVED); return; }
     this.phase = 'finished'; this.audioFrame.easing = mine.car.throttle; paper.tractor = tractor(this.purse, this.privateer.village); if (winner > 0) this.cheer = 1;

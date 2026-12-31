@@ -31,6 +31,9 @@ export function stageTimeWhole(seconds: number): string {
   return Math.floor(t / 60) + ':' + two(t % 60);
 }
 
+/** on the drag strip nobody waits for the minutes: 13.248 -> "13.24", 72.1 -> "1:12.10" */
+export const secs = (t: number): string => stageTime(t).replace(/^0:0?/, '');
+
 /** -1.234 -> "−1.23", 0.5 -> "+0.50", 75.2 -> "+1:15.20" */
 export function delta(seconds: number): string {
   if (Number.isNaN(seconds)) return '';

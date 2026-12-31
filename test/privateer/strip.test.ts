@@ -90,7 +90,7 @@ test('one lost race and it is over: fifth, third or second, paid like that, and 
   for (const won of [0, 1, 2]) for (const how of ['slow', 'told', 'foul'] as const) {
     const { p } = career('vesper'), { prizes, road } = p.day!, week = p.week, seed = p.seed, had = p.money - p.day!.entry; p.enter('strip', 'l');
     for (let i = 0; i < won; i++) { p.drive(); expect(p.finish(quick(p), quiet)!.rally!.over).toBe(false); }
-    p.drive(); const before = structuredClone(p.marks[road.id]), who = RIVALS.indexOf(p.lane!.foe.name as never), r = p.finish(how === 'slow' ? slow(p) : how === 'told' ? { ...quick(p), won: false } : { ...run(9), foul: true, won: true }, quiet)!, place = placeAfter(won);
+    p.drive(); const before = structuredClone(p.marks[road.id]), who = RIVALS.indexOf(p.lane!.foe.name as never), r = p.finish(how === 'slow' ? slow(p) : how === 'told' ? { ...quick(p), won: false } : { ...run(9), foul: 'soon', won: true }, quiet)!, place = placeAfter(won);
     expect([r.rally!.over, r.rally!.place, r.rally!.prize]).toEqual([true, place, prizes[place - 1]!]); expect(r.rally!.rows[0]!.who).toBe(who); expect(p.week).toBe(week + 1); expect(p.event).toBeNull(); expect(p.money).toBe(had + prizes[place - 1]! + r.rally!.purist);
     expect(p.cabinet.strip!.rounds).toEqual([order(seed, week, won)]); expect(p.diary.some(e => e.text.startsWith(`${OPEN_DAY}: ${placeWord(place)} of eight.`))).toBe(true); expect(p.news).not.toContain('last one home'); expect(p.news).not.toBe('');
     if (how === 'foul') expect(p.marks[road.id]).toEqual(before!); else expect(p.marks[road.id]!.id).toBe('vesper');

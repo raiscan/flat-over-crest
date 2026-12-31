@@ -2,11 +2,12 @@
 import { AHEAD, climbName, richer, type Weekend } from '../../shared/privateer/calendar.ts';
 import { SIGNATURES, levelFor, type Class } from '../../shared/privateer/events.ts';
 import { CAMP, RAID, untilRaid } from '../../shared/privateer/raid.ts';
+import { OPEN_DAY } from '../../shared/privateer/strip.ts';
 import { add, clear, h, toggle } from '../dom.ts';
 import { distance } from '../format.ts';
 import { itinerary } from './journey.ts';
 import { Offers } from './events.ts';
-import { capital, listed, many, placeWord, pounds, say, title, type Press, type Row } from './kit.ts';
+import { capital, listed, many, placeWord, pounds, roadName, say, title, type Press, type Row } from './kit.ts';
 import { programme } from './programme.ts';
 
 export const WHEN = ['This weekend', 'Next weekend', 'In two weeks', 'In three weeks'] as const;
@@ -18,16 +19,16 @@ export class CalendarPage extends Offers {
   /** the four sheets; a small mark for what is big, so that one sees it from the desk */
   private sheets(): void {
     const { book, ctx } = this.sh; clear(this.strip);
-    add(this.strip, Array.from({ length: AHEAD }, (_, i) => { const w = book.weekend(i), desert = !untilRaid(book.seed, w.week), line = (kind: string, text: string) => h('span', kind, text), el = h('button', 'sheet', h('div', 'top', h('b', '', `Week ${w.week}`), h('small', '', WHEN[i]!)), desert ? line('rally raid', w.raid ? RAID : RAID + ' · Club') : null, ...[...w.rallies].reverse().map(c => line('rally', levelFor(c).rally.name)), w.cross ? line('cross', w.cross.road.name) : null, w.climb ? line('cross', climbName(w.climb)) : null, Number(desert) + w.rallies.length + Number(!!w.cross) + Number(!!w.climb) > 4 ? null /* no room, and there is one every weekend */ : line('sprint', i ? 'A sprint' : `${w.sprint.road.name} sprint`), w.clash && !desert && w.rallies.length < 2 ? h('i', '', 'More prize money') : null);
+    add(this.strip, Array.from({ length: AHEAD }, (_, i) => { const w = book.weekend(i), desert = !untilRaid(book.seed, w.week), line = (kind: string, text: string) => h('span', kind, text), el = h('button', 'sheet', h('div', 'top', h('b', '', `Week ${w.week}`), h('small', '', WHEN[i]!)), desert ? line('rally raid', w.raid ? RAID : RAID + ' · Club') : null, ...[...w.rallies].reverse().map(c => line('rally', levelFor(c).rally.name)), w.cross ? line('cross', w.cross.road.name) : null, w.climb ? line('cross', climbName(w.climb)) : w.strip ? line('cross', OPEN_DAY) : null, Number(desert) + w.rallies.length + Number(!!w.cross) + Number(!!(w.climb ?? w.strip)) > 4 ? null /* no room, and there is one every weekend */ : line('sprint', i ? 'A sprint' : `${w.sprint.road.name} sprint`), w.clash && !desert && w.rallies.length < 2 ? h('i', '', 'More prize money') : null);
       el.type = 'button'; toggle(el, 'is-on', i === this.on); el.addEventListener('click', () => { ctx.host.sound('move'); this.turn(i); this.rows.at('week'); }); return el; }));
   }
   private turn(i: number): void { this.on = i; this.sheets(); this.redraw(); }
   /** the way in, or how long it still takes */
-  private way(kind: 'rally' | 'sprint' | 'cross' | 'raid' | 'climb', id: string): Press[] { return this.on ? [{ label: WHEN[this.on]!, off: true, act: () => {} }] : this.press(kind, id, 'To the start line'); }
+  private way(kind: 'rally' | 'sprint' | 'cross' | 'raid' | 'climb' | 'strip', id: string): Press[] { return this.on ? [{ label: WHEN[this.on]!, off: true, act: () => {} }] : this.press(kind, id, 'To the start line'); }
 
   protected lines(): Row[] {
     const { sh, sh: { book, ctx }, on } = this, units = ctx.settings().units, w: Weekend = book.weekend(on), rows: Row[] = [], better = (cls: Class) => w.clash && cls === w.cross!.cls, pay = (list: readonly number[], more: boolean) => (more ? richer(list) : list);
-    const held = [...(w.raid ? [RAID] : []), ...[...w.rallies].reverse().map(c => levelFor(c).rally.name), ...(w.cross ? [`${w.cross.road.name} rallycross`] : []), ...(w.climb ? [climbName(w.climb)] : []), on ? 'a sprint' : `${w.sprint.road.name} sprint`];
+    const held = [...(w.raid ? [RAID] : []), ...[...w.rallies].reverse().map(c => levelFor(c).rally.name), ...(w.cross ? [`${w.cross.road.name} rallycross`] : []), ...(w.climb ? [climbName(w.climb)] : w.strip ? [OPEN_DAY] : []), on ? 'a sprint' : `${w.sprint.road.name} sprint`];
     rows.push({ id: 'week', cls: 'date', k: WHEN[on]!, v: `Week ${w.week}`, turn: d => this.turn((on + d + AHEAD) % AHEAD),
       card: () => ({ body: [title(WHEN[on]!, `Week ${w.week}`), say(`${capital(listed(held))}.`), w.clash ? h('p', 'want', 'Two clubs want you, and both pay a quarter more') : null, say(on ? 'Nothing can be entered before it is time.' : 'Whoever drives in one thing has missed the others.', 'dim')] }) });
     if (book.event) rows.push(this.underWay());
@@ -49,6 +50,10 @@ export class CalendarPage extends Offers {
     if (w.climb) {
       const { cls, hill, entry, prizes, down } = w.climb, name = climbName(w.climb); rows.push({ id: 'climb', k: name, note: `${cls.name} class. Motorbikes only`, v: this.price(prizes[0]!, entry), cls: on ? 'mild' : '',
         card: () => ({ body: [title(name, 'Motorbikes only'), say(down ? 'You against seven cheeses. First to the chalk wins. Three tries, and the best place counts.' : `${hill.going}. Three tries, and the highest counts. Over the top, the quickest wins.`), say(down ? 'Go easy on the brakes. Even a tumble counts.' : hill.hint, 'dim'), ...this.terms(cls, [this.prizes(prizes)])], buttons: this.way('climb', 'l') }) });
+    }
+    if (w.strip) {
+      const { cls, road, entry, prizes } = book.dayOn(w.strip); rows.push({ id: 'strip', k: OPEN_DAY, note: `${roadName(road, units)}. Any car, no questions`, v: this.price(prizes[0]!, entry), cls: on ? 'mild' : '',
+        card: () => ({ body: [title(OPEN_DAY, `Drag races on the old airfield`), say('Eight cars, two at a time. Three wins, and the purse is yours. One lost race, and you may help with the chairs.'), say('The slower car leaves first. The club has a stopwatch for that.', 'dim'), say(`Your car sets the class: ${cls.name}.`, 'dim'), this.prizes(prizes)], buttons: this.way('strip', 'l') }) });
     }
     if (on) rows.push({ id: 'sprint', k: 'A sprint', cls: 'mild', note: w.sprint.road.name, card: () => ({ body: [title(w.sprint.road.name + ' sprint', WHEN[on]), say('The club may still lend the start flag to another village.'), this.roads([w.sprint.road]), this.prizes(w.sprint.prizes)], buttons: this.way('sprint', 'l') }) });
     else {

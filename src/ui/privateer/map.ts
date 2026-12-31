@@ -16,7 +16,7 @@ import { emblem, icon } from '../glyphs.ts';
 import { RAID } from '../../shared/privateer/raid.ts';
 import { WHEN } from './calendar.ts';
 import { Desk } from './desk.ts';
-import { Rows, canPractise, foot, listed, pounds, signed, type Page, type Line, type Row, type Shell } from './kit.ts';
+import { Rows, canPractise, foot, listed, pounds, roadName, signed, type Page, type Line, type Row, type Shell } from './kit.ts';
 import { programme } from './programme.ts';
 
 const name = (id: Isle) => id === 'village' ? 'The village' : id === 'mainland' ? 'Stavewick' : PLACE_NAME[id];
@@ -50,7 +50,7 @@ export class MapPage implements Page, Visit {
   private line(spot: Spot): Line {
     const { sh, later } = this, { book } = sh, { land, id, flag } = spot;
     if (flag) {
-      const route = flag.roads.map(r => PLACE_NAME[r.place]).filter((p, i, a) => p !== a[i - 1]);
+      const route = flag.kind === 'strip' ? [PLACE_NAME.strip, roadName(flag.roads[0]!, sh.ctx.settings().units)] : flag.roads.map(r => PLACE_NAME[r.place]).filter((p, i, a) => p !== a[i - 1]);
       const badge = h('b', 'pv-class', flag.cls.name); badge.style.backgroundColor = '#' + CLASS_COLOUR[flag.cls.id].toString(16).padStart(6, '0');
       return { id, k: flag.name, cls: 'race', v: badge, note: `${route.join(' · ')}   /   ${pounds(flag.entry)} in, ${pounds(flag.first)} first`, ok: () => sh.go('calendar', later + '/' + id) };
     }
@@ -69,7 +69,7 @@ export class MapPage implements Page, Visit {
   }
   private draw(row: string) {
     const { sh, desk, later } = this, { book } = sh, w = book.weekend(later), tip = desk.next();
-    this.spots = sites(w, canPractise(sh)); this.won = CUPS.filter(region).filter(c => book.cabinet[c]?.won).map(doorOf);
+    this.spots = sites(w, canPractise(sh), w.strip && book.dayOn(w.strip)); this.won = CUPS.filter(region).filter(c => book.cabinet[c]?.won).map(doorOf);
     if (book.cabinet.cross?.won) this.won.push(GREEN.cups);
     this.car = book.motor?.paint.primary;
     this.next = book.event?.kind === 'raid' ? 'raid' : tip.tab === 'paper' || tip.tab === 'garage' || tip.tab === 'tuner' ? tip.tab : tip.tab === 'calendar' ? tip.row! : tip.row === 'round' ? 'frost' : 'club';
@@ -111,7 +111,7 @@ export class MapPage implements Page, Visit {
     }
     for (const s of this.spots) {
       const { flag, at, kind, land } = s;
-      if (flag) add(s, flag.kind === 'sprint' ? 'Sprint' : flag.kind === 'cross' ? 'RX' : flag.kind === 'climb' ? 'Climb' : flag.name, [at[0] + 0.24, at[1]], pole(s) + 0.48, false, 'flag');
+      if (flag) add(s, flag.kind === 'sprint' ? 'Sprint' : flag.kind === 'cross' ? 'RX' : flag.kind === 'climb' ? 'Climb' : flag.kind === 'strip' ? 'Drag' : flag.name, [at[0] + 0.24, at[1]], pole(s) + 0.48, false, 'flag');
       else add(s, kind === 'dealer' ? s.id : kind === 'region' ? 'Cup' : kind === 'circuit' ? 'RX' : short[kind as keyof typeof short], [at[0], at[1] + (kind === 'dealer' ? 0 : 0.33)], height(land, ...at) + (kind === 'dealer' ? 0.74 : -0.05), false, 'door');
     }
   }
@@ -163,7 +163,7 @@ export class MapPage implements Page, Visit {
     if (near && spot) {
       const { flag, kind, land } = spot, button = h('button', 'pv-press is-focus', flag ? 'See the entry' : kind === 'dealer' ? 'To the dealers' : kind === 'region' || kind === 'circuit' ? 'See the cup' : 'Go in');
       button.type = 'button'; button.addEventListener('click', () => { this.sh.ctx.host.sound('select'); l.ok?.(); });
-      const more = flag ? listed(flag.roads.map(s => s.name)) : kind === 'dealer' ? MAKERS.find(m => m.name === id)?.line : kind === 'region' && region(id) ? SILVER[id][2] : '';
+      const more = flag ? flag.kind === 'strip' ? 'Eight cars, two at a time. The slower one leaves first.' : listed(flag.roads.map(s => s.name)) : kind === 'dealer' ? MAKERS.find(m => m.name === id)?.line : kind === 'region' && region(id) ? SILVER[id][2] : '';
       const heading = h('div', 'pv-place', this.fold, h('small', '', flag ? flag.cls.name + ' · ' + WHEN[this.later] : name(land)));
       this.note.replaceChildren(heading, h('b', '', l.k), h('p', '', l.note, typeof l.v === 'string' && l.v ? ' · ' + l.v : ''), flag?.kind === 'cross' ? programme(this.sh.book, flag.cls, this.sh.book.week + this.later) : h('em', '', more), button); this.note.scrollTop = 0;
     }
