@@ -4,8 +4,8 @@
  * One driver has the foot down and does nothing else, the other one does everything right.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
-import { ALL_CARS, type CarId, type Controls, type Ground, type StageData } from '../src/contracts.ts';
-import { Lane, straight, stripAids, stripTuning } from '../src/game/strip.ts';
+import { ALL_CARS, type CarId, type Ground, type StageData } from '../src/contracts.ts';
+import { stripAids, stripTuning, timed } from '../src/game/strip.ts';
 import type { DragTimes } from '../src/shared/drag.ts';
 import { LEVELS } from '../src/shared/help.ts';
 import { STRIPS } from '../src/shared/strip.ts';
@@ -13,19 +13,11 @@ import { createBot, createVehicle } from '../src/sim/index.ts';
 import { TEAM, tuningFor } from '../src/sim/tuning.ts';
 import { createGround, generateStage } from '../src/stage/index.ts';
 
-const DT = 1 / 120;
-/** One run. `ace` leaves a tenth of a second after green, off the brake, and changes gear in the best moment. */
+/** one run on the real strip */
 export function run(stage: StageData, ground: Ground, id: CarId, real: boolean, ace: boolean) {
   const tuning = stripTuning(tuningFor(id, { ...TEAM, tyres: 'road' }, real), stage.spec), car = createVehicle(stage, ground, id, tuning); car.setAids(stripAids(LEVELS.strong));
-  const lane = new Lane(car, tuning, stage, id, 0, { strict: ace, byHand: false }), hands: Controls = { steer: 0, throttle: 1, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false }, quiet: never[] = [];
   const rider = ace && id === 'secondwind' ? createBot(stage, 1, id, tuning) : null; // somebody has to pedal
-  lane.green = 2;
-  for (let now = DT; !lane.time; now += DT) {
-    if (now > 240) throw new Error(id + ' never arrives');
-    straight(car.state, 0, hands); hands.brake = Number(ace && now < 2.1); hands.shiftUp = ace && lane.light === 4 && lane.revs >= 1;
-    lane.step(DT, now, rider && now > 2.1 ? rider.control(car.state, DT) : rider ? { ...hands, throttle: 0, brake: 0 } : hands, quiet); quiet.length = 0;
-  }
-  return lane.slip;
+  return timed(car, tuning, stage.spec, id, ace, rider ? dt => rider.control(car.state, dt) : undefined);
 }
 
 type Entry = [normal: DragTimes, real?: DragTimes];

@@ -187,8 +187,9 @@ export interface Strain {
 }
 export interface Owned extends Vehicle { readonly strain: Strain; readonly tuning: Tuning }
 
-export function createOwned(stage: StageData, ground: Ground, m: Build): Owned {
-  const now: Build = { ...m, ills: { ...m.ills } }, first = tuned(now);
+/** `geared`: what the day asks of every car, such as the long gears for the drag strip. It is asked again whenever something breaks. */
+export function createOwned(stage: StageData, ground: Ground, m: Build, geared: (t: Tuning) => Tuning = t => t): Owned {
+  const now: Build = { ...m, ills: { ...m.ills } }, first = geared(tuned(now));
   // the vehicle reads these three at every step, so whatever breaks is broken at once
   const live: Tuning = { ...first, chassis: { ...first.chassis }, drive: { ...first.drive }, steering: { ...first.steering } };
   const car = createVehicle(stage,ground,m.id,live), c = car.state, { ills } = now, wet = /rain|storm|mist|snow|night|dusk/.test(stage.spec.look) ? .3 : 0;
@@ -208,7 +209,7 @@ export function createOwned(stage: StageData, ground: Ground, m: Build): Owned {
     stale ||= Math.floor(is*25) !== Math.floor(was*25);
   };
   function refit() {
-    stale = false; const next = tuned(now); walk = least(next,now.id);
+    stale = false; const next = geared(tuned(now)); walk = least(next,now.id);
     Object.assign(live.chassis,next.chassis); Object.assign(live.drive,next.drive); Object.assign(live.steering,next.steering);
   }
   function hit(e: SimEvent) {

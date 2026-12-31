@@ -195,11 +195,12 @@ export const SILVER = {
   nose: ['The Handkerchief', 'Al Pine', 'Clean when it was presented.'],
   climb: ['The Tall Ladder', '', 'It leans on the club house. Nobody has asked what it is for.'],
   cross: ['The Joker', '', 'The five clubs asked for a cup. The sixth sent a tyre.'],
+  strip: ['The Tape Measure', '', 'A quarter of a mile of it. Nobody has got it back into its case.'],
 } as const;
 export type Cup = keyof typeof SILVER;
-export type Region = Exclude<Cup, 'cross' | 'climb'>;
+export type Region = Exclude<Cup, 'cross' | 'climb' | 'strip'>;
 export const CUPS = Object.keys(SILVER) as Cup[];
-export const region = (p: unknown): p is Region => typeof p === 'string' && p !== 'cross' && p !== 'climb' && Object.hasOwn(SILVER, p);
+export const region = (p: unknown): p is Region => typeof p === 'string' && p !== 'cross' && p !== 'climb' && p !== 'strip' && Object.hasOwn(SILVER, p);
 /** Each result is an order at the line. -1 is the player. A driver who missed a meeting scores nothing. */
 export interface Season { rounds: number[][]; won: number; best?: number }
 export type Cabinet = Partial<Record<Cup, Season>>;

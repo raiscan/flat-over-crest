@@ -1,0 +1,138 @@
+/** Run what you brung: the drag strip in the career for grown-ups. Who meets whom, when they mean to be home, and what the book makes of it. */
+import { expect, test } from 'bun:test';
+import { CAR_SPEC, type SimEvent } from '../../src/contracts.ts';
+import { Lane, StripFoe, StripRace, paceOf, straight, stripAids, stripTuning } from '../../src/game/strip.ts';
+import { Privateer, readMotor, type Finish } from '../../src/game/privateer.ts';
+import { climbOf } from '../../src/shared/privateer/calendar.ts';
+import { PRIVATE_CARS, lineOf, type PrivateCar } from '../../src/shared/privateer/cars.ts';
+import { CLASSES, RIVALS } from '../../src/shared/privateer/events.ts';
+import { TROUBLE } from '../../src/shared/privateer/faults.ts';
+import { SHEDS, trim } from '../../src/shared/privateer/field.ts';
+import { newFit } from '../../src/shared/privateer/motor.ts';
+import { FULL } from '../../src/shared/privateer/parts.ts';
+import { BREAK, OPEN_DAY, RACES, against, dayIn, draw, facing, openDay, order, placeAfter, type Pace } from '../../src/shared/privateer/strip.ts';
+import { LEVELS } from '../../src/shared/help.ts';
+import { APART, STRIPS } from '../../src/shared/strip.ts';
+import { createVehicle } from '../../src/sim/index.ts';
+import { CEILINGS, createOwned, rating, sound } from '../../src/sim/workshop.ts';
+import { createGround, generateStage } from '../../src/stage/index.ts';
+
+const quiet = { ills: {}, side: 1 as const, metres: 400, spilt: 0, blame: {} }, road = { tyres: 'road' as const, springs: 0 as const, gears: 0 as const, engine: 0 as const };
+const store = () => { const m = new Map<string, string>(); return { m, getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); } }; };
+const career = (id: PrivateCar, more: object = {}, seed = 1) => { const s = store(), p = new Privateer(() => s, () => 0.4); p.toggle(true); p.seed = seed; p.motors = [readMotor({ id, year: lineOf(id).years[0], ...more })!]; p.chosen = 0; p.money = 5000; while (!p.day) p.week++; return { p, s }; };
+const run = (time: number, more: Partial<Finish> = {}): Finish => ({ time, bumps: 0, jump: 0, speed: 0, flicks: 0, ...more });
+/** as quick as the car can go, and as slow as nobody would */
+const quick = (p: Privateer) => run(p.lane!.mine[1] + .01), slow = (p: Privateer) => run(p.lane!.mine[0] * 1.2);
+
+test('the gate opens on the weekends without a hill climb, over all three distances in turn, and everybody may come in', () => {
+  for (let seed = 1; seed < 40; seed++) {
+    const days = Array.from({ length: 24 }, (_, w) => openDay(seed, w + 1)); days.forEach((d, w) => expect(!!d).toBe(!climbOf(seed, w + 1, 5)));
+    const held = days.filter(d => d !== null); expect(held).toHaveLength(12); for (let i = 2; i < held.length; i++) expect(new Set(held.slice(i - 2, i + 1)).size).toBe(3);
+  }
+  for (const [i, cls] of CLASSES.entries()) { const { entry, prizes } = dayIn(cls, STRIPS[0]!); expect(prizes).toHaveLength(8); expect(prizes[7]).toBeGreaterThan(entry); if (i) expect(prizes[7]! - entry).toBeGreaterThan(dayIn(CLASSES[i - 1]!, STRIPS[0]!).prizes[7]! - dayIn(CLASSES[i - 1]!, STRIPS[0]!).entry); for (let n = 1; n < 8; n++) expect(prizes[n]).toBeLessThanOrEqual(prizes[n - 1]!); }
+  // no licence, no scrutineer, no matter what it is; only the class has to be open
+  for (const id of PRIVATE_CARS) { const { p } = career(id, { ills: { sills: 1, exhaust: 1, body: 1 } }); expect([id, p.bar('strip', 'l')]).toEqual([id, null]); expect(p.day!.cls.id).toBe('l'); expect(p.fee('strip', 'l')).toBe(5); p.money = 4; expect(p.bar('strip', 'l')).toBe('money'); p.week++; expect(p.bar('strip', 'l')).toBe('date'); }
+});
+
+test('three different opponents, stronger and stronger, and the places fit together', () => {
+  for (let seed = 1; seed < 60; seed++) for (let week = 1; week < 12; week++) {
+    const all = draw(seed, week), met = RACES.map((_, i) => facing(seed, week, i)); expect([...all].sort()).toEqual([0, 1, 2, 3, 4, 5, 6]); expect(new Set(met).size).toBe(3); expect(met.map(w => all.indexOf(w))).toEqual([3, 1, 0]);
+    for (let won = 0; won < 4; won++) {
+      const end = order(seed, week, won); expect(end).toHaveLength(8); expect(new Set(end).size).toBe(8); expect(end.indexOf(-1) + 1).toBe(placeAfter(won));
+      // whoever has beaten us is in front of us, and whoever we have beaten behind
+      met.forEach((who, i) => { if (i < won) expect(end.indexOf(who)).toBeGreaterThan(end.indexOf(-1)); else if (i === won) expect(end.indexOf(who)).toBeLessThan(end.indexOf(-1)); });
+    }
+  }
+  expect(new Set(Array.from({ length: 200 }, (_, i) => facing(i, 3, 2))).size).toBe(RIVALS.length); // nobody is in every final
+});
+
+test('a foot on the floor is enough for the first race and hardly ever for the last one, and whoever changes gear on the light can win them all', () => {
+  const mine: Pace = [15.6, 15], share = (i: number, race: number, time: number) => { let n = 0; for (let seed = 0; seed < 400; seed++) { const a = against(CLASSES[i]!, race, mine, 14.2, seed, 5); n += Number(time < a.time + a.wait); } return n / 400; };
+  for (let i = 0; i < 5; i++) { expect(share(i, 0, mine[0])).toBe(1); expect(share(i, 1, mine[0])).toBeGreaterThan(share(i, 2, mine[0])); for (let race = 0; race < 3; race++) expect(share(i, race, mine[1] + .15)).toBe(1); if (i) for (let race = 0; race < 3; race++) expect(share(i, race, 15.35)).toBeLessThanOrEqual(share(i - 1, race, 15.35)); }
+  expect(share(0, 1, mine[0])).toBe(1); expect(share(4, 1, mine[0])).toBeLessThan(.5); expect(share(0, 2, mine[0])).toBe(0); expect(share(4, 2, 15.4)).toBeLessThan(.2);
+  // the slower one leaves first, by what the cars differ, and nobody stands there for ever
+  for (const [me, them] of [[15, 12], [12, 15], [75, 45], [30, 75]] as const) { const a = against(CLASSES[2]!, 1, [me + .5, me], them, 3, 4); expect(Math.sign(a.wait)).toBe(Math.sign(me - them)); expect(Math.abs(a.wait)).toBeLessThanOrEqual(20); expect(a.time + a.wait - me).toBeWithin(.2, .8); if (Math.abs(me - them) < 20) expect(a.time - them).toBeWithin(.2, .8); }
+});
+
+test('the club reckons with a car that is worn; what is broken or badly set costs its driver, and nobody can make themselves look slow', () => {
+  const at = (more: object) => { const { p } = career('vesper', more); return p.lane!.mine; }, parts = { gearbox: 1, suspension: 2, tyres: 2 };
+  const good = at({ parts }), worn = at({ parts, ills: { engine: TROUBLE - .01 } }), broken = at({ parts, ills: { engine: .9 } }); expect(worn[1]).toBeGreaterThan(good[1] + .3); expect(broken[1] - worn[1]).toBeWithin(0, .05);
+  for (const fit of [{ ...road, tyres: 'gravel' }, { ...road, springs: 1 }, { ...road, gears: -1 }]) expect(at({ parts, fit })).toEqual(good);
+  expect(at({ parts: { ...parts, engine: 3 } })[1]).toBeLessThan(good[1] - .5);
+  // and the class goes by the car, as far as that one is open
+  const { p } = career('vesper', { parts: FULL }); expect(p.day!.cls.id).toBe('l'); (p as unknown as { signed: Record<string, number> }).signed = { l: 9, c: 9, n: 9, i: 9 }; expect(p.open).toBe(5); expect(p.day!.cls.id).toBe('w'); p.motors = [readMotor({ id: 'pip', year: 1983 })!]; expect(p.day!.cls.id).toBe('l');
+});
+
+test('three wins: the purse, ten points and ten minutes in between', () => {
+  const { p, s } = career('vesper', { parts: { tyres: 2 }, ills: { dampers: .5, handbrake: .6, lamp: .5, wiring: .4 }, known: ['dampers', 'handbrake', 'lamp', 'wiring'] }), had = p.money, { entry, prizes, road } = p.day!, first = p.lane!;
+  expect(p.enter('strip', 'whatever')).toBe(road); expect(p.event!.id).toBe('l'); expect(p.event!.limited).toBeUndefined(); expect(p.money).toBe(had - entry); expect(p.lane).toEqual(first); expect(p.diary.at(-1)!.text).toBe(`${OPEN_DAY}: the entry.`);
+  const met = [first.foe.name];
+  for (let race = 0; race < 3; race++) {
+    expect(p.drive()).toBe(road); const lane = p.lane!; expect(lane.race).toBe(race); expect(p.placeAt(5, .5)).toBe(0); expect(p.grid).toBeNull();
+    // the same people in the same cars for whoever opens the page again
+    const again = new Privateer(() => s, () => .4); expect(again.event!.times).toHaveLength(race); expect(again.lane).toEqual(lane); if (race) met.push(lane.foe.name);
+    const r = p.finish({ ...quick(p), foe: 15.5, won: true, by: .25 }, quiet)!; expect(r.name).toBe(OPEN_DAY); expect(r.rally!.rows.map(q => [q.name, q.time])).toEqual([['YOU', lane.mine[1] + .01], [lane.foe.name, 15.5]]); expect([r.rally!.road, r.rally!.roads, r.rally!.by, r.late]).toEqual([race, 3, .25, 0]);
+    if (race < 2) {
+      expect([r.rally!.over, r.rally!.prize, r.rally!.place, r.cup]).toEqual([false, 0, 1, undefined]); expect(p.event!.service).toEqual({ spent: 0, done: [] });
+      if (!race) { // ten minutes, and not one more
+        const jobs = p.tasks.filter(t => p.can(t)); expect(jobs.length).toBeGreaterThan(2); expect(jobs.every(t => t.minutes <= BREAK)).toBe(true); expect(p.tasks.some(t => t.minutes > BREAK && !p.can(t))).toBe(true);
+        let left: number = BREAK; for (let n = 0; n < 20; n++) { const t = p.tasks.find(t => p.can(t) && t.minutes > 0); if (!t) break; expect(p.service(t.job)).toBe(true); left -= t.minutes; } expect(left).toBeGreaterThanOrEqual(0); expect(p.event!.service!.spent).toBe(BREAK - left); expect(p.late).toBe(0);
+      }
+    } else { expect([r.rally!.over, r.rally!.place, r.rally!.prize]).toEqual([true, 1, prizes[0]!]); expect(r.cup).toEqual({ cup: 'strip', round: 1, place: 1, points: 10 }); expect(p.cabinet.strip!.rounds[0]).toHaveLength(8); }
+  }
+  expect(new Set(met).size).toBe(3); expect(p.event).toBeNull(); expect(p.diary.some(e => e.text.startsWith(`${OPEN_DAY}: 1st of eight.`))).toBe(true); expect(p.news).toContain('won by'); expect(p.day).toBeNull(); expect(p.lane).toBeNull();
+  // the start costs clutch and rubber
+  expect(p.motor!.ills.clutch).toBeCloseTo(.06, 5); expect(p.motor!.ills.tyres).toBeCloseTo(.036, 5); expect(p.marks[road.id]).toEqual({ time: Math.round((first.mine[1] + .01) * 100) / 100, id: 'vesper' });
+  const kept = new Privateer(() => s, () => .4); expect(kept.marks[road.id]).toEqual(p.marks[road.id]!); expect(kept.cabinet.strip).toEqual(p.cabinet.strip!); expect(kept.motor!.ills).toEqual(p.motor!.ills);
+});
+
+test('one lost race and it is over: fifth, third or second, paid like that, and no time for whoever jumped the start', () => {
+  for (const won of [0, 1, 2]) for (const how of ['slow', 'told', 'foul'] as const) {
+    const { p } = career('vesper'), { prizes, road } = p.day!, week = p.week, seed = p.seed, had = p.money - p.day!.entry; p.enter('strip', 'l');
+    for (let i = 0; i < won; i++) { p.drive(); expect(p.finish(quick(p), quiet)!.rally!.over).toBe(false); }
+    p.drive(); const before = structuredClone(p.marks[road.id]), who = RIVALS.indexOf(p.lane!.foe.name as never), r = p.finish(how === 'slow' ? slow(p) : how === 'told' ? { ...quick(p), won: false } : { ...run(9), foul: true, won: true }, quiet)!, place = placeAfter(won);
+    expect([r.rally!.over, r.rally!.place, r.rally!.prize]).toEqual([true, place, prizes[place - 1]!]); expect(r.rally!.rows[0]!.who).toBe(who); expect(p.week).toBe(week + 1); expect(p.event).toBeNull(); expect(p.money).toBe(had + prizes[place - 1]! + r.rally!.purist);
+    expect(p.cabinet.strip!.rounds).toEqual([order(seed, week, won)]); expect(p.diary.some(e => e.text.startsWith(`${OPEN_DAY}: ${placeWord(place)} of eight.`))).toBe(true); expect(p.news).not.toContain('last one home'); expect(p.news).not.toBe('');
+    if (how === 'foul') expect(p.marks[road.id]).toEqual(before!); else expect(p.marks[road.id]!.id).toBe('vesper');
+  }
+});
+const placeWord = (n: number) => n + (n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
+
+test('the Tape Measure: three good meetings bring it home, and a car with it, once', () => {
+  const { p, s } = career('vesper'); let given = 0;
+  for (let n = 0; n < 6; n++) {
+    while (!p.day) p.week++; p.motors.forEach(m => { m.ills = {}; }); p.chosen = 0; p.enter('strip', 'l');
+    let r; do { p.drive(); r = p.finish(quick(p), quiet)!; } while (!r.rally!.over); expect(r.cup!.round).toBe(n % 3 + 1); if (r.gift) { given++; expect(n).toBe(2); expect(CAR_SPEC[r.gift].shed).toBeUndefined(); }
+  }
+  expect(given).toBe(1); expect(p.motors).toHaveLength(2); expect(p.cabinet.strip!.won).toBe(2); expect(p.gifts.has('strip')).toBe(true);
+  const again = new Privateer(() => s, () => .4); expect(again.cabinet.strip).toEqual(p.cabinet.strip!); expect(again.gifts.has('strip')).toBe(true); expect(again.motors).toHaveLength(2);
+});
+
+test('a surprise stays one: without the prize Mudwina brings a plain pickup', () => {
+  for (let seed = 1, seen = 0; seen < 3; seed++) {
+    const { p } = career('vesper', { parts: FULL }, seed); (p as unknown as { signed: Record<string, number> }).signed = { l: 9, c: 9, n: 9, i: 9 };
+    for (let w = 0; w < 60 && seen < 3; w++, p.week++) if (p.day && p.lane!.foe.car === 'moonster') { seen++; expect(p.lane!.foe.livery.body).toBe('pickup'); }
+  }
+});
+
+test('they do what they mean to do: everybody the seven bring is home when the book says so, over every distance', async () => {
+  const strips = await Promise.all(STRIPS.map(async spec => { const stage = await generateStage(spec); return { stage, ground: createGround(stage) }; })), dt = 1 / 120;
+  for (const [i, cls] of CLASSES.entries()) for (const [n, name] of RIVALS.entries()) {
+    const car = SHEDS[name][cls.id][(i + n) % SHEDS[name][cls.id].length]!, { stage, ground } = strips[(i + n) % 3]!, tuning = sound({ id: car, parts: trim(cls, car), fit: road }), best = paceOf(car, tuning, stage.spec, LEVELS.strong)[1];
+    const { wait, ...plan } = against(cls, n % 3, [best + 1.4, best + 1], best, n, 3), foe = new StripFoe({ name, car } as never, stage, ground, plan, tuning), me = createVehicle(stage, ground, 'vesper').state;
+    foe.lane.green = 1; for (let now = dt; !foe.lane.time && now < 120; now += dt) foe.step(dt, now, -1, me, 'vesper', 1300);
+    expect(Math.abs(foe.lane.time - plan.time), `${name} in a ${car}, ${cls.name}`).toBeLessThan(.12); expect(foe.lane.soon || foe.lane.wide).toBe(false); expect(wait).toBeCloseTo(1, 5);
+  }
+}, 30000);
+
+test('our own car on the real strip is as quick as the club has reckoned, and slower with what is broken', async () => {
+  const stage = await generateStage(STRIPS[0]!), ground = createGround(stage), dt = 1 / 120;
+  const drive = (m: NonNullable<ReturnType<typeof readMotor>>) => {
+    const { p } = career('vesper'); p.motors = [m]; while (p.day?.road !== stage.spec) p.week++; const { mine } = p.lane!, car = createOwned(stage, ground, m, t => stripTuning(t, stage.spec)); car.setAids(stripAids(LEVELS.off));
+    const race = new StripRace(stage, car, car.tuning, m.id, { strict: true, byHand: false }, null, 0, .5), events: SimEvent[] = []; for (let n = 0; !race.mine.time && n < 9000; n++) { race.step(dt, race.ace(), events); events.length = 0; } return [race.mine.time - mine[1], car.strain.ills.engine ?? 0] as const;
+  };
+  const parts = { gearbox: 1, tyres: 2 }, m = (more: object = {}) => readMotor({ id: 'vesper', year: 1990, parts, fit: { ...newFit(), tyres: 'road' }, ...more })!;
+  expect(Math.abs(drive(m())[0])).toBeLessThan(.06); expect(Math.abs(drive(m({ ills: { engine: .2, tyres: .2 } }))[0])).toBeLessThan(.06);
+  expect(drive(m({ ills: { engine: .7 } }))[0]).toBeGreaterThan(.5); for (const fit of [{ ...newFit(), tyres: 'gravel' }, { ...newFit(), tyres: 'road', gears: -1 }]) expect(drive(m({ parts: FULL, fit }))[0], JSON.stringify(fit)).toBeGreaterThan(.15);
+  expect(CEILINGS.length).toBe(5); expect(rating(m())).toBeGreaterThan(100); expect(APART).toBeGreaterThan(5); expect(new Lane(createVehicle(stage, ground, 'vesper'), sound(m()), stage, 'vesper').geared).toBe(true); expect(straight).toBeFunction();
+}, 30000);

@@ -9,6 +9,7 @@ import { HILLS, type Hill } from '../climb.ts';
 import { NOSE } from '../nose.ts';
 import { REF } from './pace.ts';
 import { raidOf, type Raid } from './raid.ts';
+import { openDay } from './strip.ts';
 import { CLASSES, RIVALS, nextRound, type Season, type Region, paceFor, small, sprintOf, type Class, type Row, type Sprint } from './events.ts';
 
 /** weeks from one rally of a class to its next, the smallest class first */
@@ -36,7 +37,7 @@ export function climbOf(seed: number, week: number, open: number): Ascent | null
   const down = turn === HILLS.length; // the cheese is no slower for a better class, so there is less to be had for it
   return { ...(down && { down }), cls, hill, entry: small(cls.entry * (down ? 0.1 : 0.3)), prizes: cls.prizes.map(p => small(p * (down ? 0.15 : 0.4))) };
 }
-export interface Weekend { week: number; climb: Ascent | null; /** the best class last */ rallies: Class[]; cross: Meeting | null; sprint: Sprint; clash: boolean; /** Dust Run, every ten weeks */ raid: Raid | null }
+export interface Weekend { week: number; climb: Ascent | null; /** the drag strip is open, and this is how far they race */ strip: StageSpec | null; /** the best class last */ rallies: Class[]; cross: Meeting | null; sprint: Sprint; clash: boolean; /** Dust Run, every ten weeks */ raid: Raid | null }
 
 const holds = (seed: number, week: number, i: number): boolean => (week + (hash32(seed, 101 + i) >>> 0)) % EVERY[i]! === 0;
 /** Even when the paper has no room for the middle class, the club can put it back on the programme at its usual date. */
@@ -55,10 +56,10 @@ export function meetingOf(seed: number, week: number, open: number, tracks: read
   return meetingIn(cls, road);
 }
 export const meetingIn = (cls: Class, road: StageSpec): Meeting => ({ cls, road, entry: small(cls.entry * ENTRY), prizes: cls.prizes.slice(0, 5).map(p => small(p * PURSE)) });
-/** Two to four things each: the sprint, and what is big. Of three rallies on the same day the paper names the best one and the smallest: one to aim for, and one that pays for the aiming */
+/** The sprint, a hill climb or the drag strip, and what is big. Of three rallies on the same day the paper names the best one and the smallest: one to aim for, and one that pays for the aiming */
 export function weekendOf(seed: number, week: number, open: number, tracks: readonly StageSpec[], request?: Class): Weekend {
   const all = CLASSES.slice(0, open).filter((_, i) => holds(seed, week, i)), cross = tracks.length && meets(seed, week, open) ? meetingOf(seed, week, open, tracks) : null, rallies = all.length > 2 ? [request && all.includes(request) && request !== all.at(-1) ? request : all[0]!, all.at(-1)!] : all;
-  return { week, climb: climbOf(seed, week, open), rallies, cross, raid: raidOf(seed, week, open), sprint: sprintOf(seed, week, open), clash: !!cross && rallies.at(-1) === cross.cls };
+  return { week, climb: climbOf(seed, week, open), strip: openDay(seed, week), rallies, cross, raid: raidOf(seed, week, open), sprint: sprintOf(seed, week, open), clash: !!cross && rallies.at(-1) === cross.cls };
 }
 /** weeks until this class has its next rally; 0: this weekend */
 export function untilRally(seed: number, week: number, open: number, cls: Class, tracks: readonly StageSpec[]): number { for (let n = 0; n < 24; n++) if (weekendOf(seed, week + n, open, tracks).rallies.includes(cls)) return n; return 24; }

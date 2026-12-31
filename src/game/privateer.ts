@@ -7,8 +7,9 @@ import { LEVELS, ROADS, cupFor, type LevelId } from '../shared/career.ts';
 import type { Grade } from '../shared/prizes.ts';
 import { hash32 } from '../shared/rng.ts';
 import { PRIVATE_CARS, type PrivateCar, PINK, ROOM, known, lineOf } from '../shared/privateer/cars.ts';
-import { entries, prizeBike, prizeCar, prizeParts, regulars, riders } from '../shared/privateer/field.ts';
+import { entries, prizeBike, prizeCar, prizeParts, regulars, riders, trim } from '../shared/privateer/field.ts';
 import { RAID, minutesFor, raidOf, type Raid } from '../shared/privateer/raid.ts';
+import { OPEN_DAY, RACES, against, dayIn, facing, openDay, order, placeAfter, type Day, type Pace } from '../shared/privateer/strip.ts';
 import { climbName, climbOf, course, reverse, crossTable, due, meetingIn, meetingOf, richer, untilRally, weekendOf, type Ascent, type Meeting, type Weekend } from '../shared/privateer/calendar.ts';
 import { duelMoney, GOLD, RING, TOURS, challengeOf, course as tourCourse, duelTable, goldTable, tourOf, type Challenge, type Going, type Tour } from '../shared/privateer/arcade.ts';
 import { foeOf } from '../shared/foes.ts';
@@ -21,15 +22,19 @@ import { DECALS, asSold, colourOf, suggest } from '../shared/privateer/paint.ts'
 import { COVER, EXCESS, covered, quote, rebuilt, type Offer, REPLY, caller, dealer, haggle, look, lookFee, markedDown, printPaper, printShelf, type Ad, type Answer, type Caller, type Paper } from '../shared/privateer/paper.ts';
 import { GROUPS, fits, cures, groupOf, partPrice, partWorth, steps, type GroupId } from '../shared/privateer/parts.ts';
 import { EXTRA, readKit, readKnobs, type Extra, type Dial } from '../shared/privateer/specials.ts';
-import { CEILINGS, bargain, beforeStripping, rating } from '../sim/workshop.ts';
+import { CEILINGS, bargain, beforeStripping, rating, sound, tuned } from '../sim/workshop.ts';
 import { adjustable } from '../sim/adjust.ts';
 import { MOST_LATE, asIs, penalty, sameJob, setupMinutes, tasks, work, type Arrival, type Job, type Task } from '../shared/privateer/service.ts';
-import { SYSTEM, SYSTEMS, has, missing, purist, range, type SystemId } from '../shared/privateer/tech.ts';
+import { SYSTEM, SYSTEMS, aidsFor, has, missing, purist, range, type SystemId } from '../shared/privateer/tech.ts';
 import type { Goal } from '../shared/career.ts';
 import { HEAT } from '../stage/circuit.ts';
 import { EVERY, STAGES, TRACKS } from '../stage/stages.ts';
 import { journey } from '../shared/dust.ts';
 import { NOSE } from '../shared/nose.ts';
+import { LEVELS as HELP } from '../shared/help.ts';
+import { STRIPS } from '../shared/strip.ts';
+import type { Tuning } from '../sim/tuning.ts';
+import { paceOf, type Plan } from './strip.ts';
 
 const KEY = 'foc.v1.privateer', BEFORE = KEY + '.before-atlas', POSTCARD = KEY + '.raids';
 export const START = 500;
@@ -42,8 +47,8 @@ const RAID_ROADS = journey(EVERY);
 export const LANE: StageSpec = { ...LEVELS[0]!.tests[2]!.road, name: 'Birch Lane' };
 
 /** `cross`: a rallycross meeting, a heat and a final on one circuit; `raid`: Dust Run, eight stages with a camp after each */
-/** `climb`: a motorbike on a hill, three tries; `duel`: one challenger, first or nothing; `gold`: a road of the RWC, against its gold time. Both of these, and `cross` with the id RING, belong to the arcade */
-export type Kind = 'trial' | 'test' | 'rally' | 'sprint' | 'round' | 'cross' | 'raid' | 'climb' | 'duel' | 'gold';
+/** `climb`: a motorbike on a hill, three tries; `duel`: one challenger, first or nothing; `gold`: a road of the RWC, against its gold time. Both of these, and `cross` with the id RING, belong to the arcade. `strip`: the drag strip, one race after the other until one is lost, three at the most */
+export type Kind = 'trial' | 'test' | 'rally' | 'sprint' | 'round' | 'cross' | 'raid' | 'climb' | 'strip' | 'duel' | 'gold';
 export interface Event {
   /** New entries run with the club's restrictor. Leave a rally in progress alone. */ limited?: true;
   kind: Kind; /** 'l1', 'cr'; for sprint and round the class it is in */ id: string; seed: number; week: number;
@@ -63,7 +68,7 @@ export interface PrivateerResults {
   cup?: ReturnType<typeof score>; /** the car that came with a cup, the first time */ gift?: PrivateCar; /** a season of the arcade, after this road; `sum`: it is won, and that is what there is for it */ tour?: { tour: Tour; done: number; of: number; sum?: number };
   kind: Kind; id: string; name: string; cls: Class; motor: Motor; /** the hill was raced down, against the cheese */ down?: true;
   test: { goal: Goal; value: number; mark: number; passed: boolean; /** all four are done, just now */ licence: boolean; /** and it was a very good one: the mark for that, and whether it was reached */ best: number; fine: boolean; /** pounds from the club, for the fourth of these */ honours: number } | null;
-  rally: { cars: PrivateCar[]; road: number; roads: number; rows: Row[]; place: number; over: boolean; prize: number; purist: number; /** rallies of this class finished, when this was the end of one */ signatures: number; /** pounds from the patron of the class, for the first time among the first three */ patron: number } | null;
+  rally: { cars: PrivateCar[]; road: number; roads: number; rows: Row[]; place: number; /** on the strip: seconds between the two of them at the line */ by?: number; over: boolean; prize: number; purist: number; /** rallies of this class finished, when this was the end of one */ signatures: number; /** pounds from the patron of the class, for the first time among the first three */ patron: number } | null;
   round: { arrived: number; dropped: number; melted: number; wage: number } | null;
   bill: Damage[]; hot?: number;
   /** seconds added for being late out of the service park */ late: number;
@@ -74,7 +79,7 @@ export interface PrivateerResults {
 }
 /** a full garage, and a car from every cup */ const MOST = ROOM + CLASSES.length + CUPS.length;
 /** how a race on a circuit has ended: everybody, the first one first */
-export interface Finish extends Leaving { /** down the cheese hill */ place?: number; /** seconds the challenger took, or will take */ foe?: number; table?: readonly { name: string; time: number; you: boolean }[] }
+export interface Finish extends Leaving { /** down the cheese hill */ place?: number; /** seconds the challenger took, or will take */ foe?: number; /** on the strip: we were first, and by how many seconds one of the two was. Without it nobody has driven, and the plan of the other one counts */ won?: boolean; by?: number; /** left too soon, or came into the other lane: lost, and no time for the book */ foul?: boolean; table?: readonly { name: string; time: number; you: boolean }[] }
 /** what the drive has done, as src/sim/workshop.ts tells it */
 export interface Toll { ills: Ills; side: -1 | 1; metres: number; seconds?: number; hot?: number; spilt: number; blame: Partial<Record<FaultId, Blame>> }
 
@@ -82,6 +87,13 @@ export interface Toll { ills: Ills; side: -1 | 1; metres: number; seconds?: numb
 const CHEERS = ['The marquee was too small for all of the relatives.', 'The cup is in the window of the bakery, behind the buns.', 'The brass band has learned a second song.', 'Hats were thrown. Two are still in the oak.'];
 const SPLINTERS = ['Found by the road: one wing mirror, some glass, and a great many apologies.', 'Farmer seeks owner of a bumper. The gate sends its regards.', 'The tree is doing well, thank you for asking.'];
 const PATIENCE = ['and got the longest applause.', 'and found the cake finished.', 'and turned the lights off.'];
+const SMOKE = ['Somebody was back from the airfield in time for lunch. Nobody has asked.', 'Two black lines have appeared outside the post office. Both are quite straight.', 'Next year the airfield will have earplugs for the sheep.'];
+/** Starting with everything the engine has takes more out of clutch and tyres than a whole road does */
+const BURNT: Ills = { clutch: 0.02, tyres: 0.012 };
+/** Who is in the other lane, in what, and what they mean to do. `mine`: what our own car can do on a good day */
+export interface OtherLane { race: number; foe: ReturnType<typeof regulars>[number]; tuning: Tuning; plan: Plan; /** so many seconds after ours comes their green light; below zero: before it */ wait: number; mine: Pace }
+/** Worn as it is, but with nothing really broken, on the right tyres, and springs and gears as usual: the club reckons with that. Whatever is broken or badly set is the driver's own affair */
+const goodDay = (m: Motor) => ({ id: m.id, parts: m.parts, kit: m.kit, side: m.side, ...(m.kit?.controller && { knobs: { boost: 1 as const } }), fit: { ...newFit(), tyres: 'road' as const }, ills: Object.fromEntries(FAULTS.filter(f => ill(m, f)).map(f => [f, Math.min(TROUBLE, ill(m, f))])) as Ills });
 /** Mr Frost lends it, and says a short prayer */
 export const van = (): Motor => ({ id: 'dripper', year: 1979, miles: 121337, paint: { primary: '#fff0d8', secondary: PINK, accent: '#78cbbb' }, paid: 0, ills: { dampers: 0.2, engine: 0.15 }, known: [], side: 1, parts: {}, fitted: [], set: {}, fit: newFit() });
 
@@ -193,7 +205,7 @@ export class Privateer {
       }
     } catch { /* No copy. */ }
     { const r = obj(k.raids); this.raids = { runs: Math.floor(num(r.runs, 0, 9999, 0)), best: Math.floor(num(r.best, 0, 8, 0)) }; }
-    for (const { id } of [...ROADS, ...this.tracks, ...STAGES, ...STAGES.map(reverse), NOSE, ...HILLS, ...RAID_ROADS]) { const x = obj(obj(k.marks)[id]), time = num(x.time, 1, 9999, 0); if (time && known(x.id)) this.marks[id] = { time, id: x.id }; }
+    for (const { id } of [...ROADS, ...this.tracks, ...STAGES, ...STAGES.map(reverse), NOSE, ...HILLS, ...RAID_ROADS, ...STRIPS]) { const x = obj(obj(k.marks)[id]), time = num(x.time, 1, 9999, 0); if (time && known(x.id)) this.marks[id] = { time, id: x.id }; }
     for (const { id } of CLASSES) { const n = Math.floor(num(obj(k.signed)[id], 1, 9999, 0)), b = Math.floor(num(obj(k.best)[id], 1, 8, 0)); if (n) this.signed[id] = n; if (b) this.best[id] = b; const w = Math.floor(num(obj(k.won)[id], 1, 9999, 0)); if (w) this.won[id] = w; }
     for (const p of PURPOSE) { const n = num(obj(k.sums)[p], -1e9, 1e9, 0); if (n) this.sums[p] = Math.round(n); } for (const id of PRIVATE_CARS) { const n = num(obj(k.album)[id], 0, 1e7, -1); if (n >= 0) this.album[id] = n; } for (const m of this.motors) this.album[m.id] ??= 0; this.news = text(k.news, 200);
     this.diary = list(k.diary).slice(-PAGE).map(obj).map(e => ({ week: Math.floor(num(e.week, 1, 1e5, 1)), text: text(e.text), sum: Math.round(num(e.sum, -1e7, 1e7, 0)), left: Math.round(num(e.left, 0, 1e8, 0)) }));
@@ -208,7 +220,7 @@ export class Privateer {
       this.ads[last] = spare.motor.id === 'cabbage' ? spare : printPaper(this.seed, this.week, this.reach, 'trade', 'cabbage').at(-1)!;
     }
     for (const id of list(k.sold)) if (known(id)) this.sold.add(id);
-    const e = obj(k.event), kind = e.kind as Kind, id = text(e.id, 4); if (!['test', 'rally', 'sprint', 'round', 'cross', 'raid', 'climb', 'duel', 'gold'].includes(kind) || !CLASSES.some(c => id.startsWith(c.id))) return;
+    const e = obj(k.event), kind = e.kind as Kind, id = text(e.id, 4); if (!['test', 'rally', 'sprint', 'round', 'cross', 'raid', 'climb', 'strip', 'duel', 'gold'].includes(kind) || !CLASSES.some(c => id.startsWith(c.id))) return;
     const motor = kind === 'round' ? van() : kept[Math.floor(num(e.motor, 0, MOST, 99))], times = list(e.times).filter((t): t is number => typeof t === 'number' && t > 0), s = obj(e.service);
     if (motor) this.event = { kind, id, ...(e.limited === true && { limited: true }), seed: Math.floor(num(e.seed, -(2 ** 31), 2 ** 31, 1)), week: this.week, motor, times, pure: e.pure === true, ...(kind === 'cross' && times.length ? { heat: Math.floor(num(e.heat, 1, 5, 5)) } : {}), service: e.service ? { spent: num(s.spent, 0, 99, 0), done: list(s.done).map(t => text(t, 60)).slice(0, 30) } : null };
     const park = this.event?.service, start = obj(s.arrival);
@@ -347,9 +359,9 @@ export class Privateer {
   course(club: Region) { return course(STAGES, club, this.cabinet[club]); }
   get sprint(): Sprint { const s = sprintOf(this.seed, this.week, this.open); if (this.club) s.road = this.course(this.club); return s; }
   private points(r: PrivateerResults): void {
-    const club = r.id === RING ? null : r.kind === 'cross' || r.kind === 'climb' ? r.kind : r.kind === 'sprint' ? this.club : null;
+    const club = r.id === RING ? null : r.kind === 'cross' || r.kind === 'climb' || r.kind === 'strip' ? r.kind : r.kind === 'sprint' ? this.club : null;
     if (!club) return;
-    const { round, place, points } = r.cup = score(this.cabinet, club, r.rally!.rows);
+    const { round, place, points } = r.cup = score(this.cabinet, club, r.kind === 'strip' ? order(this.seed, this.week, r.rally!.road + Number(r.rally!.place === 1)).map(who => ({ name: '', who, time: 0 })) : r.rally!.rows);
     this.book(`${SILVER[club][0]}, round ${round}. ${points} point${points === 1 ? '' : 's'}. ${ordinal(place)} ${round === 3 ? 'in the end' : 'so far'}.`, 0);
     if (round === 3 && place === 1) this.present(r, club, SILVER[club][0]);
   }
@@ -379,13 +391,28 @@ export class Privateer {
   get round(): StageSpec { return roundOf(this.week); }
   /** Dust Run, if it sets off this weekend */ get raid(): Raid | null { return raidOf(this.seed, this.week, this.open); }
   /** the motorbikes, if they meet this weekend */ get climb(): Ascent | null { return climbOf(this.seed, this.week, this.open); }
+  /** The drag strip, if it is open this weekend. The car sets the class, as far as that one is open */
+  get day(): Day | null { const road = openDay(this.seed, this.week); return road && this.dayOn(road); }
+  dayOn(road: StageSpec): Day { const e = this.event; return dayIn(e?.kind === 'strip' ? classOf(e.id) : CLASSES[Math.min(this.open - 1, CLASSES.indexOf(this.leagueOf(this.motor)))]!, road); }
+  private paces = new Map<string, Pace>();
+  /** driven once for each car, and then known */
+  private pace(road: StageSpec, m: Parameters<typeof tuned>[0], aids = HELP.strong): Pace {
+    const key = JSON.stringify([road.id, m, aids]), known = this.paces.get(key); if (known) return known;
+    if (this.paces.size > 60) this.paces.clear(); const pace = paceOf(m.id, tuned(m), road, aids); this.paces.set(key, pace); return pace;
+  }
+  /** The race that comes now on the strip; before the entry it is the first one */
+  get lane(): OtherLane | null {
+    const { day, event: e } = this, m = e?.kind === 'strip' ? e.motor : this.motor; if (!day || !m) return null;
+    const race = e?.kind === 'strip' ? Math.min(e.times.length, RACES.length - 1) : 0, foe = this.regulars(day.cls, this.week, [facing(this.seed, this.week, race)])[0]!, theirs = { id: foe.car, parts: trim(day.cls, foe.car), fit: { ...newFit(), tyres: 'road' as const }, ills: {}, side: 1 as const };
+    const mine = this.pace(day.road, goodDay(m), aidsFor(m)), { wait, ...plan } = against(day.cls, race, mine, this.pace(day.road, theirs)[1], this.seed, this.week); return { race, foe, tuning: sound(theirs), plan, wait, mine };
+  }
   /** what is on, this weekend and later */
   weekend(later = 0): Weekend { const w = weekendOf(this.seed, this.week + later, this.open, this.tracks, this.request && later === this.due(this.request) ? this.request : undefined); if (!later && this.club) w.sprint.road = this.course(this.club); return w; }
   get cross(): Meeting { return meetingOf(this.seed, this.week, this.open, this.tracks); }
   /** The draw and the times stay the same. Until the prize is won Mudwina brings a plain pickup, in the film too. */
-  regulars(cls: Class, week = this.week) {
-    const e = this.event, mine = e?.kind === 'cross' && e.week === week ? e.motor : this.motor;
-    const four = regulars(cls, this.seed, week, mine?.id);
+  regulars(cls: Class, week = this.week, who?: readonly number[]) {
+    const e = this.event, mine = (e?.kind === 'cross' || e?.kind === 'strip') && e.week === week ? e.motor : this.motor;
+    const four = regulars(cls, this.seed, week, mine?.id, who);
     for (const f of four) if (!this.offered(f.car)) f.livery = { ...f.livery, body: 'pickup' };
     return four;
   }
@@ -393,34 +420,35 @@ export class Privateer {
   until(cls: Class): number { return untilRally(this.seed, this.week, this.open, cls, this.tracks); }
   /** what the places bring */
   prizes(kind: Kind, id: string): readonly number[] {
-    if (kind === 'duel') return duelMoney(this.league).prizes; if (kind === 'gold') return GOLD.prizes; if (id === RING) return this.meeting(id).prizes; if (kind === 'sprint') return this.sprint.prizes; if (kind === 'raid') return this.raid?.prizes ?? []; if (kind === 'climb') return this.climb?.prizes ?? []; const { clash } = this.weekend(), all = kind === 'cross' ? this.cross.prizes : classOf(id).prizes, more = clash && (kind === 'cross' || classOf(id) === this.cross.cls);
+    if (kind === 'duel') return duelMoney(this.league).prizes; if (kind === 'gold') return GOLD.prizes; if (id === RING) return this.meeting(id).prizes; if (kind === 'sprint') return this.sprint.prizes; if (kind === 'raid') return this.raid?.prizes ?? []; if (kind === 'climb') return this.climb?.prizes ?? []; if (kind === 'strip') return this.day?.prizes ?? []; const { clash } = this.weekend(), all = kind === 'cross' ? this.cross.prizes : classOf(id).prizes, more = clash && (kind === 'cross' || classOf(id) === this.cross.cls);
     return more ? richer(all) : all;
   }
 
   /** what it costs to start there */
-  fee(kind: Kind, id: string): number { return kind === 'test' ? classOf(id).test : kind === 'rally' ? classOf(id).entry : kind === 'sprint' ? this.sprint.entry : kind === 'duel' ? duelMoney(this.league).entry : kind === 'gold' ? GOLD.entry : kind === 'cross' ? this.meeting(id).entry : kind === 'raid' ? this.raid?.entry ?? 0 : kind === 'climb' ? this.climb?.entry ?? 0 : 0; }
+  fee(kind: Kind, id: string): number { return kind === 'test' ? classOf(id).test : kind === 'rally' ? classOf(id).entry : kind === 'sprint' ? this.sprint.entry : kind === 'duel' ? duelMoney(this.league).entry : kind === 'gold' ? GOLD.entry : kind === 'cross' ? this.meeting(id).entry : kind === 'raid' ? this.raid?.entry ?? 0 : kind === 'climb' ? this.climb?.entry ?? 0 : kind === 'strip' ? this.day?.entry ?? 0 : 0; }
   /** why not, in a word for the page; null: go */
   bar(kind: Kind, id: string): 'graphics' | 'busy' | 'closed' | 'licence' | 'date' | 'car' | 'bike' | 'only' | 'season' | 'scrutineer' | 'money' | null {
-    if (this.noPicture) return 'graphics'; if (this.event) return 'busy'; if (kind === 'trial') return 'closed'; if (kind === 'round') return null; if (kind === 'raid' && !this.raid || kind === 'climb' && !this.climb) return 'date'; const cls = this.classFor(kind, id), tour = tourOf(kind, id); if ((tour || kind === 'duel') && !this.arcade || tour && !this.tourRoads(tour).length) return 'closed';
+    if (this.noPicture) return 'graphics'; if (this.event) return 'busy'; if (kind === 'trial') return 'closed'; if (kind === 'round') return null; if (kind === 'raid' && !this.raid || kind === 'climb' && !this.climb || kind === 'strip' && !this.day) return 'date'; const cls = this.classFor(kind, id), tour = tourOf(kind, id); if ((tour || kind === 'duel') && !this.arcade || tour && !this.tourRoads(tour).length) return 'closed';
     if (CLASSES.indexOf(cls) >= this.open) return 'closed'; if (kind === 'rally' && !this.licensed(cls)) return 'licence'; if (kind === 'rally' && !this.weekend().rallies.includes(cls) || kind === 'cross' && !tour && !this.weekend().cross) return 'date'; if (!this.motor) return 'car'; if (tour && (this.tours[tour].car ?? this.motor.id) !== this.motor.id) return 'season'; if (kind === 'climb' && !solo(this.motor.id)) return 'bike'; if (kind === 'sprint' && this.sprint.only && !this.sprint.only.ok(this.motor)) return 'only';
-    if (kind !== 'test' && checks(cls, this.motor).some(c => !c.ok && !c.unsure)) return 'scrutineer'; return this.money < this.fee(kind, id) ? 'money' : null;
+    if (kind !== 'test' && kind !== 'strip' && checks(cls, this.motor).some(c => !c.ok && !c.unsure)) return 'scrutineer'; return this.money < this.fee(kind, id) ? 'money' : null;
   }
-  classFor(kind: Kind, id: string): Class { return kind === 'duel' ? this.league : kind === 'sprint' ? this.sprint.cls : kind === 'cross' ? this.meeting(id).cls : kind === 'raid' ? this.raid?.cls ?? classOf(id) : kind === 'climb' ? this.climb?.cls ?? classOf(id) : classOf(id); }
+  classFor(kind: Kind, id: string): Class { return kind === 'duel' ? this.league : kind === 'sprint' ? this.sprint.cls : kind === 'cross' ? this.meeting(id).cls : kind === 'raid' ? this.raid?.cls ?? classOf(id) : kind === 'climb' ? this.climb?.cls ?? classOf(id) : kind === 'strip' ? this.day?.cls ?? classOf(id) : classOf(id); }
   roads(e: Pick<Event, 'kind' | 'id'>): readonly StageSpec[] {
     if (e.kind === 'trial') return [LANE];
     if (e.kind === 'cross') { const { road } = this.meeting(e.id); return [road, road]; } // the heat, and the final
+    if (e.kind === 'strip') { const road = this.day?.road ?? STRIPS[0]!; return RACES.map(() => road); }
     if (e.kind === 'climb') return [this.climb?.hill ?? HILLS[0]!]; if (e.kind === 'duel') return [this.challenge.road]; if (e.kind === 'gold') return [this.ahead('rwc')];
     if (e.kind === 'raid') return RAID_ROADS; if (e.kind === 'round') return [this.round]; if (e.kind === 'sprint') return [this.sprint.road]; const level = levelFor(classOf(e.id));
     return e.kind === 'rally' ? level.rally.roads : level.tests.filter(t => t.id === e.id).map(t => t.road);
   }
-  nameOf(e: Pick<Event, 'kind' | 'id'>): string { return e.kind === 'trial' ? 'Test drive' : e.kind === 'raid' ? RAID : e.kind === 'round' ? 'Ice-cream round' : e.kind === 'sprint' ? `${this.sprint.road.name} sprint` : e.kind === 'duel' ? `Duel with ${this.challenge.foe.name}` : e.kind === 'gold' ? `RWC, ${this.ahead('rwc').name}` : e.id === RING ? `RXWC, ${this.ahead('rxwc').name}` : e.kind === 'cross' ? `${this.cross.road.name} rallycross` : e.kind === 'climb' ? this.climb ? climbName(this.climb) : 'Hill climb' : e.kind === 'test' ? EXAM[e.id]![0] : levelFor(classOf(e.id)).rally.name; }
+  nameOf(e: Pick<Event, 'kind' | 'id'>): string { return e.kind === 'trial' ? 'Test drive' : e.kind === 'raid' ? RAID : e.kind === 'round' ? 'Ice-cream round' : e.kind === 'sprint' ? `${this.sprint.road.name} sprint` : e.kind === 'duel' ? `Duel with ${this.challenge.foe.name}` : e.kind === 'gold' ? `RWC, ${this.ahead('rwc').name}` : e.id === RING ? `RXWC, ${this.ahead('rxwc').name}` : e.kind === 'cross' ? `${this.cross.road.name} rallycross` : e.kind === 'climb' ? this.climb ? climbName(this.climb) : 'Hill climb' : e.kind === 'strip' ? OPEN_DAY : e.kind === 'test' ? EXAM[e.id]![0] : levelFor(classOf(e.id)).rally.name; }
 
   /** Pays and goes. When the scrutineer finds something its owner did not know, nobody pays and the faults are named */
   enter(kind: Kind, id: string): StageSpec | { found: FaultId[] } | null {
     // The other window may have paid, finished or spent the last minutes before its storage event reaches us.
     if ((kind === 'raid' || kind === 'test') && this.look()) return null;
     if (this.bar(kind, id)) return null; const cls = kind === 'round' ? CLASSES[0]! : this.classFor(kind, id), m = kind === 'round' ? van() : this.motor!;
-    if (kind !== 'test' && kind !== 'round') { const found = checks(cls, m).filter(c => !c.ok).map(c => (c.id === 'sills' ? 'sills' : 'exhaust') as FaultId); if (found.length) { learn(m, ...found); this.save(); return { found }; } }
+    if (kind !== 'test' && kind !== 'round' && kind !== 'strip') { const found = checks(cls, m).filter(c => !c.ok).map(c => (c.id === 'sills' ? 'sills' : 'exhaust') as FaultId); if (found.length) { learn(m, ...found); this.save(); return { found }; } }
     const e: Event = { kind, ...((kind === 'rally' || kind === 'cross' || kind === 'sprint' || kind === 'raid') && { limited: true }), id: kind === 'rally' || kind === 'test' || id === RING ? id : cls.id, seed: hash32(this.seed, this.week), week: this.week, motor: m, times: [], pure: true, service: null }, fee = this.fee(kind, id);
     this.entries++; this.event = e; if (fee) this.book(`${this.nameOf(e)}: ${kind === 'test' ? 'the examiner\'s fee' : 'the entry'}.`, -fee, 'fees'); this.save(); return this.roads(e)[0]!;
   }
@@ -434,7 +462,7 @@ export class Privateer {
   get grid(): number | null { const e = this.event; return e?.kind !== 'cross' || !e.times.length ? null : this.late ? 5 : e.heat ?? 5; }
   /** place among the eight at this point of the road, `share` 0..1 along it */
   placeAt(time: number, share: number): number {
-    const e = this.event, spec = this.road; if (!e || !spec || e.kind === 'trial' || e.kind === 'test' || e.kind === 'round' || e.kind === 'cross' || e.kind === 'climb' || e.kind === 'duel' || e.kind === 'gold') return 0; const cls = classOf(e.id), roads = this.roads(e), all = table(cls, e.seed, [...roads], [...e.times, 0]), before = table(cls, e.seed, roads, e.times);
+    const e = this.event, spec = this.road; if (!e || !spec || e.kind === 'trial' || e.kind === 'test' || e.kind === 'round' || e.kind === 'cross' || e.kind === 'climb' || e.kind === 'strip' || e.kind === 'duel' || e.kind === 'gold') return 0; const cls = classOf(e.id), roads = this.roads(e), all = table(cls, e.seed, [...roads], [...e.times, 0]), before = table(cls, e.seed, roads, e.times);
     const mine = e.times.reduce((a, b) => a + b, 0) + this.late + time; return 1 + all.filter(r => r.who >= 0).filter(r => { const was = before.find(b => b.who === r.who)!.time; return was + (r.time - was) * share < mine; }).length;
   }
 
@@ -456,11 +484,13 @@ export class Privateer {
   finish(d: Finish, toll: Toll): PrivateerResults | null {
     // Another window can still undo a job in the park. We left with the minutes on our own clock.
     const drove = this.event?.motor, late = this.event?.kind === 'cross' ? 0 : this.late;
-    const e = this.home(); if (!e) return null; const cls = classOf(e.id), level = levelFor(cls), roads = this.roads(e), spec = roads[e.times.length]!, m = e.motor, heat = e.kind === 'cross' && !e.times.length, name = this.nameOf(e), opened = this.open;
+    const e = this.home(); if (!e) return null; const beside = e.kind === 'strip' ? this.lane : null;
+    if (beside) toll = { ...toll, ills: { ...toll.ills, ...Object.fromEntries(FAULTS.filter(f => BURNT[f] && canHave(e.motor.id, f)).map(f => [f, Math.min(1, Math.max(toll.ills[f] ?? 0, ill(e.motor, f)) + BURNT[f]!)])) } };
+    const cls = classOf(e.id), level = levelFor(cls), roads = this.roads(e), spec = roads[e.times.length]!, m = e.motor, heat = e.kind === 'cross' && !e.times.length, name = this.nameOf(e), opened = this.open;
     const out: PrivateerResults = { kind: e.kind, id: e.id, name, cls, motor: m, hot: toll.hot, test: null, rally: null, round: null, bill: e.kind === 'round' || e.kind === 'trial' ? [] : this.toll(m, toll, drove), late, opened: null, paid: this.fee(e.kind, e.id), earned: 0, before: this.marks[spec.id]?.time ?? null };
     if (e.kind === 'climb' && this.climb?.down) { out.down = true; out.before = null; }
     if (e.kind === 'trial') { const before = this.money; out.before = null; out.bill = this.handBack(m, toll); out.paid = before - this.money; return out; }
-    if (e.kind !== 'round' && !heat && !out.down && d.time < (out.before ?? Infinity)) this.marks[spec.id] = { time: Math.round(d.time * 100) / 100, id: m.id };
+    if (e.kind !== 'round' && !heat && !out.down && !d.foul && d.time < (out.before ?? Infinity)) this.marks[spec.id] = { time: Math.round(d.time * 100) / 100, id: m.id };
     if (e.kind === 'round') {
       const r = delivered(toll.spilt, d.bumps, d.time, spec), pay = wage(r.arrived); out.round = { ...r, wage: pay }; out.earned = pay;
       this.book(r.arrived === CONES ? 'Ice-cream round: all 24 arrived. Mr Frost shook my hand.' : `Ice-cream round: ${r.arrived} of ${CONES} cones arrived.`, pay, 'wages'); this.talk(out); this.turn();
@@ -469,21 +499,25 @@ export class Privateer {
       out.test = { goal: t.goal, value, mark, passed: ok, licence: !had && this.licensed(cls), best, fine, honours: !shone && this.honoured(cls) ? cls.honours : 0 }; this.note(ok ? `Passed${fine ? ' with distinction' : ''}: ${name}.${out.test.licence ? ` That makes ${an(cls.name)} licence.` : ''}` : `Failed: ${name}. The examiner was kind about it.`);
       if (out.test.honours) { out.earned = cls.honours; this.book(`My name on the ${cls.name} board of honour, in gold paint. Spelt right.`, cls.honours, 'prizes'); } this.talk(out); this.turn();
     } else {
-      const prizes = this.prizes(e.kind, e.id); e.times.push(d.time + late); e.service = null; const rows: Row[] = e.kind === 'duel' ? duelTable(this.challenge, d.time, d.foe) : e.kind === 'gold' ? goldTable(this.goldTime(spec), d.time) : out.down ? downTable(e.seed, d.place ?? 8, d.time) : e.kind === 'climb' ? climbTable(cls, e.seed, spec as Hill, d.time) : e.kind !== 'cross' ? table(cls, e.seed, roads, e.times) : d.table?.map(r => ({ name: r.you ? 'YOU' : r.name, who: r.you ? -1 : RIVALS.indexOf(r.name as never), time: r.time })) ?? crossTable(cls, this.seed, this.week, spec, heat ? HEAT : 4, d.time), place = 1 + rows.findIndex(r => r.who < 0), over = e.times.length === roads.length, r = out.rally = { cars: e.kind === 'duel' ? RIVALS.map(n => foeOf(n)!.car as PrivateCar) : e.kind === 'climb' ? riders(e.seed) : entries(cls, this.seed, e.week, m.id), road: e.times.length - 1, roads: roads.length, rows, place, over, prize: 0, purist: 0, signatures: this.signatures(cls), patron: 0 };
+      const prizes = this.prizes(e.kind, e.id), first = !beside || !d.foul && (d.won ?? d.time < beside.plan.time + beside.wait); e.times.push(d.time + late); e.service = null; const rows: Row[] = beside ? this.pair(beside, d, first) : e.kind === 'duel' ? duelTable(this.challenge, d.time, d.foe) : e.kind === 'gold' ? goldTable(this.goldTime(spec), d.time) : out.down ? downTable(e.seed, d.place ?? 8, d.time) : e.kind === 'climb' ? climbTable(cls, e.seed, spec as Hill, d.time) : e.kind !== 'cross' ? table(cls, e.seed, roads, e.times) : d.table?.map(r => ({ name: r.you ? 'YOU' : r.name, who: r.you ? -1 : RIVALS.indexOf(r.name as never), time: r.time })) ?? crossTable(cls, this.seed, this.week, spec, heat ? HEAT : 4, d.time), over = !first || e.times.length === roads.length, place = beside && !first ? placeAfter(e.times.length - 1) : 1 + rows.findIndex(r => r.who < 0), r = out.rally = { cars: e.kind === 'duel' ? RIVALS.map(n => foeOf(n)!.car as PrivateCar) : e.kind === 'climb' ? riders(e.seed) : entries(cls, this.seed, e.week, m.id), road: e.times.length - 1, roads: roads.length, rows, place, ...(beside && d.by !== undefined && { by: d.by }), over, prize: 0, purist: 0, signatures: this.signatures(cls), patron: 0 };
       if (heat) e.heat = place; if (!over) { e.service = { spent: 0, done: [] }; this.save(); return out; }
       r.prize = prizes[place - 1] ?? 0; if (e.pure) r.purist = Math.max(1, Math.round(r.prize * PURIST)); out.earned = r.prize + r.purist;
       if (e.kind === 'rally') { if (place <= 3 && (this.best[cls.id] ?? 8) > 3) r.patron = cls.patron.sum; this.signed[cls.id] = r.signatures += 1; this.best[cls.id] = Math.min(place, this.best[cls.id] ?? 8); if (place === 1) { this.won[cls.id] = (this.won[cls.id] ?? 0) + 1; this.present(out, cls.id, name); } }
       if (e.kind === 'raid') { this.raids.runs++; this.raids.best = Math.min(place, this.raids.best || 8); }
       this.points(out);
-      this.book(`${name}: ${e.kind === 'gold' ? place === 1 ? 'gold' : 'not quick enough' : e.kind === 'duel' ? place === 1 ? 'won' : 'lost' : `${ordinal(place)} of ${['one', 'two', 'three', 'four', 'five'][rows.length - 1] ?? 'eight'}`}.${r.purist ? ' And a tenth more for driving it myself.' : ''}`, out.earned, 'prizes'); if (r.patron) { out.earned += r.patron; this.book(`${cls.patron.who} shook my hand. There was something in it.`, r.patron, 'prizes'); } const tour = tourOf(e.kind, e.id); if (tour) this.advance(out, tour, spec, place === 1); this.talk(out); this.turn();
+      this.book(`${name}: ${e.kind === 'gold' ? place === 1 ? 'gold' : 'not quick enough' : e.kind === 'duel' ? place === 1 ? 'won' : 'lost' : `${ordinal(place)} of ${beside ? 'eight' : ['one', 'two', 'three', 'four', 'five'][rows.length - 1] ?? 'eight'}`}.${r.purist ? ' And a tenth more for driving it myself.' : ''}`, out.earned, 'prizes'); if (r.patron) { out.earned += r.patron; this.book(`${cls.patron.who} shook my hand. There was something in it.`, r.patron, 'prizes'); } const tour = tourOf(e.kind, e.id); if (tour) this.advance(out, tour, spec, place === 1); this.talk(out); this.turn();
     }
     if (this.open > opened) out.opened = CLASSES[this.open - 1]!; this.save(); return out;
+  }
+  /** the two of them on the strip, the first one first. Each has a clock of their own: the time of whoever came second may be the better one */
+  private pair({ foe, plan }: OtherLane, d: Finish, first: boolean): Row[] {
+    const all: Row[] = [{ name: 'YOU', who: -1, time: d.time }, { name: foe.name, who: RIVALS.indexOf(foe.name as never), time: d.foe ?? plan.time }]; return first ? all : all.reverse();
   }
   /** what the village makes of it, for the top of the next paper. Quiet weeks have news of their own */
   private talk(r: PrivateerResults): void {
     const m = r.motor, it = `${colourOf(m.paint)} ${nameOf(m.id)}`, dear = r.bill.reduce((n, b) => n + b.price, 0) > worth(m) * 0.35, n = r.kind === 'rally' ? Object.values(this.signed).reduce((a, b) => a + b, 0) : this.week, pick = (all: readonly string[]) => all[n % all.length]!; // rallies come every so many weeks: by the week it would be the same line every time
     this.news = r.kind === 'raid' ? pick(['Postcard from the desert: "Arrived. Sand everywhere. Please feed the cat."', 'Somebody from this village has been to the desert and back. The bath is still running brown.', 'A shoe has been found with a desert in it. The owner may collect both.']) : r.rally?.over && r.rally.place === 1 ? (r.cls.id === 'w' && r.kind === 'rally' ? 'Local driver wins World Cup. Cat back up tree.' : `${r.name} won by ${an(it)} from this village. ${pick(CHEERS)}`)
-      : dear ? pick(SPLINTERS) : r.kind !== 'gold' && r.rally?.over && r.rally.place === r.rally.rows.length ? `${r.name}: the last one home was from here, ${pick(PATIENCE)}` : r.opened ? `Seen leaving the village early, with sandwiches: ${an(it)}.`
+      : dear ? pick(SPLINTERS) : r.kind === 'strip' ? pick(SMOKE) : r.kind !== 'gold' && r.rally?.over && r.rally.place === r.rally.rows.length ? `${r.name}: the last one home was from here, ${pick(PATIENCE)}` : r.opened ? `Seen leaving the village early, with sandwiches: ${an(it)}.`
         : r.test?.fine ? 'Examiner seen smiling. He says that it was the wind.' : r.test?.licence ? `Hedges, gateposts and hens, take note: ${an(r.cls.name)} licence has been handed out.` : r.test && !r.test.passed ? 'The examiner is resting, and sees no visitors.' : r.round && r.round.arrived === CONES ? 'Every cone arrived. The dogs of the village are asking questions.' : r.round && r.round.arrived < 10 ? 'The dogs of the village report an excellent week.' : '';
   }
   private note(what: string): void { const last = this.diary.at(-1); if (last && last.week === this.week && last.text === what) return; this.book(what, 0); }
@@ -512,7 +546,7 @@ export class Privateer {
 
   get tasks(): Task[] { const e = this.event; return e?.service ? tasks(e.motor, e.service.arrival) : []; }
   /** can this still be done? Late is allowed, very late is not */
-  can(t: Task): boolean { const e = this.event; return !!e?.service && t.price <= this.money && e.service.spent + t.minutes <= minutesFor(e) + MOST_LATE; }
+  can(t: Task): boolean { const e = this.event; return !!e?.service && t.price <= this.money && e.service.spent + t.minutes <= minutesFor(e) + (e.kind === 'strip' ? 0 : MOST_LATE); }
   service(job: Job): boolean {
     if (this.look()) return false;
     const e = this.event, t = this.tasks.find(q => sameJob(q.job,job)); if (!e?.service || !t || !this.can(t)) return false;

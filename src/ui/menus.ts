@@ -306,7 +306,7 @@ export class RaceMenu extends Doors {
 /** what it costs to go home in the middle, by the kind of event */
 const LOST = {
   trial: 'The car goes back to the dealer. Any damage is still yours to pay for.',
-  climb: 'No prize. The club keeps the entry, and the hill keeps its height.', duel: 'No prize. The other one keeps the money, and tells everybody.', gold: 'No prize. The entry stays with the club, and the road stays to be done.', raid: 'No prize. The club keeps the entry. You keep the dents.', test: 'The examiner keeps his fee, and has seen nothing.', rally: 'No prize. The entry stays with the club, and the dents stay with the car.', sprint: 'No prize. The entry stays with the club, and the dents stay with the car.', cross: 'No prize. The entry stays with the club, and the dents stay with the car.', round: 'The van goes back to Mr Frost. No wages, and some brave children.',
+  climb: 'No prize. The club keeps the entry, and the hill keeps its height.', strip: 'No prize. The club keeps the entry, and the other one gets a race for free.', duel: 'No prize. The other one keeps the money, and tells everybody.', gold: 'No prize. The entry stays with the club, and the road stays to be done.', raid: 'No prize. The club keeps the entry. You keep the dents.', test: 'The examiner keeps his fee, and has seen nothing.', rally: 'No prize. The entry stays with the club, and the dents stay with the car.', sprint: 'No prize. The entry stays with the club, and the dents stay with the car.', cross: 'No prize. The entry stays with the club, and the dents stay with the car.', round: 'The van goes back to Mr Frost. No wages, and some brave children.',
 } as const;
 export class PauseScreen implements Screen {
   readonly el: HTMLElement;
