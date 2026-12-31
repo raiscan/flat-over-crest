@@ -54,15 +54,19 @@ function running(p: Press, spec: CarSpec) {
   }
 }
 
-async function driver(p: Press, suffix: string, eye: V) {
+async function driver(p: Press, suffix: string, eye: V, standing: boolean) {
   const k = new Press(p.lod), inside = 'interior', shift = plus(eye,[.335,1.075,.13],-1);
   await cockpit(k, suffix);
   for (const [name, n] of k.nodes) if (/^(crew_driver|hands|steering_wheel|needle_rpm)$/.test(name)) {
     n.translation = plus(n.translation, shift);
+    // Leave a sight line over the rim with the front wheels a metre up. The float has a shorter footwell.
+    if (standing && (name === 'hands' || name === 'steering_wheel')) n.translation[1] -= .105;
+    if (standing && name === 'crew_driver') for (const part of n.parts)
+      for (let i=2; i<part.position.length; i+=3) if (part.position[i]<-.44) part.position[i] = -.44+.753*(part.position[i]+.44);
     p.nodes.set(name,n);
   }
   const at = (x: number, y: number, z: number) => plus(eye,[x,y,z]);
-  const edge = p.lod ? 0 : .025;
+  const edge = p.lod ? 0 : .025, drop = standing ? .116 : 0;
   p.box(inside,black,at(0,-.704,-.063),[.465,.136,.503],edge);
   p.box(inside,black,at(0,-.282,.256),[.45,.81,.117],edge,undefined,pitch(.19));
   for (const s of sides) {
@@ -71,11 +75,11 @@ async function driver(p: Press, suffix: string, eye: V) {
     p.tube(inside,'steel',[eye[0]+s*.303,.685,eye[2]+.32],at(s*.303,.19,.32),.024);
     p.tube(inside,'steel',at(s*.303,.19,.32),at(0,.204,.32),.024);
   }
-  p.box(inside,black,at(0,-.366,-.665),[.644,.244,.19],edge);
+  p.box(inside,black,at(0,-.366-drop,-.665),[.644,.244,.19],edge);
   if (!p.lod) for (const s of sides) {
-    p.box(inside,'steel',at(.214*s,-.339,-.563),[.167,.122,.013],.004);
+    p.box(inside,'steel',at(.214*s,-.339-drop,-.563),[.167,.122,.013],.004);
     for (let j=-1; j<=1; j++) {
-      const q = at(.214*s+.051*j,-.344,-.551);
+      const q = at(.214*s+.051*j,-.344-drop,-.551);
       p.tube(inside,black,plus(q,Z,-.009),q,.019,10,true);
       p.tube(inside,chrome,q,plus(q,[0,.019,.035]),.005,6,true);
       p.tube(inside,j===s?'red':black,plus(q,[0,.012,.021]),plus(q,[0,.023,.044]),.008,7,true);
@@ -83,12 +87,13 @@ async function driver(p: Press, suffix: string, eye: V) {
   }
   const hub = p.node('steering_wheel').translation, axis: V = [0,sin(.384),cos(.384)];
   p.tube(inside,dark,hub,plus(hub,axis,-.382),.031);
-  const needle = p.node('needle_rpm'), c = needle.translation = at(0,-.219,-.567), r = .083, n = p.count(48,24,12);
+  const needle = p.node('needle_rpm'), c = needle.translation = at(standing ? -.249 : 0,-.219,-.567), r = .083, n = p.count(48,24,12);
   for (const part of needle.parts) for (let i=0; i<part.position.length; i++) if (i%3 !== 1) part.position[i] *= r/.052;
   p.lathe(inside,black,c,axis,[[-.1,.094],[.003,.094],[.004,.081]],n);
   p.lathe(inside,chrome,c,axis,[[.002,.091],[.007,.089],[.006,.083]],n);
   p.lathe(inside,'dash',c,axis,[[.001,r],[.001,.0001]],n,([x,y,z]) => [
     .1875*(1+(x-c[0])/r), .1875*(1-((y-c[1])*axis[2]-(z-c[2])*axis[1])/r)]);
+  if (standing) p.tube(inside,black,plus(c,axis,-.061),plus(c,[-.016,-.213,-.056]),.036);
   const light = plus(c,[0,.169,0]);
   p.tube(inside,dark,plus(c,axis,-.05),plus(light,axis,-.05),.019);
   p.lathe(inside,black,light,axis,[[-.074,.001],[-.073,.03],[.004,.03],[.005,.023]],16);
@@ -123,7 +128,7 @@ export async function draw({id, head, brake, colours, build, shadow}: Drawing) {
     build(p);
     for (const c of paired(head)) lamp(p,'lamps',c,.083,'lamp_head');
     for (const c of paired(brake)) lamp(p,'lamps',c,.062,'lamp_brake',1);
-    await driver(p,suffix,spec.eye);
+    await driver(p,suffix,spec.eye,id==='earlyriser');
     let count = 0;
     for (const n of p.nodes.values()) for (const part of n.parts) { used.add(part.material); count += part.index.length/3; }
     console.log(id,lod,count,'triangles',p.nodes.size,'parts',used.size,'materials');

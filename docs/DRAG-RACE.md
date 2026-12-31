@@ -58,3 +58,7 @@ The first prints the times of two machines. The second compares all of them with
 [Shedload](../art/range/shedload.ts) has a jet down the left side and a stable door on the right.
 Six lengths of weathered timber make up the overlapping boards. The compressor and the vane turn with the front wheels.
 The [back door](../src/gfx/shed/shedload.ts) hangs from its top hinge and swings with the thrust. The felt still lifts when the driver cuts the jet.
+
+[Early Riser](../art/range/earlyriser.ts) has a V-twin on each side behind the cab. The engine pipes run inboard of the back wheels.
+At full pitch the rollers under the tail touch down and the belly reads the right way up from in front.
+[The hammer](../src/gfx/shed/earlyriser.ts) starts with the float. The cockerel raises his wings with the nose. Alternate bottles rock in opposite directions.

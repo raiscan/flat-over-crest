@@ -6,7 +6,7 @@ export const CORDS: Record<Dragster, Vec3> = {
   longstory: [0, .95, 4.05],
   flipflop: [0, .7, 2.5],
   shedload: [-.365, 1.833, 1.67],
-  earlyriser: [0, .8, 1.95],
+  earlyriser: [0, .904, 1.95],
 };
 /** Nobody repaints them. */
 export const coat = (id: Dragster, number: number): Livery => ({ ...CAR_SPEC[id].works, number, wrap: 'none' });

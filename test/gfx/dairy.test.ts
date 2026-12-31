@@ -7,7 +7,9 @@ import { measureCabin } from '../../src/gfx/people/seats.ts';
 import { actOf } from '../../src/gfx/shed/index.ts';
 import { offset } from '../../src/gfx/shed/crew.ts';
 
+const bottles = [0,2,3,4,5,6,7,8,10].flatMap(i=>['milkL'+i,'milkR'+i]);
 const pieces = {
+  earlyriser: ['hammer','crow','ear','wingL','wingR','rollerL','rollerR',...bottles],
   shedload: ['compressor','loose_door','felt_corner','cap','vane','rake','spade','can','reel','potsL','potsR'],
 };
 type Id = keyof typeof pieces;
@@ -18,12 +20,12 @@ for (const id of Object.keys(pieces) as Id[]) for (const file of ['car','car_lod
     expect(nodes.length).toBeLessThanOrEqual(57);
     expect(new Set(nodes.flatMap(n=>n.parts.map(p=>p.material))).size).toBeLessThanOrEqual(40);
     for (const name of [...pieces[id],'hands','crew_driver','steering_wheel','needle_rpm','shift'])
-      expect(find(name)?.parts.length,name).toBeGreaterThan(0);
+      expect(find(name)?.parts.length ?? 0,name).toBeGreaterThan(0);
     expect(find('crew_codriver')).toBeUndefined();
     const act = actOf(id)!, car = vehicleState(), pose = (n: Node) => act.pose(n.name,n.rotation,n.translation);
     const frame = (time: number, speed: number, power: number, up: number) => {
       car.speed = speed; car.rpm = 7600*power; car.shed = [1,power,0,up];
-      car.wheels[0].spin = time*speed/CAR_SPEC[id].radius;
+      car.wheels[0].spin = car.wheels[2].spin = time*speed/CAR_SPEC[id].radius;
       act.update({ car,time,dt:0,parked:false,inside:false,events:[],push:[0,0,0] });
       expect(pose(find('shift')) === null).toBe(car.rpm < 6900);
       return pieces[id].map(name=>{
@@ -48,6 +50,26 @@ for (const id of Object.keys(pieces) as Id[]) for (const file of ['car','car_lod
     for (let i=0; i<first.length; i++) expect(first[i],pieces[id][i]).not.toEqual(rest[i]);
     for (const speed of [0,110]) for (let j=0; j<32; j++) {
       frame(j*.047,speed,speed?1:0,speed?1:0);
+      if (id === 'earlyriser') {
+        // Lower edge of the brass dome. Include both exact strikes as well as the intervening frames.
+        if (j<2 && speed) frame((.5+j)*Math.PI/56,speed,1,1);
+        const clearance = travel('hammer',(x,y,z) => Math.hypot((.45-Math.abs(x))*.9+(y-1.14)*.436,z+1.86)-.231).lo;
+        expect(clearance).toBeGreaterThan(0);
+        if (j<2 && speed) expect(clearance).toBeLessThan(.004);
+        for (const wing of ['wingL','wingR']) expect(travel(wing,(_,y)=>y).lo).toBeGreaterThan(2.017);
+        expect(travel('crow',(_,y)=>y).lo).toBeGreaterThan(2.017);
+        expect(travel('ear',(_,y)=>y).lo).toBeGreaterThan(1.32);
+        for (const name of bottles) {
+          const [u,v,w] = find(name).translation;
+          expect(travel(name,(x,y,z)=>Math.max(Math.abs(x-u),Math.abs(z-w))).hi).toBeLessThan(.202);
+          expect(travel(name,(_,y)=>y-v).lo).toBeGreaterThan(-.004);
+        }
+        for (const name of ['rollerL','rollerR']) {
+          const floor = travel(name,(_,y,z)=>.3+(y-.3)*Math.cos(.4)-(z-1.15)*Math.sin(.4));
+          expect(Math.abs(floor.lo)).toBeLessThan(.012);
+        }
+        continue;
+      }
       const [x,y] = CAR_SPEC[id].pipes[0];
       const fromJet = (a:number,b:number) => Math.hypot(a-x,b-y);
       expect(travel('loose_door',fromJet).lo).toBeGreaterThan(.415);

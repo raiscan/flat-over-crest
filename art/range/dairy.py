@@ -49,6 +49,26 @@ if id == 'shedload':
             c = rng.randrange(29,97)
             paper.putpixel((x,y),(c-11,c,c-1))
 
+else:
+    # The two sides share the same coach line. The clock has its own raised hands.
+    pen.rectangle((0,0,1024,165),navy)
+    for y in [8,147]:
+        pen.rectangle((0,y,1024,y+5),gold)
+    set_type((46,30,932,96),'DEPENDABLE DAIRY',cream,'DejaVuSerif-Bold')
+    pen.rectangle((0,167,1024,454),'#fffbed')
+    set_type((28,183,968,100),'GOOD',navy)
+    set_type((28,320,968,116),'MORNING!',navy)
+    pen.rectangle((0,456,1024,1024),cream)
+    for i in range(60):
+        a = tau*i/60
+        def at(r):
+            return (512+r*sin(a),740-r*cos(a))
+        pen.line((at(260),at(234 if i%5==0 else 249)), navy, 8 if i%5==0 else 4)
+        if not i%5:
+            pen.text(at(197),str(i//5 or 12),fill=navy,font=font('DejaVuSerif-Bold',58),anchor='mm')
+    pen.ellipse((253,481,771,999),None,navy,3)
+    pen.ellipse((373,601,651,879),None,'#c9a15c',3)
+
 Image.new('RGB',(16,16),'red').save(tex/'livery_mask.png')
 Image.new('RGBA',(16,16)).save(tex/'livery_decals.webp',lossless=True)
 paper.save(tex/'print.webp',quality=90,method=6)
