@@ -6,6 +6,7 @@ import { useBridge } from './card/calls.ts';
 import type { Painted } from './card/menus.ts';
 import * as linux from './card/linux.ts';
 import * as windows from './card/windows.ts';
+import { attend, House } from '../tools/home.ts';
 import { keep } from '../tools/keep.ts';
 import { roomsOn, sizeOf, wishOf, type Wish } from './wish.ts';
 
@@ -54,6 +55,9 @@ app.whenReady().then(() => {
     const s = sizeOf(to), frame = () => { if (!s || host.isDestroyed()) return; host.setContentSize(s[0], s[1]); host.center(); }; if (!wish.framed) fs.writeFileSync(KEPT, to);
     if (!s) host.setFullScreen(true); else if (host.isFullScreen()) { host.once('leave-full-screen', () => setTimeout(frame, 50)); host.setFullScreen(false); } else frame();
   }; ipcMain.on('room', (_: unknown, to: string) => resize(to));
+
+  // ---- the other games in the house: a page cannot listen for them
+  const house = new House(), tell = attend(house, m => { if (!page.isDestroyed() && !inside.isDestroyed()) inside.send('house', m); }); ipcMain.on('house', (_: unknown, m: unknown) => tell(m)); inside.on('did-start-navigation', (e: { isMainFrame: boolean; isSameDocument: boolean }) => { if (e.isMainFrame && !e.isSameDocument) house.close(); });
 
   // ---- the menus, from the page to its picture
   const lent = new Map<number, { release(): void }>(); let count = 0, lend: ((h: any) => string) | null = null, of = 0, missed = 0;

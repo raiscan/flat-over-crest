@@ -1,7 +1,8 @@
 /** Roads and names go over the line as numbers: nobody can put words of their own on somebody else's screen. */
 import { afterAll, beforeEach, expect, test } from 'bun:test';
 import { CAR_SPEC, RANDOM } from '../../src/contracts.ts';
-import { properRoad, roadOf, specOf } from '../../src/net/road.ts';
+import { roadOf, specOf } from '../../src/net/atlas.ts';
+import { ROADS, properRoad } from '../../src/net/road.ts';
 import { NAMES, keepName, myName, nameOf, rollName } from '../../src/shared/names.ts';
 import { STAGES, otherWay, randomStage } from '../../src/stage/stages.ts';
 
@@ -12,7 +13,7 @@ afterAll(() => { (globalThis as { localStorage: unknown }).localStorage = before
 const over = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
 
 test('every rally road travels, both ways', () => {
-  expect(STAGES.length).toBe(23);
+  expect(ROADS).toBe(STAGES.length);
   for (const s of STAGES) for (const way of [s, otherWay(s)]) { const road = over(roadOf(way)); expect(properRoad(road)).toBe(true); expect(specOf(road)).toEqual(way); }
 });
 

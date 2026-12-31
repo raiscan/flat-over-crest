@@ -1,7 +1,7 @@
 /** The table that the host's own game keeps: who sits there, when a race starts and who has won it. No line and no clock but the test's own. */
 import { describe, expect, test } from 'bun:test';
 import { otherWay, STAGES } from '../../src/stage/stages.ts';
-import { roadOf } from '../../src/net/road.ts';
+import { roadOf } from '../../src/net/atlas.ts';
 import { properFromGuest, properFromHost } from '../../src/net/proper.ts';
 import { first, LEAD, PartyHost, PATIENCE, SEATS, SLOWEST, type Entry, type FromGuest, type Hello, type Party, type ToGuest } from '../../src/net/party.ts';
 import { NAMES } from '../../src/shared/names.ts';

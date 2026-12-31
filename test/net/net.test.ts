@@ -9,7 +9,8 @@ import { LEAD, PATIENCE, realAt, TableHost, winner, type Entry, type Side, type 
 import { proper } from '../../src/net/proper.ts';
 import { readPose, Signal, writePose } from '../../src/net/wire.ts';
 import { STAGES, otherWay } from '../../src/stage/stages.ts';
-import { near, serve } from '../../tools/lan.ts';
+import { near } from '../../tools/home.ts';
+import { serve } from '../../tools/lan.ts';
 import { keep } from '../../tools/window.ts';
 
 const entry: Entry = { car: 'vesper', livery: { primary: '#fff', secondary: '#000', accent: '#f00', number: 7, wrap: 'none' }, metal: 0, tyres: 'gravel', horn: 'own' };
@@ -152,13 +153,13 @@ describe('over a real line', () => {
   const wait = async (what: () => unknown) => { for (let i = 0; i < 200 && !what(); i++) await Bun.sleep(10); expect(!!what()).toBe(true); };
 
   test('serves the game and nothing else, and tells the page where the table is', async () => {
-    const page = await fetch(`http://${base}/`); expect(await page.text()).toContain('name="foc-table"');
+    const page = await fetch(`http://${base}/`); const text = await page.text(); expect(text).toContain('name="foc-table"'); expect(text).toContain('name="foc-home"');
     const first = await fetch(`http://${base}/a.json`); expect(first.headers.get('content-type')).toContain('json'); expect((await fetch(`http://${base}/a.json`, { headers: { 'if-none-match': first.headers.get('etag')! } })).status).toBe(304);
     for (const bad of ['/../package.json', '/%2e%2e/package.json', '/..%2fpackage.json', '/nothing.js']) expect((await fetch(`http://${base}${bad}`)).status).toBe(404);
     expect((await fetch(`http://${base}/table`, { headers: { origin: 'http://elsewhere.example' } })).status).toBe(403);
   });
   test('a window of its own has no table, and its page can quit', async () => {
-    const alone = serve({ port: 0, dir, hostname: '127.0.0.1', own: true }), at = `http://127.0.0.1:${alone.server.port}`, page = await (await fetch(at)).text(); expect(page).toContain('name="foc-window"'); expect(page).not.toContain('foc-table'); expect((await fetch(at + '/table')).status).toBe(404); alone.stop();
+    const alone = serve({ port: 0, dir, hostname: '127.0.0.1', own: true }), at = `http://127.0.0.1:${alone.server.port}`, page = await (await fetch(at)).text(); expect(page).toContain('name="foc-window"'); expect(page).not.toContain('foc-table'); expect(page).not.toContain('foc-home'); expect((await fetch(at + '/table')).status).toBe(404); alone.stop();
     const home = mkdtempSync(join(tmpdir(), 'foc-home-')); expect(keep(home, true)).toBe(join(home, 'Saved Games', 'Flat Over Crest')); expect(keep(home, false)).not.toContain('snap'); mkdirSync(join(home, 'snap/firefox/common'), { recursive: true }); expect(keep(home, false)).toBe(join(home, 'snap/firefox/common/flat-over-crest')); rmSync(home, { recursive: true });
   });
   test('a Firefox that does not come up is told, and is no success', async () => {

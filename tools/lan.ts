@@ -6,32 +6,22 @@
  * Only the files of the game are served, only to computers at home, and only two players fit.
  */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { networkInterfaces } from 'node:os';
 import { join, normalize, resolve, sep } from 'node:path';
 import type { ServerWebSocket } from 'bun';
 import { proper } from '../src/net/proper.ts';
 import { LEAD, TableHost, TAKEN, type Side } from '../src/net/table.ts';
 import { POSE_BYTES } from '../src/net/wire.ts';
 import { buildWords } from '../src/shared/build.ts';
+import { addresses, attend, House, near } from './home.ts';
 import { MADE_OF, buildOf, stampOf } from './stamp.ts';
 
 const TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', txt: 'text/plain; charset=utf-8', md: 'text/plain; charset=utf-8', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', mp3: 'audio/mpeg', woff2: 'font/woff2' };
 
-/** this computer's addresses at home: the ones a router gives out, not those of virtual machines and private networks across the world */
-export function addresses(): string[] {
-  const list = Object.entries(networkInterfaces()).flatMap(([name, all]) => (all ?? []).filter(a => a.family === 'IPv4' && !a.internal).map(a => ({ name, address: a.address })));
-  const home = list.filter(({ name, address }) => /^(192\.168|10|172\.(1[6-9]|2\d|3[01]))\./.test(address) && !/^(docker|br-|veth|virbr|vmnet|vbox|virtualbox|vmware|tailscale|wg|tun|tap|zt|zerotier|lxc|podman)/i.test(name));
-  return (home.length ? home : list).map(a => a.address);
-}
-
-/** at home: this computer, and the addresses a router gives out. Private networks across the world (100.64 and up) are not, and some of them pass by the firewall */
-export const near = (ip = ''): boolean => /^(::ffff:)?(127|10|192\.168|172\.(1[6-9]|2\d|3[01]))\.|^::1$/i.test(ip);
-
 /** the page learns that there is a table here, and what to type on the other computer; or that it has a window of its own (window.ts) */
-const seated = (html: string, port: number | undefined, own = false) => new Response(html.replace(/<head>/i, own ? '<head><meta name="foc-window" content="">' : `<head><meta name="foc-table" content="${addresses().map(a => `http://${a}:${port}`).join(' ')}">`), { headers: { 'content-type': TYPES.html, 'cache-control': 'no-store' } });
+const seated = (html: string, port: number | undefined, own = false) => new Response(html.replace(/<head>/i, own ? '<head><meta name="foc-window" content="">' : `<head><meta name="foc-table" content="${addresses().map(a => `http://${a}:${port}`).join(' ')}"><meta name="foc-home" content="">`), { headers: { 'content-type': TYPES.html, 'cache-control': 'no-store' } });
 
-interface Guest { side: Side | -1 }
-export function serve({ port = 5200, dir = 'dist/web', from = '', hostname = '0.0.0.0', lead = LEAD, own = false } = {}) {
+interface Guest { side: Side | -1; /** listens to the house for this page */ house?: House; hear?(m: unknown): void }
+export function serve({ port = 5200, dir = 'dist/web', from = '', hostname = '0.0.0.0', lead = LEAD, own = false, house = () => new House() } = {}) {
   const root = resolve(dir), sockets: [ServerWebSocket<Guest> | null, ServerWebSocket<Guest> | null] = [null, null], now = () => performance.now();
   const host = new TableHost(now, (side, m) => { sockets[side]?.send(JSON.stringify(m)); }, lead);
   const clock = setInterval(() => host.tick(), 1000);
@@ -41,10 +31,10 @@ export function serve({ port = 5200, dir = 'dist/web', from = '', hostname = '0.
     async fetch(request, server) {
       if (!near(server.requestIP(request)?.address)) return new Response('only at home', { status: 403 });
       const url = new URL(request.url);
-      if (url.pathname === '/table' && !own) {
+      if ((url.pathname === '/table' || url.pathname === '/home') && !own) {
         // only a page of this very server may sit down
         const from = request.headers.get('origin'); if (from && URL.parse(from)?.host !== request.headers.get('host')) return new Response('no', { status: 403 });
-        return server.upgrade(request, { data: { side: -1 } }) ? undefined : new Response('this is where the players meet', { status: 426 });
+        return server.upgrade(request, { data: { side: -1, house: url.pathname === '/home' && request.headers.get('upgrade') ? house() : undefined } }) ? undefined : new Response('this is where the players meet', { status: 426 });
       }
       if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('no', { status: 405 });
       let path: string; try { path = normalize(decodeURIComponent(url.pathname)); } catch { return new Response('no', { status: 400 }); }
@@ -60,10 +50,12 @@ export function serve({ port = 5200, dir = 'dist/web', from = '', hostname = '0.
     },
     websocket: {
       maxPayloadLength: 64 * 1024, idleTimeout: 30, perMessageDeflate: false,
+      open(socket) { const { data } = socket; if (data.house) data.hear = attend(data.house, m => { socket.send(JSON.stringify(m)); }); },
       message(socket, data) {
         const side = socket.data.side;
         if (typeof data !== 'string') { if (side >= 0 && data.byteLength === POSE_BYTES) sockets[side ? 0 : 1]?.send(data); return; }
         let m: unknown; try { m = JSON.parse(data); } catch { return; }
+        if (socket.data.hear) { socket.data.hear(m); return; }
         if (!proper(m)) return;
         if (m.t === 'hello') {
           if (side >= 0) return;
@@ -75,7 +67,7 @@ export function serve({ port = 5200, dir = 'dist/web', from = '', hostname = '0.
           if (m.t === 'bye') { sockets[side] = null; socket.data.side = -1; host.leave(side); } else host.hear(side, m);
         }
       },
-      close(socket) { const side = socket.data.side; if (side === 0 || side === 1) { sockets[side] = null; host.lost(side); } },
+      close(socket) { socket.data.house?.close(); const side = socket.data.side; if (side === 0 || side === 1) { sockets[side] = null; host.lost(side); } },
     },
   });
   return { server, host, stop() { clearInterval(clock); void server.stop(true); } };
