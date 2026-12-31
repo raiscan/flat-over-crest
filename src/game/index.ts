@@ -89,6 +89,10 @@ import { type LoadedStage, sameStage, Stages } from './stages.ts';
 const HOME = new Set<UIScreen>(['who', 'menu', 'race', 'hills', 'tracks', 'career', 'privateer', 'rwc', 'rxwc', 'dust', 'two', 'ready', 'garage', 'shed', 'setup', 'stickers', 'shop', 'cups', 'prize', 'present', 'options', 'howto', 'pad', 'help']);
 /** and those on which one walks round it */
 const ROUND = new Set<UIScreen>(['garage', 'shed', 'stickers', 'prize']);
+/** showroom pages that share the garage music */
+const GARAGE_MUSIC = new Set<UIScreen>(['garage', 'setup', 'shop', 'stickers']);
+/** championship and circuit hubs that share the championships music */
+const CHAMPS_MUSIC = new Set<UIScreen>(['career', 'rwc', 'rxwc', 'tracks']);
 type Phase = 'menu' | 'intro' | 'countdown' | 'running' | 'finished' | 'replay';
 const freewheel: Controls = { ...neutral, handbrake: .3 };
 const rolling: Controls = { ...neutral, brake: 0.3 };
@@ -463,7 +467,7 @@ class Rally {
   private async boot(): Promise<void> {
     await this.ui.ready;
     document.querySelector('#boot-title')?.remove();
-    this.audio.music('menu');
+    this.audio.music(this.homeMusic());
     if (!this.request && this.privateer.on && this.privateer.begun && new URLSearchParams(location.search).has('opening')) {
       this.ui.go('privateer');
       this.playOpening();
@@ -565,8 +569,18 @@ class Rally {
     this.opening = new Projector(() => {
       this.opening = undefined;
       this.previousStamp = 0;
-      this.audio.music('menu');
+      this.audio.music(this.homeMusic());
     });
+  }
+
+  private homeMusic(screen: UIScreen = this.screen): 'menu' | 'garage' | 'shed' | 'privateer' | 'champs' | 'dust' | 'two' {
+    if (screen === 'shed') return 'shed';
+    if (GARAGE_MUSIC.has(screen)) return 'garage';
+    if (screen === 'privateer') return 'privateer';
+    if (CHAMPS_MUSIC.has(screen)) return 'champs';
+    if (screen === 'dust') return 'dust';
+    if (screen === 'two') return 'two';
+    return 'menu';
   }
 
   private sheet(): void {
@@ -587,6 +601,7 @@ class Rally {
     if (screen === 'garage') { this.sheet(); this.world?.fetchCars(); this.audio.setCar(this.settings.car, this.real, null, this.settings.cars[this.settings.car].body); }
     else if ((old === 'garage' || old === 'shed') && this.phase !== 'menu' && screen !== 'shed' && (this.settings.car !== this.activeCar || this.activeTruck?.body !== this.settings.cars[this.activeCar]?.body)) { this.world?.drive(this.activeCar, false, this.activeTruck); this.audio.setCar(this.activeCar, this.activeReal, null, this.activeTruck?.body); this.ui.toast('Your new car is ready. Start again to drive it.'); }
     if (old === 'garage' && screen !== 'shed' && !this.sample) this.showroom.shed();
+    if (this.phase === 'menu' && !this.opening && screen !== 'loading') this.audio.music(this.homeMusic(screen));
     if (screen === 'drive' || screen === 'photo' || screen === 'replay' || old === 'photo') this.rig?.cut();
   }
 
@@ -994,7 +1009,7 @@ class Rally {
     this.world?.drive(null);
     if (this.vehicle && this.current && this.stale()) this.installCar(this.build(this.current));
     if (this.vehicle) { this.vehicle.setHeld(false); this.place(0); }
-    this.audio.music('menu');
+    this.audio.music(this.homeMusic(to));
     this.practice = undefined; this.ui.go(to); if (lost) this.ui.toast(MOVED);
     if (!this.current && !this.error) void this.queue(STAGES[0], this.request, false);
   }

@@ -51,6 +51,19 @@ The shed (shed.ts, tricks.ts, foley.ts)
   shapes each puff with two moving mouth resonances. Each board prepares just its own passenger. Changing the passenger
   cancels the old takes and leaves the motor running. A fall loses the top notes on the way out and gets them back on the way in.
 
+Music across the menus and results (menu-music.ts, garage-music.ts, shed-music.ts, privateer-music.ts, champs-music.ts, dust-music.ts, two-music.ts, results-music.ts)
+- All eight scores share the same six-note theme: a jump up a fifth, air at the top, and two quick falling pairs (1–5–4–♭3/3–2–1).
+- Main menus (menu-music.ts): 48 bars at 134 BPM on D, minor/major third upper colour.
+- Garage, setup, shop and stickers (garage-music.ts): 32 bars at 84.89 BPM on A, staggered breakbeat and 350/360 ms stereo echo. Keeps playing across those four pages without restarting.
+- Behind the garage (shed-music.ts): 32 bars at 90 BPM in G major, vintage bossa organ combo with right-panned struck strings and left reed harmony.
+- Privateer (privateer-music.ts): 32 bars at 79.861 BPM in B minor/Dorian, warm bass, dark electric piano, brushed percussion and widening overnight pause.
+- Championships and rallycross (champs-music.ts): 52 bars at 160 BPM on F sharp, rolling liquid breakbeat, deep sub, suspended stereo pads and warm keys; keeps playing across career, rwc, rxwc and tracks.
+- Dust Run (dust-music.ts): 44 bars at 125 BPM on E, compressed breakbeat, phased reed drone and soaring horn.
+- Two players (two-music.ts): 40 bars at 119.88 BPM in E minor/Dorian, pumping electro-funk trading the theme between chord chops and warm plucks.
+- Results (results-music.ts): 2-bar opening fanfare into a 24-bar looping body at 105.13 BPM in A minor/Dorian with swung sixteenths, 186/280 ms stereo echoes and a singing lead with delayed vibrato.
+- Each builds its kit once per context and runs on a shared audio clock with effects ringing across bar one. All route through the music bus for volume and ducking.
+- The previous menu.mp3 and results.mp3 stay on disk for comparison until retired.
+
 Delivered
 - Road and place beds, driving and interface effects, menu and results music.
 - The co-drivers: a voice each over a rally intercom. What they say besides the

@@ -1,4 +1,4 @@
-import type { CarId, CoDriverId, GameAudio, HornKind, OwnEngine, PlaceId, Volumes } from '../contracts';
+import type { CarId, CoDriverId, GameAudio, HornKind, MusicTrack, OwnEngine, PlaceId, Volumes } from '../contracts';
 import { setFileBase } from '../shared/files';
 import { AudioLibrary } from './library';
 import { RallyAudio } from './mixer';
@@ -12,7 +12,7 @@ export function createAudio(baseUrl: string): GameAudio & { readonly musicBus?: 
   let mixer: RallyAudio | undefined;
   let volumes: Volumes | undefined;
   let car: CarId = 'vesper', body: string | undefined, real = false, engine: OwnEngine | null = null, horn: HornKind = 'own', mate: CoDriverId = 'rory';
-  let track: 'menu' | 'results' | 'none' = 'none';
+  let track: MusicTrack = 'none';
   let settling: ReturnType<typeof setTimeout> | undefined;
 
   return {
