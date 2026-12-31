@@ -7,9 +7,9 @@ import { PRIVATE_CARS, apart, forSale, lineOf, odd, rider, saddled } from '../..
 import { CLASSES, CUPS, STUCK, climbTable, downTable, height, reached, region } from '../../src/shared/privateer/events.ts';
 import { STAGES } from '../../src/stage/stages.ts';
 import { riders } from '../../src/shared/privateer/field.ts';
-import { FULL, GROUPS, fits } from '../../src/shared/privateer/parts.ts';
+import { FULL, GROUPS, fits, groupOf } from '../../src/shared/privateer/parts.ts';
 import { newFit } from '../../src/shared/privateer/motor.ts';
-import { CEILINGS, bench, rating, type Build } from '../../src/sim/workshop.ts';
+import { CEILINGS, bench, kilowatts, rating, sound, type Build } from '../../src/sim/workshop.ts';
 import { tuningFor } from '../../src/sim/tuning.ts';
 import { CAR_SPEC } from '../../src/contracts.ts';
 
@@ -92,6 +92,20 @@ test('a new bike weighs what it does in the normal game, the same rider gets ont
   }
   expect([lineOf('tabby').kg, lineOf('mousetrap').kg, rider('vesper'), rider('daft')]).toEqual([214, 90, 0, 0]);
   // the class each of them belongs to as it is sold
-  const sold = { conker: 0, teaspoon: 1, billycan: 1, mousetrap: 1, elbows: 1, bog: 1, lighthouse: 2, candles: 2, settee: 3 } as Record<string, number>;
+  const sold = { conker: 0, teaspoon: 1, billycan: 1, mousetrap: 2, elbows: 2, bog: 2 } as Record<string, number>;
   for (const id of PRIVATE_CARS.filter(saddled)) expect([id, CEILINGS.findIndex(most => rating(build(id)) <= most)]).toEqual([id, sold[id] ?? 4]);
+});
+
+test('a new bike is as strong as in the normal game, and each engine part adds what its line says: most to an old engine, hardly any to a race engine', () => {
+  const build = (id: Build['id'], engine = 0): Build => ({ id, parts: engine ? { engine } : {}, ills: {}, side: 1, fit: newFit() });
+  for (const id of PRIVATE_CARS) {
+    const { kw, tuned, mill } = lineOf(id); expect([id, !!tuned]).toEqual([id, saddled(id)]); if (!tuned) { expect(mill).toBeUndefined(); continue; }
+    const real = tuningFor(id).drive.torque; expect(Math.abs(kilowatts(tuningFor(id)) / kw - 1), id).toBeLessThan(.005);
+    const got = [0, 1, 2, 3].map(n => bench(build(id, n)).power); for (const [n, x] of [kw, ...tuned].entries()) { expect(Math.abs(got[n]! / x - 1), `${id} ${n}`).toBeLessThan(.005); if (n) expect(got[n]!, id).toBeGreaterThan(got[n - 1]!); }
+    expect(tuned[2] / kw - 1, id).toBeWithin(.02, mill === 'racer' ? .05 : .36);
+    for (const [i, x] of sound(build(id, 3)).drive.torque.entries()) expect(x, `${id} ${i}`).toBeGreaterThanOrEqual(real[i]! * .995); // no part takes pull away anywhere
+    const words = groupOf(id, 'engine').steps.map(s => s.name + ' ' + s.line).join(' '); if (mill) expect(words, id).not.toMatch(/chip|injector/i); if (mill === 'twostroke' || mill === 'racer') expect(words, id).not.toMatch(/cams?\b|valve/i);
+  }
+  // what has to be mixed with oil has no valves to work on
+  for (const id of ['conker', 'mousetrap', 'teaspoon', 'toaster'] as const) expect(['twostroke', 'racer']).toContain(lineOf(id).mill!);
 });
