@@ -20,7 +20,7 @@ import { entrant, responsible } from './programme.ts';
 const climbed = (value: number, units: 'mph' | 'kmh') => { const m = height(value); return m === null ? stageTime(value) : altitude(m, units); };
 /** on the drag strip: how it was won or lost, and the best time here so far. Whoever breaks a rule has no time */
 const race = ({ by, foul, place, over }: NonNullable<PrivateerResults['rally']>, time: number, before: number | null): string => foul ? foul === 'soon' ? 'Left before the green light' : 'Came over the middle line'
-  : [by === undefined ? '' : `${!over ? 'By' : place === 1 ? 'Won by' : 'Lost by'} ${apart(by)}`, before === null ? '' : time < before ? `your best, by ${apart(before - time)}` : `your best: ${secs(before)} s`].filter(Boolean).join('  \u00b7  ');
+  : [by === undefined ? '' : `${!over ? 'By' : place === 1 ? 'Won by' : 'Lost by'} ${by < .01 ? 'a whisker' : `${secs(by)} s`}`, before === null ? '' : time < before ? `your best, by ${apart(before - time)}` : `your best: ${secs(before)} s`].filter(Boolean).join('  \u00b7  ');
 export class PrivateerResultsScreen implements Screen {
   readonly el: HTMLElement; private safe = h('div', 'foc-safe'); private prompts: Prompts; private bar: ActionBar; private data: PrivateerResults | null = null; private heard = false; private slip: HTMLElement | null = null;
   constructor(private ctx: Ctx, private on: { again: (id: string) => void; replay: () => void; quit: () => void }) { this.prompts = new Prompts(ctx); this.bar = new ActionBar(ctx); this.bar.el.style.setProperty('--i', '9'); this.el = h('div', 'foc-screen foc-priv foc-pres', h('div', 'foc-shade full'), this.safe); }

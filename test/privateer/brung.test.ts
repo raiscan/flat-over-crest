@@ -4,7 +4,7 @@ import { Privateer, readMotor } from '../../src/game/privateer.ts';
 import { lineOf } from '../../src/shared/privateer/cars.ts';
 import { nameOf } from '../../src/shared/privateer/motor.ts';
 import { BREAK, RACES } from '../../src/shared/privateer/strip.ts';
-import { apart, secs } from '../../src/ui/format.ts';
+import { secs } from '../../src/ui/format.ts';
 import { game, host, kept, key, others, play, playHere, press, results, root, screen, switchOn, text, until } from './play.ts';
 
 playHere();
@@ -45,7 +45,7 @@ test('three wins with the pages of the game: through to the semi-final, to the f
     press('Replay'); expect(screen()).toBe('replay'); key('back'); expect(screen()).toBe('slip');
     press('Go on'); expect(screen()).toBe('results'); const { rally } = results.at(-1)!.privateer!; expect(rally!.place).toBe(1); expect(rally!.over).toBe(race === 2); expect(run.rival!.lane.time).toBeGreaterThan(0);
     expect(rally!.rows.map(r => r.time)).toEqual([run.mine.time, run.rival!.lane.time]); expect(rally!.by).toBeCloseTo(run.lead, 6);
-    const paper = text(); expect(paper).toContain(`${RACES[race]}  \u00b7  Quarter mile`); expect(paper).toContain(race < 2 ? `Won` + `through to the ${RACES[race + 1]!.toLowerCase()}` : '1stof eight'); expect(paper).toContain(`${race < 2 ? 'By' : 'Won by'} ${apart(run.lead)}`); expect(paper).toContain(`${secs(run.mine.time)} s`); expect(paper).toMatch(/What the strip took|No fresh damage/);
+    const paper = text(); expect(paper).toContain(`${RACES[race]}  \u00b7  Quarter mile`); expect(paper).toContain(race < 2 ? `Won` + `through to the ${RACES[race + 1]!.toLowerCase()}` : '1stof eight'); expect(paper).toContain(`${race < 2 ? 'By' : 'Won by'} ${secs(run.lead)} s`); expect(words).toContain(`By ${secs(run.lead)} seconds` /* the same on both papers */); expect(paper).toContain(`${secs(run.mine.time)} s`); expect(paper).toMatch(/What the strip took|No fresh damage/);
     press('Watch the replay'); expect(screen()).toBe('replay'); key('back'); expect(screen()).toBe('results');
     press(race < 2 ? 'To the service park' : 'Home'); expect(screen()).toBe('privateer'); expect(game.strip).toBeNull(); game.drive(null);
   }
