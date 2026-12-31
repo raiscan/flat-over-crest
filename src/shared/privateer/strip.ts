@@ -38,9 +38,9 @@ export type Pace = readonly [hold: number, best: number];
 const GIVES = [1.25, 0.85, 0.45], MORE = [2, 1.5, 1.2], LEAST = 0.22, MOOD = 0.24;
 /**
  * What the other one means to do. `mine` is what our car can do on a good day, `theirs` what theirs can do. `wait`: so many seconds after ours comes their green light, below zero before it.
- * Nobody stands there for more than twenty; what is missing then they take longer on the way.
+ * Nobody stands there for more than twenty; what is missing then they take longer on the way. For a hundredth or two nobody sets a clock.
  */
 export function against(cls: Class, race: number, mine: Pace, theirs: number, seed: number, week: number): { time: number; react: number; best: number; wait: number } {
-  const luck = (n: number) => hash01(week * 3 + race, n, seed), aim = mine[1] + Math.max(LEAST, mine[0] - mine[1]) * (GIVES[race]! + cls.ease * MORE[race]! + MOOD * (luck(71) - 0.5)), wait = headStart(mine[1], theirs);
+  const luck = (n: number) => hash01(week * 3 + race, n, seed), aim = mine[1] + Math.max(LEAST, mine[0] - mine[1]) * (GIVES[race]! + cls.ease * MORE[race]! + MOOD * (luck(71) - 0.5)), gap = headStart(mine[1], theirs), wait = Math.abs(gap) < .05 ? 0 : gap;
   return { time: aim - wait, react: 0.2 + 0.12 * luck(73), best: theirs, wait };
 }

@@ -1197,8 +1197,8 @@ class Rally {
   private judge(race: StripRace): void {
     const { mine, rival, winner } = race, them = rival?.lane, foul = mine.soon ? 'soon' : mine.wide ? 'wide' : undefined, { spec } = this.current!.stage, m = this.motor!;
     const paper = this.privateer.finish({ time: mine.time, bumps: 0, jump: 0, speed: mine.speed, flicks: 0, foul, ...(them && { won: winner > 0, by: race.lead, ...(them.time && { foe: them.time }) }) }, this.toll);
-    if (!paper) { this.quit(); this.ui.toast(MOVED); return; }
-    this.phase = 'finished'; this.audioFrame.easing = mine.car.throttle; paper.tractor = tractor(this.purse, this.privateer.village); if (winner > 0) this.cheer = 1;
+    this.phase = 'finished'; if (!paper) { this.quit() /* no retiring from it: the book has the race from the other window */; this.ui.toast(MOVED); return; }
+    this.audioFrame.easing = mine.car.throttle; paper.tractor = tractor(this.purse, this.privateer.village); if (winner > 0) this.cheer = 1;
     this.card = { spec, car: this.activeCar, real: true, race, against: FAIR, medal: null, before: null, record: false, meeting: { name: nameOf(m.id), paper } };
     this.audio.ui(winner > 0 ? 'medal' : 'finish');
   }

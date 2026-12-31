@@ -1,6 +1,6 @@
 /** Run what you brung, driven from the first race to the last with the game's own pages: one start for each, the slip, the bill, the service park. */
 import { expect, test } from 'bun:test';
-import { readMotor } from '../../src/game/privateer.ts';
+import { Privateer, readMotor } from '../../src/game/privateer.ts';
 import { lineOf } from '../../src/shared/privateer/cars.ts';
 import { nameOf } from '../../src/shared/privateer/motor.ts';
 import { BREAK, RACES } from '../../src/shared/privateer/strip.ts';
@@ -55,12 +55,18 @@ test('three wins with the pages of the game: through to the semi-final, to the f
 }, 60000);
 
 test('one lost race and it is over; the jump start is always strict, whatever the driving help says', async () => {
-  const book = toTheAirfield(); await toTheLine(0); play.fast = true;
+  const book = toTheAirfield(); await toTheLine(0); host.setSettings({ ...host.getSettings(), help: 'strong' }); expect(game.strip!.mine.rules.strict).toBe(true); play.fast = true;
   game.drive({ steer: 0, throttle: .5, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false }); await until(() => screen() === 'slip', 30); expect(game.strip!.winner).toBe(-1);
   expect(text()).toContain('5th of eight. The chairs are by the tower.'); expect(book.event).toBeNull(); press('Go on'); expect(results.at(-1)!.privateer!.rally).toMatchObject({ place: 5, over: true }); expect(text()).toContain('Lost by '); expect(text()).toContain('5thof eight'); press('Home'); expect(screen()).toBe('privateer');
 
   while (book.day?.road.id !== 'strip-1') book.week++; play.fast = false; const name = await toTheLine(0), run = game.strip!, hands = { steer: 0, throttle: 1, brake: 1, handbrake: 0, shiftUp: false, shiftDown: false }; game.drive(hands);
   await until(() => run.lamps(run.mine) === 3, 10); hands.brake = 0; await until(() => run.mine.away); play.fast = true; await until(() => screen() === 'slip', 30); expect(run.mine.soon).toBe(true); expect(text()).toContain('Too soon!'); expect(text()).toContain('5th of eight'); expect(text()).not.toContain(`You beat ${name}`); press('Go on'); expect(text()).toContain('Left before the green light'); expect(text()).not.toContain('your best');
+}, 60000);
+
+test('a race that the other window has driven already is not driven twice, and nobody retires from it', async () => {
+  const book = toTheAirfield(); await toTheLine(0); const store = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) }, other = new Privateer(() => store, () => .4); other.drive();
+  expect(other.finish({ time: other.lane!.mine[1], bumps: 0, jump: 0, speed: 0, flicks: 0, won: true }, { ills: {}, side: 1, metres: 402, spilt: 0, blame: {} })!.rally!.over).toBe(false); const was = structuredClone(other.motor!.ills), n = results.length;
+  game.drive('bot'); play.fast = true; await until(() => screen() === 'privateer', 20); play.fast = false; game.drive(null); expect(game.strip).toBeNull(); expect(results).toHaveLength(n); expect(book.event).toMatchObject({ kind: 'strip', service: { spent: 0 } }); expect(book.event!.times).toHaveLength(1); expect(book.motor!.ills).toEqual(was); expect(book.diary.some(d => d.text.includes('went home early'))).toBe(false);
 }, 60000);
 
 test('whoever goes home on the line has been there, and that was the weekend', async () => {

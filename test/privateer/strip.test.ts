@@ -4,8 +4,8 @@ import { CAR_SPEC, type SimEvent } from '../../src/contracts.ts';
 import { Lane, StripFoe, StripRace, paceOf, straight, stripAids, stripTuning } from '../../src/game/strip.ts';
 import { Privateer, readMotor, type Finish } from '../../src/game/privateer.ts';
 import { climbOf } from '../../src/shared/privateer/calendar.ts';
-import { PRIVATE_CARS, lineOf, type PrivateCar } from '../../src/shared/privateer/cars.ts';
-import { CLASSES, RIVALS } from '../../src/shared/privateer/events.ts';
+import { PRIVATE_CARS, ROOM, lineOf, type PrivateCar } from '../../src/shared/privateer/cars.ts';
+import { CLASSES, CUPS, RIVALS, standings } from '../../src/shared/privateer/events.ts';
 import { TROUBLE } from '../../src/shared/privateer/faults.ts';
 import { SHEDS, trim } from '../../src/shared/privateer/field.ts';
 import { newFit } from '../../src/shared/privateer/motor.ts';
@@ -117,6 +117,48 @@ test('the club knows the best gears for a car: none to choose without a gearbox 
   }
   expect(sets.size).toBe(3);
 }, 20000);
+
+test('every car has a time, whatever is fitted to it: with gears it spins in, or a steering that pulls, or more power than it can hold', () => {
+  const { p } = career('vesper'), strong = PRIVATE_CARS.map(id => { const m = readMotor({ id, year: lineOf(id).years[0], parts: { engine: 3, gearbox: 1 } })!; return { m, kw: rating(m) }; }).sort((a, b) => b.kw - a.kw).slice(0, 5).map(c => c.m);
+  for (const m of [...strong, readMotor({ id: 'vesper', year: 1990 })!]) for (const road of [STRIPS[0]!, STRIPS[2]!]) {
+    const { pace: [hold, best] } = p.gearing(road, m), worn = p.gearing(road, { ...m, ills: { steering: TROUBLE } }).pace; expect(best, `${road.id}: ${rating(m).toFixed(0)} kW/t`).toBeWithin(6, 40); expect(hold).toBeWithin(best, best + 6); expect(worn).toEqual([hold, best]);
+  }
+}, 30000);
+
+test('the others know their best gears too, and whoever is really slower leaves first', () => {
+  let boxed = 0, other = 0;
+  for (const [i, signed] of ([{}, { l: 9, c: 9 }, { l: 9, c: 9, n: 9, i: 9 }] as Record<string, number>[]).entries()) for (let seed = 1; seed < 4; seed++) {
+    const { p } = career('vesper', { parts: i ? FULL : {} }, seed); (p as unknown as { signed: Record<string, number> }).signed = signed; const { road, cls } = p.day!, lane = p.lane!, id = lane.foe.car, parts = trim(cls, id);
+    const at = (gears: -1 | 0 | 1) => paceOf(id, sound({ id, parts, fit: { ...newFit(), tyres: 'road', gears } }), road, LEVELS.strong, true); expect(paceOf(id, lane.tuning, road, LEVELS.strong, true)).toBeCloseTo(lane.plan.best, 6);
+    if (parts.gearbox) { boxed++; const all = ([-1, 0, 1] as const).map(at); expect(lane.plan.best, `${lane.foe.name}, ${id}, ${road.id}`).toBeLessThan(Math.min(...all) + .021); if (all[1]! > lane.plan.best + .021) other++; } const gap = lane.mine[1] - lane.plan.best; if (Math.abs(gap) > .05) expect(lane.wait).toBeCloseTo(gap, 6);
+  }
+  expect(boxed).toBeGreaterThan(3); expect(other).toBeGreaterThan(1);
+  for (const [gap, wait] of [[.02, 0], [-.04, 0], [.07, .07], [-.07, -.07]] as const) expect(against(CLASSES[0]!, 1, [12.5, 12], 12 - gap, 3, 4).wait).toBeCloseTo(wait, 6); // nobody sets a clock for two hundredths, and then they do leave together
+}, 30000);
+
+test('whoever goes out in the same race shares the place, on the board of the cup as well', () => {
+  const round = [3, 1, 0, 2, -1, 4, 5, 6], at = (cup: 'strip' | 'climb', who: number) => standings(cup, { rounds: [round], won: 0 }).find(r => r.who === who)!;
+  expect(round.map(who => at('strip', who).points)).toEqual([10, 7, 5, 5, 3, 3, 3, 3]); expect(round.map(who => at('climb', who).points)).toEqual([10, 7, 5, 4, 3, 2, 1, 0]);
+  // one final and two semi-finals are more than one meeting won and two first races lost
+  const season = standings('strip', { rounds: [[-1, 0, 1, 2, 3, 4, 5, 6], [5, 6, 4, 0, -1, 1, 2, 3], [3, 4, 1, 0, -1, 2, 5, 6]], won: 0 }); expect([season[0]!.who, season[0]!.points]).toEqual([0, 17]); expect(season.find(r => r.who < 0)!.points).toBe(16);
+});
+
+test('two windows: what one of them has paid for or driven, the other one reads before it does anything', () => {
+  const { p, s } = career('vesper'), other = new Privateer(() => s, () => .4); p.save(); expect(other.look()).toBe(true); expect(other.enter('strip', 'l')).toBe(other.day!.road); const { money } = other;
+  expect(p.enter('strip', 'l')).toBeNull(); expect(p.event?.kind).toBe('strip'); expect(p.money).toBe(money); // it had been paid already
+  other.drive(); while (other.event) { other.finish(quick(other), quiet); other.drive(); } expect(p.drive()).toBeNull(); expect([p.week, p.money, p.event]).toEqual([other.week, other.money, null]); expect(p.cabinet.strip).toEqual(other.cabinet.strip!);
+});
+
+test('leaving the line costs clutch and rubber, even if somebody goes home on the way; standing there does not', () => {
+  for (const [metres, clutch, tyres] of [[0, 0, 0], [150, .02, .012]] as const) { const { p } = career('vesper'); p.enter('strip', 'l'); p.drive(); expect(p.retire({ ...quiet, metres })).toBe(true); expect(p.event).toBeNull(); expect(p.motors[0]!.ills.clutch ?? 0).toBeCloseTo(clutch, 6); expect(p.motors[0]!.ills.tyres ?? 0).toBeCloseTo(tyres, 6); }
+});
+
+test('a meeting that stands in no calendar is not driven, and a garage with every prize in it comes back whole', () => {
+  const { p, s } = career('vesper'); p.enter('strip', 'l'); p.drive(); p.finish(quick(p), quiet); expect(new Privateer(() => s, () => .4).event?.times).toHaveLength(1);
+  const [key, text] = [...s.m].find(([, v]) => v.includes('"event"'))!, book = JSON.parse(text); book.week++; s.m.set(key, JSON.stringify(book)); const spoilt = new Privateer(() => s, () => .4); expect(spoilt.event).toBeNull(); expect(spoilt.motors).toHaveLength(1);
+  p.week++; expect(p.lane).toBeNull(); s.m.clear(); expect(p.finish(run(9, { foul: 'soon' }), quiet)).toBeNull(); expect(p.cabinet.strip).toBeUndefined();
+  const full = career('vesper'), all = ROOM + CLASSES.length + CUPS.length + 2; full.p.motors = Array.from({ length: all }, () => readMotor({ id: 'pip', year: 1983 })!); full.p.save(); expect(new Privateer(() => full.s, () => .4).motors).toHaveLength(all);
+});
 
 test('a surprise stays one: without the prize Mudwina brings a plain pickup', () => {
   for (let seed = 1, seen = 0; seen < 3; seed++) {

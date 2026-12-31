@@ -2,7 +2,7 @@
  * The privateer: the career for grown-ups. Money, weeks, the cars somebody owns, the event that is under way, and a bank statement that reads like a diary.
  * The rules are in src/shared/privateer/. Kept under a key of its own: the child's career, its purse and its times never hear of any of this.
  */
-import { CAR_SPEC, TYRES, type AidStep, type Fit, type Paint, type StageSpec, type WrapId } from '../contracts.ts';
+import { CAR_SPEC, TYRES, type Aids, type AidStep, type Fit, type Paint, type StageSpec, type WrapId } from '../contracts.ts';
 import { LEVELS, ROADS, cupFor, type LevelId } from '../shared/career.ts';
 import type { Grade } from '../shared/prizes.ts';
 import { hash32 } from '../shared/rng.ts';
@@ -32,7 +32,7 @@ import { EVERY, STAGES, TRACKS } from '../stage/stages.ts';
 import { journey } from '../shared/dust.ts';
 import { NOSE } from '../shared/nose.ts';
 import { LEVELS as HELP } from '../shared/help.ts';
-import { STRIPS } from '../shared/strip.ts';
+import { STRIPS, distanceOf } from '../shared/strip.ts';
 import type { Tuning } from '../sim/tuning.ts';
 import { paceOf, type Plan } from './strip.ts';
 
@@ -77,7 +77,7 @@ export interface PrivateerResults {
   /** what this has cost to enter, and what it has brought */ paid: number; earned: number;
   /** the quickest time so far on this road, before this one; null: never been here */ before: number | null;
 }
-/** a full garage, and a car from every cup */ const MOST = ROOM + CLASSES.length + CUPS.length;
+/** a full garage, and a car from every cup and tour */ const MOST = ROOM + CLASSES.length + CUPS.length + Object.keys(TOURS).length;
 export type Foul = 'soon' | 'wide';
 /** how a race on a circuit has ended: everybody, the first one first */
 export interface Finish extends Leaving { /** down the cheese hill */ place?: number; /** seconds the challenger took, or will take */ foe?: number; /** on the strip: we were first, and by how many seconds one of the two was. Without it nobody has driven, and the plan of the other one counts */ won?: boolean; by?: number; /** lost, and no time for the book */ foul?: Foul; table?: readonly { name: string; time: number; you: boolean }[] }
@@ -93,8 +93,8 @@ const SMOKE = ['Somebody was back from the airfield in time for lunch. Nobody ha
 const BURNT: Ills = { clutch: 0.02, tyres: 0.012 };
 /** Who is in the other lane, in what, and what they mean to do. `mine`: what our own car can do on a good day */
 export interface OtherLane { race: number; foe: ReturnType<typeof regulars>[number]; tuning: Tuning; plan: Plan; /** so many seconds after ours comes their green light; below zero: before it */ wait: number; mine: Pace }
-/** Worn as it is, but with nothing really broken, on the right tyres and in its quickest gears: the club reckons with that. Whatever is broken or badly set is the driver's own affair */
-const goodDay = (m: Motor, gears: Fit['gears']) => ({ id: m.id, parts: m.parts, kit: m.kit, side: m.side, ...(m.kit?.controller && { knobs: { boost: 1 as const } }), fit: { ...newFit(), tyres: 'road' as const, gears }, ills: Object.fromEntries(FAULTS.filter(f => ill(m, f)).map(f => [f, Math.min(TROUBLE, ill(m, f))])) as Ills });
+/** Worn as it is, but with nothing really broken, on the right tyres and in its quickest gears: the club reckons with that. Whatever is broken or badly set is the driver's own affair, and a steering that pulls costs their hands some work but no time */
+const goodDay = (m: Motor, gears: Fit['gears']) => ({ id: m.id, parts: m.parts, kit: m.kit, side: m.side, ...(m.kit?.controller && { knobs: { boost: 1 as const } }), fit: { ...newFit(), tyres: 'road' as const, gears }, ills: Object.fromEntries(FAULTS.filter(f => f !== 'steering' && ill(m, f)).map(f => [f, Math.min(TROUBLE, ill(m, f))])) as Ills });
 /** Mr Frost lends it, and says a short prayer */
 export const van = (): Motor => ({ id: 'dripper', year: 1979, miles: 121337, paint: { primary: '#fff0d8', secondary: PINK, accent: '#78cbbb' }, paid: 0, ills: { dampers: 0.2, engine: 0.15 }, known: [], side: 1, parts: {}, fitted: [], set: {}, fit: newFit() });
 
@@ -230,7 +230,7 @@ export class Privateer {
       if (start.fresh === true && !ill(motor,'tyres') && park.spent >= FAULT.tyres.minutes) arrival.fresh = true;
       if (setupMinutes(arrival,asIs(motor)) <= park.spent) park.arrival = arrival;
     }
-    if (this.event && times.length >= this.roads(this.event).length) this.event = null;
+    if (this.event && (times.length >= this.roads(this.event).length || kind === 'strip' && !openDay(this.seed, this.week))) this.event = null;
   }
   save(): void {
     const { on, begun, seed, week, money, motors, chosen, signed, best, diary } = this, event = this.event && this.event.kind !== 'trial' ? { ...this.event, motor: motors.indexOf(this.event.motor) } : null;
@@ -396,20 +396,27 @@ export class Privateer {
   get day(): Day | null { const road = openDay(this.seed, this.week); return road && this.dayOn(road); }
   dayOn(road: StageSpec): Day { const e = this.event; return dayIn(e?.kind === 'strip' ? classOf(e.id) : CLASSES[Math.min(this.open - 1, CLASSES.indexOf(this.leagueOf(this.motor)))]!, road); }
   private paces = new Map<string, Pace>();
-  /** driven once for each car, and then known */
+  /** Driven once for each car, and then known. Without end: with these gears it spins on the way. */
   private pace(road: StageSpec, m: Parameters<typeof tuned>[0], aids = HELP.strong): Pace {
     const key = JSON.stringify([road.id, m, aids]), known = this.paces.get(key); if (known) return known;
-    if (this.paces.size > 60) this.paces.clear(); const t = tuned(m), pace = [paceOf(m.id, t, road, aids, false), paceOf(m.id, t, road, aids, true)] as const; this.paces.set(key, pace); return pace;
+    if (this.paces.size > 60) this.paces.clear(); const t = tuned(m), hold = paceOf(m.id, t, road, aids, false), best = paceOf(m.id, t, road, aids, true), pace: Pace = hold + best < Infinity ? [hold, best] : [Infinity, Infinity]; this.paces.set(key, pace); return pace;
   }
-  /** The gears this car is quickest with down the strip, if its box leaves a choice, and what it can do with them on a good day */
-  gearing(road: StageSpec, m: Motor): { gears: Fit['gears']; pace: Pace } {
-    return ([0, -1, 1] as const).slice(0, m.parts.gearbox ? 3 : 1).map(gears => ({ gears, pace: this.pace(road, goodDay(m, gears), aidsFor(m)) })).reduce((a, b) => b.pace[1] < a.pace[1] - .02 ? b : a);
+  /** The gears a car is quickest with down the strip, if its box leaves a choice. If its own help cannot hold it, somebody better drives; and nobody is slower than a van */
+  private quickest(road: StageSpec, boxed: boolean, built: (gears: Fit['gears']) => Parameters<typeof tuned>[0], own: Aids): { gears: Fit['gears']; pace: Pace } {
+    for (const aids of [own, HELP.strong]) {
+      const best = ([0, -1, 1] as const).slice(0, boxed ? 3 : 1).map(gears => ({ gears, pace: this.pace(road, built(gears), aids) })).reduce((a, b) => b.pace[1] < a.pace[1] - .02 ? b : a);
+      if (best.pace[1] < Infinity) return best;
+    }
+    const limp = distanceOf(road) / 25 + 5; return { gears: 0, pace: [limp, limp - .2] };
   }
+  /** our own ones, and what the car can do with them on a good day */
+  gearing(road: StageSpec, m: Motor) { return this.quickest(road, !!m.parts.gearbox, gears => goodDay(m, gears), aidsFor(m)); }
   /** The race that comes now on the strip; before the entry it is the first one */
   get lane(): OtherLane | null {
     const { day, event: e } = this, m = e?.kind === 'strip' ? e.motor : this.motor; if (!day || !m) return null;
-    const race = e?.kind === 'strip' ? Math.min(e.times.length, RACES.length - 1) : 0, foe = this.regulars(day.cls, this.week, [facing(this.seed, this.week, race)])[0]!, theirs = { id: foe.car, parts: trim(day.cls, foe.car), fit: { ...newFit(), tyres: 'road' as const }, ills: {}, side: 1 as const };
-    const mine = this.gearing(day.road, m).pace, { wait, ...plan } = against(day.cls, race, mine, this.pace(day.road, theirs)[1], this.seed, this.week); return { race, foe, tuning: sound(theirs), plan, wait, mine };
+    const race = e?.kind === 'strip' ? Math.min(e.times.length, RACES.length - 1) : 0, foe = this.regulars(day.cls, this.week, [facing(this.seed, this.week, race)])[0]!, parts = trim(day.cls, foe.car);
+    const built = (gears: Fit['gears']) => ({ id: foe.car, parts, fit: { ...newFit(), tyres: 'road' as const, gears }, ills: {}, side: 1 as const }), theirs = this.quickest(day.road, !!parts.gearbox, built, HELP.strong);
+    const mine = this.gearing(day.road, m).pace, { wait, ...plan } = against(day.cls, race, mine, theirs.pace[1], this.seed, this.week); return { race, foe, tuning: sound(built(theirs.gears)), plan, wait, mine };
   }
   /** what is on, this weekend and later */
   weekend(later = 0): Weekend { const w = weekendOf(this.seed, this.week + later, this.open, this.tracks, this.request && later === this.due(this.request) ? this.request : undefined); if (!later && this.club) w.sprint.road = this.course(this.club); return w; }
@@ -451,7 +458,7 @@ export class Privateer {
   /** Pays and goes. When the scrutineer finds something its owner did not know, nobody pays and the faults are named */
   enter(kind: Kind, id: string): StageSpec | { found: FaultId[] } | null {
     // The other window may have paid, finished or spent the last minutes before its storage event reaches us.
-    if ((kind === 'raid' || kind === 'test') && this.look()) return null;
+    if ((kind === 'raid' || kind === 'test' || kind === 'strip') && this.look()) return null;
     if (this.bar(kind, id)) return null; const cls = kind === 'round' ? CLASSES[0]! : this.classFor(kind, id), m = kind === 'round' ? van() : this.motor!;
     if (kind !== 'test' && kind !== 'round' && kind !== 'strip') { const found = checks(cls, m).filter(c => !c.ok).map(c => (c.id === 'sills' ? 'sills' : 'exhaust') as FaultId); if (found.length) { learn(m, ...found); this.save(); return { found }; } }
     const e: Event = { kind, ...((kind === 'rally' || kind === 'cross' || kind === 'sprint' || kind === 'raid') && { limited: true }), id: kind === 'rally' || kind === 'test' || id === RING ? id : cls.id, seed: hash32(this.seed, this.week), week: this.week, motor: m, times: [], pure: true, service: null }, fee = this.fee(kind, id);
@@ -460,7 +467,7 @@ export class Privateer {
   /** the road that comes now */
   get road(): StageSpec | null { const e = this.event; return e ? this.roads(e)[e.times.length] ?? null : null; }
   /** out of the service park: what it has cost in seconds is on the clock of the next road */
-  drive(): StageSpec | null { const e = this.event; if (!e || (e.service || e.kind === 'raid') && this.look()) return null; if (e.kind === 'trial') return this.road; e.pure &&= purist(e.motor); this.save(); return this.road; }
+  drive(): StageSpec | null { const e = this.event; if (!e || (e.service || e.kind === 'raid' || e.kind === 'strip') && this.look()) return null; if (e.kind === 'trial') return this.road; e.pure &&= purist(e.motor); this.save(); return this.road; }
   get late(): number { const e = this.event; return e?.service ? penalty(e.service.spent, minutesFor(e)) : 0; }
 
   /** Where one stands on the grid of the final: the place in the heat, or behind everybody when the car was not ready. Null: this is the heat, or no race at all */
@@ -489,8 +496,7 @@ export class Privateer {
   finish(d: Finish, toll: Toll): PrivateerResults | null {
     // Another window can still undo a job in the park. We left with the minutes on our own clock.
     const drove = this.event?.motor, late = this.event?.kind === 'cross' ? 0 : this.late;
-    const e = this.home(); if (!e) return null; const beside = e.kind === 'strip' ? this.lane : null;
-    if (beside) toll = { ...toll, ills: { ...toll.ills, ...Object.fromEntries(FAULTS.filter(f => BURNT[f] && canHave(e.motor.id, f)).map(f => [f, Math.min(1, Math.max(toll.ills[f] ?? 0, ill(e.motor, f)) + BURNT[f]!)])) } };
+    const e = this.home(); if (!e) return null; const beside = e.kind === 'strip' ? this.lane : null; if (e.kind === 'strip' && !beside) return null; toll = this.burnt(e, toll);
     const cls = classOf(e.id), level = levelFor(cls), roads = this.roads(e), spec = roads[e.times.length]!, m = e.motor, heat = e.kind === 'cross' && !e.times.length, name = this.nameOf(e), opened = this.open;
     const out: PrivateerResults = { kind: e.kind, id: e.id, name, cls, motor: m, hot: toll.hot, test: null, rally: null, round: null, bill: e.kind === 'round' || e.kind === 'trial' ? [] : this.toll(m, toll, drove), late, opened: null, paid: this.fee(e.kind, e.id), earned: 0, before: this.marks[spec.id]?.time ?? null };
     if (e.kind === 'climb' && this.climb?.down) { out.down = true; out.before = null; }
@@ -526,6 +532,10 @@ export class Privateer {
         : r.test?.fine ? 'Examiner seen smiling. He says that it was the wind.' : r.test?.licence ? `Hedges, gateposts and hens, take note: ${an(r.cls.name)} licence has been handed out.` : r.test && !r.test.passed ? 'The examiner is resting, and sees no visitors.' : r.round && r.round.arrived === CONES ? 'Every cone arrived. The dogs of the village are asking questions.' : r.round && r.round.arrived < 10 ? 'The dogs of the village report an excellent week.' : '';
   }
   private note(what: string): void { const last = this.diary.at(-1); if (last && last.week === this.week && last.text === what) return; this.book(what, 0); }
+  /** what leaving the line of the strip has cost, however far one got after that */
+  private burnt(e: Event, t: Toll): Toll {
+    return e.kind !== 'strip' || t.metres < 1 ? t : { ...t, ills: { ...t.ills, ...Object.fromEntries(FAULTS.filter(f => BURNT[f] && canHave(e.motor.id, f)).map(f => [f, Math.min(1, Math.max(t.ills[f] ?? 0, ill(e.motor, f)) + BURNT[f]!)])) } };
+  }
   /** the car gets back what the road has done to it */
   private toll(m: Motor, t: Toll, drove = m): Damage[] {
     // A job in the other window may have put some of the old wear right.
@@ -543,7 +553,7 @@ export class Privateer {
   retire(toll?: Toll): boolean {
     const drove = this.event?.motor, e = this.home(); if (!e) return false;
     if (e.kind === 'trial') { this.handBack(e.motor, toll); return true; }
-    if (toll && e.kind !== 'round') this.toll(e.motor, toll, drove);
+    if (toll && e.kind !== 'round') this.toll(e.motor, this.burnt(e, toll), drove);
     this.note(e.kind === 'round' ? 'Ice-cream round: turned back. The children were brave.' : `${this.nameOf(e)}: went home early.`); this.blame = this.event = null; this.save(); return true;
   }
 
