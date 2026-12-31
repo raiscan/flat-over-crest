@@ -26,6 +26,11 @@ test('the spoiler stands among the controls only for whoever drives a car that h
   for (const car of ['midge', 'gale']) expect(rows(car)).toContain('Horn \u00b7 Fan (hold: off)RB\u00b7 Press left stickB \u00b7 LHorn button'); // one button for one car, two meanings: a tap for more, held for off
 });
 
+test('on the drag strip the button of the handbrake changes gear, and the page says so', () => {
+  const rows = (car: string, strip: boolean) => { const page = new HowToScreen({ device: 'gamepad', signs: 'letters', host: { sound() {} }, settings: () => ({ car }), press() {}, back() {} } as unknown as Ctx, () => car as never, () => strip); page.nav('right'); return (page.el as unknown as El).querySelector('.cols')!.textContent; };
+  expect(rows('vesper', false)).toContain('HandbrakeASpace'); expect(rows('vesper', true)).toContain('Next gearASpace'); expect(rows('vesper', true)).not.toContain('HandbrakeASpace'); expect(rows('secondwind', true)).toContain('Brake lever');
+});
+
 test('the page about the controller: nothing there, a new one, a lesson, and one it knows', () => {
   let time = 0; put({ performance: { now: () => time } });
   const now = { state: 'none', name: '', detail: [] as string[], signs: 'letters', own: false, wheel: false, steer: 0, go: 0, brake: 0, asks: null as PadMove | null, heard: false, taken: null as PadMove | null }, learned = new Set<PadMove>(); let pressed: PadMove | null = null; const did: string[] = [], said: string[] = [];

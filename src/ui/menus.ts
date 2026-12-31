@@ -772,6 +772,9 @@ const PEDALS: Record<string, (typeof CONTROLS)[number]> = {
 const SPOILER: (typeof CONTROLS)[number] = ['Horn \u00b7 Spoiler', k => [padKey(k, 'horn'), k !== 'plain' && '\u00b7 Press left stick'], 'B \u00b7 L', 'Horn button'];
 const FAN: (typeof CONTROLS)[number] = ['Horn \u00b7 Fan (hold: off)', SPOILER[1], SPOILER[2], SPOILER[3]];
 
+/** instead of the handbrake, which nobody has on the drag strip */
+const NEXT: (typeof CONTROLS)[number] = ['Next gear', k => [padKey(k, 'hand')], 'Space', 'Handbrake button'];
+
 function sample(kind: PaceNote['kind'], dir?: 'L' | 'R', grade?: number, mods: PaceNote['mods'] = []): PaceNote {
   return { s: 0, apex: 0, kind, dir, grade, mods, gap: 0, into: false, text: '', voice: [] };
 }
@@ -783,7 +786,7 @@ export class HowToScreen implements Screen {
   private tabEls: HTMLElement[] = [];
   private pages: HTMLElement[];
   private cols = h('div', 'cols rise');
-  constructor(private ctx: Ctx, private riding?: () => CarId | undefined) {
+  constructor(private ctx: Ctx, private riding?: () => CarId | undefined, /** the race that waits is one down the drag strip */ private straight?: () => boolean) {
     const signs = h('div', 'signs');
     const one = (n: PaceNote, name: string, text: string) => signs.appendChild(h('div', 'sign', noteSign(n), h('b', '', name), h('span', '', text)));
     one(sample('corner', 'R', 6), '6', 'Flat out');
@@ -838,7 +841,7 @@ export class HowToScreen implements Screen {
     if (truck) controls.splice(1, 0, ['Rear steering', () => ['L3, then right stick'], 'L, then J or K', 'Tap the wheels']);
     for (const head of ['', 'Controller', 'Keyboard', 'Touch']) cols.appendChild(h('div', 'hd foc-label sig', head));
     for (const row of controls) {
-      const [what, pad, keys, touch] = car === 'secondwind' ? PEDALS[row[0]] ?? row : row[0] === 'Horn' && horn ? horn : row;
+      const [what, pad, keys, touch] = car === 'secondwind' ? PEDALS[row[0]] ?? row : row[0] === 'Horn' && horn ? horn : row[0] === 'Handbrake' && this.straight?.() ? NEXT : row;
       add(cols, [h('div', 'what', what), h('div', 'pad', ...pad(ctx.signs)), h('div', '', keys), h('div', '', touch)]);
     }
   }
