@@ -20,16 +20,17 @@ import { createVehicle } from './vehicle';
 /** as much of a car as the physics wants to know */
 export interface Build extends Extras { /** class ceiling, kW per tonne */ ceiling?: number; id: PrivateCar; parts: Parts; ills: Ills; side: -1 | 1; fit: Fit }
 
-/** the most the engine gives, kilowatts */
-export function kilowatts({ drive: d }: Tuning): number {
-  let most = 0;
+/** the most the engine gives, kilowatts, and at how many turns */
+function peak({ drive: d }: Tuning): [number, number] {
+  let most = 0, at = 0; const see = (kw: number, rpm: number) => { if (kw > most) { most = kw; at = rpm; } };
   if ((d as Drive).charge) {
-    const p = new Pressure(); for (let rpm = 1000; rpm <= d.limit; rpm += 50) most = Math.max(most,pull(d,rpm,p)*rpm*Math.PI/30000);
-    return most;
+    const p = new Pressure(); for (let rpm = 1000; rpm <= d.limit; rpm += 50) see(pull(d,rpm,p)*rpm*Math.PI/30000,rpm);
+    return [most,at];
   }
-  for (let rpm = 1000; rpm <= d.limit; rpm += 100) { const at = rpm/((d as Drive).step ?? 1000), i = Math.floor(at); most = Math.max(most,lerp(d.torque[i],d.torque[i+1] ?? d.torque[i],at-i)*rpm*Math.PI/30000); }
-  return most;
+  for (let rpm = 1000; rpm <= d.limit; rpm += 100) { const x = rpm/((d as Drive).step ?? 1000), i = Math.floor(x); see(lerp(d.torque[i],d.torque[i+1] ?? d.torque[i],x-i)*rpm*Math.PI/30000,rpm); }
+  return [most,at];
 }
+export const kilowatts = (t: Tuning): number => peak(t)[0];
 
 /** between two sets of numbers; at the ends it is one of them, not nearly one of them */
 function mix<T>(a: T, b: T, p: number): T {
@@ -73,10 +74,10 @@ function street(t: Tuning, id: PrivateCar): Tuning {
   };
 }
 
-/** A bike leaves the shop as heavy as it is in the normal game. What a spanner can take off is a twentieth of it, and nothing of its rider */
+/** A bike leaves the shop as heavy and as strong as it is in the normal game. What a spanner can take off is a twentieth of it, and nothing of its rider. What the engine parts add is in its line: all of it where the engine is strongest, less the slower it turns */
 function bare(t: Tuning, id: PrivateCar): Tuning {
-  const { chassis: b } = t, light = 1-.05*(1-rider(id)/b.mass);
-  return { ...t, chassis: { ...b, mass: b.mass*light, yawInertia: b.yawInertia*light, pitchInertia: b.pitchInertia*light, rollInertia: b.rollInertia*light } };
+  const { chassis: b, drive: d } = t, light = 1-.05*(1-rider(id)/b.mass), { kw, tuned = [kw,kw,kw] } = lineOf(id), more = tuned[2]/kw-1, slow = ((d as Drive).step ?? 1000)/peak(t)[1];
+  return { ...t, drive: { ...d, torque: d.torque.map((x,i) => x*(1+more*Math.min(1,(i+1)*slow))) }, chassis: { ...b, mass: b.mass*light, yawInertia: b.yawInertia*light, pitchInertia: b.pitchInertia*light, rollInertia: b.rollInertia*light } };
 }
 
 /** The works never made one of these. This is what comes of it when a man, a shed and a winter are left alone together */
@@ -106,7 +107,7 @@ function cogs(road: Tuning['drive'], best: Tuning['drive'], limit: number, p: nu
 /** the whole car, sound: its parts, no faults */
 type Sound = Pick<Build, 'id' | 'parts' | 'fit' | 'kit' | 'knobs' | 'ceiling'>;
 function standard({ id, parts, fit }: Sound): Tuning {
-  const bolted = fitOf({ parts, fit }), base = tuningFor(id,bolted,true,true), road = street(base,id), best = lineOf(id).humble ? shed(base) : saddled(id) ? bare(base,id) : base, at = (g: Parameters<typeof share>[1]) => fits(id,g) ? share(parts,g) : 1;
+  const bolted = fitOf({ parts, fit }), base = tuningFor(id,bolted,true,true), road = street(base,id), best = lineOf(id).humble ? shed(base) : saddled(id) ? bare(base,id) : base, at = (g: Parameters<typeof share>[1]) => fits(id,g) ? share(parts,g,id) : 1;
   if (lightness(parts) === 1 && (['engine','gearbox','diffs','suspension','brakes','body','tyres'] as const).every(g => at(g) === 1)) return best;
   const engine = from(road.drive,best.drive,DRIVE.engine,at('engine'));
   return {

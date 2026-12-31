@@ -126,12 +126,30 @@ const SADDLE: typeof MAINS = {
   lamps: { name: 'Lamps', steps: [{ name: 'Brighter headlamp', line: 'A new bulb and a clean bowl. The owls have complained.' }] },
   guard: { name: 'Bash plate', steps: [{ name: 'Bash plate', line: 'A thick plate under the engine. Stones hit that instead.' }] },
 };
+/** An engine with a saddle over it, by what it is: a two-stroke has no cams, an old one has no chip, and a race engine has little left to find */
+const MILL: Record<NonNullable<ReturnType<typeof lineOf>['mill']>, NonNullable<(typeof MAINS)['engine']>> = {
+  twostroke: { name: 'Engine', steps: [
+    { name: 'Fat pipe and new jets', line: 'The pipe is shaped to push fresh fuel back into the cylinder before it gets away. New jets give it more.' },
+    { name: 'Ported cylinder, big carburettor', line: 'The holes in the cylinder wall are cut higher and wider, with a new piston to match. It wakes up late, and all at once.' },
+    { name: 'Works cylinder and head', line: 'A cylinder from the race shop and a head that squeezes harder. More pull at the very top.' },
+  ] },
+  carbs: { name: 'Engine', steps: [
+    { name: 'Pipe, filter and jets', line: 'A freer air filter and pipe let more air through. Bigger jets add the fuel to match.' },
+    { name: 'Hot cams, more carburettor', line: 'The cams hold the valves open longer, and a wider carburettor keeps up. It comes alive higher up the dial.' },
+    { name: 'Big pistons and a flowed head', line: 'Wider cylinders, bigger pistons and a head cut to flow more air. More pull, most of it at high revs.' },
+  ] },
+  racer: { name: 'Race engine', steps: [
+    { name: 'Fresh pipe, set up on the rollers', line: 'It was built to race, so there is little left to find. A new pipe and a day of small changes find some of it.' },
+    { name: 'New rings, smoothed inlets', line: 'A week of evenings with a very small file. The air goes in a little more easily.' },
+    { name: 'Factory rebuild', line: 'Every part is measured, and only the best go back in. That was the last of it.' },
+  ] },
+};
 /** nobody bolts a cage or an axle with plates in it onto a motorbike */
 const INDOORS: ReadonlySet<GroupId> = new Set(['diffs', 'cage', 'harness', 'extinguisher']);
 export const fits = (id: PrivateCar, g: GroupId): boolean => !(saddled(id) && INDOORS.has(g));
 /** a group of parts, in the words that fit this car */
 export function groupOf(id: PrivateCar, g: GroupId): Group {
-  const all = GROUP[g], seat = saddled(id) && SADDLE[g];
+  const all = GROUP[g], { mill } = lineOf(id), seat = g === 'engine' ? mill && MILL[mill] : saddled(id) && SADDLE[g];
   if (seat) return { ...all, name: seat.name, steps: all.steps.map((s, i) => ({ ...s, ...seat.steps[i] })) };
   if (g === 'lamps') {
     if (isTruck(id)) return { ...all, steps: [{ ...all.steps[0]!, name: 'Work lamps', line: 'For loading in the dark, and for the long way home.' }] };
@@ -157,7 +175,10 @@ export const partWorth = (id: PrivateCar, g: GroupId, step: number): number => t
 export const allParts = (id: PrivateCar, parts: Parts): number => GROUPS.reduce((sum, g) => { for (let s = 1; s <= (parts[g] ?? 0); s++) sum += partWorth(id, g, s); return sum; }, 0);
 /** everything there is */
 export const FULL: Parts = Object.fromEntries(GROUPS.map(g => [g, steps(g)]));
-export const share = (parts: Parts, g: GroupId): number => { const n = parts[g] ?? 0; return n ? GROUP[g].steps[n - 1]!.share : 0; };
+export const share = (parts: Parts, g: GroupId, id?: PrivateCar): number => {
+  const n = parts[g] ?? 0, { kw = 0, tuned } = id && g === 'engine' ? lineOf(id) : {};
+  return !n ? 0 : tuned ? (tuned[n - 1]! - kw) / (tuned[2] - kw) : GROUP[g].steps[n - 1]!.share;
+};
 /** how far the car is on its way from the dealer's weight (0) to that of the machine (1) */
 export const lightness = (parts: Parts): number => Math.min(1, GROUPS.reduce((sum, g) => sum + GROUP[g].steps.slice(0, parts[g] ?? 0).reduce((n, s) => n + (s.light ?? 0), 0), 0) / 100);
 
