@@ -122,7 +122,7 @@ Each ends with something to try. If a step does not reach its mark, we stop and 
 
 1. **The picture.** The whole game in our window, menus laid over it, keyboard and controller working simply. *Runs on Windows and Linux; still open: a controller on Linux, a browser beside it with the screen awake.*
    *Mark: at the same sharpness at least 1.3 times Firefox's pictures, the slowest 1 % at most 1.5 times the middle, and it feels quicker to whoever drives.*
-2. **Everything else.** Rumble, two players, switching to another program and back, a lost graphics card, leaving; the driver's work on the shaders at the very first start moved behind the loading page (it held the picture up for 3.5 seconds once).
+2. **Everything else.** Rumble, playing together, switching to another program and back, a lost graphics card, leaving; the driver's work on the shaders at the very first start moved behind the loading page (it held the picture up for 3.5 seconds once).
    *Mark: `tools/monkey.ts` and `tools/screens.ts` go through the program as they do through the page.*
 3. **Picture options**, as above.
    *Mark: every choice survives a restart, and a wrong one goes back by itself after ten seconds.*

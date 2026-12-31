@@ -19,7 +19,7 @@ export const LOBBY_CSS = css`
 .foc-lobby .body { position: absolute; left: 0; bottom: 96u; width: 620u; }
 .foc-lobby .foc-blurb { display: none; }
 .foc-lobby .head { position: absolute; left: 0; top: 104u; }
-.foc-lobby .head .foc-h1 { font-size: 150u; }
+.foc-lobby .head .foc-h1 { font-size: 140u; }
 .foc-lobby .head.won .foc-h1 { color: var(--sig); }
 .foc-lobby .head.long .foc-h1 { font-size: 84u; }
 .foc-lobby .head p { margin-top: 16u; max-width: 700u; font: 500 44u/1.1 'FOC Cond', sans-serif; letter-spacing: .02em; }
@@ -56,8 +56,8 @@ export const LOBBY_CSS = css`
 .foc-lobby .call p { font: 500 48u/1.15 'FOC Cond', sans-serif; }
 .foc-lobby .call b { display: block; font: 700 64u/1.1 'FOC Cond', sans-serif; color: var(--sig); margin: 6u 0 34u; white-space: nowrap; }
 .foc.compact .foc-lobby .head { top: 50u; } .foc.compact .foc-lobby .head .foc-h1 { font-size: 92u; } .foc.compact .foc-lobby .head.long .foc-h1 { font-size: 54u; } .foc.compact .foc-lobby .head p { font-size: 34u; margin-top: 8u; max-width: 440u; }
-.foc.compact .foc-lobby .body { bottom: 40u; width: 460u; }
-.foc.compact .foc-lobby .foc-list { --row: 72u; --mark: 46u; --name: 56u; }
+.foc.compact .foc-lobby .body { bottom: 54u; width: 460u; }
+.foc.compact .foc-lobby .foc-list { --row: 72u; --mark: 46u; --name: 56u; } .foc.compact .foc-lobby .foc-list.five { --row: 52u; --mark: 34u; --name: 43u; }
 .foc.compact .foc-lobby .seats { top: 40u; width: 680u; gap: 18u; }
 .foc.compact .foc-lobby .seat { height: 190u; padding: 16u 20u; } .foc.compact .foc-lobby .seat .who { font-size: 27u; } .foc.compact .foc-lobby .seat .car { font-size: 50u; margin-top: 8u; }
 .foc.compact .foc-lobby .seat .wins { font-size: 72u; top: 12u; right: 18u; } .foc.compact .foc-lobby .seat .time { font-size: 44u; left: 20u; bottom: 16u; } .foc.compact .foc-lobby .stamp { font-size: 44u; border-width: 5u; right: 14u; bottom: 12u; }
@@ -137,10 +137,10 @@ export class LobbyScreen implements Screen {
     if (role === this.role) return; const at = this.role && this.list.index; this.role = role;
     const ready = { name: 'Ready', blurb: '', act: () => this.ready() }, car = { name: 'Car', blurb: '', act: () => this.toGarage() }, leave = { name: 'Leave', blurb: '', act: () => this.back() };
     const items: BigItem[] = role === 'out' ? [leave] : role === 'guest' ? [ready, car, leave] : [ready, { name: 'Road', blurb: '', act: () => this.turn(1) }, { name: 'Random road', blurb: '', act: () => { if (this.lobby()) { this.host.ready(false); this.ctx.open('random', true); } } }, car, leave];
-    this.list = new BigList(this.ctx, items); clear(this.body); this.body.appendChild(this.list.el); this.rows = [...this.list.el.querySelectorAll<HTMLElement>('.foc-item')]; if (at && role !== 'out') this.list.focus(Math.min(at, items.length - 1), false);
+    this.list = new BigList(this.ctx, items); toggle(this.list.el, 'five', role === 'host'); clear(this.body); this.body.appendChild(this.list.el); this.rows = [...this.list.el.querySelectorAll<HTMLElement>('.foc-item')]; if (at && role !== 'out') this.list.focus(Math.min(at, items.length - 1), false);
     for (const e of [...this.arrows, this.way.el]) e.style.display = role === 'host' ? '' : 'none'; this.refresh();
   }
-  refresh(): void { showDoor(this.ctx, this.door); this.prompts.set([{ nav: 'ok', label: 'Choose' }, ...(this.role === 'host' ? [{ nav: 'left' as const, label: 'Road' }] : []), { nav: 'back', label: 'Leave' }]); }
+  refresh(): void { showDoor(this.ctx, this.door, this.role !== 'out'); this.prompts.set([{ nav: 'ok', label: 'Choose' }, ...(this.role === 'host' ? [{ nav: 'left' as const, label: 'Road' }] : []), { nav: 'back', label: 'Leave' }]); }
   enter(): void { this.purse.update(); this.update(true); this.list.focus(0, false); if (this.brought) { this.earned.pay(this.brought); this.brought = null; } }
   leave(): void { this.earned.clear(); this.fitted = ''; }
   /** what the race has brought us, to be counted out when the page comes up */ brought: Reward | null = null;

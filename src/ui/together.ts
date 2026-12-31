@@ -10,8 +10,8 @@ export const TOGETHER_CSS = css`
 .foc-together .head { position: absolute; left: 0; top: 104u; }
 .foc-together .head .foc-h1 { font-size: 150u; }
 .foc-together .head p { margin-top: 16u; max-width: 1100u; font: 500 44u/1.1 'FOC Cond', sans-serif; letter-spacing: .02em; }
-.foc-together .foc-blurb { max-width: 1000u; min-height: 40u; }
-.foc.compact .foc-together .body { bottom: 40u; }
+.foc-together .foc-blurb { max-width: 1000u; min-height: 40u; } .foc-together .foc-list.many { --row: 62u; --mark: 40u; --name: 51u; }
+.foc.compact .foc-together .body { bottom: 54u; } .foc.compact .foc-together .foc-list { --row: 59u; --mark: 38u; --name: 47u; } .foc.compact .foc-together .foc-list.many { --row: 38u; --mark: 25u; --name: 32u; }
 .foc.compact .foc-together .head { top: 50u; } .foc.compact .foc-together .head .foc-h1 { font-size: 92u; } .foc.compact .foc-together .head p { font-size: 32u; margin-top: 6u; }
 `;
 

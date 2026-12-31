@@ -7,7 +7,7 @@ and read the notes pinned to your back. It's a rally game, made for fun.
 `bun run dev` prints the address to open in your browser.<br>
 `bun native/run.ts` gives the game a window of its own on Linux or Windows.
 
-[Run it](#run-it) · [What is in it](#what-is-in-it) · [The cars](#the-cars) · [Two players](#two-players) · [Where things are](#where-things-are) · [Joining in](#joining-in)
+[Run it](#run-it) · [What is in it](#what-is-in-it) · [The cars](#the-cars) · [Play together](#play-together) · [Where things are](#where-things-are) · [Joining in](#joining-in)
 
 | | |
 |---|---|
@@ -283,14 +283,21 @@ Both start full screen. Add `--framed` for a title bar. Each keeps its own saved
 - `bun run test` checks types and runs each test file in a process of its own, several at once. Allow a few minutes. For a shorter run try `bun run test test/ui test/game`.
 - `bun tools/shaders.ts` checks the shaders with `glslangValidator`.
 
-## Two players
+## Play together
 
-Run `bun tools/lan.ts` or `./Two\ players.sh` on one computer. Open the addresses it gives you on two computers in the house.
-Both choose **Two players**. One stage, both cars on the road, bumping allowed.
+Start the game in its own window (`Play.cmd`, `./Play.sh`) on two computers in the same house. Both choose **Race**, then **Play together**.
+One chooses **Host a race**. The other finds that game in the list. No address to type, and no internet needed.
 
-The first computer keeps the table they meet at (port 5200). Each drives its own car and tells the other where it is up to sixty times a second.
-The page has an address of its own, so your browser keeps a separate saved game there. You can borrow cars, bikes, stickers and metals at the table.
-Bring your own truck.
+The host picks a rally road or a random one. Everybody drives a car from their own garage, and bumping is allowed.
+Both need the same version of the game. If they differ, the page shows both build codes and says which one is older.
+
+Windows may ask once whether to let the game through its firewall. Choose **Allow**. One of the two is enough.
+
+The two games talk to each other directly. Each drives its own car and tells the other where it is up to sixty times a second.
+They find each other with a call through the house (UDP, port 5207). `src/net/NOTES.txt` has the rest.
+
+No window, only a browser? Run `bun tools/lan.ts` or `./Play\ together.sh` on one computer and open the addresses it gives you.
+Each address has a saved game of its own.
 
 ## Where things are
 
@@ -301,10 +308,10 @@ Bring your own truck.
 | `src/sim` | tyres, suspension, engine, damage and driving help. `driver.ts` drives by itself |
 | `src/gfx` | sky and air, ground, plants, car, water, reflections, lamps, dust, rain, snow, film look |
 | `src/audio` | engine, tyres, weather, co-driver, music, all mixed live |
-| `src/game` | rules, cameras, controls, records, ghost, replay. Two players race in `duel.ts` |
+| `src/game` | rules, cameras, controls, records, ghost, replay. A race together is in `duel.ts` |
 | [The shed](docs/SHED.md) | machines for fun, how to get them, the cheat words and a clock of their own |
 | `src/ui` | menus, display, photo mode |
-| `src/net` | the table and its rules, the line, the common clock, the other car made smooth |
+| `src/net` | playing together: finding a game, the table and its rules, the line, the common clock, the other car made smooth |
 | `art` | how each asset is made (Python, Blender) and where the scans and recordings come from |
 | `assets` | the finished assets |
 
@@ -339,7 +346,8 @@ Those that put pictures together need ImageMagick.
 | `endurance.ts` | stage after stage in one sitting, looking for missing files and growing memory use |
 | `foxshot.ts` | the same game photographed inside Zen or Firefox |
 | `publish-check.ts` | the finished build, hosted and offline |
-| `two.ts` | a whole meeting of two players, both sides photographed at the same moment, also over a bad line (`tools/slow.ts`) |
+| `two.ts` | a whole meeting of two players, both sides photographed at the same moment, also over a bad line (`--delay 50`) or in two of the game's own windows (`--windows`) |
+| `line.ts` | the direct line between two browsers: how soon it stands, what gets lost, when a switched-off computer is noticed |
 
 For the driving there are `tools/medals.ts --check` (the medal times), `tools/dust.ts` (the times for Dust Run),
 `tools/clumsy.ts` (drivers who keep the throttle down and turn a bit late), `tools/setups.ts` (what each kind of

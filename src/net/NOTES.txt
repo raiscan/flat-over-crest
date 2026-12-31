@@ -1,0 +1,38 @@
+Playing together
+
+One game hosts, the others join it. The host's own game keeps the table (party.ts): who sits there, the road, when a race starts, who has won. The host
+sits at it like everybody else, over a line inside the page. There is no server.
+
+  names.ts (src/shared)  what a player is called: a number, two words out of our own lists
+  road.ts, atlas.ts      a road as it goes over the line: a number, or the code and the place of a random one; and the road it stands for
+  party.ts               the table. Pure: it is given the time and what was said, and says what is to be sent
+  proper.ts              everything received is looked at here before anybody believes it, from guests and from the host
+  line.ts                a direct line between two games (WebRTC, no server for it: iceServers is empty). Words arrive in order, poses may get lost
+  home.ts                the page's half of finding each other; the program's half is tools/home.ts
+  guest.ts, host.ts      a seat at somebody's table, and a table with its door open
+  clock.ts               the common clock: everybody counts on the host's
+  wire.ts, rival.ts      the pose of a car in 340 bytes, and the other car made smooth out of them
+  src/game/duel.ts       this computer's side of a race; src/ui/together.ts and lobby.ts are the pages
+
+HOW A GAME IS FOUND
+  A page cannot listen to the house, so the program around it does (native/main.ts, or tools/lan.ts for a browser). The host says once a second on every
+  network what it plays: a sign with a name, a road and the build, all of it numbers. UDP, port 5207. Whoever looks asks as well, so one open ear is
+  enough: it does not matter whose firewall lets nothing in. To join, the guest sends a note (the offer of its line) and gets one back.
+  Only addresses at home are heard, and at most twenty knocks in ten seconds are answered.
+
+A RACE
+  All ready -> everybody builds the road themselves -> all loaded -> the host names the moment of the green light on the common clock.
+  Each computer drives its own car and nobody else's. A knock is felt by both, each on its own computer.
+  Both need the same build: the same code makes the same road. Another build is not let in.
+  A line that breaks is dialled again; the seat is kept for PATIENCE (12 s). If the host leaves, the race that has begun is driven to its end.
+
+RULES
+  No message holds words that reach the screen: names, roads and cars are numbers or out of our lists.
+  Nothing received is used before proper.ts, wire.ts or properSign has said yes. A line that talks rubbish is closed.
+  A second kind of message needs its check, and its test in test/net/party.test.ts.
+
+TRYING IT
+  bun run test test/net test/game/two.test.ts test/game/two-cars.test.ts test/game/together.test.ts
+  bun tools/line.ts                   the line alone, between two browsers
+  bun tools/two.ts --out shots/two/x  a whole meeting in two browsers; --windows in two of the game's own windows; --delay 50 --jitter 10 over a bad line
+  In the console: game.line({ delay: 50, jitter: 10, loss: 0.02 })

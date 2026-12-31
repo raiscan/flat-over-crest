@@ -5,6 +5,7 @@ import { begin, entry, game, hosts, key, meet, off, off_we_go, other, pages, pre
 
 const shows = (what: string) => until(() => text().includes(what)), at = (screen: string) => until(() => game.state.screen === screen), race = async () => { await until(() => other.racing); other.loaded(400); await until(() => game.state.phase === 'running'); };
 const rows = () => root.querySelectorAll('.is-in .foc-item').map(e => e.querySelector('.name')!.textContent);
+/** whether the button of the shed is there */ const shed = () => root.querySelector('.is-in .foc-shed-door')!.style.display;
 
 test('we host, a friend joins, both race, and once more', async () => {
   await begin(); pages.at(-1)!.go('race'); press('Play together'); expect(game.state.screen).toBe('together'); expect(text()).toContain('Looking for games at home \u2026'); expect(rows()).toEqual(['Host a race', 'New name', 'Back']);
@@ -51,7 +52,7 @@ test('the host leaves in the middle: the race is driven to its end and counts, a
 }, 15_000);
 
 test('the host leaves the lobby: the page says so, and leads back to the list', async () => {
-  await meet(); pages.at(-1)!.go('lobby'); other.leave(); await shows('The host has left.'); expect(rows()).toEqual(['Leave']); press('Leave'); expect(game.state.screen).toBe('together'); expect(off).toBe(0);
+  await meet(); pages.at(-1)!.go('lobby'); expect(shed()).toBe(''); other.leave(); await shows('The host has left.'); expect(shed()).toBe('none'); expect(rows()).toEqual(['Leave']); press('Leave'); expect(game.state.screen).toBe('together'); expect(off).toBe(0);
 }, 15_000);
 
 test('another version of the game: the list shows it, and choosing it says what to do', async () => {

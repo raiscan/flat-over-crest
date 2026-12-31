@@ -5,7 +5,7 @@
  * --mates seats a co-driver beside each of them, or on the shoulders with --cars piggyback,piggyback. A car from the shed brings its key along.
  * --plain opens the page at an address that is not "secure" for the browser, as the second computer does. --short ends after the first pictures of the race.
  * --blind needs no graphics card and one browser for both: everything but the picture of the road. 3.5 GB, and every core there is for the moment in which the roads are made.
- * --windows plays it in two of the game's own windows instead, hidden and each with a profile of its own. Their pictures go straight to the card, so there are none here.
+ * --windows plays it in two of the game's own windows instead, hidden and each with a profile of its own. Their menus go straight to the card, so there are only pictures of the race.
  * --delay and --jitter make the line between the two worse, in ms each way. --sound writes what each side hears to <out>-1.wav and -2.wav. --chrome uses a Chrome that is running already, in pages of its own.
  * Writes <out>.jpg (all pairs, one per line) and prints one line for everything it has checked; ends with 1 when something is wrong.
  */
@@ -25,12 +25,15 @@ mkdirSync(dirname(out), { recursive: true }); let wrong = 0; const files: string
 const check = (what: string, right: boolean, more: unknown = '') => { if (!right) wrong++; console.log(`${right ? 'ok   ' : 'WRONG'} ${what}${more === '' ? '' : '  ' + more}`); };
 
 /** runs in the page before the game: no controllers, a camera that fires right after a picture has been drawn, an ear in front of the loudspeaker */
-const prepare = ({ settings, sound, shed, blank }: { settings: unknown; sound: boolean; shed: string[]; /** there is no picture to be had */ blank: boolean }) => {
+const prepare = ({ settings, sound, shed }: { settings: unknown; sound: boolean; shed: string[] }) => {
   if (!location.host) return; navigator.getGamepads = () => []; Document.prototype.hasFocus = () => true; const w = window as any;
   if (!localStorage.getItem('foc.v1.settings')) { localStorage.setItem('foc.v1.settings', JSON.stringify(settings)); localStorage.setItem('foc.v1.purse', JSON.stringify({ coins: 5, cups: [], things: [`car:${(settings as { car: string }).car}`], fresh: [], given: 2026 })); }
   if (shed.length && !localStorage.getItem('foc.v1.shed')) localStorage.setItem('foc.v1.shed', JSON.stringify({ v: 1, cars: shed, knocks: 0, splashes: 0, times: {} }));
   const real = window.requestAnimationFrame.bind(window), film: { at: number; done: (jpg: { at: number; url: string }) => void }[] = []; w.film = film; w.frames = [];
-  window.requestAnimationFrame = cb => real(t => { cb(t); w.frames.push(t); if (w.frames.length > 4000) w.frames.splice(0, 2000); while (film.length && film[0].at <= t) film.shift()!.done({ at: t, url: blank ? '' : document.querySelector<HTMLCanvasElement>('#view')!.toDataURL('image/jpeg', 0.93) }); });
+  const drawn = (t: number) => { w.frames.push(t); if (w.frames.length > 4000) w.frames.splice(0, 2000); while (film.length && film[0].at <= t) film.shift()!.done({ at: t, url: (w.card?.still() ?? document.querySelector<HTMLCanvasElement>('#view')!).toDataURL('image/jpeg', 0.93) }); };
+  window.requestAnimationFrame = cb => real(t => { cb(t); if (!w.card) drawn(t); });
+  // the game's own window asks for its pictures itself (src/shared/card.ts)
+  w.ownPictures = () => { if (!w.card) return; const { next } = w.card; w.card.next = (draw: (t: number) => void) => next((t: number) => { draw(t); drawn(t); }); };
   w.snap = (at: number) => new Promise(done => film.push({ at, done })); // `at` on this page's own clock
   // the lines to the other one, so that they can be cut
   const Line = window.RTCPeerConnection; w.lines = []; window.RTCPeerConnection = class extends Line { constructor(o?: RTCConfiguration) { super(o); w.lines.push(this); } };
@@ -63,8 +66,8 @@ const wait = async (what: string, i: number, test: string, seconds = 60) => { tr
 const look = async (name: string) => { if (windows) return; await both(async (page, i) => { const f = `${out}-${name}-${i + 1}.jpg`; await page.screenshot({ path: f, type: 'jpeg', quality: 92 }); files_[i].push(f); }); files.push(name); };
 /** only the scenery, but of the same moment to within one picture: `at` = seconds after the green light */
 const film = async (name: string, at: number) => {
-  const shots = await both(async (page, i) => { const r = await page.evaluate(async at => { const w = window as any, g = w.game; const s = await w.snap(g.duel.green + at * 1000); return { at: (s.at - g.duel.green) / 1000, url: s.url, s: g.state.car?.s, theirs: g.state.scene.rival?.car.s ?? null, apart: g.state.scene.rival ? Math.hypot(...[0, 1, 2].map(k => g.state.car.pos[k] - g.state.scene.rival.car.pos[k])) : null }; }, at); if (r.url) { const f = `${out}-${name}-${i + 1}.jpg`; await Bun.write(f, Buffer.from(r.url.split(',')[1], 'base64')); files_[i].push(f); } return r; });
-  if (!windows) files.push(name); const [a, b] = shots; check(`${name}: both see the other one`, a.theirs !== null && b.theirs !== null, `${a.at.toFixed(2)} s and ${b.at.toFixed(2)} s; player 1 at ${a.s?.toFixed(1)} m (seen by 2: ${b.theirs?.toFixed(1)}), player 2 at ${b.s?.toFixed(1)} m (seen by 1: ${a.theirs?.toFixed(1)}), ${a.apart?.toFixed(1)} m apart`); return a.apart ?? Infinity;
+  const shots = await both(async (page, i) => { const r = await page.evaluate(async at => { const w = window as any, g = w.game; const s = await w.snap(g.duel.green + at * 1000); return { at: (s.at - g.duel.green) / 1000, url: s.url, s: g.state.car?.s, theirs: g.state.scene.rival?.car.s ?? null, apart: g.state.scene.rival ? Math.hypot(...[0, 1, 2].map(k => g.state.car.pos[k] - g.state.scene.rival.car.pos[k])) : null }; }, at); const f = `${out}-${name}-${i + 1}.jpg`; await Bun.write(f, Buffer.from(r.url.split(',')[1], 'base64')); files_[i].push(f); return r; });
+  files.push(name); const [a, b] = shots; check(`${name}: both see the other one`, a.theirs !== null && b.theirs !== null, `${a.at.toFixed(2)} s and ${b.at.toFixed(2)} s; player 1 at ${a.s?.toFixed(1)} m (seen by 2: ${b.theirs?.toFixed(1)}), player 2 at ${b.s?.toFixed(1)} m (seen by 1: ${a.theirs?.toFixed(1)}), ${a.apart?.toFixed(1)} m apart`); return a.apart ?? Infinity;
 };
 const vram = () => { try { return Math.round(Number(require('node:fs').readFileSync(new Bun.Glob('/sys/class/drm/card*/device/mem_info_vram_used').scanSync({ absolute: true }).next().value as string, 'utf8')) / 1048576); } catch { return NaN; } };
 const memory = async (when: string) => { const t = await both((_, i) => game<number>(i, 'Math.round(g.world.r.g.textureBytes / 1048576)')); console.log(`      ${when}: textures ${t.join(' and ')} MB, graphics memory of the whole computer ${vram()} MB`); };
@@ -80,8 +83,8 @@ try {
     const page = windows ? await own() : await (await browsers[i % browsers.length].newContext({ viewport: { width: w, height: h } })).newPage(); pages.push(page);
     page.on('console', m => { const t = m.text(); if (m.type() === 'error' || m.type() === 'warning') if (!/GPU stall|GroupMarkerNotSet|404/.test(t)) { if (m.type() === 'error') wrong++; console.log(`[page ${i + 1} ${m.type()}] ${t.slice(0, 1500)}`); } }); page.on('pageerror', e => { wrong++; console.log(`[page ${i + 1}]`, String(e.stack ?? e).slice(0, 1500)); });
     if (blind) await page.addInitScript(noCard);
-    await page.addInitScript(prepare, { settings: { car: cars[i], camera: cams[i], quality: opt('quality', 'low'), asked: true, volumes: { master: 0.85, engine: 0.84, effects: 0.8, voice: 0, music: 0 }, ...(mates[i] && { coDriver: mates[i] }), ...JSON.parse(opt('set', '{}')) }, sound: has('sound'), shed: SHED.filter(c => c === cars[i]), blank: windows });
-    if (windows) await page.reload(); else await page.goto(`http://${has('plain') ? 'two.test' : '127.0.0.1'}:${port}/`); await wait('the game has started', i, 'g && g.state.ready', 120); await game(i, `g.line({ delay: ${delay}, jitter: ${jitter} })`);
+    await page.addInitScript(prepare, { settings: { car: cars[i], camera: cams[i], quality: opt('quality', 'low'), asked: true, volumes: { master: 0.85, engine: 0.84, effects: 0.8, voice: 0, music: 0 }, ...(mates[i] && { coDriver: mates[i] }), ...JSON.parse(opt('set', '{}')) }, sound: has('sound'), shed: SHED.filter(c => c === cars[i]) });
+    if (windows) await page.reload(); else await page.goto(`http://${has('plain') ? 'two.test' : '127.0.0.1'}:${port}/`); await wait('the game has started', i, 'g && g.state.ready', 120); await page.evaluate(() => (window as any).ownPictures()); await game(i, `g.line({ delay: ${delay}, jitter: ${jitter} })`);
   }
   console.log(`      secure page: ${await pages[0].evaluate(() => isSecureContext)}, graphics memory before the browsers ${before} MB`); await memory('in the menu');
 

@@ -60,7 +60,7 @@ export const SHED_CSS = css`
 .foc-toast .foc-trick-pic { width: 44u; height: 44u; margin-left: 16u; display: inline-block; vertical-align: middle; }
 .foc-trick-pic { width: 64u; height: 64u; flex: none; }
 .foc-shed-door, .foc-take { display: flex; align-items: center; gap: 14u; background: var(--sig); color: var(--night); border-radius: 9u; padding: 12u 20u; font: 600 34u/1 'FOC Cond', sans-serif; letter-spacing: .045em; text-transform: uppercase; white-space: nowrap; }
-.foc-garage .foc-shed-door, .foc-two .foc-shed-door { position: absolute; right: 310u; top: 0; }
+.foc-garage .foc-shed-door, .foc-lobby .foc-shed-door { position: absolute; right: 310u; top: 0; }
 .foc-garage .side > .foc-trick-pic { margin-top: 18u; animation: foc-wink .4s var(--ease); }
 .foc-shed-door { margin: -22u 0 -10u; }
 .foc-shed-door:hover, .foc-take:hover { background: var(--ink); }
