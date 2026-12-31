@@ -10,10 +10,16 @@ import { buildName, buildWords, readBuild, type Build } from '../src/shared/buil
 /** everything the finished game is made of. A note or another tool makes no difference to anybody who plays */
 export const MADE_OF: readonly string[] = ['src', 'assets', 'docs/CREDITS.txt', 'docs/READ-ME.txt', ...['books', 'build', 'bundle', 'fineness', 'levels', 'lighter', 'portraits', 'recordings', 'stamp'].map(t => `tools/${t}.ts`)];
 
+/** the notes that lie beside the source stay there: whoever writes in one still has the same game */
+const NOTES = ['src', 'assets'].flatMap(d => ['md', 'txt'].map(e => `:(exclude,icase,glob)${d}/**/*.${e}`));
+
+/** git asks about the folder it is started in. A hook of another repository would tell it to look there instead */
+export const plainly = (): Record<string, string | undefined> => { const { GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE, GIT_COMMON_DIR, GIT_OBJECT_DIRECTORY, GIT_PREFIX, ...rest } = process.env; return rest; };
+
 /** what git says, or null: it is not there, or will not talk about this folder */
 function git(home: string, args: string[], input = ''): string | null {
   try {
-    const p = Bun.spawnSync(['git', ...args], { cwd: home, stdin: Buffer.from(input), stderr: 'ignore', env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' /* it only looks, and stays out of the way of whoever is working there */ } });
+    const p = Bun.spawnSync(['git', ...args], { cwd: home, stdin: Buffer.from(input), stderr: 'ignore', env: { ...plainly(), GIT_OPTIONAL_LOCKS: '0' /* it only looks, and stays out of the way of whoever is working there */ } });
     return p.exitCode ? null : p.stdout.toString();
   } catch { return null; }
 }
@@ -21,12 +27,12 @@ function git(home: string, args: string[], input = ''): string | null {
 /** null without git, and for a copy that lies in the middle of somebody else's repository */
 export function buildOf(home: string): Build | null {
   if (git(home, ['rev-parse', '--show-prefix'])?.trim() !== '') return null;
-  const [hash, date] = git(home, ['show', '-s', '--format=%H %cs', 'HEAD'])?.trim().split(' ') ?? [], said = hash && git(home, ['status', '--porcelain', '-z', '--no-renames', '--untracked-files=all', '--', ...MADE_OF]); if (typeof said !== 'string') return null;
+  const [hash, date] = git(home, ['show', '-s', '--no-show-signature', '--format=%H %cs', 'HEAD'])?.trim().split(' ') ?? [], said = hash && git(home, ['status', '--porcelain', '-z', '--no-renames', '--untracked-files=all', '--', ...MADE_OF, ...NOTES]); if (typeof said !== 'string') return null;
   const paths = said.split('\0').filter(Boolean).map(l => l.slice(3)).sort(), there = paths.filter(p => existsSync(join(home, p)));
   // git evens out the ends of the lines, so that the same change is the same one on Windows
   const prints = there.length ? git(home, ['hash-object', '--stdin-paths'], there.join('\n') + '\n')?.trim().split('\n') : []; if (!prints) return null;
   const change = paths.length ? createHash('sha256').update(paths.map(p => `${p} ${prints[there.indexOf(p)] ?? 'gone'}\n`).join('')).digest('hex').slice(0, 16) : '';
-  return { hash: hash!, date: date!, change };
+  return readBuild(buildWords({ hash: hash!, date: date!, change })); // what the page could not hold is no code at all, or the game would be put together at every start
 }
 
 const META = /\n<meta name="foc-build" content="([^"]*)">/;
