@@ -73,7 +73,7 @@ test('whoever starts anything else out of the garage of the grown-ups drives the
 });
 
 test('a race against the computer has its own door, which is shut while the career for grown-ups is on, and nobody comes along to an event of it', async () => {
-  const doors = () => root.querySelectorAll('.foc-menu .foc-item').filter(e => { let up: El | null = e; while (up) { if (up.classList.contains('is-out')) return false; up = up.parentNode; } return true; }).map(e => e.textContent.replace(/^\d\d/, '')), main = ['Race', 'Garage', 'Shop', 'Options', 'How to drive'], all = ['Rally', 'Rallycross', 'Rival', 'Career', 'Cups', 'Hill climb', 'Random stage'];
+  const doors = () => root.querySelectorAll('.foc-menu .foc-item').filter(e => { let up: El | null = e; while (up) { if (up.classList.contains('is-out')) return false; up = up.parentNode; } return true; }).map(e => e.textContent.replace(/^\d\d/, '')), main = ['Race', 'Garage', 'Shop', 'Options', 'How to drive'], all = ['Rally', 'Rallycross', 'Rival', 'Career', 'Cups', 'Hill climb', 'Drag race', 'Random stage'];
   expect(doors()).toEqual(main); press('Race'); expect(doors()).toEqual(all); press('Rival'); expect(text()).toContain('Race!'); const { name } = rivalry.who; key('ok'); expect(screen()).toBe('ready'); key('ok'); await until(() => screen() === 'drive'); expect(game.foe!.who.name).toBe(name); expect(world.beside).not.toBeNull(); await until(() => world.scene?.rival);
   game.skipCountdown(); await nap(40); game.finish(); expect(results.at(-1)!.rival!.name).toBe(name); host.quit(); while (screen() === 'prize') key('ok'); expect(screen()).toBe('menu');
   switchOn(); press('Race'); expect(doors()).toEqual(all.filter(d => d !== 'Rival')); press('Rally'); expect(text()).not.toContain('Race!'); key('back');
