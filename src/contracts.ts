@@ -769,6 +769,7 @@ export interface SceneFrame {
   ghost: CarPose | null;
   /** What is coming down the fourth hill. Also set during replays. */
   cheese?: import('./shared/cheese.ts').CheeseFrame;
+  /** the lamps and boards of the drag strip, in the film too */ strip?: StripView;
   /** The rider stays at the point of the fall while the bike goes back down. */
   hill?: StageSpec['hill'];
   /** Where the back tyre got to on the best climb to date. Stable for the whole run. */
@@ -809,6 +810,13 @@ export interface SceneFrame {
   /** in a replay: where on the tape we are, and the car at any other moment of it. What lies beside the road is worked out from there, so that one can jump about */
   reel?: Reel | null;
   /** How much coloured smoke and paper to throw at the finish in the square. Zero elsewhere. */ salute?: number;
+}
+/** What the drag strip shows; in each pair our lane comes first. */
+export interface StripView {
+  /** which of its lines they race to, 0..2 */ line: number;
+  /** the start lights: 0 dark, 1 in place, 2 to 4 amber, 5 green, 6 red */ lamp: [number, number];
+  /** seconds; below zero: dark */ clock: [number, number]; /** over the line, in the player's units; 0: not there yet */ speed: [number, number];
+  /** 1 we are first, -1 they are, 0 nobody yet */ won: number;
 }
 export interface Reel {
   /** The other driver in this race, never a personal ghost. */

@@ -128,6 +128,6 @@ export class Welcome {
   words(road: string, place: string): string[] {
     this.tries = road === this.road ? this.tries + 1 : 0; this.road = road;
     const been = this.places.has(place); this.places.add(place);
-    return this.tries % 3 === 1 ? ['reset'] : this.tries % 3 === 2 ? [] : been || place === 'nose' ? ['goodluck'] : ['welcome_' + place, 'goodluck'];
+    return this.tries % 3 === 1 ? ['reset'] : this.tries % 3 === 2 ? [] : been || place === 'nose' || place === 'strip' ? ['goodluck'] : ['welcome_' + place, 'goodluck'];
   }
 }

@@ -24,9 +24,11 @@ export const LINES = STRIPS.map(distanceOf);
 /** Everybody can say how far that is. */
 export const wordFor = (s: StageSpec, miles: boolean): string => miles ? s.name : s.length.toLocaleString('en-GB') + ' metres';
 
-/** The old concrete: runway, the apron before the hangars, the paddock behind the line, the taxiway and the yard round the tower. Left, right, from, to. */
+/** The old concrete: runway, the apron before the hangars, the paddock behind the line, the taxiway, the yard round the tower and the one round the tea bar. Left, right, from, to. */
 export const SLABS = [
-  [MID - 23, MID + 23, -RUN_UP - 130, LINES[2] + RUN_OFF + 60], [MID + 22, 132, 40, 262], [-74, MID - 22, -148, -36], [116, 132, -260, 1500], [-50, MID - 22, 2, 46],
+  [MID - 23, MID + 23, -RUN_UP - 130, LINES[2] + RUN_OFF + 60], [MID + 22, 132, 214, 384], [-74, MID - 22, -148, -36], [116, 132, -260, 1500], [-48, MID - 22, 194, 240], [-42, MID - 22, 1628, 1668],
 ] as const;
+/** where the counter of the tea bar is */
+export const TEA = { x: -18.6, s: 1646 } as const;
 /** metres from the edge of the concrete, below zero on the grass */
 export const hard = (x: number, s: number): number => { let most = -1e9; for (const [a, b, c, d] of SLABS) most = Math.max(most, Math.min(x - a, b - x, s - c, d - s)); return most; };

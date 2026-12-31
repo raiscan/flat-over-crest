@@ -1639,6 +1639,7 @@ class Rally {
     scene.salute = celebrating ? (this.hired || this.requested?.options.dust !== undefined ? 1 : .42) * (this.settings.quality === 'low' ? .4 : 1) : 0;
     scene.car = car; scene.pillion = this.settings.coDriver !== 'off' && !stage.spec.hill && !this.current?.stage.road.lap && !this.strip; // round a circuit and down the strip everybody is alone
     if (replay) { this.reel.time = this.playback.time; scene.reel = this.reel; } else scene.reel = null;
+    scene.strip = this.strip?.view(this.settings.units === 'mph' ? 2.23694 : 3.6, replay ? this.strip.zero + this.playback.time : undefined);
     // The downhill film includes the starter lowering the flag. The race clock starts when it hits the grass.
     const ghostTime = Math.max(0, (rig.downhill ? this.ticks * STEP : this.clock) - STEP + this.accumulator);
     scene.rose = state === 'running' && this.roseAt ? ghostTime - this.roseAt : undefined;
@@ -1824,8 +1825,9 @@ class Rally {
       this.accumulator = Math.max(0, this.accumulator);
       interpolateCar(this.pictured, this.previous, this.vehicle.state, saturate(this.accumulator / STEP));
     }
-    const foe = this.foe ?? this.strip?.rival, { head } = this.scene.lights; this.rig.rival = this.strip?.rival?.car;
+    const foe = this.foe ?? this.strip?.rival, { head } = this.scene.lights;
     if (live) this.exchange(live, stamp); else this.scene.rival = !foe || !this.world!.company ? null : replay ? foe.film(this.playback.time, head) : foe.show(saturate(this.accumulator / STEP), head);
+    this.rig.rival = this.strip ? this.scene.rival?.car : undefined;
     if (this.field) {
       this.others.length = 0; let first: RivalFrame | null = null, s = this.scene.car?.s ?? 0; for (const f of this.field.drivers) { const o = replay ? f.film(this.playback.time, head) : f.show(saturate(this.accumulator / STEP), head); if (!o) continue; this.others.push(o); o.lights.lead = false; if (o.car.s > s) { s = o.car.s; first = o; } }
       this.scene.lights.lead = !first && s > 15; if (first && s > 15) first.lights.lead = true; this.scene.rival = this.others.shift() ?? null; this.scene.others = this.others;

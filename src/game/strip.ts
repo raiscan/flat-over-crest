@@ -2,7 +2,7 @@
  * A drag race: two lanes, each with lights and a clock of its own. One has to be quick off the line and change gear on the light.
  * No pages and no pictures in here, because tools/drag.ts times every machine with the same code.
  */
-import type { Aids, CarId, Controls, Ground, RivalFrame, SimEvent, StageData, StageSpec, Vehicle, VehicleState } from '../contracts.ts';
+import type { Aids, CarId, Controls, Ground, RivalFrame, SimEvent, StageData, StageSpec, StripView, Vehicle, VehicleState } from '../contracts.ts';
 import type { Change, Slip } from '../shared/drag.ts';
 import type { Foe } from '../shared/foes.ts';
 import { clamp, saturate } from '../shared/mathx.ts';
@@ -188,12 +188,14 @@ export class StripRace {
   /** seconds since the player came home */ over = 0;
   readonly mine: Lane;
   private readonly c: Controls = { ...still };
+  private readonly shows: StripView;
 
   /** `wait`: how much later than the player's the rival's green light comes. `luck`: 0..1, how long everybody has to wait for it */
   constructor(stage: StageData, vehicle: Vehicle, tuning: Tuning, private readonly id: CarId, rules: Rules, readonly rival: StripFoe | null, wait: number, luck: number) {
     this.mine = new Lane(vehicle, tuning, stage, id, 0, rules);
     const first = STAGED + .9 + luck * 1.3 + 3 * BEAT;
     this.mine.green = first + Math.max(0, -wait); if (rival) rival.lane.green = first + Math.max(0, wait);
+    this.shows = { line: STRIPS.findIndex(s => s.id === stage.spec.id), lamp: [0, 0], clock: [-1, -1], speed: [0, 0], won: 0 };
   }
 
   /** the player's clock; below zero until it runs */
@@ -204,6 +206,17 @@ export class StripRace {
   lamps(lane: Lane, now = this.now): number {
     const c = now - lane.green; if (lane.soon && c >= lane.off) return 6;
     return c >= 0 ? 5 : c >= -3 * BEAT ? 5 + Math.floor(c / BEAT) : now >= STAGED ? 1 : 0;
+  }
+
+  /** What the lamps and the boards show. `now`: in the film an earlier moment. `fast`: from m/s to what the player reads */
+  view(fast: number, now = this.now): StripView {
+    const { shows: v, mine, rival } = this; let first = Infinity; v.won = 0;
+    [mine, rival?.lane].forEach((lane, i) => {
+      const on = lane && now >= lane.green, home = !!lane?.time && now >= lane.green + lane.time;
+      v.lamp[i] = lane ? this.lamps(lane, now) : 0; v.clock[i] = home ? lane!.time : on ? now - lane.green : -1; v.speed[i] = home ? lane!.speed * fast : 0;
+      if (home && !lane!.soon && !lane!.wide && lane!.green + lane!.time < first) { first = lane!.green + lane!.time; v.won = i ? -1 : 1; }
+    });
+    return v;
   }
 
   /** 1 the player, -1 the rival, 0 nobody yet: whoever is first over the line, in their own lane and not too soon */

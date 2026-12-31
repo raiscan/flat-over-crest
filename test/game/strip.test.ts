@@ -1,0 +1,168 @@
+import { beforeAll, describe, expect, test } from 'bun:test';
+import { ALL_CARS, CAR_SPEC, HOUSE_CARS, SHED, type CarId, type Controls, type Ground, type SimEvent, type StageData } from '../../src/contracts.ts';
+import { DragBook, FAIR, opponent, planFor } from '../../src/game/drag.ts';
+import { BEAT, LAG, StripFoe, StripRace, straight, stripAids, stripTuning, type Rules } from '../../src/game/strip.ts';
+import { MASTS } from '../../src/gfx/airfield.ts';
+import { DRAG_TIMES } from '../../src/shared/drag-times.ts';
+import { aimFor, dragMedals, dragPace, driverOf, expected, headStart } from '../../src/shared/drag.ts';
+import { LEVELS } from '../../src/shared/help.ts';
+import { monster } from '../../src/shared/monsters.ts';
+import { APART, LINES, MID, STRIPS, WALL, distanceOf, wordFor } from '../../src/shared/strip.ts';
+import { createVehicle } from '../../src/sim/index.ts';
+import { TEAM, tuningFor } from '../../src/sim/tuning.ts';
+import { createGround, generateStage } from '../../src/stage/index.ts';
+import { run } from '../../tools/drag.ts';
+
+const DT = 1 / 120, QUARTER = STRIPS[0]!;
+let stage: StageData, ground: Ground;
+beforeAll(async () => { stage = await generateStage(QUARTER); ground = createGround(stage); });
+
+type Hands = (race: StripRace, c: Controls) => void;
+const foot: Hands = (_, c) => { c.throttle = 1; };
+/** foot and brake, and off the brake so many seconds after green (below zero: before) */
+const letGo = (after: number): Hands => (race, c) => { c.throttle = 1; c.brake = Number(race.now < race.mine.green + after); };
+
+/** A race as the game drives it. The other lane is empty without `them`. */
+function start(id: CarId = 'vesper', { rules = {}, them, wait = 0, aim = 14 }: { rules?: Partial<Rules>; them?: CarId; wait?: number; aim?: number } = {}) {
+  const tuning = stripTuning(tuningFor(id, { ...TEAM, tyres: 'road' }), QUARTER), car = createVehicle(stage, ground, id, tuning); car.setAids(stripAids(LEVELS.strong));
+  const rival = them ? new StripFoe(driverOf(them, () => 0), stage, ground, { time: aim, react: .3, best: dragPace(them, false, QUARTER)![1] }, false) : null;
+  const race = new StripRace(stage, car, tuning, id, { strict: false, byHand: false, ...rules }, rival, wait, 0), events: SimEvent[] = [];
+  const go = (hands: Hands, until: (r: StripRace) => boolean) => {
+    for (let i = 0; i < 120 * 90 && !until(race); i++) {
+      const c = straight(race.mine.car, 0, { steer: 0, throttle: 0, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false }); hands(race, c); race.step(DT, c, events); events.length = 0;
+    }
+    expect(until(race)).toBe(true); return race;
+  };
+  return { race, go };
+}
+const home = (r: StripRace) => !!r.mine.time, away = (r: StripRace) => r.mine.away;
+
+describe('the start', () => {
+  test('three amber lamps half a second apart, then green, in both lanes', () => {
+    const { race, go } = start('vesper', { them: 'biscuit' }), seen: number[] = [], when: number[] = [];
+    go((r, c) => { const n = r.lamps(r.mine); if (n !== seen.at(-1)) { seen.push(n); when.push(r.now); } expect(r.lamps(r.rival!.lane)).toBe(n); c.throttle = 0; }, r => r.now > r.mine.green + .1);
+    expect(seen).toEqual([0, 1, 2, 3, 4, 5]); for (let i = 3; i < 6; i++) expect(when[i]! - when[i - 1]!).toBeCloseTo(BEAT, 1); expect(race.mine.away).toBe(false);
+  });
+  test('with the foot down all along the car waits for green and leaves by itself', () => {
+    const { race, go } = start(); go(foot, r => r.now > r.mine.green - DT); expect(race.mine.away).toBe(false); expect(Math.abs(race.mine.at)).toBeLessThan(.02);
+    go(foot, away); expect(race.mine.off).toBeGreaterThanOrEqual(LAG); expect(race.mine.off).toBeLessThan(LAG + .02); expect(race.mine.soon).toBe(false);
+  });
+  test('whoever holds the brake as well can be quicker off the line', () => {
+    const { race, go } = start('vesper', { rules: { strict: true } }); go(letGo(.06), away); expect(race.mine.off).toBeGreaterThan(.05); expect(race.mine.off).toBeLessThan(.09); expect(race.mine.soon).toBe(false);
+  });
+  test('too soon is a red light, but only for those who drive with little help', () => {
+    const hasty = start('vesper', { rules: { strict: true }, them: 'biscuit' }); hasty.go(letGo(-.2), away); expect(hasty.race.mine.soon).toBe(true); expect(hasty.race.mine.off).toBeLessThan(0);
+    expect([hasty.race.lamps(hasty.race.mine), hasty.race.lamps(hasty.race.rival!.lane)]).toEqual([6, 4]);
+    hasty.go(foot, home); expect(hasty.race.winner).toBe(-1);
+    const small = start(); small.go(letGo(-.2), away); expect(small.race.mine.soon).toBe(false); expect(small.race.mine.off).toBeGreaterThanOrEqual(0);
+  });
+  test('nobody has to press anything clever: the push bike starts on its pedals', () => {
+    const { race, go } = start('secondwind'); let left = false; go((_, c) => { left = !left; c.throttle = Number(left); c.brake = Number(!left); }, away); expect(race.mine.feet).toBe(true); expect(race.mine.off).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe('the gears', () => {
+  test('a change on the green light beats an early one, and that beats none', () => {
+    const at = (light: number): Hands => (r, c) => { c.throttle = 1; c.shiftUp = light === 4 ? r.mine.light === 4 && r.mine.revs >= 1 : r.mine.light === light; };
+    const perfect = start().go(at(4), home).mine, good = start().go(at(3), home).mine, none = start().go(foot, home).mine;
+    expect(perfect.changes).toBeGreaterThan(2); expect(perfect.perfect).toBe(perfect.changes); expect(good.perfect).toBe(0); expect(none.perfect).toBe(0); expect(none.word).toBe('late');
+    expect(perfect.time).toBeLessThan(good.time - .1); expect(perfect.time).toBeLessThan(none.time - .3);
+  });
+  test('the button next to it does the same, and holding it is one press', () => {
+    const { race, go } = start(); go((r, c) => { c.throttle = 1; c.handbrake = Number(r.mine.light === 4 || r.mine.car.shifting); }, home); expect(race.mine.perfect).toBeGreaterThan(2); expect(race.mine.car.handbrake).toBeLessThan(.5);
+    const held = start(); held.go((_, c) => { c.throttle = 1; c.handbrake = 1; }, home); expect(held.race.mine.perfect).toBe(0);
+  });
+  test('an electric car has no gears, and so no light', () => {
+    const { race, go } = start(HOUSE_CARS.find(id => CAR_SPEC[id].electric)); let lit = 0; go((r, c) => { c.throttle = 1; lit = Math.max(lit, r.mine.light); }, home); expect(race.mine.geared).toBe(false); expect(lit).toBe(0); expect(race.mine.changes).toBe(0);
+  });
+});
+
+describe('the finish', () => {
+  test('the times on the boards are those of the race, and the film shows the same', () => {
+    const { race, go } = start('vesper', { them: 'biscuit', aim: 13.4 }), seen: string[] = []; const note = (now?: number) => { const v = race.view(2, now); return JSON.stringify([v.line, v.lamp, v.clock.map(c => c < 0 ? -1 : +c.toFixed(3)), v.speed.map(s => +s.toFixed(2)), v.won]); };
+    expect(race.view(2).clock).toEqual([-1, -1]); const moments: number[] = [];
+    go((_, c) => { c.throttle = 1; if (Math.round(race.now / DT) % 60 === 0) { moments.push(race.now); seen.push(note()); } }, r => !!r.mine.time && !!r.rival!.lane.time && r.over > 2);
+    const v = race.view(2), them = race.rival!.lane; expect(v.clock).toEqual([race.mine.time, them.time]); expect(v.speed[0]).toBeCloseTo(race.mine.speed * 2, 6); expect(v.won).toBe(race.winner); expect(v.line).toBe(0);
+    moments.forEach((now, i) => { if (seen[i] !== note(now)) expect(now).toBe(-1); }); // the same picture for every moment, long after it
+  });
+  test('whoever leaves the lane has lost, however quick', () => {
+    const { race, go } = start('vesper', { them: 'pogo', aim: 40 }); go((r, c) => { if (r.mine.at > 60) straight(r.mine.car, r.mine.wide ? 0 : 4.4, c); c.throttle = 1; }, r => !!r.mine.time && !!r.rival!.lane.time); expect(race.mine.time).toBeLessThan(race.rival!.lane.time); expect(race.mine.wide).toBe(true); expect(race.winner).toBe(-1); expect(race.view(2).won).toBe(-1);
+  });
+  test('they come home when they mean to, and first is whoever crosses the line first', () => {
+    for (const [aim, winner] of [[12.2, -1], [16, 1]] as const) {
+      const { race, go } = start('vesper', { them: 'biscuit', aim }); go(foot, r => !!r.mine.time && !!r.rival!.lane.time); expect(race.rival!.lane.time).toBeGreaterThan(aim - .5); expect(race.rival!.lane.time).toBeLessThan(aim + .5); expect(race.winner).toBe(winner);
+    }
+    const ahead = start('vesper', { them: 'biscuit', aim: 13, wait: 6 }); ahead.go(foot, r => !!r.mine.time && !!r.rival!.lane.time); expect(ahead.race.winner).toBe(1); expect(ahead.race.lead).toBeGreaterThan(4); // six seconds of head start
+  });
+  test('both of them stop long before the end of the runway', () => {
+    const fastest = ALL_CARS.reduce((a, b) => DRAG_TIMES[b]![0][1] < DRAG_TIMES[a]![0][1] ? b : a), slowest = ALL_CARS.reduce((a, b) => DRAG_TIMES[b]![0][0] > DRAG_TIMES[a]![0][0] ? b : a);
+    for (const id of ['vesper', 'daft', fastest, slowest] as const) { const { race, go } = start(id); go(foot, r => !!r.mine.time && Math.abs(r.mine.car.speed) < .5); expect(race.mine.at).toBeLessThan(402 + 600); expect(Math.abs(race.mine.car.d)).toBeLessThan(1.5); }
+  });
+});
+
+describe('the times', () => {
+  test('every machine there is has been timed, and its medals are in order', () => {
+    expect(ALL_CARS.filter(id => !DRAG_TIMES[id])).toEqual([]);
+    for (const id of ALL_CARS) for (const real of [false, true]) for (const spec of STRIPS) {
+      const [hold, best] = dragPace(id, real, spec)!, m = dragMedals(id, real, spec); if (!(best <= m.gold && m.gold < m.silver && hold <= m.silver && m.silver < m.bronze)) expect(`${id} ${real} ${spec.id}`).toBe('in order');
+    }
+  });
+  test('a few of them, measured again', async () => {
+    for (const [id, real] of [['vesper', false], ['biscuit', true], ['secondwind', false], ['daft', false]] as const) for (const ace of [false, true]) expect(run(stage, ground, id, real, ace).time).toBeCloseTo(dragPace(id, real, QUARTER)![Number(ace)]!, 1);
+  });
+  test('the distances have words for both kinds of people', () => {
+    expect(STRIPS.map(s => wordFor(s, true))).toEqual(['Quarter mile', 'Half mile', 'One mile']); expect(STRIPS.map(s => wordFor(s, false))).toEqual(['402 metres', '805 metres', '1,609 metres']); expect(distanceOf(STRIPS[2]!)).toBeCloseTo(1609.344, 6);
+  });
+});
+
+describe('who comes to the other lane', () => {
+  test('nobody the player has not met', () => {
+    const known = new Set<CarId>(HOUSE_CARS.filter(id => id !== 'moonster' && !SHED.includes(id as never)).slice(0, 12)), seen = (id: CarId) => known.has(id); let n = 0; const luck = () => (n = (n * 16807 + 11) % 2147483647) / 2147483647;
+    for (let i = 0; i < 300; i++) { const foe = opponent(FAIR, 'vesper', false, STRIPS[i % 3]!, undefined, seen, null, luck); expect(known.has(foe.car)).toBe(true); }
+    const stranger = ALL_CARS.find(id => !known.has(id))!; expect(opponent({ rival: stranger, ahead: true }, 'vesper', false, QUARTER, undefined, seen, null, luck).car).not.toBe(stranger); // not even if a saved wish asks for it
+    for (const id of HOUSE_CARS.filter(monster)) for (let i = 0; i < 60; i++) expect(opponent({ rival: id, ahead: true }, 'vesper', false, QUARTER, undefined, () => true, null, luck).livery.body).not.toBe('matador');
+  });
+  test('a fair race is close, easier after a few lost ones and harder after a few won ones', () => {
+    const at = (lost: number) => aimFor(13, lost, .5); expect(at(0)).toBeCloseTo(13, 6); expect(at(2)).toBeGreaterThan(at(1)); expect(at(-2)).toBeLessThan(at(0)); expect(at(99)).toBeLessThan(13 * 1.07); expect(at(-99)).toBeGreaterThan(13 * .98);
+    const { plan, wait } = planFor(FAIR, driverOf('biscuit', () => 0), 'vesper', false, QUARTER, undefined, 0, () => .5); expect(wait).toBe(0); expect(plan.time).toBeCloseTo(expected('vesper', false, QUARTER), 6);
+  });
+  test('whoever is slower leaves first, if the player wants that', () => {
+    const quick = ALL_CARS.reduce((a, b) => dragPace(b, false, QUARTER)![1] < dragPace(a, false, QUARTER)![1] ? b : a), mid = () => .5;
+    expect(planFor({ rival: quick, ahead: true }, driverOf(quick, mid), 'biscuit', false, QUARTER, undefined, 0, mid).wait).toBeGreaterThan(.5); expect(planFor({ rival: 'biscuit', ahead: true }, driverOf('biscuit', mid), quick, false, QUARTER, undefined, 0, mid).wait).toBeLessThan(-.5);
+    expect(planFor({ rival: quick, ahead: false }, driverOf(quick, mid), 'biscuit', false, QUARTER, undefined, 0, mid).wait).toBe(0); expect(headStart(100, 10)).toBe(20);
+  });
+});
+
+describe('the book', () => {
+  const run_ = (time: number) => ({ off: .1, start: 2, half: time * .6, time, speed: 50, perfect: 3, changes: 4 }), shelf = () => { const kept = new Map<string, string>(); return { kept, store: () => ({ getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) }) }; };
+  test('the faster run stays, for each machine and each distance', () => {
+    const { kept, store } = shelf(), book = new DragBook(store); expect(book.best('vesper', false, QUARTER)).toBeNull(); expect(book.medal('vesper', false, QUARTER)).toBeNull();
+    expect(book.keep('vesper', false, QUARTER, run_(13))).toBe(true); expect(book.keep('vesper', false, QUARTER, run_(14))).toBe(false); expect(book.keep('vesper', false, STRIPS[1]!, run_(22))).toBe(true);
+    const again = new DragBook(store); expect(again.best('vesper', false, QUARTER)!.time).toBe(13); expect(again.best('vesper', false, STRIPS[1]!)!.time).toBe(22); expect(again.best('biscuit', false, QUARTER)).toBeNull(); expect([...kept.keys()]).toEqual(['foc.v1.drag']);
+  });
+  test('a game open twice loses nothing, and a damaged book is an empty one', () => {
+    const { kept, store } = shelf(), a = new DragBook(store), b = new DragBook(store); a.keep('vesper', false, QUARTER, run_(12.5)); b.keep('vesper', false, QUARTER, run_(13)); expect(new DragBook(store).best('vesper', false, QUARTER)!.time).toBe(12.5);
+    for (const junk of ['{', '[]', '7', '{"vesper":{"1":[1,2]}}', '{"nobody":{"1":[0.1,2,7,13,50,3,4]}}', '{"vesper":{"9":[0.1,2,7,13,50,3,4]}}', '{"vesper":{"1":[0.1,2,7,null,50,3,4]}}']) { kept.set('foc.v1.drag', junk); expect(new DragBook(store).best('vesper', false, QUARTER)).toBeNull(); }
+    const full = { getItem: () => null, setItem() { throw new Error('full'); }, removeItem() {} }; const book = new DragBook(() => full); expect(book.keep('vesper', false, QUARTER, run_(13))).toBe(true); expect(book.best('vesper', false, QUARTER)!.time).toBe(13);
+  });
+  test('the medal is worked out from what is printed on the slip', () => {
+    const book = new DragBook(shelf().store), m = dragMedals('vesper', false, QUARTER); book.keep('vesper', false, QUARTER, run_(Math.floor(m.gold * 100) / 100 + .004)); expect(book.medal('vesper', false, QUARTER)).toBe('gold');
+  });
+});
+
+describe('the place', () => {
+  test('two lanes of the same tarmac, dead level from the wet patch to the far end', () => {
+    const hit = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, wet: 0, s: 0, d: 0 } as Parameters<Ground['sample']>[2]; let low = 0, high = 0; const seen = new Set<number>();
+    for (let s = -40; s < LINES[2]! + 1000; s += 3.7) for (const x of [-1, 0, 1, APART - 1, APART, APART + 1]) { ground.sample(x, -s, hit); low = Math.min(low, hit.y); high = Math.max(high, hit.y); seen.add(hit.surface); }
+    expect(low).toBeGreaterThan(-.001); expect(high).toBeLessThan(.001); expect(seen.size).toBe(1);
+  });
+  test('nothing and nobody stands in the lanes, and no camera either', () => {
+    const inside = (x: number, z: number, room = 0) => Math.abs(x - MID) < WALL + room && -z > -46 && -z < LINES[2]! + 1000;
+    for (const p of stage.props) { const at = p.path ? p.path.filter((_, i) => i % 3 !== 1) : [p.x, p.z]; for (let i = 0; i < at.length; i += 2) if (inside(at[i]!, at[i + 1]!, .3)) expect(p.type).toBe('behind the wall'); }
+    const c = stage.colliders.circles; for (let i = 0; i < c.length; i += 5) expect(inside(c[i]!, c[i + 1]!, c[i + 2]!)).toBe(false);
+    for (const cam of stage.cameras) { expect(Math.min(Math.abs(cam.x), Math.abs(cam.x - APART))).toBeGreaterThan(2.2); for (let i = 0; i < MASTS.count; i++) { const s = MASTS.first + i * MASTS.every, x = MID + (i % 2 ? 1 : -1) * (s < MASTS.stands ? MASTS.back : MASTS.near); expect(Math.hypot(cam.x - x, cam.s - s)).toBeGreaterThan(.8); } }
+  });
+  test('the three distances are one place', async () => {
+    const mile = await generateStage(STRIPS[2]!); expect(mile.props).toEqual(stage.props); expect(mile.colliders).toEqual(stage.colliders); expect([...mile.road.halfL.slice(0, 50)]).toEqual([...stage.road.halfL.slice(0, 50)]);
+  });
+});

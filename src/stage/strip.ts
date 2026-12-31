@@ -3,7 +3,7 @@ import { Hit, LEVEL_CELL, Surface, TILE_CELLS, TILE_N, type PropPlacement, type 
 import { clamp, smoothstep } from '../shared/mathx.ts';
 import { Noise2 } from '../shared/noise.ts';
 import { Rng } from '../shared/rng.ts';
-import { GATE, LINES, MID, RUN_OFF, RUN_UP, STRIPS, WALL, WALL_TOP, hard } from '../shared/strip.ts';
+import { GATE, LINES, MID, RUN_OFF, RUN_UP, STRIPS, TEA, WALL, WALL_TOP, hard } from '../shared/strip.ts';
 import type { RawTile } from './carve.ts';
 import { createGround } from './ground.ts';
 import { ASH, ASH2, ELM } from './place/island.ts';
@@ -57,18 +57,21 @@ function plant(out: Collector, h: (x: number, z: number) => number, noise: Noise
   }
 }
 
+type Put = (type: string, x: number, s: number, yaw: number, more?: Partial<PropPlacement>) => PropPlacement;
+
 function furnish(out: Collector): PropPlacement[] {
   const props: PropPlacement[] = [], rng = new Rng(STRIPS[0].seed, 8);
-  const put = (type: string, x: number, s: number, yaw: number, more: Partial<PropPlacement> = {}) => { const p = { type, x, y: 0, z: -s, yaw, s, d: x, seed: rng.int(0, 65535), ...more }; props.push(p); return p; };
+  const put: Put = (type: string, x: number, s: number, yaw: number, more = {}) => { const p = { type, x, y: 0, z: -s, yaw, s, d: x, seed: rng.int(0, 65535), ...more }; props.push(p); return p; };
   for (const side of [-1, 1]) {
     out.segment(MID + side * (WALL + .14), -GATE, MID + side * (WALL + .14), -LAST, .14, WALL_TOP, Hit.Barrier);
     for (let i = 0; i < 9; i++) seats(put, out, MID + side * 14.4, 20 + i * 17.6, side, rng);
   }
+  company(put, out, new Rng(STRIPS[0].seed, 9));
   return props;
 }
 
 /** a grandstand and the people in it. They look across the lanes. */
-function seats(put: (type: string, x: number, s: number, yaw: number, more?: Partial<PropPlacement>) => PropPlacement, out: Collector, x: number, s: number, side: number, rng: Rng) {
+function seats(put: Put, out: Collector, x: number, s: number, side: number, rng: Rng) {
   const yaw = side * Math.PI / 2, ax = Math.sin(yaw), az = Math.cos(yaw), rx = az, rz = -ax;
   put('stand', x, s, yaw);
   out.segment(x - rx * 8.3, -s - rz * 8.3, x + rx * 8.3, -s + rz * 8.3, 2.5, 4.5, Hit.Building);
@@ -78,10 +81,32 @@ function seats(put: (type: string, x: number, s: number, yaw: number, more?: Par
   }
 }
 
+/** Whoever has not got a seat, the next ones in the queue, and where all of them have left their cars. */
+function company(put: Put, out: Collector, rng: Rng) {
+  const solid = (x: number, s: number, r: number, high: number) => out.circle(x, -s, r, high, Hit.Building);
+  /** in rows one behind the other, the first at x; side -1: on the left, all looking right */
+  const people = (x: number, s: number, long: number, side: number, n: number) => put('crowd', x, s, side * Math.PI / 2, { path: [x, 0, long / 2 - s, x, 0, -long / 2 - s], n });
+  for (const side of [-1, 1]) {
+    const x = MID + side * (WALL + .98), yaw = side * Math.PI / 2;
+    LINES.forEach((line, i) => { solid(MID + side * 9.5, line + 5, 1, 9); people(MID + side * (WALL + 1.4), line + 3, [36, 24, 32][i]!, side, [48, 26, 40][i]!); put('marshal', x, line - 18, yaw); put('photographer', x, line + 25, yaw + side * .6); });
+    put('marshal', x, -7, yaw); for (const s of [8.5, 14.2]) put('photographer', x, s, yaw - side * .5);
+    put('flags', MID + side * 21, -44, yaw, { n: 4 }); people(MID + side * (MID + 2.5), -80, 40, side, 9);
+  }
+  for (let i = 0; i < 14; i++) { const x = i % 2 * 2 * MID + rng.range(-.35, .35), s = -60 - (i >> 1) * 7.2 - rng.range(0, 1.4); put('parked', x, s, rng.range(-.04, .04), { n: rng.int(0, 3) }); solid(x, s, 1.7, 1.6); }
+  for (let i = 0; i < 8; i++) { const s = -54 - i * 11.5; put('tent', -31, s, -Math.PI / 2 + rng.range(-.06, .06)); solid(-31, s, 2.2, 2.6); if (i % 3 < 2) people(-27.4, s + 1, 6, rng.pick([-1, 1]), rng.int(3, 6)); }
+  for (const [x, yaw] of [[-62, 1.571], [-68.2, -1.571]] as const) for (let s = -142; s < -42; s += 3) if (rng.chance(.72)) put('parked', x + rng.range(-.3, .3), s, yaw + rng.range(-.05, .05), { n: rng.int(0, 3) });
+  // the longest queue is not for the lanes
+  out.segment(TEA.x - 1.25, 3.7 - TEA.s, TEA.x - 1.25, -3.7 - TEA.s, 1.4, 3, Hit.Building);
+  people(TEA.x + 1.9, TEA.s, 5, 1, 13); people(MID - WALL - 1.4, TEA.s + 4, 30, -1, 26);
+}
+
+/** Where the film is shot from: low between the lanes, behind the lights and behind each line, and over the walls in between. s, metres right of the middle, height. */
+const SHOTS = [[25, 0, .45], [117, -10.1, 1.9], [212, 10, 2.3], [312, -10.2, 3.6], [421, 0, .4], [540, 10, 1.9], [660, -10, 3], [826, 0, .4], [960, 10.2, 3.8], [1100, -10, 1.9], [1250, 10, 2.2], [1400, -10, 1.9], [1520, 10.2, 4], [1633, 0, .4], [1760, -10, 1.9], [1905, 10, 2.4], [2060, -10, 1.9], [2230, 10, 3], [2420, -10, 1.9]] as const;
+
 export function makeStrip(spec: StageSpec): StageData {
   const road = stripRoad(spec), noise = new Noise2(spec.seed), out = new Collector();
   const terrain = assemble(listTiles({ spec, track: { road }, branches: [] }).flat().map(cut(noise)));
-  const stage: StageData = { spec, road, terrain, scatter: [], props: [], colliders: { circles: new Float32Array(), segments: new Float32Array() }, cameras: [], notes: [], splits: [], medals: { gold: 0, silver: 0, bronze: 0 } };
+  const stage: StageData = { spec, road, terrain, scatter: [], props: [], colliders: { circles: new Float32Array(), segments: new Float32Array() }, cameras: SHOTS.map(([s, x, y]) => ({ x: MID + x, y, z: -s, s, kind: x ? 'tripod' : 'low' })), notes: [], splits: [], medals: { gold: 0, silver: 0, bronze: 0 } };
   plant(out, createGround(stage).height, noise); stage.scatter = out.groups(); stage.props = furnish(out);
   stage.colliders = { circles: new Float32Array(out.circles), segments: new Float32Array(out.segments) };
   return stage;

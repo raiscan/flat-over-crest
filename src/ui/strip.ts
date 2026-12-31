@@ -40,27 +40,27 @@ export const STRIP_CSS = css`
 
 .foc-drag { position: absolute; inset: 0; }
 .foc-hud.strip :is(.foc-prog, .foc-notes, .foc-clock .gap, .foc-lights) { display: none !important; }
-.foc-tree { position: absolute; left: 50%; top: 0; transform: translateX(-50%); display: flex; gap: 34u; padding: 16u 30u 20u; transition: opacity .35s; }
+.foc-tree { position: absolute; left: 50%; top: 0; transform: translateX(-50%); display: grid; grid-template-columns: auto repeat(6, auto); align-items: center; gap: 12u 14u; padding: 15u 26u 17u 28u; transition: opacity .35s; }
 .foc-tree.off, .foc-shift.off, .foc-hold.off { opacity: 0; }
-.foc-tree .lane { width: 128u; display: flex; flex-direction: column; align-items: center; gap: 9u; } .foc-tree .lane .foc-label { font-size: 21u; white-space: nowrap; letter-spacing: .06em; color: var(--ink); margin-bottom: 4u; }
-.foc-tree i { width: 46u; height: 46u; border-radius: 50%; background: #1c2022; border: 2u solid #3a4043; } .foc-tree i.in { width: 24u; height: 24u; }
+.foc-tree .lane { display: contents; } .foc-tree .lane .foc-label { max-width: 270u; margin-right: 10u; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 25u; line-height: 1.2; letter-spacing: .06em; color: var(--ink); }
+.foc-tree i { width: 44u; height: 44u; border-radius: 50%; background: #1c2022; border: 2u solid #3a4043; } .foc-tree i.in { width: 22u; height: 22u; margin-right: 6u; }
 .foc-tree .n1 .in, .foc-tree .n2 .in, .foc-tree .n3 .in, .foc-tree .n4 .in { background: #ffe9ad; border-color: #ffe9ad; box-shadow: 0 0 14u rgba(255,233,173,.7); }
 .foc-tree .n2 .a, .foc-tree .n3 .b, .foc-tree .n4 .c { background: #ffb21c; border-color: #ffb21c; box-shadow: 0 0 26u rgba(255,178,28,.75); }
 .foc-tree .n5 .g { background: var(--good); border-color: var(--good); box-shadow: 0 0 34u rgba(95,220,124,.9); } .foc-tree .n6 .x { background: var(--bad); border-color: var(--bad); box-shadow: 0 0 34u rgba(255,90,74,.9); }
-.foc-hold { position: absolute; left: 50%; top: 378u; transform: translateX(-50%); display: flex; align-items: center; gap: 16u; padding: 14u 26u; white-space: nowrap; font: 600 38u/1 'FOC Cond', sans-serif; letter-spacing: .04em; transition: opacity .25s; }
+.foc-hold { position: absolute; left: 50%; top: 148u; transform: translateX(-50%); display: flex; align-items: center; gap: 16u; padding: 14u 26u; white-space: nowrap; font: 600 38u/1 'FOC Cond', sans-serif; letter-spacing: .04em; transition: opacity .25s; }
 .foc-shift { position: absolute; left: 50%; top: 0; transform: translateX(-50%); display: flex; align-items: center; gap: 18u; padding: 16u 24u; transition: opacity .25s; }
 .foc-shift i { width: 44u; height: 44u; border-radius: 50%; background: #1c2022; border: 2u solid #3a4043; } .foc-shift.n1 .a, .foc-shift.n2 :is(.a, .b), .foc-shift:is(.n3, .n4) :is(.a, .b, .c) { background: #ffb21c; border-color: #ffb21c; }
 .foc-shift .now { display: grid; place-items: center; width: 116u; height: 116u; border-radius: 50%; background: #1c2022; border: 4u solid #3a4043; color: var(--dim); }
 .foc-shift .now .foc-key { display: inline-flex; transform: scale(1.7); border-color: currentColor; color: inherit; } .foc-shift .now .foc-key:not(.pad) { transform: none; border: 0; padding: 0; font-size: 36u; letter-spacing: .02em; } .foc-shift .now > .foc-ico { width: 60u; height: 60u; }
 .foc-shift.n4 .now { background: var(--good); border-color: #fff; color: #0c1a10; box-shadow: 0 0 60u rgba(95,220,124,.95); }
 .foc-word { position: absolute; left: 50%; top: 166u; transform: translateX(-50%); font: 700 78u/1 'FOC Cond', sans-serif; text-transform: uppercase; text-shadow: 0 2u 20u rgba(0,0,0,.75); opacity: 0; white-space: nowrap; }
-.foc-word.perfect { color: var(--gold); } .foc-word.good { color: var(--good); } .foc-word.soon, .foc-word.late { color: var(--ink); font-size: 60u; } .foc-word.red { color: var(--bad); top: 396u; }
+.foc-word.perfect { color: var(--gold); } .foc-word.good { color: var(--good); } .foc-word.soon, .foc-word.late { color: var(--ink); font-size: 60u; } .foc-word.red { color: var(--bad); }
 .foc-word.pop { animation: foc-word 1.1s var(--ease) both; } @keyframes foc-word { from { opacity: 0; transform: translateX(-50%) scale(1.5); } 14%, 70% { opacity: 1; transform: translateX(-50%); } to { opacity: 0; transform: translate(-50%, -14u); } }
 .foc-both { position: absolute; right: 0; top: 0; width: 440u; padding: 16u 20u 18u; } .foc-both .foc-label { font-size: 21u; letter-spacing: .06em; color: var(--ink); }
 .foc-both .way { position: relative; height: 16u; margin: 7u 14u 14u 0; border-radius: 8u; background: rgba(243,240,232,.2); } .foc-both .way:last-child { margin-bottom: 0; }
 .foc-both .way i { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; } .foc-both .way i::after { content: ''; position: absolute; left: -13u; top: -5u; width: 26u; height: 26u; border-radius: 50%; background: var(--sig); box-shadow: 0 0 0 3u var(--night); } .foc-both .way.b i::after { background: #6cc4ff; }
 .foc-both .way::before { content: ''; position: absolute; right: -14u; top: -6u; width: 14u; height: 28u; background: conic-gradient(#fff 25%, #16191b 0 50%, #fff 0 75%, #16191b 0) 0 0 / 14u 14u; }
-.foc.compact .foc-tree { transform: translateX(-50%) scale(.62); transform-origin: 50% 0; } .foc.compact .foc-shift { transform: translateX(-50%) scale(.68); transform-origin: 50% 0; } .foc.compact .foc-word { top: 112u; font-size: 54u; } .foc.compact .foc-word.red { top: 244u; } .foc.compact .foc-hold { top: 238u; font-size: 28u; padding: 9u 18u; }
+.foc.compact .foc-tree { transform: translateX(-50%) scale(.62); transform-origin: 50% 0; } .foc.compact .foc-shift { transform: translateX(-50%) scale(.68); transform-origin: 50% 0; } .foc.compact .foc-word { top: 112u; font-size: 54u; } .foc.compact .foc-hold { top: 94u; font-size: 28u; padding: 9u 18u; }
 .foc.compact .foc-both { width: 312u; padding: 10u 14u 12u; } .foc.touching .foc-shift .now .foc-key { display: none; }
 .foc-touch .hb.now { background: var(--good); border-color: #fff; color: #0c1a10; box-shadow: 0 0 40u rgba(95,220,124,.95); }
 
@@ -181,14 +181,14 @@ export class StripHud {
   private button = h('div', 'now'); private shift = h('div', 'foc-shift foc-plate-d off', h('i', 'a'), h('i', 'b'), h('i', 'c'), this.button); private word = h('div', 'foc-word');
   private titles = [h('div', 'foc-label', 'You'), h('div', 'foc-label')]; private dots = [h('i'), h('i')]; private ways = this.dots.map((dot, i) => h('div', 'way ' + 'ab'[i], dot)); private both = h('div', 'foc-both foc-plate-d', ...this.titles.flatMap((t, i) => [t, this.ways[i]!]));
   readonly el = h('div', 'foc-drag', this.tree, this.hold, this.shift, this.word, this.both);
-  private lit = [-1, -1]; private at = [-1, -1]; private gear = -1; private told = -9; private hint = -1; private race: StripRace | null = null;
+  private lit = [-1, -1]; private at = [-1, -1]; private gear = -1; private told = -9; private hint = -1; private home = false; private race: StripRace | null = null;
   constructor(private ctx: Ctx, /** the button on the glass that changes gear */ private lever?: (now: boolean) => void) { this.device(); }
 
   device(): void {
     const { ctx } = this; clear(this.button); this.button.append(ctx.device === 'touch' ? icon('up') : ctx.device === 'gamepad' ? padKey(ctx.signs, 'hand') : h('span', 'foc-key', 'Space')); this.hint = -1;
   }
   private begin(race: StripRace): void {
-    this.race = race; this.told = -9; this.hint = this.gear = -1; this.lit = [-1, -1]; this.at = [-1, -1]; toggle(this.word, 'pop', false);
+    this.race = race; this.home = false; this.told = -9; this.hint = this.gear = -1; this.lit = [-1, -1]; this.at = [-1, -1]; toggle(this.word, 'pop', false);
     const name = race.rival?.who.name ?? ''; for (const list of [this.names, this.titles]) list[1]!.textContent = name; for (const el of [this.posts[1]!, this.titles[1]!, this.ways[1]!]) el.style.display = race.rival ? '' : 'none';
   }
   frame(f: HudFrame): void {
@@ -208,6 +208,7 @@ export class StripHud {
     toggle(this.shift, 'off', !on); if (light !== this.gear) { this.gear = light; this.shift.className = `foc-shift foc-plate-d n${light}${on ? '' : ' off'}`; this.lever?.(light === 4); }
     if (mine.soon && this.told === -9) { this.told = -8; this.shout(WORD.soon, 'red'); }
     if (mine.word && mine.wordAt !== this.told) { this.told = mine.wordAt; this.shout(WORD[mine.word], mine.word); }
+    if (mine.time && !this.home) { this.home = true; if (race.winner && !mine.soon && !mine.wide) this.shout(race.winner > 0 ? 'You win!' : 'Second!', race.winner > 0 ? 'perfect' : 'late'); }
   }
   private shout(text: string, cls: string): void { const { word } = this; word.textContent = text; word.className = 'foc-word ' + cls; void word.offsetWidth; toggle(word, 'pop', true); }
   private advise(hint: number): void {
@@ -237,11 +238,11 @@ export class SlipScreen implements Screen {
       const a = mine.slip, b = them?.time ? them.slip : null, k = b ? Math.sign(better(b) - better(a)) : 0;
       return h('tr', cls, h('td', '', what), h('td', k > 0 ? 'best' : '', value(a)), them ? h('td', k < 0 ? 'best' : '', b ? value(b) : '\u2026') : null);
     };
-    const cut = (t: number) => Math.floor(t * 100 + 1e-6), speed = units === 'mph' ? 'mph' : 'km/h', early = (s: Slip) => (s.off < 0 ? '\u2212' : '') + secs(Math.abs(s.off)), table = h('table', '', h('tr', '', h('th', ''), h('th', '', 'You'), them ? h('th', '', name) : null),
+    const cut = (t: number) => Math.floor(t * 100 + 1e-6), speed = units === 'mph' ? 'mph' : 'km/h', left = row('Start', s => (s.off < 0 ? '\u2212' : '') + secs(Math.abs(s.off)), s => s.off < 0 ? 1e4 : cut(s.off)), table = h('table', '', h('tr', '', h('th', ''), h('th', '', 'You'), them ? h('th', '', name) : null),
       ahead ? h('tr', '', h('td', '', 'Head start'), h('td', '', ahead > 0 ? secs(ahead) : '\u2013'), h('td', '', ahead < 0 ? secs(-ahead) : '\u2013')) : null,
-      row('Start', early, s => s.off < 0 ? 1e4 : cut(s.off)), row('20 metres', s => secs(s.start), s => cut(s.start)), row('Halfway', s => secs(s.half), s => cut(s.half)), row('Finish', s => secs(s.time), s => cut(s.time), 'main'), row('Speed', s => `${speedValue(s.speed, units)} ${speed}`, s => -speedValue(s.speed, units)),
+      left, row('20 metres', s => secs(s.start), s => cut(s.start)), row('Halfway', s => secs(s.half), s => cut(s.half)), row('Finish', s => secs(s.time), s => cut(s.time), 'main'), row('Speed', s => `${speedValue(s.speed, units)} ${speed}`, s => -speedValue(s.speed, units)),
       mine.geared ? row('Perfect gears', s => s.changes ? `${s.perfect} of ${s.changes}` : '\u2013', s => s.changes ? -s.perfect / s.changes : 0) : null);
-    if (mine.soon) table.rows[ahead ? 2 : 1]!.cells[1]!.className = 'bad';
+    if (mine.soon) left.children[1]!.className = 'bad';
     clear(this.paper); this.paper.append(h('h2', '', 'Straight Face'), h('div', 'how', wordFor(spec, units === 'mph') + '  \u00b7  ' + CAR_SPEC[card.car].name), table);
   }
   enter(): void {
