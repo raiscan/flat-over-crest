@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { CAR_SPEC, type Vec3 as V } from '../../src/contracts.ts';
+import { CAR_SPEC, type Reel, type SceneFrame, type Vec3 as V } from '../../src/contracts.ts';
 import { vehicleState } from '../../src/game/pose.ts';
 import { giveArms } from '../../src/gfx/arms.ts';
 import { parseGLB, type Node } from '../../src/gfx/glb.ts';
@@ -23,10 +23,12 @@ for (const id of Object.keys(pieces) as Id[]) for (const file of ['car','car_lod
       expect(find(name)?.parts.length ?? 0,name).toBeGreaterThan(0);
     expect(find('crew_codriver')).toBeUndefined();
     const act = actOf(id)!, car = vehicleState(), pose = (n: Node) => act.pose(n.name,n.rotation,n.translation);
-    const frame = (time: number, speed: number, power: number, up: number) => {
+    const frame = (time: number, speed: number, power: number, up: number, playback = 0) => {
       car.speed = speed; car.rpm = 7600*power; car.shed = [1,power,0,up];
       car.wheels[0].spin = car.wheels[2].spin = time*speed/CAR_SPEC[id].radius;
-      act.update({ car,time,dt:0,parked:false,inside:false,events:[],push:[0,0,0] });
+      const reel: Reel = { time, duration: 12, sample() {} };
+      act.update({ car, time: playback || time, dt: 0, parked: false, inside: false, events: [], push: [0,0,0],
+        reel: playback === 42 ? reel : null, race: playback === 99 ? { reel } as SceneFrame : undefined });
       expect(pose(find('shift')) === null).toBe(car.rpm < 6900);
       return pieces[id].map(name=>{
         const { at,q } = pose(find(name))!;
@@ -77,6 +79,9 @@ for (const id of Object.keys(pieces) as Id[]) for (const file of ['car','car_lod
       expect(travel('vane',(_,h)=>h).lo).toBeGreaterThan(travel('cap',(_,h)=>h).hi);
       for (const name of ['rake','spade','can','reel','potsL','potsR']) expect(travel(name,x=>Math.abs(x)).lo,name).toBeGreaterThan(.842);
     }
+    // The same moment in the race, even when the renderer has carried on and the film is in the other lane.
+    expect(frame(.23,90,1,.81,42)).toEqual(first);
+    expect(frame(.23,90,1,.81,99)).toEqual(first);
     expect(frame(.23,90,1,.81)).toEqual(first);
     expect(giveArms(measureCabin(nodes,id),id)?.sides.length).toBe(2);
   });

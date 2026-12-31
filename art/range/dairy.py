@@ -5,6 +5,9 @@ from pathlib import Path
 from random import Random
 from PIL import Image, ImageDraw, ImageFont
 
+sys.path.insert(0, 'art/cockpit')
+from paint import face
+
 id = sys.argv[1]
 tex = Path('assets/car') / id / 'tex'
 rng = Random(37)
@@ -69,6 +72,10 @@ else:
     pen.ellipse((253,481,771,999),None,navy,3)
     pen.ellipse((373,601,651,879),None,'#c9a15c',3)
 
+# Keep the common needle, screws and grip swatches. Only one dial, with the red at 6,900.
+dash = Image.open('assets/car/flatpack/tex/dash_col.webp').convert('RGB')
+dash.paste(face(384, 8, 1, 4, red=6.9, zone=[(6.9,8,(239,49,29))]), (0,0))
+dash.save(tex/'dash_col.webp', quality=94, method=6)
 Image.new('RGB',(16,16),'red').save(tex/'livery_mask.png')
 Image.new('RGBA',(16,16)).save(tex/'livery_decals.webp',lossless=True)
 paper.save(tex/'print.webp',quality=90,method=6)

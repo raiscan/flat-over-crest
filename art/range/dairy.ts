@@ -99,7 +99,7 @@ async function driver(p: Press, suffix: string, eye: V, standing: boolean) {
   p.lathe(inside,black,light,axis,[[-.074,.001],[-.073,.03],[.004,.03],[.005,.023]],16);
   p.lathe(inside,'metal_dark',light,axis,[[.004,.023],[.008,.001]],16);
   p.node('shift',light);
-  p.lathe('shift','green',light,axis,[[.006,.021],[.015,.018],[.018,.001]],16);
+  p.lathe('shift','ping',light,axis,[[.006,.021],[.015,.018],[.018,.001]],16);
 }
 
 class Chassis extends Press {
@@ -141,13 +141,13 @@ export async function draw({id, head, brake, colours, build, shadow}: Drawing) {
   await Bun.write(dir+'car.json',JSON.stringify({ eye: spec.eye, lamps: { head: paired(head), drive: [] }, brake: paired(brake), exhaust: spec.pipes },null,1));
   const stock = await Bun.file(kit+'materials.json').json();
   Object.assign(stock,{ tyre: finish([.019,.018,.022],.76), steel: finish([.28,.312,.356],.33,.7), red: finish([.76,.038,.019],.38,0,.42),
-    green: finish([.048,1,.18],.19), rim: finish([.41,.426,.388],.32,.62), ...colours });
+    ping: finish([.048,1,.18],.19), rim: finish([.41,.426,.388],.32,.62), ...colours });
   const table: Record<string,unknown> = { needles: { needle_rpm: stock.needles.needle_rpm } };
   for (const key of used) {
     if (!stock[key]) throw new Error(key);
     table[key] = stock[key];
     if (stock[key].textures) for (const file of Object.values(stock[key].textures) as string[])
-      if (file !== 'print.webp') copyFileSync(kit+file,tex+file);
+      if (file !== 'print.webp' && file !== 'dash_col.webp') copyFileSync(kit+file,tex+file);
   }
   copyFileSync(kit+'digits.png',tex+'digits.png');
   await Bun.write(tex+'number.json','[]');

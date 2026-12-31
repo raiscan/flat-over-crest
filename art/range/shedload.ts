@@ -86,6 +86,10 @@ function house(p: Press) {
     p.tube(body,steel,[.062,1.35+s*.585,1.216],[.782,1.35-s*.585,1.216+s*.09],.022);
     p.box(body,dark,[.407,1.35+s*.566,1.213],[.802,.071,.068]);
     p.box(body,'red',[.406+s*.136,1.281,1.0],[.216,.65,.264],.093);
+    if (p.lod<2) for (const y of [1.104,1.452]) {
+      p.box(body,dark,[.406+s*.136,y,.961],[.23,.048,.356],.019);
+      p.box(body,steel,[.406+s*.136,y,1.139],[.079,.048,.008]);
+    }
     p.tube(body,brass,[.406+s*.136,1.584,1.0],[.406+s*.136,1.687,1.0],.038,8,true);
     thread(p,body,copper,[[.406+s*.136,1.68,1.0],[.406+s*.136,1.76,1.0],[.227,1.76,.968],[-.148,1.621,.891],[-.266,1.39,.931]],.019,Z);
   }
@@ -178,7 +182,7 @@ function turbine(p: Press) {
   }
   if (p.lod < 2) for (const a of circle(8)) for (const f of sides) {
     const z = f>0?1.344:-1.547;
-    thread(p,body,copper,steps(12).map(t=>round(z+f*.279*t,a+.155*t,(f>0?.352+.069*t:.34)+.065*sin(PI*t)**.5)),.012,Z,6);
+    thread(p,body,copper,steps(12).map(t=>round(z+f*.279*t,a+.155*t,(f>0?.352+.069*t:.353)+.065*sin(PI*t)**.5)),.012,Z,6);
   }
   ring(black,[[1.94,.295],[1.611,.34],[1.601,.001]]);
   ring(copper,[[1.91,.294],[1.792,.313]]);
@@ -264,10 +268,15 @@ function ridge(p: Press) {
   }
   for (let j=-2; j<=2; j++) pebble(p,body,cream,[j*.042,2.603+.022*Math.abs(j),-.209],[.046,.112,.047],10,j*.186);
   p.node(hat,[0,2.807,-.12]);
-  p.skin(hat,'red',steps(p.count(19,12,8),0,tau),steps(9),(a,v)=>{
-    const r = .146*(1-v)**.82+.002;
-    return [sin(a)*r,2.786+.133*v+.058*sin(PI*v)+r*v*cos(a),-.122+.324*v*v+r*(1-v)*cos(a)];
-  },(a,v)=>[sin(a),.49+v*cos(a),(1-v)*cos(a)-v*.14],undefined,1,true);
+  // Take the section around the bend, so the upper side of the point stays outside the crown.
+  const normal = (a:number,v:number): V => {
+    const t = v*PI/2, bend = Math.atan2(.27*sin(t)+.453*v*v,.27*cos(t));
+    return [sin(a),sin(bend)*cos(a),-cos(bend)*cos(a)];
+  };
+  p.skin(hat,'red',steps(p.count(24,16,8),0,tau),steps(p.count(16,12,9)),(a,v)=>{
+    const t = v*PI/2;
+    return plus([0,2.781+.172*sin(t),-.122+.172*(1-cos(t))+.151*v*v*v],normal(a,v),.143*(1-v)**1.23+.001);
+  },(a,v)=>plus(normal(a,v),Y,.31*(1-v)),undefined,1,true);
   p.lathe(hat,'red',[0,2.788,-.122],Y,[[-.018,.114],[-.014,.148],[.009,.151],[.019,.128]],16);
 }
 
@@ -283,6 +292,10 @@ function laundry(p: Press) {
     const at = plus(o,[s*.122,.017,.303]);
     for (const k of sides) p.box(body,'ochre',plus(at,[.014*k,0,.002*k]),[.023,.138,.029],.004,undefined,roll(s*.313+k*.116));
     pebble(p,body,dark,plus(at,Z,.019),[.015,.015,.012]);
+  }
+  if (!p.lod) for (const s of sides) {
+    thread(p,body,'blue',steps(14,-1,1).map(t=>plus(o,[.272*t,.061*s,.267-.131*t*t])),.01,Y);
+    for (const u of steps(6,-1,1)) p.box(body,cream,plus(o,[u*.124,.061*s,.278-.028*u*u]),[.019,.003,.009]);
   }
   p.tube(body,brass,plus(o,Z,.302),plus(o,Z,.327),.046,8,true);
 }

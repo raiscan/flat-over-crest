@@ -6,13 +6,14 @@ export function act(): Act {
   const part: Place = { at: [0,0,0], q: [0,0,0,1] };
   let t = 0, fly = 0, ring = 0, spin = 0, shake = 0, shift = false;
   return {
-    update({ car, time, parked }) {
-      t = parked ? 0 : time;
+    update({ car, time, parked, reel, race }) {
+      // The other lane shares the film but has no reel of its own.
+      t = parked ? 0 : reel?.time ?? race?.reel?.time ?? time;
       fly = parked ? 0 : car.shed?.[3] ?? 0;
       ring = parked ? 0 : Math.min(1,Math.abs(car.speed)*.67);
       shake = parked ? 0 : Math.max(.6*ring,car.shed?.[1] ?? 0);
       spin = parked ? 0 : car.wheels[2].spin;
-      shift = !parked && car.rpm >= 6900;
+      shift = !parked && !car.shifting && car.gear < 4 && car.rpm >= 6900;
     },
     pose(name, _, at) {
       part.at = at;
