@@ -1,5 +1,6 @@
 /** What every screen shares: the context, the prompt bar and the two kinds of list. */
 
+import type { HillRide } from './climb.ts';
 import type { Portrait } from './portrait.ts';
 import type { CarId, PlaceId, RaceKind, Settings, StageSpec, TyreId } from '../contracts.ts';
 import type { InputDevice, NavInput, PadMove, PadSigns, UIHost, UIScreen } from './types.ts';
@@ -12,7 +13,7 @@ export interface Screen {
   nav(input: NavInput): void;
   /** called each time the screen is shown */
   enter?(): void;
-  leave?(): void;
+  leave?(next: UIScreen): void;
   /** the place this screen is looking at, for the host's camera */
   place?(): PlaceId | null;
   /** the device changed: redraw prompts */
@@ -31,6 +32,8 @@ export interface Plan {
   against?: string;
   /** the only car that may be driven here */
   car?: CarId;
+  /** A short hill has its own bike and rider help. */
+  ride?: HillRide;
   /** where Back leads after a run has ended here; otherwise it is wherever one came from */
   from?: UIScreen;
 }
@@ -171,7 +174,7 @@ export class BigList {
   /** whoever wants to know what is chosen now */ chosen: ((item: BigItem) => void) | null = null;
   index = 0;
   constructor(private ctx: Ctx, private items: BigItem[], small = false) {
-    this.el = h('div', 'foc-list' + (small ? ' small' : items.length > 7 ? ' many most' : items.length > 6 ? ' many' : ''));
+    this.el = h('div', 'foc-list' + (small ? ' small' : items.length > 8 ? ' many most full' : items.length > 7 ? ' many most' : items.length > 6 ? ' many' : ''));
     this.mark = h('div', 'mark');
     this.el.appendChild(this.mark);
     this.blurb = h('p', 'foc-blurb rise');

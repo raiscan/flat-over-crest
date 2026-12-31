@@ -272,10 +272,10 @@ ui.ready.then(async () => {
       break;
     }
     case 'menu': press('ok'); break;
-    case 'stages': press('ok', 'ok'); break;
-    case 'random': press('ok', 'down', 'ok'); break;
-    case 'garage': press('ok', 'down', 'down', 'ok'); break;
-    case 'options': press('ok', 'down', 'down', 'down', 'ok'); if (q.get('tab')) for (let i = 0; i < Number(q.get('tab')); i++) press('tabR'); break;
+    case 'stages': press('ok', 'ok', 'ok'); break;
+    case 'random': press('ok', 'ok', 'up', 'up', 'ok'); break;
+    case 'garage': press('ok', 'ok', 'up', 'ok'); break;
+    case 'options': press('ok', 'down', 'down', 'ok'); if (q.get('tab')) for (let i = 0; i < Number(q.get('tab')); i++) press('tabR'); break;
     case 'howto': press('ok', 'up', 'ok'); break;
     case 'controls': press('ok', 'up', 'ok', 'tabR'); break;
     case 'loading': ui.go('loading', { spec: glen }); setTimeout(() => ui.loadingProgress(0.62, 'Planting the forest'), 300); break;

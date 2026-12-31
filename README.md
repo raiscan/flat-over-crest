@@ -79,7 +79,7 @@ Your first trophy opens all eight stages to drive on their own.
 
 ## The cars
 
-Five cars are yours from the start. Four for the roads and the Biscuit for the circuits. In the garage they come first.
+Five cars are yours from the start. Four for the roads and the Biscuit for the circuits. Pick **Race → Garage** to see them first.
 The arrows move one machine at a time, past the ones for sale, the bikes, the cars you've won and, in due course, the trucks.
 
 <table>

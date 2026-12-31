@@ -345,6 +345,7 @@ class Rally {
       ahead: spec => { this.ahead = spec; this.world?.fetchNext([spec]); // its files set off while one still looks at the car
         if (this.current && !this.building && this.settings.quality !== 'low' && !((navigator as { deviceMemory?: number }).deviceMemory! < 8)) this.stages.foresee(factsOf(spec.place)?.lap ? spec : null); }, // and a long lap, which takes twice as long as the others, is begun already
       honk: kind => this.audio.honk(kind),
+      showBike: id => this.world?.drive(id),
       machine: (id, red = false) => {
         if (id === this.sample && red === this.redSheet) return;
         this.sample = id; this.redSheet = red;

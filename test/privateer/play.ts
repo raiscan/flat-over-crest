@@ -41,7 +41,7 @@ const stand = () => [spyOn(files, 'expect').mockImplementation(() => {}), spyOn(
 export const until = async (what: () => unknown, seconds = 4) => { const end = performance.now() + seconds * 1000; while (!what() && performance.now() < end) await nap(2); expect(!!what()).toBe(true); };
 export const key = (...keys: NavInput[]) => { for (const k of keys) pages.at(-1)!.nav(k); }, text = () => root.querySelectorAll('.is-in').map(e => e.textContent).join(' ');
 /** what lies behind Race in the main menu */
-const RACES = ['Rally', 'Rallycross', 'Rival', 'Career', 'Cups', 'Random stage'];
+const RACES = ['Rally', 'Rallycross', 'Rival', 'Career', 'Cups', 'Hill climb', 'Random stage', 'Garage'];
 /** presses what is called like that; from the main menu through Race, and back again for what lies there */
 export const press = (label: string): void => { if (screen() === 'menu' && RACES.includes(label)) push('Race'); else if (screen() === 'race' && !RACES.includes(label)) key('back'); push(label); };
 const push = (label: string) => { const b = [...root.querySelectorAll('button'), ...root.querySelectorAll('.foc-item'), ...root.querySelectorAll('.foc-row')].filter(e => { let up: El | null = e; while (up && up !== root) { if (up.classList.contains('is-out')) return false; up = up.parentNode; } return !!up; }).find(e => e.textContent.replace(/^\d\d/, '').startsWith(label)); if (!b) throw new Error(`nothing here says ${label}: ${text()}`); b.click(); };
