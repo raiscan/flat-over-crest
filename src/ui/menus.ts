@@ -11,6 +11,7 @@ import { PurseTag } from './cups.ts';
 import { add, clear, h, s, svg, toggle, type Child } from './dom.ts';
 import { CUP_NAME, HELP_LINE, HELP_NAME, PLACE_NAME, coins, difficultyWord, distance, helpStep, machineWord } from './format.ts';
 import { stageOf } from './privateer/journey.ts';
+import { buildName, thisBuild } from '../shared/build.ts';
 import { room } from '../shared/card.ts';
 import { canFill, isFull, shares, toggleFull } from './fullscreen.ts';
 import { shield, type Series } from './shields.ts';
@@ -54,6 +55,7 @@ export const MENUS_CSS = css`
 /* ---------- main menu and pause */
 .foc-menu .mini { position: absolute; left: 0; top: 0; width: 420u; }
 .foc-menu .mini .foc-logo { width: 100%; height: auto; margin-left: -12u; }
+.foc-menu .build { position: absolute; left: 450u; top: 24u; white-space: nowrap; letter-spacing: .06em; text-transform: none; } /* the letters of a hash are small ones */
 .foc-menu .body { position: absolute; left: 0; top: 50%; transform: translateY(-46%); }
 .foc-menu .foc-blurb { max-width: 1180u; min-height: 40u; }
 .foc-menu .mine { position: absolute; right: 0; bottom: 0; text-align: right; pointer-events: auto; padding: 14u 0 0 40u; }
@@ -164,7 +166,7 @@ export const MENUS_CSS = css`
 .foc.compact .foc-row.choices { height: 78u; }
 .foc.compact .foc-note { margin-top: 12u; min-height: 0; }
 .foc.compact .foc-options .foc-row { height: 45u; } .foc.compact :is(.foc-options, .foc-help) > .foc-shade { background: linear-gradient(90deg, rgba(5,7,8,.9) 0%, rgba(5,7,8,.82) 46%, rgba(5,7,8,.62) 72%, rgba(5,7,8,.2) 100%); } .foc.compact .foc-options .col { position: relative; } .foc.compact .foc-options .foc-note { position: absolute; left: 540u; top: 0; width: 660u; max-width: none; margin: 0; font-size: 24u; line-height: 1.2; color: var(--ink); }
-.foc.compact .foc-menu .mini { width: 300u; }
+.foc.compact .foc-menu .mini { width: 300u; } .foc.compact .foc-menu .build { left: 326u; top: 14u; }
 .foc.compact .foc-blurb { margin-top: 12u; min-height: 0; }
 .foc.compact .foc-menu:not(.foc-who) .foc-blurb { display: none; }
 .foc.compact .foc-who .ask { margin-bottom: 10u; font-size: 32u; }
@@ -280,7 +282,7 @@ export class MainMenu extends Doors {
       { name: 'Options', blurb: 'Picture, driving help, sound.', act: () => ctx.open('options', true) },
       { name: 'How to drive', blurb: 'The controls, and what the co-driver\u2019s signs mean.', act: () => ctx.open('howto', true) },
       ...(document.querySelector('meta[name="foc-window"]') ? [{ name: 'Quit', blurb: 'Close the game.', act: () => window.close() }] : []), // only in a window of its own: tools/window.ts
-    ], [h('div', 'mini rise', logotype()), share], 'title', 'Title');
+    ], [h('div', 'mini rise', logotype()), h('div', 'foc-label foc-shadow build', buildName(thisBuild())), share], 'title', 'Title');
   }
 }
 

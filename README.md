@@ -278,6 +278,7 @@ Open the address it prints (port 5199). This runs the live source. The commands 
 Both start full screen. Add `--framed` for a title bar. Each keeps its own saved game, separate from the one in your browser.
 
 - `bun run build` makes `dist/web` for hosting and `dist/offline` to play without a server. It also makes `dist/Flat-Over-Crest.zip` to share. The zip needs Python 3 outside Windows.
+- The main menu shows the build code beside the logo: the date of the commit and the start of its hash. Two people with the same code have the same game. `bun tools/stamp.ts` prints the code of your source.
 - `bun run check` checks types.
 - `bun run test` checks types and runs each test file in a process of its own, several at once. Allow a few minutes. For a shorter run try `bun run test test/ui test/game`.
 - `bun tools/shaders.ts` checks the shaders with `glslangValidator`.
