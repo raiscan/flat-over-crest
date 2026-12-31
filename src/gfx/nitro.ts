@@ -37,16 +37,16 @@ vec3 nitro(vec3 p, float far, float wide) {
   vec2 bend = vec2(vnoise(vec2(p.z * 2.3 - t * 10.0, vHow.z * 5.0)), vnoise(vec2(p.z * 2.1 - t * 9.0, vHow.z * 5.0 + 40.0))) - 0.5;
   float body = wide * (0.26 + 0.50 * smoothstep(0.0, 0.40, h)) * (1.0 - 0.72 * smoothstep(0.42, 1.0, h)), r = length(p.xy + bend * h * wide * 1.3) / body + (n - 0.5) * (0.35 + 1.5 * h) + (m - 0.5) * 0.55;
   float heat = (1.0 - smoothstep(0.30, 1.05, r)) * (1.0 - smoothstep(0.50, 0.98, h + (n - 0.5) * 0.6)); if (heat <= 0.0) return vec3(0.0);
-  vec3 c = mix(vec3(1.0, 0.11, 0.012) * 1.4, vec3(1.0, 0.40, 0.06) * 8.0, smoothstep(0.08, 0.5, heat)); c = mix(c, vec3(1.0, 0.82, 0.48) * 26.0, smoothstep(0.55, 1.0, heat) * (1.0 - 0.75 * h));
-  return mix(vec3(0.20, 0.34, 1.0) * 3.0, c, smoothstep(0.0, 0.16, h + 0.06 * n)) * heat * 7.0;
+  vec3 c = mix(vec3(1.0, 0.10, 0.010) * 1.1, vec3(1.0, 0.36, 0.045) * 4.6, smoothstep(0.08, 0.55, heat)); c = mix(c, vec3(1.0, 0.72, 0.34) * 13.0, smoothstep(0.60, 1.0, heat) * (1.0 - 0.8 * h));
+  return mix(vec3(0.20, 0.34, 1.0) * 2.4, c, smoothstep(0.0, 0.16, h + 0.06 * n)) * heat * 7.0;
 }
 /** A jet with its burner lit: a blue tongue with a row of bright knots in it, and round and behind that the fuel that burns late */
 vec3 jet(vec3 p, float far, float wide) {
   float h = p.z / far, t = uTime.x, off = length(p.xy); vec3 q = vec3(p.xy * 4.0, p.z * 1.5 - t * 34.0) + vHow.z * 17.0; float n = vnoise3(q), m = vnoise3(q * 2.7 + 5.0);
   float body = wide * mix(0.60, 0.98, smoothstep(0.0, 0.55, h)) * (1.0 - 0.55 * smoothstep(0.55, 1.0, h)), r = off / body + ((n - 0.5) * 1.5 + (m - 0.5) * 0.6) * (0.10 + h);
   float cloud = 1.0 - smoothstep(0.30, 1.0, r), tip = 1.0 - smoothstep(0.45, 0.98, h + (n - 0.5) * 0.6), knot = pow(0.5 + 0.5 * cos(p.z * 7.4 / wide), 3.0), core = exp(-sq(off / (wide * mix(0.36, 0.14, knot) * (1.0 - 0.3 * h))));
-  vec3 c = vec3(0.16, 0.26, 1.0) * 5.0 * cloud * exp(-h * 6.0) + vec3(0.62, 0.78, 1.0) * core * (3.0 + 30.0 * knot) * exp(-h * 3.6);
-  return (c + mix(vec3(1.0, 0.13, 0.015) * 1.5, vec3(1.0, 0.46, 0.10) * 8.5, cloud * cloud) * cloud * tip * smoothstep(0.05, 0.40, h + (m - 0.5) * 0.15)) * 2.6;
+  vec3 c = vec3(0.13, 0.22, 1.0) * 4.0 * cloud * exp(-h * 6.0) + vec3(0.55, 0.74, 1.0) * core * (1.5 + 24.0 * knot) * exp(-h * 3.0) * (1.0 - smoothstep(0.35, 0.62, h));
+  return (c + mix(vec3(1.0, 0.10, 0.010) * 0.9, vec3(1.0, 0.37, 0.055) * 4.4, cloud * cloud) * cloud * tip * smoothstep(0.10, 0.46, h + (m - 0.5) * 0.15)) * 2.6;
 }
 void main() {
   vec3 ray = viewRay(gl_FragCoord.xy * uRes.zw), dir = normalize(ray); mat3 B = basisOf(vWay.xyz); float far = vMouth.w, wide = vWay.w; vec3 a = -vMouth.xyz * B, d = dir * B;
@@ -67,10 +67,10 @@ void main() {
     const much = car.shed?.[1] ?? 0; if (!isDragster(id) || much < .03) return;
     const { pipes = [], up } = CAR_SPEC[id], jet = pipes.length === 1, { mouth, way, how, at, to, glow } = this, lean = .3 + Math.abs(car.speed) * .012, g = lane * 4;
     for (let i = 0; i < pipes.length && this.count < MOST; i++) {
-      const seed = lane * 8 + i + 1, wild = flicker(time, seed), o = this.count++ * 4, far = jet ? (1 + 3.4 * much) * (.88 + .24 * wild) : (up ? .3 + 1.15 * much : .4 + 1.7 * much) * (.7 + .6 * wild);
+      const seed = lane * 8 + i + 1, wild = flicker(time, seed), o = this.count++ * 4, far = jet ? (1 + 3.4 * much) * (.88 + .24 * wild) : (up ? .3 + 1.5 * much : .4 + 1.7 * much) * (.7 + .6 * wild);
       rotate(car.quat, pipes[i]!, at); to[0] = up ? Math.sign(pipes[i]![0]) * .34 : 0; to[1] = up ? 1 : .07; to[2] = up ? lean : 1; const l = Math.hypot(to[0], to[1], to[2]); to[0] /= l; to[1] /= l; to[2] /= l; rotate(car.quat, to, to);
       for (let k = 0; k < 3; k++) { const p = car.pos[k]! + at[k]!; mouth[o + k] = p; way[o + k] = to[k]!; glow[g + k]! += (p + to[k]! * far * .4) / pipes.length; }
-      mouth[o + 3] = far; way[o + 3] = jet ? .5 : up ? .16 + .05 * much : .2 + .08 * much; how[o] = Math.min(1, .35 + much); how[o + 1] = jet ? 1 : 0; how[o + 2] = seed; glow[g + 3]! += much * (.7 + .6 * wild) * 46 / pipes.length;
+      mouth[o + 3] = far; way[o + 3] = jet ? .5 : up ? .16 + .08 * much : .2 + .08 * much; how[o] = Math.min(1, .35 + much); how[o + 1] = jet ? 1 : 0; how[o + 2] = seed; glow[g + 3]! += much * (.7 + .6 * wild) * 46 / pipes.length;
     }
   }
   draw(c: VeilContext) {

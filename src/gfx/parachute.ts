@@ -66,7 +66,8 @@ vec3 spot(vec4 at, int k, vec3 eye) {
     vec2 g = q * vec2(4.6, 4.0); g.x += 0.5 * mod(floor(g.y), 2.0); float spot = 1.0 - ramp(length((fract(g) - 0.5) / vec2(1.15, 1.0)) - 0.27, wide * 4.3), band = ramp(q.y - 0.61, wide), leg = ramp(-0.665 - q.y - 0.10 * abs(q.x) + 0.10, wide), sewn = 1.0 - ramp(abs(q.x) - 0.007, wide);
     s.albedo = mix(white, vec3(0.70, 0.035, 0.05), spot); s.albedo *= 1.0 - 0.35 * sewn; s.albedo = mix(s.albedo, vec3(0.03, 0.12, 0.42) * (0.75 + 0.35 * sin(q.x * 190.0) * (1.0 - smoothstep(0.008, 0.02, wide))), max(band, leg));
   } else { // sunny side towards the machine
-    float yolk = 1.0 - ramp(r - 0.37, wide), rim = smoothstep(0.80, 0.97, vCloth.z + 0.05 * vnoise(q * 9.0)); s.albedo = mix(mix(vec3(0.82, 0.81, 0.77), vec3(0.36, 0.17, 0.05), rim * 0.8), vec3(0.90, 0.40, 0.012), yolk); s.rough = mix(0.5, 0.2, yolk);
+    float yolk = 1.0 - ramp(r - 0.37, wide), rim = smoothstep(0.80, 0.97, vCloth.z + 0.05 * vnoise(q * 9.0)); s.albedo = mix(mix(vec3(0.82, 0.81, 0.77), vec3(0.36, 0.17, 0.05), rim * 0.8), vec3(0.90, 0.40, 0.012) * (0.86 + 0.5 * q.y - 0.55 * smoothstep(0.24, 0.40, r) * (0.5 - q.y)), yolk);
+    vec2 shine = (q - vec2(-0.13, 0.15)) * mat2(0.8, 0.6, -0.6, 0.8); s.albedo = mix(s.albedo, vec3(0.88), 0.85 * (1.0 - smoothstep(0.045, 0.075, length(shine * vec2(0.55, 1.0))))); s.rough = mix(0.5, 0.2, yolk);
   }
   s.albedo *= weave;`,
 };
@@ -82,7 +83,7 @@ export class Parachutes {
 
   load() {
     this.unload(); const { g } = this.r, v: number[] = [], ix: number[] = [], strip = (n: number, a: number, what: number) => { const o = v.length / 4; for (let i = 0; i <= n; i++) v.push(a, i / n, what, -1, a, i / n, what, 1); for (let i = 0; i < n; i++) { const k = o + i * 2; ix.push(k, k + 1, k + 3, k, k + 3, k + 2); } };
-    for (let j = 0; j < RINGS; j++) for (let i = 0; i <= ROUND; i++) v.push(i / ROUND * Math.PI * 2, .035 + .965 * j / (RINGS - 1), 0, 0);
+    for (let j = 0; j < RINGS; j++) for (let i = 0; i <= ROUND; i++) v.push(i / ROUND * Math.PI * 2, .015 + .985 * j / (RINGS - 1), 0, 0);
     for (let j = 0; j < RINGS - 1; j++) for (let i = 0; i < ROUND; i++) { const o = j * (ROUND + 1) + i, u = o + ROUND + 1; ix.push(o, u, u + 1, o, u + 1, o + 1); }
     for (let i = 0; i < 16; i++) strip(2, (i + .5) / 16 * Math.PI * 2, 1); strip(12, 0, 2);
     this.mesh = g.mesh({ data: [{ bytes: new Float32Array(v), stride: 16, attributes: [{ name: 'position', loc: ATTR.position, size: 4, type: 'f32', offset: 0 }] }], index: new Uint16Array(ix) });
@@ -100,7 +101,7 @@ export class Parachutes {
     c.kind = DRAGSTERS.indexOf(id); rotate(car.quat, CORDS[id], at); for (let k = 0; k < 3; k++) hook[k] = car.pos[k]! + at[k]!; hook[3] = open;
     // It hangs the way the machine has come, and swings a little; without wind it sinks to the ground.
     let x = tail[0]!, z = tail[2]!; if (fast > 2) { x = -v[0] / fast; z = -v[2] / fast; } else if (!c.out) { const q = car.quat; x = 2 * (q[0] * q[2] + q[3] * q[1]); z = 1 - 2 * (q[0] * q[0] + q[1] * q[1]); }
-    const wind = smoothstep(3, 21, fast), l = Math.hypot(x, z) || 1, side = (Math.sin(time * 3.1 + lane * 2) * .2 + Math.sin(time * 5.3 + lane) * .1) * wind, up = lerp(.1, WIDE + .32, wind) - hook[1]! + Math.sin(time * 4.3 + lane * 3) * .12 * wind;
+    const wind = smoothstep(3, 21, fast), l = Math.hypot(x, z) || 1, side = (Math.sin(time * 3.1 + lane * 2) * .2 + Math.sin(time * 5.3 + lane) * .1) * wind, up = lerp(.1, WIDE + 1.05, wind) - hook[1]! + Math.sin(time * 4.3 + lane * 3) * .12 * wind;
     const tx = x / l * BEHIND + z / l * side, tz = z / l * BEHIND - x / l * side, n = Math.hypot(tx, up, tz); tail[0] = tx / n; tail[1] = up / n; tail[2] = tz / n; tail[3] = wind; air[0] = time;
     if (!c.out || fresh) { hook.copyWithin(4, 0, 4); tail.copyWithin(4, 0, 4); air[2] = air[0]!; c.out = true; }
   }

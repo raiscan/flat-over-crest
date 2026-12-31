@@ -401,9 +401,9 @@ export class CameraRig {
       }
       near = 0.07;
     } else if (mode === 'chute') { // ahead of it, between its lane and the wall, with a long lens: the parachute is ten metres further off than the machine and has to be as big
-      const sin = Math.sin(this.heading), cos = Math.cos(this.heading), before = bodyLength / 2 + 9.5, after = bodyLength / 2 + 5.5;
-      arm[0] = Math.max(p[0] - sin * before - cos * 3.5, -4.2); arm[1] = p[1] + 2.1; arm[2] = p[2] - cos * before + sin * 3.5;
-      aim[0] = p[0] + sin * after; aim[1] = p[1] + 1.75; aim[2] = p[2] + cos * after; fov = 34;
+      const sin = Math.sin(this.heading), cos = Math.cos(this.heading), before = bodyLength / 2 + 14, after = bodyLength / 2 + 5.5;
+      arm[0] = Math.max(p[0] - sin * before - cos * 4.1, -4.3); arm[1] = p[1] + 2.1; arm[2] = p[2] - cos * before + sin * 4.1;
+      aim[0] = p[0] + sin * after; aim[1] = p[1] + 2.2; aim[2] = p[2] + cos * after; fov = 26;
     } else if (mode === 'photo' || mode === 'intro') {
       const angle = mode === 'intro' ? this.introHeading + lerp(1.12, 0.16, intro) : this.heading + this.pan;
       const distance = mode === 'photo' ? this.radius * Math.cos(this.tilt) : lerp(6.3, 5.4, intro) + rope * intro + long * 2.4;
