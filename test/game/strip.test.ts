@@ -175,7 +175,7 @@ describe('who comes to the other lane', () => {
   });
   test('a fair rival knows how the car is set up today', () => {
     const [hold] = dragPace('vesper', false, QUARTER)!; expect(expected('vesper', false, QUARTER, undefined, hold + 1)).toBeCloseTo(hold + 1, 6); expect(expected('vesper', false, QUARTER, hold - 1)).toBeLessThan(hold - .7);
-    const short = expected('vesper', false, QUARTER, hold - .6, hold + 1); expect(short).toBeGreaterThan(hold + .5); expect(short).toBeLessThanOrEqual(hold + 1); // the best run was driven with better gears
+    const short = expected('vesper', false, QUARTER, hold - .6, hold + 1); expect(short).toBeGreaterThan(hold + .3); expect(short).toBeLessThanOrEqual(hold + 1); // that was in better gears
     expect(expected('vesper', false, QUARTER, undefined, hold - 1.5)).toBeCloseTo(hold - 1.5, 6); // an engine from the shop
     expect(planFor(FAIR, driverOf('biscuit', () => 0), 'vesper', false, QUARTER, undefined, 0, () => .5, [15, 14]).plan.time).toBeCloseTo(15, 6);
   });
@@ -185,6 +185,17 @@ describe('who comes to the other lane', () => {
       if (plan.time + wait < best + .099) expect(`${id} ${real} ${spec.id} after ${-lost} wins: ${(plan.time + wait).toFixed(2)}`).toBe(`after ${best}`);
     }
     expect(planFor(FAIR, driverOf('biscuit', () => 0), 'vesper', false, QUARTER, undefined, -9, () => 0, [15, 14.6]).plan.time).toBeCloseTo(14.7, 6); // in the wrong gears that is later
+  });
+  test('it goes by how the player drove just now, and not for ever by one lucky run', () => {
+    const m = new Map<string, string>(), store = () => ({ getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) }), book = new DragBook(store), [hold, best] = dragPace('vesper', false, QUARTER)!, run = (time: number) => ({ off: .1, start: 2, half: 7, time, speed: 50, perfect: 3, changes: 4 }), aim = () => expected('vesper', false, QUARTER, book.usual('vesper', false, QUARTER));
+    expect(book.usual('vesper', false, QUARTER)).toBeUndefined(); expect(aim()).toBe(hold); expect(book.keep('vesper', false, QUARTER, run(best + .05))).toBe(true); expect(aim()).toBeCloseTo(best + .05, 6); expect(book.keep('vesper', false, QUARTER, run(hold))).toBe(false); expect(aim()).toBeCloseTo(hold, 6);
+    expect(book.keep('vesper', false, QUARTER, run(hold + 9))).toBe(false); expect(aim()).toBe(hold); expect(book.usual('vesper', false, STRIPS[1]!)).toBeUndefined(); // somebody who has dawdled once is not taken for a snail
+    const later = new DragBook(store); expect(later.usual('vesper', false, QUARTER)).toBeWithin(best + .1, best + .4); book.reset(); expect(book.usual('vesper', false, QUARTER)).toBeUndefined();
+  });
+  test('whoever has just lost with the foot down and nothing else wins the next race like that', () => {
+    for (const real of [false, true]) for (const spec of STRIPS) for (const id of ALL_CARS) {
+      const [hold] = dragPace(id, real, spec)!, foe = opponent(FAIR, id, real, spec, hold, () => true, null, () => .5), { plan, wait } = planFor(FAIR, foe, id, real, spec, hold, 1, () => 0 /* it is their day */); if (plan.time + wait <= hold) expect(`${id} ${real} ${spec.id}: ${(plan.time + wait).toFixed(2)}`).toBe(`after ${hold}`);
+    }
   });
   test('in a fair race whoever comes can also be home on time, however slow or quick the player is', () => {
     let n = 0; const luck = () => (n = (n * 16807 + 11) % 2147483647) / 2147483647, mid = () => .5;

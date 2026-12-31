@@ -327,7 +327,7 @@ class Rally {
       preview: spec => this.stages.preview(spec),
       otherWay: s => this.openWay(s), otherMedal: id => otherMedal(id, this.carMedals, this.dust),
       record: id => this.records.shown(id === NOSE.id ? noseKey(this.settings.car) : this.requested?.spec.id === id ? recordKey(this.requested.spec) : id, this.settings.real),
-      hillBook: this.hillBook, drags: this.drags, fuel: this.fuel, usual: spec => expected(this.settings.car, this.real, spec, this.drags.best(this.settings.car, this.real, spec)?.time, this.today(spec)?.[0]), seen: id => this.seen(id), purse: this.purse, shed: this.shed, medals: this.carMedals,
+      hillBook: this.hillBook, drags: this.drags, fuel: this.fuel, usual: spec => expected(this.settings.car, this.real, spec, this.drags.usual(this.settings.car, this.real, spec), this.today(spec)?.[0]), seen: id => this.seen(id), purse: this.purse, shed: this.shed, medals: this.carMedals,
       career: this.careerView(),
       privateer: this.privateerView(),
       rwc: this.rwcView(this.season), rxwc: this.rwcView(this.crossSeason), dust: this.dustView(),
@@ -1130,14 +1130,14 @@ class Rally {
   /** whoever comes to the other lane of the drag strip */
   private other(spec: StageSpec): Foe | null {
     if (this.hired) return (this.bout = this.privateer.lane)?.foe ?? null;
-    const { seat: car, real } = this, foe = opponent(this.requested?.options.strip ?? FAIR, car, real, spec, this.drags.best(car, real, spec)?.time, id => this.seen(id), this.lastFoe, Math.random, this.today(spec));
+    const { seat: car, real } = this, foe = opponent(this.requested?.options.strip ?? FAIR, car, real, spec, this.drags.usual(car, real, spec), id => this.seen(id), this.lastFoe, Math.random, this.today(spec));
     this.lastFoe = foe.car; return foe;
   }
   private get laneRules(): Rules { const { help, autoGears } = this.settings; return { strict: this.hired || help !== 'strong' && help !== 'extra' && help !== 'full', byHand: !autoGears }; }
   /** Both of them roll up to the line, and the lights begin. */
   private line({ stage, ground, preview }: LoadedStage): void {
     const { activeCar: id, activeReal: real, against, vehicle, bout, hired } = this, { spec } = stage;
-    const best = hired ? null : this.drags.best(id, real, spec), medals = hired ? preview.medals : dragMedals(id, real, spec), plan = !against || !this.world!.company ? null : hired ? bout : planFor(this.requested!.options.strip!, against, id, real, spec, best?.time, this.sunk, Math.random, this.today(spec));
+    const medals = hired ? preview.medals : dragMedals(id, real, spec), plan = !against || !this.world!.company ? null : hired ? bout : planFor(this.requested!.options.strip!, against, id, real, spec, this.drags.usual(id, real, spec), this.sunk, Math.random, this.today(spec));
     this.deeds = this.justForFun = false; this.greeting = []; this.record = this.ghost = this.calls = this.passer = this.card = null;
     this.tape.prepare((bout ? bout.mine[0] : medals.bronze) + 60);
     const rival = plan && new StripFoe(against!, stage, ground, plan.plan, bout?.tuning ?? real);
