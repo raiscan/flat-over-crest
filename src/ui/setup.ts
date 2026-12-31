@@ -163,7 +163,7 @@ export function fitWords(f: Chosen): string {
 }
 
 /** as the road likes it. The team knows its tyres */
-const likes = (kit: Kit, f: Chosen, want: Want): boolean => { const i = kit.get(f); return i === kit.best(want) || (kit.part === 'tyres' && i === 0); };
+const likes = (kit: Kit, f: Chosen, want: Want): boolean => { const i = kit.get(f); return i === kit.best(want) || kit.part === 'tyres' && i === 0 || kit.part === 'gears' && !!want.geared && i === 1; };
 /** how many of the three thumbs somebody has collected for this road */
 export const thumbsFor = (f: Chosen, spec: StageSpec, x?: Settings): number => { const want = suits(spec, x?.car, x?.real); return KITS.filter(k => likes(k, f, want)).length; };
 /** three thumbs to collect, `n` of them lit */
@@ -239,7 +239,7 @@ export class SetupScreen implements Screen {
     });
     const kit = KITS[this.index]!; this.note.textContent = this.word(kit.all[kit.get(f)]!);
   }
-  private word({ note, farm, truck, wide }: Choice): string { const car = this.ctx.settings().car; return wide && quad(car) ? wide : car === 'moonster' ? truck ?? farm ?? note : car === 'bull' && farm ? farm : truck && isTruck(car) ? truck : note; }
+  private word({ note, farm, truck, wide }: Choice): string { const car = this.ctx.settings().car; if (this.want.geared && KITS[this.index]!.part === 'gears' && !this.fit().gears) return 'The team picks the gears for you.'; return wide && quad(car) ? wide : car === 'moonster' ? truck ?? farm ?? note : car === 'bull' && farm ? farm : truck && isTruck(car) ? truck : note; }
   says(): string[] { const kit = KITS[this.index]!, now = kit.all[kit.get(this.fit())]!; return [kit.what, now.word, this.word(now)]; }
   nav(input: NavInput): void {
     const now = KITS[this.index]!.get(this.fit());

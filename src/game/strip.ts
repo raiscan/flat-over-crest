@@ -2,14 +2,17 @@
  * A drag race: two lanes, each with lights and a clock of its own. One has to be quick off the line and change gear on the light.
  * No pages and no pictures in here, because tools/drag.ts times every machine with the same code.
  */
-import type { Aids, CarId, Controls, Ground, RivalFrame, SimEvent, StageData, StageSpec, StripView, Vehicle, VehicleState } from '../contracts.ts';
+import { Surface, type Aids, type CarId, type Controls, type Ground, type RivalFrame, type SimEvent, type StageData, type StageSpec, type StripView, type Vehicle, type VehicleState } from '../contracts.ts';
 import type { Change, Slip } from '../shared/drag.ts';
+import { stripFit } from '../shared/fit.ts';
 import type { Foe } from '../shared/foes.ts';
 import { clamp, saturate } from '../shared/mathx.ts';
 import { LEVELS } from '../shared/help.ts';
 import { APART, MID, STRIPS, distanceOf } from '../shared/strip.ts';
 import { createVehicle } from '../sim/index.ts';
-import { bodyOf, tuningFor, type Tuning } from '../sim/tuning.ts';
+import type { PrivateCar } from '../shared/privateer/cars.ts';
+import { bodyOf, TEAM, tuningFor, type Tuning } from '../sim/tuning.ts';
+import { rig } from '../sim/workshop.ts';
 import { NEWS } from './foe.ts';
 import { copyCar, interpolateCar, recharging, RunTape, vehicleState } from './pose.ts';
 
@@ -25,7 +28,7 @@ export const FIRST = 20;
 export interface Rules { /** who lets go of the brake too soon has lost */ strict: boolean; /** every gear by hand */ byHand: boolean }
 const EASY: Rules = { strict: false, byHand: false };
 
-/** The team fits long gears, the longer the race. What a gear change takes depends on the driver, so every car here has a tuning of its own. */
+/** The longer the race, the longer the final drive. What a gear change takes depends on the driver, so every car here has a tuning of its own. */
 export function stripTuning(t: Tuning, spec: StageSpec): Tuning {
   const k = [1.1, 1.2, 1.3][STRIPS.findIndex(s => s.id === spec.id)] ?? 1;
   return { ...t, drive: { ...t.drive, speeds: t.drive.speeds.map(v => v * k) } };
@@ -52,7 +55,7 @@ export class Lane {
   private braked = false; private keen = false; private hand = false;
   private gear = 1; private was = 0; private rate = 0; private late = 0;
 
-  constructor(readonly vehicle: Vehicle, private readonly tuning: Tuning, stage: StageData, id: CarId, readonly d = 0, private readonly rules = EASY) {
+  constructor(readonly vehicle: Vehicle, private readonly tuning: Tuning, stage: Pick<StageData, 'spec'>, id: CarId, readonly d = 0, private readonly rules = EASY) {
     this.car = vehicle.state; this.length = distanceOf(stage.spec); this.from = -bodyOf(id).end;
     const { drive } = tuning; this.feet = id === 'secondwind'; this.slow = drive.shiftTime; this.top = tuning.electric ? 1 : drive.speeds.length - 1;
     vehicle.setAutoGears(false); vehicle.place(this.from, d); vehicle.setHeld(true);
@@ -119,6 +122,22 @@ export class Lane {
   private say(word: Change, now: number): void { this.word = word; this.wordAt = now; }
 }
 
+/** One run with nobody there. The driver has the foot down and does nothing else, or, as an ace, leaves a tenth of a second after green, off the brake, and changes gear in the best moment. `rider`: whoever pedals */
+export function timed(car: Vehicle, tuning: Tuning, spec: StageSpec, id: CarId, ace: boolean, rider?: (dt: number) => Controls): Slip {
+  const lane = new Lane(car, tuning, { spec }, id, 0, { strict: ace, byHand: false }), hands: Controls = { ...still, throttle: 1 }, quiet: SimEvent[] = [], dt = 1 / 120;
+  lane.green = 2;
+  for (let now = dt; !lane.time; now += dt) {
+    if (now > 240) throw new Error(id + ' never arrives');
+    straight(car.state, 0, hands); hands.brake = Number(ace && now < 2.1); hands.shiftUp = ace && lane.light === 4 && lane.revs >= 1;
+    lane.step(dt, now, rider ? now > 2.1 ? rider(dt) : still : hands, quiet); quiet.length = 0;
+  }
+  return lane.slip;
+}
+/** What a car can do that somebody has set up or built themselves, in seconds from the green light: with the foot down and nothing else, or with everything right. It is driven for that on an empty runway, which takes some hundredths of a second */
+export function paceOf(id: CarId, t: Tuning, spec: StageSpec, aids: Aids, ace: boolean): number {
+  const tuning = stripTuning(t, spec), car = rig(id as PrivateCar, tuning, Surface.Tarmac); car.setAids(stripAids(aids)); return timed(car, tuning, spec, id, ace).time;
+}
+
 /** straight ahead down the middle of a lane */
 export function straight(car: VehicleState, d: number, out: Controls): Controls {
   const { quat: q } = car, yaw = 2 * (q[3] * q[1] + q[0] * q[2]);
@@ -140,7 +159,7 @@ export class StripFoe {
   private moved = true; private sample = -1; private told = 0; private ticks = 0; private since = 0;
 
   constructor(readonly who: Foe, stage: StageData, ground: Ground, private readonly plan: Plan, real: boolean) {
-    const tuning = stripTuning(tuningFor(who.car, { tyres: 'road', springs: 0, gears: 0, engine: 0 }, real), stage.spec);
+    const tuning = stripTuning(tuningFor(who.car, stripFit(stage.spec, TEAM, who.car, real), real), stage.spec);
     this.vehicle = createVehicle(stage, ground, who.car, tuning); this.vehicle.setAids(stripAids(LEVELS.strong)); this.lane = new Lane(this.vehicle, tuning, stage, who.car, APART);
     this.lane.haste = clamp((plan.best - .1) / Math.max(1, plan.time - plan.react), .7, 1.3);
     this.tape.prepare(120); copyCar(this.before, this.vehicle.state);

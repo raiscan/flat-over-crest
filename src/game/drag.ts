@@ -57,16 +57,16 @@ export class DragBook {
 }
 
 /** Who comes to the other lane. `seen`: the player may know that this machine exists. */
-export function opponent(want: Opponent, car: CarId, real: boolean, spec: StageSpec, best: number | undefined, seen: (id: CarId) => boolean, last: CarId | null, luck = Math.random): Foe {
-  const foe = want.rival !== 'fair' && seen(want.rival) ? driverOf(want.rival, luck) : fairFoe(car, real, spec, expected(car, real, spec, best), seen, luck, last);
+export function opponent(want: Opponent, car: CarId, real: boolean, spec: StageSpec, best: number | undefined, seen: (id: CarId) => boolean, last: CarId | null, luck = Math.random, now?: number): Foe {
+  const foe = want.rival !== 'fair' && seen(want.rival) ? driverOf(want.rival, luck) : fairFoe(car, real, spec, expected(car, real, spec, best, now), seen, luck, last);
   if (!monster(foe.car)) return foe;
   const bodies = rack(foe.car).filter(b => b.id !== 'matador' /* nobody is to see that one before they have it */), body = bodies[Math.min(bodies.length - 1, Math.floor(luck() * bodies.length))]!.id;
   return { ...foe, livery: { ...foe.livery, ...team(foe.car, body), body } };
 }
 
-/** When they mean to be home, and how much later than ours their light turns green. `lost`: races lost in a row, below zero: won. */
-export function planFor(want: Opponent, foe: Foe, car: CarId, real: boolean, spec: StageSpec, best: number | undefined, lost: number, luck = Math.random): { plan: Plan; wait: number } {
-  const [hold, quick] = dragPace(foe.car, real, spec) ?? [60, 59], own = foe.car === 'secondwind' /* no computer pedals as well as you do */ ? hold : quick, react = .2 + .12 * luck(), aim = aimFor(expected(car, real, spec, best), lost, luck());
+/** When they mean to be home, and how much later than ours their light turns green. `lost`: races lost in a row, below zero: won. `now`: what our car does as it is set up today */
+export function planFor(want: Opponent, foe: Foe, car: CarId, real: boolean, spec: StageSpec, best: number | undefined, lost: number, luck = Math.random, now?: number): { plan: Plan; wait: number } {
+  const [hold, quick] = dragPace(foe.car, real, spec) ?? [60, 59], own = foe.car === 'secondwind' /* no computer pedals as well as you do */ ? hold : quick, react = .2 + .12 * luck(), aim = aimFor(expected(car, real, spec, best, now), lost, luck());
   if (want.rival === 'fair') return { plan: { time: aim, react, best: own }, wait: 0 };
   const time = own * 1.02 + react; return { plan: { time, react, best: own }, wait: want.ahead ? headStart(aim, time) : 0 };
 }
