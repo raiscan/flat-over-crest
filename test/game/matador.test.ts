@@ -21,17 +21,17 @@ test('a truck won with the cup keeps its three colours, number, stickers in the 
   const store = () => ({ getItem: (k: string) => saved.get(k) ?? null, setItem: (k: string, v: string) => saved.set(k, v) } as unknown as Storage);
   const purse = new Purse(STAGES, () => null, store), cross = new Season(TRACKS, purse, store, RXWC);
   const records = new Records(store), settings = records.settings();
-  expect(purse.owns('car:moonster')).toBeTrue(); expect(purse.coins).toBe(3390);
+  expect(purse.has('car:moonster')).toBeTrue(); expect(purse.coins).toBe(3390);
   expect(cross.won).toBe(1); expect(cross.last).toEqual(last);
   expect(settings.car).toBe('moonster'); expect(CAR_SPEC[settings.car].cross).toBeTrue();
   expect(liveryOf(settings)).toEqual({ ...paint, number: 17, wrap: 'stars' });
   expect(records.get('glen-1')).toEqual({ best: 126.5, medal: 'gold', platinum: 127, splits: [126.5] });
-  expect(purse.owns('car:six')).toBeTrue(); expect(purse.fresh).toEqual(['six']); expect(cross.begin('moonster')).toBeFalse();
+  expect(purse.has('car:six')).toBeTrue(); expect(purse.fresh).toEqual(['six']); expect(cross.begin('moonster')).toBeFalse();
   const kept = JSON.parse(saved.get('foc.v1.purse')!); expect(kept.things).toEqual(['car:moonster', 'car:six']); expect(kept.coins).toBe(3390);
   saved.set('foc.v1.purse', before.get('foc.v1.purse')!); expect(saved).toEqual(before);
 });
 
-test('the old Moonster keeps its stickers through hand-back, a save and a fresh load', () => {
+test('the old Moonster keeps its stickers through a start, a save and a fresh load', () => {
   const saved = new Map([
     ['foc.v1.purse', JSON.stringify({ things: ['car:moonster'] })],
     ['foc.v1.settings', JSON.stringify({ car: 'moonster', cars: { moonster: { wrap: 'stars' } } })],
@@ -40,7 +40,7 @@ test('the old Moonster keeps its stickers through hand-back, a save and a fresh 
   const records = new Records(store), purse = new Purse(STAGES, () => null, store);
   const settings = records.settings();
   expect(settings.cars.moonster.wrap).toBe('stars');
-  records.saveSettings(purse.handBack(settings, false));
+  records.saveSettings(purse.mine(settings, false));
   expect(new Records(store).settings().cars.moonster.wrap).toBe('stars');
 });
 

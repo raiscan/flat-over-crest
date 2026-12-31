@@ -32,6 +32,7 @@
  * FILES: fonts come through `fetchBytes('ui/...')` of src/shared/files.ts. Styles are one <style id="foc-ui-style">.
  */
 
+import type { GuestState } from '../net/guest.ts';
 import type {
   CameraMode, CarId, CoDriverId, GarageBike, HornKind, PaceNote, PlaceId, Settings, ShedCar, StageData, StageSpec, SurfaceId, UiSound, Vehicle, VehicleState,
 } from '../contracts.ts';
@@ -59,7 +60,7 @@ export type InputDevice = 'keyboard' | 'gamepad' | 'mouse' | 'touch';
 
 export type UIScreen =
   | 'title' | 'who' | 'menu' | 'race' | 'hills' | 'strips' | 'tracks' | 'stages' | 'random' | 'ready' | 'garage' | 'shed' | 'setup' | 'stickers' | 'shop' | 'cups' | 'prize' | 'present' | 'options' | 'howto' | 'pad' | 'help'
-  | 'career' | 'privateer' | 'rwc' | 'rxwc' | 'dust' | 'two' | 'loading' | 'drive' | 'pause' | 'results' | 'hillScore' | 'slip' | 'replay' | 'photo';
+  | 'career' | 'privateer' | 'rwc' | 'rxwc' | 'dust' | 'together' | 'lobby' | 'loading' | 'drive' | 'pause' | 'results' | 'hillScore' | 'slip' | 'replay' | 'photo';
 
 /** what is written on a controller's buttons: letters; a cross, a circle, a square, a triangle (`older`: the same, with another word beside them); letters the other way round; nothing we know */
 export type PadSigns = 'letters' | 'shapes' | 'older' | 'turned' | 'plain';
@@ -140,37 +141,48 @@ export interface RaceInfo {
   notes: PaceNote[];
   record: StageRecord | null;
   ghost: boolean;
-  /** against the other player in the house: the gap is to them, nothing can be stopped or started again */
-  rival?: boolean;
+  /** against another player, who is called this: the gap is to them, nothing can be stopped or started again */
+  rival?: string;
   /** against a car that the computer drives: the gap is to this one */
   against?: string;
 }
 
-/** one of the two players, for the page they meet on */
-export interface TwoSide {
+/** one of those who play together, for the page they meet on */
+export interface PartySide {
+  /** out of our own list: nobody can write one */ name: string;
+  me: boolean; host: boolean;
   car: CarId; body?: string;
   /** false while the line to them is broken */ here: boolean;
   ready: boolean;
   /** seconds, in the race before */ time: number | null;
   /** gave up, or was not in it */ out: boolean;
+  /** was in it, and gave up */ stopped?: boolean;
   wins: number;
 }
-export interface TwoView {
-  /** somebody came with an older copy */ old?: boolean;
-  /** the line to the table; 'full': two others are sitting there */ line: 'off' | 'calling' | 'on' | 'full';
-  /** what to type on the other computer */ addresses: string[];
-  me: TwoSide | null; other: TwoSide | null;
-  stage: StageSpec | null;
-  /** with real cars: whoever has picked the stage has them on */ real: boolean;
+export interface PartyView {
+  /** the line to the host; 'full': all places are taken; 'build': they play another build; 'left': there is no host any more; 'silent': there never was an answer */ line: GuestState;
+  /** we are the host */ hosting: boolean;
+  me: PartySide | null; others: PartySide[];
+  /** how many places there are */ seats: number;
+  road: StageSpec | null;
+  /** with real cars: the host has them on */ real: boolean;
   phase: 'lobby' | 'loading' | 'race';
-  /** who won the race before; null: open, a dead heat, or there was none */ won: 'me' | 'other' | null;
+  /** who won the race before; null: open, a dead heat, or there was none */ won: PartySide | null;
+  /** ours */ name: string;
+  /** which build we play, as in the page (shared/build.ts); empty: nobody knows */ build: string;
+  theirBuild: string;
+  /** the games in the house, while the list is looked at */ games: PartyGame[];
 }
-export interface TwoHost {
-  view(): TwoView;
-  join(): void;
+export interface PartyGame { id: string; /** the host's */ name: string; road: string; players: number; seats: number; build: string; /** the same as ours */ same: boolean; driving: boolean }
+export interface PartyUI {
+  view(): PartyView;
+  /** looks for games, or no longer */ look(on: boolean): void;
+  newName(): void;
+  host(): void;
+  join(id: string): void;
   leave(): void;
   ready(on: boolean): void;
-  pick(spec: StageSpec): void;
+  /** the host's */ pick(spec: StageSpec): void;
   /** the race behind the page has been looked at long enough: back into the hall */
   rest(): void;
 }
@@ -371,10 +383,8 @@ export interface PhotoParams {
 export interface PurseView {
   readonly coins: number;
   readonly cups: Readonly<Record<CupId, Grade>>;
-  /** true for everything that belongs to everybody, too, and for what two players are lent at their table */
+  /** true for everything that belongs to everybody, too */
   has(thing: Thing): boolean;
-  /** the same without what is only lent at the table of two */
-  owns(thing: Thing): boolean;
   /** a truck that stands in the garage with a padlock and a price, now that its class is open */
   offers(car: CarId): boolean;
   /** a car that nobody has yet and somebody tries today */ readonly loan?: CarId | null;
@@ -522,8 +532,8 @@ export interface UIHost {
   read?(texts: string[]): void;
   /** interface sounds; the host passes them to the audio part */
   sound(sound: UiSound): void;
-  /** two players in one house; null or missing: this page does not come from a computer that lets two play */
-  two?: TwoHost | null;
+  /** playing together at home; null or missing: from here nobody can hear the house */
+  party?: PartyUI | null;
   /** the controllers */
   pad?: PadHost;
   /** the first click or key press has happened (unlock the audio) */
@@ -546,12 +556,12 @@ export interface GameUI {
   /** the player used this device for something other than navigation (for example drove with the controller); `signs`: what its buttons are called */
   setDevice(device: InputDevice, signs?: PadSigns): void;
 
-  /** move to a screen. 'loading' needs `{ spec }`, 'results' needs a ResultsData, 'two' takes what a race has just brought; the others need nothing. */
+  /** move to a screen. 'loading' needs `{ spec }`, 'results' needs a ResultsData, 'lobby' takes what a race has just brought; the others need nothing. */
   go(screen: 'loading', data: { spec: StageSpec; /** whoever is raced against */ against?: string; /** on a circuit: the one lap for the place on the grid */ heat?: boolean }): void;
   go(screen: 'results', data: ResultsData): void;
   go(screen: 'hillScore', data: HillResult): void;
   go(screen: 'slip', data: DragCard): void;
-  go(screen: 'two', earned?: Reward): void;
+  go(screen: 'lobby', earned?: Reward): void;
   go(screen: Exclude<UIScreen, 'loading' | 'results'>): void;
 
   /** `done` 0..1, `label` from the generator ("Laying the road", "Planting the forest" ...); `leave`: the player may go back from here (host.quit) */
@@ -582,8 +592,8 @@ export interface GameUI {
   setHudVisible(visible: boolean): void;
   /** the drag strip: the other one is home as well */
   slipChanged(): void;
-  /** something has changed at the table of two (UIHost.two.view()) */
-  twoChanged(): void;
+  /** something has changed about playing together (UIHost.party.view()) */
+  partyChanged(): void;
   /** straight from the wheel to photo mode; does nothing on any other screen */
   photo(): void;
   /** a small passing message at the bottom, for example 'Picture saved' */

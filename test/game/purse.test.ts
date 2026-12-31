@@ -38,7 +38,7 @@ describe('coins and cups', () => {
     // what the upload does to that page: another name for everything it keeps
     const dir = mkdtempSync(join(tmpdir(), 'purse-')), text = (await Bun.file('src/game/purse.ts').text()).replaceAll('foc.v1', 'foc.preview1').replaceAll("'../", `'${resolve('src').replaceAll('\\', '/')}/`);
     try { await Bun.write(join(dir, 'purse.ts'), text); const { Purse: Trying } = await import(join(dir, 'purse.ts')) as { Purse: typeof Purse }, at = shelf(), p = new Trying(STAGES, () => null, at.storage), had = p.coins; p.lend!(); p.lend!(); expect(p.coins).toBe(had + 200); expect([...at.kept.keys()]).toEqual(['foc.preview1.purse']); expect(new Trying(STAGES, () => null, at.storage).coins).toBe(had + 200);
-      const secret: CarId[] = [...CARS.filter(id => WON.has(`car:${id}`)), 'six']; expect(secret.length).toBe(5); expect(secret.some(id => p.owns(`car:${id}`))).toBe(false); p.spoil!(); p.spoil!(); for (const q of [p, new Trying(STAGES, () => null, at.storage)]) { expect(secret.every(id => q.owns(`car:${id}`))).toBe(true); expect(q.fresh).toEqual(secret); expect(q.coins).toBe(had + 200); } } finally { rmSync(dir, { recursive: true, force: true }); }
+      const secret: CarId[] = [...CARS.filter(id => WON.has(`car:${id}`)), 'six']; expect(secret.length).toBe(5); expect(secret.some(id => p.has(`car:${id}`))).toBe(false); p.spoil!(); p.spoil!(); for (const q of [p, new Trying(STAGES, () => null, at.storage)]) { expect(secret.every(id => q.has(`car:${id}`))).toBe(true); expect(q.fresh).toEqual(secret); expect(q.coins).toBe(had + 200); } } finally { rmSync(dir, { recursive: true, force: true }); }
   });
   test('four cars belong to everybody, every other one comes with a cup', () => {
     const { purse } = player();
@@ -103,25 +103,13 @@ describe('the shop', () => {
     expect(x.car).toBe('lama'); // the original is left alone
     for (const t of PRICE.keys()) purse.buy(t as Thing);
   });
-  test('at the table of two every car is lent, with stickers and metals, and stays there', () => {
-    const { purse, at, medals } = player(), alone = new Records(shelf().storage).settings(); alone.car = 'tarn'; alone.cars.tarn.wrap = 'bananas'; alone.cars.vesper.paint.primary = '#112233';
-    const there = structuredClone(purse.borrow(alone)); expect(there).toEqual(alone); expect(purse.borrow(there)).toBe(there); // a second time nothing happens
-    for (const t of PRICE.keys()) expect(purse.has(t as Thing), t).toBe(/^(car|wrap|paint):/.test(t) && !WON.has(t) /* a truck has a price and is lent to nobody all the same */); for (const t of PRICE.keys()) expect(purse.owns(t as Thing)).toBe(false);
-    there.car = 'baram'; there.cars.baram.wrap = 'poo'; there.cars.tarn.wrap = 'shark'; there.cars.vesper.wrap = 'stars'; there.cars.vesper.paint.primary = METAL_PAINT[0]; there.cars.vesper.plain = '#112233'; there.cars.tarn.paint.accent = '#445566'; there.cars.baram.fit.springs = 1;
-    expect(purse.allowed(there)).toEqual(there);
-    // a cup won there still brings its car, and nobody is paid for one that was only lent
-    for (const [id, m] of Object.entries(all('glen', 'gold'))) medals[id] = m; expect(purse.finish('gold', false).cups).toEqual([{ id: 'glen', grade: 3, coins: CUP_PAY[3], car: 'fubuki' }]); expect(purse.owns('car:fubuki')).toBe(true); expect(purse.owns('car:oni')).toBe(false);
-    // back in the normal game: what they came with, and whatever they chose that is theirs
-    const home = purse.handBack(there, false); expect(purse.has('car:baram')).toBe(false); expect(purse.allowed(home)).toEqual(home);
-    expect([home.car, home.cars.tarn.wrap, home.cars.baram.wrap, home.cars.vesper.wrap, home.cars.vesper.paint.primary, home.cars.tarn.paint.accent, home.cars.baram.fit.springs]).toEqual(['tarn', 'bananas', 'none', 'stars', '#112233', '#445566', 1]);
-    expect(purse.handBack(home, false)).toBe(home); // whoever was not there has nothing to give back
-    // the next time it all lies there again, but for what was chosen anew in between
-    home.cars.tarn.wrap = 'flames'; purse.buy('wrap:flames'); const again = purse.borrow(home);
-    expect([again.car, again.cars.baram.wrap, again.cars.vesper.paint.primary, again.cars.tarn.wrap]).toEqual(['baram', 'poo', METAL_PAINT[0], 'flames']);
-    // closed at the table: the next day begins with a car of their own, and at the table stands the other one
-    const next = player(medals, at).purse, morning = next.handBack(again, false); expect(morning.car).toBe('vesper'); expect(next.allowed(morning)).toEqual(morning); expect(next.borrow(morning).car).toBe('baram');
+  test('settings saved while cars were still lent to two players: only what is theirs is left of them', () => {
+    const { purse } = player(), saved = new Records(shelf().storage).settings(); purse.buy('wrap:flames'); const own = purse.allowed(saved);
+    saved.car = 'baram'; saved.cars.baram.wrap = 'poo'; saved.cars.tarn.wrap = 'flames'; saved.cars.vesper.paint.primary = METAL_PAINT[0]; saved.cars.tarn.paint.accent = '#445566'; saved.cars.baram.fit.springs = 1;
+    const now = purse.mine(saved, false); expect(purse.has('car:baram')).toBe(false); expect(purse.mine(now, false)).toEqual(now);
+    expect([now.car, now.cars.baram.wrap, now.cars.tarn.wrap, now.cars.vesper.paint.primary, now.cars.tarn.paint.accent, now.cars.baram.fit.springs]).toEqual(['vesper', 'none', 'flames', own.cars.vesper.paint.primary, '#445566', 1]);
     // the old banger belongs to whoever has begun the career
-    for (const begun of [true, false]) { const q = player().purse, x = structuredClone(q.borrow(alone)); x.car = 'pip'; expect(q.handBack(x, begun).car).toBe(begun ? 'pip' : 'tarn'); }
+    for (const begun of [true, false]) expect(purse.mine({ ...saved, car: 'pip' }, begun).car).toBe(begun ? 'pip' : 'vesper');
   });
   test('wiped means from the beginning, and a browser that keeps nothing still lets them play', () => {
     const p = player(all('glen', 'gold')); p.purse.buy('horn:cow'); for (const k of Object.keys(p.medals)) delete p.medals[k]; p.purse.reset();
@@ -161,20 +149,20 @@ test('two of them are for platinum: once round the island without fans under the
     const p = make(); expect(prizes(p)).toEqual([]); real['island-1'] = { platinum: 560, fair: false }; expect(prizes(p)).toEqual([]); // with fans it does not count
     real['island-1'] = { platinum: 560, fair: true }; expect(prizes(p)).toEqual([{ id: SECRET, grade: 3, coins: 0, car: 'midge' }]); expect(p.fresh).toEqual(['midge']); expect(prizes(p)).toEqual([]);
     for (const s of STAGES) real[s.id] ??= { platinum: 1, fair: false }; const last = STAGES.at(-1)!.id, kept = real[last]!; delete real[last]; expect(prizes(p)).toEqual([]); real[last] = kept; expect(prizes(p).map(c => c.car)).toEqual(['peregrine']);
-    const again = make(); expect(again.fresh).toEqual(['midge', 'peregrine']); expect(again.owns('car:peregrine')).toBe(true); expect(again.owns('car:gale')).toBe(false); expect(prizes(again)).toEqual([]);
+    const again = make(); expect(again.fresh).toEqual(['midge', 'peregrine']); expect(again.has('car:peregrine')).toBe(true); expect(again.has('car:gale')).toBe(false); expect(prizes(again)).toEqual([]);
   });
   // earned while it was still being built: it comes when it is there
-  const later = shelf(), purse = () => new Purse(STAGES, () => null, later.storage, () => false, () => ['midge']); await soon(['midge'], () => { expect(purse().owns('car:midge')).toBe(false); }); await soon([], () => { expect(purse().fresh).toEqual(['midge']); });
+  const later = shelf(), purse = () => new Purse(STAGES, () => null, later.storage, () => false, () => ['midge']); await soon(['midge'], () => { expect(purse().has('car:midge')).toBe(false); }); await soon([], () => { expect(purse().fresh).toEqual(['midge']); });
   // a record from before there were cars with fans says nothing of any car: it was an ordinary one, and the prize is there as soon as it is built
   const box = store(), old = new Records(() => box.storage); old.save('island-1.real', { best: 546, medal: 'gold', platinum: 560, splits: [546] }, null); const start = () => { const r = new Records(() => box.storage); return new Purse(STAGES, id => r.shown(id, false)?.medal, () => r.store, () => false, () => secrets(STAGES, id => r.get(kept(id, true)))); };
-  await soon(['midge'], () => { expect(start().owns('car:midge')).toBe(false); }); await soon([], () => { const p = start(); expect(p.fresh).toContain('midge'); expect(p.owns('car:midge')).toBe(true); expect(p.owns('car:peregrine')).toBe(false); });
+  await soon(['midge'], () => { expect(start().has('car:midge')).toBe(false); }); await soon([], () => { const p = start(); expect(p.fresh).toContain('midge'); expect(p.has('car:midge')).toBe(true); expect(p.has('car:peregrine')).toBe(false); });
 });
 
-test('the cars with the fans are won: nobody has them at first, nobody can buy or borrow one, and once given they stay', () => {
+test('the cars with the fans are won: nobody has them at first, nobody can buy one, and once given they stay', () => {
   const kept = new Map<string, string>(), store = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); } }, p = new Purse(STAGES, () => null, () => store), fans = CARS.filter(id => CAR_SPEC[id].fan); expect(fans).toEqual(['midge', 'gale', 'peregrine']); p.earn(1000);
-  for (const id of fans) { for (const thing of [`car:${id}`, `engine:${id}:1`, `engine:${id}:3`] as const) { expect(PRICE.has(thing)).toBe(false); expect(p.owns(thing)).toBe(false); expect(p.buy(thing)).toBe(false); } } expect(p.coins).toBe(START + 1000);
-  const s = structuredClone(DEFAULTS); s.car = 'gale'; s.cars.gale.fit.engine = 3; expect(p.allowed(s).car).toBe('vesper'); expect(p.borrow(s).car).toBe('gale'); expect(p.has('car:dorata')).toBe(true); expect(p.has('car:gale')).toBe(false); p.handBack(s, true);
-  p.give('gale'); expect(p.fresh).toContain('gale'); for (const q of [p, new Purse(STAGES, () => null, () => store)]) { expect(q.owns('car:gale')).toBe(true); expect(q.allowed(s).car).toBe('gale'); expect(q.allowed(s).cars.gale.fit.engine).toBe(0); expect(q.owns('car:midge')).toBe(false); }
+  for (const id of fans) { for (const thing of [`car:${id}`, `engine:${id}:1`, `engine:${id}:3`] as const) { expect(PRICE.has(thing)).toBe(false); expect(p.has(thing)).toBe(false); expect(p.buy(thing)).toBe(false); } } expect(p.coins).toBe(START + 1000);
+  const s = structuredClone(DEFAULTS); s.car = 'gale'; s.cars.gale.fit.engine = 3; expect(p.allowed(s).car).toBe('vesper');
+  p.give('gale'); expect(p.fresh).toContain('gale'); for (const q of [p, new Purse(STAGES, () => null, () => store)]) { expect(q.has('car:gale')).toBe(true); expect(q.allowed(s).car).toBe('gale'); expect(q.allowed(s).cars.gale.fit.engine).toBe(0); expect(q.has('car:midge')).toBe(false); }
 });
 
 test('the garage is a ladder: what everybody has, what is for sale, the motorbikes, what comes with a cup, what can only be won, and the golden ones at the end; in each the slowest first', () => {

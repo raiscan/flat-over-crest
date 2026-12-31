@@ -122,11 +122,10 @@ test('where no keys are found the results still tell the tricks and what went ov
   expect([s.knocks, s.splashes, s.has('royal'), s.has('fishtank')]).toEqual([0, 0, false, false]);
 });
 
-test('the table lends them, the shop cannot sell them or put parts on them', () => {
+test('the shop cannot sell them or put parts on them, and nobody gets one for nothing', () => {
   const { store } = shelf(), shed = new Shed(store), purse = new Purse(STAGES, () => null, store, undefined, undefined, shed);
-  const s = structuredClone(DEFAULTS); s.car = 'tarn'; const there = purse.borrow(s);
-  for (const id of SHED) expect(purse.has(`car:${id}`)).toBe(true);
-  there.car = 'potato'; expect(purse.handBack(there, false).car).toBe('tarn'); expect(purse.buy('car:potato')).toBe(false);
+  const s = structuredClone(DEFAULTS); expect(SHED.filter(id => purse.has(`car:${id}`))).toEqual(['runnerbean']);
+  s.car = 'potato'; expect(purse.mine(s, false).car).toBe('vesper'); expect(purse.buy('car:potato')).toBe(false);
   s.car = 'potato'; s.cars.potato.fit = { tyres: 'snow', engine: 3, springs: 1, gears: 1 };
   expect(purse.allowed(s).car).toBe('vesper'); shed.open('potato'); expect(purse.allowed(s).car).toBe('potato'); expect(purse.allowed(s).cars.potato.fit).toEqual(DEFAULTS.cars.potato.fit);
 });
@@ -135,7 +134,7 @@ test('a motorbike found in the shed before it moved is its owner’s in the gara
   const { map, store } = shelf(), text = JSON.stringify({ v: 1, cars: ['royal', 'conker', 'potato', 'mousetrap'], last: 'tarn', tried: ['mousetrap', 'royal'], knocks: 12, splashes: 3, times: { 'royal/glen-1': 74, 'conker/glen-1': 131.5, 'mousetrap/terra-1': 118 } });
   map.set('foc.v1.shed', text); const shed = new Shed(store), purse = new Purse(STAGES, () => null, store, undefined, undefined, shed);
   expect(SHED.filter(id => shed.has(id))).toEqual(['runnerbean', 'royal', 'potato']); expect([shed.last, shed.knocks, shed.splashes, shed.tried('royal')]).toEqual(['tarn', 12, 3, true]);
-  expect(BIKES.filter(id => purse.owns(`car:${id}`))).toEqual(['conker', 'mousetrap']); expect(BIKES.filter(id => new Purse(STAGES, () => null, shelf().store, undefined, undefined, new Shed(shelf().store)).owns(`car:${id}`))).toEqual(['conker'] /* everybody has that one */); expect([shed.best('conker', 'glen-1'), shed.best('mousetrap', 'terra-1')]).toEqual([131.5, 118]);
+  expect(BIKES.filter(id => purse.has(`car:${id}`))).toEqual(['conker', 'mousetrap']); expect(BIKES.filter(id => new Purse(STAGES, () => null, shelf().store, undefined, undefined, new Shed(shelf().store)).has(`car:${id}`))).toEqual(['conker'] /* everybody has that one */); expect([shed.best('conker', 'glen-1'), shed.best('mousetrap', 'terra-1')]).toEqual([131.5, 118]);
   expect(map.get('foc.v1.shed')).toBe(text);
   // nobody pays for it twice, it can be driven, and its book goes on
   const coins = purse.coins; expect(purse.buy('car:mousetrap')).toBe(true); expect(purse.coins).toBe(coins); const s = structuredClone(DEFAULTS); s.car = 'mousetrap'; expect(purse.allowed(s).car).toBe('mousetrap'); s.car = 'billycan'; expect(purse.allowed(s).car).toBe('vesper');
@@ -260,16 +259,16 @@ test('the third flower buys nothing, opens both doors and waits through a closed
   const { map, store } = shelf(), a = new Shed(store);
   const purse = (shed: Shed) => new Purse(STAGES, () => null, store, undefined, undefined, shed);
   const p = purse(a), coins = p.coins;
-  expect(p.owns('car:moonster')).toBeFalse();
+  expect(p.has('car:moonster')).toBeFalse();
   for (const body of ['pickup', 'lordcone', 'overbite']) a.catchRose('pogo', body);
   p.roses();
-  expect(p.owns('car:moonster')).toBeTrue(); expect(a.has('stilts')).toBeTrue();
+  expect(p.has('car:moonster')).toBeTrue(); expect(a.has('stilts')).toBeTrue();
   expect(p.coins).toBe(coins); expect(p.fresh).toEqual([]); expect(a.pending).toBeTrue();
   map.delete(cash); // closed between the two writes
-  const b = new Shed(store); expect(purse(b).owns('car:moonster')).toBeTrue();
+  const b = new Shed(store); expect(purse(b).has('car:moonster')).toBeTrue();
   expect(b.pending).toBeTrue(); b.uncover(); expect(new Shed(store).pending).toBeFalse();
   p.reset(); a.reset(); const empty = new Shed(store);
-  expect(purse(empty).owns('car:moonster')).toBeFalse(); expect(empty.roses).toBe(0);
+  expect(purse(empty).has('car:moonster')).toBeFalse(); expect(empty.roses).toBe(0);
 });
 
 test('a key from the old cup is enough. Cheat works only after the first flower', () => {
@@ -277,10 +276,10 @@ test('a key from the old cup is enough. Cheat works only after the first flower'
   const purse = () => new Purse(STAGES, () => null, store, undefined, undefined, a);
   map.set(cash, JSON.stringify({ coins: 25, things: ['car:moonster'] }));
   const p = purse();
-  expect(p.owns('car:moonster')).toBeTrue(); expect(a.has('stilts')).toBeTrue();
+  expect(p.has('car:moonster')).toBeTrue(); expect(a.has('stilts')).toBeTrue();
   expect(a.roses).toBe(0); expect(a.pending).toBeFalse();
   p.reset(); a.reset(); expect(a.cheatRose()).toBeFalse();
   a.catchRose('sixpence', 'pickup'); expect(a.cheatRose()).toBeTrue();
-  expect(purse().owns('car:moonster')).toBeTrue(); expect(a.pending).toBeTrue();
+  expect(purse().has('car:moonster')).toBeTrue(); expect(a.pending).toBeTrue();
   a.uncover(); expect(a.cheatRose()).toBeFalse(); expect(a.pending).toBeFalse();
 });

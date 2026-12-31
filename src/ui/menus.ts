@@ -295,7 +295,7 @@ export class RaceMenu extends Doors {
       ...(ctx.host.privateer.on ? [] : [{ name: 'Rival', blurb: 'You against another car. Bumping is allowed!', act: () => { rivalry.on = true; ctx.open('stages', true); } }]),
       ...(CAR_SPEC.pip.soon ? [] : [{ name: 'Career', blurb: ctx.host.privateer.on ? 'Your own car, your own money, your own fault.' : 'Start with an old banger and work your way up to the World Cup.', act: () => ctx.open(ctx.host.privateer.on ? 'privateer' : 'career') }]), // it begins with that car
       { name: 'Cups', blurb: 'Win cups, and get new cars.', shields: ctx.host.rxwc.roads.length ? ['rwc', 'rxwc'] : ['rwc'], act: () => ctx.open('cups', true) },
-      ...(ctx.host.two ? [{ name: 'Two players', blurb: 'Two computers, one road. Race each other.', act: () => ctx.open('two') }] : []),
+      ...(ctx.host.party ? [{ name: 'Play together', blurb: 'Race a friend at home.', act: () => ctx.open('together') }] : []),
       { name: 'Hill climb', blurb: 'Ride a bike straight up a hill or race the clock on the mountain road.', act: () => ctx.open('hills') },
       { name: 'Drag race', blurb: 'Two lanes and one green light. Change gear when it tells you to!', act: () => ctx.open('strips') },
       { name: 'Random stage', blurb: 'A brand-new road from a few words. Give the code to a friend and race the same one.', act: () => ctx.open('random', true) },
@@ -432,7 +432,7 @@ export class OptionsScreen implements Screen {
     const lend = (): FormRow => { const { purse, privateer } = ctx.host, got = () => { ctx.host.sound('coin'); this.tabs[3].form.update(); }; return privateer.on
       ? { label: 'Another £5,000', help: 'Only on this test page: for looking at dear cars and parts today. Press again for more.', value: () => `${pounds(privateer.book.money)} now`, act: () => { privateer.book.tin(); got(); } }
       : { label: 'Another 100 coins', help: 'Only on this test page: for driving every car today. Press again for more.', value: () => `${purse.coins} now`, act: () => { purse.lend?.(); got(); } }; };
-    const spoil: FormRow = { label: 'The secret cars', help: 'Only on this test page, and it spoils the surprise. In the game itself they have to be won.', value: () => ([...CARS, CROSS_PRIZE].every(id => !WON.has(`car:${id}`) || ctx.host.purse.owns(`car:${id}`)) ? 'Yours' : 'Unwrap them'), act: () => { ctx.host.purse.spoil?.(); ctx.host.sound('coin'); this.tabs[3].form.update(); } };
+    const spoil: FormRow = { label: 'The secret cars', help: 'Only on this test page, and it spoils the surprise. In the game itself they have to be won.', value: () => ([...CARS, CROSS_PRIZE].every(id => !WON.has(`car:${id}`) || ctx.host.purse.has(`car:${id}`)) ? 'Yours' : 'Unwrap them'), act: () => { ctx.host.purse.spoil?.(); ctx.host.sound('coin'); this.tabs[3].form.update(); } };
     const controller: FormRow = { label: 'Controller', help: 'See what the game makes of yours, or show it a new one: a steering wheel, for example.', act: () => ctx.open('pad', true) };
     // nobody changes cars in the middle of a run
     this.gameRows = () => [...ctx.racing() ? [] : [garage, real], ...ctx.host.pad ? [controller] : [], ...ctx.racing() ? [] : [grown()], ...ctx.host.purse.lend ? [lend()] : [], ...ctx.host.purse.spoil && !ctx.host.privateer.on && !ctx.racing() ? [spoil] : [], reset()];
@@ -513,7 +513,9 @@ export class RandomScreen implements Screen {
   private spec: StageSpec | null = null;
   private serial = 0;
   private timer = 0;
-  constructor(private ctx: Ctx, private start: (spec: StageSpec) => void) {
+  private go: FormRow = { label: 'Drive it', gap: true, act: () => { if (this.spec) this.start(this.spec); } };
+  /** `taking`: it is chosen for the lobby, and not driven at once */
+  constructor(private ctx: Ctx, private start: (spec: StageSpec) => void, private taking: () => boolean = () => false) {
     const rows: FormRow[] = [
       { label: 'Code', help: 'Any words will do. The same words always make the same road, on any machine.',
         input: { get: () => this.code, set: v => { this.code = v; this.changed(); }, max: 24 } },
@@ -524,7 +526,7 @@ export class RandomScreen implements Screen {
         step: d => { this.len = (this.len + d + LENGTHS.length) % LENGTHS.length; this.changed(); } },
       { label: 'Road', help: 'From wide and flowing to narrow, twisty and bumpy.', value: () => difficultyWord(DIFFS[this.diff]),
         step: d => { this.diff = Math.min(DIFFS.length - 1, Math.max(0, this.diff + d)); this.changed(); } },
-      { label: 'Drive it', gap: true, act: () => { if (this.spec) this.start(this.spec); } },
+      this.go,
     ];
     this.form = new Form(ctx, rows);
     this.prompts = new Prompts(ctx);
@@ -539,7 +541,7 @@ export class RandomScreen implements Screen {
   get typing(): boolean { return this.form.typing; }
   place(): PlaceId | null { return this.spec ? this.spec.place : null; }
   refresh(): void { this.prompts.set([{ nav: 'ok', label: 'Choose' }, { nav: 'left', label: 'Change' }, { nav: 'back', label: 'Back' }]); }
-  enter(): void { this.form.focus(1, false); this.changed(); }
+  enter(): void { this.go.label = this.taking() ? 'Take it' : 'Drive it'; this.form.focus(1, false); this.changed(); }
   private changed(): void {
     this.form.update();
     const place = this.placeIdx < 0 ? undefined : RANDOM[this.placeIdx];
@@ -619,7 +621,7 @@ export class GarageScreen implements Screen {
   private take(id: CarId): void {
     const { ctx } = this; if (id === ctx.settings().car) return;
     this.cover();
-    const kept = this.mine(id) && ctx.bound() !== 'any'; ctx.change(x => { x.car = id; if (kept) x.taken[this.kind] = id; }); // at the table of two it is for the next race there, and neither memory is touched
+    const kept = this.mine(id) && ctx.bound() !== 'any'; ctx.change(x => { x.car = id; if (kept) x.taken[this.kind] = id; }); // the mountain takes anything, and neither memory is touched
     if (CAR_SPEC[id].paint !== 'colours') ctx.host.sound('medal'); // the golden ones arrive with a little fanfare
     if (this.mine()) this.last = id;
     this.doors(!!CAR_SPEC[id].doors); this.showCar();
@@ -674,7 +676,7 @@ export class GarageScreen implements Screen {
           const { car, cars } = ctx.settings(); if (!monster(car)) return;
           const list = rack(car), current = bodyFor(car, this.covered ? 'matador' : cars[car].body)!;
           let next = cycle(list, current, d);
-          if (next.id === 'matador' && !ctx.host.purse.owns('car:moonster')) {
+          if (next.id === 'matador' && !ctx.host.purse.has('car:moonster')) {
             if (underCover(ctx.host)) { this.cover(true); this.showCar(); return; }
             next = cycle(list, next, d);
           }

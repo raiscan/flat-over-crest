@@ -93,8 +93,8 @@ test('one car flying over the other does not touch it', () => {
 /** The same two computers with everything the game has in between: poses sixty times a second, `delay` ms on the way, blended and carried forward. */
 function wired(kinds: [CarId, CarId], delay: number, phase = 0) {
   const cars = kinds.map(id => fixture().vehicle(id)) as [Vehicle, Vehicle], events: [SimEvent[], SimEvent[]] = [[], []];
-  const duels = kinds.map(() => { const d = new Duel([], 'ws://nowhere', { start() {}, off() {}, changed() {} }, () => 0); d.rival.clear(1500); return d; }), way: { at: number; to: number; bytes: ArrayBuffer }[] = [];
-  let frame = 60, ticks = [120, 120];
+  const duels = kinds.map(() => { const d = new Duel({ start() {}, off() {}, changed() {} }, { home: { look() {}, host() {}, knock: () => Promise.reject(new Error('nobody')) }, exchange: { call() { throw new Error('nobody'); }, answer: () => Promise.reject(new Error('nobody')) }, build: '', time: () => 0 }); d.rival.clear(1500); return d; }), way: { at: number; to: number; bytes: ArrayBuffer }[] = [];
+  let frame = 60, sent = 0, ticks = [120, 120];
   return {
     cars, events, duels,
     run(seconds: number, a: Controls, b: Controls, each?: (time: number) => void) {
@@ -104,7 +104,7 @@ function wired(kinds: [CarId, CarId], delay: number, phase = 0) {
         for (let k = 0; k < way.length; k++) if (way[k].to === i && way[k].at <= stamp) duels[i].rival.take(way.splice(k--, 1)[0].bytes, 1, 0);
         duels[i].update(stamp-TICK*1000, () => 0); car.meet(duels[i].body(late-TICK), kinds[1-i], duels[i].lag);
         let acc = late; for (; acc >= TICK-1e-9; acc -= TICK) { car.step(TICK, i ? b : a, events[i]); ticks[i]++; }
-        way.push({ at: stamp+delay, to: 1-i, bytes: writePose({ at: stamp-acc*1000, race: 1, signals: 0, jump: 0 }, car.state) });
+        way.push({ at: stamp+delay, to: 1-i, bytes: writePose({ at: stamp-acc*1000, race: 1, signals: 0, jump: 0, no: sent++ }, car.state) });
         if (i) each?.(stamp/1000);
       }
     },
