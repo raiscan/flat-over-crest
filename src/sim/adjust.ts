@@ -1,5 +1,6 @@
 /** The rolling road and the car get the same adjustments. Everything works on fresh copies from the workshop,
  * never on the maker's tables. A control does nothing if the part it came with has been sold. */
+import { isTruck } from '../contracts';
 import { saturate } from '../shared/mathx';
 import { EXTRA, offered, extraPrice, trade, type Extra, type Kit, dial, type Equipment } from '../shared/privateer/specials';
 import { lineOf, type PrivateCar } from '../shared/privateer/cars';
@@ -18,8 +19,8 @@ function layout(d: Drive) {
 /** Missing hardware. The part that needs it must come off before it can go back in the shed. */
 export function missingKit(m: Motor, kit: Kit, base: Drive, fitting?: Extra): string {
   // Between the two measured curves even the first injectors get a fraction of the
-  // works boost. That is not a turbine to bolt a wastegate to.
-  const fitted = lineOf(m.id).diesel ? !!ROAD[m.id]?.turbo?.[0] || (m.parts.engine ?? 0) >= 2 : !!base.turboShare;
+  // works boost. That is not a turbine to bolt a wastegate to. A truck was born with one.
+  const fitted = lineOf(m.id).diesel && !isTruck(m.id) ? !!ROAD[m.id]?.turbo?.[0] || (m.parts.engine ?? 0) >= 2 : !!base.turboShare;
   const turbo = kit.charger ? turbine(kit.charger) : fitted;
   const charged = turbo || kit.charger || lineOf(m.id).blower;
   const drive = kit.drive ?? layout(base), rear = lineOf(m.id).rearEngine;

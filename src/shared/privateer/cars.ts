@@ -22,8 +22,8 @@ export interface Line {
   /** pounds for a tidy one */ price: number;
   /** what its parts cost: 1 is the price list in parts.ts */ dear: number;
   /** as the dealer sold it: weight with two people in it (a bike: with nobody on it), power, seconds for a change of gear */ kg: number; kw: number; shift: number;
-  /** a bike: its power with each of the three engine parts, kW. It is sold with all it has in the normal game; how much is left to find depends on what it is */ tuned?: readonly [number, number, number];
-  /** a bike: what can be fitted to its engine, where that is not a chip, cams and injectors */ mill?: 'carbs' | 'racer';
+  /** a bike or a truck: its power with each of the three engine parts, kW. It is sold with all it has in the normal game; how much is left to find depends on what it is */ tuned?: readonly [number, number, number];
+  /** a bike or a truck: what can be fitted to its engine, where that is not the usual */ mill?: 'carbs' | 'racer';
   /** a bike: its exhaust sends the fresh fuel back in, so nothing else may stand in the pipe or push from the other side */ twoStroke?: true;
   /** 0 a small car, 1 a good one, 2 the best its maker had. New technology comes to the dear ones first */ grade: 0 | 1 | 2;
   /** it had this from the first day, long before the others */ also?: readonly SystemId[];
@@ -102,7 +102,7 @@ export const LINES: Record<PrivateCar, Line> = {
   gale: { rearEngine: true, years: [2020, 2025], price: 70000, dear: 1.7, kg: 1080, kw: 488, shift: .1, grade: 2, sportsTyres: true, often: .2, spots: 2, said: 'Three seats. You get the good one.' },
   midge: { newOnly: true, years: [2022, 2025], price: 140000, dear: 2.2, kg: 1530, kw: 620, shift: .14, grade: 2, sportsTyres: true, often: .2, said: 'It will pick up the drive if you let it.' },
   peregrine: { newOnly: true, rearEngine: true, years: [2010, 2014], price: 125000, dear: 2, kg: 740, kw: 880, shift: .07, grade: 2, sportsTyres: true, often: .15, unassisted: true, last: FLOOR, spots: 2, said: 'Only flown at weekends.' },
-  // Bikes, quads and trucks from the garage of the ordinary game. A bike weighs what it does there, without its `rider`, and is as strong; a truck is nine hundredths heavier and a fifth weaker.
+  // Bikes, quads and trucks from the garage of the ordinary game. They weigh what they do there, a bike without its `rider`, and are as strong; all but the Daft, which is nine hundredths heavier and a fifth weaker.
   billycan: { unassisted: true, airCooled: true, years: [1977, 1984], price: 2400, dear: 0.5, kg: 155, kw: 23.2, tuned: [24.7, 28.3, 31.3], mill: 'carbs', shift: 0.24, grade: 1, often: .2, last: ['Screen and hand guards', 'The wind goes round you now, and so do the brambles.'], said: 'Has seen the desert. Some of it is still inside.' },
   conker: { unassisted: true, airCooled: true, years: [1971, 1977], price: 650, dear: 0.3, kg: 108, kw: 11.3, tuned: [12.4, 13.5, 14.7], twoStroke: true, shift: 0.2, grade: 0, often: .2, last: ['Screen and hand guards', 'The wind goes round you now, and so do the brambles.'], said: 'Little blue cloud included.' },
   mousetrap: { unassisted: true, years: [1983, 1992], price: 1500, dear: 0.45, kg: 90, kw: 22.7, tuned: [23.4, 24.5, 25.2], twoStroke: true, shift: 0.1, grade: 1, often: .2, last: ['Screen and hand guards', 'The wind goes round you now, and so do the brambles.'], said: 'Starts on the third kick, or bites.' },
@@ -120,10 +120,10 @@ export const LINES: Record<PrivateCar, Line> = {
   bog: { unassisted: true, years: [2004, 2005], price: 7000, dear: 0.8, kg: 390, kw: 64.51, tuned: [70.1, 73.1, 77.6], shift: 0.22, grade: 1, often: .2, last: ['Screen and hand guards', 'The wind goes round you now, and so do the brambles.'], said: 'The winch works. Ask me how I know.' },
   six: { unassisted: true, years: [1998, 2002], price: 32000, dear: 1.5, kg: 457, kw: 201.5, tuned: [203.6, 206.6, 209.6], mill: 'racer', shift: 0.11, grade: 2, often: .2, last: ['Screen and hand guards', 'The wind goes round you now, and so do the brambles.'], said: 'Six new tyres. You will hear about it.' },
   daft: { diesel: true, years: [1988, 1989], price: 64000, dear: 2.2, kg: 11450, kw: 1166, shift: 0.31, grade: 2, often: .2, last: ['Side boards', 'They keep the wind out from under it, and the sheep.'], said: 'No longer needed for furniture.' },
-  leek: { diesel: true, years: [1986, 1993], price: 9000, dear: 1.2, kg: 6980, kw: 176, shift: 0.41, grade: 0, often: .2, last: ['Side boards', 'They keep the wind out from under it, and the sheep.'], said: 'Mud is original.' },
-  grandad: { diesel: true, years: [1954, 1964], price: 7000, dear: 1.1, kg: 8280, kw: 211, shift: 0.61, grade: 0, often: .2, last: ['Side boards', 'They keep the wind out from under it, and the sheep.'], said: 'He starts when he is ready.' },
-  millepiedi: { diesel: true, years: [1987, 1995], price: 17000, dear: 1.5, kg: 10460, kw: 257, shift: 0.37, grade: 1, often: .2, last: ['Side boards', 'They keep the wind out from under it, and the sheep.'], said: 'All six wheels go round.' },
-  kitchensink: { diesel: true, years: [1985, 1995], price: 19000, dear: 1.6, kg: 10900, kw: 276, shift: 0.51, grade: 1, often: .2, last: ['Side boards', 'They keep the wind out from under it, and the sheep.'], said: 'Everything you see is included.' },
+  leek: { diesel: true, years: [1986, 1993], price: 9000, dear: 1.2, kg: 6400, kw: 226, tuned: [244, 275.7, 305.1], shift: 0.41, grade: 0, often: .2, last: ['Side boards', 'They keep the wind out from under it, and the sheep.'], said: 'Mud is original.' },
+  grandad: { diesel: true, years: [1954, 1964], price: 7000, dear: 1.1, kg: 7600, kw: 270.2, tuned: [302.6, 372.9, 432.3], shift: 0.61, grade: 0, often: .2, last: ['Side boards', 'They keep the wind out from under it, and the sheep.'], said: 'He starts when he is ready.' },
+  millepiedi: { diesel: true, years: [1987, 1995], price: 17000, dear: 1.5, kg: 9600, kw: 329.9, tuned: [369.5, 455.3, 527.8], shift: 0.37, grade: 1, often: .2, last: ['Side boards', 'They keep the wind out from under it, and the sheep.'], said: 'All six wheels go round.' },
+  kitchensink: { diesel: true, years: [1985, 1995], price: 19000, dear: 1.6, kg: 10000, kw: 353.4, tuned: [395.8, 487.7, 565.4], shift: 0.51, grade: 1, often: .2, last: ['Side boards', 'They keep the wind out from under it, and the sheep.'], said: 'Everything you see is included.' },
   feedbag: { years: [1982, 1985], price: 600, dear: 0.3, kg: 1070, kw: 50, shift: 0.466, grade: 0, pod: 'lamp_pod', spots: 2, said: 'Two coats of paint. The other one is blue.' },
 };
 export const lineOf = (id: PrivateCar): Line => LINES[id];

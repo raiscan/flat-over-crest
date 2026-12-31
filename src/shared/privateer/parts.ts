@@ -86,6 +86,8 @@ const OIL: typeof MAINS = {
     { name: 'Works diesel', line: 'A rebuilt pump, reshaped inlets and a matched turbo. It keeps pulling where the old one ran out of breath.' },
   ] },
 };
+/** a truck came with a turbo */
+const BIGGER = { name: 'Bigger turbocharger', line: 'It packs in far more air than the old one. The new injectors have the fuel for it.' };
 /** the road car has drive in front only */
 const FRONT: typeof MAINS = {
   diffs: { name: 'Drive', steps: [
@@ -163,7 +165,7 @@ export function groupOf(id: PrivateCar, g: GroupId): Group {
     if (body && !i && (car.doorless || id === 'moonster' || id === 'turnip')) return { ...s, ...STRIP };
     if (body && car.doorless && i === 1) return { ...s, line: 'Light panels in place of the old ones. Stripes and a number, in colours of your own.' };
     if (last && i === all.steps.length - 1) return { ...s, name: last[0], line: last[1] };
-    return { ...s, ...own?.steps[i] };
+    return { ...s, ...own?.steps[i], ...(isTruck(id) && g === 'engine' && i === 1 && BIGGER) };
   }) };
 }
 
