@@ -1622,7 +1622,7 @@ class Rally {
     const scene = this.scene, car = this.pictured, rig = this.rig!, stage = this.current!.stage, state = this.phase;
     const isPhoto = this.screen === 'photo', replay = state === 'replay';
     const view = isPhoto ? 'photo' : replay ? REPLAY_VIEWS[this.replayView].mode
-      : state === 'menu' || this.screen === 'loading' ? 'menu' : state === 'intro' ? 'intro' : this.mode;
+      : state === 'menu' || this.screen === 'loading' ? 'menu' : state === 'intro' ? 'intro' : this.strip?.cord ? 'chute' : this.mode;
     for (let i = 0; i < this.events.length; i++) {
       const event = this.events[i];
       if (event.type === 'trick' && event.what === 'jack' && car.shed?.[2] && state === 'running') {

@@ -7,7 +7,7 @@ import { follow } from './catching.ts';
 import { factsOf } from '../shared/places.ts';
 
 export const DRIVE_CAMERAS: readonly CameraMode[] = ['chase', 'far', 'bonnet', 'bumper', 'cockpit'];
-export type ViewMode = CameraMode | 'intro' | 'photo' | 'helicopter';
+export type ViewMode = CameraMode | 'intro' | 'photo' | 'helicopter' | /** behind the line of the strip: back at the machine and its parachute */ 'chute';
 const RAD = Math.PI / 180;
 /** how far the right stick turns the view, and how quickly: nine tenths of the way take 0.28 seconds */
 const ASIDE = 30 * RAD, ASIDE_PACE = 14;
@@ -345,7 +345,7 @@ export class CameraRig {
     const roof = this.car === CAR_SPEC.runnerbean, rack = this.car === CAR_SPEC.royal, board = this.car === CAR_SPEC.piggyback;
     head[0] = p[0]; head[1] = p[1] + (roof ? 1.36 : board ? 1.44 : bodyHeight * 0.63); head[2] = p[2];
     let fov = 50, bank = 0, near = 0.075, round = 0;
-    view.mode = mode === 'intro' ? 'menu' : mode === 'helicopter' || mode === 'photo' ? 'replay' : mode;
+    view.mode = mode === 'intro' ? 'menu' : mode === 'helicopter' || mode === 'photo' || mode === 'chute' ? 'replay' : mode;
 
     if (isOnboard && !(hill && car.shed?.[1])) {
       const chair = roof ? car.shed : undefined, van = rack ? car.shed : undefined;
@@ -400,6 +400,10 @@ export class CameraRig {
         fov = 70;
       }
       near = 0.07;
+    } else if (mode === 'chute') { // ahead of it, between its lane and the wall, with a long lens: the parachute is ten metres further off than the machine and has to be as big
+      const sin = Math.sin(this.heading), cos = Math.cos(this.heading), before = bodyLength / 2 + 9.5, after = bodyLength / 2 + 5.5;
+      arm[0] = Math.max(p[0] - sin * before - cos * 3.5, -4.2); arm[1] = p[1] + 2.1; arm[2] = p[2] - cos * before + sin * 3.5;
+      aim[0] = p[0] + sin * after; aim[1] = p[1] + 1.75; aim[2] = p[2] + cos * after; fov = 34;
     } else if (mode === 'photo' || mode === 'intro') {
       const angle = mode === 'intro' ? this.introHeading + lerp(1.12, 0.16, intro) : this.heading + this.pan;
       const distance = mode === 'photo' ? this.radius * Math.cos(this.tilt) : lerp(6.3, 5.4, intro) + rope * intro + long * 2.4;
