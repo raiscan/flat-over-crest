@@ -2,7 +2,7 @@
  * A drag race: two lanes, each with lights and a clock of its own. One has to be quick off the line and change gear on the light.
  * No pages and no pictures in here, because tools/drag.ts times every machine with the same code.
  */
-import { Surface, type Aids, type CarId, type Controls, type Ground, type RivalFrame, type SimEvent, type StageData, type StageSpec, type StripView, type Vehicle, type VehicleState } from '../contracts.ts';
+import { Surface, isDragster, type Aids, type CarId, type Controls, type Ground, type RivalFrame, type SimEvent, type StageData, type StageSpec, type StripView, type Vehicle, type VehicleState } from '../contracts.ts';
 import type { Change, Slip } from '../shared/drag.ts';
 import { stripFit } from '../shared/fit.ts';
 import type { Foe } from '../shared/foes.ts';
@@ -24,6 +24,8 @@ export const LAG = .27;
 const EARLY = .15, PERFECT = .2, LATE = .7;
 /** Twenty metres is where a start shows. */
 export const FIRST = 20;
+/** So many seconds behind the line the computer pulls its parachute. The player may do it at once, and whoever forgets gets it all the same. */
+export const CORD = 1.1, FORGOTTEN = 2.4;
 
 export interface Rules { /** who lets go of the brake too soon has lost */ strict: boolean; /** every gear by hand */ byHand: boolean }
 const EASY: Rules = { strict: false, byHand: false };
@@ -51,13 +53,13 @@ export class Lane {
   readonly length: number;
   /** where its middle stands when its nose is at the line */ readonly from: number;
   private readonly c: Controls = { steer: 0, throttle: 0, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false };
-  private readonly slow: number; private readonly top: number; /** its two pedals are those of a push bike */ readonly feet: boolean;
+  private readonly slow: number; private readonly top: number; /** its two pedals are those of a push bike */ readonly feet: boolean; /** too fast for brakes: it has a parachute */ readonly chute: boolean;
   private braked = false; private keen = false; private hand = false;
   private gear = 1; private was = 0; private rate = 0; private late = 0;
 
   constructor(readonly vehicle: Vehicle, private readonly tuning: Tuning, stage: Pick<StageData, 'spec'>, id: CarId, readonly d = 0, private readonly rules = EASY) {
     this.car = vehicle.state; this.length = distanceOf(stage.spec); this.from = -bodyOf(id).end;
-    const { drive } = tuning; this.feet = id === 'secondwind'; this.slow = drive.shiftTime; this.top = tuning.electric ? 1 : drive.speeds.length - 1;
+    const { drive } = tuning; this.feet = id === 'secondwind'; this.chute = isDragster(id); this.slow = drive.shiftTime; this.top = tuning.electric ? 1 : drive.speeds.length - 1;
     vehicle.setAutoGears(false); vehicle.place(this.from, d); vehicle.setHeld(true);
   }
 
@@ -72,7 +74,7 @@ export class Lane {
   /** One step; `now` is the race's clock at its end. */
   step(dt: number, now: number, hands: Controls, events: SimEvent[]): void {
     const { car, c } = this, clock = now - this.green, before = car.s;
-    c.steer = hands.steer; c.throttle = hands.throttle; c.brake = hands.brake; c.aero = hands.aero; c.rear = hands.rear;
+    c.steer = hands.steer; c.throttle = hands.throttle; c.brake = hands.brake; c.aero = !!hands.aero && this.chute === !!this.time; c.rear = hands.rear;
     c.handbrake = this.time && this.feet ? hands.brake : 0; // otherwise there is none: that button changes gear
     if (!this.away) this.wait(clock, hands);
     this.gears(dt * this.haste, now, hands, events);
@@ -144,8 +146,8 @@ export function straight(car: VehicleState, d: number, out: Controls): Controls 
   out.steer = clamp(yaw * 2.2 + car.angVel[1] * .35 - (car.d - d) * .05, -1, 1); return out;
 }
 const still: Controls = { steer: 0, throttle: 0, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false };
-/** past the line: off the gas, and on the brakes without a fuss */
-export const rollOut = (car: VehicleState, d: number, since: number, out: Controls): Controls => Object.assign(straight(car, d, out), { throttle: 0, brake: Math.abs(car.speed) < .5 ? .3 : .6 * saturate(since), shiftUp: false, shiftDown: false, handbrake: 0 });
+/** past the line: off the gas, on the brakes without a fuss, and out with the parachute */
+export const rollOut = (car: VehicleState, d: number, since: number, out: Controls, cord = since > CORD): Controls => Object.assign(straight(car, d, out), { throttle: 0, brake: Math.abs(car.speed) < .5 ? .3 : .6 * saturate(since), shiftUp: false, shiftDown: false, handbrake: 0, aero: cord });
 
 /** What they mean to do: be home so many seconds after their green light, and be off the line so long after it. */
 export interface Plan { time: number; react: number; /** what this machine takes when everything goes right */ best: number }
@@ -207,6 +209,7 @@ export class StripRace {
   /** when the player's film and clock began */ zero = Infinity;
   /** seconds since the player came home */ over = 0;
   readonly mine: Lane;
+  /** the parachute is out */ cord = false; private pressed = false;
   private readonly c: Controls = { ...still };
   private readonly shows: StripView;
 
@@ -215,7 +218,7 @@ export class StripRace {
     this.mine = new Lane(vehicle, tuning, stage, id, 0, rules);
     const first = STAGED + .9 + luck * 1.3 + 3 * BEAT;
     this.mine.green = first + Math.max(0, -wait); if (rival) rival.lane.green = first + Math.max(0, wait);
-    this.shows = { line: STRIPS.findIndex(s => s.id === stage.spec.id), lamp: [0, 0], clock: [-1, -1], speed: [0, 0], won: 0 };
+    this.shows = { car: id, line: STRIPS.findIndex(s => s.id === stage.spec.id), lamp: [0, 0], clock: [-1, -1], speed: [0, 0], won: 0 };
   }
 
   /** the player's clock; below zero until it runs */
@@ -261,7 +264,8 @@ export class StripRace {
   step(dt: number, hands: Controls, events: SimEvent[]): void {
     const { mine, rival } = this, { car } = mine; this.now += dt;
     if (rival) { mine.vehicle.meet(rival.car, rival.who.car, NEWS, 0, rival.mass); rival.step(dt, this.now, this.clock, car, this.id, mine.vehicle.mass); }
-    if (mine.time) { hands = rollOut(car, clamp(car.d, -3, 1.5), this.over += dt, this.c); }
+    const press = hands.handbrake > .5 || hands.shiftUp, fresh = press && !this.pressed; this.pressed = press; // the button for the gears, but not the change that was still going on
+    if (mine.time) { this.over += dt; if (mine.chute && (fresh || this.over > FORGOTTEN)) this.cord = true; hands = rollOut(car, clamp(car.d, -3, 1.5), this.over, this.c, this.cord); }
     mine.step(dt, this.now, hands, events);
     if (mine.time && Math.abs(car.speed) < .5) mine.vehicle.setHeld(true);
     if (this.zero === Infinity && (mine.away || this.now >= mine.green)) this.zero = this.now;

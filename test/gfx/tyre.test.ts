@@ -33,13 +33,13 @@ for (const id of ALL_CARS) if (id !== 'fishtank') for (const file of ['car', 'ca
 
 // Cricket and Ladybird wore gravel tyres whatever one chose: their back wheels are wider, and the picture knew one size only
 test('a car that is wider behind shows road and snow tyres like any other, each axle in its own size; tractors, quads and solo bikes have shapes of their own', async () => {
-  const device = new Device(plugIn()); let wider = 0;
+  const device = new Device(plugIn()), wider: string[] = [];
   try {
     for (const id of ALL_CARS) if (CAR_SPEC[id].rear || id === 'vesper') {
       const model = await CarModel.load(device, id); await model.whole; expect(model.shaped, id).toBe(id === 'bull' || quad(id) || !!frameOf(id)); if (model.shaped) continue;
       const { radius, tyre, rear } = CAR_SPEC[id], [r, h, back, wide] = model.tread; if (!rear) { expect([back, wide]).toEqual([r, h]); continue; }
-      wider++; [radius, tyre, ...rear].forEach((v, i) => expect(Math.abs(v - model.tread[i]!), `${id} ${i}`).toBeLessThan(.002));
+      wider.push(id); [radius, tyre, ...rear].forEach((v, i) => expect(Math.abs(v - model.tread[i]!), `${id} ${i}`).toBeLessThan(.002));
     }
-    expect(wider).toBe(2);
+    expect(wider.sort()).toEqual(['cricket', 'flipflop', 'ladybird', 'longstory']);
   } finally { unplug(); }
 });

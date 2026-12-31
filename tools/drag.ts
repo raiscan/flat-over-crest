@@ -4,7 +4,7 @@
  * One driver has the foot down and does nothing else, the other one does everything right. Both have the gears that are quickest for it.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
-import { ALL_CARS, type CarId, type Fit, type Ground, type StageData } from '../src/contracts.ts';
+import { ALL_CARS, isDragster, type CarId, type Fit, type Ground, type StageData } from '../src/contracts.ts';
 import { stripAids, stripTuning, timed } from '../src/game/strip.ts';
 import type { DragTimes } from '../src/shared/drag.ts';
 import { stripFit } from '../src/shared/fit.ts';
@@ -29,7 +29,7 @@ async function part(cars: readonly CarId[], first: number, step: number) {
   for (let i = first; i < cars.length; i += step) {
     const id = cars[i]!; let gears = ''; // 0 short, 1 the usual ones, 2 long, for each distance: in normal cars and then in real ones
     const time = (real: boolean) => strips.flatMap(({ stage, ground }) => {
-      const tried = ([0, -1, 1] as const).filter(g => !g || id !== 'secondwind').map(g => ({ g, t: [false, true].map(ace => Math.round(run(stage, ground, id, real, ace, g).time * 100) / 100) }));
+      const tried = ([0, -1, 1] as const).filter(g => !g || id !== 'secondwind' && !isDragster(id)).map(g => ({ g, t: [false, true].map(ace => Math.round(run(stage, ground, id, real, ace, g).time * 100) / 100) }));
       const best = tried.reduce((a, b) => sum(b.t) < sum(a.t) - .04 ? b : a); gears += best.g + 1; return best.t;
     }) as unknown as DragTimes;
     const normal = time(false), same = JSON.stringify(tuningFor(id, TEAM, false)) === JSON.stringify(tuningFor(id, TEAM, true)), real = same ? undefined : time(true);

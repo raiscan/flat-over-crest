@@ -19,6 +19,7 @@ import { twoMusic } from './two-music';
 import { clamp, engineInput, filter, gain, level, panAt, readEngine, steer, tyreNoise, type Loop } from './nodes';
 import { OtherCar } from './other';
 import { Radio } from './radio';
+import { DRAGSTER_SOUNDS } from './dragsters';
 import { SHED_SOUNDS } from './shed';
 import { special } from '../shared/shed';
 import { bodyFor } from '../gfx/monsters/rack.ts';
@@ -44,6 +45,7 @@ export interface CarSound {
 }
 const carSound: Record<CarId, CarSound> = {
   ...SHED_SOUNDS,
+  ...DRAGSTER_SOUNDS,
   vesper: { cabinHz: 1130, cabinTail: 0.64, tail: 1, body: 1, outsideHz: 6800 },
   tarn: { cabinHz: 1350, cabinTail: 0.71, tail: 1.09, body: 0.94, outsideHz: 5400 },
   rattlebag: { cabinHz: 2730, cabinTail: .88, tail: 1.02, body: 1.11, outsideHz: 8690, free: true, lever: 1.26 },

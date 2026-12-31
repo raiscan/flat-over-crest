@@ -1,14 +1,16 @@
 import { beforeAll, describe, expect, test } from 'bun:test';
-import { ALL_CARS, CAR_SPEC, HOUSE_CARS, SHED, type CarId, type Controls, type Ground, type SimEvent, type StageData } from '../../src/contracts.ts';
-import { DragBook, FAIR, opponent, planFor } from '../../src/game/drag.ts';
-import { BEAT, LAG, paceOf, StripFoe, StripRace, straight, stripAids, stripTuning, type Rules } from '../../src/game/strip.ts';
+import { ALL_CARS, CAR_SPEC, DRAGSTERS, HOUSE_CARS, SHED, type CarId, type Controls, type Ground, type SimEvent, type StageData } from '../../src/contracts.ts';
+import { DragBook, FAIR, FuelBook, opponent, planFor } from '../../src/game/drag.ts';
+import { BEAT, CORD, FORGOTTEN, LAG, paceOf, StripFoe, StripRace, straight, stripAids, stripTuning, type Rules } from '../../src/game/strip.ts';
 import { MASTS } from '../../src/gfx/airfield.ts';
 import { DRAG_TIMES } from '../../src/shared/drag-times.ts';
 import { aimFor, dragMedals, dragPace, driverOf, expected, headStart } from '../../src/shared/drag.ts';
 import { stripFit, suits } from '../../src/shared/fit.ts';
+import { FOES } from '../../src/shared/foes.ts';
 import { LEVELS } from '../../src/shared/help.ts';
 import { monster } from '../../src/shared/monsters.ts';
 import { APART, LINES, MID, STRIPS, WALL, distanceOf, wordFor } from '../../src/shared/strip.ts';
+import { against, OWNERS, ROUNDS } from '../../src/shared/topfuel.ts';
 import { createVehicle } from '../../src/sim/index.ts';
 import { TEAM, tuningFor } from '../../src/sim/tuning.ts';
 import { createGround, generateStage } from '../../src/stage/index.ts';
@@ -101,6 +103,21 @@ describe('the finish', () => {
   });
 });
 
+describe('the parachute', () => {
+  const open = (r: StripRace) => r.mine.car.shed![2]! > 0;
+  test('one press of the button behind the line opens it; a button still held down from the last change does not', () => {
+    const { race, go } = start('longstory'); go((_, c) => { c.throttle = 1; c.handbrake = 1; }, home); go((_, c) => { c.handbrake = 1; }, r => r.over > .4); expect(race.cord).toBe(false); expect(open(race)).toBe(false);
+    go(() => { /* let go */ }, r => r.over > .5); go((_, c) => { c.handbrake = 1; }, r => r.over > .55); expect(race.cord).toBe(true); go(() => { /* once is enough */ }, r => r.over > 1.5); expect(race.mine.car.shed![2]).toBe(1);
+  });
+  test('whoever forgets gets it all the same, and the computer pulls its own', () => {
+    const { race, go } = start('earlyriser', { them: 'shedload', aim: 7 }); let mine = 0, theirs = 0; const them = race.rival!; let since = 0;
+    go((r, c) => { c.throttle = 1; if (them.lane.time) since += DT; if (!theirs && them.car.shed![2]! > 0) theirs = since; if (!mine && open(r)) mine = r.over; }, r => !!mine && !!theirs); expect(mine).toBeCloseTo(FORGOTTEN, 1); expect(theirs).toBeCloseTo(CORD, 1);
+  });
+  test('it brings them to a stop on the runway, over every distance', () => {
+    for (const id of DRAGSTERS) { const { race, go } = start(id); go(foot, r => !!r.mine.time && Math.abs(r.mine.car.speed) < .5); expect(race.mine.at).toBeLessThan(402 + 620); expect(Math.abs(race.mine.car.d)).toBeLessThan(3); }
+  });
+});
+
 describe('the times', () => {
   test('every machine there is has been timed, and its medals are in order', () => {
     expect(ALL_CARS.filter(id => !DRAG_TIMES[id])).toEqual([]);
@@ -148,6 +165,26 @@ describe('who comes to the other lane', () => {
     const quick = ALL_CARS.reduce((a, b) => dragPace(b, false, QUARTER)![1] < dragPace(a, false, QUARTER)![1] ? b : a), mid = () => .5;
     expect(planFor({ rival: quick, ahead: true }, driverOf(quick, mid), 'biscuit', false, QUARTER, undefined, 0, mid).wait).toBeGreaterThan(.5); expect(planFor({ rival: 'biscuit', ahead: true }, driverOf('biscuit', mid), quick, false, QUARTER, undefined, 0, mid).wait).toBeLessThan(-.5);
     expect(planFor({ rival: quick, ahead: false }, driverOf(quick, mid), 'biscuit', false, QUARTER, undefined, 0, mid).wait).toBe(0); expect(headStart(100, 10)).toBe(20);
+  });
+});
+
+describe('a top fuel evening', () => {
+  test('three races against the other three, each with an owner from the rallies', () => {
+    for (const mine of DRAGSTERS) { const them = Array.from({ length: ROUNDS }, (_, i) => against(mine, i)); expect(new Set([mine, ...them]).size).toBe(4); }
+    for (const id of DRAGSTERS) { expect(FOES.some(f => f.name === OWNERS[id])).toBe(true); const foe = driverOf(id, () => 0); expect([foe.name, foe.car]).toEqual([OWNERS[id], id]); expect(foe.livery.primary).toBe(CAR_SPEC[id].works.primary); }
+  });
+  test('the one who comes is as quick as the player, whatever they come in', () => {
+    const want = { rival: 'shedload', ahead: false, ride: 'longstory', round: 1 } as const, foe = opponent(want, 'longstory', false, QUARTER, undefined, () => false, null, () => .5); expect(foe.car).toBe('shedload');
+    const { plan, wait } = planFor(want, foe, 'longstory', false, QUARTER, undefined, 0, () => .5); expect(wait).toBe(0); expect(plan.time).toBeCloseTo(expected('longstory', false, QUARTER), 6);
+    const race = start('longstory', { them: 'shedload', aim: plan.time }); race.go(foot, r => !!r.mine.time && !!r.rival!.lane.time); expect(race.race.lead).toBeLessThan(.3);
+  });
+  test('gold for three in a row, silver after one defeat, bronze for whoever does not give up', () => {
+    const kept = new Map<string, string>(), store = () => ({ getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) }), book = new FuelBook(store), night = (id: 'flipflop' | 'shedload', lost: number) => { let cup = 0; for (let round = 0; round < ROUNDS; round++) { for (; lost > 0 && round === 1; lost--) expect(book.enter(id, round, false)).toBe(0); cup = book.enter(id, round, true); } return cup; };
+    expect(night('flipflop', 5)).toBe(1); expect(night('flipflop', 1)).toBe(2); expect(book.cup('flipflop')).toBe(2); expect(night('flipflop', 0)).toBe(3); expect(night('flipflop', 4)).toBe(1); expect(book.cup('flipflop')).toBe(3); expect(book.cup('shedload')).toBe(0);
+    book.enter('shedload', 0, true); book.enter('shedload', 0, true); expect(book.round('shedload')).toBe(1); book.enter('shedload', 0, false); expect(book.lost('shedload')).toBe(0); // a race that is won stays won
+    const again = new FuelBook(store); expect([again.cup('flipflop'), again.round('shedload')]).toEqual([3, 1]); expect([...kept.keys()]).toEqual(['foc.v1.topfuel']);
+    for (const junk of ['{', '[]', '7', '{"flipflop":[4,0,0]}', '{"flipflop":[1,3,0]}', '{"flipflop":[1,0]}', '{"flipflop":[1,0.5,0]}', '{"vesper":[1,0,0]}']) { kept.set('foc.v1.topfuel', junk); expect(new FuelBook(store).cup('flipflop')).toBe(0); }
+    const full = new FuelBook(() => ({ getItem: () => null, setItem() { throw new Error('full'); }, removeItem() {} })); full.enter('longstory', 0, true); expect(full.round('longstory')).toBe(1);
   });
 });
 
