@@ -21,8 +21,8 @@ export const LAG = .27;
 const EARLY = .15, PERFECT = .2, LATE = .7;
 /** Twenty metres is where a start shows. */
 export const FIRST = 20;
-/** Whoever forgets the parachute gets it all the same, so many seconds behind the line. */
-export const CORD = 1.1;
+/** So many seconds behind the line the computer pulls its parachute. The player may do it at once, and whoever forgets gets it all the same. */
+export const CORD = 1.1, FORGOTTEN = 2.4;
 
 export interface Rules { /** who lets go of the brake too soon has lost */ strict: boolean; /** every gear by hand */ byHand: boolean }
 const EASY: Rules = { strict: false, byHand: false };
@@ -127,8 +127,8 @@ export function straight(car: VehicleState, d: number, out: Controls): Controls 
   out.steer = clamp(yaw * 2.2 + car.angVel[1] * .35 - (car.d - d) * .05, -1, 1); return out;
 }
 const still: Controls = { steer: 0, throttle: 0, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false };
-/** past the line: off the gas, on the brakes without a fuss, and out with the parachute. `cord`: somebody pulls it now */
-export const rollOut = (car: VehicleState, d: number, since: number, out: Controls, cord = false): Controls => Object.assign(straight(car, d, out), { throttle: 0, brake: Math.abs(car.speed) < .5 ? .3 : .6 * saturate(since), shiftUp: false, shiftDown: false, handbrake: 0, aero: cord || since > CORD });
+/** past the line: off the gas, on the brakes without a fuss, and out with the parachute */
+export const rollOut = (car: VehicleState, d: number, since: number, out: Controls, cord = since > CORD): Controls => Object.assign(straight(car, d, out), { throttle: 0, brake: Math.abs(car.speed) < .5 ? .3 : .6 * saturate(since), shiftUp: false, shiftDown: false, handbrake: 0, aero: cord });
 
 /** What they mean to do: be home so many seconds after their green light, and be off the line so long after it. */
 export interface Plan { time: number; react: number; /** what this machine takes when everything goes right */ best: number }
@@ -189,6 +189,7 @@ export class StripRace {
   /** when the player's film and clock began */ zero = Infinity;
   /** seconds since the player came home */ over = 0;
   readonly mine: Lane;
+  /** the parachute is out */ cord = false; private pressed = false;
   private readonly c: Controls = { ...still };
   private readonly shows: StripView;
 
@@ -197,7 +198,7 @@ export class StripRace {
     this.mine = new Lane(vehicle, tuning, stage, id, 0, rules);
     const first = STAGED + .9 + luck * 1.3 + 3 * BEAT;
     this.mine.green = first + Math.max(0, -wait); if (rival) rival.lane.green = first + Math.max(0, wait);
-    this.shows = { line: STRIPS.findIndex(s => s.id === stage.spec.id), lamp: [0, 0], clock: [-1, -1], speed: [0, 0], won: 0 };
+    this.shows = { car: id, line: STRIPS.findIndex(s => s.id === stage.spec.id), lamp: [0, 0], clock: [-1, -1], speed: [0, 0], won: 0 };
   }
 
   /** the player's clock; below zero until it runs */
@@ -243,7 +244,8 @@ export class StripRace {
   step(dt: number, hands: Controls, events: SimEvent[]): void {
     const { mine, rival } = this, { car } = mine; this.now += dt;
     if (rival) { mine.vehicle.meet(rival.car, rival.who.car, NEWS, 0, rival.mass); rival.step(dt, this.now, this.clock, car, this.id, mine.vehicle.mass); }
-    if (mine.time) hands = rollOut(car, clamp(car.d, -3, 1.5), this.over += dt, this.c, hands.handbrake > .5 || hands.shiftUp);
+    const press = hands.handbrake > .5 || hands.shiftUp, fresh = press && !this.pressed; this.pressed = press; // the button for the gears, but not the change that was still going on
+    if (mine.time) { this.over += dt; if (mine.chute && (fresh || this.over > FORGOTTEN)) this.cord = true; hands = rollOut(car, clamp(car.d, -3, 1.5), this.over, this.c, this.cord); }
     mine.step(dt, this.now, hands, events);
     if (mine.time && Math.abs(car.speed) < .5) mine.vehicle.setHeld(true);
     if (this.zero === Infinity && (mine.away || this.now >= mine.green)) this.zero = this.now;
