@@ -64,7 +64,7 @@ Your first trophy opens all eight stages to drive on their own.
 - **A career for beginners.** Five licences, each with four short tests and a little rally against seven others. It starts in an old banger.
 - **A career for grown-ups.** Five hundred pounds from a biscuit tin, a village paper full of old cars with things wrong with them, spanners, receipts
   and a model of the whole world on a workbench that says what's on this weekend. Twenty-one makers, a tuning shop by the stage,
-  Dust Run every ten weeks from Club class onwards and a long way to the world title.
+  drag races for any car every other weekend, Dust Run every ten weeks from Club class onwards and a long way to the world title.
 - **A race** against a computer driver on the same road, or against somebody else in the house. Bumping is allowed.
 
 **How it drives**
