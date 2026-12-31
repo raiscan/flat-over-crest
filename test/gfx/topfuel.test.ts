@@ -1,8 +1,10 @@
 /** What flies behind and above the four of the top fuel evening: the flames out of their pipes, their parachutes, and the camera that looks back at both. */
 import { expect, test } from 'bun:test';
-import { CAR_SPEC, DRAGSTERS, type CarId, type Dragster, type SceneFrame, type StageData, type VehicleState } from '../../src/contracts.ts';
+import { CAR_SPEC, DRAGSTERS, type CarId, type Dragster, type SceneFrame, type StageData, type Vec3, type VehicleState } from '../../src/contracts.ts';
 import { CameraRig, newCamera } from '../../src/game/camera.ts';
 import { vehicleState } from '../../src/game/pose.ts';
+import { parseGLB } from '../../src/gfx/glb.ts';
+import { rotate } from '../../src/gfx/mat.ts';
 import { Flames } from '../../src/gfx/nitro.ts';
 import { Parachutes } from '../../src/gfx/parachute.ts';
 import type { Renderer } from '../../src/gfx/renderer.ts';
@@ -48,6 +50,30 @@ test('every pipe has its own flame, it goes where the pipe points, and it lights
     expect(drawn.at(-1)!.count, `${a} ${b}`).toBe(CAR_SPEC[a].pipes!.length + CAR_SPEC[b].pipes!.length); expect(flames.glow[4]).toBeGreaterThan(MID);
   }
   const before = drawn.length; flames.update(both('vesper', machine(0, 0, 50, 1, 1), 'fishtank', machine(APART, 0, 50, 1, 1)), 2); flames.draw(c); expect(drawn.length).toBe(before);
+});
+
+test('the book lies over its pipes: no fire comes through the pages, and all of it burns in front, below and behind', async () => {
+  const { r, c, drawn } = paper(), flames = new Flames(r), car = machine(0, -100, 90, 1, 0), k = Math.hypot(.12, .9, .05, 1); car.quat = [.12 / k, .9 / k, .05 / k, 1 / k];
+  flames.update(both('longstory', car, 'flipflop', machine(MID * 2, -100, 90, 1, 0)), 1.3); flames.draw(c); const d = drawn.at(-1)!, pipes = CAR_SPEC.longstory.pipes!;
+  /** what the shader asks for every piece of fire: does the way to it from its pipe lead through the lid? */
+  const hidden = (i: number, point: Vec3) => {
+    const [mouth, lid, edge, how] = ['uMouth', 'uLid', 'uEdge', 'uHow'].map(name => d[name].slice(i * 4, i * 4 + 4)), p: Vec3 = [0, 0, 0]; rotate(car.quat, point, p);
+    const v = p.map((x, n) => x + car.pos[n]! - mouth[n]), dot = (a: number[]) => v[0]! * a[0]! + v[1]! * a[1]! + v[2]! * a[2]!, high = dot(lid); if (high <= lid[3]) return false;
+    const z = dot(edge) * lid[3] / high; return z > edge[3] && z < how[3];
+  };
+  const print = parseGLB(await Bun.file('assets/car/longstory/car.glb').arrayBuffer()).find(n => n.name === 'body')!.parts.filter(p => p.material === 'page'), rows = new Map<number, Vec3[]>(); expect(print.length).toBeGreaterThan(0);
+  for (const { position: a } of print) for (let i = 0; i < a.length; i += 3) { const x = +a[i]!.toFixed(3); if (!rows.has(x)) rows.set(x, []); rows.get(x)!.push([a[i]!, a[i + 1]!, a[i + 2]!]); }
+  pipes.forEach((pipe, i) => {
+    let seen = 0;
+    for (const [x, row] of rows) if (x * pipe[0] > 0 && Math.abs(x) > .3) {
+      const front = row.reduce((a, b) => a[2] < b[2] ? a : b), back = row.reduce((a, b) => a[2] > b[2] ? a : b), on = (t: number): Vec3 => [x, front[1] + (back[1] - front[1]) * t, front[2] + (back[2] - front[2]) * t]; expect(back[2] - front[2]).toBeGreaterThan(1.1);
+      for (const t of [.25, .5, .75, 1]) { expect(hidden(i, on(t)), `pipe ${i}, on the page at ${x}, ${t}`).toBe(true); seen++; }
+      const under = on(.5); under[1] -= .3; expect(hidden(i, under), 'below the cover').toBe(false);
+    }
+    expect(seen).toBeGreaterThan(16);
+    for (const [y, z] of [[.4, .1], [1.2, .15], [.3, 2.4]] as const) expect(hidden(i, [pipe[0], pipe[1] + y, pipe[2] + z]), `pipe ${i}: ${y} up, ${z} back`).toBe(false);
+  });
+  for (let i = pipes.length; i < d.count; i++) expect(d.uLid.slice(i * 4, i * 4 + 4), 'nothing lies over the others').toEqual([0, 0, 0, 1]);
 });
 
 test('each has a parachute of its own. It hangs the way the machine came and lies down once the wind is gone', () => {

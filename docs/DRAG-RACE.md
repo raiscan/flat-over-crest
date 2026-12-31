@@ -70,7 +70,7 @@ The first prints the times of two machines. The second compares all of them with
 
 - [Who races whom](../src/shared/topfuel.ts) and where the parachute is tied on. `FuelBook` in [the day at the strip](../src/game/drag.ts) keeps the cups and how far each evening has got, in `foc.v1.topfuel`.
 - [How they drive](../src/sim/shed/dragsters.ts). A jet pushes and its wheels only roll. Early Riser stands up by itself and is steered with its brakes. `car.shed` holds how fiercely it burns, how far the parachute is open and how far the nose, the lid or the door is up, so films and a second player see the same.
-- [The fire](../src/gfx/nitro.ts) is one small cloud for each pipe, and the shader walks through it along the line of sight. It has a lamp for each lane, which [the light of the masts](../src/gfx/strip.ts) puts on the ground and the walls.
+- [The fire](../src/gfx/nitro.ts) is one small cloud for each pipe, and the shader walks through it along the line of sight. It has a lamp for each lane, which [the light of the masts](../src/gfx/strip.ts) puts on the ground and the walls. Whatever lies over the pipes gets a row in `LIDS`: the fire stops at its underside and comes out in front, behind and beside it.
 - [The parachutes](../src/gfx/parachute.ts) are one round of cloth with four paintings on it. The shader throws it out, opens it, shakes it and lets it sink. The view called `chute` in [the camera](../src/game/camera.ts) keeps nose and cloth in one picture.
 - [Their voices](../src/audio/dragsters.ts), and in [the noises of the shed](../src/audio/tricks.ts) the bang of the parachute and what each says after it.
 
