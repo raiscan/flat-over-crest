@@ -9,7 +9,7 @@ import { called, feelOf, ill, nameOf, type Motor } from '../../shared/privateer/
 import { RACES, facing } from '../../shared/privateer/strip.ts';
 import { LATE, MOST_LATE, RACK, GEARS, SPRINGS, asIs, setupMinutes, penalty, type Job, type Task } from '../../shared/privateer/service.ts';
 import { add, clear, h, type Child } from '../dom.ts';
-import { apart, distance } from '../format.ts';
+import { apart, farIn } from '../format.ts';
 import { Split, capital, many, placeWord, pounds, roadLine, roadName, say, title, type Press, type Row } from './kit.ts';
 import { controls, fittings, keepTyres, newSet, systems, tread, wants } from './workshop.ts';
 import { itinerary, stageOf } from './journey.ts';
@@ -40,7 +40,7 @@ export class ServicePage extends Split {
     const used = e.service.arrival ? setupMinutes(e.service.arrival,asIs(m)) : 0, done = [...e.service.done, ...(used ? ['Set-up, '+used+' min'] : [])];
     const want = suits(road, m.id, true).tyres;
     const faults = [...new Set(all.flatMap(t => ('fault' in t.job ? [t.job.fault] : [])))];
-    return [{ head: raid ? 'The camp' : `Job card: ${nameOf(m.id)}`, right: raid ? stageOf(n) : faults.length ? '' : 'Clean' }, ...faults.map((f): Row => { const sev = ill(m, f), bad = sev >= TROUBLE, mend = find('mend', f)!, quick = find('bodge', f), blame = book.blame?.[f]; return { id: 'fault-'+f, k: called(m, f), note: f === 'tyres' && !bad ? tread(m) : blame ? `${atService(blame.by, book, cls)}, ${distance(blame.at, units)} in` : bad ? undefined : 'Only wear', cls: bad ? '' : 'mild', v: h('span', '', h('i', bad ? 'bad' : '', WEAR_WORD(sev)), ` ${mend.minutes} min`),
+    return [{ head: raid ? 'The camp' : `Job card: ${nameOf(m.id)}`, right: raid ? stageOf(n) : faults.length ? '' : 'Clean' }, ...faults.map((f): Row => { const sev = ill(m, f), bad = sev >= TROUBLE, mend = find('mend', f)!, quick = find('bodge', f), blame = book.blame?.[f]; return { id: 'fault-'+f, k: called(m, f), note: f === 'tyres' && !bad ? tread(m) : blame ? `${atService(blame.by, book, cls)}${farIn(blame.at, units)}` : bad ? undefined : 'Only wear', cls: bad ? '' : 'mild', v: h('span', '', h('i', bad ? 'bad' : '', WEAR_WORD(sev)), ` ${mend.minutes} min`),
         card: () => ({ body: [title(called(m, f), capital(WEAR_WORD(sev))), ...(f === 'tyres' ? [say(newSet(sh,m,mend.minutes),'sig'), say(keepTyres(m))] : bad ? [say(feelOf(m, f)), say(FAULT[f].why)] : [say('Not a fault yet. It will be.')]), quick ? say(`Or the quick way: ${quick.name.toLowerCase()}. ${quick.line}`, 'dim') : null, this.quote()], buttons: [press(mend, 'Put it right'), ...(quick ? [press(quick, 'Quick')] : [])] }) }; }),
       { head: 'And' },
       { id: 'setup', k: 'Set-up', note: `For ${drag ? 'the strip' : name}`, v: used ? used+' min' : 'Open', card: () => ({ body: [title('Set-up',name), say(`The ${drag ? 'strip' : 'road'} wants ${RACK[want].toLowerCase()}. ${tread(m)}.`), say('Only changes from the way it came in take time. Put it back and the minutes come back too.', 'dim')], buttons: [{ label: 'Set up the car', act: () => this.open(true) }] }) },

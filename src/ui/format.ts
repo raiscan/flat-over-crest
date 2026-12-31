@@ -56,6 +56,12 @@ export function distance(metres: number, units: 'mph' | 'kmh'): string {
   return (metres / 1000).toFixed(1) + ' km';
 }
 
+/** where something happened: ", 1.3 miles in", and near the start ", 40 yards in" */
+export function farIn(at: number, units: 'mph' | 'kmh'): string {
+  if (at >= 400) return `, ${distance(at, units)} in`;
+  return at > 0 ? `, ${Math.max(1, Math.round(at / (units === 'mph' ? 9.144 : 10))) * 10} ${units === 'mph' ? 'yards' : 'm'} in` : '';
+}
+
 export function speedValue(ms: number, units: 'mph' | 'kmh'): number {
   return Math.round(Math.abs(ms) * (units === 'mph' ? 2.236936 : 3.6));
 }
