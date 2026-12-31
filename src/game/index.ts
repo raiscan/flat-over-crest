@@ -29,7 +29,7 @@ import { bodyOf } from '../shared/privateer/cars.ts';
 import { meetingRules } from './grid.ts';
 import { CLASSES, STUCK, classOf, reached } from '../shared/privateer/events.ts';
 import { BREAKS, TROUBLE, type FaultId } from '../shared/privateer/faults.ts';
-import { fitOf, ill, travelled, type Motor } from '../shared/privateer/motor.ts';
+import { fitOf, ill, nameOf, travelled, type Motor } from '../shared/privateer/motor.ts';
 import { lookOf } from '../shared/privateer/parts.ts';
 import { Practice } from './practice.ts';
 import { SPARE_MILE, loopAt, pit } from '../shared/privateer/track.ts';
@@ -64,7 +64,7 @@ import { keep, putAway } from './keep.ts';
 import { Lesson } from './lesson.ts';
 import { copyCar, interpolateCar, recharging, RunTape, vehicleState } from './pose.ts';
 import { OPENING, Projector, firstVisit } from './opening.ts';
-import { Privateer, type Toll } from './privateer.ts';
+import { Privateer, type OtherLane, type PrivateerResults, type Toll } from './privateer.ts';
 import { DustRun } from './dust.ts';
 import { DragBook, FAIR, opponent, planFor, type DragCard } from './drag.ts';
 import { StripFoe, StripRace, stripAids, stripTuning } from './strip.ts';
@@ -163,7 +163,7 @@ class Rally {
   private readonly shed = new Shed(() => this.records.nook);
   private readonly drags = new DragBook(() => this.records.nook);
   /** on the drag strip: both lanes, the slip once we are home, races lost in a row (below zero: won), and who was there last */
-  private strip: StripRace | null = null; private card: DragCard | null = null; private sunk = 0; private lastFoe: CarId | null = null;
+  private strip: StripRace | null = null; private card: DragCard | null = null; private sunk = 0; private lastFoe: CarId | null = null; /** the same in a meeting of the career for grown-ups: who is there, and what they mean to do */ private bout: OtherLane | null = null;
   /** Fixed at the start, even if the other player leaves the table. */
   private verge: Verge | null = null;
   private justForFun = false; private deeds = false; private pressing = false;
@@ -272,7 +272,7 @@ class Rally {
   private practice?: Practice;
   /** with all the help the car steers itself: nobody could learn the flick like that */
   private get aids(): Aids {
-    if (this.motor) return aidsFor(this.motor);
+    if (this.motor) { const own = aidsFor(this.motor); return this.strip ? stripAids(own) : own; }
     if (this.vehicle instanceof HillBike && this.hillBook.help) return aidsOf({ help: this.hillBook.help, aids: this.settings.aids });
     const now = aidsOf(this.settings); if (this.strip) return stripAids(now);
     return this.lesson?.goal === 'flicks' ? atMost(now, 'strong') : now;
@@ -333,7 +333,7 @@ class Rally {
       startStage: (spec, options) => { void this.start(spec, options); },
       retry: () => {
         if (this.vehicle instanceof HillBike && this.requested?.spec.hill) { if (!this.hired || Math.max(this.round.tries.length, this.falls.length) < 3) this.climb(this.vehicle); }
-        else if (this.strip) this.again();
+        else if (this.strip) { if (!this.hired) this.again(); }
         else if (!this.hired && this.requested?.spec.place === 'nose' && this.current?.stage.spec.place === 'nose' && !this.worldBusy && !this.stale()) {
           this.installCar(this.build(this.current)); this.begin(this.current); this.skipIntro();
         } else if (this.requested && !this.hired) void this.start(this.requested.spec, this.requested.options);
@@ -663,7 +663,7 @@ class Rally {
         this.practice = new Practice(p.motor, test ? testOf(test) : undefined);
         this.dress(p.motor); void this.start(SPARE_MILE, { ghost: false, privateer: true });
       },
-      drive: () => { if (p.noPicture) { this.ui.toast('Reload before driving'); return; } const road = p.drive(); if (!road) { this.ui.go('privateer'); return; } this.dress(p.event!.motor); const { grid } = p; void this.start(road, { ghost: false, privateer: true, ...(road.hill && { bike: p.event!.motor.id as Bike, down: !!p.climb?.down }), ...(p.event!.kind === 'duel' && { against: p.challenge.foe.name }), ...(p.event!.kind === 'cross' && { cross: { heat: grid === null, grid: grid ?? 5 } }) }); },
+      drive: () => { if (p.noPicture) { this.ui.toast('Reload before driving'); return; } const road = p.drive(); if (!road) { this.ui.go('privateer'); return; } this.dress(p.event!.motor); const { grid } = p; void this.start(road, { ghost: false, privateer: true, ...(road.hill && { bike: p.event!.motor.id as Bike, down: !!p.climb?.down }), ...(p.event!.kind === 'duel' && { against: p.challenge.foe.name }), ...(p.event!.kind === 'strip' && { against: p.lane?.foe.name }), ...(p.event!.kind === 'cross' && { cross: { heat: grid === null, grid: grid ?? 5 } }) }); },
     };
   }
   /** what three tries on a hill have done to a motorbike: a little of the tyre and the clutch each time, and more whenever it came down without its rider */
@@ -679,10 +679,15 @@ class Rally {
   }
   /** the best of the tries goes to the timekeeper, and that was the hill for this week */
   private handIn(): void {
+    if (this.strip) { this.slipIn(this.strip); return; }
     const { hill } = this.vehicle as HillBike, best = this.round.best, fall = [...this.falls].sort((a, b) => a.place - b.place || a.time - b.time)[0], time = fall ? fall.time : best ? reached(best) : 1000;
     const privateer = this.hired ? this.privateer.finish({ time, bumps: 0, jump: 0, speed: 0, flicks: 0, ...(fall && { place: fall.place }) }, this.fallen) : null;
     if (!privateer) { this.quit(); this.ui.toast(MOVED); return; }
-    this.results = { spec: hill, time, penalty: 0, medal: null, medals: { gold: 0, silver: 0, bronze: 0 }, splits: [], against: 'none', previousBest: null, record: false, topSpeed: 0, longestJump: 0, next: null, reward: null, privateer };
+    this.bill(hill, time, privateer);
+  }
+  /** how it went, and what it has cost */
+  private bill(spec: StageSpec, time: number, privateer: PrivateerResults): void {
+    this.results = { spec, time, penalty: 0, medal: null, medals: { gold: 0, silver: 0, bronze: 0 }, splits: [], against: 'none', previousBest: null, record: false, topSpeed: 0, longestJump: 0, next: null, reward: null, privateer };
     this.audio.music('results'); this.ui.go('results', this.results);
   }
   private regulars(): Foe[] {
@@ -703,7 +708,7 @@ class Rally {
   private report(): void {
     const p = this.privateer, { kind, id } = p.event!, test = kind === 'test' ? testOf(id) : undefined;
     this.lesson = test ? new Lesson(test.goal) : kind === 'round' ? new Lesson('bumps') : null; this.record = null; this.newsAt = 0;
-    this.vehicle!.setAids(this.aids); if (this.owned && this.pack.length) this.owned.strain.who = this.pack.map(f => f.name); else if (this.owned && this.foe) this.owned.strain.who = [this.foe.who.name]; if (p.late) this.ui.toast(kind === 'cross' ? 'Not ready in time: the last row' : `${p.late} seconds added for being late`);
+    this.vehicle!.setAids(this.aids); if (this.owned && this.pack.length) this.owned.strain.who = this.pack.map(f => f.name); else if (this.owned && (this.foe ?? this.bout)) this.owned.strain.who = [(this.foe?.who ?? this.bout!.foe).name]; if (p.late) this.ui.toast(kind === 'cross' ? 'Not ready in time: the last row' : `${p.late} seconds added for being late`);
   }
   /** what the drive has done to the car so far */
   private get toll(): Toll {
@@ -720,7 +725,7 @@ class Rally {
       const there = stageById(spec.id.slice(0, -5));
       if (!there || !this.openWay(there)) { this.ui.toast('Win a medal first'); return; }
     }
-    if (isStrip(spec)) { if (this.duel?.racing) return; options = { ghost: false, strip: options.strip ?? FAIR }; }
+    if (isStrip(spec)) { if (this.duel?.racing || options.privateer && (!this.motor || this.privateer.event?.kind !== 'strip')) return; options = options.privateer ? { ghost: false, privateer: true, against: options.against } : { ghost: false, strip: options.strip ?? FAIR }; }
     if (spec.practice && (!options.privateer || !this.motor || !this.practice || this.privateer.event)) return;
     if (!spec.practice) this.practice = undefined;
     if (!options.privateer) this.undress();
@@ -741,7 +746,7 @@ class Rally {
     if (other || !this.building) this.told = [0, 'Surveying the route']; // otherwise it is on its way already, and the bar begins where it is
     if (other || !this.building && !here) { this.world?.expect(here ? null : spec, other); this.building = spec; }
     this.leaveVerge();
-    this.waiting = this.foe = this.field = this.strip = null; this.pack = [];
+    this.waiting = this.foe = this.field = this.strip = this.bout = null; this.pack = [];
     await this.ui.ready;
     if (request !== this.request || this.error) return;
     this.ui.go('loading', { spec, against: options.against, heat: options.cross?.heat });
@@ -872,7 +877,7 @@ class Rally {
   private get ceiling() { const e = this.privateer.event; return e?.limited ? CEILINGS[CLASSES.indexOf(classOf(e.id))] : undefined; }
   private build({ stage, ground }: { stage: StageData; ground: Ground }): Vehicle {
     if (stage.spec.hill) return new HillBike(stage, ground, this.requested?.options.bike ?? 'conker', this.hired && this.motor ? tuned({ ...this.motor, fit: this.fit }) : undefined);
-    if (isLegend(this.settings.car)) stage = withoutWreck(stage); return this.motor ? createOwned(stage, ground, { ...this.motor, ceiling: this.ceiling, fit: this.fit }) : isStrip(stage.spec) ? this.sprinter(stage, ground) : createVehicle(stage, ground, this.settings.car, tuningFor(this.settings.car, oneSet(stage.spec, this.fit), this.real), this.shell()?.jet);
+    if (isLegend(this.settings.car)) stage = withoutWreck(stage); return this.motor ? createOwned(stage, ground, { ...this.motor, ceiling: this.ceiling, fit: this.fit }, isStrip(stage.spec) ? t => stripTuning(t, stage.spec) : undefined) : isStrip(stage.spec) ? this.sprinter(stage, ground) : createVehicle(stage, ground, this.settings.car, tuningFor(this.settings.car, oneSet(stage.spec, this.fit), this.real), this.shell()?.jet);
   }
 
   private sprinter(stage: StageData, ground: Ground): Sprinter {
@@ -955,7 +960,7 @@ class Rally {
       this.phase = 'running'; this.countdown = 0; this.input.straighten();
       this.place(pit(this.practice!.home)); this.audio.music('none'); this.ui.go('drive'); return;
     }
-    if (this.requested?.options.strip) { this.line(loaded); return; }
+    if (isStrip(stage.spec)) { this.line(loaded); return; }
     if (this.vehicle instanceof HillBike) {
       this.round = new Round(); this.falls = [];
       this.deeds = this.justForFun = false; this.greeting = [];
@@ -1013,7 +1018,7 @@ class Rally {
     if (this.duel?.racing) { if (this.phase === 'finished') this.duel.drop(); else this.duel.out(); }
     this.changeCar(); if (two) this.mount();
     if (two || this.against || this.pack.length) { void this.world?.rival(null); for (let i = 0; i < 4; i++) this.vehicle?.meet(null, undefined, 0, i); }
-    this.leaveVerge(); if (this.strip) { this.strip = this.card = null; this.built = ''; } // the help and the gearbox of every other road come back
+    this.leaveVerge(); if (this.strip) { this.strip = this.card = this.bout = null; this.built = ''; } // the help and the gearbox of every other road come back
     this.against = this.foe = this.field = this.passer = this.wreck = null; this.pack = []; this.scene.others = undefined; if (this.scene.modelled) { this.scene.modelled = false; this.scene.parked = null; void this.world?.park(null); }
     this.waiting = null;
     this.request++;
@@ -1111,21 +1116,22 @@ class Rally {
   /** The player may know that this machine exists. */
   private seen(id: CarId): boolean { return !CAR_SPEC[id].soon && (inShed(id) ? this.shed.has(id) : sold(id) || this.purse.has(`car:${id}`)); }
   /** whoever comes to the other lane of the drag strip */
-  private other(spec: StageSpec): Foe {
+  private other(spec: StageSpec): Foe | null {
+    if (this.hired) return (this.bout = this.privateer.lane)?.foe ?? null;
     const { car } = this.settings, { real } = this, foe = opponent(this.requested?.options.strip ?? FAIR, car, real, spec, this.drags.best(car, real, spec)?.time, id => this.seen(id), this.lastFoe);
     this.lastFoe = foe.car; return foe;
   }
   /** Both of them roll up to the line, and the lights begin. */
   private line({ stage, ground, preview }: LoadedStage): void {
-    const { activeCar: id, activeReal: real, against, vehicle } = this, { spec } = stage, { help, autoGears } = this.settings;
-    const best = this.drags.best(id, real, spec), medals = dragMedals(id, real, spec), plan = against && this.world!.company ? planFor(this.requested!.options.strip!, against, id, real, spec, best?.time, this.sunk) : null;
+    const { activeCar: id, activeReal: real, against, vehicle, bout, hired } = this, { spec } = stage, { help, autoGears } = this.settings;
+    const best = hired ? null : this.drags.best(id, real, spec), medals = hired ? preview.medals : dragMedals(id, real, spec), plan = !against || !this.world!.company ? null : hired ? bout : planFor(this.requested!.options.strip!, against, id, real, spec, best?.time, this.sunk);
     this.deeds = this.justForFun = false; this.greeting = []; this.record = this.ghost = this.calls = this.passer = this.card = null;
-    this.tape.prepare(medals.bronze + 40);
-    const rival = plan && new StripFoe(against!, stage, ground, plan.plan, real);
-    this.strip = new StripRace(stage, vehicle!, (vehicle as Sprinter).tuning!, id, { strict: help !== 'strong' && help !== 'extra' && help !== 'full', byHand: !autoGears }, rival, plan?.wait ?? 0, Math.random());
-    vehicle!.setAids(this.aids); this.syncPose(); this.world?.resetCar(true);
+    this.tape.prepare((bout ? bout.mine[0] : medals.bronze) + 40);
+    const rival = plan && new StripFoe(against!, stage, ground, plan.plan, bout?.tuning ?? real);
+    this.strip = new StripRace(stage, vehicle!, (vehicle as Sprinter).tuning!, id, { strict: hired || help !== 'strong' && help !== 'extra' && help !== 'full', byHand: !autoGears }, rival, plan?.wait ?? 0, Math.random());
+    vehicle!.setAids(this.aids); if (hired) this.report(); this.syncPose(); this.world?.resetCar(true);
     this.phase = 'running'; this.countdown = 0; this.input.straighten(); this.audio.music('none');
-    this.ui.stageReady({ spec, dials: this.dials, preview: { ...preview, medals }, notes: [], record: this.drags.record(id, real, spec), ghost: false, against: rival?.who.name });
+    this.ui.stageReady({ spec, dials: this.dials, preview: { ...preview, medals }, notes: [], record: hired ? null : this.drags.record(id, real, spec), ghost: false, against: rival?.who.name });
     if (this.screen !== 'drive') this.ui.go('drive');
     if (against && !rival) this.ui.toast(`${against.name} is stuck in traffic. You drive alone.`);
   }
@@ -1140,20 +1146,27 @@ class Rally {
     race.step(STEP, home ? neutral : this.gameControls === 'bot' ? race.ace() : this.gameControls ?? this.input.step(car.speed, STEP, CAR_SPEC[this.activeCar].shed), this.events);
     const now = race.lamps(mine); if (now !== lamp && now > 1) this.audio.ui(now === 5 ? 'go' : now === 6 ? 'penalty' : 'count');
     if (mine.perfect > perfect) this.rumbleHit = Math.max(this.rumbleHit, .45);
-    if (this.phase === 'finished' && !theirs && race.rival?.lane.time) this.ui.slipChanged();
+    if (this.phase === 'finished' && !theirs && race.rival?.lane.time) { this.both(race); this.ui.slipChanged(); }
     const time = race.clock; this.clock = Math.max(0, time); if (time < 0) return;
-    this.trip += Math.abs(car.speed) * STEP;
+    this.trip += Math.abs(car.speed) * STEP; this.trouble();
     for (let i = from; i < this.events.length; i++) this.tape.events.push({ time, event: this.events[i]! });
-    if (!time || ++this.ticks % 2 === 0 && race.over < 3.2) this.tape.push(car, time);
+    if (!time || ++this.ticks % 2 === 0 && race.over < 3.2) { this.tape.push(car, time, this.replayCut); this.replayCut = false; }
     if (mine.time) {
       if (!home) this.arrive(race); else if (this.screen === 'drive' && race.over > 1.6) this.ui.go('slip', this.card!);
       return;
     }
     // Somebody lies on the roof, or stands before a wall.
     this.timeWrong = car.upsideDown ? this.timeWrong + STEP : 0; this.timeOff = mine.away && Math.abs(car.speed) < .5 ? this.timeOff + STEP : 0;
-    if (this.timeWrong > 1.5) { this.again(); this.ui.toast('Once more!'); }
+    if (this.timeWrong > 1.5) { if (this.hired) this.upright(); else { this.again(); this.ui.toast('Once more!'); } }
+  }
+  /** In a meeting nobody starts twice. The marshals put the car back on its wheels, in its own lane, and the clock runs on. */
+  private upright(): void {
+    const { strip, vehicle } = this; if (!strip?.mine.away || this.phase !== 'running') return;
+    vehicle!.place(vehicle!.state.s, strip.mine.d, false); this.replayCut = true; this.timeWrong = this.timeOff = 0; this.input.straighten();
+    this.syncPose(); this.world?.resetCar(false); this.ui.toast('Back in your lane');
   }
   private arrive(race: StripRace): void {
+    if (this.hired) { this.judge(race); return; }
     const { mine } = race, { activeCar: car, activeReal: real } = this, { spec } = this.current!.stage, against = this.requested!.options.strip!, before = this.drags.best(car, real, spec);
     const fair = !mine.soon && !mine.wide, medals = dragMedals(car, real, spec), medal = fair ? awardMedal(mine.time, medals) : null, record = fair && !this.records.trying && this.drags.keep(car, real, spec, mine.slip), { winner } = race;
     this.phase = 'finished'; this.audioFrame.easing = mine.car.throttle; if (winner > 0) this.cheer = 1;
@@ -1161,6 +1174,27 @@ class Rally {
     this.card = { spec, car, real, race, against, medal, before, record };
     this.audio.ui(record && before ? 'record' : medal ? 'medal' : 'finish');
     if (record && before) this.tell(['newrecord'], true); else if (medal || winner > 0) this.tell(['praise' + (Math.floor(mine.time * 10) % 6 + 1)], true);
+  }
+
+  /** In a meeting it counts at once: whoever shuts the window behind the line has raced all the same. */
+  private judge(race: StripRace): void {
+    const { mine, rival, winner } = race, them = rival?.lane, foul = mine.soon || mine.wide, { spec } = this.current!.stage, m = this.motor!;
+    const paper = this.privateer.finish({ time: mine.time, bumps: 0, jump: 0, speed: mine.speed, flicks: 0, foul, ...(them && { won: winner > 0, by: race.lead, ...(them.time && { foe: them.time }) }) }, this.toll);
+    if (!paper) { this.quit(); this.ui.toast(MOVED); return; }
+    this.phase = 'finished'; this.audioFrame.easing = mine.car.throttle; paper.tractor = tractor(this.purse, this.privateer.village); if (winner > 0) this.cheer = 1;
+    this.card = { spec, car: this.activeCar, real: true, race, against: FAIR, medal: null, before: null, record: false, meeting: { name: nameOf(m.id), paper } };
+    this.audio.ui(winner > 0 ? 'medal' : 'finish');
+  }
+  /** the other one is home as well: now their time is known, and by how much */
+  private both(race: StripRace): void {
+    const rally = this.card?.meeting?.paper.rally, time = race.rival?.lane.time; if (!rally || !time) return;
+    rally.by = race.lead; for (const row of rally.rows) if (row.who >= 0) row.time = time;
+  }
+  /** from the slip to the page with the bill. Nobody waits for the other one, however far behind they are */
+  private slipIn(race: StripRace): void {
+    const { card } = this; if (!card?.meeting || this.phase !== 'finished') return;
+    const from = this.events.length; for (let n = 0; race.rival && !race.rival.lane.time && n < 60 / STEP; n++) this.sprint(race, this.events.length); this.events.length = from;
+    this.bill(card.spec, race.mine.time, card.meeting.paper);
   }
 
   private ride(bike: HillBike, from: number) {
@@ -1197,9 +1231,15 @@ class Rally {
     }
   }
 
+  /** what has just broken, one thing after the other */
+  private trouble(): void {
+    const { news } = this.owned?.strain ?? {}; if (!this.hired || !news?.length || this.clock < this.newsAt) return;
+    const f = news.shift()!; this.ui.toast(BREAKS[f]); this.newsAt = this.clock + 1.8; if (f === 'exhaust') this.applyVolumes();
+  }
+
   private resetCar(why = 'Back on the road'): void {
     if (this.vehicle instanceof HillBike && (this.phase === 'running' || this.phase === 'finished')) { this.climb(this.vehicle); return; }
-    if (this.strip) { this.again(); return; }
+    if (this.strip) { if (this.hired) this.upright(); else this.again(); return; }
     if (this.phase !== 'running') return;
     if (this.practice && this.current) {
       const loop = loopAt(this.vehicle!.state.s), changed = this.practice.dirty;
@@ -1347,7 +1387,7 @@ class Rally {
         this.split(index, crossing, false);
       }
       const news = this.laps?.step(car); if (news === 'joker') this.ui.toast('Joker done!'); else if (news) this.ui.toast(this.laps!.lap < this.laps!.of ? `Lap ${this.laps!.lap} of ${this.laps!.of}` : this.laps!.jokers ? 'Last lap!' : 'Last lap! Take the joker!');
-      if (this.hired && this.owned?.strain.news.length && this.clock >= this.newsAt) { const f = this.owned.strain.news.shift()!; this.ui.toast(BREAKS[f]); this.newsAt = this.clock + 1.8; if (f === 'exhaust') this.applyVolumes(); }
+      this.trouble();
       const there = this.lesson?.step(STEP, car.s - stage.road.length, speed, text => this.ui.toast(text));
       if (there === 'there') { this.finish(this.clock); return; }
       if (there === 'again') { this.missedStop(stage.road.length); return; }
@@ -1543,7 +1583,7 @@ class Rally {
       this.playback.playing = false;
       this.phase = 'finished';
       this.syncPose();
-      if (!quiet) this.audio.music('results');
+      if (this.results) this.audio.music('results');
       return;
     }
     if (this.phase !== 'replay') return;
@@ -1812,7 +1852,7 @@ class Rally {
     if (!this.vehicle || this.worldBusy || !this.current || !this.rig || this.held && this.phase === 'menu' || this.screen === 'loading' && this.stages.busy) { this.world?.idle(true); return; } // nobody sees through the loading page, and the road is made sooner
     this.events.length = 0;
     const replay = this.phase === 'replay';
-    const activeScreen = this.phase === 'menu' ? this.screen !== 'loading' : this.strip && this.phase === 'finished' ? this.screen === 'drive' || this.screen === 'slip'
+    const activeScreen = this.phase === 'menu' ? this.screen !== 'loading' : this.strip && this.phase === 'finished' ? this.screen === 'drive' || this.screen === 'slip' || this.screen === 'results'
       : this.screen === (replay ? 'replay' : this.phase === 'finished' ? this.vehicle instanceof HillBike && this.screen !== 'results' ? 'hillScore' : 'results' : 'drive');
     const frozen = !live && (!foreground || !activeScreen);
     if (replay) this.replayFrame(frozen ? 0 : dt);

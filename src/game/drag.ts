@@ -7,6 +7,7 @@ import type { Foe } from '../shared/foes.ts';
 import { monster } from '../shared/monsters.ts';
 import type { Medal, StageRecord } from '../ui/types.ts';
 import { awardMedal } from './rules.ts';
+import type { PrivateerResults } from './privateer.ts';
 import type { Plan, StripRace } from './strip.ts';
 
 /** `fair`: somebody who is about as quick, or this machine. `ahead`: whoever is slower may leave first */
@@ -18,6 +19,7 @@ export interface DragCard {
   spec: StageSpec; car: CarId; real: boolean; race: StripRace; against: Opponent;
   medal: Medal | null;
   /** the best run before this one */ before: Slip | null; record: boolean;
+  /** a race of a meeting in the career for grown-ups: no medals, but a purse. What the car is called there, and what the paper will say */ meeting?: { name: string; paper: PrivateerResults };
 }
 
 const KEY = 'foc.v1.drag', FIELDS = ['off', 'start', 'half', 'time', 'speed', 'perfect', 'changes'] as const satisfies readonly (keyof Slip)[], TIME = FIELDS.indexOf('time');
