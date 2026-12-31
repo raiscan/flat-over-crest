@@ -25,10 +25,10 @@ class Floods implements Veil {
 uniform sampler2D uG0, uG1; uniform float uPower; uniform vec4 uFire[2]; layout(location = 0) out vec4 o;
 const float FIRST = ${f(MASTS.first)}, EVERY = ${f(MASTS.every)}, COUNT = ${f(MASTS.count)};
 vec3 mast(float i) { float s = FIRST + i * EVERY, side = mod(i, 2.0) * 2.0 - 1.0; return vec3(${f(MID)} + side * ((s < ${f(MASTS.stands)} ? ${f(MASTS.back)} : ${f(MASTS.near)}) - 0.45), ${f(MASTS.high)}, -s) - uCam.xyz; }
-/** a car is a box here. The longer the light's way through it, the darker; so the edge is soft. v goes all the way to the lamp */
+/** a car is a box here. The longer the light's way through it, the darker; so the edge is soft. v goes all the way to the lamp. A car does not shade itself, but the ground is not part of it, not even under a nose in the air */
 float past(vec3 rel, vec3 v, vec4 pos, vec4 turn, vec4 size) {
   if (pos.w < 0.5) return 1.0; vec3 h = vec3(size.x, size.w * 0.5, size.y) * vec3(0.94, 0.9, 0.96), p = rel - (pos.xyz - uCam.xyz); if (dot(p, p) > 900.0) return 1.0;
-  p = qinv(turn, p) - vec3(0.0, h.y + 0.2, 0.0); if (all(lessThan(abs(p), h + 0.16))) return 1.0;
+  p = qinv(turn, p) - vec3(0.0, h.y + 0.2, 0.0); if (rel.y + uCam.y > 0.05 && all(lessThan(abs(p), h + 0.16))) return 1.0;
   vec3 d = qinv(turn, v), t = 1.0 / (d + (1.0 - step(1e-6, abs(d))) * 1e-6), a = (-h - p) * t, b = (h - p) * t, lo = min(a, b), hi = max(a, b);
   return 1.0 - 0.92 * smoothstep(0.0, 0.8, (min(hi.x, min(hi.y, hi.z)) - max(max3(lo), 0.0)) * length(d));
 }
@@ -136,7 +136,7 @@ void lamp(inout Surf s, vec3 colour, float much) { s.model = MODEL_GLOW; s.albed
       vec3 tone = i < 2 ? vec3(1.0, 0.86, 0.58) : i < 5 ? vec3(1.0, 0.44, 0.02) : i == 6 ? vec3(1.0, 0.035, 0.02) : vec3(0.05, 1.0, 0.20);
       bool on = winner ? L.w > 0.5 && vOwn.z == uStrip.x && fract(uTime.x * 2.2) < 0.62 : i < 2 ? code >= 1 && code < 5 : code == i;
       if (on) lamp(s, mix(tone, vec3(1.0), 0.45 * smoothstep(0.75, 0.0, r)), mix(26.0, 9.0, r * r));
-      else { s.albedo = tone * (0.05 + 0.07 * vnoise(q * 9.0)); s.rough = 0.16; s.model = MODEL_COAT; s.normal = normalize(s.geo + vec3(q * 0.45, 0.0)); }
+      else { s.albedo = tone * (0.018 + 0.03 * vnoise(q * 9.0)) * (i == 6 ? 0.6 : 1.0); /* dark glass, also in the head lamps: nobody may take it for a red light */ s.rough = 0.16; s.model = MODEL_COAT; s.normal = normalize(s.geo + vec3(q * 0.45, 0.0)); }
     }
   } else if (kind == ${FIGURES}) { // rows of small lamps
     vec4 L = vOwn.y < 0.5 ? uMine : uTheirs; bool live = vOwn.z == uStrip.x; float cell = 0.058, near = 1.0 - smoothstep(0.25, 0.6, px.x / cell); vec2 g = fract(q / cell) - 0.5, p = mix(q, (floor(q / cell) + 0.5) * cell, near);
