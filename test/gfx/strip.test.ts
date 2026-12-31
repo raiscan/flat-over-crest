@@ -1,0 +1,38 @@
+import { expect, spyOn, test } from 'bun:test';
+import { CAR_SPEC, Surface, type CarId, type Ground, type SceneFrame, type StageData } from '../../src/contracts.ts';
+import { newCamera } from '../../src/game/camera.ts';
+import { vehicleState } from '../../src/game/pose.ts';
+import { MASTS } from '../../src/gfx/airfield.ts';
+import { createEffects } from '../../src/gfx/fx/index.ts';
+import { AIRS } from '../../src/gfx/places.ts';
+import type { Puffs } from '../../src/gfx/fx/puffs.ts';
+import { Renderer } from '../../src/gfx/renderer.ts';
+import { STRIPS } from '../../src/shared/strip.ts';
+import { STAGES } from '../../src/stage/index.ts';
+import { plugIn, unplug } from './fakecard.ts';
+
+const ground = { height: () => 0, sample: (_x: number, _z: number, out: Record<string, number>) => Object.assign(out, { y: 0, nx: 0, ny: 1, nz: 0, wet: 0, surface: Surface.Tarmac }) } as unknown as Ground;
+const other = STAGES.find(s => s.place === 'terra')!;
+
+test('spinning tyres smoke on the drag strip, and on any other road only those of a truck', async () => {
+  const canvas = plugIn();
+  try {
+    const fx = createEffects(new Renderer(canvas)), car = vehicleState(); let white = 0; // the description of a puff is written over by the next one, so it is looked at while it is new
+    spyOn((fx as unknown as { puffs: Puffs }).puffs, 'add').mockImplementation((...a) => { const s = a[8]; if (s.r > .9 && s.r === s.g && s.g === s.b) white++; });
+    const scene = { dt: 1 / 60, camera: newCamera(), car, ghost: null, lights: { head: false, brake: false, reverse: false }, horn: false, events: [], lens: null, exposure: 0, filter: 'none', doors: false, tyres: 'gravel', ringed: false } as SceneFrame;
+    /** white puffs in a second */
+    const smoke = async (spec: StageData['spec'], id: CarId, slip: number) => {
+      await fx.load({ spec, props: [] } as unknown as StageData, ground); fx.car = CAR_SPEC[id]; car.vel[2] = -8; car.speed = 8;
+      for (const w of car.wheels) Object.assign(w, { contact: true, surface: Surface.Tarmac, wet: 0, load: 3300, slipLong: slip, slipLat: 0 });
+      white = 0; for (let i = 0; i < 60; i++) fx.update(scene); return white;
+    };
+    const strip = STRIPS[0]!, some = await smoke(strip, 'vesper', 6), much = await smoke(strip, 'vesper', 18);
+    expect(some).toBeGreaterThan(40); expect(much).toBeGreaterThan(1.5 * some); expect(much).toBeLessThan(4 * 48); // no more than the picture can stand
+    expect(await smoke(strip, 'vesper', 1)).toBe(0); // helped on its way, nothing spins
+    expect(await smoke(other, 'vesper', 18)).toBe(0); expect(await smoke(other, 'daft', 6)).toBeGreaterThan(100); expect(await smoke(strip, 'daft', 6)).toBe(await smoke(other, 'daft', 6));
+  } finally { unplug(); }
+}, 20000);
+
+test('only the strip has light from masts for its smoke, and the lamps stand in two rows', () => {
+  expect(Object.entries(AIRS).filter(([, a]) => a.masts).map(([k]) => k)).toEqual(['strip_dusk']); expect(MASTS.count % 2).toBe(0);
+});

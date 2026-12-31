@@ -33,6 +33,7 @@ export interface AirLook {
   /** shadows of clouds that race over the land (see sea/clouds.ts) */ clouds?: CloudShade;
   /** what sunlight looks like after it has come through a blossom; the last number is 1 where trees bloom */ petal?: [number, number, number, number];
   /** motes of dust or pollen shining in the sun, 0..1 */ motes?: number; /** somebody has the lights on: how bright the windows of the houses are, against middle grey */ windows?: number;
+  /** lamps on masts, the same everywhere: what falls on a square metre that faces them. The place lights what is solid itself (see strip.ts); this is for smoke and dust */ masts?: [number, number, number];
 }
 
 /** 0 on the lines of a crazed surface, growing towards the middle of each piece */
