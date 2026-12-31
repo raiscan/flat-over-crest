@@ -162,7 +162,7 @@ export class Strip implements Extra {
   }
   update(scene: SceneFrame, time: number) {
     const v: StripView | undefined = scene.strip; this.line = v?.line ?? -1; this.floods.power = this.flames.power = 1 / this.r.air.exposure; this.flames.update(scene, time); this.chutes.update(scene, time);
-    for (const [i, to] of [this.mine, this.theirs].entries()) { to[0] = v?.lamp[i] ?? 0; to[1] = v?.clock[i] ?? -1; to[2] = v?.speed[i] ?? 0; to[3] = v && v.won === (i ? -1 : 1) ? 1 : 0; }
+    for (let i = 0; i < 2; i++) { const to = i ? this.theirs : this.mine; to[0] = v?.lamp[i] ?? 0; to[1] = v?.clock[i] ?? -1; to[2] = v?.speed[i] ?? 0; to[3] = v && v.won === (i ? -1 : 1) ? 1 : 0; }
   }
   draw(pass: 'g' | 'shadow' | 'probe') {
     if (pass === 'shadow' || !this.mesh) return; const { g } = this.r, p = this.programs[pass].use(); p.t('uWords', this.words!).v('uMine', this.mine).v('uTheirs', this.theirs).f('uStrip', this.line, 1 / this.r.air.exposure);

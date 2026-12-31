@@ -3,7 +3,7 @@
  * No pages and no pictures in here, because tools/drag.ts times every machine with the same code.
  */
 import { Surface, isDragster, type Aids, type CarId, type Controls, type Ground, type RivalFrame, type SimEvent, type StageData, type StageSpec, type StripView, type Vehicle, type VehicleState } from '../contracts.ts';
-import type { Change, Slip } from '../shared/drag.ts';
+import { HASTE, type Change, type Slip } from '../shared/drag.ts';
 import { stripFit } from '../shared/fit.ts';
 import type { Foe } from '../shared/foes.ts';
 import { clamp, saturate } from '../shared/mathx.ts';
@@ -57,7 +57,7 @@ export class Lane {
   private braked = false; private keen = false; private hand = false;
   private gear = 1; private was = 0; private rate = 0; private late = 0;
 
-  constructor(readonly vehicle: Vehicle, private readonly tuning: Tuning, stage: Pick<StageData, 'spec'>, id: CarId, readonly d = 0, private readonly rules = EASY) {
+  constructor(readonly vehicle: Vehicle, private readonly tuning: Tuning, stage: Pick<StageData, 'spec'>, id: CarId, readonly d = 0, /** the player may change their mind while the race stands still */ public rules = EASY) {
     this.car = vehicle.state; this.length = distanceOf(stage.spec); this.from = -bodyOf(id).end;
     const { drive } = tuning; this.feet = id === 'secondwind'; this.chute = isDragster(id); this.slow = drive.shiftTime; this.top = tuning.electric ? 1 : drive.speeds.length - 1;
     vehicle.setAutoGears(false); vehicle.place(this.from, d); vehicle.setHeld(true);
@@ -163,14 +163,14 @@ export class StripFoe {
   constructor(readonly who: Foe, stage: StageData, ground: Ground, private readonly plan: Plan, real: boolean) {
     const tuning = stripTuning(tuningFor(who.car, stripFit(stage.spec, TEAM, who.car, real), real), stage.spec);
     this.vehicle = createVehicle(stage, ground, who.car, tuning); this.vehicle.setAids(stripAids(LEVELS.strong)); this.lane = new Lane(this.vehicle, tuning, stage, who.car, APART);
-    this.lane.haste = clamp((plan.best - .1) / Math.max(1, plan.time - plan.react), .7, 1.3);
+    this.lane.haste = clamp((plan.best - .1) / Math.max(1, plan.time - plan.react), HASTE[0], HASTE[1]);
     this.tape.prepare(120); copyCar(this.before, this.vehicle.state);
     this.frame = { car: vehicleState(), id: who.car, livery: who.livery, metal: who.metal, tyres: 'road', ringed: false, lights: { head: false, brake: false, reverse: false }, horn: false, hornKind: who.horn, events: this.happened[1], jumped: true };
   }
 
   get car(): VehicleState { return this.vehicle.state; } get mass(): number { return this.vehicle.mass; }
 
-  /** `clock`: the player's, for the film; below zero while they are still on the line */
+  /** `clock`: that of the film; below zero while everybody is still on the line */
   step(dt: number, now: number, clock: number, me: VehicleState, their: CarId, mass: number): void {
     const { lane, vehicle, c, plan } = this, car = vehicle.state, since = now - lane.green, from = this.happened[0].length;
     copyCar(this.before, car); vehicle.meet(me, their, NEWS, 0, mass);
@@ -205,7 +205,7 @@ export class StripFoe {
 /** Both lanes and the lights between them. */
 export class StripRace {
   /** seconds since the lights were switched on */ now = 0;
-  /** when the player's film and clock began */ zero = Infinity;
+  /** when the film began: with the first green light of the two, or with whoever left before it */ zero = Infinity; /** and the player's clock */ private own = Infinity;
   /** seconds since the player came home */ over = 0;
   readonly mine: Lane;
   /** the parachute is out */ cord = false; private pressed = false;
@@ -221,7 +221,9 @@ export class StripRace {
   }
 
   /** the player's clock; below zero until it runs */
-  get clock(): number { return this.now - this.zero; }
+  get clock(): number { return this.now - this.own; }
+  /** that of the film. It starts earlier, if the other one leaves first */
+  get film(): number { return this.now - this.zero; }
   get lanes(): readonly Lane[] { return this.rival ? [this.mine, this.rival.lane] : [this.mine]; }
 
   /** 0 dark, 1 in place, 2 to 4 amber, 5 green, 6 red. `now`: in the film an earlier moment */
@@ -233,11 +235,12 @@ export class StripRace {
   /** What the lamps and the boards show. `now`: in the film an earlier moment. `fast`: from m/s to what the player reads */
   view(fast: number, now = this.now): StripView {
     const { shows: v, mine, rival } = this; let first = Infinity; v.won = 0;
-    [mine, rival?.lane].forEach((lane, i) => {
-      const on = lane && now >= lane.green, home = !!lane?.time && now >= lane.green + lane.time;
-      v.lamp[i] = lane ? this.lamps(lane, now) : 0; v.clock[i] = home ? lane!.time : on ? now - lane.green : -1; v.speed[i] = home ? lane!.speed * fast : 0;
-      if (home && !lane!.soon && !lane!.wide && lane!.green + lane!.time < first) { first = lane!.green + lane!.time; v.won = i ? -1 : 1; }
-    });
+    for (let i = 0; i < 2; i++) {
+      const lane = i ? rival?.lane : mine; if (!lane) continue;
+      const at = lane.green + lane.time, home = !!lane.time && now >= at; v.lamp[i] = this.lamps(lane, now);
+      v.clock[i] = home ? lane.time : now >= lane.green ? now - lane.green : -1; v.speed[i] = home ? Math.round(lane.speed * fast) : 0; // the same figures as on the slip
+      if (home && !lane.soon && !lane.wide && at < first) { first = at; v.won = i ? -1 : 1; }
+    }
     return v;
   }
 
@@ -262,11 +265,12 @@ export class StripRace {
 
   step(dt: number, hands: Controls, events: SimEvent[]): void {
     const { mine, rival } = this, { car } = mine; this.now += dt;
-    if (rival) { mine.vehicle.meet(rival.car, rival.who.car, NEWS, 0, rival.mass); rival.step(dt, this.now, this.clock, car, this.id, mine.vehicle.mass); }
+    if (rival) { mine.vehicle.meet(rival.car, rival.who.car, NEWS, 0, rival.mass); rival.step(dt, this.now, this.film, car, this.id, mine.vehicle.mass); }
     const press = hands.handbrake > .5 || hands.shiftUp, fresh = press && !this.pressed; this.pressed = press; // the button for the gears, but not the change that was still going on
     if (mine.time) { this.over += dt; if (mine.chute && (fresh || this.over > FORGOTTEN)) this.cord = true; hands = rollOut(car, clamp(car.d, -3, 1.5), this.over, this.c, this.cord); }
     mine.step(dt, this.now, hands, events);
     if (mine.time && Math.abs(car.speed) < .5) mine.vehicle.setHeld(true);
-    if (this.zero === Infinity && (mine.away || this.now >= mine.green)) this.zero = this.now;
+    if (this.own === Infinity && (mine.away || this.now >= mine.green)) this.own = this.now;
+    if (this.zero === Infinity && (this.own < Infinity || rival && this.now >= rival.lane.green)) this.zero = this.now;
   }
 }

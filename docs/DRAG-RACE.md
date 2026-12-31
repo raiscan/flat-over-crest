@@ -22,7 +22,7 @@ Once you're over the line the car brakes by itself. There's another kilometre of
 
 ## The other lane
 
-At first you race **Fair**, somebody in another machine who's about as quick as you are. Lose, and the next race gets a little easier. Win, and they try harder.
+At first you race **Fair**, somebody in another machine who's about as quick as you are. Lose, and the next race gets a little easier. Win, and they try harder. Nothing else is as slow as the push bike, so there you get the green light first.
 
 Or choose any machine you know. Put a sofa beside a tank. With **Head start** on, the slower one gets the green light first, by up to twenty seconds. With it off, you both go together.
 
