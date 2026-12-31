@@ -122,12 +122,12 @@ export class Lane {
   private say(word: Change, now: number): void { this.word = word; this.wordAt = now; }
 }
 
-/** One run with nobody there. The driver has the foot down and does nothing else, or, as an ace, leaves a tenth of a second after green, off the brake, and changes gear in the best moment. `rider`: whoever pedals */
+/** One run with nobody there. The driver has the foot down and does nothing else, or, as an ace, leaves a tenth of a second after green, off the brake, and changes gear in the best moment. `rider`: whoever pedals. Without end is the `time` of a car that does not get there in its own lane */
 export function timed(car: Vehicle, tuning: Tuning, spec: StageSpec, id: CarId, ace: boolean, rider?: (dt: number) => Controls): Slip {
   const lane = new Lane(car, tuning, { spec }, id, 0, { strict: ace, byHand: false }), hands: Controls = { ...still, throttle: 1 }, quiet: SimEvent[] = [], dt = 1 / 120;
   lane.green = 2;
   for (let now = dt; !lane.time; now += dt) {
-    if (now > 240) throw new Error(id + ' never arrives');
+    if (now > 240 || Math.abs(car.state.d) > MID) return { ...lane.slip, time: Infinity }; // it has not got there, or not in its own lane
     straight(car.state, 0, hands); hands.brake = Number(ace && now < 2.1); hands.shiftUp = ace && lane.light === 4 && lane.revs >= 1;
     lane.step(dt, now, rider ? now > 2.1 ? rider(dt) : still : hands, quiet); quiet.length = 0;
   }
