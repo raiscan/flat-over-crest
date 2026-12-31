@@ -10,7 +10,7 @@ import { LATE, MOST_LATE, RACK, GEARS, SPRINGS, asIs, setupMinutes, penalty, typ
 import { add, clear, h, type Child } from '../dom.ts';
 import { apart, distance } from '../format.ts';
 import { Split, capital, many, placeWord, pounds, roadLine, say, title, type Press, type Row } from './kit.ts';
-import { controls, fittings, keepTyres, newSet, systems, tread } from './workshop.ts';
+import { controls, fittings, keepTyres, newSet, systems, tread, wants } from './workshop.ts';
 import { itinerary, stageOf } from './journey.ts';
 import { atService, programme } from './programme.ts';
 
@@ -58,7 +58,7 @@ export class ServicePage extends Split {
     return p;
   }
   private settings(m: Motor, road: StageSpec, all: Task[], press: (t: Task, label: string) => Press): Row[] {
-    const { sh } = this, want = suits(road, m.id, true), changed = () => this.redraw();
+    const { sh } = this, want = wants(sh, road, m), changed = () => this.redraw();
     const rows = [...fittings(sh,m,changed,road), ...controls(sh,m,changed,true)];
     const priced = rows.map((l): Row => {
       if (!('id' in l)) return l;

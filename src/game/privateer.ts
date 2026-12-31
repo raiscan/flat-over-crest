@@ -92,8 +92,8 @@ const SMOKE = ['Somebody was back from the airfield in time for lunch. Nobody ha
 const BURNT: Ills = { clutch: 0.02, tyres: 0.012 };
 /** Who is in the other lane, in what, and what they mean to do. `mine`: what our own car can do on a good day */
 export interface OtherLane { race: number; foe: ReturnType<typeof regulars>[number]; tuning: Tuning; plan: Plan; /** so many seconds after ours comes their green light; below zero: before it */ wait: number; mine: Pace }
-/** Worn as it is, but with nothing really broken, on the right tyres, and springs and gears as usual: the club reckons with that. Whatever is broken or badly set is the driver's own affair */
-const goodDay = (m: Motor) => ({ id: m.id, parts: m.parts, kit: m.kit, side: m.side, ...(m.kit?.controller && { knobs: { boost: 1 as const } }), fit: { ...newFit(), tyres: 'road' as const }, ills: Object.fromEntries(FAULTS.filter(f => ill(m, f)).map(f => [f, Math.min(TROUBLE, ill(m, f))])) as Ills });
+/** Worn as it is, but with nothing really broken, on the right tyres and in its quickest gears: the club reckons with that. Whatever is broken or badly set is the driver's own affair */
+const goodDay = (m: Motor, gears: Fit['gears']) => ({ id: m.id, parts: m.parts, kit: m.kit, side: m.side, ...(m.kit?.controller && { knobs: { boost: 1 as const } }), fit: { ...newFit(), tyres: 'road' as const, gears }, ills: Object.fromEntries(FAULTS.filter(f => ill(m, f)).map(f => [f, Math.min(TROUBLE, ill(m, f))])) as Ills });
 /** Mr Frost lends it, and says a short prayer */
 export const van = (): Motor => ({ id: 'dripper', year: 1979, miles: 121337, paint: { primary: '#fff0d8', secondary: PINK, accent: '#78cbbb' }, paid: 0, ills: { dampers: 0.2, engine: 0.15 }, known: [], side: 1, parts: {}, fitted: [], set: {}, fit: newFit() });
 
@@ -398,13 +398,17 @@ export class Privateer {
   /** driven once for each car, and then known */
   private pace(road: StageSpec, m: Parameters<typeof tuned>[0], aids = HELP.strong): Pace {
     const key = JSON.stringify([road.id, m, aids]), known = this.paces.get(key); if (known) return known;
-    if (this.paces.size > 60) this.paces.clear(); const pace = paceOf(m.id, tuned(m), road, aids); this.paces.set(key, pace); return pace;
+    if (this.paces.size > 60) this.paces.clear(); const t = tuned(m), pace = [paceOf(m.id, t, road, aids, false), paceOf(m.id, t, road, aids, true)] as const; this.paces.set(key, pace); return pace;
+  }
+  /** The gears this car is quickest with down the strip, if its box leaves a choice, and what it can do with them on a good day */
+  gearing(road: StageSpec, m: Motor): { gears: Fit['gears']; pace: Pace } {
+    return ([0, -1, 1] as const).slice(0, m.parts.gearbox ? 3 : 1).map(gears => ({ gears, pace: this.pace(road, goodDay(m, gears), aidsFor(m)) })).reduce((a, b) => b.pace[1] < a.pace[1] - .02 ? b : a);
   }
   /** The race that comes now on the strip; before the entry it is the first one */
   get lane(): OtherLane | null {
     const { day, event: e } = this, m = e?.kind === 'strip' ? e.motor : this.motor; if (!day || !m) return null;
     const race = e?.kind === 'strip' ? Math.min(e.times.length, RACES.length - 1) : 0, foe = this.regulars(day.cls, this.week, [facing(this.seed, this.week, race)])[0]!, theirs = { id: foe.car, parts: trim(day.cls, foe.car), fit: { ...newFit(), tyres: 'road' as const }, ills: {}, side: 1 as const };
-    const mine = this.pace(day.road, goodDay(m), aidsFor(m)), { wait, ...plan } = against(day.cls, race, mine, this.pace(day.road, theirs)[1], this.seed, this.week); return { race, foe, tuning: sound(theirs), plan, wait, mine };
+    const mine = this.gearing(day.road, m).pace, { wait, ...plan } = against(day.cls, race, mine, this.pace(day.road, theirs)[1], this.seed, this.week); return { race, foe, tuning: sound(theirs), plan, wait, mine };
   }
   /** what is on, this weekend and later */
   weekend(later = 0): Weekend { const w = weekendOf(this.seed, this.week + later, this.open, this.tracks, this.request && later === this.due(this.request) ? this.request : undefined); if (!later && this.club) w.sprint.road = this.course(this.club); return w; }

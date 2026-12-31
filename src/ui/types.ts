@@ -461,7 +461,7 @@ export interface UIHost {
   /** the cars' own medals: how many a car has, and whether it has earned the golden sticker */
   medals?: { count(car: CarId): [gold: number, silver: number, bronze: number]; golden(car: CarId): boolean };
   readonly hillBook?: Pick<HillBook, 'best' | 'medal' | 'help' | 'down'>;
-  /** the drag strip: the best runs, and the machines the player may know about */ readonly drags?: Pick<DragBook, 'best' | 'medal'>; seen?(id: CarId): boolean;
+  /** the drag strip: the best runs, and the machines the player may know about */ readonly drags?: Pick<DragBook, 'best' | 'medal'>; /** seconds the player will probably take */ usual?(spec: StageSpec): number; seen?(id: CarId): boolean;
   readonly purse: PurseView;
   readonly shed?: Pick<Shed, 'has' | 'open' | 'last' | 'remember' | 'knocks' | 'splashes' | 'best' | 'tried' | 'rose' | 'roses' | 'pending' | 'cheatRose' | 'uncover'>;
   /** Try one in the shed without changing the car for the next race. */

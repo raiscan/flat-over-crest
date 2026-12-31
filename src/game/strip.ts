@@ -4,13 +4,14 @@
  */
 import { Surface, type Aids, type CarId, type Controls, type Ground, type RivalFrame, type SimEvent, type StageData, type StageSpec, type StripView, type Vehicle, type VehicleState } from '../contracts.ts';
 import type { Change, Slip } from '../shared/drag.ts';
+import { stripFit } from '../shared/fit.ts';
 import type { Foe } from '../shared/foes.ts';
 import { clamp, saturate } from '../shared/mathx.ts';
 import { LEVELS } from '../shared/help.ts';
 import { APART, MID, STRIPS, distanceOf } from '../shared/strip.ts';
 import { createVehicle } from '../sim/index.ts';
 import type { PrivateCar } from '../shared/privateer/cars.ts';
-import { bodyOf, tuningFor, type Tuning } from '../sim/tuning.ts';
+import { bodyOf, TEAM, tuningFor, type Tuning } from '../sim/tuning.ts';
 import { rig } from '../sim/workshop.ts';
 import { NEWS } from './foe.ts';
 import { copyCar, interpolateCar, recharging, RunTape, vehicleState } from './pose.ts';
@@ -27,7 +28,7 @@ export const FIRST = 20;
 export interface Rules { /** who lets go of the brake too soon has lost */ strict: boolean; /** every gear by hand */ byHand: boolean }
 const EASY: Rules = { strict: false, byHand: false };
 
-/** The team fits long gears, the longer the race. What a gear change takes depends on the driver, so every car here has a tuning of its own. */
+/** The longer the race, the longer the final drive. What a gear change takes depends on the driver, so every car here has a tuning of its own. */
 export function stripTuning(t: Tuning, spec: StageSpec): Tuning {
   const k = [1.1, 1.2, 1.3][STRIPS.findIndex(s => s.id === spec.id)] ?? 1;
   return { ...t, drive: { ...t.drive, speeds: t.drive.speeds.map(v => v * k) } };
@@ -132,10 +133,9 @@ export function timed(car: Vehicle, tuning: Tuning, spec: StageSpec, id: CarId, 
   }
   return lane.slip;
 }
-/** What a car can do that somebody has built themselves, in seconds from the green light: with the foot down and nothing else, and with everything right. It is driven for that on an empty runway, which takes some hundredths of a second */
-export function paceOf(id: PrivateCar, t: Tuning, spec: StageSpec, aids: Aids): readonly [hold: number, best: number] {
-  const run = (ace: boolean) => { const tuning = stripTuning(t, spec), car = rig(id, tuning, Surface.Tarmac); car.setAids(stripAids(aids)); return timed(car, tuning, spec, id, ace).time; };
-  return [run(false), run(true)];
+/** What a car can do that somebody has set up or built themselves, in seconds from the green light: with the foot down and nothing else, or with everything right. It is driven for that on an empty runway, which takes some hundredths of a second */
+export function paceOf(id: CarId, t: Tuning, spec: StageSpec, aids: Aids, ace: boolean): number {
+  const tuning = stripTuning(t, spec), car = rig(id as PrivateCar, tuning, Surface.Tarmac); car.setAids(stripAids(aids)); return timed(car, tuning, spec, id, ace).time;
 }
 
 /** straight ahead down the middle of a lane */
@@ -160,7 +160,7 @@ export class StripFoe {
 
   /** `real`: the driving is set to real cars; or the car as its owner has built it */
   constructor(readonly who: Foe, stage: StageData, ground: Ground, private readonly plan: Plan, real: boolean | Tuning) {
-    const tuning = stripTuning(typeof real === 'object' ? real : tuningFor(who.car, { tyres: 'road', springs: 0, gears: 0, engine: 0 }, real), stage.spec);
+    const tuning = stripTuning(typeof real === 'object' ? real : tuningFor(who.car, stripFit(stage.spec, TEAM, who.car, real), real), stage.spec);
     this.vehicle = createVehicle(stage, ground, who.car, tuning); this.vehicle.setAids(stripAids(LEVELS.strong)); this.lane = new Lane(this.vehicle, tuning, stage, who.car, APART);
     this.lane.haste = clamp((plan.best - .1) / Math.max(1, plan.time - plan.react), .7, 1.3);
     this.tape.prepare(120); copyCar(this.before, this.vehicle.state);

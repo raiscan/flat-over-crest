@@ -108,6 +108,16 @@ test('the Tape Measure: three good meetings bring it home, and a car with it, on
   const again = new Privateer(() => s, () => .4); expect(again.cabinet.strip).toEqual(p.cabinet.strip!); expect(again.gifts.has('strip')).toBe(true); expect(again.motors).toHaveLength(2);
 });
 
+test('the club knows the best gears for a car: none to choose without a gearbox for it, and never a slower set', () => {
+  const { p } = career('vesper'), car = (id: PrivateCar, parts: object) => readMotor({ id, year: lineOf(id).years[0], parts })!, sets = new Set<number>();
+  for (const road of STRIPS) for (const [id, parts] of [['vesper', {}], ['vesper', { gearbox: 1 }], ['chaperone', { gearbox: 1, tyres: 2 }], ['citizen', { gearbox: 2, engine: 2 }]] as const) {
+    const m = car(id, parts), { gears, pace } = p.gearing(road, m); sets.add(gears); if (!('gearbox' in parts)) expect(gears).toBe(0);
+    else for (const other of [-1, 0, 1] as const) { const t = paceOf(m.id, sound({ ...m, fit: { ...newFit(), tyres: 'road', gears: other } }), road, LEVELS.strong, true), own = paceOf(m.id, sound({ ...m, fit: { ...newFit(), tyres: 'road', gears } }), road, LEVELS.strong, true); expect(own - t, `${id} ${road.id} ${other}`).toBeLessThan(.08); }
+    expect(pace[1]).toBeLessThan(pace[0]);
+  }
+  expect(sets.size).toBe(3);
+}, 20000);
+
 test('a surprise stays one: without the prize Mudwina brings a plain pickup', () => {
   for (let seed = 1, seen = 0; seen < 3; seed++) {
     const { p } = career('vesper', { parts: FULL }, seed); (p as unknown as { signed: Record<string, number> }).signed = { l: 9, c: 9, n: 9, i: 9 };
@@ -118,7 +128,7 @@ test('a surprise stays one: without the prize Mudwina brings a plain pickup', ()
 test('they do what they mean to do: everybody the seven bring is home when the book says so, over every distance', async () => {
   const strips = await Promise.all(STRIPS.map(async spec => { const stage = await generateStage(spec); return { stage, ground: createGround(stage) }; })), dt = 1 / 120;
   for (const [i, cls] of CLASSES.entries()) for (const [n, name] of RIVALS.entries()) {
-    const car = SHEDS[name][cls.id][(i + n) % SHEDS[name][cls.id].length]!, { stage, ground } = strips[(i + n) % 3]!, tuning = sound({ id: car, parts: trim(cls, car), fit: road }), best = paceOf(car, tuning, stage.spec, LEVELS.strong)[1];
+    const car = SHEDS[name][cls.id][(i + n) % SHEDS[name][cls.id].length]!, { stage, ground } = strips[(i + n) % 3]!, tuning = sound({ id: car, parts: trim(cls, car), fit: road }), best = paceOf(car, tuning, stage.spec, LEVELS.strong, true);
     const { wait, ...plan } = against(cls, n % 3, [best + 1.4, best + 1], best, n, 3), foe = new StripFoe({ name, car } as never, stage, ground, plan, tuning), me = createVehicle(stage, ground, 'vesper').state;
     foe.lane.green = 1; for (let now = dt; !foe.lane.time && now < 120; now += dt) foe.step(dt, now, -1, me, 'vesper', 1300);
     expect(Math.abs(foe.lane.time - plan.time), `${name} in a ${car}, ${cls.name}`).toBeLessThan(.12); expect(foe.lane.soon || foe.lane.wide).toBe(false); expect(wait).toBeCloseTo(1, 5);
@@ -131,8 +141,8 @@ test('our own car on the real strip is as quick as the club has reckoned, and sl
     const { p } = career('vesper'); p.motors = [m]; while (p.day?.road !== stage.spec) p.week++; const { mine } = p.lane!, car = createOwned(stage, ground, m, t => stripTuning(t, stage.spec)); car.setAids(stripAids(LEVELS.off));
     const race = new StripRace(stage, car, car.tuning, m.id, { strict: true, byHand: false }, null, 0, .5), events: SimEvent[] = []; for (let n = 0; !race.mine.time && n < 9000; n++) { race.step(dt, race.ace(), events); events.length = 0; } return [race.mine.time - mine[1], car.strain.ills.engine ?? 0] as const;
   };
-  const parts = { gearbox: 1, tyres: 2 }, m = (more: object = {}) => readMotor({ id: 'vesper', year: 1990, parts, fit: { ...newFit(), tyres: 'road' }, ...more })!;
+  const { p } = career('vesper'), parts = { gearbox: 1, tyres: 2 }, m = (more: object = {}) => { const car = readMotor({ id: 'vesper', year: 1990, parts, fit: { ...newFit(), tyres: 'road' }, ...more })!; return { ...car, fit: { ...car.fit, gears: car.fit.gears || p.gearing(STRIPS[0]!, car).gears } }; };
   expect(Math.abs(drive(m())[0])).toBeLessThan(.06); expect(Math.abs(drive(m({ ills: { engine: .2, tyres: .2 } }))[0])).toBeLessThan(.06);
-  expect(drive(m({ ills: { engine: .7 } }))[0]).toBeGreaterThan(.5); for (const fit of [{ ...newFit(), tyres: 'gravel' }, { ...newFit(), tyres: 'road', gears: -1 }]) expect(drive(m({ parts: FULL, fit }))[0], JSON.stringify(fit)).toBeGreaterThan(.15);
+  expect(drive(m({ ills: { engine: .7 } }))[0]).toBeGreaterThan(.5); const wrong = p.gearing(STRIPS[0]!, m({ parts: FULL })).gears > 0 ? -1 : 1; for (const fit of [{ ...newFit(), tyres: 'gravel' }, { ...newFit(), tyres: 'road', gears: wrong }]) expect(drive(m({ parts: FULL, fit }))[0], JSON.stringify(fit)).toBeGreaterThan(.15);
   expect(CEILINGS.length).toBe(5); expect(rating(m())).toBeGreaterThan(100); expect(APART).toBeGreaterThan(5); expect(new Lane(createVehicle(stage, ground, 'vesper'), sound(m()), stage, 'vesper').geared).toBe(true); expect(straight).toBeFunction();
 }, 30000);

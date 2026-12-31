@@ -147,7 +147,7 @@ export class StripsScreen implements Screen {
     this.them.show(rival, 'In the other lane'); this.lead.style.visibility = rival === 'fair' ? 'hidden' : ''; toggle(this.lead, 'on', ahead); this.state.textContent = ahead ? 'On' : 'Off';
     if (rival === 'fair') { this.how.textContent = 'Who will it be?'; this.note.textContent = 'Somebody about as quick as you are. It is going to be close!'; }
     else {
-      const mine = expected(car, real, spec, this.ctx.host.drags?.best(car, real, spec)?.time), theirs = dragPace(rival, real, spec)![1] * 1.02 + .26, gap = headStart(mine, theirs), n = Math.max(1, Math.round(Math.abs(gap)));
+      const mine = this.ctx.host.usual?.(spec) ?? expected(car, real, spec), theirs = dragPace(rival, real, spec)![1] * 1.02 + .26, gap = headStart(mine, theirs), n = Math.max(1, Math.round(Math.abs(gap)));
       this.how.textContent = Math.abs(gap) < .5 ? 'A close one' : gap > 0 ? 'They are quicker' : 'You are quicker';
       this.note.textContent = Math.abs(gap) < .5 ? 'You two are just about as quick.' : !ahead ? 'Both of you get the green light together.' : `${gap > 0 ? 'You start' : 'They start'} ${n} second${n > 1 ? 's' : ''} before ${gap > 0 ? 'them' : 'you'}, to make it fair.`;
     }
