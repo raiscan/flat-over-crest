@@ -112,10 +112,11 @@ function hangar(b: Build, at: number, open: boolean, coat: Own) {
   }
   b.box(x - .42, door + .2, z - 15.6, x - .16, door + .52, z + 15.6, INK, 'X');
   if (!open) return;
-  const far = x + 17, side = 15.2, top = 8.2; b.face([far, 0, z - side], [far, 0, z + side], [far, top, z + side], [far, top, z - side], [INSIDE, 1], [0, 0, 30, 0, 30, top, 0, top]);
+  // the hall follows the roof, or its corners would stand out at the top
+  const far = x + 17, side = 15.2, low = 5.2, knee = 11.8, top = 7.7; b.face([far, 0, z - side], [far, 0, z + side], [far, low, z + side], [far, low, z - side], [INSIDE, 1], [0, 0, 30, 0, 30, low, 0, low]); b.face([far, low, z - side], [far, low, z + side], [far, top, z + knee], [far, top, z - knee], [INSIDE, 1], [0, low, 30, low, 27, top, 3, top]);
   b.face([x, .03, z + side], [far, .03, z + side], [far, .03, z - side], [x, .03, z - side], [INSIDE, .42], [0, 0, 17, 0, 17, 0, 0, 0]);
-  b.face([far, 0, z + side], [x, 0, z + side], [x, top, z + side], [far, top, z + side], [INSIDE, .8], [0, 0, 17, 0, 17, top, 0, top]); b.face([x, 0, z - side], [far, 0, z - side], [far, top, z - side], [x, top, z - side], [INSIDE, .8], [0, 0, 17, 0, 17, top, 0, top]);
-  b.face([x, top, z - side], [far, top, z - side], [far, top, z + side], [x, top, z + side], [INSIDE, .12], [0, top, 17, top, 17, top, 0, top]);
+  b.face([far, 0, z + side], [x, 0, z + side], [x, low, z + side], [far, low, z + side], [INSIDE, .8], [0, 0, 17, 0, 17, low, 0, low]); b.face([x, 0, z - side], [far, 0, z - side], [far, low, z - side], [x, low, z - side], [INSIDE, .8], [0, 0, 17, 0, 17, low, 0, low]);
+  for (const [a, ya, c, yc] of [[-side, low, -knee, top], [-knee, top, knee, top], [knee, top, side, low]] as const) b.face([x, ya, z + a], [far, ya, z + a], [far, yc, z + c], [x, yc, z + c], [INSIDE, .12], [0, top, 17, top, 17, top, 0, top]);
   for (const u of [3.5, 8, 12.5]) for (const w of [-9, -3, 3, 9]) b.box(x + u - .09, 7.5, z + w - .9, x + u + .09, 7.6, z + w + .9, [GLASS, TUBE], 'Y');
 }
 
