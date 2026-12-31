@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { ALL_CARS, SHED, type AudioFrame, type CarId, type RivalFrame, type SimEvent } from '../../src/contracts';
+import { ALL_CARS, DRAGSTERS, SHED, type AudioFrame, type CarId, type RivalFrame, type SimEvent } from '../../src/contracts';
 import { createEngine } from '../../src/audio/engine';
 import type { AudioLibrary } from '../../src/audio/library';
 import { RallyAudio, type CarSound } from '../../src/audio/mixer';
@@ -9,6 +9,7 @@ import { Horn } from '../../src/audio/horn';
 import { knock, type Steps } from '../../src/shared/monster-sound.ts';
 import { bodyFor } from '../../src/gfx/monsters/rack.ts';
 import { bodyNoise, hornGain } from '../../src/audio/monster.ts';
+import { sound } from '../../src/audio/foley';
 import { ShedSound } from '../../src/audio/tricks';
 import { WordBook } from '../../src/audio/voice';
 import { vehicleState } from '../../src/game/pose';
@@ -403,4 +404,22 @@ test('the prize truck and the Stilts body share an ignition sound in the garage 
   other.update(rival, frame, 6); expect(starts()).toBe(3);
   rival.id = 'stilts'; rival.livery.body = 'pickup'; events.push(fire);
   other.update(rival, frame, 7); expect(starts()).toBe(3);
+});
+
+test('a parachute goes off once in either lane, says its own piece and flutters until the machine stands', async () => {
+  const { ctx, nodes, library, frame, other, rival } = await scene();
+  for (const id of DRAGSTERS) {
+    const start = nodes.BufferSource.length, shed = new ShedSound(id, ctx, new Horn(ctx, {} as AudioNode), library);
+    const flutter = nodes.BufferSource[start], car = vehicleState(), before = nodes.BufferSource.length; let time = 1;
+    const hear = (open: number, speed: number) => { car.shed = [1, 0, open, 0]; car.speed = speed; shed.update(car, frame, time += 1 / 60, 1, 1, 0, false, 'own'); return nodes.BufferSource.slice(before); };
+    expect(hear(0, 130), id).toHaveLength(0); expect(flutter.to.gain.value).toBe(0);
+    const [bang, joke] = hear(.01, 130); expect(bang.buffer).toBe(sound(ctx, 'chute', 0)); expect(joke.started).toBeGreaterThan(bang.started + .5); expect(joke.buffer).not.toBe(bang.buffer);
+    expect(hear(.4, 128)).toHaveLength(2); expect(hear(1, 90)).toHaveLength(2); expect(flutter.to.gain.value).toBeGreaterThan(.5);
+    hear(1, 0); expect(flutter.to.gain.value).toBe(0);
+    // the next race: folded up again, and it goes off a second time
+    shed.hush(time); time += 1; hear(0, 0); hear(0, 100); expect(hear(.01, 100), id).toHaveLength(4); shed.retire(time);
+  }
+  // a film that is wound to a place where it has long been open does not bang
+  rival.id = 'flipflop'; rival.car.shed = [1, 0, 1, 0]; rival.car.speed = 60; other.update(rival, frame, 2); const quiet = nodes.BufferSource.length; other.update(rival, frame, 2.02); expect(nodes.BufferSource.length).toBe(quiet);
+  rival.car.shed = [1, 0, 0, 0]; other.update(rival, frame, 2.04); rival.car.shed = [1, 0, .02, 0]; other.update(rival, frame, 2.06); expect(nodes.BufferSource.length).toBe(quiet + 2);
 });
