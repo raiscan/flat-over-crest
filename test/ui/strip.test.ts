@@ -61,6 +61,17 @@ describe('the page of the strip', () => {
 
 describe('a top fuel evening', () => {
   const evening = () => { const all = hall(), page = new StripsScreen(all.ctx); page.enter(); page.nav('left'); return { ...all, page }; };
+  test('focus moves from Top fuel through the three distance cards', () => {
+    const { page } = evening();
+    const tiles = [...page.el.querySelectorAll('.foc-track')];
+    expect(tiles).toHaveLength(4);
+    for (const title of ['Top fuel', 'Quarter mile', 'Half mile', 'One mile']) {
+      const picked = tiles.filter(tile => tile.classList.contains('is-focus'));
+      expect(picked).toHaveLength(1);
+      expect(picked[0]!.textContent).toContain(title);
+      page.nav('right');
+    }
+  });
   test('the fourth tile lends one of four machines, and nobody has to choose a rival', () => {
     const { page, starts, plans } = evening(); for (const word of ['Top fuel', 'Long Story', 'Long Thong', 'Quarter mile', 'Half mile', 'One mile']) expect(told(page)).toContain(word);
     page.nav('ok'); expect(starts[0]).toEqual(['strip-1', { ghost: false, strip: { rival: 'flipflop', ahead: false, ride: 'longstory', round: 0 } }]); expect(plans).toEqual([]);

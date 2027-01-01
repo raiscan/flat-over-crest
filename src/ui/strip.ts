@@ -16,9 +16,18 @@ import type { HudFrame, NavInput } from './types.ts';
 
 export const STRIP_CSS = css`
 .foc .foc-strips .where b { display: inline; font: inherit; }
-.foc-strips .routes { top: 84u; bottom: 474u; }
-.foc-strips .bank b, .foc-strips .bank:last-child b { font-size: 60u; }
-.foc-strips .bank .foc-label { color: var(--ink); }
+.foc-strips .routes { position: absolute; left: 0; right: 0; top: 84u; bottom: 474u; display: flex; gap: 30u; }
+.foc-strips .routes .foc-track { flex: 1; min-width: 0; height: auto; }
+.foc-strips .foc-track:not(.is-focus):hover { opacity: .9; }
+.foc-strips .name { position: absolute; left: 23u; right: 15u; bottom: 24u; }
+.foc-strips b, .foc-strips .ride { position: static; display: block; font: 600 60u/1 'FOC Cond', sans-serif; text-transform: uppercase; }
+.foc-strips .foc-track .foc-label { margin-bottom: 10u; letter-spacing: .12em; color: var(--ink); }
+.foc-strips .lapel { position: absolute; top: 14u; right: 14u; display: flex; align-items: center; gap: 7u; padding: 8u 9u; background: #141618df; font: 600 33u/1 'FOC Cond', sans-serif; }
+.foc-strips .lapel:empty { display: none; }
+.foc-strips .lapel svg { position: static; width: 33u; height: 33u; }
+.foc-strips .swap { color: var(--sig); }
+.foc-strips .swap:hover { color: var(--ink); }
+.foc-strips .swap .foc-ico, .foc-strips .ride .foc-ico { width: 42u; height: 42u; }
 .foc-strips .duel { position: absolute; left: 0; right: 0; bottom: 92u; height: 352u; display: flex; gap: 26u; }
 .foc-strips .seat { position: relative; width: 516u; border-radius: 9u; overflow: hidden; background: #171c1f center / cover no-repeat; }
 .foc-strips .seat::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 52%, rgba(3,5,7,.9)); }
@@ -35,11 +44,16 @@ export const STRIP_CSS = css`
 .foc-strips .plan p { flex: 1; margin-top: 12u; font-size: 31u; line-height: 1.26; }
 .foc-strips .ahead { display: flex; align-items: center; justify-content: space-between; height: 62u; padding: 0 20u; border-radius: 8u; background: #111519dc; font: 500 27u/1 'FOC Cond', sans-serif; letter-spacing: .1em; text-transform: uppercase; }
 .foc-strips .ahead:hover { background: #222a2f; } .foc-strips .ahead i { font: 600 34u/1 'FOC Cond', sans-serif; color: var(--dim); } .foc-strips .ahead.on i { color: var(--good); }
-.foc-strips .ride { width: 100%; height: 118u; margin-top: 16u; }
-.foc.compact .foc-strips .routes { bottom: 300u; } .foc.compact .foc-strips .bank b, .foc.compact .foc-strips .bank:last-child b { font-size: 40u; }
+.foc-strips .ride { display: flex; align-items: center; justify-content: center; gap: 20u; width: 100%; height: 118u; margin-top: 16u; background: var(--sig); color: #111416; border-radius: 8u; }
+.foc-strips .ride:hover { background: var(--ink); }
+.foc.compact .foc-strips .routes { top: 66u; bottom: 300u; gap: 17u; }
+.foc.compact .foc-strips .name { left: 15u; right: 10u; bottom: 14u; }
+.foc.compact .foc-strips b { font-size: 40u; }
+.foc.compact .foc-strips .lapel { right: 9u; top: 9u; gap: 4u; padding: 5u 6u; font-size: 23u; }
+.foc.compact .foc-strips .lapel svg { width: 23u; height: 23u; }
 .foc.compact .foc-strips .duel { bottom: 60u; height: 224u; gap: 17u; } .foc.compact .foc-strips .seat { width: 346u; } .foc.compact .foc-strips .seat b { font-size: 36u; } .foc.compact .foc-strips .seat b.long { font-size: 27u; }
 .foc.compact .foc-strips .seat .name { bottom: 11u; } .foc.compact .foc-strips .seat .foc-label { margin-bottom: 5u; font-size: 19u; } .foc.compact .foc-strips .seat.picks .name { left: 50u; right: 50u; } .foc.compact .foc-strips .seat .who { font-size: 130u; padding-bottom: 42u; }
-.foc.compact .foc-strips .plan p { margin-top: 6u; font-size: 23u; } .foc.compact .foc-strips .ahead { height: 45u; font-size: 21u; padding: 0 14u; } .foc.compact .foc-strips .ahead i { font-size: 27u; } .foc.compact .foc-strips .legs { gap: 6u; } .foc.compact .foc-strips .legs div { height: 45u; font-size: 18u; gap: 5u; padding: 0 4u; } .foc.compact .foc-strips .legs svg { width: 18u; height: 18u; } .foc.compact .foc-strips .lapel.cups svg { width: 30u; height: 30u; } .foc.compact .foc-strips .ride { height: 76u; margin-top: 9u; }
+.foc.compact .foc-strips .plan p { margin-top: 6u; font-size: 23u; } .foc.compact .foc-strips .ahead { height: 45u; font-size: 21u; padding: 0 14u; } .foc.compact .foc-strips .ahead i { font-size: 27u; } .foc.compact .foc-strips .legs { gap: 6u; } .foc.compact .foc-strips .legs div { height: 45u; font-size: 18u; gap: 5u; padding: 0 4u; } .foc.compact .foc-strips .legs svg { width: 18u; height: 18u; } .foc.compact .foc-strips .lapel.cups svg { width: 30u; height: 30u; } .foc.compact .foc-strips .ride { height: 76u; margin-top: 9u; font-size: 39u; gap: 10u; }
 
 /* ---- while driving */
 
@@ -119,7 +133,7 @@ export class StripsScreen implements Screen {
   readonly el: HTMLElement;
   private prompts: Prompts; private line = 0; private rival: Rival = 'fair'; private ahead = true; private rivals: Rival[] = ['fair']; private ride: Dragster = DRAGSTERS[0]!;
   private tiles = [...STRIPS.map(s => s.id), 'topfuel'].map(id => {
-    const best = h('div', 'tall lapel'), goal = h('div', 'foc-label'), name = h('b', ''), el = h('button', 'bank', best, h('div', 'name foc-shadow', goal, name)); el.type = 'button';
+    const best = h('div', 'lapel'), goal = h('div', 'foc-label'), name = h('b', ''), el = h('button', 'foc-track', best, h('div', 'name foc-shadow', goal, name)); el.type = 'button';
     Shots.url(id).then(link => { el.style.backgroundImage = `url(${link})`; }, () => { /* the name says it all */ });
     return { el, best, goal, name };
   });
@@ -132,7 +146,7 @@ export class StripsScreen implements Screen {
     this.mine = new Seat('mine', swap(-1, 'machine'), swap(1, 'machine')); this.them = new Seat('them', swap(-1, 'rival'), swap(1, 'rival'));
     this.lead.type = 'button'; this.lead.addEventListener('click', () => this.flip());
     const go = h('button', 'ride', 'Race!', icon('play')); go.type = 'button'; go.addEventListener('click', () => this.go());
-    this.el = h('div', 'foc-screen foc-page foc-hills foc-strips', h('div', 'foc-shade full'), h('div', 'foc-safe', pageHead('Race / Drag race'), h('div', 'routes rise', ...this.tiles.map(t => t.el)),
+    this.el = h('div', 'foc-screen foc-page foc-strips', h('div', 'foc-shade full'), h('div', 'foc-safe', pageHead('Race / Drag race'), h('div', 'routes rise', ...this.tiles.map(t => t.el)),
       h('div', 'duel rise', this.mine.el, this.them.el, h('div', 'plan foc-shadow', this.how, this.note, this.lead, this.legs, go)), this.prompts.el));
   }
   private get fuel(): boolean { return this.line === FUEL; }
@@ -143,7 +157,7 @@ export class StripsScreen implements Screen {
     const { car, real, units } = this.ctx.settings(), { drags, fuel, seen } = this.ctx.host;
     this.rivals = ['fair', ...HOUSE_CARS.filter(id => id !== 'moonster' && seen?.(id) && dragPace(id, real, STRIPS[0]!)), ...DRAGSTERS]; if (!this.rivals.includes(this.rival)) this.rival = 'fair';
     this.tiles.forEach(({ best, goal: next, name }, i) => {
-      clear(best); if (i === FUEL) { best.className = 'tall lapel cups'; best.append(...DRAGSTERS.map(id => trophy(fuel?.cup(id) ?? 0))); name.textContent = 'Top fuel'; next.textContent = 'Three races, one cup'; return; }
+      clear(best); if (i === FUEL) { best.className = 'lapel cups'; best.append(...DRAGSTERS.map(id => trophy(fuel?.cup(id) ?? 0))); name.textContent = 'Top fuel'; next.textContent = 'Three races, one cup'; return; }
       const spec = STRIPS[i]!, run = drags?.best(car, real, spec), medal = drags?.medal(car, real, spec); if (run) best.append(medalDisc(medal ?? null), h('span', '', secs(run.time)));
       name.textContent = wordFor(spec, units === 'mph'); next.textContent = goal(car, real, spec, run?.time);
     });
