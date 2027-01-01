@@ -260,6 +260,11 @@ Things fall off and come back at the next start. Click the left stick or press *
 
 A crocodile with a cape, a swan in a mood, a row of houses still looking for a buyer and a bath with a crew of its own.
 
+**[The Bullring](docs/SHED.md#the-bullring)** is through the other door in the shed. Pick **Race → Garage** and press **Q** twice.
+Borrow a monster truck for ninety seconds and see how many roses the crowd throws you. Or take a small car in and see how long you can keep it that shape.
+
+![Pogo jumping over the parked cars in the Bullring](docs/pictures/bullring.webp)
+
 ## Run it
 
 You'll need [Bun](https://bun.sh) and a graphics card. For the browser game you'll also need a recent browser with WebGL2.

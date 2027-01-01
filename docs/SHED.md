@@ -4,6 +4,15 @@ Open **The shed** in the garage or on the Ready page. On the keyboard press **Q*
 
 Pick a sheet. There's a short line telling you how to get the machine, and a **Cheat** button beside it if you'd like it now. **Cheat: all of them** takes the lot. Pick **Take it** to bring one out. You can still change the colours and the start number in the garage. The solo bikes and the board have no room for stickers. The team fits the tyres. Nobody makes stronger engines, springs or gearboxes for these.
 
+## The Bullring
+
+Pick **Race → Garage → The shed → The Bullring**. From the garage, press **Q** twice or tap the left shoulder button twice.
+Up and down change the game. Left and right change the car. The one in your garage stays put.
+
+- **For points** gives you ninety seconds in a monster truck. Start a row of dominoes falling, then nip off for a jump. The chain keeps going while they fall. Mix up your tricks for more points and the crowd will throw you roses.
+- **Just drive** has no clock. Try the ramps in your own car or borrow a truck and flatten the parked cars.
+- **Dodge** puts you in a small car. Stay clear of the truck's tyres for 25 seconds. Make it and another truck joins in next time, up to five.
+
 ## The ways in
 
 You can also type a word in the garage or the shed. No need to press Enter. On a controller, press **up, up, down, down, up, up, down, down** for all of them.
