@@ -107,7 +107,7 @@ export class RingDoor implements Screen {
     this.prompts.set([{ nav: 'up', label: 'Game' }, { nav: 'left', label: this.game === POINTS ? 'Truck' : 'Car' },
       ...(monster(this.car) ? [{ nav: 'tabR' as const, label: 'Body' }] : []), { nav: 'ok', label: 'Go!' }, { nav: 'back', label: 'Back' }]);
   }
-  says() { return [TITLES[GAMES.indexOf(this.game)], CAR_SPEC[this.car].name, 'Drive it!']; }
+  says() { return [TITLES[GAMES.indexOf(this.game)], CAR_SPEC[this.car].name, 'Go!']; }
   nav(input: NavInput) {
     const { host } = this.ctx;
     if (input === 'back') { host.sound('back'); this.close(); return; }

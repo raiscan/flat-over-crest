@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { menuWords, spoken } from '../../src/shared/words.ts';
 import { close, open, put } from './page.ts';
 import type { StageSpec } from '../../src/contracts.ts';
 import { DEFAULTS } from '../../src/game/records.ts';
@@ -69,6 +71,25 @@ test('the door lends an available truck when the last vehicle has gone', () => {
   expect(starts[0].arena).toBe('vesper');
   cars.pop(); door.open(); door.nav('ok');
   expect(starts[1].arena).toBe('pogo');
+});
+
+test('the three games sound different even with the old menu recordings', () => {
+  const book = JSON.parse(readFileSync('assets/audio/voices/rory/codriver.json', 'utf8'))['voice-words'];
+  const has = (id: string) => !!book[id];
+  const ctx = { host: { purse: { has: () => false }, sound() {} }, device: 'keyboard', signs: 'letters',
+    settings: () => DEFAULTS, cars: () => ['pogo', 'vesper'] } as unknown as Ctx;
+  const door = new RingDoor(ctx, () => {}); door.open();
+  const heard = new Set<string>();
+  for (const title of ['For points', 'Just drive', 'Dodge']) {
+    expect(door.says()[0]).toBe(title);
+    const lines = door.says().map(text => menuWords(text, has));
+    expect(lines.every(line => line.length)).toBeTrue();
+    heard.add(lines[0].join(' ')); door.nav('down');
+  }
+  expect(heard.size).toBe(3);
+  for (const text of ['Back to the shed', 'Change truck', 'Change car', '2 trucks', '5 trucks']) expect(menuWords(text, has).length).toBeGreaterThan(0);
+  expect(menuWords('For points', () => true)).toEqual(['for-points']);
+  expect(spoken('For points', id => id === 'jumps' || id === 'slides')).toEqual([]);
 });
 
 test('Dodge borrows only closed cars and comes back to the same one', () => {
