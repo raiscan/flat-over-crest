@@ -89,13 +89,17 @@ export function coverMask(levels: readonly Pick<TerrainLevel, 'cell' | 'count' |
       }
     }
     for (let j = 0; j < s.length; j += 7) block(s[j], s[j + 1], s[j + 2], s[j + 3], s[j + 4]);
-    // The roadhouse stands on a 13.1 × 9.2 m slab. Its veranda extends past the solid walls
-    // towards local -Z. The two pumps stand on separate plinths, with dirt between them.
+    // The floor extends beyond the posts or the solid walls, towards local -Z.
+    // Keep the grass in the gaps between the separate concrete pads.
+    function slab(p: PropPlacement, halfWidth: number, halfDepth: number, forward = 0) {
+      const c = Math.cos(p.yaw), sn = Math.sin(p.yaw), x = p.x - forward * sn, z = p.z - forward * c;
+      block(x - halfWidth * c, z + halfWidth * sn, x + halfWidth * c, z - halfWidth * sn, halfDepth, true);
+    }
     for (const p of props) {
-      if (p.type === 'roadhouse') {
-        const c = Math.cos(p.yaw), sn = Math.sin(p.yaw), x = p.x - .9 * sn, z = p.z - .9 * c;
-        block(x - 6.55 * c, z + 6.55 * sn, x + 6.55 * c, z - 6.55 * sn, 4.6, true);
-      } else if (p.type === 'bowser') block(p.x, p.z, p.x, p.z, .5);
+      if (p.type === 'roadhouse') slab(p, 6.55, 4.6, .9);
+      else if (p.type === 'bowser') block(p.x, p.z, p.x, p.z, .5);
+      else if (p.type === 'own:bus_stop') slab(p, 1.85, 1.05, .1);
+      else if (p.type === 'own:vending') slab(p, .58, .44);
     }
     first += l.count;
   }

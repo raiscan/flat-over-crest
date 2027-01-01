@@ -24,6 +24,23 @@ test('grass stops at the concrete veranda and pump bases, whichever way the road
   }
 });
 
+test('the bus shelter bench and the tea machine stand on separate pads of bare concrete', () => {
+  for (const yaw of [-2.3, .13, Math.PI / 2]) {
+    const c = Math.cos(yaw), sn = Math.sin(yaw);
+    const at = (x: number, z: number) => ({ x: c * x + sn * z, z: -sn * x + c * z, yaw, y: 0, s: 0, d: 0, seed: 0 });
+    const mask = coverMask(levels, new Float32Array(), [
+      { type: 'own:bus_stop', ...at(0, 0) }, { type: 'own:vending', ...at(3.4, -.3) },
+    ]);
+    for (const level of [0, 1]) {
+      const blocked = (a: number, b: number) => { const { x, z } = at(a, b); return covered(mask, level, x, z); };
+      for (const x of [-1.85, 0, 1.85]) for (const z of [-1.15, .6, .95]) expect(blocked(x, z)).toBe(true);
+      for (const x of [2.82, 3.98]) for (const z of [-.74, .14]) expect(blocked(x, z)).toBe(true);
+      expect(blocked(-3.5, 0)).toBe(false);
+      if (!level) expect(blocked(2.35, 0)).toBe(false);
+    }
+  }
+});
+
 test('a wall still clears grass in the next tile and stops at its rounded end', () => {
   const mask = coverMask(levels, Float32Array.of(-.1, -4, -.1, 2, .6, 1.5, 0), []);
   expect(covered(mask, 0, .32, -2)).toBe(true);
