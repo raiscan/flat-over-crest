@@ -384,6 +384,16 @@ def chimney(m,x,y,z,lod):
     m.grid(pts,[(0.,0.)]*len(pts),4,sides,SNOW,WHITE)
 
 
+def drift(m,x,z,w,d,seed,lod):
+    """The rounded top of the bank gives way to a broad foot, even on a steep hillside."""
+    h=.32+.13*hash3(seed,7,1)
+    dx=w*(hash3(seed,5,1)-.5)*.45; dz=d*(hash3(seed,5,2)-.5)*.45
+    spread=1.7+.44*hash3(seed,4,2)
+    m.surface([(x,-FOOT,z,w+spread,d+spread),(x,0,z,w,d),
+               (x+dx*.5,h*.72,z+dz*.5,w*.68,d*.68),(x+dx,h,z+dz,w*.22,d*.22)],
+              (9,6)[lod],SNOW,WHITE)
+
+
 def house(kind,lod):
     """a painted wooden house. The front with the door looks along -Z; wall boards in the paint of the house (BOARDS takes it from the seed)"""
     m=Mesh(); w,d,wall,rise=((8.4,6.2,2.9,3.3),(6.2,7.4,2.7,3.4),(10.6,6.4,4.9,3.1))[kind]; rng=Random(kind*7+1); hw,hd=w/2,d/2; trim="ece8dd"; turned=kind==1 # house 1 shows its gable to the street
@@ -464,8 +474,14 @@ def house(kind,lod):
         m.box(door+.41,base+.95,z-.107,.095,.22,.035,PLAIN,IRON)
         m.ellipsoid(door+.41,base+.96,z-.145,.047,.05,.05,GOLD,"987449",6,4)
     m.box(door,base+2.2,z-.04,1.26,.13,.12,TRIM,trim)
-    for i in range(3): m.box(door,base-.08-.16*i,z-.72-.28*i,2.2-.1*i,.17,1.40,WOOD,"9b8b78")
-    m.masonry(door,base-.5-FOOT/2,z-.75,2.0,FOOT,1.3,STONE,"9a9894",tile=1.6)
+    for i in range(3): m.box(door,base-.08-.16*i,z-.72-.22*i,2.2-.1*i,.17,1.40,WOOD,"9b8b78")
+    # Away from the hill only the wooden steps show. On the slope, stone steps carry on down to the snow.
+    landing=base-.47
+    m.masonry(door,(landing-FOOT)/2,z-.94,1.96,landing+FOOT,1.80,STONE,"9a9894")
+    stride=(1,2,3)[lod]
+    for i in range(0,10,stride):
+        y=base-.32-.20*(i+1); run=.20*min(stride,10-i)
+        m.masonry(door,(y-FOOT)/2,z-1.84-.20*i-run/2,1.86,y+FOOT,run,STONE,"9a9894")
     # Boarded soffit, side fascias and a continuous blanket of snow.
     lo,hi=(base+2.29,base+2.54) if kind==0 else (base+2.36,base+2.82)
     a=[(door-1.32,lo,z-1.55),(door+1.32,lo,z-1.55),(door+1.32,hi,z),(door-1.32,hi,z)]
@@ -485,11 +501,12 @@ def house(kind,lod):
         for s in (-1,1): m.box(door+.80+s*.059,base+1.78,z-.16,.014,.22,.014,PLAIN,IRON)
     cx,cz=(w*.22,.35) if not turned else (.5,d*.18)
     chimney(m,cx,ridge-(cx if turned else cz)*slope+1.55,cz,lod)
-    # snow drifted against the walls
-    for i in range((14,8,0)[lod]):
-        s=i%4; q=rng.uniform(-.9,.9)
-        if s==0 and abs(q*hw-door)<1.6: continue
-        p=(q*hw,0,-hd-.25) if s==0 else (q*hw,0,hd+.25) if s==1 else (-hw-.25,0,q*hd) if s==2 else (hw+.25,0,q*hd); lump(m,p,1.,i,.15,9,4,squash=(1.5,.42,.55) if s<2 else (.55,.42,1.5))
+    # Keep the banks in place when the icicles disappear in the distance.
+    for i in range(12 if lod<2 else 0):
+        s=i%4; q=(i//4-1)*.66+.28*(hash3(kind,i,3)-.5)
+        if s==0 and abs(q*hw-door)<2.4: continue
+        if s<2: drift(m,q*hw,(-1 if s==0 else 1)*(hd+.2),1.45,.55,i,lod)
+        else: drift(m,(-1 if s==2 else 1)*(hw+.2),q*hd,.55,1.45,i,lod)
     return m
 
 
@@ -587,7 +604,8 @@ def chapel(lod):
     wreath(m,0,base+1.5,-hd-.18,.30,lod)
     for i in range(3): m.box(0,base-.10-.16*i,-hd-.35-.28*i,1.9,.18,.8,STONE,"8f8d89")
     m.masonry(0,base-.5-FOOT/2,-hd-.45,1.8,FOOT,.8,STONE,"8f8d89",tile=1.6)
-    for i in range((10,6,0)[lod]): s=1 if i%2 else -1; lump(m,(s*(hw+.2),0,-hd+.6+i*2*hd/11),1.,i,.15,9,4,squash=(.5,.38,1.0))
+    for i in range(10 if lod<2 else 0):
+        drift(m,(1 if i%2 else -1)*(hw+.2),-hd+.6+i*2*hd/11,.5,1.,i,lod)
     return m
 
 
