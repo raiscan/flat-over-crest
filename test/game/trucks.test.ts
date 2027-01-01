@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { ALL_CARS, BIKES, CAR_SPEC, CARS, DEALER_ONLY, GARAGE, HOUSE_CARS, SHED, Surface, TRUCKS, isTruck, type CarId, type SimEvent } from '../../src/contracts.ts';
+import { ALL_CARS, BIKES, CAR_SPEC, CARS, DEALER_ONLY, DRAGSTERS, GARAGE, HOUSE_CARS, SHED, Surface, TRUCKS, isTruck, type CarId, type SimEvent } from '../../src/contracts.ts';
 import { CameraRig, newCamera } from '../../src/game/camera.ts';
 import { vehicleState } from '../../src/game/pose.ts';
 import { DustRun } from '../../src/game/dust.ts';
@@ -26,7 +26,7 @@ const store = () => { const kept = new Map<string, string>(); return { kept, get
 
 test('a truck is in no other list: no medal and no ghost number goes by it, and only the grown-up career sells it', () => {
   const split = SHED.indexOf('secondwind') + 1, first = SHED.slice(0, split), later = SHED.slice(split);
-  expect(ALL_CARS as readonly CarId[]).toEqual([...CARS, ...DEALER_ONLY, ...first, ...BIKES, ...TRUCKS, ...later]);
+  expect(ALL_CARS as readonly CarId[]).toEqual([...CARS, ...DEALER_ONLY, ...first, ...BIKES, ...TRUCKS, ...later, ...DRAGSTERS]);
   expect(HOUSE_CARS).toEqual([...CARS, ...BIKES, ...first, ...TRUCKS, ...later]);
   for (const id of TRUCKS) {
     expect(isTruck(id)).toBe(true); for (const list of [CARS, DEALER_ONLY, SHED, ROW] as readonly (readonly CarId[])[]) expect(list).not.toContain(id); expect(PRIVATE_CARS as readonly CarId[]).toContain(id);

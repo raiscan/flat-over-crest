@@ -36,7 +36,20 @@ As you come home you get a slip of paper. It says how long after green you left,
 
 Every machine has times of its own over each distance. Bronze is for arriving. Silver is for keeping your foot down. Gold takes a quick start and most of the changes on the light. A medal doesn't ask who won.
 
-There are no coins in it and no cups. The best run of each machine over each distance is kept in `foc.v1.drag`. Real cars have runs of their own.
+There are no coins in it, and the only cups are those of the top fuel evening. The best run of each machine over each distance is kept in `foc.v1.drag`. Real cars have runs of their own.
+
+## The top fuel evening
+
+The fourth picture lends you one of four machines with far too much power. Nobody sells them and you don't have to win anything first.
+
+- **Long Story** is as long as a bus and has an open book for a wing.
+- **Flip Flop** is a beach sandal. The top half comes up with the wind, and there's a crab.
+- **Shedload** is a garden shed with a jet engine in it.
+- **Early Riser** is a milk float that does the whole race on its back wheels.
+
+An evening is three races: a quarter of a mile, then half a mile, then the mile, each against another of the other three. Lose, and you race that one again. The third win brings a cup for this machine. It's gold if you never lost, silver if you lost once and bronze after that. You can stop halfway and go on another day.
+
+They're too quick for their brakes. Over the line a sign comes up, and the button for the gears lets out a parachute. Forget it, and it comes out by itself a good two seconds later. Each machine has its own, and you see it best from in front, so the camera looks back until you've stopped.
 
 ## How to time the machines
 
@@ -54,3 +67,29 @@ The first prints the times of two machines. The second compares all of them with
 - [The race](../src/game/strip.ts) is two `Lane`s, each with a green light, a clock and a gearbox of its own. It knows nothing about pages or pictures, because the tool above times the machines with the same code. The team fits the quickest set (`stripFit` in [fit.ts](../src/shared/fit.ts)) and a longer final drive the longer the race is (`stripTuning`).
 - [Who comes](../src/shared/drag.ts), when they mean to be home and what a fair head start is. Your rival drives a real car of the game's, dead straight, and changes gear on the light. Their time runs a little faster or slower than yours (`haste`) so that they come home when they mean to. A fair rival goes by your last run. After each race you lose they mean to be home a little later, and after each one you win a little sooner, but never so soon that nearly everything right is not enough (`soonest`).
 - [The day at the strip](../src/game/drag.ts) keeps the book of best runs. [The pages](../src/ui/strip.ts) are the choice of race, the lights on the screen and the slip.
+
+## Under the four of top fuel
+
+- [Who races whom](../src/shared/topfuel.ts) and where the parachute is tied on. `FuelBook` in [the day at the strip](../src/game/drag.ts) keeps the cups and how far each evening has got, in `foc.v1.topfuel`.
+- [How they drive](../src/sim/shed/dragsters.ts). A jet pushes and its wheels only roll. Early Riser stands up by itself and is steered with its brakes. `car.shed` holds how fiercely it burns, how far the parachute is open and how far the nose, the lid or the door is up, so films and a second player see the same.
+- [The fire](../src/gfx/nitro.ts) is one small cloud for each pipe, and the shader walks through it along the line of sight. It has a lamp for each lane, which [the light of the masts](../src/gfx/strip.ts) puts on the ground and the walls. The smoke beside it is lit by the same lamp (`Renderer.fire`). Whatever lies over the pipes gets a row in `LIDS`: the fire stops at its underside and comes out in front, behind and beside it.
+- [The parachutes](../src/gfx/parachute.ts) are one round of cloth with four paintings on it. The shader throws it out, opens it, shakes it and lets it sink. The view called `chute` in [the camera](../src/game/camera.ts) keeps nose and cloth in one picture.
+- [Their voices](../src/audio/dragsters.ts), and in [the noises of the shed](../src/audio/tricks.ts) the bang of the parachute and what each says after it.
+
+## Their bodies
+
+[Long Story](../art/range/longstory.ts) has six flats. The cutter leaves a scallop on each and the two sides each take two rows of print.
+The rear wing is a book on four stays. Four loose corners lift off it and the bookmark bends in three places.
+The wheels tell the paper how far the wind has blown, so the picture can run backwards. The rope comes out of the rubber.
+
+[Flip Flop](../art/range/flipflop.ts) has a pin across the toe and two holes in the foam, for the blower and the driver.
+The frame, the seat and the bucket stay down when the heel rises. The crab swings round the pin in its claw and the ticket turns on its string.
+Both cars share [an eight, a set of slicks and a rev counter](../art/range/nitro.ts). The green lamp beside it comes on at 6,900 rpm.
+
+[Shedload](../art/range/shedload.ts) has a jet down the left side and a stable door on the right.
+Six lengths of weathered timber make up the overlapping boards. The compressor and the vane turn with the front wheels.
+The [back door](../src/gfx/shed/shedload.ts) hangs from its top hinge and swings with the thrust. The felt still lifts when the driver cuts the jet.
+
+[Early Riser](../art/range/earlyriser.ts) has a V-twin on each side behind the cab. The engine pipes run inboard of the back wheels.
+At full pitch the rollers under the tail touch down and the belly reads the right way up from in front.
+[The hammer](../src/gfx/shed/earlyriser.ts) starts with the float. The cockerel raises his wings with the nose. Alternate bottles rock in opposite directions.

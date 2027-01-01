@@ -500,7 +500,11 @@ export type GarageBike = (typeof BIKES)[number];
 export const TRUCKS = ['daft', 'leek', 'grandad', 'millepiedi', 'kitchensink'] as const;
 export type Truck = (typeof TRUCKS)[number];
 export const isTruck = (id: string): id is Truck => (TRUCKS as readonly string[]).includes(id);
-export const ALL_CARS = [...NORMAL, ...DEALER_ONLY, ...FIRST_SHED, ...BIKES, ...TRUCKS, ...MORE_SHED] as const;
+/** For the top fuel evening at the drag strip and for nothing else (docs/DRAG-RACE.md). They belong to the strip and stay there: no garage, no shop, no career and no other road knows them. */
+export const DRAGSTERS = ['longstory', 'flipflop', 'shedload', 'earlyriser'] as const;
+export type Dragster = (typeof DRAGSTERS)[number];
+export const isDragster = (id: string): id is Dragster => (DRAGSTERS as readonly string[]).includes(id);
+export const ALL_CARS = [...NORMAL, ...DEALER_ONLY, ...FIRST_SHED, ...BIKES, ...TRUCKS, ...MORE_SHED, ...DRAGSTERS] as const;
 export type CarId = (typeof ALL_CARS)[number];
 export const CARS: readonly CarId[] = NORMAL;
 /** whatever can stand in the garage of the normal game and wears the player's colours. Prizes, prices and careers go by CARS; so do medals and ghosts, and there the MOTORBIKES of src/shared/shed.ts join in */
@@ -667,6 +671,11 @@ export const CAR_SPEC: Record<CarId, CarSpec> = {
   secondwind: { maker: 'Tuppence', name: 'Second Wind', line: 'Left, right, nice and slow. Hold the horn for a second wind.', wheelbase: 1.18, track: .18, radius: .35, tyre: .024, size: [.73, 1.22, 2.1], top: 1.92, eye: [0, 1.65, .06], gaze: 3.3, lid: [1.22, .79], pipes: [], paint: 'colours', limit: 6000, works: { primary: '#242321', secondary: '#f2d798', accent: '#b1482a' }, shed: true },
   soupkitchen: { maker: 'Norrbo', name: 'Soup Kitchen', line: 'Today: soup. Tomorrow: soup. Mind the pans.', wheelbase: 3.9, track: 2, radius: 0.63, tyre: 0.19, size: [2.48, 3.54, 6.5], top: 4.37, eye: [0.5, 2.6, -1.75], gaze: 2, lid: [2.02, 3.04], behind: [10.6, 6.3], pipes: [[-1.24, 0.72, 0.16], [1.24, 0.72, 0.16]], soot: true, lamps: 1.8, paint: 'colours', limit: 2300, works: { primary: '#e9e4d6', secondary: '#2b6a8c', accent: '#e6b422' }, shed: true },
   soletrader: { maker: 'Plinth', name: 'Sole Trader', line: 'Four feet as standard. The floor was extra.', wheelbase: 2.53, track: 1.66, radius: .387, tyre: .158, size: [2.05, 2.03, 3.35], top: 2.06, eye: [.36, 1.519, -.111], gaze: 3.4, lid: [.94, .74], behind: [5.92, 2.54], pipes: [], paint: 'colours', limit: 6500, works: { primary: '#157978', secondary: '#ffd169', accent: '#fff0c6' }, shed: true },
+  // the four of the top fuel evening. How they drive: src/sim/shed/dragsters.ts
+  longstory: { maker: 'Corran', name: 'Long Story', line: 'Short version: it goes very fast.', wheelbase: 6.6, track: 1.4, radius: .28, tyre: .05, rear: [.46, .225], size: [2.12, 2.29, 8.1], eye: [0, 1.04, 1.365], gaze: 1.6, lid: [1.02, .1], behind: [9.6, 3.45], pipes: [-1, 1].flatMap(e => [2.14, 2.32, 2.5, 2.68].map((z): Vec3 => [e * .56, .98, z])), up: true, paint: 'colours', limit: 8000, works: { primary: '#f3f0e8', secondary: '#c8321f', accent: '#ffb800' }, radio: true, brawn: .7, shed: true },
+  flipflop: { maker: 'Parlour', name: 'Flip Flop', line: 'One size fits nobody. The top half opens for fresh air.', wheelbase: 3.1, track: 1.38, radius: .31, tyre: .07, rear: [.44, .21], size: [2.15, 1.8, 5], eye: [0, 1.445, .54], gaze: 1.6, lid: [1.5, .8], behind: [7.2, 3.15], pipes: [-1, 1].flatMap(e => [-.915, -.755, -.595, -.435].map((z): Vec3 => [e * 1.016, .608, z])), up: true, paint: 'colours', limit: 8000, works: { primary: '#1fa7b8', secondary: '#ffd15a', accent: '#f25c7a' }, radio: true, brawn: .7, shed: true },
+  shedload: { maker: 'Grumbold', name: 'Shedload', line: 'It came with the garden. The jet engine did not.', wheelbase: 2.5, track: 1.6, radius: .31, tyre: .09, size: [2.16, 2.42, 4.11], top: 3.24, eye: [.357, 1.67, -.502], lid: [1.84, 1.56], behind: [7.65, 3.68], pipes: [[-.405, 1.14, 2.02]], paint: 'colours', limit: 8000, works: { primary: '#6f8f63', secondary: '#efe6d0', accent: '#d9562f' }, radio: true, brawn: .7, shed: true },
+  earlyriser: { maker: 'Dependable', name: 'Early Riser', line: 'Up before everybody else. Front wheels first.', wheelbase: 2.3, track: 1.36, radius: .3, tyre: .075, size: [1.93, 2.061, 4.09], top: 2.74, eye: [.142, 1.677, -.856], gaze: 3.9, lid: [1.69, 1.86], behind: [7.6, 3.2], pipes: [[-.347, .518, 1.98], [.347, .518, 1.98]], paint: 'colours', limit: 8000, works: { primary: '#f1ede0', secondary: '#2d6fa3', accent: '#e8b23a' }, radio: true, brawn: .7, shed: true },
   ...MONSTER_SPEC,
 };
 /** an engine that is not the one CAR_SPEC speaks of: rpm where it stops, and whether it is a diesel */
@@ -813,6 +822,7 @@ export interface SceneFrame {
 }
 /** What the drag strip shows; in each pair our lane comes first. */
 export interface StripView {
+  /** what the player sits in */ car: CarId;
   /** which of its lines they race to, 0..2 */ line: number;
   /** the start lights: 0 dark, 1 in place, 2 to 4 amber, 5 green, 6 red */ lamp: [number, number];
   /** seconds; below zero: dark */ clock: [number, number]; /** over the line, in the player's units; 0: not there yet */ speed: [number, number];

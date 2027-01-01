@@ -26,7 +26,10 @@ export interface Veil { /** lower is drawn first */ order: number; draw(c: VeilC
 
 /** put after HEAD: everything a see-through shader needs, for the vertex and the fragment stage */
 export const VEIL_GLSL = `${COMMON}${SHADOW}${MAPS_GLSL}${LAMP_GLSL}
-uniform sampler2D uDepth; uniform vec3 uMasts; // AirLook.masts
+uniform sampler2D uDepth; uniform vec3 uMasts; /* AirLook.masts */ uniform vec4 uBlaze[2]; // Renderer.fire
+const vec3 BLAZE = vec3(1.0, 0.47, 0.15);
+/** what open fire throws on a square metre that faces it */
+vec3 blazeGlow(vec3 rel) { vec3 c = vec3(0.0); for (int k = 0; k < 2; k++) if (uBlaze[k].w > 0.0) { vec3 v = uBlaze[k].xyz - uCam.xyz - rel; c += BLAZE * (uBlaze[k].w / (dot(v, v) + 2.5)); } return c; }
 /** distance along the view axis of what is already in the picture at this pixel */
 float sceneW(vec2 px) { float z = texelFetch(uDepth, ivec2(px), 0).r; return z > 0.0 ? linearDepth(z) : 1e6; }
 /** 0 = behind something, 1 = well in front of it; fades over \`soft\` metres. w = this fragment's own distance = 1.0 / gl_FragCoord.w */
@@ -37,7 +40,7 @@ vec3 speckLight(vec3 rel, float noise, float g) {
   vec3 world = rel + uCam.xyz, d = normalize(rel); vec4 open = openness(world);
   vec3 c = (shIrradiance(vec3(0.0, 1.0, 0.0)) * 0.7 + shIrradiance(-d) * 0.3) * open.r + uBounce.rgb * (0.35 + 0.65 * (1.0 - open.r));
   if (uSun.w > 0.0) c += uSunCol.rgb * sunShadow(rel, vec3(0.0, 1.0, 0.0), noise) * (phaseHG(dot(d, uSun.xyz), g) * 0.7 + 0.3 / (4.0 * PI));
-  return c + lampSpeck(rel, g) + carGlow(rel) * 2.0 + lavaGlow(rel) + uMasts * 0.08; // as bright as the cloud it flies in, or it would be a dark fleck in front of it
+  return c + lampSpeck(rel, g) + carGlow(rel) * 2.0 + lavaGlow(rel) + (uMasts + blazeGlow(rel)) * 0.08; // as bright as the cloud it flies in, or it would be a dark fleck in front of it
 }
 /** finished premultiplied colour: the haze between the speck and the camera dims it */
 vec4 inAir(vec3 color, float alpha, vec3 rel) { vec3 T = fogThrough(fogDepth(rel)), d = normalize(rel); return vec4((color * T + (fogAmbient(d) + fogSun(d)) * (1.0 - T)) * alpha, alpha); }

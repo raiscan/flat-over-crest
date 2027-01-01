@@ -97,9 +97,12 @@ void main() {
   vec3 light = vSun * (sun * 0.30 + through)
     + (vTop * mix(1.0, A.g, thick) * 0.46 + vSide * mix(1.0, (A.r + B.r + A.b + B.b) * 0.25, thick) * 0.40 + vLow * mix(1.0, B.g, thick) * 0.16) * (1.0 + 0.55 * sq(luma(vCol.rgb)))
     + vLamp * mix(1.0, (B.b + A.b) * 0.5, thick) * 2.0;
-  if (uMasts.x > 0.0) { // lamps on masts shine down on it, and the cloud itself keeps their light from what is low in it
+  if (uMasts.x + uBlaze[0].w + uBlaze[1].w > 0.0) { // lamps on masts shine down on it, and the cloud itself keeps their light from what is low in it
     vec3 rel = viewRay(gl_FragCoord.xy * uScale.x * uRes.zw) / gl_FragCoord.w;
     light += uMasts * (0.5 * billow(vec3(0.0, 1.0, 0.0), A.rgb, B) * mix(0.2, 1.0, saturate((rel.y - vSoft.w) / 2.8)));
+    for (int k = 0; k < 2; k++) if (uBlaze[k].w > 0.0) { // open fire makes what is near it glow, and the smoke in between swallows the rest
+      vec3 v = uBlaze[k].xyz - uCam.xyz - rel; float d = max(length(v), 1e-3); light += BLAZE * (uBlaze[k].w / (d * d + 2.5) * exp(-0.3 * d) * 0.45 * billow(v / d, A.rgb, B));
+    }
   }
   o = vec4((vCol.rgb * max(light, vFloor) * vFogT + vFogS) * alpha, alpha);
 }`;

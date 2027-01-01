@@ -6,6 +6,8 @@ import type { SceneFrame, StripView } from '../contracts.ts';
 import { LINES, MID, TEA } from '../shared/strip.ts';
 import { AMBER, BARE, Build, CHECKED, CONCRETE, FIGURES, FLOOD, GLASS, HANGARS, INSIDE, MASTS, PAINT, RED, SAYS, SHEET, START, STRIPED, TUBE, WINDOW, WINNER, WORDS, build } from './airfield.ts';
 import { ATTR, type Mesh, type Program, type Tex } from './gl.ts';
+import { Flames } from './nitro.ts';
+import { Parachutes } from './parachute.ts';
 import type { Extra } from './place/index.ts';
 import type { Renderer } from './renderer.ts';
 import { bindShadow, compileSurface, type SurfacePrograms } from './surface.ts';
@@ -15,7 +17,7 @@ const SHEET_SIZE = 1024, ROW = 88;
 
 const f = (x: number) => x.toFixed(4);
 
-/** Light from the masts on whatever is solid, and in the haze around them. */
+/** Light from the masts on whatever is solid, and in the haze around them; and what the fire out of open pipes throws about. */
 class Floods implements Veil {
   order = 2; private readonly p: Program; power = 1;
   constructor(r: Renderer) {
@@ -34,7 +36,7 @@ float past(vec3 rel, vec3 v, vec4 pos, vec4 turn, vec4 size) {
 /** what a lamp throws into the air along this line of sight, up to whatever stands behind */
 float halo(vec3 at, vec3 dir, float len) { float along = dot(at, dir), h = sqrt(max(dot(at, at) - along * along, 0.0) + 0.5); return max(0.0, (atan((len - along) / h) + atan(along / h)) / h - 0.16); }
 void main() {
-  ivec2 px = ivec2(gl_FragCoord.xy); vec3 ray = viewRay(gl_FragCoord.xy * uRes.zw), dir = normalize(ray); float z = texelFetch(uDepth, px, 0).r; vec3 rel = ray * (z > 0.0 ? linearDepth(z) : 4000.0), sum = vec3(0.0), warm = vec3(0.0); float len = min(length(rel), 900.0);
+  ivec2 px = ivec2(gl_FragCoord.xy); vec3 ray = viewRay(gl_FragCoord.xy * uRes.zw), dir = normalize(ray); float z = texelFetch(uDepth, px, 0).r; vec3 rel = ray * (z > 0.0 ? linearDepth(z) : 4000.0), sum = vec3(0.0), warm = vec3(0.0), fire = vec3(0.0); float len = min(length(rel), 900.0);
   if (z > 0.0) {
     vec4 g = texelFetch(uG0, px, 0), n = texelFetch(uG1, px, 0); float model = floor(n.w), param = n.w - model; vec3 world = rel + uCam.xyz;
     if (model != 3.0 && world.x > 26.0 && world.x < 78.0) { // what falls out of the open hangars
@@ -44,6 +46,12 @@ void main() {
     vec3 tea = vec3(${f(TEA.x + .5)}, 2.3, clamp(world.z, ${f(-TEA.s - 2)}, ${f(-TEA.s + 2)})) - world;
     if (model != 3.0 && dot(tea, tea) < 260.0) { // and over the counter of the tea bar
       float d2 = dot(tea, tea); vec3 v = tea * inversesqrt(d2); warm += g.rgb * g.a * vec3(1.0, 0.62, 0.30) * (saturate(dot(octDecode(n.xy), v)) * smoothstep(-0.3, 0.3, world.x - ${f(TEA.x)}) * (1.0 - d2 / 260.0) / (d2 + 1.6) * 5.0 * fogThrough(fogDepth(rel)));
+    }
+    for (int k = 0; k < 2; k++) {
+      vec4 F = uBlaze[k]; vec3 v = F.xyz - world; float d2 = dot(v, v); if (F.w <= 0.0 || d2 > 1600.0 || model == 3.0) continue; v *= inversesqrt(d2);
+      vec3 N = octDecode(n.xy), H = normalize(v - dir); float nl = dot(N, v), metal = model == 0.0 || model == 2.0 ? param : 0.0, a = max(sq(n.z), 0.05), much = F.w * sq(1.0 - d2 / 1600.0) / (d2 + 0.7);
+      vec3 c = g.rgb * (1.0 - metal) * (model == 1.0 ? 0.3 + 0.7 * abs(nl) : model == 5.0 ? saturate(nl * 0.8 + 0.2) : saturate(nl)) * g.a / PI; if (nl > 0.0) c += min(ggxD(saturate(dot(N, H)), a * a) * ggxV(max(dot(N, -dir), 0.03), nl, a), 5.0) * nl * schlick(mix(vec3(0.04), g.rgb, metal), saturate(dot(v, H)));
+      fire += c * vec3(1.0, 0.47, 0.15) * much * fogThrough(fogDepth(rel));
     }
     if (model != 3.0 && abs(world.x - ${f(MID)}) < 60.0) {
       vec3 N = octDecode(n.xy); float metal = model == 0.0 || model == 2.0 ? param : 0.0, a = max(sq(n.z), 0.03), nv = max(dot(N, -dir), 0.03), first = floor((-world.z - FIRST) / EVERY) - 1.0; vec3 flat_ = g.rgb * (1.0 - metal), f0 = mix(vec3(0.04), g.rgb, metal);
@@ -68,7 +76,7 @@ void main() {
     float mid = (-uCam.z - dir.z * c / qq - FIRST - row * EVERY) / (2.0 * EVERY), reach = sqrt(room / qq) / (2.0 * EVERY), last = min(floor(mid + reach), along ? from - 1.0 : floor((COUNT - 1.0 - row) * 0.5));
     for (float n = max(ceil(mid - reach), along ? 0.0 : from); n <= last; n++) { vec3 at = mast(n * 2.0 + row); haze += halo(at, dir, len) * exp(-length(at) * 0.004); }
   }
-  o = vec4(((sum + haze * 0.05) * vec3(1.0, 0.91, 0.76) + warm) * uPower, 0.0);
+  o = vec4(((sum + haze * 0.05) * vec3(1.0, 0.91, 0.76) + warm) * uPower + fire, 0.0);
 }`);
   }
   draw(c: VeilContext) { const p = this.p.use(), [g0, g1] = c.solid; c.bind(p); p.t('uG0', g0).t('uG1', g1).f('uPower', this.power); c.g.blend('premultiplied'); c.g.drawEmpty(3); }
@@ -142,24 +150,24 @@ void lamp(inout Surf s, vec3 colour, float much) { s.model = MODEL_GLOW; s.albed
 };
 
 export class Strip implements Extra {
-  readonly veils: Veil[]; private readonly programs: SurfacePrograms; private readonly floods: Floods; private mesh?: Mesh; private words?: Tex;
+  readonly veils: Veil[]; private readonly programs: SurfacePrograms; private readonly floods: Floods; private readonly flames: Flames; private readonly chutes: Parachutes; private mesh?: Mesh; private words?: Tex;
   private readonly mine = new Float32Array([0, -1, 0, 0]); private readonly theirs = new Float32Array([0, -1, 0, 0]); private line = -1;
-  constructor(private readonly r: Renderer) { this.programs = compileSurface(r.g, surface); this.veils = [this.floods = new Floods(r)]; }
+  constructor(private readonly r: Renderer) { this.programs = compileSurface(r.g, surface); this.flames = new Flames(r); this.veils = [this.floods = new Floods(r), this.flames]; this.chutes = new Parachutes(r); }
 
   async load() {
-    this.unload(); const { g } = this.r, page = new OffscreenCanvas(SHEET_SIZE, SHEET_SIZE), c = page.getContext('2d')!; c.fillStyle = '#000'; c.fillRect(0, 0, SHEET_SIZE, SHEET_SIZE);
+    this.unload(); this.chutes.load(); this.r.fire = this.flames.glow; const { g } = this.r, page = new OffscreenCanvas(SHEET_SIZE, SHEET_SIZE), c = page.getContext('2d')!; c.fillStyle = '#000'; c.fillRect(0, 0, SHEET_SIZE, SHEET_SIZE);
     c.fillStyle = '#fff'; c.font = `600 ${ROW}px "FOC Cond", sans-serif`; const wide = SAYS.map((text, i) => { c.fillText(text, 4, ROW * i + ROW * .85, SHEET_SIZE - 8); return Math.min(SHEET_SIZE, c.measureText(text).width + 8) / ROW; });
     const image = page.transferToImageBitmap(); this.words = g.texture({ width: SHEET_SIZE, height: SHEET_SIZE, format: 'srgb8a', filter: 'mip', levels: 0, aniso: 8, name: 'strip words' }); g.upload(this.words, image); image.close(); g.mips(this.words);
     const b = new Build(); build(b, wide);
     this.mesh = g.mesh({ data: [{ bytes: new Float32Array(b.v), stride: 48, attributes: [{ name: 'position', loc: ATTR.position, size: 3, type: 'f32', offset: 0 }, { name: 'normal', loc: ATTR.normal, size: 3, type: 'f32', offset: 12 }, { name: 'uv', loc: ATTR.uv, size: 2, type: 'f32', offset: 24 }, { name: 'extra', loc: ATTR.extra, size: 4, type: 'f32', offset: 32 }] }], index: new Uint16Array(b.ix) });
   }
-  update(scene: SceneFrame) {
-    const v: StripView | undefined = scene.strip; this.line = v?.line ?? -1; this.floods.power = 1 / this.r.air.exposure;
+  update(scene: SceneFrame, time: number) {
+    const v: StripView | undefined = scene.strip; this.line = v?.line ?? -1; this.floods.power = this.flames.power = 1 / this.r.air.exposure; this.flames.update(scene, time); this.chutes.update(scene, time);
     for (let i = 0; i < 2; i++) { const to = i ? this.theirs : this.mine; to[0] = v?.lamp[i] ?? 0; to[1] = v?.clock[i] ?? -1; to[2] = v?.speed[i] ?? 0; to[3] = v && v.won === (i ? -1 : 1) ? 1 : 0; }
   }
   draw(pass: 'g' | 'shadow' | 'probe') {
     if (pass === 'shadow' || !this.mesh) return; const { g } = this.r, p = this.programs[pass].use(); p.t('uWords', this.words!).v('uMine', this.mine).v('uTheirs', this.theirs).f('uStrip', this.line, 1 / this.r.air.exposure);
-    if (pass === 'probe') bindShadow(g, p, this.r.shadows.target.depth); g.cull('back'); g.draw(this.mesh);
+    if (pass === 'probe') bindShadow(g, p, this.r.shadows.target.depth); g.cull('back'); g.draw(this.mesh); if (pass === 'g') this.chutes.draw();
   }
-  unload() { const { g } = this.r; g.freeTexture(this.words); g.freeMesh(this.mesh); this.words = this.mesh = undefined; }
+  unload() { this.chutes.unload(); this.r.fire = null; const { g } = this.r; g.freeTexture(this.words); g.freeMesh(this.mesh); this.words = this.mesh = undefined; }
 }

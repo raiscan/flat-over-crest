@@ -1,7 +1,7 @@
 import { quad } from '../../src/shared/quads.ts';
 import { TWIN, type Dressed } from '../../src/shared/dressed.ts';
 import { expect, test } from 'bun:test';
-import { ALL_CARS, BIKES, CARS, CAR_SPEC, CO_DRIVERS, CROSS_CARS, HOUSE_CARS, RALLY_CARS, SHED, Surface, type CarId, type SimEvent } from '../../src/contracts.ts';
+import { ALL_CARS, BIKES, CARS, CAR_SPEC, CO_DRIVERS, CROSS_CARS, HOUSE_CARS, RALLY_CARS, SHED, Surface, isDragster, type CarId, type SimEvent } from '../../src/contracts.ts';
 import { CAR_FLOATS, interpolateCar, packCar, unpackCar, vehicleState } from '../../src/game/pose.ts';
 import { CLASS } from '../../src/shared/career.ts';
 import { CAR_PACE } from '../../src/shared/carpace.ts';
@@ -35,7 +35,7 @@ test('the motorbikes of the garage stand right behind the cars one can buy, slow
 
 test('no career, no championship and no shop has ever heard of the shed', () => {
   const doors = { rwc: true, rxwc: true };
-  for (const id of ALL_CARS) expect(inShed(id), id).toBe((SHED as readonly CarId[]).includes(id));
+  for (const id of ALL_CARS) expect(inShed(id), id).toBe((SHED as readonly CarId[]).includes(id) || isDragster(id));
   for (const id of SHED) {
     for (const list of [CARS, RALLY_CARS, CROSS_CARS, PRIVATE_CARS, ROW] as readonly (readonly CarId[])[]) expect(list, id).not.toContain(id);
     expect([PRICE.has(`car:${id}`), WON.has(`car:${id}`), PRICE.has(`engine:${id}:1`)], id).toEqual([false, false, false]);

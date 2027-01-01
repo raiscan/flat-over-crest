@@ -39,7 +39,7 @@ function fakeGL(canvas: unknown): unknown {
   return new Proxy(fns, { get: (o, k: string) => k in o ? o[k] : /^[A-Z][A-Z0-9_]+$/.test(k) ? number(k) : () => null });
 }
 const paper: unknown = new Proxy({}, { get: (_, k) => k === 'getImageData' ? (_x: number, _y: number, w: number, h: number) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }) : () => paper, set: () => true });
-class FakeCanvas { constructor(public width = 640, public height = 360) {} getContext(kind: string) { return kind === 'webgl2' ? fakeGL(this) : paper; } }
+class FakeCanvas { constructor(public width = 640, public height = 360) {} getContext(kind: string) { return kind === 'webgl2' ? fakeGL(this) : paper; } transferToImageBitmap() { return new FakeBitmap(this.width, this.height); } }
 
 /** decoded pictures that were never closed */ export const pictures = new Set<object>();
 class FakeBitmap { constructor(public width: number, public height: number) { pictures.add(this); } close() { pictures.delete(this); } }

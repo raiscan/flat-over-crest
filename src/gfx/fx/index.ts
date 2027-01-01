@@ -6,7 +6,7 @@ import { CHEESES, GAP, HEDGE, RACK } from '../../shared/cheese.ts';
 import { PAN, SPIT, STEAM as FULL, WHISTLE } from '../../shared/bikes.ts';
 import { pedalState, seam, width } from '../../shared/secondwind.ts';
 import { AGAIN } from '../../shared/dressed.ts';
-import { CAR_SPEC, Hit, Surface, type CarPose, type CarSpec, type Ground, type GroundHit, type RivalFrame, type SceneFrame, type SimEvent, type StageData, type Vec3, type VehicleState } from '../../contracts.ts';
+import { CAR_SPEC, DRAGSTERS, Hit, Surface, type CarPose, type CarSpec, type Ground, type GroundHit, type RivalFrame, type SceneFrame, type SimEvent, type StageData, type Vec3, type VehicleState } from '../../contracts.ts';
 import { height as muzzleHeight } from '../../shared/fishtank.ts';
 import { MONSTERS, TRAVEL, prizeScale } from '../../shared/monsters.ts';
 import { cleats } from '../monsters/wheel.ts';
@@ -64,6 +64,7 @@ type RGB = [number, number, number];
 const PAPER: RGB[] = [[.98, .025, .06], [.05, .5, 1], [1, .75, .015], [.055, .85, .41], [1, .91, .7], [1, .08, .52]];
 type Load = Tow['marks'];
 const bars = new Map(MONSTERS.map(id => [CAR_SPEC[id], { n: cleats[id], beam: TRAVEL[id].beam }]));
+/** the fire of these is drawn whole (src/gfx/fire.ts), not in sparks */ const nitro = new Set<CarSpec>(DRAGSTERS.map(id => CAR_SPEC[id]));
 bars.set(CAR_SPEC.moonster, { n: cleats.stilts, beam: 0 });
 /** whatever stirs up the ground: a car on its wheels, a horse on its rockers */
 type Roller = VehicleState | Load;
@@ -166,7 +167,7 @@ class Fx implements Effects {
       if (car && this.show.wheels) { this.wheels(car, dt, now); if (this.towed) this.drag(this.towed, 128, dt, now); this.marks(car, now, other, scene.cheese); }
       const smoke = OILY.get(this.car), pot = BOIL.get(this.car); if (car && smoke) this.oil(car, dt, now, smoke); if (car?.shed && pot) this.boil(car, dt, now, pot);
       if (this.car === CAR_SPEC.secondwind && car && pedalState(car.shed, scene.hill)?.[3]) this.breath(car, dt, now);
-      if (car && this.car.up && !this.single && !bars.has(this.car)) this.stacks(car, dt, now); if (car && this.car.soot) this.soot(car, dt, now);
+      if (car && this.car.up && !this.single && !bars.has(this.car) && !nitro.has(this.car)) this.stacks(car, dt, now); if (car && this.car.soot) this.soot(car, dt, now);
       if (car && scene.fumes && !this.car.electric) this.fumes(car, scene.fumes, dt, now);
       for (const e of scene.events) this.event(e, car, now);
       if (car && (this.car === CAR_SPEC.stilts || this.car === CAR_SPEC.moonster)) this.jet(0, car, scene.camera.pos, dt, now, false, this.car === CAR_SPEC.moonster);
@@ -202,7 +203,7 @@ class Fx implements Effects {
     if (o.ghost) return;
     const { car, hitWater, hitMud } = this;
     this.desk = desk; this.car = CAR_SPEC[o.id]; if (this.show.wheels) { this.wheels(o.car, dt, now); if (this.guestTowed && desk === 64) this.drag(this.guestTowed, 192, dt, now); }
-    if (this.car.brawn && !bars.has(this.car)) { this.stacks(o.car, dt, now); this.soot(o.car, dt, now); }
+    if (this.car.brawn && !bars.has(this.car) && !nitro.has(this.car)) { this.stacks(o.car, dt, now); this.soot(o.car, dt, now); }
     const smoke = OILY.get(this.car), pot = BOIL.get(this.car); if (smoke) this.oil(o.car, dt, now, smoke); if (o.car.shed && pot) this.boil(o.car, dt, now, pot);
     if (this.car === CAR_SPEC.secondwind && o.car.shed?.[3]) this.breath(o.car, dt, now);
     for (const e of o.events) this.event(e, o.car, now, o);

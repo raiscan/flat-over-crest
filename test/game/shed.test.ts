@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { vehicleState } from '../../src/game/pose.ts';
 import { MONSTERS } from '../../src/shared/monsters.ts';
-import { ALL_CARS, BIKES, CARS, DEALER_ONLY, HOUSE_CARS, Hit, SHED, Surface, TRUCKS, liveryOf, type ShedCar, type SimEvent } from '../../src/contracts.ts';
+import { ALL_CARS, BIKES, CARS, DEALER_ONLY, DRAGSTERS, HOUSE_CARS, Hit, SHED, Surface, TRUCKS, liveryOf, type ShedCar, type SimEvent } from '../../src/contracts.ts';
 import { Purse } from '../../src/game/purse.ts';
 import { DEFAULTS, Records } from '../../src/game/records.ts';
 import { neutral } from '../../src/game/input.ts';
@@ -10,7 +10,7 @@ import { STAGES } from '../../src/stage/index.ts';
 
 test('the original house and full lists still come first, with Second Wind in its place', () => {
   const old = ['runnerbean', 'royal', 'potato', 'fishtank', 'puddle', 'margherita', 'longweekend', 'fullenglish', 'boilwash', 'kettle', 'sidekick', 'piggyback', 'dafter', 'marketday', 'greatgrandad', 'centopiedi', 'soupkitchen', 'secondwind'] as const, later = ['soletrader', 'collie', 'buspass'] as const;
-  expect(Array.from(ALL_CARS)).toEqual([...CARS, ...DEALER_ONLY, ...old, ...BIKES, ...TRUCKS, ...later, ...MONSTERS]);
+  expect(Array.from(ALL_CARS)).toEqual([...CARS, ...DEALER_ONLY, ...old, ...BIKES, ...TRUCKS, ...later, ...MONSTERS, ...DRAGSTERS]);
   expect(HOUSE_CARS).toEqual([...CARS, ...BIKES, ...old, ...TRUCKS, ...later, ...MONSTERS]);
 });
 

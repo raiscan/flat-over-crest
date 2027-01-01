@@ -13,7 +13,7 @@ export type Satnav = keyof typeof SATNAV;
 
 // The year of the design, even if this particular one was still being made a decade later.
 const special: Record<Exclude<CarId, PrivateCar>, number> = { runnerbean: 1976, royal: 1970, potato: 1985, fishtank: 1973, puddle: 2019, margherita: 1984, longweekend: 1972, fullenglish: 2004, boilwash: 1990, kettle: 1912, sidekick: 1959, piggyback: 2025, dafter: 1988, marketday: 1986, greatgrandad: 1954, centopiedi: 1987, soupkitchen: 1985, secondwind: 1948,
-  soletrader: -5000, collie: 1992, buspass: 1996, stilts: 1982, pogo: 2019, sixpence: 1993 };
+  soletrader: -5000, collie: 1992, buspass: 1996, stilts: 1982, pogo: 2019, sixpence: 1993, longstory: 2016, flipflop: 1988, shedload: 1978, earlyriser: 1964 };
 export const yearOf = (id: CarId) => known(id) ? LINES[id]?.years[0] ?? 1995 : special[id] ?? 1995;
 // A particular car has a date on its papers. Elsewhere take the middle year of the production run.
 export function navigation(id: CarId, choice: Satnav = 'car', year?: number) {

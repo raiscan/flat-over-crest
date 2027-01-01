@@ -1,9 +1,10 @@
 /** A drag race: medals for each machine, who is in the other lane, and what a fair head start is. */
-import { HOUSE_CARS, type CarId, type StageSpec } from '../contracts.ts';
+import { HOUSE_CARS, isDragster, type CarId, type StageSpec } from '../contracts.ts';
 import { DRAG_TIMES } from './drag-times.ts';
 import { FOES, type Foe } from './foes.ts';
 import { clamp } from './mathx.ts';
 import { STRIPS } from './strip.ts';
+import { coat, OWNERS } from './topfuel.ts';
 
 /** how a change of gear went */
 export type Change = 'perfect' | 'good' | 'soon' | 'late';
@@ -50,5 +51,6 @@ export function fairFoe(car: CarId, real: boolean, spec: StageSpec, aim: number,
 }
 /** Whoever drives this machine: its owner, if it belongs to one of the seven. */
 export function driverOf(car: CarId, luck: () => number): Foe {
-  return { ...FOES.find(f => f.car === car) ?? FOES[Math.min(FOES.length - 1, Math.floor(luck() * FOES.length))]!, car };
+  const foe = FOES.find(f => isDragster(car) ? f.name === OWNERS[car] : f.car === car) ?? FOES[Math.min(FOES.length - 1, Math.floor(luck() * FOES.length))]!;
+  return { ...foe, car, ...(isDragster(car) && { livery: coat(car, foe.livery.number), metal: 0 }) };
 }
