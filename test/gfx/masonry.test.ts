@@ -34,6 +34,31 @@ test('windows, shop fronts and shed doors are set into the near wall, and use on
   }
 });
 
+test('a reflection shares the whole block except for the recesses, with the same bays on a flat wall', () => {
+  for (const kind of ['tall', 'small', 'doors'] as const) {
+    const [mesh, tags, nearCount, farFirst] = wall(kind, 0);
+    const near = mesh.index.subarray(0, nearCount), far = mesh.index.subarray(farFirst);
+    expect(near.length).toBeGreaterThan(far.length);
+    expect(farFirst).toBeLessThan(nearCount);
+    expect(nearCount % 3 + farFirst % 3).toBe(0);
+    const bays = (indices: Uint32Array) => [...new Set(indices)].filter(i =>
+      tags[4 * i + 1] === WINDOWS.indexOf(kind) && mesh.normal[3 * i + 2]! > .99);
+    const detail = bays(near), flat = bays(far);
+    expect(detail.length).toBeGreaterThan(4);
+    expect(flat.length).toBe(4);
+    expect(flat.every(i => mesh.position[3 * i + 2] === 34 && !near.includes(i))).toBe(true);
+    for (const axis of [0, 1]) {
+      const span = (vertices: number[]) => {
+        const uv = vertices.map(i => mesh.uv![2 * i + axis]!);
+        return [Math.min(...uv), Math.max(...uv)];
+      };
+      expect(span(detail)).toEqual(span(flat));
+    }
+    const [plain, , count, first] = wall(kind, 200);
+    expect([count, first]).toEqual([plain.index.length, 0]);
+  }
+});
+
 test('only the side facing the street needs recesses, including on the other side of the road', () => {
   for (const sign of [1, -1]) {
     const [mesh, tags] = wall('tall', 0, 0, 330 + sign * 13);

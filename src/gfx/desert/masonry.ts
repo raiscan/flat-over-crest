@@ -305,11 +305,14 @@ const EVERY: readonly [across: number, floor: number][] = [[1, 1], [2.9, 3.4], [
 
 /** builds the pieces of one square into one shape */
 export class Shell {
-  private p: number[] = []; private n: number[] = []; private uv: number[] = []; private x: number[] = []; private i: number[] = [];
+  private p: number[] = []; private n: number[] = []; private uv: number[] = []; private x: number[] = [];
+  // A single index buffer. Both ranges include the roofs, shutters and plain walls in the middle.
+  private relief: number[] = []; private shared: number[] = []; private flat: number[] = [];
+  private i = this.shared;
   what: [number, number, number, number] = [0, 0, 0, 0];
-  face(q: readonly (readonly number[])[], uv?: readonly (readonly [number, number])[]) {
+  face(q: readonly (readonly number[])[], uv?: readonly (readonly [number, number])[], indices = this.i) {
     const a = q[0]!, b = q[1]!, d = q[3] ?? q[2]!, u = [b[0]! - a[0]!, b[1]! - a[1]!, b[2]! - a[2]!], w = [d[0]! - a[0]!, d[1]! - a[1]!, d[2]! - a[2]!]; let n = [u[1]! * w[2]! - u[2]! * w[1]!, u[2]! * w[0]! - u[0]! * w[2]!, u[0]! * w[1]! - u[1]! * w[0]!], l = Math.hypot(...n); if (l < 1e-6) { const c = q[2]!, v = [c[0]! - a[0]!, c[1]! - a[1]!, c[2]! - a[2]!]; n = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!]; l = Math.hypot(...n) || 1; }
-    const o = this.p.length / 3; q.forEach((v, k) => { this.p.push(v[0]!, v[1]!, v[2]!); this.n.push(n[0]! / l, n[1]! / l, n[2]! / l); this.uv.push(...(uv?.[k] ?? [0.5, -1] as const)); this.x.push(...this.what); }); this.i.push(o, o + 1, o + 2); if (q.length > 3) this.i.push(o, o + 2, o + 3);
+    const o = this.p.length / 3; q.forEach((v, k) => { this.p.push(v[0]!, v[1]!, v[2]!); this.n.push(n[0]! / l, n[1]! / l, n[2]! / l); this.uv.push(...(uv?.[k] ?? [0.5, -1] as const)); this.x.push(...this.what); }); indices.push(o, o + 1, o + 2); if (q.length > 3) indices.push(o, o + 2, o + 3);
   }
   constructor(private road?: StageData['road'], private originX = 0, private originZ = 0) {}
   /** Closest point on the street in block coordinates. A coarse pass rules out the hillside
@@ -351,8 +354,8 @@ export class Shell {
       sides(x, y, r, t, out);
       if (shutter) {
         this.what[1] = 5;
-        // Same joinery on the tall town shutters and the half-width mountain ones.
-        this.face([at(x,y,out),at(r,y,out),at(r,t,out),at(x,t,out)], [[.07,.18],[.27,.18],[.27,.82],[.07,.82]]);
+        // Keep the painted shutter even after the side faces become too small to see.
+        this.face([at(x,y,out),at(r,y,out),at(r,t,out),at(x,t,out)], [[.07,.18],[.27,.18],[.27,.82],[.07,.82]], this.shared);
       } else panel(x, y, r, t, out);
     };
     const small = windows === 2, shed = windows === 4, inside = small ? -.24 : shed ? -.22 : -.145;
@@ -440,9 +443,13 @@ export class Shell {
     const [ex, ey] = EVERY[windows]!, wall = (a: number[], b: number[], c2: number[], d: number[], wide: number) => {
       const nx = windows ? Math.max(1, Math.round(wide / ex)) : 1, ny = windows ? Math.max(1, Math.round(H / ey)) : H;
       // Opposite walls and party walls between neighbours only need the painted windows.
-      if (street && (street[0] - a[0]) * (a[2] - b[2]) + (street[1] - a[2]) * (b[0] - a[0]) > 0)
+      if (street && (street[0] - a[0]) * (a[2] - b[2]) + (street[1] - a[2]) * (b[0] - a[0]) > 0) {
+        this.i = this.relief;
         this.facade(a, b, wide, H, nx, ny);
-      else this.face([a, b, c2, d], [[0, 0], [nx, 0], [nx, ny], [0, ny]]);
+        this.i = this.flat;
+      }
+      this.face([a, b, c2, d], [[0, 0], [nx, 0], [nx, ny], [0, ny]]);
+      this.i = this.shared;
     };
     if (shape === 'box' || shape === 'wedge') { const f = shape === 'wedge' ? 0.02 : H; wall(at(-w, 0, -l), at(w, 0, -l), at(w, f, -l), at(-w, f, -l), W); wall(at(w, 0, l), at(-w, 0, l), at(-w, H, l), at(w, H, l), W); wall(at(w, 0, -l), at(w, 0, l), at(w, H, l), at(w, f, -l), L); wall(at(-w, 0, l), at(-w, 0, -l), at(-w, f, -l), at(-w, H, l), L); this.face([at(-w, f, -l), at(w, f, -l), at(w, H, l), at(-w, H, l)]); this.face([at(-w, 0, l), at(w, 0, l), at(w, 0, -l), at(-w, 0, -l)]); }
     else if (shape === 'gable' || shape === 'hip') this.roof(at, shape === 'gable', w, H, l, !!this.street(x, z, W, L));
@@ -459,27 +466,53 @@ export class Shell {
     else { const N = 14, nx = windows ? Math.max(3, Math.round(Math.PI * W / ex)) : N, ny = windows ? Math.max(1, Math.round(H / ey)) : H, ring = (i: number, h: number, k: number) => { const a = i / N * 2 * Math.PI; return at(Math.sin(a) * w * k, h, Math.cos(a) * w * k); }; for (let i = 0; i < N; i++) { if (shape === 'cone') this.face([ring(i + 1, 0, 1), ring(i, 0, 1), at(0, H, 0)]); else { this.face([ring(i + 1, 0, 1), ring(i, 0, 1), ring(i, H, 1), ring(i + 1, H, 1)], [[(i + 1) / N * nx, 0], [i / N * nx, 0], [i / N * nx, ny], [(i + 1) / N * nx, ny]]); this.face([ring(i + 1, H, 1), ring(i, H, 1), at(0, H, 0)]); } } }
   }
   get empty() { return !this.p.length; }
-  done(): [Part, Uint8Array] { return [{ material: '', position: new Float32Array(this.p), normal: new Float32Array(this.n), uv: new Float32Array(this.uv), color: null, index: new Uint32Array(this.i) }, new Uint8Array(this.x)]; }
+  done(): [part: Part, tags: Uint8Array, nearCount: number, farFirst: number] {
+    const farFirst = this.relief.length, nearCount = farFirst + this.shared.length;
+    const index = new Uint32Array(nearCount + this.flat.length);
+    index.set(this.relief); index.set(this.shared, farFirst); index.set(this.flat, nearCount);
+    return [{ material: '', position: new Float32Array(this.p), normal: new Float32Array(this.n), uv: new Float32Array(this.uv), color: null, index }, new Uint8Array(this.x), nearCount, farFirst];
+  }
 }
 
 const VIEWS = 13, slotOf = (kind: 'main' | 'shadow' | 'probe', i: number) => kind === 'main' ? 0 : kind === 'shadow' ? 1 + i : 6 + i;
-interface Block { mesh: Mesh; x: number; y: number; z: number; cx: number; cy: number; cz: number; r: number }
+interface Block { mesh: Mesh; nearCount: number; farFirst: number; x: number; y: number; z: number; cx: number; cy: number; cz: number; r: number }
 
 export class Masonry implements Drawable {
   private p: SurfacePrograms; private blocks: Block[] = []; private seen = new Uint8Array(0); private home = 0;
   constructor(private r: Renderer) { this.p = compileSurface(r.g, surface); }
   load(stage: StageData): void {
     this.unload(); this.home = this.r.air.windows ?? 0; for (const p of stage.props) if ((p.type === 'blocks' || p.type === 'snowbank') && p.path) {
-      const shell = new Shell(stage.road, p.x, p.z); if (p.type === 'blocks') for (let i = 0; i < p.path.length; i += PIECE) shell.piece(p.path, i); if (shell.empty && p.type === 'blocks') continue; const [part, extra] = p.type === 'snowbank' ? plough(p.path, p.x, p.y, p.z) : shell.done(), v = part.position, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < v.length; i++) { lo[i % 3] = Math.min(lo[i % 3]!, v[i]!); hi[i % 3] = Math.max(hi[i % 3]!, v[i]!); }
-      this.blocks.push({ mesh: uploadPart(this.r.g, part, extra), x: p.x, y: p.y, z: p.z, cx: p.x + (lo[0]! + hi[0]!) / 2, cy: p.y + (lo[1]! + hi[1]!) / 2, cz: p.z + (lo[2]! + hi[2]!) / 2, r: Math.hypot(hi[0]! - lo[0]!, hi[1]! - lo[1]!, hi[2]! - lo[2]!) / 2 });
+      const shell = new Shell(stage.road, p.x, p.z);
+      if (p.type === 'blocks') {
+        for (let i = 0; i < p.path.length; i += PIECE) shell.piece(p.path, i);
+        if (shell.empty) continue;
+      }
+      const [part, extra, nearCount = part.index.length, farFirst = 0] = p.type === 'snowbank' ? plough(p.path, p.x, p.y, p.z) : shell.done();
+      const v = part.position, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < v.length; i++) { lo[i % 3] = Math.min(lo[i % 3]!, v[i]!); hi[i % 3] = Math.max(hi[i % 3]!, v[i]!); }
+      this.blocks.push({ mesh: uploadPart(this.r.g, part, extra), nearCount, farFirst, x: p.x, y: p.y, z: p.z, cx: p.x + (lo[0]! + hi[0]!) / 2, cy: p.y + (lo[1]! + hi[1]!) / 2, cz: p.z + (lo[2]! + hi[2]!) / 2, r: Math.hypot(hi[0]! - lo[0]!, hi[1]! - lo[1]!, hi[2]! - lo[2]!) / 2 });
     } this.seen = new Uint8Array(VIEWS * this.blocks.length);
   }
   unload(): void { for (const b of this.blocks) this.r.g.freeMesh(b.mesh); this.blocks.length = 0; }
   collect(kind: 'main' | 'shadow' | 'probe', index: number, v: { planes: Float64Array; planeCount: number; pos: ArrayLike<number> }): void {
-    const { blocks } = this, slot = slotOf(kind, index) * blocks.length, e = this.r.view.pos; for (let i = 0; i < blocks.length; i++) { const b = blocks[i]!, far = Math.hypot(b.cx - e[0], b.cy - e[1], b.cz - e[2]) - b.r; this.seen[slot + i] = far < (kind === 'main' ? 9000 : kind === 'shadow' ? 420 : 320) && sphereVisible(v.planes, v.planeCount, b.cx - v.pos[0]!, b.cy - v.pos[1]!, b.cz - v.pos[2]!, b.r) ? 1 : 0; }
+    const { blocks } = this, slot = slotOf(kind, index) * blocks.length, { pos: eye, zoom } = this.r.view;
+    const reach = kind === 'main' ? 9000 : kind === 'shadow' ? 420 : 320;
+    for (let i = 0; i < blocks.length; i++) {
+      const b = blocks[i]!, distance = Math.hypot(b.cx - eye[0], b.cy - eye[1], b.cz - eye[2]) - b.r;
+      const visible = distance < reach && sphereVisible(v.planes, v.planeCount, b.cx - v.pos[0]!, b.cy - v.pos[1]!, b.cz - v.pos[2]!, b.r);
+      // The probe is small. Even up close a reveal is less than a pixel in most reflections.
+      this.seen[slot + i] = !visible ? 0 : kind === 'probe' || distance > 100 * zoom ? 2 : 1;
+    }
   }
   draw(pass: 'g' | 'shadow' | 'probe', index: number): void {
     const { blocks } = this, slot = slotOf(pass === 'g' ? 'main' : pass, index) * blocks.length, g = this.r.g; let p: ReturnType<SurfacePrograms['g']['use']> | null = null;
-    for (let i = 0; i < blocks.length; i++) { if (!this.seen[slot + i]) continue; const b = blocks[i]!; if (!p) { p = this.p[pass].use(); g.cull('none'); if (pass !== 'shadow') p.f('uHome', this.home); if (pass === 'probe') bindShadow(g, p, this.r.shadows.target.depth); } p.f('uAt', b.x, b.y, b.z, 1); g.draw(b.mesh); }
+    for (let i = 0; i < blocks.length; i++) {
+      const level = this.seen[slot + i];
+      if (!level) continue;
+      const b = blocks[i]!;
+      if (!p) { p = this.p[pass].use(); g.cull('none'); if (pass !== 'shadow') p.f('uHome', this.home); if (pass === 'probe') bindShadow(g, p, this.r.shadows.target.depth); }
+      p.f('uAt', b.x, b.y, b.z, 1);
+      if (level === 1) g.draw(b.mesh, 1, 0, b.nearCount);
+      else g.draw(b.mesh, 1, b.farFirst, b.mesh.count - b.farFirst);
+    }
   }
 }
