@@ -27,8 +27,9 @@ export interface Veil { /** lower is drawn first */ order: number; draw(c: VeilC
 /** put after HEAD: everything a see-through shader needs, for the vertex and the fragment stage */
 export const VEIL_GLSL = `${COMMON}${SHADOW}${MAPS_GLSL}${LAMP_GLSL}
 uniform sampler2D uDepth; uniform vec3 uMasts; /* AirLook.masts */ uniform vec4 uBlaze[2]; // Renderer.fire
+const vec3 BLAZE = vec3(1.0, 0.47, 0.15);
 /** what open fire throws on a square metre that faces it */
-vec3 blazeGlow(vec3 rel) { vec3 c = vec3(0.0); for (int k = 0; k < 2; k++) if (uBlaze[k].w > 0.0) { vec3 v = uBlaze[k].xyz - uCam.xyz - rel; c += vec3(1.0, 0.47, 0.15) * (uBlaze[k].w / (dot(v, v) + 2.5)); } return c; }
+vec3 blazeGlow(vec3 rel) { vec3 c = vec3(0.0); for (int k = 0; k < 2; k++) if (uBlaze[k].w > 0.0) { vec3 v = uBlaze[k].xyz - uCam.xyz - rel; c += BLAZE * (uBlaze[k].w / (dot(v, v) + 2.5)); } return c; }
 /** distance along the view axis of what is already in the picture at this pixel */
 float sceneW(vec2 px) { float z = texelFetch(uDepth, ivec2(px), 0).r; return z > 0.0 ? linearDepth(z) : 1e6; }
 /** 0 = behind something, 1 = well in front of it; fades over \`soft\` metres. w = this fragment's own distance = 1.0 / gl_FragCoord.w */
