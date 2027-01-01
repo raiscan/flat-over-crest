@@ -12,7 +12,7 @@ There's a quicker way. Hold the gas and the brake together and let go of the bra
 
 **The gears.** On the screen three ambers light up as the revs climb, then a green one. Press **A** on a controller, **Space** on a keyboard or **Gear** on a touchscreen as it turns green. Get it spot on and the change takes half as long. Your usual button for the next gear does the same. Don't press at all and the gearbox gets round to it by itself, late. If you've chosen to change gear yourself, it won't.
 
-**The lane.** Stay on your side of the middle line. Over it, and the other one wins.
+**The lane.** Stay on your side of the middle line. Over it, and the other one wins. With the help on Medium or more your machine stays in its lane, whatever you do with the stick. With less than that it's all up to you, though the stick is gentler here than on the road, because there are no bends.
 
 **The set-up.** You don't have to touch it. The team fits road tyres and the gears your machine is quickest with over that distance. Short ones push a slow machine harder, long ones suit whatever is still pulling at the far end. If you've chosen gears yourself you drive with those. The thumbs-up says whether they're right, and a **Fair** rival knows how your car is set up.
 
