@@ -1,5 +1,5 @@
 """Original textures and print artwork; builds a 2048 px shared atlas."""
-from math import atan2, cos, floor, hypot, sin, tau
+from math import atan2, cos, hypot, sin
 from pathlib import Path
 from random import Random
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
@@ -30,140 +30,23 @@ def noise(g, x, y):
     return (a+(b-a)*u)*(1-v)+(c+(d-c)*u)*v
 
 
-# These wrap. The gutter has to contain the far edge of the same tile when a wall
-# runs across a UV boundary, including at the coarser mip levels.
-BUILDING = {WOOD, WOOD_RED, ZINC, STONE, PLASTER, SLATE, TILE, CONCRETE}
-
-
-def field(rng, w, h=None):
-    h = h or w
-    g = [[rng.random() for _ in range(w)] for _ in range(h)]
-    def at(x, y):
-        u, v = x*w/SIZE, y*h/SIZE
-        i, j = floor(u), floor(v)
-        u -= i
-        v -= j
-        u, v = u*u*(3-2*u), v*v*(3-2*v)
-        a, b = g[j % h][i % w], g[j % h][(i+1) % w]
-        c, d = g[(j+1) % h][i % w], g[(j+1) % h][(i+1) % w]
-        return (a+(b-a)*u)*(1-v)+(c+(d-c)*u)*v
-    return at
-
-
-def building(tile, seed):
-    """A couple of metres of wall or roof. Colour tints come from the house.
-    The shader also reads the dark joints and the raised lips as relief."""
-    rng = Random(seed)
-    broad, wash, fleck, grit = (field(rng, n) for n in (4, 12, 37, 103))
-    fibre, strip = field(rng, 6, 64), field(rng, 42, 4)
-    timber = tile in (WOOD, WOOD_RED)
-    knots = [(rng.randrange(SIZE), rng.randrange(SIZE), rng.uniform(.72, 1.32)) for _ in range(4)]
-    # Random lengths, but the cuts always add up to one whole row, even on the return.
-    rows = []
-    for j in range(9):
-        n = rng.randint(4, 7)
-        cuts = [0] + [(i+rng.uniform(-.3,.3))*SIZE/n for i in range(1,n)] + [SIZE]
-        rows.append((rng.randrange(SIZE), cuts, [rng.uniform(-.12,.12) for _ in range(n)]))
-    rock = [[rng.uniform(-.08,.08) for _ in range(10)] for _ in range(12)]
-    def sat(u):
-        return min(1, max(0, u))
-    def wrap(d):
-        return (d+SIZE/2) % SIZE - SIZE/2
-    px = []
-    for y in range(SIZE):
-        for x in range(SIZE):
-            a, b = broad(x,y)-.5, wash(x,y)-.5
-            c, d = fleck(x,y)-.5, grit(x,y)-.5
-            dust = rng.uniform(-.032,.032)
-            warmth = .018*b
-            if timber:
-                # The fibres run along U. They turn around the knots and split at the pith.
-                bend, eye = 0, 0
-                for kx, ky, size in knots:
-                    dx, dy = wrap(x-kx)*.53/size, wrap(y-ky)/size
-                    r = hypot(dx, dy)
-                    if r < 31:
-                        bend += dy*.21*(1-r/31)**2
-                        eye += (.13+.10*cos(1.72*r+2*b))*sat(1-r/10)
-                f = fibre(x,y)-.5
-                rings = (.5 + .5*sin(tau*(y*19/SIZE + a*.37 + b*.19 + f*.14 + bend)))**6
-                grain = fibre(x+33,y+1.8*f+4*a)-.5
-                value = .843 + .13*a + .12*f + .11*grain + dust - .147*rings - eye
-                value -= .25*sat(9*(f+.28*a+.1*d-.37))
-                warmth = .046+.04*f
-                if tile == WOOD_RED:
-                    # Raised remnants of red paint with the bleached board showing through.
-                    peel = sat(10*(a+.44*b+.51*f+.2*d-.36))
-                    value += peel*(.10+.12*grain)
-                    warmth -= .11*peel
-            elif tile == STONE:
-                yy = ((y + 6*a + 3*b + 2*c + d)*9/SIZE) % 9
-                row = int(yy)
-                offset, cuts, tones = rows[row]
-                xx = (x + offset + 6*b + 3*c + 1.8*d) % SIZE
-                i = next(i for i in range(len(tones)) if xx < cuts[i+1])
-                # Knock the corners off the blocks, expose a darker bed of lime in the joint.
-                u, v = min(xx-cuts[i], cuts[i+1]-xx), min(yy-row, row+1-yy)*SIZE/9
-                edge = min(u, v, (u+v-2.6)*.69) + .7*d
-                face = sat((edge-.45)*.56)
-                value = .54+.16*a+.11*c+.11*d + dust
-                value += face*(.325+tones[i]+.10*b+.07*c-.066*sat((5-edge)*.27))
-                value += .065*sat(1-abs(edge-3)*.64)*int(yy-row < .5)
-                warmth = .02+tones[i]*.3+.042*b
-            elif tile in (SLATE, TILE):
-                # The top edge is under the row above. The free edge casts a shadow.
-                slate = tile == SLATE
-                ny = 12 if slate else 9
-                t = (y + 1.2*b + .52*c + .3*d)*ny/SIZE
-                row = floor(t)
-                u = (x + 1.4*a + .54*c)*10/SIZE + (.5*(row % 2) if slate else 0)
-                shade = rock[row % ny][floor(u) % 10]
-                u, v = u % 1, t % 1
-                joint = sat(1-min(u,1-u)*19)
-                value = .87+.12*a+.10*b+.075*c+.055*d+shade+dust
-                value -= .30*sat(1-v*6) + .16*joint
-                value += .095*sat(1-abs(v-.94)*24)
-                if slate:
-                    value += .055*(fibre(x,y+5*b)-.5)-.10*sat(6*(a+b*.44+.18*d-.39))
-                    warmth = .06*shade-.01
-                else:
-                    ridge = .5+.5*cos(tau*u)
-                    value += .16*ridge**2-.12*ridge + .105*sin(tau*u) + .035*v
-                    warmth = .04+.21*shade
-            elif tile == PLASTER:
-                # A floated lime coat, worn thin in islands, with aggregate in the old render.
-                trowel = fibre(x,y+18*a+5*b)-.5
-                old = sat(8*(.85*a+.46*b+.24*c+.18*d-.28))
-                value = .91+.11*a+.069*b+.065*c+.068*d+.055*trowel+dust
-                value -= old*(.145+.17*c-.12*d) + .14*sat(12*(d+.28*c-.445))
-                warmth = .016 + .058*old
-            elif tile == CONCRETE:
-                # Form ties set in pairs, seams between pours and the imprint of rough shuttering.
-                u, v = x % 128, y % 128
-                r = hypot(min(abs(u-14), abs(u-114)), min(abs(v-14), abs(v-114)))
-                joint = sat(1-min(u,128-u,v,128-v)*.69)
-                value = .883+.15*a+.105*b+.11*c+.078*d+.09*(fibre(x,y)-.5)+dust
-                value -= .10*joint + .29*sat((2.95-r)*1.4) + .09*sat(10*(d+.37*c-.41))
-                value += .065*sat(1-abs(r-3.2)*1.6)
-                warmth = .013+.05*a
-            else:  # galvanised zinc. Pale spangles and long rain marks down the sheets.
-                streak = strip(x+1.2*b,y)-.5
-                value = .887+.12*a+.11*b+.07*c+.058*d+.09*streak+dust
-                value += .047*(1 if c+.32*d > 0 else -1)
-                warmth = -.013 + .062*sat((a+.46*b+.24*streak-.35)*5)
-            px.append(tuple(int(255*sat(t)) for t in (value+warmth*.58, value, value-warmth)))
-    img = Image.new('RGB', (SIZE,SIZE))
-    img.putdata(px)
-    return img
+def exp_border(distance):
+    return max(0., 1 - max(distance,0.)/6.)
 
 
 def natural(tile, seed):
-    if tile in BUILDING:
-        return building(tile, seed)
     rng=Random(seed)
     a=[[rng.random() for _ in range(32)] for _ in range(32)]
     b=[[rng.random() for _ in range(32)] for _ in range(32)]
     px=[]
+    courses=[0,22,48,67,94,118,141,163,187,207,232,256]
+    masonry=[]
+    for i in range(len(courses)-1):
+        start=rng.randint(-44,4)
+        boundaries=[start]
+        while boundaries[-1]<306:
+            boundaries.append(boundaries[-1]+rng.randint(24,75))
+        masonry.append((boundaries,[rng.uniform(-.17,.22) for _ in boundaries]))
     for y in range(SIZE):
         for x in range(SIZE):
             low = noise(a,x/33,y/28)-.5
@@ -176,6 +59,15 @@ def natural(tile, seed):
                 crack = abs(sin(atan2(dy,dx)*3.5+.11)) < .026 and r>58+hi*33
                 f = .90-low*.15-hi*.13-.26*ring-.24*(r>117)-.36*crack+.035*grain
                 col = (f*1.01,f*.82,f*.61)
+            elif tile in (WOOD, WOOD_RED):
+                grainline=abs(sin(y*.41+noise(a,x/54,y/7)*2+sin(x*.035+y*.14)*.6))
+                knot=hypot((x-153)*.32,(y-142)*1.2)+3*low
+                f=.82+.13*low-.19*grainline**9+.07*hi+.024*grain
+                if knot<18:
+                    f-=.16*(.5+.5*cos(knot*1.4))**4
+                if tile == WOOD_RED:
+                    f-=.25*(grainline**12)*max(0,hi+.2)
+                col=(f,f*.95,f*.88)
             elif tile == BARK:
                 ravine=abs(sin(x*.28+low*2.5+hi*1.3))
                 f=.64+.25*hi+.20*low-.24*ravine**7+.10*grain
@@ -185,8 +77,24 @@ def natural(tile, seed):
                 stem=(.5+.5*sin(y*.67-x*.095+low*15))**18
                 f=.83+.18*hi+.15*low-.26*thread+.09*stem+.07*grain
                 col=(f,f*.88,f*.63)
-            elif tile == SNOW:
-                f=.90+low*.23+hi*.17+grain*.025
+            elif tile in (STONE,SLATE,TILE,PLASTER,CONCRETE,SNOW,ZINC):
+                f=.90+low*.23+hi*.17+grain*(.065 if tile != SNOW else .025)
+                if tile == STONE:
+                    yy=(y + hi*3.1 + low*3.9 + sin(x*.038)*2.2)%256
+                    course=next(i for i in range(len(courses)-1) if yy<courses[i+1])
+                    cuts,tones=masonry[course]
+                    xx=x + hi*5.1 + low*7.3 + sin(yy*.16)*1.6
+                    stone=next((i for i in range(len(cuts)-1) if xx<cuts[i+1]),len(cuts)-2)
+                    dist=min(xx-cuts[stone],cuts[stone+1]-xx,yy-courses[course],courses[course+1]-yy)
+                    wear=max(0,min(1,(dist-.2)*.27))
+                    f=(.52+.28*low+.10*hi)*(1-wear)+(f+tones[stone]-.13*exp_border(dist))*wear
+                if tile in (SLATE,TILE):
+                    course=(y+low*1.7)%23
+                    seam=(x+14*(int(y/23)%2)+low*2)%28
+                    f-=.23*(course<2.4)+.12*(seam<1.3)
+                    f+=.04*cos(seam*.27)
+                if tile == ZINC:
+                    f-=.07*cos(x*.39+hi*1.6)*cos(y*.4+low*1.8)
                 col=(f,f*.99,f*.96)
             elif tile in (CLOTH,DENIM,KNIT,CHECK,CANVAS,JACKET,BIB):
                 block=(.5+.5*cos(y*.9+sin(x*1.6)))**5
@@ -311,7 +219,17 @@ def bark(seed):
 def stone_face(seed):
     """Split granite: broad stains, hard little facets, speckle, lichen. Repeats without a seam."""
     rng=Random(seed)
-    broad,mid,fine,tiny,warm,grey=(field(rng,n) for n in (4,11,29,83,6,17))
+    def field(n):
+        g=[[rng.random() for _ in range(n)] for _ in range(n)]
+        def at(x,y):
+            u,v=x*n/SIZE,y*n/SIZE
+            i,j=int(u),int(v)
+            u,v=u-i,v-j
+            u,v=u*u*(3-2*u),v*v*(3-2*v)
+            a,b,c,d=g[j%n][i%n],g[j%n][(i+1)%n],g[(j+1)%n][i%n],g[(j+1)%n][(i+1)%n]
+            return (a+(b-a)*u)*(1-v)+(c+(d-c)*u)*v
+        return at
+    broad,mid,fine,tiny,warm,grey=field(4),field(11),field(29),field(83),field(6),field(17)
     cells=[(rng.uniform(0,SIZE),rng.uniform(0,SIZE),rng.uniform(-1,1),rng.uniform(-1,1),rng.uniform(-.09,.09)) for _ in range(46)]
     px=[]
     for y in range(SIZE):
@@ -481,15 +399,10 @@ def artwork(tile):
     return img
 
 
-def gutter(img, w, h, wrap=False):
+def gutter(img, w, h):
     inside=img.resize((w-BORDER*2,h-BORDER*2),Image.Resampling.LANCZOS)
     full=Image.new('RGB',(w,h))
     sw,sh=inside.size
-    if wrap:
-        for x in (-sw,0,sw):
-            for y in (-sh,0,sh):
-                full.paste(inside,(BORDER+x,BORDER+y))
-        return full
     full.paste(inside,(BORDER,BORDER))
     full.paste(inside.crop((0,0,sw,1)).resize((sw,BORDER)),(BORDER,0))
     full.paste(inside.crop((0,sh-1,sw,sh)).resize((sw,BORDER)),(BORDER,h-BORDER))
@@ -515,7 +428,7 @@ def build(path):
                 pen.line((x,y,x+n,y+1),fill=(134,115,84,rng.randrange(15,90)))
             grime=scratches.filter(ImageFilter.GaussianBlur(.38))
             img=Image.alpha_composite(img.convert('RGBA'),grime).convert('RGB')
-        out.paste(gutter(img,SIZE,SIZE,tile in BUILDING),(tile%8*SIZE,tile//8*SIZE))
+        out.paste(gutter(img,SIZE,SIZE),(tile%8*SIZE,tile//8*SIZE))
     for tile in (STRAW,STRAW_END):
         out.paste(gutter(straw(tile,4100+tile),SIZE,SIZE),(tile%8*SIZE,tile//8*SIZE))
     for tile in range(CAR_PAINT,HUBCAP+1):

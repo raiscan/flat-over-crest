@@ -1,11 +1,10 @@
 /** A grand prix racer of its time, 1997: half a litre in four cylinders, no lamps to speak of, no patience at all. A nose like a wedge, two pipes low on the right and two under the tail. */
 import { type V, type UV, X, Z, plus, sub, steps } from './press.ts';
-import { all, arch, axes, beam, block, c, flank, hull, line, louvre, peg, racer, sheet, silencer, visor } from './bodywork.ts';
-import { arm, bars, blue, board, body, bright, clocks, crosser, cycle, dark, drive, flow, fork, paint, pipe, saddle, screw, sides, type Make } from './motorcycle.ts';
+import { all, arch, axes, beam, block, c, flank, hull, line, racer, sheet, silencer, visor, peg } from './bodywork.ts';
+import { arm, blue, body, bright, clocks, crosser, cycle, dark, drive, flow, fork, hide, pipe, board, sides, paint, type Make } from './motorcycle.ts';
 
 const { sin, cos, PI, abs, min, max, sqrt } = Math, head: V = c(0, .92, .778), tail: V = c(0, -.972, 1.044);
 const make: Make = { ...crosser, helmets: ['race', 'sport'], rims: [.2159, .2159], wires: false, blocks: [0, 28, .004, .036], cast: [3, .03], discs: { front: .16, rear: .105, two: true }, legs: [.106, .5, .0205, .0275, 'gilt'], top: .86, lead: .02, bend: false, stand: .24, clothes: 'rally', mate: 'gown', block: [.6, .34], rim: { base: [.05, .05, .053], metallic: .6, roughness: .4 }, still: true,
-  shade: [[.134, .87, .148], [-.32, .809, .096], [.068, .414, .175], [.482, .645, .161]],
   own: { alloy: { base: [.58, .58, .57], roughness: .36, metallic: .88 }, gilt: { base: [.68, .44, .11], roughness: .3, metallic: .9 }, soot: { base: [.026, .026, .028], roughness: .45, metallic: .3 }, steel: { base: [.4, .385, .37], roughness: .3, metallic: .95 }, carbon: { base: [.035, .035, .038], roughness: .32, clearcoat: .6 } } };
 // The same places as in bike_print.py.
 const side = flank(-.49, .98, .99, .28), on = (back: number, front: number, top: number, k: number, u: [number, number], v: number) => (s: number): UV => ([, y, z]) => [u[s > 0 ? 0 : 1] + (s > 0 ? -z - back : front + z) * k, v + (top - y) * k], tank = on(-.13, .355, 1.02, .98, [.01, .51], .525), blade = on(-.97, -.435, 1.07, .43, [.52, .76], .397);
@@ -20,16 +19,7 @@ await cycle('toaster', make, head, tail, p => {
   /** four corners on its side, ahead and up: rear low, front low, front high, rear high */
   const patch = (s: number, m: string, q: number[][], off: number, uv?: UV) => { const place = (u: number, v: number): V => { const a = [0, 1].map(j => (q[0][j] * (1 - u) + q[1][j] * u) * v + (q[3][j] * (1 - u) + q[2][j] * u) * (1 - v)); return c(s * (across(a[0], a[1]) + off), a[0], a[1]); };
     p.skin(body, m, steps(p.count(8, 4, 1)), steps(p.count(8, 4, 1)), place, [s, .15, 0], uv && ((o, u, v) => uv(o, s > 0 ? u : 1 - u, v))); };
-  for (const s of sides) {
-    patch(s, paint, [[.15, .612], [.378, .692], [.405, .845], [.232, .782]], .0035, board);
-    for (const a of [.153, .238]) louvre(p, s, across, [a, .305], [a + .07, .554], .044, 'carbon');
-    if (fine) {
-      // Two-piece fairing. The lower half unclips in the pits.
-      const point = (a: number, h: number, d = .002) => c(s * (across(a, h) + d), a, h);
-      pipe(p, body, 'carbon', steps(16, -.28, .507).map(a => point(a, shape.low(a) + .117)), .0028, 24, 5);
-      for (const [a, h] of [[-.174, .265], [.012, .254], [.316, .37], [.458, .626], [.381, .595], [.569, .803]]) screw(p, body, point(a, h), [s, 0, 0], .0065);
-    }
-  }
+  for (const s of sides) { patch(s, paint, [[.15, .612], [.378, .692], [.405, .845], [.232, .782]], .0022, board); for (const q of [[[.215, .287], [.262, .302], [.33, .558], [.292, .573]], [[.132, .302], [.172, .312], [.236, .538], [.2, .548]]]) patch(s, 'soot', q, .0022); }
   p.skin(body, paint, steps(p.count(10, 5, 1), -1, 1), steps(p.count(8, 4, 1)), (u, v) => { const y = .925 - .145 * (1 - v), x = u * min(.086, .74 * at(y).w); return c(x, y, over(x, y) + .0026); }, c(0, .5, .86), (o, u, v) => board(o, .5 - .5 * u, v));
   // Two slots for air in the nose, with a small lamp in each: there are night roads.
   for (const s of sides) { patch(s, 'soot', [[.84, .757], [.932, .761], [.93, .783], [.844, .79]], .0035); patch(s, 'lamp_head', [[.884, .763], [.925, .765], [.924, .779], [.886, .783]], .005); }
@@ -51,12 +41,11 @@ await cycle('toaster', make, head, tail, p => {
   hull(p, body, paint, [-.12, .35], { wide: line([-.12, .08], [-.03, .108], [.08, .146], [.2, .16], [.3, .14], [.35, .105]), top: line([-.12, .862], [-.03, .905], [.07, .975], [.18, 1.004], [.3, .985], [.35, .94]), belt: line([-.12, .835], [.1, .885], [.35, .88]), low: line([-.12, .79], [.05, .74], [.25, .735], [.35, .8]), nt: 3.1, nb: 2.8, cap: [.05, .07] }, { sided: tank, n: [30, 44] });
   p.lathe(body, 'soot', c(0, .215, 1), [0, 1, -.04], [[0, .036], [.007, .036], [.011, .03], [.012, .001]], n); if (fine) for (const a of steps(6, 0, 2 * PI).slice(1)) p.tube(body, bright, c(.029 * cos(a), .215 + .029 * sin(a), 1.008), c(.029 * cos(a), .215 + .029 * sin(a), 1.0145), .0036, 6, true);
   // A thin seat, a tail like a blade. On its hump a flat pad, and a strap to hold on to.
-  hull(p, body, 'saddle', [-.48, -.105], { wide: line([-.48, .11], [-.36, .135], [-.22, .122], [-.105, .085]), top: line([-.48, .862], [-.4, .838], [-.28, .828], [-.105, .858]), belt: line([-.48, .81], [-.105, .812]), low: line([-.48, .8], [-.105, .8]), nt: 4, nb: 6, cap: [.02, .03] }, { uv: saddle(.105, .48), n: [20, 28] });
+  hull(p, body, 'interior', [-.48, -.105], { wide: line([-.48, .11], [-.36, .135], [-.22, .122], [-.105, .085]), top: line([-.48, .862], [-.4, .838], [-.28, .828], [-.105, .858]), belt: line([-.48, .81], [-.105, .812]), low: line([-.48, .8], [-.105, .8]), nt: 4, nb: 6, cap: [.02, .03] }, { uv: hide, n: [20, 28] });
   hull(p, body, paint, [-.965, -.44], { wide: line([-.965, .018], [-.86, .062], [-.66, .098], [-.5, .118], [-.44, .112]), top: line([-.965, 1.062], [-.84, 1.052], [-.66, 1.02], [-.53, .965], [-.44, .885]), belt: line([-.965, 1.045], [-.7, .955], [-.44, .845]), low: line([-.965, 1.022], [-.75, .925], [-.55, .845], [-.44, .8]), nt: 2.7, nb: 2.2, cap: [.04, .02] }, { sided: blade, n: [30, 36] });
-  hull(p, body, 'saddle', [-.8, -.56], { wide: line([-.8, .058], [-.68, .08], [-.56, .078]), top: line([-.8, 1.066], [-.68, 1.046], [-.56, 1.002]), belt: line([-.8, 1.04], [-.56, .975]), low: line([-.8, 1.03], [-.56, .96]), nt: 3.6, nb: 5, cap: [.03, .03] }, { uv: saddle(.56, .8), n: [18, 26] });
+  hull(p, body, 'interior', [-.8, -.56], { wide: line([-.8, .058], [-.68, .08], [-.56, .078]), top: line([-.8, 1.066], [-.68, 1.046], [-.56, 1.002]), belt: line([-.8, 1.04], [-.56, .975]), low: line([-.8, 1.03], [-.56, .96]), nt: 3.6, nb: 5, cap: [.03, .03] }, { uv: hide, n: [18, 26] });
   if (!far) beam(p, body, 'soot', steps(9, .12, PI - .12).map(a => c(.088 * cos(a), -.69, 1.014 + .043 * sin(a) ** .6)), .0028, .0155, { n: 18, flat: Z }); p.box(body, 'lamp_tail', tail, [.034, .016, .012], .003); p.box(body, 'lamp_brake', plus(tail, Z, .005), [.022, .009, .006]);
   for (const s of sides) { p.tube(body, 'alloy', c(s * .08, -.4, .7), c(s * .138, -.49, .58), .0095, k); pipe(p, body, 'alloy', all([s * .088, -.56, .845], [s * .112, -.545, .74], [s * .138, -.492, .585]), .0095, p.count(8, 4, 2), 8); }
   peg(p, .146, -.49, .59, .064);
-  for (const s of sides) p.tube(bars, dark, c(s * .106, .46, .82), c(s * .1, .335, .809), .0115, p.count(10, 6, 4));
   racer(p, .695, .325, .393, .3, [-.2, .395], [.232, .821, -.285]); drive(p, [.385, .1], [.325, .695], .036, .098, -.108); sheet(p, fork, paint, arch(.695, .3, .316, 40, 168), .064, .038, blue); sheet(p, arm, 'carbon', arch(-.695, .325, .343, 46, 112), .08, .026);
 });

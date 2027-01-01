@@ -2,7 +2,7 @@
 import type { BodyKit, Pair, Sign, V } from './body.ts';
 import { add, normal, sub, tau } from './kit.ts';
 
-const steel = 'metal_dark', alloy = 'metal_bright', grey = 'rim', soot = 'trim', brass = 'brass';
+const steel = 'metal_dark', alloy = 'metal_bright', grey = 'rim', soot = 'trim', brass = '#d89c31';
 const hot = 'bulb_ff5420', fire = 'bulb_ffac38';
 export const rope = '#2482c4', web = '#f47319';
 const height = 3.16, pivot = 1.04, jolt = 12;

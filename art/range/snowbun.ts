@@ -3,7 +3,7 @@ import { dye, hide, type Dash } from './cabin.ts';
 import { Press, type V, X, Y, Z, mul, plus, steps } from './press.ts';
 import { body, black, chrome, dark, paint, sides } from './touring.ts';
 import { Coupe } from './coupe.ts';
-import { plan, side, wire, fittings } from './sport.ts';
+import { plan, side } from './sport.ts';
 
 const { abs, cos, sin, max, sqrt, PI, exp } = Math;
 const rise = (t: number) => exp(-t * t);
@@ -53,10 +53,6 @@ class Loaf extends Coupe {
     for (const s of sides) {
       p.skin(body, black, across, 1, (u, r) => at(u, s, r), out);
       p.skin(body, black, up, 1, (v, r) => at(s, v, r), out);
-      if (p.lod < 2) {
-        p.skin(body, chrome, across, [.27, .51, .72], (u, r) => plus(at(u, s, r), out, .005), out);
-        p.skin(body, chrome, up, [.27, .51, .72], (v, r) => plus(at(s, v, r), out, .005), out);
-      }
       const strip = (u: number, v: number, t: number) => this.pane(1,
         u * (t + (1 - t) * (.754 - .101 * v ** 6)),
         (.551 + v * (.252 - .04 * u ** 8)) * (1 - t) + t * (.5 + .5 * v));
@@ -75,12 +71,8 @@ class Loaf extends Coupe {
     p.skin(body, paint, a, 2, (u, v) => [...edge(u, v)], mul(X, s), side(s));
     for (let j = 1; j < a.length; j++) p.tube(body, chrome, [...edge(a[j - 1], 0)], [...edge(a[j], 0)], .012, 6);
     const crease = (z: number) => plus(this.flank(s, z, this.c.waist(z) - .11), X, s * .012);
-    // The chrome strip stops either side of the hinged filler on the left.
-    const cap = s < 0 && !p.lod;
-    if (cap) this.filler(p);
-    const strips = cap ? [steps(n - 3, -1.691, 1.315), steps(3, 1.471, 1.903)] : [steps(n, -1.691, 1.903)];
-    for (const line of strips) for (let j = 1; j < line.length; j++)
-      p.tube(body, chrome, crease(line[j - 1]), crease(line[j]), .009, 6);
+    const line = steps(n, -1.691, 1.903);
+    for (let j = 1; j < line.length; j++) p.tube(body, chrome, crease(line[j - 1]), crease(line[j]), .009, 6);
     p.box(body, black, [s * .671, .207, .037], [.138, .058, 1.729], .024);
     p.box(body, chrome, [s * .736, .207, .037], [.014, .038, 1.718], .006);
   }
@@ -130,8 +122,7 @@ await new Loaf({
   roof: z => 1.421 - .137 * (z - .178) ** 2, crown: .525, camber: .141, bow: .212, pillar: [.494, .164],
   width: z => .691 + .05 * rise((abs(z) - 1.37) / .531) - .162 * max(0, abs(z) - 1.631),
   flare: (z, h) => (1 - exp(-h * 8)) * .047 * rise((abs(z) - 1.311) / .494),
-  jamb: .429, narrow: true, base: .217, gap: .065, spokes: 10, pressed: true, wheelLip: chrome,
-  brightwork: true, mirrors: 'round', rise: .213, seams: [.412, .357],
+  jamb: .429, narrow: true, base: .217, gap: .065, spokes: 9, vane: .034, dish: .012, rise: .213, seams: [.412, .357],
   bonnet: (u, t) => (1 - t) * (.213 * (1 - u ** 4) * (1 - t) ** 4 + crown(u) * (1 - (1 - t) ** 4)) + .058 * t * (1 - u * u),
   deck: (u, t) => .041 * (1 - u ** 4) + (1 - t) * .153 * (1 - u * u),
   wheels: { works: [.445, .058, .033, .359, 0], road: [.202, .209, .229, .399, 1] },
@@ -140,8 +131,8 @@ await new Loaf({
   plate: 'C  63  BUN', legend: '1.8 L    •    SPORT',
   finish(p, car) {
     const n = p.count(26, 14, 8);
-    const lip = (a: number, v: number) => car.face(-1, .595 * cos(a), .412 + max(.004, .298 * sin(a)) * v, .027);
-    p.skin(body, fittings, steps(n, 0, PI), 4, lip, mul(Z, -1), wire(.56));
+    const lip = (a: number, v: number) => car.face(-1, .595 * cos(a), .412 + .298 * sin(a) * v, .027);
+    p.skin(body, black, steps(n, 0, PI), 4, lip, mul(Z, -1));
     for (let j = 0; j < n; j++) p.tube(body, chrome, lip(j * PI / n, 1), lip((j + 1) * PI / n, 1), .016, 7);
     for (let j = -7; j <= 7; j++) {
       const u = j * .073;
@@ -152,19 +143,6 @@ await new Loaf({
       const at = car.face(-1, s * .803, .708, .049), axis: V = [s * .529, 0, -.849];
       p.lathe(body, paint, at, axis, [[-.112, .165], [-.017, .143], [.013, .118], [.007, .105]], n, plan);
       car.light(p, at, .106, axis);
-      if (p.lod < 2) {
-        // A visor spun out from the top of the bezel.
-        const brow = (a: number, t: number) => {
-          const r = .114 - .005 * t;
-          const over = plus(plus(at, Y, r * cos(a)), [.849, 0, s * .529], r * sin(a));
-          return plus(over, axis, -.012 + t * (.016 + .043 * cos(a)));
-        };
-        p.skin(body, chrome, steps(n, -1.54, 1.54), 2, brow, a => [.85 * sin(a), cos(a), s * .529 * sin(a)]);
-        p.skin(body, dark, steps(n, -1.54, 1.54), 1, (a, v) => plus(brow(a, v), Y, -.004), mul(Y, -1));
-        const hinge = car.tail(s * .43, .516, .043);
-        p.box('bootlid', chrome, hinge, [.034, .136, .039], .016);
-        p.tube('bootlid', dark, plus(hinge, [-.024, .023, .021]), plus(hinge, [.024, .023, .021]), .009, 8, true);
-      }
       car.light(p, car.face(-1, s * .79, .503, .021), .039, [s * .358, 0, -.934], 'lamp_indicator');
       const oval = (t: number) => sqrt(max(.004, 1 - (t * 2 - 1) ** 2));
       car.lens(p, 1, s, .708, .907, () => .517, t => .136 * oval(t), chrome, .021);
@@ -173,20 +151,14 @@ await new Loaf({
       car.lens(p, 1, s, .762, .862, () => .406, t => .017 * oval(t), 'lamp_indicator', .036);
       const nose = (v: number) => plus(car.lid(.579 * s, v), Y, .007);
       for (let i = 1; i <= n; i++) p.tube('bonnet', chrome, nose((i - 1) / n), nose(i / n), .007, 5);
-      if (!p.lod) for (let i = 0; i < 5; i++) {
-        const point = (u: number, v: number) => plus(car.lid(s * (.278 + .194 * u), .787 + i * .033 + v * .016), Y, .011 + v * .012);
-        p.skin('bonnet', paint, 5, 1, point, Y, plan);
-        p.skin('bonnet', dark, 5, 1, (u, v) => plus(point(u, 1), Y, -.025 * v), Z);
-      }
     }
     for (const f of sides) {
       const part = f === 1 ? 'bumper_R' : 'bumper_F', run = steps(n, -1, 1);
-      const bumper = (u: number, v: number) => car.face(f, u, (f < 0 ? .235 : .252) + .041 * v, .062 + .022 * (1 - v ** 2));
+      const bumper = (u: number, v: number) => car.face(f, u, .252 + .041 * v, .062 + .022 * (1 - v ** 2));
       p.skin(part, chrome, run, [-1, -.661, .669, 1], bumper, mul(Z, f));
       for (const s of sides) {
         p.skin(part, dark, run, 1, (u, v) => plus(bumper(u, s), Z, -.083 * f * v), mul(Y, s));
         p.box(part, chrome, car.face(f, .652 * s, .284, .087), [.047, .174, .07], .021);
-        if (p.lod < 2) p.box(part, black, car.face(f, .652 * s, .284, .121), [.032, .139, .015], .007);
       }
     }
   },

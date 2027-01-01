@@ -3,7 +3,6 @@ import { type Press, type V, X, Y, Z, plus } from './press.ts';
 import { sides, body, chrome, black, dark, tag } from './touring.ts';
 import { small } from './small.ts';
 import { crew } from './crew.ts';
-import { plate } from './motorcycle.ts';
 
 function cases(p: Press) {
   const n = 'cases', fine = !p.lod;
@@ -12,11 +11,6 @@ function cases(p: Press) {
     for (const z of [.244, 1.274]) p.tube(body, chrome, [.516 * s, 1.438, z], [.516 * s, 1.584, z], .016);
     p.tube(body, chrome, [.516 * s, 1.542, .208], [.516 * s, 1.542, 1.311], .017);
     p.tube(body, dark, [-.516, 1.512, .76 + s * .409], [.516, 1.512, .76 + s * .409], .018);
-    if (fine) for (const z of [.244, 1.274]) {
-      p.box(body, black, [s * .516, 1.459, z], [.073, .022, .115], .009);
-      p.tube(body, chrome, [s * .516, 1.483, z], [s * .424, 1.512, z], .011);
-      p.tube(body, 'brass', [s * .516, 1.57, z], [s * .516, 1.588, z], .024, 10, true);
-    }
   }
   for (const [z, y, w, m] of [[.513, 1.635, .862, 'hide'], [1.031, 1.635, .91, 'wax'], [.851, 1.824, .716, 'mustard']] as const) {
     const a: V = [.004, y, z];
@@ -33,19 +27,6 @@ function cases(p: Press) {
       }
       for (const s of sides) p.tube(n, 'brass', plus(a, [.074 * s, 0, .237]), plus(a, [.074 * s, 0, .272]), .009);
       p.tube(n, 'kid', plus(a, [-.079, 0, .272]), plus(a, [.079, 0, .272]), .014);
-      // Souvenirs of three holidays. Keep the stamps flat against the case behind the straps.
-      const tile = m === 'hide' ? 0 : m === 'wax' ? 1 : 2;
-      for (const s of sides) {
-        plate(p, n, plus(a, [s * (w / 2 + .005), .005, 0]), [0, .019, -.167 * s], [0, .092, .011 * s],
-          (_, u, v) => [.015 + .5 * (tile % 2) + .47 * u, .015 + .5 * (tile >> 1) + .47 * v], 'souvenir');
-        if (fine) {
-          const at = plus(a, [s * w * .314, .1, 0]);
-          p.box(n, 'kid', at, [.039, .01, .471], .004);
-          p.box(n, 'brass', plus(at, Z, -.08), [.051, .015, .051], .005);
-          p.box(n, 'hide', plus(at, [0, .009, -.08]), [.034, .004, .039]);
-          for (const z of [.014, .041, .068]) p.tube(n, 'brass', plus(at, Z, z), plus(at, [0, .007, z]), .004, 6, true);
-        }
-      }
     }
   }
   for (const s of sides) {
@@ -103,16 +84,7 @@ await small({
   finish(p) {
     p.box(body, chrome, [0, .571, -1.524], [.552, .188, .046], p.lod ? 0 : .022);
     p.box(body, black, [0, .571, -1.545], [.527, .162, .022], p.lod ? 0 : .01);
-    if (p.lod < 2) {
-      for (let i = -2; i <= 2; i++) p.box(body, dark, [0, .571 + .028 * i, -1.558], [.521, .008, .009]);
-      for (let i = -8; i <= 8; i++) p.box(body, chrome, [.03 * i, .571, -1.559], [.005, .155, .011]);
-      p.box(body, chrome, [0, .602, -1.568], [.094, .067, .023], .008);
-      plate(p, body, [0, .602, -1.581], [-.083, 0, 0], [0, .055, 0], (_, u, v) => [.515 + .47 * u, .515 + .47 * v], 'souvenir');
-      for (const s of sides) {
-        p.box('bootlid', black, [s * .387, .447, 1.827], [.163, .08, .023], .011);
-        p.box('bootlid', 'scarlet', [s * .387, .447, 1.838], [.141, .059, .01], .004);
-      }
-    }
+    if (p.lod < 2) for (let i = -2; i <= 2; i++) p.box(body, dark, [0, .571 + .028 * i, -1.558], [.521, .008, .009]);
     p.box(body, chrome, [0, .571, -1.56], [.042, .172, .011]);
     for (const s of sides) {
       p.box(body, black, [s * .285, .454, -.982], [.194, .204, .759]);
@@ -128,6 +100,7 @@ await small({
             p.tube('bootlid', dark, [s * .677, y - .033, 1.815], [s * .677, y + .033, 1.815], .009);
           }
         }
+        for (let i = 0; i < 6; i++) p.box(body, black, [s * (.699 + .004 * i), .518, -1.03 + .041 * i], [.011, .116, .015]);
         for (const z of [.681, 1.592]) p.tube(body, chrome, [s * .703, .862, z], [s * .599, 1.402, z], .007);
       }
     }

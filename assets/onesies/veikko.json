@@ -146,10 +146,7 @@
    0.113,
    0.046
   ],
-  "roughness": 0.87,
-  "textures": {
-   "normal": "felt_nrm.jpg"
-  }
+  "roughness": 0.87
  },
  "velvet": {
   "base": [
@@ -199,12 +196,5 @@
    0.017
   ],
   "roughness": 0.26
- },
- "webbing": {
-  "roughness": 0.81,
-  "textures": {
-   "color": "webbing.webp",
-   "normal": "webbing_nrm.jpg"
-  }
  }
 }

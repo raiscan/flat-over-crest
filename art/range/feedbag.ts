@@ -2,7 +2,7 @@
 import { dye, hide } from './cabin.ts';
 import { X, Z, mul, plus, steps, type V } from './press.ts';
 import { make, sides, body, black, chrome, dark } from './touring.ts';
-import { band, enamel, intake, podRail, sealed } from './coach.ts';
+import { band, enamel, podRail } from './coach.ts';
 
 const { max } = Math;
 await make({
@@ -55,20 +55,16 @@ await make({
     band(p, car, .191, .047, black, .043);
     podRail(p, car);
     p.skin(body, dark, steps(16, -.999, .999), [.482, .662], (x, y) => car.nose(x, y, .012), out);
-    intake(p, body, (u, v) => car.nose(u * .503, .492 + .153 * v, .016), 0, chrome, .012);
-    // Close-set black fins, with a bright strip only at the top.
-    for (const x of steps(p.count(16, 10, 8), -.482, .482))
-      p.skin(body, black, [-.017, -.008, .008, .017], [.493, .645], (t, y) => car.nose(x + t, y, .036 - 55 * t * t), out);
-    intake(p, chin, (u, v) => car.nose(.512 * u, .251 + .073 * v, .03), 2);
+    for (const x of steps(p.count(18, 12, 8), -.494, .494))
+      p.skin(body, black, [x - .015, x + .015], [.492, .645], (u, y) => car.nose(u, y, .028), out);
     enamel(p, car, .568, .085, .042);
     p.node('wing', [0, .917, 1.977]);
     p.box('wing', black, [0, .917, 1.977], [1.278, .046, .088], .014);
     for (const s of sides) {
       car.lens(p, -1, s, .535, .986, () => .562, () => .072, chrome, .022);
-      sealed(p, car, s, .548, .95, () => .548, .047, .034);
+      car.lens(p, -1, s, .556, .944, () => .548, () => .048, 'lamp_head', .029);
       car.lens(p, -1, s, .568, .955, () => .624, () => .021, 'lamp_indicator', .035);
-      p.skin(chin, black, 6, 1, (u, v) => car.nose(s * (.573 + .294 * u), .344 + .077 * v, .035), out);
-      sealed(p, car, s, .593, .851, () => .382, .029, .039, 'lamp_reflector', chin);
+      p.skin(chin, 'lamp_reflector', 5, 1, (u, v) => car.nose(s * (.591 + .26 * u), .352 + .06 * v, .039), out);
       const q = (x: number) => car.tail(s * x, .747, .031);
       car.lens(p, 1, s, .608, .992, () => .633, () => .097, black, .012);
       for (const [i, m] of ['lamp_reverse', 'lamp_tail', 'lamp_brake', 'lamp_indicator'].entries()) {

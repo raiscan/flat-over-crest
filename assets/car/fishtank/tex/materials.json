@@ -7,7 +7,7 @@
   ],
   "roughness": 0.53,
   "metallic": 0.0,
-  "clearcoat": 0.38,
+  "clearcoat": 1.0,
   "textures": {
    "mask": "livery_mask.png",
    "decals": "livery_decals.webp"
@@ -200,8 +200,7 @@
    0.60548,
    0.55423
   ],
-  "roughness": 0.26,
-  "metallic": 0.93
+  "roughness": 0.26
  },
  "steel": {
   "base": [
@@ -209,11 +208,7 @@
    0.21952,
    0.19046
   ],
-  "roughness": 0.45,
-  "metallic": 0.71,
-  "textures": {
-   "normal": "casting_nrm.jpg"
-  }
+  "roughness": 0.45
  },
  "rubber": {
   "base": [
@@ -233,16 +228,11 @@
  },
  "field": {
   "base": [
-   1,
-   1,
-   1
+   0.08464,
+   0.11392,
+   0.04778
   ],
-  "roughness": 0.55,
-  "metallic": 0.18,
-  "textures": {
-   "color": "cast.webp",
-   "normal": "casting_nrm.jpg"
-  }
+  "roughness": 0.55
  },
  "ivory": {
   "base": [
@@ -266,11 +256,7 @@
    0.231,
    0.0008
   ],
-  "roughness": 0.28,
-  "clearcoat": 0.76,
-  "textures": {
-   "normal": "scales_nrm.jpg"
-  }
+  "roughness": 0.28
  },
  "lemon": {
   "base": [
@@ -302,12 +288,7 @@
    0.77423,
    0.79692
   ],
-  "roughness": 0.27,
-  "clearcoat": 0.76,
-  "textures": {
-   "normal": "scales_nrm.jpg"
-  },
-  "metallic": 0.39
+  "roughness": 0.27
  },
  "blueback": {
   "base": [

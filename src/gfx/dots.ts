@@ -1,20 +1,7 @@
 /** The black spots of the Ladybird: one for every final somebody has won in it. Where they sit is found on the car itself: from outside straight at the paint, always in pairs, the largest first. */
-import type { Node } from './glb.ts';
-
 export const MOST_DOTS = 12;
 /** seen from above (x, z), from the side (y, z) or from behind (x, y), and how large, metres */
-const LOOK: readonly (readonly [from: 'top' | 'side' | 'tail', a: number, b: number, r: number])[] = [['top', 0.3, 0.3, 0.17], ['side', 0.74, 1.2, 0.15], ['top', 0.24, -1.15, 0.14], ['side', 0.76, -1.22, 0.12], ['tail', 0.67, 0.78, 0.11], ['top', 0.27, 0.78, 0.12]];
-
-/** Aim at painted panels only. Light clusters and the open lid leave a gap between the rear wings. */
-export function spotsOnPaint(nodes: readonly Node[]) {
-  let n = 0;
-  for (const node of nodes) for (const part of node.parts) if (part.material === 'paint') n += part.index.length;
-  const hull = new Float32Array(n * 3);
-  let at = 0;
-  for (const node of nodes) for (const part of node.parts) if (part.material === 'paint')
-    for (const i of part.index) for (let k = 0; k < 3; k++) hull[at++] = node.translation[k] + part.position[3 * i + k];
-  return dotsOn(hull);
-}
+const LOOK: readonly (readonly [from: 'top' | 'side' | 'tail', a: number, b: number, r: number])[] = [['top', 0.3, 0.3, 0.17], ['side', 0.74, 1.2, 0.15], ['top', 0.24, -1.15, 0.14], ['side', 0.76, -1.22, 0.12], ['tail', 0.3, 0.86, 0.11], ['top', 0.27, 0.78, 0.12]];
 
 /** `hull`: triangles in car space, nine numbers each. Returns x, y, z and radius of every spot, in the order in which they come; radius 0: there is no paint at that place */
 export function dotsOn(hull: Float32Array): Float32Array<ArrayBuffer> {

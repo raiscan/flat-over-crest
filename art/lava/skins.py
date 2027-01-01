@@ -250,14 +250,7 @@ def farm():
             col = mix(paint, wood if k == 0 else wood*.5, wear*(.55 if k == 0 else .4))
             grime = step(.9, .0, np.abs(y-6.9)+.5*s.noise(.3))
             col = col*(1-.35*grime[..., None])*(1-.75*seam[..., None])
-            # Rain catches under the nails, in pairs near the edges of each board.
-            d = .86*(y/.86-np.floor(y/.86)-.5)
-            dx = .16*(np.abs(t-.5)-.29)
-            metal = step(.013, .004, np.hypot(dx, d))
-            drip = np.exp(-np.abs(dx)*82.-np.abs(d)*11.)*(d > 0)*(.78+.30*grain)
-            col = mix(col, (.154, .068, .028), .57*drip)
-            col = mix(col, (.084, .082, .071), metal)
-            height = -.012*seam+.0012*grain-.001*wear+.004*metal
+            height = -.012*seam+.0012*grain-.001*wear
             strips.append((col, s.normal(height), np.clip(.62+.2*wear, 0, 1), np.clip(1-.5*seam, 0, 1)))
         elif k == 2:
             # sods are cut like bricks and laid herring-bone, the layers sag and grow together
@@ -292,34 +285,21 @@ def farm():
         v, u = np.meshgrid((np.arange(h)+.5)/h, (np.arange(w)+.5)/w, indexing='ij')
         u, v = (u-.08)/.84, (v-.08)/.88
         rim = np.minimum(np.minimum(u, 1-u)*(1.), np.minimum(v, 1-v)*(1. if window else 2.))
-        pane = Sheet(838 + int(window), h, w, 1. if window else 2., 1.)
-        flake, grain = pane.noise(.034, 1.6, 4.), pane.noise(.12, 1.7, 5.)
-        putty = step(.086, .111, rim)
         if window:
-            # Thin linen on one side, six slightly different panes and a bevel on the putty.
             bar = np.minimum(np.abs(u-.5), np.minimum(np.abs(v-.36), np.abs(v-.68)))
-            glass = putty*step(.020, .034, bar)
-            linen = step(.28, .135, u+.036*np.cos(v*6.))*(.77+.17*np.cos(u*112.))
-            lit = np.where(u>.5, .75, 1.)*np.where(v<.36, 1., np.where(v<.68, .91, .72))
-            room = ramp(np.clip(v+.10*grain, 0, 1), [(0, (.25, .18, .13)), (.50, (.52, .242, .06)), (1, (.12, .052, .022))])
-            room = mix(room*lit[..., None], (.58, .42, .23), linen)
-            c = mix(np.array([.63, .59, .50])*(.98+.10*flake[..., None]), room, glass)
-            r, hgt = .56-.35*glass, .012*(1-glass)+.00035*flake
+            white = (rim < .11) | (bar < .028)
+            c = np.where(white[..., None], np.array([.62, .60, .55]), ramp(np.clip(v+.25*np.abs(u-.5), 0, 1), [(0, (.62, .34, .09)), (.6, (.60, .30, .07)), (1, (.38, .16, .03))]))
+            r = np.where(white, .5, .3)
         else:
-            plank = step(.08, .01, np.minimum((u*5) % 1, 1-(u*5) % 1))
-            fade = step(.18, .95, .40*grain+.20*flake+.34*v)
-            red = mix(np.array([.37, .042, .021])*(1+.13*grain[..., None]), (.30, .155, .087), fade)
-            c = mix(np.array([.64, .6, .53]), red*(1-.63*plank[..., None]), putty)
-            # Hammered iron hinges, their pins, the latch and a dark apron at the foot.
-            hinge = np.minimum(np.abs(v-.22), np.abs(v-.75))
-            iron = ((hinge<.020) & (u>.086) & (u<.42-4*hinge)) | ((hinge<.042) & (np.abs(u-.112)<.031))
-            handle = np.hypot((u-.82)*.6, (v-.55)*1.2) < .035
-            c = mix(c, (.044, .038, .032), iron)
-            c = mix(c, (.28, .19, .08), handle)
-            c *= (1-.42*step(.69, .92, v+.04*grain))[..., None]
-            r, hgt = .56+.14*fade-.26*handle, .013*(1-putty)-.008*plank+.001*grain+.01*iron+.022*handle
-        col[a], rough[a], ao[a] = c, r, pane.open(hgt, .03, 17.)
-        normal[a] = pane.normal(hgt)
+            plank = np.minimum((u*5) % 1, 1-(u*5) % 1)
+            c = np.where((rim < .09)[..., None], np.array([.62, .60, .55]), np.array([.330, .038, .028])*(1-.5*step(.10, .02, plank))[..., None])
+            c = np.where((np.hypot((u-.82)*.6, (v-.55)*1.2) < .035)[..., None], np.array([.25, .22, .16]), c)
+            r = np.where(rim < .09, .5, .45)
+        edge = step(.0, .02, np.abs(rim-.10))
+        col[a], rough[a], ao[a] = c, r, .55+.45*edge
+        n = np.zeros((h, w, 3))
+        n[..., 2] = 1
+        normal[a] = n
     rock('farm', col, normal, rough, ao)
 
 

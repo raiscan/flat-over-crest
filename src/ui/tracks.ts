@@ -28,24 +28,6 @@ export const TRACKS_CSS = css`
 .foc.compact .foc-tracks .tiles { top: 60u; gap: 12u; } .foc.compact .foc-track { height: 182u; } .foc.compact .foc-track b { font-size: 34u; left: 14u; bottom: 10u; } .foc.compact .foc-track .foc-medal { width: 48u; height: 48u; right: 10u; top: 10u; } .foc.compact .foc-tracks .foc-note { font-size: 23u; bottom: 50u; max-width: calc(100% - 400u); }
 `;
 
-/** The circuit and hill pickers both show two rows of three. */
-export function trackTile(id: string, name: string, i: number): HTMLButtonElement {
-  const el = h('button', 'foc-track rise', h('b', 'foc-shadow', name)); el.type = 'button'; el.style.setProperty('--i', String(i + 1));
-  Shots.url(id).then(url => { el.style.backgroundImage = 'url(' + url + ')'; }, () => { /* dark, then */ });
-  return el;
-}
-
-export function trackStep(at: number, input: NavInput, tiles: readonly { el: HTMLButtonElement }[]): number {
-  if (input === 'up' || input === 'down') {
-    const to = at + (input === 'up' ? -3 : 3);
-    return tiles[to] && !tiles[to].el.disabled ? to : at;
-  }
-  const n = tiles.length, step = input === 'left' ? -1 : 1;
-  let to = at;
-  do { to = (to + step + n) % n; } while (to !== at && tiles[to]!.el.disabled);
-  return to;
-}
-
 /** a heat on this circuit; the final follows from its results */
 export const heatPlan = (ctx: Ctx, spec: StageSpec): Plan => ({ spec, over: 'Rallycross  \u00b7  One lap, then the final', from: 'tracks', go: () => { ctx.consider(spec); ctx.suit(spec); ctx.host.startStage(spec, { ghost: !!spec.back && ghostOn(), cross: { heat: true, grid: 5 } }); } });
 
@@ -58,7 +40,7 @@ export class TracksScreen implements Screen {
     this.way = new Way(ctx, s => { this.back = s; this.focus(this.index, false); });
     this.prompts = new Prompts(ctx); this.purse = new PurseTag(ctx);
     this.tiles = ctx.host.tracks.map((spec, i) => {
-      const el = trackTile(spec.id, spec.name, i);
+      const el = h('button', 'foc-track rise', h('b', 'foc-shadow', spec.name)); el.type = 'button'; el.style.setProperty('--i', String(i + 1)); Shots.url(spec.id).then(url => { el.style.backgroundImage = `url(${url})`; }, () => { /* dark, then */ });
       // A finger has no hover. Leave the choice in place when the pointer crosses another tile on the way to the button.
       el.addEventListener('click', () => {
         const choose = i !== this.index && this.ctx.host.otherWay?.(spec);
@@ -95,8 +77,8 @@ export class TracksScreen implements Screen {
   private act(): void { this.ctx.host.sound('select'); this.ctx.ready(heatPlan(this.ctx, this.back ?? this.tiles[this.index]!.spec)); }
   says(): string[] { const { spec } = this.tiles[this.index]!; return [spec.name, factsOf(spec.place)!.line]; }
   nav(input: NavInput): void {
-    if (input === 'way') this.way.turn();
-    else if (input === 'left' || input === 'right' || input === 'up' || input === 'down') this.focus(trackStep(this.index, input, this.tiles));
+    if (input === 'way') this.way.turn(); else if (input === 'left') this.focus(this.index - 1); else if (input === 'right') this.focus(this.index + 1);
+    else if (input === 'up' || input === 'down') { const to = this.index + (input === 'up' ? -3 : 3); if (to >= 0 && to < this.tiles.length) this.focus(to); }
     else if (input === 'ok' || input === 'start') this.act(); else if (input === 'back') { this.ctx.host.sound('back'); this.ctx.open('race'); }
   }
 }

@@ -15,38 +15,8 @@ F = CAB = C.F
 def GLASS(x, y, z): return 9 + 0 * x
 SCREEN = GLASS
 def body(h): return C.body(h, real=True)
-def fittings(add):
-    C.bits(add, real=True)
-    # Woven door nets. The top binding falls forward so the driver can look
-    # over it. The two edges catch on the cage, not on the moving rear arms.
-    def net(u, v):
-        p = np.array([(.441, -.311, .569), (.441, .061, .546), (.441, .453, .696)])
-        a = p[0] + (p[1] - p[0]) * (u / .56) if u < .56 else p[1] + (p[2] - p[1]) * ((u - .56) / .44)
-        b = np.array((.391, -.350, .987)) * (1 - u) + np.array((.347, .470, .801)) * u
-        return (1 - v) * a + v * b
-    def tape(points, mat='trim'):
-        add('door_F?/' + mat, twin(rings([[p + (x, 0, 0) for p in points] for x in (-.002, .002)], caps=True)))
-    for u in np.linspace(.06, .90, 7):
-        tape([net(u - .010, 0), net(u + .010, 0), net(u + .010, 1), net(u - .010, 1)])
-    for v in (.027, .25, .49, .73, .975):
-        for a, b in ((0, .56), (.56, 1)):
-            tape([net(u, t) + (.003, 0, 0) for u, t in ((a, v - .024), (b, v - .024), (b, v + .024), (a, v + .024))])
-    for p in (net(.00, .975), net(1., .975)):
-        add('door_F?/metal', twin(block(p, (.015, .028, .021), .004)))
-    # Anodised spring seats, telescopic boots and bright bolts at each knee.
-    for a, b, r in (((.300, .760, .660), (.500, .940, .225), .040),
-                    ((.352, -.375, 1.180), (.480, -.735, .930), .046)):
-        at = lambda t: np.array(a) * (1 - t) + np.array(b) * t
-        for t in (.097, .754):
-            add('body/metal_dark', twin(tube([at(t - .024), at(t + .024)], 1.16 * r, 14)))
-            add('body/chrome', twin(tube([at(t - .004), at(t + .004)], 1.19 * r, 14)))
-        add('body/trim', twin(tube([at(t) for t in np.linspace(.80, .94, 9)], [.015, .021] * 4 + [.015], 8)))
-    for p in ((.515, -.735, .930), (.467, -.290, .300)):
-        add('body/gold', twin(lathe([(.019, -.005), (.019, .006), (.015, .009), (.001, .009)], p, 0, 6)))
-
-
 def bits():
-    P = real(fittings, {'cage/paint': 'body/second', 'arms_R/paint': 'arms_R/first', 'chain/paint': 'engine/third', 'flap/metal': 'body/metal', 'arms_F': 'body', 'arms_R': 'body', 'roof': 'body', 'axle': 'engine', 'nerf': 'body', 'chain': 'engine'})
+    P = real(lambda add: C.bits(add, real=True), {'cage/paint': 'body/second', 'arms_R/paint': 'arms_R/first', 'chain/paint': 'engine/third', 'flap/metal': 'body/metal', 'arms_F': 'body', 'arms_R': 'body', 'roof': 'body', 'axle': 'engine', 'nerf': 'body', 'chain': 'engine'})
     P.setdefault('bumper_R/paint', []).append(outward(slab(rrect(.190, .046, .012), .005, frame((0, -1.352, .455), (-1, 0, 0), (0, 0, 1)), .0015))); return P      # a plate for its name
 
 

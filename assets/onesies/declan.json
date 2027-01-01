@@ -130,10 +130,7 @@
    0.031
   ],
   "roughness": 0.84,
-  "metallic": 0,
-  "textures": {
-   "normal": "felt_nrm.jpg"
-  }
+  "metallic": 0
  },
  "moss": {
   "base": [
@@ -170,12 +167,5 @@
   ],
   "roughness": 0.84,
   "metallic": 0
- },
- "webbing": {
-  "roughness": 0.81,
-  "textures": {
-   "color": "webbing.webp",
-   "normal": "webbing_nrm.jpg"
-  }
  }
 }

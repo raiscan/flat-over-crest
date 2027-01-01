@@ -9,7 +9,7 @@ type Plate = { name: string; u: number; v: number; width: number; height: number
 /** the panel is a good deal wider than the digits, less so round the large ones on the roof. On the car the print shows how far it goes; here nobody reads it */
 const onPanel = (plates: Plate[], u: number, v: number, rim = 0) => plates.some(q => onPlate([q], u, v, (q.width > 0.07 ? 1.35 : 1.9) - rim));
 /** some tools count v from the bottom. On the car the print shows which do; these count from the top */
-const FROM_TOP: CarId[] = ['sidekick', 'cricket', 'soletrader', 'potato', 'tarn', 'rattlebag', 'dorata', 'pietrisco', 'soprabito', 'midge', 'gale', 'peregrine', 'blur', 'passe', 'curvy', 'foldaway', 'cattlegrid', 'shortcrust', 'tentpeg', 'luggage', 'boxroom', 'treeline', 'chaperone', 'highc', 'sbuffo', 'givre', 'bousculade', 'dressrehearsal', 'snowbun', 'quickmarch', 'feedbag',];
+const FROM_TOP: CarId[] = ['tarn', 'rattlebag', 'dorata', 'pietrisco', 'soprabito', 'midge', 'gale', 'peregrine', 'blur', 'passe', 'curvy', 'foldaway', 'cattlegrid', 'shortcrust', 'tentpeg', 'luggage', 'boxroom', 'treeline', 'chaperone', 'highc', 'sbuffo', 'givre', 'bousculade', 'dressrehearsal', 'snowbun', 'quickmarch', 'feedbag',];
 async function car(id: CarId) {
   const nodes: Node[] = parseGLB(await Bun.file(`${DIR}${id}/car_lod2.glb`).arrayBuffer()); for (const n of nodes) n.name = n.name.replace(/\.\d{3}$/, '');
   const plates = (await Bun.file(`${DIR}${id}/tex/number.json`).json() as Plate[]).map(q => FROM_TOP.includes(id) ? q : { ...q, v: 1 - q.v, angle: -q.angle }); return { nodes, plates, taken: (u: number, v: number) => onPanel(plates, u, v) ? 2 : 0 };
@@ -30,12 +30,6 @@ const covers = (s: Spot, rows: (typeof OUTLINE)['stars'], at: readonly number[])
   const d = at.map((v, m) => (v - s.at[m]!) / s.size * 218), dot = (a: RGB) => a[0] * d[0]! + a[1] * d[1]! + a[2] * d[2]!, k = (100 - dot(s.up)) / 20, one = rows[Math.floor(k)], two = rows[Math.ceil(k)], x = dot(cross(s.up, s.out)) * (s.at[0] < 0 ? -1 : 1);
   return !!one && !!two && Math.abs(dot(s.out)) < 50 && x > (one[0] + two[0]) / 2 + 5 && x < (one[1] + two[1]) / 2 - 5;
 };
-function checkPlates(heroes: Spot[], spots: Spot[], outline: (typeof OUTLINE)['stars'], panels: ReturnType<typeof plated>) {
-  for (const s of [...heroes, ...spots]) for (const { at, face } of panels) {
-    if (face[0] * s.out[0] + face[1] * s.out[1] + face[2] * s.out[2] <= .5) continue;
-    expect(heroes.includes(s) ? covers(s, outline, at) : far(at, s.at) < s.size * .45).toBe(false);
-  }
-}
 for (const id of HERE) test(`${id}: giants on bonnet, roof, rear sides and tail for every set, a few between them, the same places every time and none on a start number`, async () => {
   const { nodes, plates, taken } = await car(id), a: Body = measure(nodes, taken), again: Body = measure((await car(id)).nodes, taken), panels = plated(nodes, plates); expect({ ...again, places: 0 }).toEqual({ ...a, places: 0 }); expect(panels.length).toBeGreaterThan(0);
   for (const set of WRAPS) if (isScattered(set)) {
@@ -48,30 +42,12 @@ for (const id of HERE) test(`${id}: giants on bonnet, roof, rear sides and tail 
     all.forEach((s, i) => { for (const t of all.slice(0, i)) expect(far(s.at, t.at)).toBeGreaterThan((s.size + t.size) * 0.46); });
     for (const s of all) {
       for (const v of [...s.at, ...s.out, ...s.up]) expect(Number.isFinite(v)).toBe(true); expect(Math.abs(s.out[0] * s.up[0] + s.out[1] * s.up[1] + s.out[2] * s.up[2])).toBeLessThan(0.01); if (Math.abs(s.out[0]) > 0.7) expect(s.up[1]).toBeGreaterThan(0.5);
+      for (const p of panels) if (p.face[0] * s.out[0] + p.face[1] * s.out[1] + p.face[2] * s.out[2] > 0.5) expect(heroes.includes(s) ? covers(s, OUTLINE[set], p.at) : far(p.at, s.at) < s.size * 0.45).toBe(false);
     }
-    checkPlates(heroes, spots, OUTLINE[set], panels);
     for (const flank of [1, -1]) expect(all.filter(s => s.out[0] * flank > 0.6).length).toBeGreaterThan(2);
     const many = SCATTERED[set].length, pick = deal(spots, many, HERO[set]); expect(HERO[set]).toBeLessThan(many); expect(pick).not.toContain(HERO[set]); expect(new Set(pick).size).toBe(many - 1);
   }
   const eyes = a.places('shark').heroes; expect(eyes.length).toBe(2); expect(eyes[0]!.at[0]).toBeCloseTo(-eyes[1]!.at[0], 6); for (const e of eyes) { expect(e.at[2]).toBeLessThan(0); expect(e.size).toBeGreaterThan(0.4); expect(e.up[1]).toBeGreaterThan(0.2); }
-}, 20000);
-
-test('the narrow panels and the two different sides of the sidecar have room for each picture', async () => {
-  for (const id of ['sidekick', 'cricket', 'bull', 'soletrader', 'potato'] as const) {
-    const { nodes, plates } = await car(id), panels = plated(nodes, plates);
-    const body = measure(nodes, (u, v) => onPlate(plates, u, v, 1.3) ? 2 : 0);
-    expect(body.wing, id).toBeGreaterThan(0);
-    const eyes = body.places('shark').heroes;
-    expect(eyes.length, id).toBe(2);
-    if (id === 'sidekick') expect(eyes[0].at[0]).not.toBeCloseTo(-eyes[1].at[0], 2);
-    for (const set of WRAPS) if (isScattered(set)) {
-      const { heroes, spots } = body.places(set), many = SCATTERED[set].length;
-      expect(heroes.length, id + ' ' + set).toBeGreaterThan(0);
-      expect(heroes.length + spots.length).toBeLessThanOrEqual(24);
-      checkPlates(heroes, spots, OUTLINE[set], panels);
-      expect(new Set(deal(spots, many, HERO[set])).size, id + ' ' + set).toBe(many - 1);
-    }
-  }
 }, 20000);
 
 test('a sign on the bonnet comes off for a giant, one on the side stays, and small stickers keep away from both', async () => {

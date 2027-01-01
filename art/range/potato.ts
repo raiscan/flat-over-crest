@@ -15,8 +15,6 @@ const panel: UV = ([x, y]) => [.5 + x * .43, .031 + (1.32 - y) * .417];
 const seat: UV = ([x, , z]) => [.5 + x * .43, .49 + (z + .42) * .153];
 const side = (s: number): UV => ([, y, z]) => [.25 * (2 + s) - s * (z - .07) * .407, .663 + (1.255 - y) * .346];
 const shade: UV = ([x, y, z]) => [.5 + .43 * x, .437 + .032 * (y - .72) + .026 * z];
-const veneer: UV = ([x, y, z]) => [1.9 * x + 1.24 * z, y * 3.4 - z * .65];
-const coat: UV = ([x, y, z]) => [x * 4.1 + .94 * z, y * 6.4 - z * 3.35];
 const pow = (x: number, k: number) => sign(x) * abs(x) ** k;
 const turn = (a: number): V => [cos(a), 0, sin(a)];
 
@@ -34,7 +32,7 @@ function plump(p: Press, name: string, m: string, at: V, r: V, n: number, k = 1,
 function sofa(p: Press) {
   const fine = !p.lod, near = p.lod < 2;
   p.box(body, paint, [0, .438, .061], [2.025, .182, .924], near ? .045 : 0, shade);
-  p.box(body, wood, [0, .351, .061], [2.03, .046, .92], near ? .012 : 0, veneer);
+  p.box(body, wood, [0, .351, .061], [2.03, .046, .92], near ? .012 : 0);
   // Split the face of the roll into diamonds. Each button pulls the fabric back along four seams.
   const top = (x: number) => 1.278 - .085 * x * x, back = (y: number) => .206 + .165 * (y - .65);
   const at = (u: number, v: number): V => {
@@ -54,16 +52,6 @@ function sofa(p: Press) {
     const end = s > 0 ? 1 : 0;
     p.skin(body, paint, 1, p.count(9, 5, 2), (u, v) => [s * .969, at(end,v)[1], at(end,v)[2] * (1 - u) + (.541 + .017 * sin(v * PI)) * u], mul(X, s), shade);
     p.skin(body, paint, steps(p.count(8, 5, 3), 0, PI), 1, (a, v) => [s * .969, top(.969) + .065 * sin(a) * v, lip(end, a)[2]], mul(X, s), shade);
-    if (near) {
-      rail(p, body, gold, .008, steps(p.count(20, 9, 4), .5, end).map(u => lip(u, 2.73)));
-      rail(p, body, gold, .007, steps(p.count(20, 9, 4), .5, end).map(u => lip(u, .39)));
-      rail(p, body, gold, .008, steps(8, 0, PI).map(a => lip(end, a)));
-      const welt = (y: number): V => [s * .943, y, .543 + .017 * sin((y - .43) / .77 * PI)];
-      rail(p, body, gold, .006, steps(8, .48, 1.184).map(welt));
-      if (fine) for (const y of steps(10, .51, 1.157)) {
-        p.lathe(body, brass, plus(welt(y), X, -.029 * s), Z, [[-.004, .009], [.006, .008], [.009, .001]], 6);
-      }
-    }
   }
   if (fine) for (let j = 1; j < 5; j++) for (let i = j % 2; i <= 18; i += 2) {
     const here = at(i / 18, j / 5);
@@ -81,11 +69,6 @@ function sofa(p: Press) {
         p.lathe(body, brass, plus(roll, [.092 * cos(a), .092 * sin(a), -.038]), front, [[0, .009], [.007, .006], [.009, .001]], 5);
       }
       p.lathe(body, brass, roll, front, [[.041, .026], [.048, .018], [.052, .001]], n / 2);
-      // A rolled edge with studs and a second row of braid below the arm.
-      for (const y of [.49, .773]) p.tube(body, gold, [1.016 * s, y, -.358], [1.016 * s, y, .448], .008);
-      if (fine) for (const z of steps(17, -.326, .416)) {
-        p.lathe(body, brass, [1.017 * s, .75, z], mul(X, s), [[0, .009], [.006, .008], [.009, .001]], 6);
-      }
     }
   }
   for (let i = -1; i <= 1; i++) {
@@ -135,17 +118,9 @@ function running(p: Press) {
       }
       p.lathe(name, 'rim', centre, axis, p.lod ? [[-.081, .001], [-.083, .1], [.092, .1], [.089, .001]] : [[-.081, .001], [-.083, .1], [.09, .1], [.093, .084], [.06, .075], [.07, .001]], n);
       p.lathe(name, brass, centre, axis, [[.089, .04], [.089, .036], [.101, .001]], n / 2);
-      if (!p.lod) {
-        p.lathe(name, brass, centre, axis, [[.092, .098], [.096, .096], [.096, .089], [.091, .086]], n);
-        p.lathe(name, dark, centre, axis, [[.098, .017], [.107, .017], [.107, .001]], 6);
-        for (let i = 0; i < 6; i++) {
-          const hole = plus(centre, [0, .056 * sin(i * PI / 3), .056 * cos(i * PI / 3)]);
-          p.lathe(name, black, hole, axis, [[.068, .013], [.072, .001]], 8);
-          p.lathe(name, brass, hole, axis, [[.071, .007], [.079, .007], [.08, .001]], 6);
-        }
-      }
+      if (!p.lod) for (let i = 0; i < 6; i++) p.lathe(name, black, plus(centre, [0, .056 * sin(i * PI / 3), .056 * cos(i * PI / 3)]), axis, [[.068, .013], [.072, .001]], 8);
       const foot: V = [s * .817, .223, f * .309 + .056];
-      p.lathe(body, wood, foot, Y, p.lod ? [[0, .052], [.082, .045], [.155, .081]] : [[0, .054], [.025, .059], [.042, .04], [.08, .046], [.1, .071], [.155, .081]], p.count(12, 8, 5), veneer);
+      p.lathe(body, wood, foot, Y, p.lod ? [[0, .052], [.082, .045], [.155, .081]] : [[0, .054], [.025, .059], [.042, .04], [.08, .046], [.1, .071], [.155, .081]], p.count(12, 8, 5));
       if (!p.lod) p.tube(body, brass, plus(foot, Y, .013), plus(foot, Y, .03), .061);
       p.tube(body, dark, plus(foot, X, -.236 * s), plus(foot, X, .039 * s), .029);
     }
@@ -153,19 +128,10 @@ function running(p: Press) {
   }
   p.tube(body, dark, [-.74, .204, -.79], [.74, .204, -.79], .028, 10, true);
   p.tube(body, dark, [0, .234, -.763], [0, .39, -.413], .024);
-  if (p.lod < 2) for (const s of sides) {
-    // A short spring either end of the steering rack, under the footboards.
-    const a: V = [.519 * s, .198, -.787], b: V = [.671 * s, .349, -.39];
-    p.tube(body, brass, a, b, .016);
-    rail(p, body, red, .007, steps(p.lod ? 20 : 48).map(t =>
-      [.519 * s + .152 * s * t + .033 * sin(tau * t * 6), .198 + .151 * t + .033 * cos(tau * t * 6), -.787 + t * .397]));
-    p.tube(body, brass, plus(a, X, -.038), plus(a, X, .038), .037, 10, true);
-    p.tube(body, dark, plus(a, X, -.042), plus(a, X, .042), .017, 6, true);
-  }
   p.node('footrest', [0, .764, -.381]);
   for (const s of sides) {
     const x = .52 * s;
-    p.box('footrest', wood, [x, .242, -.557], [.458, .042, .127], p.lod ? 0 : .014, veneer);
+    p.box('footrest', wood, [x, .242, -.557], [.458, .042, .127], p.lod ? 0 : .014);
     if (!p.lod) p.tube('footrest', brass, [x - .229, .262, -.615], [x + .229, .262, -.615], .011);
     if (!p.lod) p.tube('footrest', brass, [x - .229, .262, -.50], [x + .229, .262, -.50], .011);
     const pivot: V = [.294 * s, .764, -.381];
@@ -189,19 +155,11 @@ function standard(p: Press) {
     return plus(plus(lamp, Y, 1.645 - v * (.301 + .034 * scallop)), turn(a), radius);
   };
   // A lamp seen from behind is normally dark. Light the back of the silk like an instrument.
-  for (const s of sides) p.skin(name, s < 0 ? 'lamp_head' : 'ping', steps(n / 2, s < 0 ? .5 : 0, s < 0 ? 1 : .5), p.count(5, 3, 2), cone,
-    u => plus(turn(u * tau), Y, .34), (_, u, v) => [10 * u, .01 + v * .98]);
-  p.lathe(name, 'lamp_head', lamp, Y, [[1.315, .005], [1.33, .06], [1.405, .084], [1.464, .01]], p.count(14, 8, 4), () => [.5, .15]);
+  for (const s of sides) p.skin(name, s < 0 ? 'lamp_head' : 'ping', steps(n / 2, s < 0 ? .5 : 0, s < 0 ? 1 : .5), p.count(5, 3, 2), cone, u => plus(turn(u * tau), Y, .34));
+  p.lathe(name, 'lamp_head', lamp, Y, [[1.315, .005], [1.33, .06], [1.405, .084], [1.464, .01]], p.count(14, 8, 4));
   p.lathe(name, brass, lamp, Y, [[1.617, .15], [1.645, .15], [1.651, .139]], n / 2);
   plump(p, name, brass, plus(lamp, Y, 1.672), [.031, .042, .031], p.count(10, 6, 4));
   if (p.lod === 2) return;
-  for (const y of [.17, .428, 1.148]) p.lathe(name, brass, lamp, Y,
-    [[y, .021], [y + .012, .035], [y + .026, .035], [y + .038, .021]], p.count(16, 8, 4));
-  // Pull-chain with a china acorn. All of it goes with the swaying shade.
-  const chain = plus(lamp, [.131, 1.354, .06]);
-  p.tube(name, brass, chain, plus(chain, Y, -.266), .0035, 5);
-  if (!p.lod) for (let i = 0; i < 13; i++) plump(p, name, brass, plus(chain, Y, -.021 * i), [.007, .008, .007], 5);
-  p.lathe(name, ivory, chain, Y, [[-.315, .002], [-.3, .019], [-.272, .02], [-.26, .008]], 10);
   p.skin(name, brass, n, [.945, 1.007], (u, v) => cone(u, v, .006), u => turn(u * tau), undefined, 1, true);
   for (let j = 0; j < 10; j++) {
     const u = j * .1;
@@ -223,13 +181,13 @@ function kitchen(p: Press) {
   p.node(pan, hub);
   if (p.lod === 2) {
     p.lathe(pan, black, hub, face, [[-.036, .001], [-.023, .132], [.02, .166], [0, .001]], n);
-    p.lathe(pan, wood, hub, mul(up, -1), [[.135, .024], [.35, .024]], 5, veneer);
+    p.tube(pan, wood, plus(hub, up, -.135), plus(hub, up, -.35), .024, 5);
     return;
   }
   p.lathe(pan, black, hub, face, [[-.035, .002], [-.035, .111], [-.025, .137], [.013, .166], [.025, .167], [.026, .154], [-.012, .127], [-.019, .01]], n);
   p.lathe(pan, chrome, hub, face, [[.016, .169], [.026, .169], [.027, .154]], n);
   p.tube(pan, chrome, plus(plus(hub, up, -.149), face, -.012), plus(hub, up, -.205), .016);
-  p.lathe(pan, wood, hub, mul(up, -1), [[.183, .021], [.197, .025], [.33, .026], [.352, .012], [.352, .001]], 9, veneer);
+  p.lathe(pan, wood, hub, mul(up, -1), [[.183, .021], [.197, .025], [.33, .026], [.352, .012], [.352, .001]], 9);
   // Breakfast is still in it.
   p.skin(pan, ivory, steps(n, 0, tau), [0, .84, 1], (a, v) => {
     const r = v * (.104 + .014 * cos(a * 3) - .009 * sin(5 * a) + .003 * cos(11 * a));
@@ -299,23 +257,11 @@ function motor(p: Press) {
 function telly(p: Press) {
   const t: V = [.002, 1.075, -.845], r = .096, x = -.026;
   p.tube(body, dark, [0, .216, -.79], [0, .963, -.78], .018);
-  p.box(body, wood, [0, .943, -.805], [.446, .027, .329], p.lod ? 0 : .011, veneer);
-  p.box(body, wood, plus(t, Z, -.016), [.369, .249, .209], p.lod ? 0 : .03, veneer);
+  p.box(body, wood, [0, .943, -.805], [.446, .027, .329], p.lod ? 0 : .011);
+  p.box(body, wood, plus(t, Z, -.016), [.369, .249, .209], p.lod ? 0 : .03);
   p.box(body, black, plus(t, Z, .083), [.332, .207, .026], p.lod ? 0 : .012);
   if (p.lod === 2) return;
-  p.box(body, dark, plus(t, Z, -.123), [.311, .182, .022], p.lod ? 0 : .011);
-  if (!p.lod) {
-    for (let i = -5; i <= 5; i++) p.box(body, black, plus(t, [i * .022, -.036, -.135]), [.009, .064, .006]);
-    p.box(body, brass, plus(t, [0, .041, -.139]), [.227, .059, .008], .003);
-    p.skin(body, 'label', 1, 1, (u, v) => plus(t, [.215 * (.5 - u), .065 - .047 * v, -.145]), front,
-      (_, u, v) => [.48 + .5 * u, .525 + .132 * v]);
-    for (const x of [-.128, .128]) for (const y of [-.07, .07]) p.tube(body, brass, plus(t, [x, y, -.13]), plus(t, [x, y, -.137]), .005, 6, true);
-    rail(p, body, black, .007, [plus(t, [.131, -.045, -.133]), [.164, .916, -1.022], [.089, .747, -.986], [.02, .687, -.791], [.02, .226, -.79]]);
-    for (const s of sides) {
-      p.box(body, brass, plus(t, [x, s * .037, .097]), [.205, .008, .005]);
-      p.box(body, brass, plus(t, [x + s * .099, 0, .097]), [.008, .076, .005]);
-    }
-  }
+  if (!p.lod) for (let i = -5; i <= 5; i++) p.box(body, black, plus(t, [i * .022, -.029, -.122]), [.009, .081, .006]);
   for (const s of sides) {
     p.tube(body, chrome, plus(t, Y, .111), plus(t, [s * .127, .248 + s * .022, -.013]), .004, 5);
     p.tube(body, ivory, plus(t, [s * .118, .239 + s * .022, -.013]), plus(t, [s * .135, .256 + s * .022, -.013]), .007, 5);
@@ -379,18 +325,13 @@ function comforts(p: Press) {
 
 // He sleeps facing the car behind. His paws stay put when the rest of him lifts off.
 function marmalade(p: Press) {
-  const fur = 'tabby', stripe = 'marmalade', face = 'cat', n = p.count(16, 8, 5), head: V = [-.138, 1.428, .474];
+  const fur = 'tabby', face = 'cat', n = p.count(16, 8, 5), head: V = [-.138, 1.428, .474];
   p.node(face, [-.054, 1.344, .454]);
-  plump(p, face, fur, [.076, 1.41, .406], [.232, .123, .125], n, .86, coat);
-  plump(p, face, fur, head, [.118, .094, .1], n, .86, coat, .13);
-  if (!p.lod) {
-    const collar: V = [-.052, 1.402, .432];
-    p.lathe(face, red, collar, X, [[-.012, .113], [-.009, .123], [.014, .123], [.017, .113]], 24);
-    plump(p, face, brass, plus(collar, [0, -.043, .126]), [.02, .023, .02], 10);
-  }
+  plump(p, face, fur, [.076, 1.41, .406], [.232, .123, .125], n, .86);
+  plump(p, face, fur, head, [.118, .094, .1], n, .86, undefined, .13);
   for (const s of sides) {
     const ear = plus(head, [.074 * s, .063, .007]);
-    p.lathe(face, fur, ear, [s * .33, 1, -.09], [[-.017, .056], [.018, .046], [.085, .002]], p.lod ? 4 : 7, coat);
+    p.lathe(face, fur, ear, [s * .33, 1, -.09], [[-.017, .056], [.018, .046], [.085, .002]], p.lod ? 4 : 7);
     if (!p.lod) p.skin(face, 'rose', 1, 1, (u,v) => plus(ear, [s * (.002 + v * .024) + .058 * (u - .5) * (1 - v), .008 + .057 * v, .055 - .049 * v]), Z);
     plump(p, face, ivory, plus(head, [s * .025, -.029, .086]), [.036, .026, .021], p.count(10, 6, 4));
     const paw: V = [-.137 + s * .085, 1.358 - .007 * s, .536];
@@ -412,17 +353,13 @@ function marmalade(p: Press) {
   p.node('tail', root);
   const curve = (t: number) => plus(root, [.147 * sin(t * 3.8) + .043 * t, -.276 * t * t, .178 * sin(t * 2)]);
   const tip = p.lod ? 6 : 13;
-  for (let i = 0; i < tip; i++) {
-    const a = curve(i / tip), direction = plus(curve((i + 1) / tip), a, -1);
-    const band = i < tip - 2 ? i % 2 ? stripe : fur : ivory;
-    p.lathe('tail', band, a, direction, [[0, .028], [Math.hypot(...direction), .028]], p.lod ? 5 : 9, band === fur ? coat : undefined);
-  }
+  for (let i = 0; i < tip; i++) p.tube('tail', i < tip - 2 ? i % 2 ? wood : fur : ivory, curve(i / tip), curve((i + 1) / tip), .028, p.lod ? 5 : 9);
   plump(p, 'tail', ivory, curve(1), [.028, .031, .028], p.lod ? 5 : 9);
   if (!p.lod) {
     for (let i = -1; i <= 1; i++)
-      p.skin(face, stripe, 1, 6, (u,v) => plus(head, [.033 * i + (u - .5) * .019 * (1 - v), .098 - v * (.048 - .012 * abs(i)), .037 + .061 * Math.sqrt(v) - .005 * abs(i)]), Z);
+      p.skin(face, wood, 1, 6, (u,v) => plus(head, [.033 * i + (u - .5) * .019 * (1 - v), .098 - v * (.048 - .012 * abs(i)), .037 + .061 * Math.sqrt(v) - .005 * abs(i)]), Z);
     for (let i = -1; i <= 2; i++)
-      p.skin(face, stripe, 1, 12, (u,v) => {
+      p.skin(face, wood, 1, 12, (u,v) => {
         const x = .069 * i + .032 * (u - .5) * sin(PI * v), a = (v - .5) * 2.9;
         const r = .132 * (1 - abs(x / .232) ** 2.32) ** .43;
         return [.076 + x, 1.41 + r * pow(cos(a), .86), .406 + r * pow(sin(a), .86)];
@@ -508,22 +445,17 @@ Object.assign(materials, {
   ...crewMaterials,
   dash: { ...finish([1, 1, 1]), textures: { color: 'dash_col.webp' } },
   paint: { ...finish([.4, .05, .06], .91), textures: { mask: 'livery_mask.png', normal: 'nap.webp', decals: 'livery_decals.webp' } },
-  walnut: { ...finish([1, 1, 1], .44), textures: { color: 'walnut.webp', normal: 'walnut_nrm.jpg' }, clearcoat: .36 },
-  brass: finish([.78, .419, .126], .32, .82),
+  walnut: finish([.158, .043, .014], .41), brass: finish([.78, .419, .126], .32, .82),
   braid: finish([.78, .447, .153]), rim: finish([.55, .08, .045], .34, .56),
   china: finish([.964, .864, .698], .35), enamel: finish([.65, .042, .024], .33), ginger: finish([1, .398, .042]),
-  tea: finish([.491, .126, .02], .24), rose: finish([.68, .135, .1]),
-  tabby: { ...finish([1, 1, 1], .92), textures: { color: 'tabby.webp' } },
-  marmalade: finish([.193, .049, .012], .9),
-  ping: { ...finish([1, 1, 1], .83), textures: { color: 'silk.webp' } },
-  lamp_head: { ...finish([1, 1, 1], .83), textures: { color: 'silk.webp' } },
-  label: { ...finish([1, 1, 1], .5), textures: { color: 'dash_col.webp' } },
+  tea: finish([.491, .126, .02], .24), rose: finish([.68, .135, .1]), tabby: finish([.72, .208, .036]),
+  ping: finish([1, .679, .292], .8), lamp_head: finish([1, .679, .292], .8),
 });
 for (const key of Object.keys(materials)) if (!used.has(key)) delete materials[key];
 for (const key of used) {
   if (!materials[key]) throw new Error(key);
   for (const name of Object.values(materials[key].textures ?? {}) as string[])
-    if (key === 'tyre' || key === chrome) copyFileSync(kit + name, tex + name);
+    if (key !== paint && key !== 'dash') copyFileSync(kit + name, tex + name);
 }
 copyFileSync(kit + 'digits.png', tex + 'digits.png');
 await Bun.write(tex + 'materials.json', JSON.stringify(materials, null, 1));

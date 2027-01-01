@@ -42,14 +42,6 @@ def mask():
         for yw in (-YW, YW): ch.poly(d, [(yw + (RA + 0.055) * math.cos(t), ZA + (RA + 0.055) * math.sin(t)) for t in [math.pi * 2 * j / 90 for j in range(90)]], G2, q)
         ch.poly(d, [(-0.905, 0.16), (-0.905, 0.268), (0.905, 0.268), (0.905, 0.16)], G2, q)
         hand_line(d, ch, 1.180, -2.300, 1.214, 0.020, B3, 0.7 if ch is R_ else 2.1, q)
-        # Three brush marks make the delivery arrow on each side. They
-        # follow the same custom colour as the writing above.
-        for start, w in ((-1.888, .495), (-1.327, .148), (-1.118, .086)):
-            ch.poly(d, [(start, .958), (start+.107, 1.021), (start, 1.086),
-                        (start+w, 1.086), (start+w+.105, 1.021), (start+w, .958)], B3, q)
-    for s in (-1, 1):
-        T_.poly(d, [(s*.505, 1.506), (s*.591, 1.506), (s*.510, 2.015), (s*.424, 2.015)], B3, q)
-        T_.poly(d, [(s*.611, 1.506), (s*.637, 1.506), (s*.556, 2.015), (s*.530, 2.015)], G2, q)
     im = d.picture(q); swatches(im_mask=im)
     t = sentence(FIELD[1] - FIELD[0] - 0.050); s = t.resize((t.width // Q, t.height // Q), Image.BOX); _S[:] = [s]
     for ch in (R_, L_): x, y = ch.pt((FIELD[0] + FIELD[1]) / 2, (FIELD[2] + FIELD[3]) / 2); im.paste(B3, (int(x - s.width / 2), int(y - s.height / 2)), s)
@@ -97,57 +89,10 @@ def film(im, ch, a0, a1, b0, b1, want, seed):
     art = ImageOps.colorize(t, (104, 88, 68), (146, 128, 102), (124, 108, 86)); art.putalpha(ImageChops.multiply(k, n.point([90 + v * 165 // 255 for v in range(256)]))); put(im, art, ch, a0, a1, b0, b1)
 
 
-def parcel():
-    """The firm's old flying parcel. Brown paper, a bow, and two card wings."""
-    art = Image.new('RGBA', (720, 360))
-    d = ImageDraw.Draw(art)
-    ink, kraft = (51, 46, 43), (205, 154, 90)
-    def draw(pts, face):
-        d.polygon(pts, face)
-        d.line(pts + pts[:1], ink, 11, joint='curve')
-    for s in (-1, 1):
-        for i in range(3):
-            z = 85 + i*53
-            edge = [(81,z+4), (339-42*i,z-24), (292-42*i,z+27), (94,z+59)]
-            draw([(360+s*x, y) for x,y in edge], (219, 77, 45) if i != 1 else (252, 238, 210))
-        draw([(360,143), (360+s*117,86), (360+s*117,245), (360,314)],
-             kraft if s < 0 else (179, 124, 76))
-    draw([(360,47), (477,86), (360,143), (243,86)], (238, 203, 136))
-    for s in (-1, 1):
-        d.line([(360-61*s,70), (360+61*s,115), (360+61*s,275)], (253, 240, 187), 15)
-        bow = [(360,88), (360+30*s,32), (360+58*s,26), (360+63*s,51), (360,88)]
-        d.line(bow, ink, 16, joint='curve')
-    d.ellipse((343, 68, 377, 102), (220, 73, 42), ink, 8)
-    return faded(art, .26, 14, .107)
-
-
-def deliveries(D):
-    stamp = parcel()
-    for ch in (R_, L_):
-        ch.paste(D, stamp, -.470, .970, w=.712, rot=-3 if ch is R_ else 3)
-        ch.paste(D, faded(sponsor('TORVANE'), .36, 7, .18), .567, .522, w=.336, rot=2)
-        ch.paste(D, words('SAME DAY', .042, (66, 62, 55), XBI), -1.342, .896)
-        ch.paste(D, words('USUALLY', .029, (96, 81, 66), CB), -1.342, .846)
-        ch.paste(D, words('W & D', .051, (63, 52, 46), XBI), 1.390, .947)
-        ch.paste(D, faded(sponsor('BRAEHEAD'), .27, 29, .13), -1.979, .688, w=.328, rot=-3)
-    T_.paste(D, stamp, 0, 1.782, w=.629, rot=180)
-    # The chevron tape on the replacement door was cut by hand.
-    tape = Image.new('RGBA', (570, 92), (240, 223, 181, 255))
-    d = ImageDraw.Draw(tape)
-    for x in range(-106, 580, 114):
-        d.polygon([(x,0), (x+62,0), (x+124,91), (x+62,91)], (199, 60, 35))
-    tape = faded(tape, .19, 13, .20)
-    for s in (-1, 1):
-        B_.paste(D, tape if s < 0 else ImageOps.mirror(tape), .388*s, 1.810, w=.591, rot=.46*s)
-    B_.paste(D, stamp, .410, 1.089, w=.359)
-    shut_lines(D)
-
-
 def decals():
     D = Image.new('RGBA', (N, N), (232, 230, 222, 0)); d = ImageDraw.Draw(D); rn = random.Random(83)
     # the mended corner: right, behind. New white, and the edge of the masking tape can be seen
     new = (250, 251, 250, 255); R_.poly(d, [(-2.600, 0.640), (-2.600, 1.158), (-2.075, 1.158), (-2.090, 0.905), (-2.070, 0.640)], new); B_.poly(d, [(0.800, 0.640), (0.800, 1.158), (1.02, 1.158), (1.02, 0.640)], new)
-    deliveries(D)
     # dirt of the road, thrown up behind the wheels and on the back
     for ch, sd in ((R_, 210), (L_, 220)): film(D, ch, -2.395, 1.900, 0.275, 0.900, lambda y, z: 0.62 * ss(0.86, 0.30, z) * (0.25 + 0.75 * max(ss(0.95, 0.45, y) * ss(-0.9, 0.3, y), ss(-1.70, -2.05, y))), sd)
     film(D, B_, -0.96, 0.96, 0.300, 1.900, lambda x, z: 0.50 * ss(1.55, 0.55, z) * (1.0 if x > -0.004 or z < 0.64 or x < -0.77 else 0.25), 230)
@@ -187,37 +132,15 @@ def words(txt, h, col, fnt=XB): t = text_img(txt, h * PPM * 3, col + (255,), fnt
 
 
 def paint_nrm():
-    # Keep the rough patches under the rust, even on a van without the signs.
-    s = 2048
-    k = s / N
-    rn = random.Random(12)
-    h = Image.new('L', (s, s), 128)
-    worn = Image.new('L', h.size)
-    d = ImageDraw.Draw(worn)
-    def scab(ch, pts, width):
-        path = [(x*k, y*k) for x,y in (ch.pt(a,b) for a,b in pts)]
-        d.line(path, 94, max(1, round(width*PPM*k)), joint='curve')
-    for ch in (R_, L_):
-        scab(ch, [(-.850, .300), (.845, .300)], .057)
-        scab(ch, [(-2.180, 1.872), (-.070, 1.872)], .022)
-        for centre in (-YW, YW):
-            r = RA+.061
-            scab(ch, [(centre+r*math.cos(t), ZA+r*math.sin(t))
-                      for t in (j*math.pi/48 for j in range(49))], .026)
-    scab(B_, [(-.75, .674), (.75, .674)], .048)
-    valleys = cloud(s, s, (3, 2), 6)
-    h = Image.composite(ImageChops.add(h, valleys, 2.0, 6), h, worn.filter(ImageFilter.GaussianBlur(1.6)))
-    blob = Image.new('L', h.size)
-    db = ImageDraw.Draw(blob)
+    s = 2048; k = s / N; h = Image.new('L', (s, s), 128); dec = Image.open(OUT + 'livery_decals.webp').convert('RGBA').resize((s, s), Image.BILINEAR); a = dec.getchannel('A'); lum = dec.convert('L'); rough = cloud(s, s, (3, 2), 6); rn = random.Random(12)
+    dark = ImageChops.multiply(lev(ImageChops.invert(lum), 120, 200), lev(a, 200, 250)); h = Image.composite(ImageChops.add(h, rough, 2.0, 6), h, dark.point([v * 90 // 255 for v in range(256)])); blob = Image.new('L', (s, s), 0); db = ImageDraw.Draw(blob)
     def bub(ch, a_, b_, r): x, y = ch.pt(a_, b_); x *= k; y *= k; db.ellipse([x - r, y - r, x + r, y + r], fill=rn.randrange(120, 256))
     for ch in (R_, L_):
         for i in range(34): bub(ch, rn.uniform(0.04, 0.34), 0.300 + abs(rn.gauss(0, 0.030)), rn.uniform(0.9, 2.6))
         for yw in (-YW, YW):
             for i in range(26): t = math.radians(rn.gauss(142, 18)); r = RA + 0.070 + abs(rn.gauss(0, 0.017)); bub(ch, yw + r * math.cos(t), ZA + r * math.sin(t), rn.uniform(1.0, 2.8))
     for i in range(30): bub(B_, rn.uniform(-0.70, 0.70), 0.665 + abs(rn.gauss(0, 0.014)), rn.uniform(0.9, 2.4))
-    blob = blob.filter(ImageFilter.GaussianBlur(1.0)); h = ImageChops.add(h, blob.point([v * 26 // 255 for v in range(256)]))
-    shut_lines(h)
-    save_nrm(normal_from_height(h.filter(ImageFilter.GaussianBlur(0.6)), 2.2), 'paint_nrm.jpg')
+    blob = blob.filter(ImageFilter.GaussianBlur(1.0)); h = ImageChops.add(h, blob.point([v * 26 // 255 for v in range(256)])); save_nrm(normal_from_height(h.filter(ImageFilter.GaussianBlur(0.6)), 2.2), 'paint_nrm.jpg')
 
 
 def digits(): digit_sheet(0.150, 40, (4, 7), 1.0); number_places(PLATE_AT, (0.418, 0.268), ROOF_AT, (0.480, 0.330), [0.012, 0.012, 0.014])

@@ -2,7 +2,6 @@
 import { dye, hide } from './cabin.ts';
 import { X, Y, Z, mul, plus, steps, type V } from './press.ts';
 import { make, sides, body, lamps, black, chrome, dark } from './touring.ts';
-import { bowl, intake } from './coach.ts';
 
 const { max, sqrt } = Math;
 await make({
@@ -56,29 +55,39 @@ await make({
   roof: z => 1.375 - .095 * (z - .534) ** 2, crown: .599, pillar: [.425, .246],
   jamb: .495, base: .184, gap: .062, spokes: 6, rise: .055, inset: .21, seams: [.488, .557],
   head: [.554, .598, -2.059], brake: [.64, .881, 1.944], pods: [[.096, .617, -2.206], [.29, .604, -2.183]],
-  mirrorInk: 2, plate: 'WD03  BLR', legend: '2 L    •    TURBO',
+  plate: 'WD03  BLR', legend: '2 L    •    TURBO',
   finish(p, car) {
     const { nose } = car.d, fine = !p.lod, out = mul(Z, -1), front = 'bumper_F', rear = 'bumper_R';
     // Below the small letterbox is a deeper intake with two cast lips and splitter fins.
     const slot = (v: number) => .44 + .049 * v;
     const grille = (u: number, v: number) => car.nose(u * slot(v), .51 + .137 * v, .015);
-    intake(p, body, grille, 3, dark, .019);
+    p.skin(body, black, steps(12, -1, 1), 3, grille, out);
+    for (const v of [.13, .38, .63, .88])
+      p.skin(body, dark, steps(p.count(12, 6, 3), -1, 1), [0, .012], (u, t) => plus(grille(u, v), [0, t, -.017]), out);
     const badge: V = [0, .581, nose - .039];
     p.box(body, chrome, badge, [.101, .101, .012], .005);
     p.skin(body, 'plate', 1, 1, (u, v) => plus(badge, [.092 * (.5 - u), .092 * (.5 - v), -.007]), out,
       (_, u, v) => [(544 + 192 * u) / 1024, (544 + 192 * v) / 1024]);
-    const mouth = (u: number, v: number) => car.nose(u * (.66 - v * .07), .241 + v * .134, .034);
-    intake(p, front, mouth, 1, dark, .024);
+    const intake = (u: number, v: number) => car.nose(u * (.66 - v * .07), .241 + v * .134, .034);
+    p.skin(front, black, steps(16, -1, 1), 3, intake, out);
+    for (const v of [.14, .91])
+      p.skin(front, dark, steps(12, -1, 1), [0, .014], (u, t) => plus(intake(u, v), [0, t, -.006]), out);
     for (const s of sides) {
       const arc = (u: number) => .571 + .048 * u + .031 * u ** 3;
       const oval = (u: number) => .014 + .069 * sqrt(max(0, 4 * u * (1 - u)));
       car.lens(p, -1, s, .49, .99, arc, oval, black, .012);
       car.lens(p, -1, s, .51, .963, arc, u => oval(u) * .86, chrome, .018);
-      car.lens(p, -1, s, .53, .902, arc, u => oval(u) * .78, black, .021);
+      car.lens(p, -1, s, .53, .902, arc, u => oval(u) * .78, 'lamp_head', .021);
       car.lens(p, -1, s, .906, .97, () => .639, u => oval(u) * .58, 'lamp_indicator', .022, 6);
-      bowl(p, car.nose(s * .623, .59, .053), [s * .19, 0, -1], .047);
-      bowl(p, car.nose(s * .792, .608, .059), [s * .377, 0, -1], .055);
-      bowl(p, car.nose(s * .797, .336, .057), [s * .375, 0, -1], .062, 'lamp_reflector', front);
+      for (const u of [.623, .792]) {
+        const pt = car.nose(u * s, u < .7 ? .59 : .608, .036), axis: V = [s * (u < .7 ? .19 : .377), 0, -1];
+        p.lathe(lamps, dark, pt, axis, [[-.028, .057], [.006, .053], [.007, .044]], p.count(20, 10, 7));
+        p.lathe(lamps, 'lamp_head', pt, axis, [[.005, .045], [.009, .027], [.011, .001]], p.count(20, 10, 7));
+      }
+      const lower = car.nose(s * .797, .336, .034);
+      const axis: V = [s * .375, 0, -1];
+      p.lathe(front, black, lower, axis, [[-.043, .077], [.015, .073], [.02, .052]], p.count(18, 12, 8));
+      p.lathe(front, 'lamp_reflector', lower, axis, [[.016, .053], [.022, .031], [.025, .0001]], p.count(18, 12, 8));
       const stem = car.tail(.767 * s, .841, .021);
       car.lens(p, 1, s, .461, 1, u => .829 + .041 * u, u => .096 - .034 * (2 * u - 1) ** 4, black, .015);
       car.lens(p, 1, s, .482, .974, u => .863 + .041 * u, u => .054 - .019 * (2 * u - 1) ** 4, 'lamp_brake', .024);
@@ -87,7 +96,7 @@ await make({
         car.lens(p, 1, s, l, r, u => .759 + .041 * (l + (r - l) * u - .461) / .539, () => .014, material, .024, 5);
       if (fine) {
         for (const h of [-.029, -.004, .023]) p.tube(lamps, 'lamp_glass', plus(stem, [0, h + .02, .018]), plus(stem, [-s * .11, h + .011, .054]), .004, 4);
-        const a = mouth(.67 * s, 0), b = mouth(.67 * s, 1);
+        const a = intake(.67 * s, 0), b = intake(.67 * s, 1);
         p.tube(front, dark, plus(a, Z, -.006), plus(b, Z, -.006), .011, 6);
       }
     }
@@ -102,10 +111,8 @@ await make({
     p.box('lamp_pod', black, [0, .517, nose - .031], [.654, .035, .082], .011);
     if (fine) {
       for (const s of sides) for (const i of [0, 1, 2]) {
-        const at = (u: number, v: number) => car.lid(s * (.535 + .124 * u), .52 + i * .069 + .047 * v);
-        const slot = (u: number, v: number) => plus(at(u, v), Y, .004 + .019 * (1 - v) * (1 - u ** 6));
-        p.skin('bonnet', dark, steps(8, -1, 1), [0, .12, .92, 1], slot, Y);
-        p.skin('bonnet', black, steps(8, -1, 1), 1, (u, v) => plus(slot(u, 0), Y, -.024 * v), out);
+        const pos = car.lid(s * .535, .54 + i * .055);
+        p.box('bonnet', black, pos, [.178, .015, .03], .006, undefined, [X, Y, Z]);
       }
     }
   },

@@ -5,285 +5,91 @@ Builds everything people made on the coast: cottages, harbour, boats, lighthouse
 
 Writes assets/props/homes-coast.glb (cabin and barn, which every place has), sea.glb (what swims far out, drawn by src/gfx/sea/afloat.ts) and coast.glb (the rest), three levels of each. Game axes (Y up, the front looks to -Z), metres, colours and pictures of art/props.
 """
-from pathlib import Path
 from random import Random
 import sys
-sys.dont_write_bytecode = True
 from shapes import *
 from mesh import save_glb
 
+PLASTER = PLAIN # lime wash; the common plaster has stains that look like army cloth on a coloured wall
 WHITE, CREAM, TAR = 'f1eee4', 'e9dfc6', '3a3936'
 SLATES, THATCH, IRON, RUST, ROPE = '5c626b', '94805a', '3b3f42', '8a4028', 'a08d66'
 
 
 # ---------------------------------------------------------------- houses
-class House(Mesh):
-    """Windows and doors mark their holes as they go in. Fill the plaster between them last."""
-    def __init__(self, lod):
-        super().__init__()
-        self.lod, self.walls = lod, []
-
-    def finish(self):
-        for f in self.walls:
-            f.fill()
-        return self
-
-
-class Wall(Face):
-    def __init__(self, m, way, x, z, width, eave, colour, *, peak=None, bottom=.1, mat=PLASTER, tile=2.65):
-        super().__init__(m, way, x, z)
-        self.width, self.eave, self.peak, self.bottom = width, eave, peak, bottom
-        self.colour, self.mat, self.tile = colour, mat, tile
-        self.holes = []
-        m.walls.append(self)
-
-    def cut(self, u, y, w, h):
-        if self.m.lod < 2:
-            self.holes.append((u - w / 2, u + w / 2, y - h / 2, y + h / 2))
-
-    def fill(self):
-        """One continuous set of courses across the face, even where neighbours paint different colours."""
-        a, e, top = self.width / 2, self.eave, self.peak or self.eave
-        tones = self.colour if isinstance(self.colour, list) else [self.colour]
-        levels = {self.bottom, e, top}
-        weathering = min(.55, a * .38)
-        for l, r, low, high in self.holes:
-            assert self.bottom <= low < high <= top and -a <= l < r <= a
-            levels.update((low, high))
-            weathering = min(weathering, l + a, a - r)
-        if self.m.lod < 2:
-            levels.update((.62, e - .42))
-        levels = sorted(y for y in levels if self.bottom <= y <= top)
-        for i, col in enumerate(tones):
-            left, right = (lerp(-a, a, j / len(tones)) for j in (i, i + 1))
-            points, colours, uv, faces, used = [], [], [], [], {}
-
-            def corner(u, y):
-                key = u, y
-                if key not in used:
-                    used[key] = len(points)
-                    points.append(self.at(u, y, 0))
-                    uv.append(((u + self.z * .37) / self.tile, -y / self.tile))
-                    # Splash at the foot, rain at the corners, shade under the gutter.
-                    shade = 1 - .22 * ease(.7, .08, y)
-                    if not self.peak:
-                        shade -= .15 * ease(e - .40, e, y)
-                    if self.m.lod == 0 and abs(u) == a:
-                        shade -= .14 * (.65 + .35 * sin(u + y)) * ease(e, e - .42, y)
-                    colours.append(tint(col, shade if self.m.lod < 2 else .93))
-                return used[key]
-
-            for low, high in zip(levels, levels[1:]):
-                if high - low < 1e-6:
-                    continue
-                holes = [(l, r) for l, r, y0, y1 in self.holes if y0 < high and y1 > low]
-                # Stop the damp at the corners bleeding across courses without a window in them.
-                if self.m.lod == 0 and high <= e:
-                    edge = a - weathering
-                    holes.extend([(-edge, -edge), (edge, edge)])
-                # The two sloping sides of a gable meet at one vertex.
-                b, t = (a if y <= e else a * (top - y) / (top - e) for y in (low, high))
-                start = left
-                for l, r in sorted(holes) + [(right, right)]:
-                    end = min(right, l)
-                    if end > start + 1e-6:
-                        p = corner(max(-b, start), low), corner(max(-t, start), high)
-                        q = corner(min(t, end), high), corner(min(b, end), low)
-                        if p[1] != q[0]:
-                            faces.append((*p, q[0]))
-                        faces.append((p[0], *q))
-                    start = max(start, r)
-            self.m.poly(points, self.mat, colours, uv=uv, normals=[(self.n[0], 0, self.n[1])] * len(points), faces=faces)
-
-
-def walls(m, w, d, e, h, col, *, mat=PLASTER, tile=2.65, base=TAR, front=None, footing=1.3):
-    """The foundations go down into the slope. Tar keeps the spray out of the limewash."""
-    m.masonry(0, (.14 - footing) / 2, 0, w + .07, footing + .14, d + .07, PLASTER if base else STONE, base or '8b8474', tile=1.8)
-    return (Wall(m, '-z', 0, -d / 2, w, e, front or col, mat=mat, tile=tile),
-            Wall(m, '+z', 0, d / 2, w, e, col, mat=mat, tile=tile),
-            Wall(m, '-x', -w / 2, 0, d, e, col, peak=h, mat=mat, tile=tile),
-            Wall(m, '+x', w / 2, 0, d, e, col, peak=h, mat=mat, tile=tile))
-
-
-def rim(f, u, y, w, h, out, step, back, mat, col, light=1.):
-    """Four strips from the outside edge to the inside. Darker at the back of a reveal."""
-    pts = [(-1, -1), (-1, 1), (1, 1), (1, -1)]
-    for (x0, y0), (x1, y1) in zip(pts, pts[1:] + pts[:1]):
-        ps = [f.at(u + x * (w / 2 - inset), y + v * (h / 2 - inset), z)
-              for x, v, inset, z in ((x0, y0, 0, out), (x1, y1, 0, out), (x1, y1, step, back), (x0, y0, step, back))]
-        length = h if x0 == x1 else w
-        span = max(step, abs(out - back))
-        f.m.poly(ps, mat, [col, col, tint(col, light), tint(col, light)], uv=[(0, 0), (length, 0), (length, span), (0, span)])
-
-
-def recess(f, u, y, w, h, lod, *, depth=.15, casing=WHITE, edge=.10):
-    """The outward splay admits a little more daylight. At a distance keep just the light border."""
+def window(f, u, y, w, h, trim, lod, *, bars=2):
+    """deep in a thick wall: a painted frame, the pane, a white reveal and a sill"""
     if lod == 2:
-        f.quad(u, y, .012, w + edge * 2, h + edge * 2, PLASTER, casing)
-        return .028
-    f.cut(u, y, w + .06, h + .06)
-    rim(f, u, y, w + edge * 2, h + edge * 2, .002, edge - .03, .032, PLASTER, casing)
-    rim(f, u, y, w + .06, h + .06, .032, .03, -depth, CONCRETE, casing, .50)
-    return -depth
-
-
-def window(f, u, y, w, h, trim, lod, *, bars=2, casing=WHITE, depth=.15):
-    z = recess(f, u, y, w, h, lod, depth=depth, casing=casing)
-    if lod == 2:
-        f.quad(u, y, z, w - .08, h - .08, PANE, '343b40')
+        f.quad(u, y, .012, w * .9, h * .9, PANE, '2c3338')
         return
-    if lod == 0:
-        rim(f, u, y, w, h, z, .064, z - .025, WOOD, trim, .76)
-    else:
-        f.quad(u, y, z, w, h, WOOD, trim)
-        z += .04
-    f.quad(u, y, z - .025, w - .128, h - .128, PANE, '343b40')
-    f.quad(u, y, z, .038, h - .11, WOOD, trim)
+    f.box(u, y, .010, w, h, .05, WOOD, trim)
+    f.quad(u, y, .040, w - .13, h - .13, PANE, '343b40')
+    f.box(u, y, .045, .035, h - .1, .03, WOOD, trim)
     for i in range(1, bars):
-        at = y - h / 2 + h * i / bars
-        if lod == 0:
-            f.box(u, at, z, w - .105, .046, .05, WOOD, trim)
-        else:
-            f.quad(u, at, z + .004, w - .11, .046, WOOD, trim)
+        f.box(u, y - h / 2 + h * i / bars, .045, w - .1, .034, .03, WOOD, trim)
+    f.box(u, y - h / 2 - .05, .07, w + .16, .085, .19, CONCRETE, 'cfcbc0')
     if lod == 0:
-        # The gables often face a neighbour across a gap of only a few inches.
-        reach = .165 if f.u[0] else .048
-        f.box(u, y - h / 2 - .065, (reach - depth) / 2, w + .28, .10, reach + depth, STONE_FACE, 'd6d1c4')
-    else:
-        f.quad(u, y - h / 2 - .065, .048, w + .28, .10, STONE_FACE, 'd6d1c4')
+        for s in (-1, 1):
+            f.box(u + s * (w / 2 + .06), y, .025, .12, h + .16, .07, PLASTER, 'f6f3ea')
+        f.box(u, y + h / 2 + .07, .025, w + .24, .13, .07, PLASTER, 'f6f3ea')
 
 
-def panel(f, u, y, z, w, h, col, mat=WOOD_RED):
-    rim(f, u, y, w, h, z, .052, z + .023, mat, tint(col, .64), 1.42)
-    f.quad(u, y, z + .023, w - .104, h - .104, mat, col, ((0, .3), (h, .3), (h, w), (0, w)))
-
-
-def door(f, u, col, trim, lod, *, half=True, w=.94, h=1.98, foot=.17, slope=False):
-    y = foot + h / 2
-    z = recess(f, u, y, w, h, lod, depth=.205, casing=trim, edge=.13)
-    f.quad(u, y, z, w, h, WOOD_RED, col, ((0, 0), (1.6, 0), (1.6, .9), (0, .9)))
-    if lod == 2:
+def door(f, u, col, trim, lod, *, half=True, w=.94, h=1.98):
+    y = .16 + h / 2
+    f.box(u, y, .02, w + .22, h + .12, .06, WOOD, trim)
+    f.box(u, y, .045, w, h, .05, WOOD, col)
+    f.box(u, .07, .22, w + .42, .17, .52, CONCRETE, 'b9b4a8')
+    if lod:
         return
-    if slope:
-        # On the hillside a second tread emerges below the sill. Its foot is buried.
-        f.box(u, foot - .095, -.005, w + .42, .19, .49, STONE_FACE, 'b9b4a8')
-        f.box(u, foot - .64, .20, w + .42, .90, .56, STONE_FACE, 'a09a8f')
-    else:
-        f.box(u, foot - .14, .115, w + .42, .28, .73, STONE_FACE, 'b9b4a8')
-    if half: # half-door: the upper leaf stands on the lower one
-        f.box(u, foot + h * .53, z + .026, w, .075, .063, WOOD, tint(col, .84))
-        if lod == 0:
-            for i in range(1, 6):
-                f.quad(u - w / 2 + w * i / 6, y, z + .005, .011, h, WOOD_RED, tint(col, .50))
-            for v in (.10, .46, .60, .93):
-                f.quad(u - w * .37, foot + h * v, z + .012, .22, .04, ZINC, IRON)
-    elif lod == 0:
-        for s in (-1, 1):
-            for offset, size in ((.264, .38), (.733, .42)):
-                panel(f, u + s * w * .219, foot + offset * h, z + .005, .354 * w, h * size, col)
-        f.box(u, y, z + .025, .29, .081, .043, ALLOY, 'c7a357')
-        f.quad(u, y, z + .05, .235, .022, WOOD, '2a2524')
-    if lod == 0:
-        f.box(u + w * .387, y - .064, z + .04, .051, .155, .075, ALLOY, 'd3b576')
-
-
-def hood(f, u, y, w, lod, trim=WHITE):
-    """A slate drip roof carried on two wooden brackets."""
-    f.box(u, y, .10, w, .082, .38, SLATE, SLATES)
-    if lod == 0:
-        f.box(u, y - .057, .245, w - .06, .065, .075, WOOD, trim)
-        for s in (-1, 1):
-            at = u + s * (w / 2 - .15)
-            f.m.beam(f.at(at, y - .30, .02), f.at(at, y - .084, .26), .048, .044, WOOD, trim, sides=4, closed=False)
-
-
-def shutters(f, u, y, w, h, col, lod):
-    for s in (-1, 1):
-        at = u + s * (.73 * w + .13)
-        if lod:
-            f.quad(at, y, .05, w * .43, h, WOOD_RED, col)
-        else:
-            f.box(at, y, .043, w * .43, h, .08, WOOD_RED, col)
-            for v in (-.235, .235):
-                panel(f, at, y + v * h, .09, w * .36, .424 * h, col)
-            for v in (-.32, .32):
-                f.quad(at - s * w * .16, y + v * h, .119, .105, .028, ZINC, IRON)
-
-
-def pot(m, x, top, z, lod):
-    """The mouth of the pot is where the game's smoke starts."""
-    m.beam((x, top - .36, z), (x, top, z), .115, .095, TILE, 'a5613f', sides=(8, 6, 3)[lod], cap=RUBBER, closed=lod == 1)
-    if lod == 0:
-        m.beam((x, top - .07, z), (x, top - .006, z), .121, .121, TILE, 'ae704d', sides=8)
-        m.poly([(x + .086 * cos(tau * j / 8), top, z - .086 * sin(tau * j / 8)) for j in range(8)], RUBBER, '201c19')
+    if half: # a half-door: the upper leaf stands on the lower one
+        f.box(u, .16 + h * .53, .075, w, .06, .05, WOOD, tint(col, .8))
+    for i in range(1, 6):
+        f.box(u - w / 2 + w * i / 6, y, .071, .012, h - .1, .008, WOOD, tint(col, .55))
+    f.box(u + w * .36, .16 + h * .47, .10, .045, .13, .05, ZINC, '8d8a80')
 
 
 def chimney(m, x, z, foot, top, lod, col=WHITE):
     m.masonry(x, (foot + top) / 2, z, .62, top - foot, .92, PLASTER, col, tile=1.7)
     m.box(x, top + .05, z, .74, .11, 1.04, CONCRETE, 'bdb8ab')
-    if lod == 0:
-        m.box(x, top - .097, z, .69, .10, .99, STONE_FACE, tint(col, .83))
-        m.box(x, foot + .58, z, .68, .22, .98, ZINC, '676b70')
-    for s in (-.22, .22):
-        pot(m, x, top + .44, z + s, lod)
+    if lod < 2:
+        for s in (-.22, .22):
+            m.beam((x, top + .08, z + s), (x, top + .44, z + s), .115, .095, TILE, 'a5613f', sides=(10, 6)[lod], cap=RUBBER)
 
 
-def drain(f, u, e, over, lod):
-    """Gutter shoe, iron collars and the bend under the eave."""
-    if lod == 0:
-        path = [(e, over + .055), (e - .30, .095), (.30, .095), (.17, .175)]
-        for (a, b), (c, d) in zip(path, path[1:]):
-            f.m.beam(f.at(u, a, b), f.at(u, c, d), .045, .045, ZINC, IRON, sides=7, closed=False)
-        for at in (e - .36, e * .48, .35):
-            f.box(u, at, .075, .13, .065, .15, ZINC, '56585a')
-    elif lod == 1:
-        f.quad(u, e * .5, .076, .092, e - .35, ZINC, IRON)
-
-
-def slates(m, w, d, e, h, lod, over=.16, col=SLATES, mat=SLATE, *, verge=(PLASTER, 'dedacd')):
-    """Two straight slopes, with darker courses by the eaves and a raised verge at each gable."""
+def slates(m, w, d, e, h, lod, over=.16, col=SLATES, mat=SLATE):
+    """two straight slopes with a stone edge at each gable"""
     x, z = w / 2 + .03, d / 2 + over
     low = e - over * (h - e) / (d / 2)
-    long = ((h + .10 - low) ** 2 + z * z) ** .5
+    long = ((h - low) ** 2 + z * z) ** .5
     for s in (-1, 1):
-        n = 8 if lod == 0 else 2 if lod == 1 else 1
-        steps = (0, .19, 1.) if lod < 2 else (0, 1.)
-        rows = [[(lerp(-x, x, c / n), lerp(low, h + .10, q), s * z * (1 - q)) for c in range(n + 1)] for q in steps]
-        sheet(m, rows, mat, lambda r, c: tint(col, (.80 if not r else 1.) + .07 * sin(c * 3.72 + s)),
-              flip=s > 0, uv=lambda r, c: (c * w / n / 2.1, (1 - steps[r]) * long / 2.1))
+        ps = [(-x, low, s * z), (-x, h + .10, 0), (x, h + .10, 0), (x, low, s * z)]
+        m.patch(ps if s < 0 else ps[::-1], mat, col, ((0, long / 2.1), (0, 0), (w / 2.1, 0), (w / 2.1, long / 2.1)) if s < 0 else ((w / 2.1, long / 2.1), (w / 2.1, 0), (0, 0), (0, long / 2.1)))
         ps = [(-x, low - .11, s * z), (-x, low, s * z), (x, low, s * z), (x, low - .11, s * z)]
         m.patch(ps if s < 0 else ps[::-1], WOOD, '8f8a7d')
         ps = [(-x, low - .11, s * z), (x, low - .11, s * z), (x, e - .11, s * d / 2), (-x, e - .11, s * d / 2)]
         m.patch(ps if s < 0 else ps[::-1], WOOD, '7c776c')
-        if lod < 2:
-            r = .055 if lod == 0 else .053
-            m.beam((-x, low - .06, s * (z + .055)), (x, low - .06, s * (z + .055)), r, r, ZINC, IRON, sides=(7, 4)[lod])
-            drain(Face(m, '-z' if s < 0 else '+z', 0, s * d / 2), -s * (x - .39), low - .07, over, lod)
-    cap = (ZINC, '925142') if mat == ZINC else (TILE, '80584a')
-    m.beam((-x, h + .11, 0), (x, h + .11, 0), .085, .085, *cap, sides=(8, 6, 4)[lod], repeat=w / 2.1)
-    for side in (-1, 1):
-        gable = Face(m, '+x' if side > 0 else '-x', side * x, 0)
-        for s in (-1, 1):
-            edge = [(s * z, low - .13), (s * z, low), (0, h + .10), (0, h - .03)]
-            surface = (WOOD, '817c72') if lod < 2 else verge
-            gable.shape(edge if s < 0 else edge[::-1], 0, *surface, 1.7)
-            if lod < 2:
+        if lod == 0:
+            m.beam((-x, low - .06, s * (z + .055)), (x, low - .06, s * (z + .055)), .055, .055, ZINC, '4a4e50', sides=7)
+            m.beam((x - .25, low - .08, s * (z + .05)), (x - .25, .1, s * (d / 2 + .06)), .036, .036, ZINC, '4a4e50', sides=6)
+    m.beam((-x, h + .11, 0), (x, h + .11, 0), .085, .085, TILE, '80584a', sides=(8, 6, 4)[lod])
+    if lod < 2: # gable ends: a raised edge, whitewashed like the wall
+        for side in (-1, 1):
+            for s in (-1, 1):
                 a, b = (side * (w / 2 - .06), low + .10, s * (z - .02)), (side * (w / 2 - .06), h + .20, 0)
-                m.beam(a, b, .11, .11, *verge, sides=4, repeat=long / 2.1)
+                m.beam(a, b, .11, .11, PLASTER, 'dedacd', sides=4)
 
 
 def thatch(m, w, d, e, h, lod):
     """a thick rounded cover of straw, tied down with ropes against the wind"""
     x, n, k = w / 2 + .16, (13, 9, 5)[lod], (9, 5, 3)[lod]
     rng = Random(77)
-    def curve(t): # t from one eave over the ridge to the other
+    def curve(t, puff=0.): # t from one eave over the ridge to the other
         a = abs(t)
-        return lerp(h + .30, e - .12, a ** 1.22), t * (d / 2 + .34)
+        return lerp(h + .30, e - .12, a ** 1.22) + puff, t * (d / 2 + .34)
     rows = []
     for i in range(n):
         t = 1 - 2 * i / (n - 1)
         y, z = curve(t)
-        rows.append([(lerp(-x, x, c / (k - 1)), y + (rng.uniform(-.025, .025) if 0 < c < k - 1 and 0 < i < n - 1 else 0), z) for c in range(k)])
+        rows.append([(lerp(-x, x, c / (k - 1)), y + (rng.uniform(-.035, .035) if 0 < c < k - 1 else 0), z) for c in range(k)])
     sheet(m, rows, STRAW, lambda r, c: tint(THATCH, .90 + .16 * ((r * 7 + c * 5) % 6) / 6), tile=1.1, flip=True, uv=lambda r, c: (r * 2.6 / n * 2, lerp(-x, x, c / (k - 1)) / 1.1))
     for side in (-1, 1): # the cut ends at the gables
         edge = [(side * x, *curve(1 - 2 * i / (n - 1))) for i in range(n)]
@@ -297,396 +103,160 @@ def thatch(m, w, d, e, h, lod):
         ps = [(-x, y - .30, z * .96), (x, y - .30, z * .96), (x, y - .16, s * d / 2), (-x, y - .16, s * d / 2)]
         m.patch(ps if s < 0 else ps[::-1], STRAW, tint(THATCH, .42))
     if lod == 0:
-        steps = n - 1
+        steps = 8
         for i in range(12): # ropes over the ridge, each tied to a stone under the eaves
             at = lerp(-x + .35, x - .35, i / 11)
-            path = [(at, y + .032, z) for y, z in (curve(1 - 2 * j / steps) for j in range(n))]
+            path = [(at, *(lambda q: (q[0] + .022, q[1]))(curve(1 - 2 * j / steps))) for j in range(steps + 1)]
             for a, b in zip(path, path[1:]):
                 m.beam(a, b, .014, .014, BARK, ROPE, sides=3, closed=False)
             for y, z in (path[0][1:], path[-1][1:]):
                 m.beam((at, y - .02, z * 1.005), (at, y - .42, z * 1.005), .012, .012, BARK, ROPE, sides=3, closed=False)
-                m.ellipsoid(at, y - .46, z * 1.005, .085, .065, .06, STONE_FACE, '9a968c', sides=5, rows=3)
-        for t in (-5/6, -.5, 0, .5, 5/6):
+                m.ellipsoid(at, y - .46, z * 1.005, .085, .065, .06, STONE_FACE, '9a968c', sides=6, rows=4)
+        for t in (-.86, -.45, 0, .45, .86):
             y, z = curve(t)
-            m.beam((-x, y + .042, z), (x, y + .042, z), .013, .013, KNIT, ROPE, sides=3, closed=False)
+            m.beam((-x, y + .03, z), (x, y + .03, z), .013, .013, BARK, ROPE, sides=3, closed=False)
 
 
-def flowers(f, u, y, out, w, lod, colour):
-    """Geraniums break over the rim. Keep the mound of leaves and a wash of colour from across the street."""
-    if lod == 2:
-        return
-    if lod:
-        f.quad(u, y + .05, out + .104, w * 1.02, .19, KNIT, '45632c')
-        f.quad(u, y + .115, out + .12, w * .84, .095, KNIT, colour)
-        return
-    x, _, z = f.at(u, y, out)
-    f.m.ellipsoid(x, y + .05, z, w * .54, .125, .14, KNIT, '45632c', sides=8, rows=3)
-    rng = Random(round((u + 17 * y) * 211))
-    for i in range(round(20 * w)):
-        t = rng.uniform(-.52, .52)
-        at = u + w * t
-        v = y + rng.uniform(-.045, .18) - .14 * abs(t)
-        r = rng.uniform(.05, .115)
-        base = f.at(at, v, out + .055)
-        tip = f.at(at + r * t, v - 1.35 * r, out + .172)
-        for s in (1, -1):
-            edge = f.at(at + s * r, v - .3 * r, out + .14)
-            f.m.poly([base, edge, tip][::s], KNIT, tint('648039', rng.uniform(.66, 1.12)))
-    for i in range(round(11 * w)):
-        t = rng.uniform(-.47, .47)
-        size = rng.uniform(.032, .067)
-        at, v = u + w * t, y + rng.uniform(.12, .26) - .14 * abs(t)
-        points = [f.at(at + size * cos(q * tau / 6), v - size * sin(q * tau / 6), out + .146 + .021 * (q % 2)) for q in range(6)]
-        f.m.poly(points, KNIT, [tint(colour, rng.uniform(.78, 1.14)) for q in points])
+def walls(m, w, d, e, h, col, lod, mat=PLAIN, tile=2.6, base=TAR):
+    m.masonry(0, -.55, 0, w + .07, 1.5 if base else 1.3, d + .07, PLASTER if base else STONE, base or '8b8474', tile=1.8) # down into the slope, a tarred foot against the spray
+    for way, z in (('-z', -d / 2), ('+z', d / 2)):
+        Face(m, way, 0, z).shape([(-w / 2, .1), (-w / 2, e), (w / 2, e), (w / 2, .1)], 0, mat, col, tile)
+    for way, x in (('+x', w / 2), ('-x', -w / 2)):
+        Face(m, way, x, 0).shape([(-d / 2, .1), (-d / 2, e), (0, h), (d / 2, e), (d / 2, .1)], 0, mat, col, tile)
 
 
-def windowbox(f, u, y, w, lod, colour, wood='826144'):
-    if lod < 2:
-        f.box(u, y - .12, .17, w, .20, .26, WOOD_RED, wood)
-        if lod == 0:
-            f.box(u, y - .045, .17, w + .035, .055, .30, WOOD, tint(wood, 1.24))
-            for s in (-1, 1):
-                f.box(u + w * .34 * s, y - .24, .117, .06, .065, .26, ZINC, IRON)
-        flowers(f, u, y, .22, w, lod, colour)
-
-
-def life_ring(f, u, y, lod):
-    if lod == 2:
-        return
-    n = 16 if lod == 0 else 12
-    line = [f.at(u + .336 * cos(tau * i / n), y + .336 * sin(tau * i / n), .107) for i in range(n)]
-    for i, (a, b) in enumerate(zip(line, line[1:] + line[:1])):
-        f.m.beam(a, b, .085, .085, PAINT, WHITE if i % (n // 4) == 0 else 'df5222', sides=(6, 3)[lod], closed=False)
-    f.box(u, y + .37, .076, .10, .16, .18, ZINC, IRON)
-
-
-def washing(f, u, y, w, lod):
-    """Pegged to a short sagging line in the lee of the house."""
-    if lod == 2:
-        return
-    def line(t):
-        return f.at(u + w * (t - .5), y - .22 * sin(pi * t), .192)
-    for s in (-1, 1):
-        f.box(u + w * s / 2, y, .108, .05, .05, .246, ZINC, IRON)
-    for j in range(6):
-        f.m.beam(line(j / 6), line((j + 1) / 6), .011, .011, KNIT, ROPE, sides=3, closed=False)
-    for j, (col, h) in enumerate(((WHITE, .65), ('578a9e', .56), ('b55943', .45), (CREAM, .67), ('3a5578', .57))):
-        n = (7, 1)[lod]
-        def cloth(t, drop):
-            x, v, z = line((j + .07 + t * .86) / 5)
-            return x + .05 * drop, v + .04 - h * drop, z + (.04 + .023 * drop) * sin(14 * t + j + .25 * drop)
-        rows = [[cloth(i / n, k) for i in range(n + 1)] for k in ((0., 1.) if lod else (0., .5, 1.))]
-        sheet(f.m, rows, CLOTH, col, flip=True, both=True, tile=.8)
-        if lod == 0:
-            for t in (.12, .88):
-                f.m.box(*cloth(t, .025), .026, .114, .065, WOOD, 'd3b577')
-
-
-def floats(f, u, lod):
-    """Bright marker buoys and a coil left drying on the cleat."""
-    if lod == 2:
-        return
-    f.box(u, 1.67, .06, 1.05, .105, .13, WOOD_RED, '80553b')
-    for j, col in enumerate(('d75324', 'e7b334', WHITE)):
-        at, y = u - .37 + .23 * j, (.94, .68, 1.13)[j]
-        f.m.beam(f.at(at, 1.7, .14), f.at(at, y, .195), .017, .017, BARK, ROPE, sides=4, closed=False)
-        x, _, z = f.at(at, y, .195)
-        f.m.surface([(x, y + k, z, r, r) for k, r in ((-.17, .057), (-.085, .12), (.10, .12), (.23, .046))],
-                    (8, 5)[lod], PAINT, col)
-        if lod == 0:
-            f.m.beam((x, y - .045, z), (x, y + .005, z), .124, .124, PAINT, IRON, sides=8, closed=False)
-    if lod == 0:
-        for i in range(3):
-            loop = [f.at(u + .32 + (.16 + .012 * i) * cos(tau * j / 11), 1.32 + .4 * sin(tau * j / 11), .14 + .036 * i) for j in range(11)]
-            for a, b in zip(loop, loop[1:] + loop[:1]):
-                f.m.beam(a, b, .023, .023, KNIT, ROPE, sides=4, closed=False)
-
-
-def planks(f, u, y, w, h, col, lod, *, left=False):
-    """A boarded leaf with a diagonal brace running down to the bottom hinge."""
-    z = recess(f, u, y, w, h, lod, depth=.13, casing='9d9483', edge=.074)
-    f.quad(u, y, z, w, h, WOOD_RED, col, ((0, 0), (1.8, 0), (1.8, 1), (0, 1)))
-    if lod == 2:
-        return
-    sign = -1 if left else 1
-    for s in (-1, 1):
-        f.box(u, y + s * h * .334, z + .025, w - .05, .12, .06, WOOD, tint(col, 1.10))
-        if lod == 0:
-            f.quad(u + sign * w * .30, y + s * h * .334, z + .06, .37 * w, .052, ZINC, IRON)
-    if lod == 0:
-        for j in range(1, 8):
-            f.quad(u + w * (j / 8 - .5), y, z + .005, .014, h, WOOD, tint(col, .55))
-        f.m.beam(f.at(u + sign * w * .43, y - h * .32, z + .031), f.at(u - sign * w * .43, y + h * .32, z + .031),
-                 .077, .077, WOOD, tint(col, 1.12), sides=4, closed=False)
-        f.box(u - sign * w * .37, y, z + .04, .047, .22, .08, ZINC, IRON)
-
-
-def vent(f, u, y, w, h, lod):
-    z = recess(f, u, y, w, h, lod, casing='b2ab9e', edge=.086)
-    f.quad(u, y, z, w, h, WOOD, '302b26')
-    if lod < 2:
-        for j in range(5):
-            f.quad(u, y + (j - 2) * .18 * h, z + .09, w + .02, .105 * h, WOOD_RED, '93816a')
+def pots(m, x, z, cols):
+    for i, c in enumerate(cols):
+        at = x + i * .34
+        m.beam((at, .02, z), (at, .26, z), .10, .13, TILE, 'a5613f', sides=8)
+        for q in range(5):
+            m.ellipsoid(at + .06 * cos(q * 2.4), .34 + .045 * (q % 3), z + .06 * sin(q * 2.4), .075, .055, .075, KNIT, c if q % 2 else '55703a', sides=6, rows=4)
 
 
 def cottage(kind, lod):
-    """0: slates and turf for the fire. 1: thatch and blue shutters. 2: a porch and a red-roofed shed."""
-    m = House(lod)
+    """0: slate roof, red door. 1: thatched, blue door. 2: a porch and a red-roofed shed at its end, green door."""
+    m = Mesh()
     w, d, e, h = ((10.6, 5.2, 2.45, 4.75), (12.2, 5.4, 2.30, 4.85), (9.6, 5.3, 2.55, 4.95))[kind]
     paint = ('b3322a', '2f62a0', '2f7a4e')[kind]
     trim = ('b3322a', '3d70aa', 'e8e4d8')[kind]
-    # The rounded thatch rises away from a straight gable halfway up the slope.
-    peak = h + .20 if kind == 1 else h
-    f, b, left, right = walls(m, w, d, e, peak, (WHITE, 'f4f1e8', CREAM)[kind])
+    walls(m, w, d, e, h, (WHITE, 'f4f1e8', CREAM)[kind], lod)
     (thatch if kind == 1 else slates)(m, w, d, e, h, lod)
     for x in ((-w / 2 + .34, w / 2 - .34) if kind != 1 else (-w / 2 + 2.9, w / 2 - .6)):
         chimney(m, x, 0, h - .9, h + (.95 if kind != 1 else 1.12), lod)
+    f, b = Face(m, '-z', 0, -d / 2), Face(m, '+z', 0, d / 2)
+    off = (-.4, .9, 0)[kind]
     if kind != 2:
-        door(f, (-.4, .9)[kind], paint, 'f2efe6' if kind == 0 else trim, lod, slope=kind == 1)
+        door(f, off, paint, 'f2efe6' if kind == 0 else trim, lod)
     for u in ((-3.55, 2.35, 4.1) if kind == 0 else (-4.3, -1.7, 3.8) if kind == 1 else (-3.0, 3.0)):
         window(f, u, 1.46, .78, .92, trim, lod)
     for u in (-w * .27, w * .22):
         window(b, u, 1.50, .66, .78, trim, lod)
-    if kind == 1:
-        window(right, .32, 1.4, .61, .74, trim, lod)
-    else:
-        window(right, 0, 3.15, .52, .66, trim, lod)
-    window(left, -.63, 1.45, .63, .82, trim, lod)
-    if kind == 0:
-        floats(f, -1.96, lod)
-        windowbox(f, 2.35, .89, .98, lod, 'e8525c')
-        if lod == 0: # a stack of turf against the gable
+    if kind != 1:
+        window(Face(m, '+x', w / 2, 0), 0, 3.15, .52, .66, trim, lod)
+    if kind == 2:
+        # the porch, a small house of its own
+        z, pw, pd = -d / 2 - .75, 1.9, 1.5
+        for way, x, zz, s in (('-z', 0, z - pd / 2, pw), ('+x', pw / 2, z, pd), ('-x', -pw / 2, z, pd)):
+            g = Face(m, way, x, zz)
+            g.shape([(-s / 2, -.4), (-s / 2, 2.15), (0, 2.85), (s / 2, 2.15), (s / 2, -.4)] if way == '-z' else [(-s / 2, -.4), (-s / 2, 2.15), (s / 2, 2.15), (s / 2, -.4)], 0, PLASTER, CREAM, 2.6)
+            if way == '-z':
+                door(g, 0, paint, trim, lod, half=False)
+            else:
+                window(g, 0, 1.45, .5, .8, trim, lod)
+        for s in (-1, 1):
+            ps = [(s * (pw / 2 + .12), 2.10, z - pd / 2 - .12), (0, 2.96, z - pd / 2 - .12), (0, 2.96, -d / 2), (s * (pw / 2 + .12), 2.10, -d / 2)]
+            m.patch(ps[::-1] if s < 0 else ps, SLATE, SLATES)
+        # the shed, stone and rusty iron
+        x, sw, sd = w / 2 + 1.7, 3.4, 4.2
+        for way, xx, zz, s in (('-z', x, -sd / 2, sw), ('+z', x, sd / 2, sw)):
+            hi, lo = 2.45, 1.75
+            left, right = (hi, lo) if way == '-z' else (lo, hi)
+            Face(m, way, xx, zz).shape([(-s / 2, -.6), (-s / 2, left), (s / 2, right), (s / 2, -.6)], 0, STONE, 'cfcabd', 2.2)
+        Face(m, '+x', x + sw / 2, 0).shape([(-sd / 2, -.6), (-sd / 2, 1.75), (sd / 2, 1.75), (sd / 2, -.6)], 0, STONE, 'cfcabd', 2.2)
+        m.patch([(x - sw / 2, 2.53, sd / 2 + .15), (x + sw / 2 + .18, 1.78, sd / 2 + .15), (x + sw / 2 + .18, 1.78, -sd / 2 - .15), (x - sw / 2, 2.53, -sd / 2 - .15)], ZINC, 'a2452f', ((0, 0), (0, 2), (2.4, 2), (2.4, 0)))
+        if lod == 0:
+            for i in range(22):
+                zz = lerp(-sd / 2 - .1, sd / 2 + .1, i / 21)
+                m.beam((x - sw / 2, 2.545, zz), (x + sw / 2 + .18, 1.795, zz), .028, .028, ZINC, 'a2452f', sides=4, closed=False)
+        g = Face(m, '-z', x, -sd / 2)
+        g.box(-.2, .95, .03, 1.15, 1.9, .06, WOOD, '7b8f98')
+    if lod == 0:
+        pots(m, off + .95 if kind != 2 else 1.2, -d / 2 - (.28 if kind != 2 else 1.75), ('d6457a', 'e2752f', 'e4c33a'))
+        if kind == 0: # turf for the fire, stacked against the gable
             rng = Random(5)
             for r in range(5):
                 for i in range(9 - r):
                     m.box(w / 2 + .32, .12 + r * .20, -1.3 + r * .14 + i * .29, .50, .17, .24, BARK, tint('4c3a2a', rng.uniform(.75, 1.2)))
-        elif lod == 1:
-            m.box(w / 2 + .32, .5, -.1, .5, 1., 2.2, BARK, '46362a')
-    elif kind == 1:
-        for u in (-4.3, 3.8):
-            shutters(f, u, 1.46, .78, .92, paint, lod)
-        windowbox(f, -1.7, .89, 1.1, lod, 'e64055', paint)
-        if lod < 2:
-            for u in (1.86, 2.90):
-                f.box(u, .13, .22, .14, .52, .33, STONE_FACE, '98938b')
-            f.box(2.38, .43, .22, 1.37, .09, .38, WOOD, '9f8364')
-    else:
-        z, pw, pd = -d / 2 - .75, 1.9, 1.5
-        ridge, eave, span = 2.96, 2.10, pw / 2 + .12
-        top = lerp(ridge, eave, pw / 2 / span)
-        g = Wall(m, '-z', 0, z - pd / 2, pw, top, CREAM, peak=ridge, bottom=-1.)
-        door(g, 0, paint, trim, lod, half=False, h=1.95, slope=True)
-        for s in (-1, 1):
-            side = Wall(m, '+x' if s > 0 else '-x', s * pw / 2, z, pd, top, CREAM, bottom=-1.)
-            window(side, 0, 1.45, .5, .8, trim, lod, depth=.095)
-            # Run the ridge into the main roof above the gutter.
-            ps = [(s * span, eave, z - pd / 2 - .12), (0, ridge, z - pd / 2 - .12),
-                  (0, ridge, -d / 2 + .50), (s * span, eave, -d / 2)]
-            m.patch(ps[::s], SLATE, SLATES)
-            m.patch(ps[::-s], WOOD, '817c72')
-            m.beam(ps[0], ps[1], .086, .086, WOOD, trim, sides=4)
-            m.beam(ps[0], ps[-1], .065, .065, ZINC, IRON, sides=4)
-        windowbox(f, -3, .89, 1.02, lod, 'dd792e', paint)
-        # The lean-to has its own boarded door, and seams rolled over the joints in the iron.
-        x, sw, sd = w / 2 + 1.7, 3.4, 4.2
-        for way, zz in (('-z', -sd / 2), ('+z', sd / 2)):
-            g = Wall(m, way, x, zz, sw, 1.75, 'cfcabd', bottom=-.6, mat=STONE, tile=2.2)
-            rise = -sw / 2 if way == '-z' else sw / 2
-            g.shape([(-sw / 2, 1.75), (rise, 2.49), (sw / 2, 1.75)], 0, STONE, 'cfcabd', 2.2)
-            if way == '-z':
-                planks(g, -.25, .86, 1.16, 1.68, '809fa4', lod)
-        end = Wall(m, '+x', x + sw / 2, 0, sd, 1.75, 'cfcabd', bottom=-.6, mat=STONE, tile=2.2)
-        vent(end, .92, 1.16, .66, .48, lod)
-        # Fold the iron over the three exposed edges. From the road we see under the eaves.
-        high, low, edge = x - sw / 2, x + sw / 2 + .18, sd / 2 + .15
-        roof = [(high, 2.53, edge), (low, 1.78, edge), (low, 1.78, -edge), (high, 2.53, -edge)]
-        under = [(u, y - .10, z) for u, y, z in roof]
-        m.patch(roof, ZINC, 'a2452f', ((0, 0), (0, 2), (2.4, 2), (2.4, 0)))
-        m.patch(under[::-1], ZINC, '673428')
-        for i in range(3):
-            m.patch([under[i], under[i + 1], roof[i + 1], roof[i]], ZINC, '853a2b', ((0, .05), (2, .05), (2, 0), (0, 0)))
-        if lod == 0:
-            for i in range(22):
-                zz = lerp(-sd / 2 - .1, sd / 2 + .1, i / 21)
-                m.beam((high, 2.545, zz), (low, 1.795, zz), .028, .028, ZINC, 'a2452f', sides=4, closed=False)
-    return m.finish()
-
-
-def quoins(f, w, e, lod, colour):
-    """Dressed corner stones bonded with alternate long and short ends."""
-    for s in (-1, 1):
-        if lod:
-            f.quad(s * (w / 2 - .128), e / 2, .016, .256, e, CONCRETE, colour)
-        else:
-            n = round(e / .35)
-            for i in range(n):
-                width = (.325, .206)[(i + int(not f.u[0])) % 2]
-                f.quad(s * (w - width) / 2, (i + .5) * e / n, .022, width, e / n - .011, STONE_FACE, tint(colour, .96 + .045 * sin(i + s)))
-
-
-def awning(f, u, y, w, lod, colour):
-    """A short striped blind with a scalloped edge, folded in close against the wind."""
-    count = 9
-    for i in range(count):
-        a, b = (u + w * (j / count - .5) for j in (i, i + 1))
-        col = colour if i % 2 == 0 else 'f5ebd4'
-        if lod == 2:
-            f.quad((a + b) / 2, y + .03, .35, b - a, .37, CANVAS, col)
-            continue
-        cloth = [f.at(a, y, .48), f.at(a, y + .26, .07), f.at(b, y + .26, .07), f.at(b, y, .48)]
-        f.m.poly(cloth, CANVAS, col)
-        f.m.poly(cloth[::-1], CANVAS, tint(col, .7))
-        f.shape([(a, y - .115), (a, y), (b, y), (b, y - .115), ((a + b) / 2, y - .166)], .48, CANVAS, col, .8)
-    if lod == 0:
-        for s in (-1, 1):
-            x = u + s * w * .48
-            f.m.beam(f.at(x, y - .18, .08), f.at(x, y, .47), .021, .021, ZINC, IRON, sides=4, closed=False)
-
-
-def fish(f, u, y, out, size, colour, mat):
-    """The fishmonger's mark. Gilt on the shop fascia, painted into the limewash on the end wall."""
-    def shape(points, offset, col):
-        f.shape([(u + x * size, y + v * size) for x, v in points], out + offset, mat, col, 2.1)
-    shape([(-.48, 0), (-.26, .114), (.043, .127), (.32, 0), (.04, -.12), (-.25, -.10)], 0, colour)
-    shape([(.26, 0), (.49, .13), (.49, -.13)], .001, colour)
-    shape([(-.36, .02), (-.33, .05), (-.30, .02), (-.33, -.01)], .006, IRON)
-    shape([(-.21, .11), (-.17, .10), (-.13, 0), (-.18, 0)], .005, '915542')
-    shape([(-.18, 0), (-.13, 0), (-.18, -.086), (-.22, -.089)], .005, '915542')
+    elif lod == 1 and kind == 0:
+        m.box(w / 2 + .32, .5, -.1, .5, 1., 2.2, BARK, '46362a')
+    return m
 
 
 def quayhouse(kind, lod):
-    """Two storeys and an attic along the quay. A fisherman's house, a tall lodging house and a fish shop."""
-    m = House(lod)
+    """Two storeys and an attic, close together along a harbour, each in its own colour."""
+    m = Mesh()
     w, d, e, h = ((7.4, 6.4, 5.1, 7.5), (6.2, 6.4, 5.5, 7.8), (8.6, 6.6, 4.9, 7.4))[kind]
     wall, paint, trim = (('e6c35c', '2a4f7a', 'f2eee2'), ('c9665a', 'f0ece0', 'f2eee2'), ('86b1c4', 'a63a2c', 'f4f1e8'))[kind]
-    f, b, left, right = walls(m, w, d, e, h, wall)
+    walls(m, w, d, e, h, wall, lod)
     slates(m, w, d, e, h, lod)
     for x in (-w / 2 + .34, w / 2 - .34):
         chimney(m, x, 0, h - .8, h + .9, lod, wall)
+    f, b = Face(m, '-z', 0, -d / 2), Face(m, '+z', 0, d / 2)
     us = ((-2.4, 0, 2.4), (-1.75, 1.75), (-3.0, 0, 3.0))[kind]
     for u in us:
-        window(f, u, 4.2 if kind == 1 else 3.95, .86, 1.25, trim, lod, bars=3 if kind == 1 else 2)
+        window(f, u, 3.95 if kind != 1 else 4.2, .86, 1.25, trim, lod, bars=2)
         if u:
-            window(f, u, 1.55, 1.7 if kind == 2 else 1., 1.30, paint if kind == 0 else trim, lod)
-    door(f, 0, paint, trim, lod, half=kind == 0, w=1.02, h=2.12)
+            window(f, u, 1.55, 1.0 if kind != 2 else 1.7, 1.30, trim, lod, bars=2)
+    door(f, 0, paint, trim, lod, half=False, w=1.02, h=2.12)
     for u in (-w * .26, w * .26):
         window(b, u, 3.9, .8, 1.05, trim, lod)
         window(b, u, 1.5, .8, 1.05, trim, lod)
-    for g in (left, right):
-        window(g, 0, e + .64, .64, .84, trim, lod)
-    if kind != 0:
-        for g in (f, left, right):
-            quoins(g, w if g is f else d, e - .1, lod, trim)
-    f.quad(0, e - .24, .03, w, .16, PLASTER, trim)
-    if kind == 0:
-        window(right, -1.32, 3.64, .76, 1.14, trim, lod)
-        hood(f, 0, 2.48, 1.59, lod, paint)
-        shutters(f, 0, 3.95, .86, 1.25, paint, lod)
-        floats(f, -1.26, lod)
-        windowbox(f, 2.4, .79, 1.16, lod, 'ea4b37', paint)
-        life_ring(b, .32, 2.22, lod)
-    elif kind == 1:
-        # Two small lights follow the turn of a stair in the narrow house.
-        for u, y in ((-.8, 2.42), (.43, 3.76)):
-            window(left, u, y, .55, .78, trim, lod)
-        m.masonry(*f.at(0, 2.88, .036), w, .145, .115, CONCRETE, trim)
-        hood(f, 0, 2.52, 1.7, lod)
-        for u in us:
-            shutters(f, u, 4.2, .86, 1.25, '415e67', lod)
-        windowbox(f, -1.75, .79, 1.19, lod, 'f4b23e', '385b59')
-        washing(b, 0, 3.14, w * .76, lod)
-    else:
-        for u in (-3., 3.):
-            awning(f, u, 2.45, 1.96, lod, paint)
-            if lod == 2:
-                f.quad(u, .46, .076, 1.89, .59, WOOD, paint)
-            else:
-                f.box(u, .46, .053, 1.89, .59, .14, WOOD, paint)
-                if lod == 0:
-                    for s in (-1, 1):
-                        panel(f, u + .435 * s, .46, .131, .77, .44, paint)
-        m.masonry(*f.at(0, 2.71, .08), w - .44, .395, .19, WOOD_RED, paint)
-        if lod < 2:
-            for v in (2.52, 2.91):
-                m.masonry(*f.at(0, v, .123), w - .39, .063, .18, WOOD, trim)
-            fish(f, 0, 2.71, .183, 1., 'efc466', PAINT)
-            for s in (-1, 1):
-                f.quad(s * 1.31, 2.71, .185, 1.36, .021, PAINT, 'e1b15d')
-            m.masonry(*f.at(0, 2.98, .123), w - .33, .09, .26, SLATE, SLATES)
-        fish(right, .09, 2.82, .012, 3.06, 'eee6ce', PLASTER)
-        n = (26, 17, 10)[lod]
-        for i in range(2 if lod < 2 else 1):
-            wave = [(lerp(-1.79, 1.79, j / n), 2.16 - i * .207 + .087 * sin(j * tau * 4 / n + i)) for j in range(n + 1)]
-            sheet(m, [[right.at(x, v + h, .015) for x, v in wave] for h in (0, .066)], PLASTER, ('e6dbbe', '577f9a')[i])
-    return m.finish()
+    if lod < 2:
+        for s in (-1, 1): # corner stones in white, a white line over the ground floor
+            for face in (f, b):
+                face.box(s * (w / 2 - .13), e / 2, .012, .30, e - .1, .045, PLASTER, 'f2eee2')
+        f.box(0, 2.72, .02, w - .5, .13, .07, PLASTER, 'f2eee2')
+    if lod == 0:
+        pots(m, -w / 2 + .5, -d / 2 - .25, ('d6457a', 'd6457a', 'e4c33a'))
+        f.box(0, 2.42, .22, 1.5, .07, .55, SLATE, '4c5056')
+    return m
 
 
 def barn(lod):
-    """Granite with a patched, red iron roof and split doors in faded boat paint."""
-    m = House(lod)
+    """Stone, with an old iron roof painted red."""
+    m = Mesh()
     w, d, e, h = 9.4, 6.0, 2.9, 4.9
-    f, b, left, right = walls(m, w, d, e, h, 'c9c3b3', mat=STONE, tile=2.6, base=None, footing=1.2)
-    slates(m, w, d, e, h, lod, .2, 'a2452f', ZINC, verge=(ZINC, '9c6652'))
+    walls(m, w, d, e, h, 'c9c3b3', lod, STONE, 3.0, None)
+    slates(m, w, d, e, h, lod, .2, 'a2452f', ZINC)
     if lod == 0:
+        slope = ((h - e) ** 2 + (d / 2) ** 2) ** .5
         for s in (-1, 1):
             for i in range(48):
                 x = lerp(-w / 2, w / 2, i / 47)
                 m.beam((x, e - .13, s * (d / 2 + .2)), (x, h + .11, 0), .034, .034, ZINC, 'a2452f', sides=4, closed=False)
+    f = Face(m, '-z', 0, -d / 2)
     for s in (-1, 1):
-        planks(f, -1.4 + s * .733, 1.34, 1.39, 2.35, '49809a', lod, left=s < 0)
-        vent(b, s * 2.8, 2.0, .52, .75, lod)
-    for g in (left, right):
-        vent(g, 0, 3.43, .82, .95, lod)
-    f.box(-1.4, 2.62, .05, 3.16, .20, .18, STONE_FACE, 'b9b3a5')
-    window(f, 2.6, 1.55, .69, .74, 'd9d5c8', lod, bars=1)
+        f.box(-1.4 + s * .72, 1.28, .05, 1.40, 2.45, .08, WOOD, '3f6d86')
+    f.box(-1.4, 2.62, .05, 3.1, .22, .14, CONCRETE, 'b9b3a5')
     if lod < 2:
         for s in (-1, 1):
-            f.box(-1.4 + s * 1.585, 1.28, .04, .18, 2.5, .15, STONE_FACE, 'a9a295')
-    return m.finish()
+            for y in (.5, 1.28, 2.1):
+                f.box(-1.4 + s * .72, y, .10, 1.32, .12, .035, WOOD, '386279')
+    window(f, 2.6, 1.55, .6, .6, 'd9d5c8', lod, bars=1)
+    return m
 
 
 # ---------------------------------------------------------------- the lighthouse
 LANTERN = 21.0 # metres from its foot to the lamp; src/stage/coastprops.ts knows it too
-def tower_steps(m, lod):
-    """Stone flights hug the round base and run down into the hillside on either side."""
-    count = 5 if lod == 2 else 11
-    for s in (-1, 1):
-        def at(a, y, r=5.26):
-            return s * r * sin(a), y, -r * cos(a)
-
-        a = 0.
-        previous = at(0, 1.67, 5.18)
-        for i in range(count + 1):
-            b = .19 + .66 * i / count
-            y = .83 - 2.2 * i / count
-            low = y - 2.2 / count if i < count else -1.5
-            # Outer wall, tread and riser. The inner edge is inside the tower.
-            edge = [at(a, -1.5), at(a, y), at(b, y), at(b, -1.5)]
-            uv = [(s * t * 5.26 / 2.15, -h / 2.15) for t, h in ((a, -1.5), (a, y), (b, y), (b, -1.5))]
-            m.patch(edge[::s], STONE, 'cfcabf', uv[::s])
-            m.patch([at(a, y), at(a, y, 4.2), at(b, y, 4.2), at(b, y)][::s], CONCRETE, 'c9c4b8')
-            m.patch([at(b, low), at(b, y), at(b, y, 4.2), at(b, low, 4.2)][::s], CONCRETE, 'aaa79e')
-            if lod < 2 and (i % 3 == 0 or i == count):
-                angle = b - .03
-                rail = at(angle, y + .84, 5.18)
-                m.beam(at(angle, y - .025, 5.18), rail, .035, .035, ZINC, IRON, sides=5 - lod, closed=False)
-                m.beam(previous, rail, .038, .038, ZINC, IRON, sides=5 - lod, closed=i == count)
-                previous = rail
-            a = b
-
-
 def tower(lod):
-    m = House(lod)
+    m = Mesh()
     k = (40, 22, 12)[lod]
     m.surface([(0, -1.5, 0, 4.5, 4.5), (0, .85, 0, 4.4, 4.4)], k, STONE, 'cfcabf', uv_scale=(13, 1.1))
     foot = [(.85, 3.55), (1.6, 3.28), (3.2, 3.06), (5.4, 2.86), (7.6, 2.70)]
     band = [(7.6, 2.70), (9.8, 2.56), (12.0, 2.45)]
     top = [(12.0, 2.45), (14.4, 2.36), (16.6, 2.30), (17.6, 2.32), (18.1, 2.52), (18.45, 2.86), (18.6, 3.02)]
     for rings, col in ((foot, 'f4f1e9'), (band, 'c23227'), (top, 'f4f1e9')):
-        wash = [tint(col, 1 - .24 * ease(3.2, .8, y) - .14 * ease(17., 18.6, y) + .044 * sin(7 * tau * i / k))
-                for y, _ in rings for i in range(k + 1)]
-        # Painted concrete keeps the weathering without projecting flat brick courses around a curve.
-        m.surface([(0, y, 0, r, r) for y, r in rings], k, CONCRETE, wash, caps=False, uv_scale=(7, (rings[-1][0] - rings[0][0]) / 2.6))
+        m.surface([(0, y, 0, r, r) for y, r in rings], k, PLASTER, col, caps=False, uv_scale=(7, (rings[-1][0] - rings[0][0]) / 2.6))
     m.surface([(0, 18.6, 0, 3.14, 3.14), (0, 18.84, 0, 3.14, 3.14)], k, CONCRETE, 'e4e0d5', uv_scale=(12, .2))
     m.surface([(0, 18.84, 0, 1.86, 1.86), (0, 19.95, 0, 1.86, 1.86)], k, PLASTER, 'c23227', uv_scale=(5, .4)) # wall below the glass, its top is the floor of the lamp room
     # the rail of the gallery
@@ -717,63 +287,46 @@ def tower(lod):
     if lod == 0: # the wind vane, a fish
         m.box(.10, 25.05, 0, .62, .13, .015, ZINC, '4c4c4a')
         m.box(-.30, 25.05, 0, .18, .26, .015, ZINC, '4c4c4a')
-    # The door has a square stone porch built out from the curved foot.
-    g = Wall(m, '-z', 0, -3.80, 1.48, 3.26, WHITE, bottom=.84)
-    door(g, 0, 'bd372a', WHITE, lod, half=False, w=1.02, h=2.06, foot=.90)
-    for s in (-1, 1):
-        m.box(.656 * s, 2.0, -3.33, .16, 2.4, .92, PLASTER, WHITE)
-    m.box(0, 3.22, -3.41, 1.62, .18, 1.03, STONE_FACE, 'd0c8b7')
-    tower_steps(m, lod)
-    if lod < 2:
-        for i in range(12):
-            dx, dz = cos(i * tau / 12), sin(i * tau / 12)
-            m.beam((2.25 * dx, 17.31, 2.25 * dz), (2.99 * dx, 18.65, 2.99 * dz), .115, .16, CONCRETE, 'd8d3c9', sides=4, closed=False)
+    # door and windows: they sit on a round wall, so each stands out of it a little
+    f = Face(m, '-z', 0, -3.42)
+    f.box(0, 1.98, .02, 1.45, 2.5, .5, PLASTER, 'f4f1e9')
+    f.box(0, 1.90, .29, 1.02, 2.1, .06, WOOD, 'b3322a')
+    for i in range(3):
+        f.box(0, .72 - i * .22, .75 + i * .32, 1.9, .22, .9, CONCRETE, 'c9c4b8')
     for y, way, r in ((5.6, '-z', 2.84), (9.8, '+x', 2.56), (13.6, '-z', 2.39), (16.4, '-x', 2.31), (7.2, '+z', 2.72), (12.8, '+z', 2.42)):
-        _, (nx, nz) = Face.WAYS[way]
-        g = Face(m, way, r * nx, r * nz)
-        g.box(0, y, -.095, .94, 1.30, .26, PLASTER, 'e6e2d6')
-        if lod < 2:
-            rim(g, 0, y, .94, 1.30, .034, .07, .182, STONE_FACE, WHITE)
-            rim(g, 0, y, .80, 1.16, .182, .105, .062, CONCRETE, WHITE, .58)
-            g.quad(0, y, .065, .59, .95, PANE, '343b40')
-            g.quad(0, y, .089, .6, .054, WOOD, WHITE)
-            g.box(0, y - .61, .12, 1., .098, .23, STONE_FACE, 'bfb9ac')
-        else:
-            g.quad(0, y, .061, .59, .95, PANE, '343b40')
-    return m.finish()
+        g = Face(m, way, *(dict(zip(('-z', '+z', '+x', '-x'), ((0, -r), (0, r), (r, 0), (-r, 0))))[way]))
+        g.box(0, y, -.03, .84, 1.22, .22, PLASTER, 'e6e2d6')
+        g.quad(0, y, .09, .54, .90, PANE, '343b40')
+    return m
 
 
 def keeper(lod):
-    """A long low house with the light station's ochre coping, cornerstones and lintels."""
-    m = House(lod)
+    """Where the keepers lived: long, low, white with a parapet, yellow corners."""
+    m = Mesh()
     w, d, e = 13.6, 6.4, 3.5
     ochre = 'd8a43c'
-    f, b, left, right = walls(m, w, d, e + .4, None, 'f4f1e9', base=None, footing=1.6)
-    m.box(0, e + .42, 0, w + .22, .16, d + .22, CONCRETE, ochre)
+    m.masonry(0, -.7, 0, w + .1, 1.8, d + .1, STONE, 'cfcabf', tile=2.)
+    m.masonry(0, e / 2 + .1, 0, w, e + .6, d, PLASTER, 'f4f1e9', tile=2.6)
+    m.box(0, e + .42, 0, w + .22, .16, d + .22, PLASTER, ochre)
     m.box(0, e + .53, 0, w - .5, .10, d - .5, SLATE, '666a70')
-    if lod < 2:
-        m.box(0, e + .284, 0, w + .14, .114, d + .14, STONE_FACE, WHITE)
     for x in (-4.1, 4.1):
         m.masonry(x, e + 1.05, 0, 1.7, 1.2, .8, PLASTER, 'f4f1e9', tile=1.7)
-        m.box(x, e + 1.60, 0, 1.84, .14, .94, CONCRETE, 'bfa46b')
-        for q in (-.5, 0, .5):
-            pot(m, x + q, e + 2., 0, lod)
-    for face in (f, b, left, right):
-        end = face in (left, right)
-        quoins(face, d if end else w, e + .24, lod, ochre)
-        for u in ((0,) if end else (-5.2, -2.2, 2.2, 5.2)):
-            window(face, u, 1.95, .95, 1.45, 'e9e6da', lod, bars=3)
-            if lod == 0 and not end:
-                face.box(u, 2.83, .03, 1.35, .21, .11, CONCRETE, ochre)
-            else:
-                face.quad(u, 2.83, .044, 1.35, .21, CONCRETE, ochre)
-    door(f, 0, 'b3322a', 'e9e6da', lod, half=False, w=1.05, h=2.1, slope=True)
-    hood(f, 0, 2.47, 1.64, lod, ochre)
-    life_ring(f, -3.7, 1.62, lod)
-    if lod < 2:
-        for s in (-1, 1):
-            drain(f, s * 6.27, e + .27, .07, lod)
-    return m.finish()
+        if lod < 2:
+            for q in (-.5, 0, .5):
+                m.beam((x + q, e + 1.6, 0), (x + q, e + 2.0, 0), .12, .10, TILE, 'a5613f', sides=(9, 6)[lod], cap=RUBBER)
+    f, b = Face(m, '-z', 0, -d / 2), Face(m, '+z', 0, d / 2)
+    for u in (-5.2, -2.2, 2.2, 5.2):
+        window(f, u, 1.95, .95, 1.45, 'e9e6da', lod, bars=2)
+        window(b, u, 1.95, .95, 1.45, 'e9e6da', lod, bars=2)
+        if lod < 2:
+            for face in (f, b):
+                face.box(u, 2.83, .03, 1.35, .24, .09, PLASTER, ochre)
+    door(f, 0, 'b3322a', 'e9e6da', lod, half=False, w=1.05, h=2.1)
+    for s in (-1, 1):
+        for face in (f, b):
+            face.box(s * (w / 2 - .16), e / 2 + .1, .02, .36, e + .4, .06, PLASTER, ochre)
+        Face(m, '+x' if s > 0 else '-x', s * w / 2, 0).box(0, 2.0, .02, .9, 1.4, .05, WOOD, 'e9e6da')
+    return m
 
 
 def whitewall(lod):

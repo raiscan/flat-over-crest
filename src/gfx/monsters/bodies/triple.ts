@@ -63,7 +63,8 @@ function load(k: BodyKit, i: number) {
       k.both(s => {
         for (let j = 0; j < 3; j++) {
           const x = s * (.713 + (j === 2 ? .158 : 0)), y = .245 + (j === 0 ? -.084 : j === 1 ? .084 : 0);
-          k.headlamp(p(x, y, -2.789), .085, .051, k.pick(14, 9, 6));
+          if (!far) k.tube(nickel, p(x, y, -2.736), p(x, y, -2.775), .091, .083, k.pick(14, 9, 6));
+          k.tube('lamp_head', p(x, y, -2.741), p(x, y, -2.789), .07, .065, k.pick(15, 10, 6));
         }
         if (!d) {
           box(nickel, .456 * s, .497, -1.715, .024, .017, 1.409);

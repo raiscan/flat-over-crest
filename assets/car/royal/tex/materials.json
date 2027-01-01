@@ -52,9 +52,9 @@
  },
  "rim": {
   "base": [
-   0.52,
-   0.55,
-   0.57
+   0.75,
+   0.73,
+   0.66
   ],
   "roughness": 0.3,
   "metallic": 0.6,
@@ -154,11 +154,7 @@
    1,
    0.92,
    0.78
-  ],
-  "textures": {
-   "color": "reflector.webp",
-   "normal": "reflector_nrm.jpg"
-  }
+  ]
  },
  "lamp_drive": {
   "base": [
@@ -457,11 +453,5 @@
   ],
   "metallic": 0.72,
   "roughness": 0.28
- },
- "souvenir": {
-  "textures": {
-   "color": "souvenirs.webp"
-  },
-  "roughness": 0.54
  }
 }

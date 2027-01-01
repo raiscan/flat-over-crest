@@ -138,10 +138,7 @@
    0.165,
    0.131
   ],
-  "roughness": 0.87,
-  "textures": {
-   "normal": "felt_nrm.jpg"
-  }
+  "roughness": 0.87
  },
  "malt": {
   "base": [
@@ -174,12 +171,5 @@
    0.083
   ],
   "roughness": 0.46
- },
- "webbing": {
-  "roughness": 0.81,
-  "textures": {
-   "color": "webbing.webp",
-   "normal": "webbing_nrm.jpg"
-  }
  }
 }

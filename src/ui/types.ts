@@ -5,8 +5,8 @@
  *   await ui.ready;                       // fonts are in; the title screen is showing
  *
  * WHO CHANGES THE SCREEN
- *  - The interface owns the menus, including the garage and hill picker under Race. It also owns pause,
- *    photo mode, the buttons on the results screen and the replay bar. It tells the host what was chosen
+ *  - The interface owns everything the player does with menus: title -> menu -> stages / random / garage / options /
+ *    howto, pause, photo mode, the buttons on the results screen and the replay bar. It tells the host what was chosen
  *    through the `UIHost` methods, and reports every change of screen through `host.screenChanged`.
  *  - The host owns everything the race does: after `host.startStage(...)` it calls
  *        ui.go('loading', { spec })  ->  ui.loadingProgress(...)  ->  ui.stageReady(info)
@@ -471,8 +471,6 @@ export interface UIHost {
   readonly shed?: Pick<Shed, 'has' | 'open' | 'last' | 'remember' | 'knocks' | 'splashes' | 'best' | 'tried' | 'rose' | 'roses' | 'pending' | 'cheatRose' | 'uncover'>;
   /** Try one in the shed without changing the car for the next race. */
   machine?(id: ShedCar | null, red?: boolean): void;
-  /** On Ready, show the bike for this hill without parking it in the garage. */
-  showBike?(id: Bike | null): void;
   reveal?(id: ShedCar): void;
   revealing?(): boolean;
   revealTime?(): number;

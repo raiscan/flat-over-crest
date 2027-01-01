@@ -365,12 +365,5 @@
    "color": "dash_col.webp"
   },
   "roughness": 0.48
- },
- "fittings": {
-  "textures": {
-   "color": "fittings_col.webp"
-  },
-  "roughness": 0.41,
-  "metallic": 0.37
  }
 }

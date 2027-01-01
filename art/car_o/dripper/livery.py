@@ -80,18 +80,6 @@ def grounds():
             if c - w / 2 < a0 or c + w / 2 > a1: continue
             ch.poly(d, [(c + (w / 2 - 0.002) * math.cos(t), z0 + 0.0015 - dep * abs(math.sin(t)) ** 0.75) for t in [math.pi * j / 24 for j in range(25)]], B3, q)
     T_.poly(d, [(-1.03, 1.285), (1.03, 1.285), (1.03, 2.158), (-1.03, 2.158)], G2, q)
-    # A ribbon of mint and vanilla along the waist, carried round the
-    # van just under the serving counter. The same colours edge the bonnet.
-    for ch, a0, a1 in ((R_, LY.YMIN, 1.173), (L_, LY.YMIN, 1.173), (B_, -1.018, 1.018)):
-        ch.poly(d, [(a0,1.114), (a0,1.158), (a1,1.158), (a1,1.114)], B3, q)
-        ch.poly(d, [(a0,1.100), (a0,1.113), (a1,1.113), (a1,1.100)], R1, q)
-        for i in range(math.ceil(a0/.089), math.floor(a1/.089)):
-            a = i*.089
-            ch.poly(d, [(a,1.118), (a+.041,1.118), (a+.063,1.151), (a+.022,1.151)], R1, q)
-    for s in (-1, 1):
-        for i, colour in ((0, R1), (.014, B3), (.073, R1)):
-            w = .086-i
-            T_.poly(d, [(s*x, y) for x, y in ((.512, 1.495), (.512+w, 1.495), (.443+w, 2.010), (.443, 2.010))], colour, q)
     im = d.picture(q); d = ImageDraw.Draw(im); swatches(im_mask=im)
     x, y, w_, h_ = rect_px(LY.STRIPE); e = 0.0069; n = 13                   # the awning: thirteen stripes, one to every scallop
     for i in range(n): c = B3 if i % 2 == 0 else R1; a = 0 if i == 0 else e + (1 - 2 * e) * i / n; b = 1 if i == n - 1 else e + (1 - 2 * e) * (i + 1) / n; d.rectangle([x + a * w_, y - 6, x + b * w_, y + h_ + 6], fill=c)
@@ -143,59 +131,12 @@ def decals():
 _ART = []
 
 
-def sundaes(D):
-    """Bring the menu's cheery purple cone out onto the bonnet. The
-    little starbursts echo the lights above the awning."""
-    sundae = Image.new('RGBA', (480, 480))
-    d = ImageDraw.Draw(sundae)
-    ell(d, 240, 240, 236, 236, fill=CHOC)
-    ell(d, 240, 240, 225, 225, fill=WHITE)
-    ell(d, 240, 240, 199, 199, fill=(141, 210, 195), outline=CHOC, width=6)
-    # Draw the mascot over a solid field, as the recipe for the menu expects.
-    inset = sundae.crop((50, 0, 430, 480)).convert('RGB')
-    p_blob(inset)
-    sundae.paste(inset, (50, 0), sundae.crop((50, 0, 430, 480)).getchannel('A'))
-
-    draw = ImageDraw.Draw(D)
-    def dazzle(ch, x, y, wide):
-        for s in (-1, 1):
-            for i, r in enumerate((.039, .021, .030)):
-                a = x+s*wide*(.55+.091*i)
-                b = y+wide*(.135-.139*i)
-                ch.poly(draw, [(a+r*math.cos(k*math.pi/4)*(.33 if k%2 else 1),
-                                              b+1.3*r*math.sin(k*math.pi/4)*(.33 if k%2 else 1))
-                                             for k in range(8)], (*WHITE, 255))
-    T_.paste(D, sundae, 0, 1.786, w=.451, rot=180)
-    dazzle(T_, 0, 1.786, .492)
-    R_.paste(D, sundae, -.598, .820, w=.380, rot=-8)
-    dazzle(R_, -.598, .820, .43)
-    for ch in (R_, L_):
-        ch.paste(D, words('WHIPPED', .044, CHOC, HV, track=6), 1.397, .966)
-        ch.paste(D, words('FRESH', .031, CHOC, HV, track=12), 1.393, .914)
-        dazzle(ch, 1.397, .949, .337)
-    # A row of sugar diamonds above the front grille and across the back doors.
-    for ch, z in ((F_, 1.008), (B_, 1.832)):
-        for i in range(-8, 9):
-            if ch is B_ and i == 0:
-                continue
-            x = i*.085
-            r = .027 if i%2 == 0 else .017
-            ch.poly(draw, [(x-r,z), (x,z+r), (x+r,z), (x,z-r)],
-                    (139, 212, 194, 255) if i%2 == 0 else (*WHITE, 255))
-    shut_lines(D)
-
-
 def art():
     if _ART: return _ART
     M = grounds(); D = Image.new('RGBA', (N, N), CHOC + (0,)); q = 2; rn = random.Random(1961)
     # sprinkles first: everything else goes over them
     arch = [(-1.345 - 0.52, -1.345 + 0.52, 0.0, 0.90), (1.345 - 0.52, 1.345 + 0.52, 0.0, 0.90)]; door = [(PLATE_AT[0] - 0.29, PLATE_AT[0] + 0.29, 0.66, 1.2)]
-    sprinkles(D, R_, -2.50, 1.96, 0.285, 0.62, 230, rn, arch + door); sprinkles(D, L_, -2.50, 1.96, 0.285, 0.46, 190, rn, arch + door + [(-0.93, -0.04, 0.40, 1.1)]); sprinkles(D, B_, -0.78, 0.78, 0.50, 0.66, 60, rn, [])
-    # Put the sprinkles on the narrow strips left clear of the bumper,
-    # lamps and plate so the shark wrap can hide them as a few groups.
-    sprinkles(D, F_, -.84, .84, .615, .654, 11, rn, [])
-    for a, b in ((-.84, -.67), (.67, .84)):
-        sprinkles(D, F_, a, b, .399, .470, 5, rn, [])
+    sprinkles(D, R_, -2.50, 1.96, 0.285, 0.62, 230, rn, arch + door); sprinkles(D, L_, -2.50, 1.96, 0.285, 0.46, 190, rn, arch + door + [(-0.93, -0.04, 0.40, 1.1)]); sprinkles(D, B_, -0.78, 0.78, 0.50, 0.66, 60, rn, []); sprinkles(D, F_, -0.84, 0.84, 0.42, 0.66, 60, rn, [])
     # right side: the name as large as the wall allows, the stars beside it
     h = 0.292; a, pad = letters([('BIG', h, 0.02, 0.0), ('DRIPPER', h, 0.0, h + 0.098)], q, 5, [(0, 0, .34, .11), (0, 2, .62, .09), (1, 0, .26, .26), (1, 1, .22, .16), (1, 2, .5, .36), (1, 3, .20, .20), (1, 4, .20, .32), (1, 5, .60, .17), (1, 6, .82, .27)]); lay(M, D, R_, -1.235, 1.690, a, q, G2, B3, size=h)
     s, ln, pad = stars(1.06, 0.165, 0.066, q, 7); lay(M, D, R_, -0.700, 1.905, s, q, B3, None, False, 0.0, ln, o1=0.11, size=0.066)
@@ -214,7 +155,6 @@ def art():
     # names of the people who paid for the tyres
     for ch, L in ((R_, (('TARN', -2.150, 0.965, 0.340), ('KESTREL', -2.150, 0.790, 0.340))), (L_, (('BRAEHEAD', -2.150, 0.965, 0.340), ('VELTREX', -2.150, 0.790, 0.340)))):
         for n, y, z, w in L: ch.paste(D, sponsor(n), y, z, w=w)
-    sundaes(D)
     # stone chips on the nose, a few scratches where hands and gates go
     d = ImageDraw.Draw(D)
     def chip(ch, a, b, r): x, y = ch.pt(a, b); d.polygon([(x + r * rn.uniform(.6, 1.2) * math.cos(t), y + r * rn.uniform(.6, 1.2) * math.sin(t)) for t in (0, 1.05, 2.1, 3.15, 4.2, 5.25)], fill=(138, 92, 88, 255))
@@ -231,9 +171,7 @@ def art():
 def paint_nrm():
     s = 2048; k = s / N; h = Image.new('L', (N, N), 128); x, y, w, hh = rect_px(LY.WAFFLE); h.paste(wafer(w, hh)[1], (x, y)); x, y, w, hh = rect_px(LY.SWIRL); st = rnd_field(w, hh // 24 + 3, 9, 21).resize((w, hh), Image.BICUBIC); h.paste(st.point([112 + v * 32 // 255 for v in range(256)]), (x, y)); x, y, w, hh = rect_px(LY.STRIPE)
     cl = Image.new('L', (8, 8)); cl.putdata([134 if (i % 8 // 4 + i // 32) % 2 else 122 for i in range(64)]); [h.paste(cl, (x + i, y + j)) for j in range(0, hh, 8) for i in range(0, w, 8)]
-    h = h.resize((s, s), Image.LANCZOS); wav = cloud(512, 512, (18, 9), 31).resize((s, s), Image.BICUBIC).point([124 + v * 8 // 255 for v in range(256)]); h = ImageChops.add(h, wav, 1.0, -128)
-    shut_lines(h)
-    save_nrm(normal_from_height(h.filter(ImageFilter.GaussianBlur(0.7)), 2.4), 'paint_nrm.jpg')
+    h = h.resize((s, s), Image.LANCZOS); wav = cloud(512, 512, (18, 9), 31).resize((s, s), Image.BICUBIC).point([124 + v * 8 // 255 for v in range(256)]); h = ImageChops.add(h, wav, 1.0, -128); save_nrm(normal_from_height(h.filter(ImageFilter.GaussianBlur(0.7)), 2.4), 'paint_nrm.jpg')
 
 
 def digits():

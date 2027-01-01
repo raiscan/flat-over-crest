@@ -6,6 +6,6 @@ A small light coupe with its engine behind the driver, who sits in the middle. C
 - **Steering:** room for 33 degrees.
 - **Nodes that move by themselves:** `fan` (axis along the car), `wobble_sock` (the windsock on the fin), `door_FL`, `door_FR` (they turn about a line from the foot of the windscreen to the middle of the roof, up and outwards; the mirror goes along).
 - **Cabin:** rev counter to 14,000, red from 12,100; speedometer; a barometer whose needle has made up its mind; an umbrella on the wall, the board of the fan with BREEZE, WIND, STORM, GALE and CALM.
-- Three lines of wind run along the flanks. Two finer strokes sweep back from the lamps to the vents. The weather mark on the doors matches FORCE 8 on the wing.
+- **Paint:** one colour all over, three lines of wind along the flanks; the weather map's sign for a gale on a round sticker.
 - **The second seat** (`seat_codriver`, `crew_codriver`) stands on the right, for the umbrella is on the left, 35 cm behind the driver's and lower, and bends towards the middle further back: only there do two helmets fit under the roof and two seats between the walls.
 - **Build:** `sh art/shell/make.sh car_s ship`. See `../shell/README.md`.

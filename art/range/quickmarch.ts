@@ -1,7 +1,7 @@
 /** Long curved roof, two blades of light in each rear wing and daylight round the nose. */
 import { dye, hide } from './cabin.ts';
 import { make, sides, body, paint, black, dark, chrome, lamps } from './touring.ts';
-import { enamel, guide, intake } from './coach.ts';
+import { enamel } from './coach.ts';
 import { type V, X, Y, Z, mul, plus, steps } from './press.ts';
 
 const { PI, sin, cos, max } = Math;
@@ -63,7 +63,7 @@ await make({
   jamb: .216, back: .989, base: .174, gap: .045, spokes: 8, dish: .039, vane: .038, floor: 4.393,
   rise: .013, arch: .09, inset: .217, seams: [.452, .437],
   head: [.723, .629, -2.36], brake: [.744, .656, 2.503], pods: [],
-  mirrorInk: 2, plate: 'VF22  BOX', legend: 'TWIN    •    93.4 kWh',
+  plate: 'VF22  BOX', legend: 'TWIN    •    93.4 kWh',
   wing(p, foot) {
     // The lip emerges from the boot, following the curve of the lid.
     p.skin('wing', black, steps(p.count(16, 10, 6), -1, 1), [0, .071, .731, .908, 1], (u, v) =>
@@ -91,8 +91,6 @@ await make({
       p.skin(name, black, span, [0, .32, .93, 1], chin, mul(Z, f));
       p.skin(name, dark, span, [.24, .364], (u, v) => plus(chin(u, v), Z, f * .004), mul(Z, f));
     }
-    // The narrow lower air slot sweeps up at its ends. Keep the painted bridge closed.
-    intake(p, 'bumper_F', (u, v) => car.nose(u * (.493 - .026 * v), .205 + .055 * v + .02 * u ** 4, .046), 0, dark, .014);
     enamel(p, car, .563, .08, .075);
     for (const s of sides) {
       for (const f of sides) {
@@ -104,14 +102,13 @@ await make({
       }
       const aim = (u: number) => .606 + .045 * u - .072 * (u - .5) ** 2;
       car.lens(p, -1, s, .603, .991, aim, u => .034 + .041 * sin(PI * u), black, .026);
-      guide(p, car, -1, s, .639, .948, aim, u => .009 + .014 * sin(PI * u), .042, 4);
+      car.lens(p, -1, s, .639, .948, aim, u => .009 + .014 * sin(PI * u), 'lamp_head', .042);
       car.lens(p, -1, s, .722, .946, u => aim(.35 + .53 * u) - .036, () => .007, chrome, .043, 5);
       car.lens(p, -1, s, .943, .977, aim, () => .009, 'lamp_indicator', .036, 3);
+      if (!p.lod) car.lens(p, -1, s, .627, .966, aim, () => .032, 'lamp_glass', .047);
       const cut = (u: number, v: number) => car.nose(s * (.548 + u * .363 + v * .033), .248 + .051 * u + .129 * v, .044);
-      intake(p, 'bumper_F', (u, v) => cut(.5 + .5 * u, v), 2, dark, .022);
-      p.skin('bumper_F', chrome, 6, [.073, .129], (u, v) => plus(cut(.04 + .93 * u, v), Z, -.019), out);
-      // A bright leading edge curls round into the air curtain.
-      p.skin('bumper_F', dark, [.894, .933, .985], 4, (u, v) => plus(cut(u - .081 * (1 - v) ** 3, v), Z, -.024), out);
+      p.skin('bumper_F', black, 6, 3, cut, out);
+      p.skin('bumper_F', dark, 5, [.366, .454], (u, v) => plus(cut(u, v), Z, -.005), out);
       // Each of the four tail lamps has its own recess. The lower tip falls inwards.
       for (const offset of [.717, .869]) {
         const blade = (u: number, v: number, depth: number) =>
@@ -120,11 +117,7 @@ await make({
         p.skin(lamps, 'lamp_tail', [-.734, .73], [.07, .928], (u, v) => blade(u, v, .03), Z);
         p.skin(lamps, 'lamp_brake', [-.314, .362], [.081, .91], (u, v) => blade(u, v, .035), Z);
         p.skin(lamps, offset < .8 ? 'lamp_reverse' : 'lamp_indicator', [-.645, .639], [.071, .181], (u, v) => blade(u, v, .039), Z);
-        if (!p.lod) {
-          for (const v of steps(5, .261, .841))
-            p.skin(lamps, dark, [-.69, .685], [v, v + .012], (u, v) => blade(u, v + .019 * u, .037), Z);
-          p.skin(lamps, 'lamp_glass', [-.771, 0, .771], 3, (u, v) => blade(u, v, .046 - .009 * u * u), Z);
-        }
+        if (!p.lod) p.skin(lamps, 'lamp_glass', [-.771, 0, .771], 3, (u, v) => blade(u, v, .044 - .01 * u * u), Z);
       }
       p.skin('bumper_R', 'lamp_reflector', 6, [.341, .357], (u, y) => car.tail(s * (.609 + u * .276), y, .038), Z);
       const sill = (z: number, v: number) => plus(car.flank(s, z, .169 + .087 * v + .084 * max(0, z - .351) ** 2), X, s * (.049 - v * .012));

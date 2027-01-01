@@ -6,4 +6,4 @@ An open buggy with one seat, long hind legs and a motorbike engine behind the dr
 - **The joke is part of the car:** the rear arms are bent like the hind legs of an insect. They stand still and belong to `body`; the wheels move a few centimetres before them.
 - **The co-driver** (`crew_codriver`, `outside()` in `interior.py`) perches on the engine, the wrong way round, and holds on to the roof bar. The belts are tied to the hoop, the knees are far apart because of the exhaust between them, and the head (`wobble_codriver`) nods at every bump. Stays at home in rallycross.
 - The whip behind the seat is `wobble_aerial` and sways.
-- The full model has 96,880 triangles. With the smaller models and its own pictures it adds 0.44 MB to the game.
+- Weighs 0.90 MB in the finished game; 94,000 triangles.

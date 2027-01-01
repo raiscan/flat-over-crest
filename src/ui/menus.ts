@@ -277,6 +277,7 @@ export class MainMenu extends Doors {
     const share = document.createElement('claude-share'); share.className = 'share'; // only shows itself on a page hosted by Claude
     super(ctx, [
       { name: 'Race', blurb: 'All the roads, and every way to race on them.', act: () => ctx.open('race') },
+      { name: 'Garage', blurb: 'Choose what to drive, then pick its colours.', act: () => ctx.open('garage', true) },
       { name: 'Shop', blurb: 'Strong engines, funny horns and gold paint for your coins.', act: () => ctx.open('shop', true) },
       { name: 'Options', blurb: 'Picture, driving help, sound.', act: () => ctx.open('options', true) },
       { name: 'How to drive', blurb: 'The controls, and what the co-driver\u2019s signs mean.', act: () => ctx.open('howto', true) },
@@ -297,7 +298,6 @@ export class RaceMenu extends Doors {
       ...(ctx.host.party ? [{ name: 'Play together', blurb: 'Race a friend at home.', act: () => ctx.open('together') }] : []),
       { name: 'Hill climb', blurb: 'Ride a bike straight up a hill or race the clock on the mountain road.', act: () => ctx.open('hills') },
       { name: 'Random stage', blurb: 'A brand-new road from a few words. Give the code to a friend and race the same one.', act: () => ctx.open('random', true) },
-      { name: 'Garage', blurb: 'Choose what to drive, then pick its colours.', act: () => ctx.open('garage', true) },
     ], [pageHead('Main menu / Race')], 'menu', 'Main menu');
   }
 }
@@ -613,7 +613,7 @@ export class GarageScreen implements Screen {
     this.prompts = new Prompts(ctx); this.purse = new PurseTag(ctx);
     this.door = shedDoor(ctx);
     this.el = h('div', 'foc-screen foc-page foc-garage', h('div', 'foc-shade left'),
-      h('div', 'foc-safe', pageHead('Race / Garage', this.purse.el), this.door, this.col, this.side, this.prompts.el));
+      h('div', 'foc-safe', pageHead('Main menu / Garage', this.purse.el), this.door, this.col, this.side, this.prompts.el));
     this.refresh();
   }
   private mine(id = this.ctx.settings().car): boolean { return this.ctx.host.purse.has(`car:${id}`); }

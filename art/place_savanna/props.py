@@ -21,7 +21,7 @@ def lerp(a, b, t):
     return a + (b - a) * t
 
 
-def lathe(m, at, profile, sides, mat, col, *, along=1., round_=None, wob=0., rng=None, tones=None, eave=None):
+def lathe(m, at, profile, sides, mat, col, *, along=1., round_=None, wob=0., rng=None, tones=None):
     """A surface turned about the vertical through `at`: profile = (radius, height) from below upwards (or from inside outwards: then it looks down).
     The picture's grain runs along the profile, as thatch does. tones: brightness of every row."""
     x, y, z = at
@@ -34,199 +34,74 @@ def lathe(m, at, profile, sides, mat, col, *, along=1., round_=None, wob=0., rng
             gone += sqrt((r - profile[i - 1][0]) ** 2 + (h - profile[i - 1][1]) ** 2)
         for k in range(sides + 1):
             th, f = tau * (k % sides) / sides, bumps[k % sides]
-            # The lower ring seats on the roof lining. The cut ends of the next one are ragged.
-            offset = f - 1 if 0 < i < len(profile)-1 else 0
-            rise = offset*r*.62
-            if eave is not None and h > eave:
-                # A sheaf hangs a little lower between rafters. Both courses follow the same edge.
-                rise += min(.043, r*.026) * (sin(4*th+2*h) + .44*cos(7*th-.9*h))
-            points.append((x + r * (1 + offset) * cos(th), y + h + rise, z + r * (1 + offset) * sin(th)))
+            points.append((x + r * f * cos(th), y + h, z + r * f * sin(th)))
             uvs.append((gone * along, k / sides * around))
-            t = (tones[i] if tones else 1.) * (1 + (f-1)*7)
+            t = tones[i] if tones else 1.
             cols.append(tuple(q * t for q in c))
     m.grid(points, uvs, len(profile), sides, mat, cols)
 
 
 def thatch(m, rng, at, eave, top, sides, layers, lod, tone=1.):
-    """Overlapping courses of grass. Keep the dark cuts between the sheaves even at a distance."""
+    """Grass laid in rings, each over the one below, with a cut lip; stalks hang out of the lowest."""
     (re, ye), (rt, yt) = eave, top
-    join = (re - .051, ye - .16)
     for i in range(layers):
-        a, b = i / layers, (i + 1) / layers
+        a, b = i / layers, min(1, (i + 1) / layers + .04)
         r0, y0, r1, y1 = lerp(re, rt, a), lerp(ye, yt, a), lerp(re, rt, b), lerp(ye, yt, b)
-        col = tuple(q * tone for q in rgb(('dfbd80', 'e7ce96', 'd2b57f', 'e7c486')[i % 4]))
-        # Each course ends exactly where the underside of the next starts.
-        lip = (r0, y0 - (.03 if i == 0 else .012))
-        end = (r1 - .019, y1 - .077) if i+1 < layers else (rt, yt)
-        lathe(m, at, [join, lip, end], sides, STRAW, col, along=1.4,
-              wob=.013 if i == 0 else .008, rng=rng, tones=(.47, .98, .78), eave=ye)
-        join = end
+        col = tuple(q * tone * rng.uniform(.90, 1.06) for q in rgb(('b59a66', 'c4a970', 'bba069', 'cbb27c')[i % 4]))
+        lathe(m, at, [(r0 - .02, y0 - .13), (r0 + .03, y0 - .03), (lerp(r0, r1, .5) + .02, lerp(y0, y1, .5) + .04), (r1, y1)], sides, STRAW, col, along=.9, wob=.012, rng=rng, tones=(.50, .84, 1., .92))
     if lod < 2:
         def lip():
             th = rng.uniform(0, tau)
-            return (at[0] + cos(th) * (re - .03), at[1] + ye - .06 - rng.random() * .05, at[2] + sin(th) * (re - .03)), unit((cos(th) * .5, -.55, sin(th) * .5))
-        stalks(m, rng, lip, (0, 0, 0), (110, 27)[lod], long=(.10, .26), wide=(.012, .019)[lod], spread=.45)
+            return (at[0] + cos(th) * (re + .01), at[1] + ye - .06 - rng.random() * .05, at[2] + sin(th) * (re + .01)), (cos(th) * .5, -.55, sin(th) * .5)
+        stalks(m, rng, lip, (0, 0, 0), (230, 70)[lod], long=(.10, .26), wide=(.006, .014)[lod], spread=.45)
 
 
 def pot(m, at, r, lod, col):
-    """A water jar, chalk slip round the shoulder and a turned lip."""
-    n = (10, 5)[lod]
-    profile = [(.45, -.61), (.86, .38), (1., .98), (.48, 1.61), (.59, 1.82)]
-    lathe(m, at, [(a*r, b*r) for a, b in profile], n, PLASTER, col, round_=2, tones=(.52, .87, 1., 1., .77))
-    if lod == 0:
-        lathe(m, at, [(.946*r, 1.06*r), (.852*r, 1.17*r)], n, PLASTER, 'f0c88d')
+    lathe(m, at, [(r * .45, -.05), (r * .85, r * .45), (r, r * .95), (r * .80, r * 1.45), (r * .48, r * 1.70), (r * .58, r * 1.86)], (12, 7)[lod], PLASTER, col, round_=2)
     x, y, z = at
-    m.poly([(x + cos(tau*k/n) * r*.55, y + r*1.805, z - sin(tau*k/n) * r*.55) for k in range(n)], PLAIN, '271911')
-
-
-def clay_wall(m, big, lod, radius, height, dw, dh):
-    """A tapered wall with the door and vents cut right into it. Its paint follows the same uneven edge."""
-    wash, foot, ink = ('ecd2a0', 'b25733', '43322e') if big else ('d88d58', '934328', '693023')
-    lime = 'ffe7bb'
-    door = dw * .5 / radius
-    centers = ((1.46, pi, tau - 1.46) if big else (2., tau - 2.)) if lod < 2 else ()
-    vents = [(a - .30/radius, a + .30/radius) for a in centers]
-    step = (tau / (32 if big else 28), tau / 18, tau / 10)[lod]
-
-    def at(a, y, inset=0.):
-        r = radius * (1.016 - .015*y + .007*sin(5*a) + .003*sin(13*a)) - inset
-        return r*sin(a), y, -r*cos(a)
-
-    def band(angles, low, high, col, bottom=1., top=1.):
-        points, uv, colors, faces, normals = [], [], [], [], []
-        for k, a in enumerate(angles):
-            for y, shade in ((low, bottom), (high, top)):
-                points.append(at(a, y))
-                uv.append((a*radius / 1.45, -y / 1.45))
-                colors.append(tuple(q * shade * (1 + .055*sin(a*7 + .7)) for q in rgb(col)))
-                normals.append((sin(a), .035, -cos(a)))
-            if k:
-                j = 2*k
-                faces.extend(((j-2, j-1, j+1), (j-2, j+1, j)))
-        m.poly(points, PLASTER, colors, uv=uv, faces=faces, normals=normals)
-
-    def recess(a, b, low, high, door=False):
-        opening = [(a, low), (a, high), (b, high), (b, low)]
-        outer = [at(u, y) for u, y in opening]
-        inner = [at(u, y, .22) for u, y in opening]
-        m.patch(inner, WOOD, '281b17')
-        for j, col in enumerate((foot, '6e3d28', foot, wash)):
-            m.patch([outer[j], outer[(j+1)%4], inner[(j+1)%4], inner[j]], PLASTER, col)
-        if not door and lod == 0:
-            for f in (.28, .50, .72):
-                u = lerp(a, b, f)
-                m.beam(at(u, low-.04, .11), at(u, high+.04, .11), .023, .026, BARK, 'ad845b', sides=4, closed=False)
-            m.beam(at(a-.04, high, -.015), at(b+.04, high, -.015), .051, .040, BARK, '977451', sides=5, cap=END)
-
-    all_angles = [door]
-    for a, b in [*vents, (tau-door, tau-door)]:
-        start = all_angles[-1]
-        n = max(2, round((a-start) / step))
-        angles = [lerp(start, a, i/n) for i in range(n+1)]
-        band(angles, .94, height, wash, 1., .69)
-        all_angles.extend(angles[1:])
-        if b > a:
-            top = height - .49
-            band([a, b], top, height, wash, .84, .69)
-            recess(a, b, .94, top)
-            all_angles.append(b)
-    band(all_angles, -.70, .48, foot, .48, .96)
-    if lod < 2:
-        # Chalk outlines around the red and charcoal triangles. Each one shares its edge with the clay.
-        band(all_angles, .48, .54, lime)
-        band(all_angles, .87, .94, lime)
-        for i, (a, b) in enumerate(zip(all_angles, all_angles[1:])):
-            quad = [(a, .54), (a, .87), (b, .87), (b, .54)]
-            if i % 2:
-                quad = quad[1:] + quad[:1]
-            for pick, color in (((0, 1, 2), ink if (i+1)//2 % 2 else foot), ((0, 2, 3), lime)):
-                ps = [quad[j] for j in pick]
-                m.poly([at(u, y) for u, y in ps], PLASTER, color, uv=[(u*radius / 1.45, -y/1.45) for u, y in ps])
-    else:
-        band(all_angles, .48, .94, 'dbb37c')
-    band([tau-door, tau+door], -.70, -.23, foot, .5, .65)
-    band([tau-door, tau+door], dh, height, wash, .8, .65)
-    recess(-door, door, -.23, dh, True)
-    if lod == 2:
-        return
-    # A plank door stands partly open. The cloth on the other jamb falls into soft folds.
-    x, z = dw/2, -radius
-    for i in range(4):
-        u = -x + dw*i*.14
-        m.patch([(u, .04, z+.118), (u, dh-.06, z+.118), (u+.133*dw, dh-.06, z+.118), (u+.133*dw, .04, z+.118)],
-                WOOD_RED, ('537672', '406463', '567970', '48655e')[i], ((0, 0), (1.6, 0), (1.6, .21), (0, .21)))
-    for y in (.3, dh-.36):
-        m.box(-.22*dw, y, z+.10, dw*.55, .067, .05, WOOD, 'ac8258')
-    if lod == 0:
-        m.beam((x-.48, dh-.038, z-.048), (x+.074, dh-.038, z-.048), .023, .019, BARK, 'bd9361', sides=4)
-        def cloth(u, v):
-            return (u, dh - .04 - (1.10 + .055*cos(14*u))*(1-v), z-.038 + .046*cos(33*u))
-        for k in range(5):
-            a, b = x - .078*k, x - .078*(k+1)
-            for y, h, col in ((0, .13, 'be4e2c'), (.13, .19, 'efc789'), (.19, .24, '3a5c5b'), (.24, 1, 'ac4529')):
-                m.poly([cloth(b, y), cloth(b, h), cloth(a, h), cloth(a, y)], CANVAS, col)
-    m.masonry(0, -.055, z-.08, dw+.22, .24, .53, PLASTER, 'bd8152', tile=.85)
-
-
-def drying_rail(m, radius, lod):
-    """A short rail against the back of the smaller house. Indigo cloth hangs over both sides."""
-    z = radius + .12
-    for x in (-.71, .71):
-        m.beam((x, -.2, z+.22), (x, 1.27, z), .043, .037, BARK, 'b48a62', sides=(5, 3)[lod], closed=False)
-    m.beam((-.84, 1.24, z), (.85, 1.24, z), .043, .042, BARK, 'c9ab79', sides=(6, 4)[lod], cap=END)
-    n = (9, 5)[lod]
-
-    def edge(k, f):
-        x = .55 - 1.12*k/n
-        return (x + .042*f, 1.287 - f*(.94 + .045*cos(8*x)), z + .04 + .067*f + .042*sin(23*x)*f)
-
-    for i in range(n):
-        for a, b, col in ((0, .77, '345764'), (.77, .83, 'efce82'), (.83, .91, '984433'), (.91, 1., '486475')):
-            m.patch([edge(i, b), edge(i, a), edge(i+1, a), edge(i+1, b)], CANVAS, col)
-        if lod == 0:
-            m.patch([edge(i+1, 1.), edge(i+1, 0), edge(i, 0), edge(i, 1.)], CANVAS, '3c5761')
+    m.poly([(x + cos(tau * k / 8) * r * .5, y + r * 1.72, z - sin(tau * k / 8) * r * .5) for k in range(8)], PLAIN, '17110d')
 
 
 def hut(big, lod):
     m, rng = Mesh(), Random(31 if big else 17)
     R, hw, re, ye, yt = (3.0, 2.05, 4.05, 1.72, 5.1) if big else (2.2, 1.80, 2.95, 1.50, 3.95)
     sides = (30, 18, 10)[lod]
+    # the wall: clay smoothed by hand, red earth painted round its foot
+    lathe(m, (0, 0, 0), [(R * 1.03, -.70), (R * 1.02, .02), (R * 1.005, .60)], sides, PLASTER, 'a1603c', tones=(.55, .75, 1.), wob=.004, rng=rng)
+    lathe(m, (0, 0, 0), [(R * 1.005, .60), (R * .995, 1.2), (R * .985, hw)], sides, PLASTER, 'd2a878', tones=(1., 1., .62), wob=.004, rng=rng)
+    if lod < 2:
+        n = 26 if big else 20
+        for k in range(n):      # a painted row of triangles over the red
+            a, b = tau * k / n, tau * (k + 1) / n
+            if abs(((a + b) / 2 - 1.5 * pi + pi) % tau - pi) < .62 / R:
+                continue
+            q = R * 1.014
+            m.poly([(q * cos(a), .62, q * sin(a)), (q * cos((a + b) / 2), .86, q * sin((a + b) / 2)), (q * cos(b), .62, q * sin(b))], PLASTER, 'e6d5b2' if k % 2 else '6f3a24')
     dw, dh = (1.05, 1.80) if big else (.86, 1.55)
-    clay_wall(m, big, lod, R, hw, dw, dh)
-    z = -R * 1.015
+    z = -R * 1.022
+    m.patch([(-dw / 2, .02, z), (-dw / 2, dh, z), (dw / 2, dh, z), (dw / 2, .02, z)], PLAIN, '120d0a')
     for s in (-1, 1):
-        m.beam((s*(dw/2+.025), -.3, z), (s*(dw/2+.025), dh+.06, z+.08), .074, .055, BARK, 'b18962', sides=(7, 5, 3)[lod], closed=False)
-    m.beam((-dw/2-.16, dh+.05, z+.04), (dw/2+.16, dh+.05, z+.04), .068, .061, BARK, 'bb9369', sides=(7, 5, 3)[lod], cap=END)
-    lathe(m, (0, 0, 0), [(R*.88, hw+.06), (re-.051, ye-.16)], sides, STRAW, '977f51', along=1.1)
-    thatch(m, rng, (0, 0, 0), (re, ye), (.10, yt), sides, (5, 3, 2)[lod], lod, 1. if big else .93)
-    lathe(m, (0, yt-.22, 0), [(.34, 0), (.20, .16), (.13, .34), (.04, .52)], (10, 7, 5)[lod], STRAW, 'dbc383', round_=2)
+        m.beam((s * (dw / 2 + .03), -.3, z - .01), (s * (dw / 2 + .03), dh + .06, z - .01), .055, .048, BARK, '8a7358', sides=(7, 5, 3)[lod], closed=False)
+    m.beam((-dw / 2 - .16, dh + .05, z - .02), (dw / 2 + .16, dh + .05, z - .02), .055, .05, BARK, '94795a', sides=(7, 5, 3)[lod], cap=END)
+    lathe(m, (0, 0, 0), [(R * .9, hw + .05), (re - .02, ye - .12)], sides, STRAW, '6a5636', along=.9)
+    thatch(m, rng, (0, 0, 0), (re, ye), (.10, yt), sides, (5, 3, 2)[lod], lod)
+    lathe(m, (0, yt - .22, 0), [(.30, 0), (.20, .16), (.13, .34), (.04, .52)], (10, 7, 5)[lod], STRAW, 'a98d58', round_=2)
     if lod < 2:
         for k in range(4):
-            a = tau*k/4 + .4
-            m.beam((cos(a)*.16, yt-.10, sin(a)*.16), (-cos(a)*.10 + rng.uniform(-.05, .05), yt+.58, -sin(a)*.10), .023, .012, BARK, '99845f', sides=4, closed=False)
-        if lod == 0:
-            lathe(m, (0, yt, 0), [(.20, -.03), (.17, .068)], 10, STRAW, '60452e', round_=2)
+            a = tau * k / 4 + .4
+            m.beam((cos(a) * .16, yt - .10, sin(a) * .16), (-cos(a) * .10 + rng.uniform(-.05, .05), yt + .58, -sin(a) * .10), .018, .010, BARK, '7d6a52', sides=4, closed=False)
         if big:
             for k in range(13):     # posts of the veranda, a gap before the door
-                a = 1.5*pi + tau*(k+.5)/13
-                x, u = cos(a)*(re-.32), sin(a)*(re-.32)
-                head = (x+rng.uniform(-.05, .05), ye+.04, u+rng.uniform(-.05, .05))
-                m.beam((x, -.5, u), head, .075, .056, BARK, 'bc986f', sides=(5, 4)[lod], closed=False, repeat=2)
-                if lod == 0:
-                    m.beam((head[0], ye-.29, head[2]), (head[0], ye-.17, head[2]), .067, .067, STRAW, 'e5c080', sides=5, closed=False)
-        else:
-            drying_rail(m, R, lod)
-        if lod == 0:
-            # Rafter tails where each pole props up the eaves.
-            for k in range(13):
-                a = 1.5*pi + tau*(k+.5)/13
-                m.beam((cos(a)*R, hw-.12, sin(a)*R), (cos(a)*(re-.1), ye-.12, sin(a)*(re-.1)), .041, .033, BARK, 'b28d6c', sides=4, closed=False)
+                a = 1.5 * pi + tau * (k + .5) / 13
+                x, y = cos(a) * (re - .32), sin(a) * (re - .32)
+                m.beam((x, -.5, y), (x + rng.uniform(-.05, .05), ye + .04, y + rng.uniform(-.05, .05)), .062, .050, BARK, '86705a', sides=(6, 4)[lod], closed=False)
         s = 1 if big else -1
-        pot(m, (s*1.22, 0, -R-.33), .26, lod, 'ba5936')
-        pot(m, (s*1.71, 0, -R-.06), .19, lod, '8f4227')
-        for k in range(7 if lod == 0 else 3):
-            a = 1.5*pi - s*(.62+.042*k)
-            m.beam((cos(a)*(R+.34), -.075, sin(a)*(R+.34)), (cos(a-.02*s)*(R+.05), 1.05+rng.uniform(-.2, .15), sin(a-.02*s)*(R+.05)), .045, .031, BARK, rng.choice(('b9a180', '987756', 'c6aa81')), sides=(5, 3)[lod], cap=END)
+        q = R + .55
+        pot(m, (s * 1.35, 0, -q), .24, lod, 'a4593a')
+        pot(m, (s * 1.86, 0, -q + .22), .18, lod, '7d4530')
+        for k in range(9 if lod == 0 else 4):     # firewood against the wall
+            a = 1.5 * pi - s * (.62 + .035 * k)
+            m.beam((cos(a) * (R + .34), -.02, sin(a) * (R + .34)), (cos(a - .02 * s) * (R + .05), 1.05 + rng.uniform(-.2, .15), sin(a) * (R + .05)), .030, .022, BARK, rng.choice(('8f7a62', '75624e', 'a08a6e')), sides=(5, 3)[lod], cap=END)
     return m
 
 
@@ -301,11 +176,11 @@ def weavers(lod):
 def lookout(lod):
     """A hide on stilts for looking out over the plain: poles, a deck, a rail, a thatched roof, a ladder at the back."""
     m, rng = Mesh(), Random(9)
-    s, pole = (8, 6, 4)[lod], 'b19974'
+    s, pole = (8, 6, 4)[lod], '8c7760'
     h, w = 2.70, 1.45
     for x in (-w, w):
         for z in (-w, w):
-            m.beam((x * 1.12, -.6, z * 1.12), (x * .98, 4.73, z * .98), .098, .072, BARK, pole, sides=s, closed=False, repeat=3)
+            m.beam((x * 1.12, -.6, z * 1.12), (x * .98, 5.0, z * .98), .098, .072, BARK, pole, sides=s, closed=False, repeat=3)
     for x in (-w, w):
         m.beam((x * 1.07, h - .12, -w * 1.25), (x * 1.07, h - .12, w * 1.25), .070, .064, BARK, '957f66', sides=s, cap=END)
         if lod < 2:
@@ -321,28 +196,12 @@ def lookout(lod):
     for y in (.48, .98):
         for a, b in (((-w, -w), (w, -w)), ((-w, -w), (-w, w)), ((w, -w), (w, w))):
             m.beam((a[0] * 1.02, h + y, a[1] * 1.02), (b[0] * 1.02, h + y, b[1] * 1.02), .036, .032, BARK, '9a8469', sides=(6, 4, 3)[lod], cap=END)
-    if lod < 2:
-        # Woven blinds hang in separate widths. The cut ends stop short of the boards.
+    if lod < 2:     # reed mats hang from the rail
         for a, b in (((-w, -w), (w, -w)), ((-w, -w), (-w, w)), ((w, -w), (w, w))):
-            def screen(u, y):
-                return lerp(a[0], b[0], u), h+y, lerp(a[1], b[1], u)
-
-            panels = (5, 2)[lod]
-            for i in range(panels):
-                start, end = (i+.018)/panels, (i+.985)/panels
-                low = .07 + .037 * sin(3.47*i)
-                for bottom, top, color in ((low, .19, 'a7613f'), (.19, .24, 'ffdc97'), (.24, .94, ('d7b573', 'ccb07c')[i%2])):
-                    ps = [screen(start, bottom), screen(start, top), screen(end, top), screen(end, bottom)]
-                    uv = ((bottom, 4*start), (top, 4*start), (top, 4*end), (bottom, 4*end))
-                    m.patch(ps, STRAW, color, uv)
-                    m.patch(ps[::-1], STRAW, color, uv[::-1])
-        for x in (-w, w):
-            for z in (-w, w):
-                m.beam((x*.95, 4.64, z*.95), (0, 5.34, 0), .059, .044, BARK, 'b49c74', sides=4, closed=False)
-                if lod == 0:
-                    for y in (2.54, 3.69):
-                        q = 1.12 - (.6+y)*.14/5.33
-                        m.beam((x*q, y-.076, z*q), (x*q, y+.076, z*q), .108, .105, STRAW, 'e5bf7a', sides=5, closed=False)
+            ps = [(a[0], h + .06, a[1]), (a[0], h + .94, a[1]), (b[0], h + .94, b[1]), (b[0], h + .06, b[1])]
+            uv = ((0, 0), (1.2, 0), (1.2, 3), (0, 3))
+            m.patch(ps, STRAW, 'a58c5c', uv)
+            m.patch(ps[::-1], STRAW, '8d774d', uv[::-1])
         for s_ in (-1, 1):
             m.beam((s_ * .26, -.2, w * 2.0), (s_ * .24, h + .75, w * 1.12), .034, .030, BARK, pole, sides=5, closed=False)
         for k in range(9):
@@ -350,10 +209,8 @@ def lookout(lod):
             z = lerp(w * 2.0, w * 1.12, (.2 + t * (h + .2)) / (h + .95))
             m.beam((-.31, t * (h + .2), z), (.31, t * (h + .2), z), .022, .020, BARK, 'a08a6d', sides=4, cap=END)
     n = (22, 14, 8)[lod]
-    lathe(m, (0, 0, 0), [(.01, 5.35), (2.269, 4.56)], n, STRAW, '64512f', along=.9)
-    thatch(m, rng, (0, 0, 0), (2.32, 4.72), (.025, 6.35), n, (4, 3, 2)[lod], lod)
-    if lod == 0:
-        lathe(m, (0, 6.0, 0), [(.395, .12), (.29, .20)], 10, STRAW, '856340', round_=2)
+    lathe(m, (0, 0, 0), [(.3, 5.35), (2.25, 4.62)], n, STRAW, '64512f', along=.9)
+    thatch(m, rng, (0, 0, 0), (2.32, 4.72), (.08, 6.35), n, (4, 3, 2)[lod], lod)
     return m
 
 

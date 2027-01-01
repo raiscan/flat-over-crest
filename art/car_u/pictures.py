@@ -22,24 +22,6 @@ def livery_mask():
     rim = [(float(a), float(b)) for a, b in D.outline(D.C.RIM, (0, -.35), 200)]; T_.zone(im, ((-.66, -1.45), (.66, .52)), [([(a * 1.015, -.35 + (b + .35) * 1.01) for a, b in rim], TWO)], ONE)      # the lid, from above
     for ch in (R_, L_): ch.zone(im, ((-1.45, 1.200), (.52, 1.352)), [([(-1.5, 1.206), (.6, 1.206), (.6, 1.40), (-1.5, 1.40)], TWO)], ONE)
     for ch in (F_, B_): ch.zone(im, ((-.66, 1.200), (.66, 1.352)), [([(-.7, 1.206), (.7, 1.206), (.7, 1.40), (-.7, 1.40)], TWO)], ONE)
-    # Twin cream flashes flank the leather straps. The baker's dark keyline
-    # also returns just below the two side windows.
-    bands = []
-    for s in (-1, 1):
-        for start, end, colour in ((.218, .283, THREE), (.225, .274, TWO)):
-            bands.append(([(s*x, y) for x, y in ((start, .752), (end, .752), (end-.024, 1.37), (start-.024, 1.37))], colour))
-    T_.zone(im, ((-.32, .72), (.32, 1.393)), bands, ONE)
-    for ch in (L_, R_):
-        ch.zone(im, ((-1.40,.732), (.586,.792)),
-                [([(-1.34, .759), (.563, .759), (.56,.780), (-1.34,.780)], THREE),
-                 ([(-1.34, .765), (.563, .765), (.56,.776), (-1.34,.776)], TWO)], ONE)
-        # Paper lace is part of the tin's colour, leaving room to stick a
-        # player's own designs over it. Punch the centre of each bow.
-        d = ImageDraw.Draw(im)
-        r = .006 * PPM
-        for i in range(19):
-            x, y = ch.pt(-.635 + .070*i, .284)
-            d.ellipse((x-r, y-r, x+r, y+r), fill=THREE)
     save_mask(im)
 
 
@@ -52,51 +34,15 @@ def biscuit(s, words=None):
     bite = Image.new('L', (S, S), 255); b = ImageDraw.Draw(bite); [b.ellipse([(x - r) * u, (y - r) * u, (x + r) * u, (y + r) * u], fill=0) for x, y, r in ((90, 12, 13), (78, 5, 10), (97, 27, 9))]; im.putalpha(ImageChops.multiply(im.getchannel('A'), bite)); return im.resize((s, s), Image.LANCZOS)
 
 
-def panelwork(im):
-    for ch in (R_, L_):
-        joint(im, ch, [(-.338, 1.201), (-.338, .250)])
-        joint(im, ch, [(.640, .250), (.690, .550), (.655, .800), (.518, .876)])
-        escutcheon(im, ch, -.225, .800, .138)
-        for y in (-1.015, 1.015):
-            arch_screws(im, ch, y, .255, .316, (19, 161), 7)
-        louvres(im, ch, (.476, .630), .175, 4, .024)
-    joint(im, B_, [(-.403, .470), (-.423, .744), (-.404, .784), (-.368, .800),
-                   (.368, .800), (.404, .784), (.423, .744), (.403, .470)])
-    fasteners(im, F_, [(s * .322, z) for s in (-1, 1) for z in (.418, .583)])
-    for s in (-1, 1):
-        joint(im, T_, [(s * x, y) for x, y in ((.373, .662), (.364, .90), (.335, 1.240), (.325, 1.388))])
-
-
-def tin_print(im):
-    panelwork(im)
-    cocoa = (88, 44, 25, 255)
-    cream = (*CREAM_, 255)
-    for ch in (R_, L_):
-        ch.paste(im, text_img('TUPPENCE', 120, cream, XBI, stroke=7, stroke_fill=cocoa, track=10),
-                 -.527, .458, w=.316)
-        ch.paste(im, sign('TARN', 80, W, (168, 54, 33, 255), XBI, .23), 1.001, .683, w=.182)
-    # A miniature of the tin lid between the two leather straps.
-    T_.paste(im, biscuit(480, (('BEST', 37, 40), ('BISCUIT', 53, 57))), 0, 1.082, w=.248, rot=180)
-    B_.paste(im, enamel('CRB  2D', (33, 26, 22, 255), cream), 0, .489, w=.319)
-    B_.paste(im, sign('DUNK ME', 70, cocoa, cream), -.277, .476, w=.140)
-
-
 def livery_decals():
-    im = Image.new('RGBA', (N, N))
-    door = race_boards(im, DOOR_WH, 'BEST BEFORE THE FINISH', (255, 206, 120), ROOF_AT, ROOF_WH)
-    tin_print(im)
-    snack = biscuit(420, (('CRUMB', 57, 41), ('& SONS', 49, 58)))
-    for ch in (R_, L_):
-        ch.paste(im, door, *DOOR_AT, w=DOOR_WH[0])
-        ch.paste(im, snack, -.529, .641, w=.233, rot=-8 if ch is R_ else 8)
-        ch.paste(im, text_img('DUNK ME', 90, (*CREAM_, 255), XBI), .440, .410, h=.034)
-    B_.paste(im, text_img('BISCUIT', 150, (*CREAM_, 255), XB, stroke=8, stroke_fill=(*DARK_, 255), track=20), 0, .640, h=.082)
-    B_.paste(im, sign('TUPPENCE', 60, W, (24, 24, 27, 255), CBI), .282, .476, w=.166)
-    save_decals(im)
+    im = Image.new('RGBA', (N, N), (0, 0, 0, 0)); door = board(DOOR_WH, 'RALLYCROSS', 'BEST BEFORE THE FINISH', (255, 206, 120)); w, h = int(ROOF_WH[0] * PPM), int(ROOF_WH[1] * PPM); roof = Image.new('RGBA', (w, h), (0, 0, 0, 0)); ImageDraw.Draw(roof).rounded_rectangle([0, 0, w - 1, h - 1], radius=16, fill=(248, 248, 245, 255), outline=K, width=5); T_.paste(im, roof, *ROOF_AT)
+    snack = biscuit(420, (('CRUMB', 46, 41), ('& SONS', 40, 58)))
+    for ch in (R_, L_): ch.paste(im, door, *DOOR_AT, w=DOOR_WH[0]); ch.paste(im, snack, -.560, .700, w=.190, rot=-8 if ch is R_ else 8); ch.paste(im, text_img('DUNK ME', 90, (*CREAM_, 255), XBI), .440, .410, h=.034)
+    B_.paste(im, text_img('BISCUIT', 150, (*CREAM_, 255), XB, stroke=8, stroke_fill=(*DARK_, 255), track=20), 0, .640, h=.082); B_.paste(im, sign('TUPPENCE', 60, W, (24, 24, 27, 255), CBI), .270, .470, h=.034); save_decals(im)
 
 
 def number(): numbers_of(DOOR_AT, .316, .198, ROOF_AT, .400, .252)
-def paint_nrm(): save_presswork(panelwork)
+def paint_nrm(): save_nrm(raised(), 'paint_nrm.jpg')
 def cabin(): interior(BROWN, CREAM_, DARK_, pillar=(226, 216, 196), cloth=((230, 190, 120), (74, 50, 38)), hide=(150, 96, 56), card=(222, 172, 104))
 
 

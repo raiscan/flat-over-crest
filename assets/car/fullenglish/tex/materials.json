@@ -273,12 +273,12 @@
  },
  "alloy": {
   "base": [
-   0.285,
-   0.279,
-   0.264
+   0.55,
+   0.55,
+   0.54
   ],
-  "roughness": 0.32,
-  "metallic": 0.8
+  "roughness": 0.42,
+  "metallic": 0.85
  },
  "soot": {
   "base": [
@@ -352,11 +352,11 @@
  },
  "pudding": {
   "base": [
-   0.043,
-   0.016,
-   0.01
+   0.03,
+   0.014,
+   0.011
   ],
-  "roughness": 0.79
+  "roughness": 0.85
  },
  "needles": {
   "rpm": {

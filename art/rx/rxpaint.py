@@ -47,41 +47,6 @@ def materials_of(limit, top, rim=None, cage=None, gone=('plate',), **more):
     M['needles'] = {'needle_rpm': dict(zero_angle=0.0, full_angle=turn, zero_value=0, full_value=limit, unit='rpm', axis='local Z'), 'needle_speed': dict(zero_angle=0.0, full_angle=turn, zero_value=0, full_value=top, unit='km/h', axis='local Z')}; write_json(M, 'materials.json')
 
 
-def race_boards(im, wh, caption, ink, roof_at=None, roof_wh=None):
-    """Leave the middles clear for the player's race number."""
-    if roof_at:
-        w, h = [int(a * PPM) for a in roof_wh]
-        top = Image.new('RGBA', (w, h))
-        ImageDraw.Draw(top).rounded_rectangle([0, 0, w-1, h-1], 16, (248, 248, 245, 255), K, 5)
-        T_.paste(im, top, *roof_at)
-    door = board(wh, 'RALLYCROSS', caption, ink)
-    # Short tabs at either end of the black header, in the team's colour.
-    d = ImageDraw.Draw(door)
-    for sx in (-1, 1):
-        for a in (.052, .080):
-            def p(u, v): return (int((.5 + sx*(.5-u))*door.width), int(v*door.height))
-            d.polygon([p(a, .041), p(a+.015, .041), p(a+.036, .113), p(a+.021, .113)], (*ink, 255))
-    return door
-
-
-def escutcheon(im, chart, y, z, width=.140):
-    """The thumb recess under a door pull. The pull itself is metal in the model."""
-    if im.mode == 'L':
-        coachline(im, chart, [(y-width*.38, z-.005), (y+width*.38, z-.005)], .036, 85)
-        return
-    p = Image.new('RGBA', (360, 116))
-    d = ImageDraw.Draw(p)
-    d.rounded_rectangle((4, 2, 355, 112), 54, (235, 233, 218, 172))
-    d.rounded_rectangle((4, 0, 355, 103), 51, (23, 21, 20, 140))
-    d.rounded_rectangle((16, 20, 343, 94), 34, (52, 48, 41, 118))
-    chart.paste(im, p, y, z-.004, w=width)
-
-
-def arch_screws(im, chart, y, z, radius, sweep, n):
-    fasteners(im, chart, [(y + radius * math.cos(a), z + radius * math.sin(a))
-                          for a in (math.radians(sweep[0] + (sweep[1] - sweep[0]) * j / (n-1)) for j in range(n))])
-
-
 def numbers_of(side, sw, sh, top, tw, th):
     """on both flanks, and on the roof, to be read from behind"""
     put_numbers(side, sw, sh, top, tw, th); J = json.load(open(OUT + 'number.json')); [j.update(angle=-j['angle']) for j in J if j['name'] == 'roof']; write_json(J, 'number.json')

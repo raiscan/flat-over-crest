@@ -1,4 +1,4 @@
-import { chimney, Motion } from '../props/layout.ts';
+import { Motion } from '../props/layout.ts';
 import { COMMON_HEAD, grade, ground } from '../roads.ts';
 import { Seaside } from '../sea/place.ts';
 import type { LaterLook } from './index.ts';
@@ -93,11 +93,7 @@ void groundPaint(inout vec3 c, inout float r, float d, float e, vec3 world, vec3
 export const BIG = { lighthouse: 6000, keeper: 2600, whitewall: 900, pier: 2000, wreck: 1800, barn: 1500, cabin: 1500, cottage1: 1700, cottage2: 1700, quayhouse0: 1700, quayhouse1: 1700, quayhouse2: 1700, fisher0: 1300, fisher1: 1300, fisher2: 1300 };
 
 /** top of a chimney in each kind of house, in metres of its model (art/place_coast/props.py) */
-export const CHIMNEY: Record<string, [number, number, number]> = {
-  cabin: [4.96, 6.14, .22], cottage1: [5.5, 6.41, .22], cottage2: [-4.46, 6.34, .22],
-  quayhouse0: [3.36, 8.84, .22], quayhouse1: [-2.76, 9.14, .22], quayhouse2: [3.96, 8.74, .22],
-  terrace0: [6.71, 9.14, .22], terrace1: [-2.35, 9.14, .22], pub: [-5.8, 9.64, .22], keeper: [4.1, 5.5, 0],
-};
+export const CHIMNEY: Record<string, [number, number, number]> = { cabin: [4.96, 6.2, 0.22], cottage1: [5.5, 6.5, 0.22], cottage2: [-4.46, 6.4, 0.22], quayhouse0: [3.36, 8.9, 0.22], quayhouse1: [-2.76, 9.2, 0.22], quayhouse2: [3.96, 8.8, 0.22], terrace0: [6.71, 9.15, 0.22], terrace1: [-2.35, 9.15, 0.22], pub: [-5.8, 9.65, 0.22], keeper: [4.1, 5.6, 0] };
 
 /** High cliffs over the Atlantic: how it looks */
 export const coast: LaterLook = {
@@ -116,8 +112,7 @@ export const coast: LaterLook = {
   ],
   birds: { rest: ['gull', 3, 9], sea: { hang: ['gull', 4.5, 6], dive: ['gannet', 1.6, 9] } },
   crowd: 'wet', homes: 'coast', cover: { as: 'col', lane: true },
-  // Two houses out of three have the stove on.
-  chimneys: (props, _, land) => props.filter(p => CHIMNEY[p.type] && (p.seed ?? 0) % 3).map(p => chimney(p, land, CHIMNEY[p.type])),
+  chimneys: props => props.filter(p => CHIMNEY[p.type] && (p.seed ?? 0) % 3).map(p => { const [x, y, z] = CHIMNEY[p.type], c = Math.cos(p.yaw), s = Math.sin(p.yaw); return [p.x + c * x + s * z, p.y + y, p.z - s * x + c * z]; }), // two houses out of three have the stove on
   things: { models: 'coast', reach: BIG },
   lay(p, add, _, rng) {
     if (p.type === 'sailer' || p.type === 'trawler' || p.type === 'whale') return; // sea/afloat.ts

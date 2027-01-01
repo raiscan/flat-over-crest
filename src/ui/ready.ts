@@ -3,10 +3,9 @@
  * everything presses once more and is off.
  */
 
-import { CAR_SPEC, HELP_LEVELS, type HelpLevel, type PlaceId } from '../contracts.ts';
+import { CAR_SPEC, HELP_LEVELS, type PlaceId } from '../contracts.ts';
 import { suits } from '../shared/fit.ts';
-import type { Bike } from '../shared/bikes.ts';
-import type { NavInput, UIScreen } from './types.ts';
+import type { NavInput } from './types.ts';
 import { Prompts, pageHead, type Ctx, type Plan, type Screen } from './core.ts';
 import { css } from './css.ts';
 import { monster } from '../shared/monsters.ts';
@@ -18,8 +17,7 @@ import { HELP_LINE, HELP_NAME, machineWord, whereabouts } from './format.ts';
 import { icon, thumb } from './glyphs.ts';
 import { lookOf } from './portrait.ts';
 import { fitWords, n1, path, stroke, thumbRow, thumbsFor, tyrePic } from './setup.ts';
-import { BACK } from './downhill.ts';
-import { ghostOn, roadFacts, wantGhost } from './stages.ts';
+import { roadFacts } from './stages.ts';
 
 export const READY_CSS = css`
 .foc-ready .col { width: 980u; top: 130u; }
@@ -36,10 +34,6 @@ export const READY_CSS = css`
 .foc-card4 .pic canvas { position: absolute; left: 0; top: 0; width: 100%; height: auto; }
 .foc-card4 b { position: absolute; left: 0; right: 0; top: 164u; font: 600 38u/1 'FOC Cond', sans-serif; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; color: var(--ink); }
 .foc-card4 .v { position: absolute; left: 0; right: 0; top: 216u; height: 46u; display: flex; justify-content: center; align-items: center; gap: 7u; font: 500 31u/1 'FOC Cond', sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); white-space: nowrap; }
-.foc-card4 .v.long { font-size: 25u; letter-spacing: .025em; }
-.foc.compact .foc-card4 .v.long { font-size: 20u; }
-.foc-card4 .pic.ghost { color: var(--sig); padding: 10u; }
-.foc-card4[aria-disabled=true] .pic { opacity: .4; }
 .foc-card4 .v.gold { color: var(--gold); } .foc-card4 .v .foc-got { margin: 0; }
 .foc-card4 .v i { width: 9u; height: 22u; border-radius: 2u; margin-right: -2u; background: rgba(243,240,232,.22); } .foc-card4 .v i.on { background: var(--sig); } .foc-card4 .v i:first-of-type { margin-left: 5u; }
 .foc-card4 > .foc-thumb { position: absolute; right: -10u; top: -12u; width: 62u; height: 62u; z-index: 1; filter: drop-shadow(0 2u 6u rgba(0,0,0,.5)); }
@@ -83,20 +77,14 @@ export class ReadyScreen implements Screen {
   private prompts: Prompts;
   private over = h('div', 'over rise'); private name = h('div', 'name foc-shadow rise'); private facts = h('div', 'foc-facts rise'); private note = h('p', 'foc-note rise');
   private photo = h('div', 'pic'); private carName = h('div', 'v'); private tyre = h('div', ''); private thumbs = thumbRow(0); private wrong = thumb(false); private lock = h('div', 'lock', icon('lock')); private help = h('div', 'v');
-  private row = h('div', 'cards rise');
-  private bikePhoto = h('div', ''); private bikeName = h('div', 'v'); private ghost = h('div', 'v');
-  private pictures = new Map<Bike, HTMLElement>();
-  private roadCards: Card[]; private hillCards: Card[];
   private cards: Card[]; private index = 0; private shown = '';
   constructor(private ctx: Ctx, private plan: () => Plan) {
     this.door = shedDoor(ctx);
     const page = (to: 'garage' | 'setup' | 'help') => () => ctx.open(to, true), fit = () => ctx.settings().cars[ctx.settings().car].fit;
     const word = () => machineWord(ctx.settings().car).toLowerCase();
     const card = (cls: string, word: string, kids: Node[], say: () => string, note: () => string, act: () => void): Card => { const el = h('button', 'foc-card4 ' + cls, ...kids, h('b', '', word)); el.type = 'button'; return { el, say, note, act }; };
-    const ride = () => this.plan().ride!;
-    this.roadCards = [
+    this.cards = [
       card('go', 'Go!', [flagPic()], () => 'Go!', () => {
-        const { ride } = this.plan(); if (ride) return ride.hint;
         const id = ctx.settings().car;
         if (!monster(id) || ctx.host.shed?.tried(id)) return 'Hold on tight!';
         return ctx.device === 'touch' ? 'Tap the wheels to steer at the back too.' : ctx.device === 'gamepad' ? 'Press the left stick to steer at the back too.' : 'Press L to steer at the back too.';
@@ -107,50 +95,22 @@ export class ReadyScreen implements Screen {
         const f = fit(), { spec } = this.plan(); if (f.tyres !== 'team' && f.tyres !== suits(spec).tyres) return 'These are the wrong tyres for this road!';
         const thumbs = thumbsFor(f, spec, this.ctx.settings()); return thumbs === 3 ? 'Just right for this road.' : fitWords(f) === 'Team' ? 'The team picks the tyres for you.' : thumbs === 2 ? 'Nearly perfect for this road.' : 'Another set-up would suit this road better.';
       }, () => inShed(ctx.settings().car) ? ctx.open('shed', true) : page('setup')()),
-      card('', 'Help', [buoyPic(), this.help], () => this.plan().ride ? 'Hill help · ' + HELP_NAME[ride().help] : HELP_NAME[ctx.settings().help],
-        () => this.plan().ride?.tip ?? HELP_LINE[ctx.settings().help], () => this.plan().ride ? this.change(3, 1) : page('help')()),
+      card('', 'Help', [buoyPic(), this.help], () => HELP_NAME[ctx.settings().help], () => HELP_LINE[ctx.settings().help], page('help')),
     ];
-    this.hillCards = [
-      this.roadCards[0]!,
-      card('', 'Bike', [this.bikePhoto, this.bikeName], () => CAR_SPEC[ride().bike].name, () => {
-        if (ride().bikes.length > 1) return inShed(ride().bike) ? 'No medals for a bike from the shed. Choose another bike here.' : 'Choose a bike for this hill.';
-        return ride().kind === 'On loan' ? 'Borrow the Conker for free. You can win medals on it.' : 'This is your only bike for the hills.';
-      }, () => this.change(1, 1)),
-      card('', 'Ghost', [icon('ghost', 'pic ghost'), this.ghost], () => 'Ghost ' + this.ghost.textContent,
-        () => inShed(ride().bike) ? 'Shed bikes ride alone.' : 'Race your best ride when you have one.', () => this.change(2, 1)),
-      this.roadCards[3]!,
-    ];
-    this.cards = this.roadCards;
-    for (const group of [this.roadCards, this.hillCards]) group.forEach(({ el }, i) => {
-      if (group === this.hillCards && this.roadCards[i] === group[i]) return;
+    this.cards.forEach(({ el }, i) => {
       el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') this.focus(i); });
       el.addEventListener('click', () => { this.focus(i, false); this.act(); });
     });
     this.prompts = new Prompts(ctx); [this.over, this.name, this.facts].forEach((el, i) => el.style.setProperty('--i', String(i + 1))); this.note.style.setProperty('--i', '6');
-    this.row.style.setProperty('--i', '4');
-    this.el = h('div', 'foc-screen foc-page foc-ready', h('div', 'foc-shade left'), h('div', 'foc-safe', pageHead('Ready?', this.door), h('div', 'col', this.over, this.name, this.facts, this.row, this.note), this.prompts.el));
+    const row = h('div', 'cards rise', ...this.cards.map(c => c.el)); row.style.setProperty('--i', '4');
+    this.el = h('div', 'foc-screen foc-page foc-ready', h('div', 'foc-shade left'), h('div', 'foc-safe', pageHead('Ready?', this.door), h('div', 'col', this.over, this.name, this.facts, row, this.note), this.prompts.el));
     this.refresh();
   }
   place(): PlaceId { return this.plan().spec.place; }
-  refresh(): void {
-    const { ride, car } = this.plan(); showDoor(this.ctx, this.door, !car && !ride);
-    this.prompts.set([{ nav: 'ok', label: 'Choose' }, { nav: 'left', label: 'Move' },
-      ...ride ? [{ nav: 'up' as const, label: 'Change' }] : [],
-      ...ride && ride.bikes.length > 1 ? [{ nav: 'tabL' as const, pair: 'tabR' as const, label: 'Bike', only: 'keys' as const }] : [],
-      { nav: 'back', label: 'Back' }]);
-  }
+  refresh(): void { showDoor(this.ctx, this.door, !this.plan().car); this.prompts.set([{ nav: 'ok', label: 'Choose' }, { nav: 'left', label: 'Move' }, { nav: 'back', label: 'Back' }]); }
   enter(): void {
-    const { ctx } = this, { spec, over, against, ride } = this.plan();
-    this.cards = ride ? this.hillCards : this.roadCards;
-    this.row.replaceChildren(...this.cards.map(c => c.el));
-    clear(this.over); add(this.over, [h('div', 'foc-label sig', (over ?? whereabouts(spec)) + (spec.back ? '  ·  The other way' : '')), against ? h('div', 'foe', `You against ${against}`) : null]); this.name.textContent = ride?.down ? BACK : spec.name;
-    if (ride) {
-      this.facts.replaceChildren(h('div', 'foc-fact', icon(ride.down ? 'down' : 'up'), ride.target),
-        h('div', 'foc-fact', ride.hill.going), h('div', 'foc-fact', icon('flag'), ride.down ? 'Race to the line' : 'Three tries'));
-      this.showBike(); this.helpBars(ride.help); this.focus(0, false); return;
-    }
-    const now = ctx.settings(), { fit } = now.cars[now.car], own = CAR_SPEC[now.car], wants = suits(spec).tyres, { portrait } = ctx;
-    this.road(null);
+    const { ctx } = this, now = ctx.settings(), { fit } = now.cars[now.car], own = CAR_SPEC[now.car], { spec, over, against } = this.plan(), wants = suits(spec).tyres, { portrait } = ctx;
+    clear(this.over); add(this.over, [h('div', 'foc-label sig', (over ?? whereabouts(spec)) + (spec.back ? '  ·  The other way' : '')), against ? h('div', 'foe', `You against ${against}`) : null]); this.name.textContent = spec.name; this.road(null);
     ctx.host.preview(spec).then(p => { if (this.plan().spec === spec) this.road(p); }, () => { /* the page works without */ });
     // the car as it stood in the garage a moment ago, in its own colours; otherwise its photograph
     const look = lookOf(now);
@@ -169,57 +129,17 @@ export class ReadyScreen implements Screen {
     if (inShed(now.car)) { this.tyre.appendChild(trickFace(ctx, now.car)); this.thumbs.style.display = 'none'; }
     else { this.tyre.appendChild(tyrePic(wrong ? fit.tyres as typeof wants : wants)); this.thumbs.style.display = ''; thumbRow(thumbsFor(fit, spec, now), this.thumbs); }
     if (wrong) this.cards[2]!.el.appendChild(this.wrong as unknown as Node); else this.wrong.remove();
-    this.helpBars(now.help);
+    clear(this.help); add(this.help, [HELP_NAME[now.help], ...(now.help === 'custom' ? [] : [1, 2, 3, 4, 5].map(i => h('i', i <= HELP_LEVELS.indexOf(now.help) ? 'on' : '')))]);
     this.focus(0, false);
-  }
-  private helpBars(level: HelpLevel): void {
-    clear(this.help); add(this.help, [HELP_NAME[level], ...(level === 'custom' ? [] : [1, 2, 3, 4, 5].map(i => h('i', i <= HELP_LEVELS.indexOf(level) ? 'on' : '')))]);
-  }
-  private showBike(): void {
-    const ride = this.plan().ride!, id = ride.bike, name = CAR_SPEC[id].name;
-    let picture = this.pictures.get(id);
-    if (!picture) { this.pictures.set(id, picture = h('div', 'pic')); carPhoto(id, picture); }
-    this.bikePhoto.replaceChildren(picture);
-    this.cards[1]!.el.querySelector('b')!.textContent = ride.kind;
-    this.cards[1]!.el.setAttribute('aria-label', 'Bike · ' + name + ' · ' + ride.kind);
-    this.bikeName.textContent = name; toggle(this.bikeName, 'long', name.length > 11);
-    this.ctx.host.showBike?.(id);
-    this.showGhost();
-  }
-  private showGhost(): void {
-    const fun = inShed(this.plan().ride!.bike);
-    this.ghost.textContent = fun ? 'None' : ghostOn() ? 'On' : 'Off';
-    this.cards[2]!.el.setAttribute('aria-disabled', String(fun));
-  }
-  private change(i: number, d: number): void {
-    const ride = this.plan().ride!;
-    if (i === 1) {
-      if (ride.bikes.length < 2) { this.ctx.host.sound('penalty'); return; }
-      ride.swap(d); this.showBike();
-    } else if (i === 2) {
-      if (inShed(ride.bike)) { this.ctx.host.sound('penalty'); return; }
-      wantGhost(!ghostOn()); this.showGhost();
-    } else {
-      ride.aid(d); this.helpBars(ride.help);
-    }
-    this.ctx.host.sound('move'); this.focus(this.index, false);
-    if (i === 3) this.note.textContent = ride.tip;
-  }
-  leave(next: UIScreen): void {
-    if (this.cards === this.hillCards && next !== 'loading') this.ctx.host.showBike?.(null);
   }
   private road(p: Parameters<typeof roadFacts>[1]): void { clear(this.facts); this.facts.append(...roadFacts(this.plan().spec, p, this.ctx.settings().units)); }
   private focus(i: number, sound = true): void {
     i = (i + this.cards.length) % this.cards.length; if (sound && i !== this.index) this.ctx.host.sound('move');
     this.index = i; this.cards.forEach((c, k) => toggle(c.el, 'is-focus', k === i)); this.note.textContent = this.cards[i]!.note();
   }
-  private act(): void { if (!this.index || !this.plan().ride && (this.index !== 1 || !this.plan().car)) this.ctx.host.sound('select'); this.cards[this.index]!.act(); }
+  private act(): void { if (this.index !== 1 || !this.plan().car) this.ctx.host.sound('select'); this.cards[this.index]!.act(); }
   says(): string[] { const c = this.cards[this.index]!; return [c.say(), c.note()]; }
   nav(input: NavInput): void {
-    if (this.plan().ride) {
-      if (input === 'tabL' || input === 'tabR') { this.change(1, input === 'tabL' ? -1 : 1); return; }
-      if (input === 'up' || input === 'down') { this.change(this.index || 3, input === 'up' ? 1 : -1); return; }
-    }
     if (input === 'tabL' && this.door.style.display !== 'none') { this.ctx.host.sound('select'); this.ctx.open('shed', true); return; }
     if (input === 'left') this.focus(this.index - 1); else if (input === 'right') this.focus(this.index + 1);
     else if (input === 'ok') this.act(); else if (input === 'start') { this.focus(0, false); this.act(); }

@@ -3,7 +3,7 @@ import { face } from '../body.ts';
 import { gull } from '../gull.ts';
 
 const name = 'LITTLE LAMB';
-const coal = '#35343d', wool = 'primary', brass = 'bronze', gold = 'brass', chrome = 'metal_bright', ink = 'trim';
+const coal = '#35343d', wool = 'primary', brass = 'bronze', gold = '#f9bb35', chrome = 'metal_bright', ink = 'trim';
 const bone = '#ca995a';
 
 // Four rising sweeps with a drop between gears under the dying chime.

@@ -79,10 +79,6 @@ def paint_mask(Chart, N, S2=2):
         # dark sill, its upper edge a long shallow wedge
         poly(c, [(0.90, 0.0), (0.90, 0.318), (0.10, 0.330), (-0.90, 0.352), (-0.90, 0.0)], B)
         poly(c, [(0.90, 0.330), (0.90, 0.338), (-0.90, 0.374), (-0.90, 0.364)], G)
-        # Three cuts under the rear door lettering. Their tips run up the folded flare.
-        for i, (z, y) in enumerate(((.518, -.848), (.463, -.790), (.406, -.703))):
-            poly(c, torn((-.124, z), (y, z + .090), .036, .042, 110 + i, both=True), B)
-            poly(c, torn((-.125, z + .009), (y + .021, z + .097), .027, .041, 114 + i, both=True), G)
         # black chin round the front corner
         poly(c, [(2.3, 0.0), (2.3, 0.232), (1.60, 0.232), (1.60, 0.0)], B)
         poly(c, [(-1.60, 0.0), (-1.60, 0.262), (-2.45, 0.262), (-2.45, 0.0)], B)
@@ -92,11 +88,6 @@ def paint_mask(Chart, N, S2=2):
     poly('F', [(-0.44, 0.255), (0.44, 0.255), (0.44, 0.480), (-0.44, 0.480)], G)
     # tail white, dark at the foot
     poly('B', [(-0.95, 0.10), (0.95, 0.10), (0.95, 1.10), (-0.95, 1.10)], G); poly('B', [(-0.95, 0.10), (0.95, 0.10), (0.95, 0.262), (-0.95, 0.262)], B)
-    # The white rear bumper shows a flash of first colour beside each reflector.
-    for sx in (-1, 1):
-        for i, (z, x) in enumerate(((.511, .245), (.436, .305), (.373, .386))):
-            poly('B', torn((sx * .848, z), (sx * x, z - .038), .032, .010 * sx, 117 + i), B)
-            poly('B', torn((sx * .848, z + .012), (sx * x, z - .034), .029, .010 * sx, 120 + i), R)
     # from above: the boot is white, the roof tears open towards the back, claws over the bonnet's left side
     poly('T', [(-0.95, -0.86), (0.95, -0.86), (0.95, -2.45), (-0.95, -2.45)], G)
     for i, (x, y1, w) in enumerate(((-0.50, -1.02, 0.17), (-0.27, -1.09, 0.15), (-0.02, -1.05, 0.17), (0.24, -1.10, 0.16), (0.49, -1.02, 0.17))):
@@ -107,10 +98,6 @@ def paint_mask(Chart, N, S2=2):
     # wing: red blades, dark plates and legs; mirrors white
     for c in ('WT', 'WB', 'W2T', 'W2B'): poly(c, [(-0.80, LY.WY - 0.19), (0.80, LY.WY - 0.19), (0.80, LY.WY + 0.19), (-0.80, LY.WY + 0.19)] if c[1] != '2' else [(-0.75, LY.WY - 0.11), (0.75, LY.WY - 0.11), (0.75, LY.WY + 0.11), (-0.75, LY.WY + 0.11)], R)
     poly('WT', [(-0.80, LY.WY - 0.19), (0.80, LY.WY - 0.19), (0.80, -2.152), (-0.80, -2.152)], G)      # the lip on the trailing edge
-    for sx in (-1, 1):
-        for i in range(3):
-            x = sx * (.735 - .063 * i)
-            poly('WT', torn((x, LY.WY - .110), (x - sx * .085, LY.WY + .112 - i * .015), .053, .023 * sx, 123 + i), G)
     for c in ('PR', 'PL'): poly(c, [(-2.25, 0.98), (-1.83, 0.98), (-1.83, 1.46), (-2.25, 1.46)], B)
     u0, v0 = LY.LEGS; d.rectangle([(u0 - 0.002) * NN, (1 - (v0 + 0.09)) * NN, (u0 + 0.077) * NN, NN], fill=B)
     u0, v0 = LY.MIRR; d.rectangle([(u0 - 0.004) * NN, (1 - (v0 + 0.12)) * NN, NN, NN], fill=G)

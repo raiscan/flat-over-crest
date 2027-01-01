@@ -138,10 +138,7 @@
    0.552,
    0.037
   ],
-  "roughness": 0.87,
-  "textures": {
-   "normal": "felt_nrm.jpg"
-  }
+  "roughness": 0.87
  },
  "bark": {
   "base": [
@@ -158,12 +155,5 @@
    0.008
   ],
   "roughness": 0.87
- },
- "webbing": {
-  "roughness": 0.81,
-  "textures": {
-   "color": "webbing.webp",
-   "normal": "webbing_nrm.jpg"
-  }
  }
 }

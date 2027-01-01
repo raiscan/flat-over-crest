@@ -3,14 +3,13 @@ import { hide } from './cabin.ts';
 import { type V, X, Y, Z, mul, plus, steps } from './press.ts';
 import { sides, body, lamps, dark, black, chrome, paint } from './touring.ts';
 import { openCar, lamp, plan, end, side, screen, plate, rail, front, spare } from './open.ts';
-import { headlamp, tailLight, nameplate, openTrim, wire, fittings } from './sport.ts';
 
 const { sin, cos, PI } = Math, axle = 1.0175, nose = -1.512, tail = 1.581;
 const head: V = [.566, .726, nose - .042], brake: V = [.578, .558, tail + .036];
 await openCar({
   cabin: {
     colours: {
-      pad: '#254649', fascia: '#e79c21', edge: '#fff2c7', roof: '#ddd1a6', seat: '#25767a', side: '#124653',
+      pad: '#2c595d', fascia: '#e79c21', edge: '#fff2c7', roof: '#ddd1a6', seat: '#16838b', side: '#13515f',
       rim: '#fff1ca', glove: '#108292', stitch: '#fff6d7', suit: '#ebe1c4', belt: '#ffc12e',
     },
     wheel: { radius: .18, grip: .013, spokes: [-18, 198], hub: .047, metal: true, depth: -.215 },
@@ -47,7 +46,7 @@ await openCar({
     },
   },
   id: 'brolly', tracks: [1.265, 1.215], spokes: 5, scale: .975, head, brake,
-  pods: [[.217, .371, -1.621]], plate: 'D162  UMB', legend: 'ONE   LITRE',
+  pods: [[.217, .371, -1.621]], plate: 'D 1 6 2   U M B', legend: 'ONE   LITRE',
   hull: [[nose, .655, .227, .619, .576, .771], [-1.321, .711, .17, .671, .395, .79],
     [-axle, .72, .008, .641, .395, .787], [-.687, .718, .188, .677, .467, .819],
     [-.404, .713, .169, .612, .599, .863], [-.285, .712, .165, .504, .558, 1.347],
@@ -56,7 +55,6 @@ await openCar({
     [.872, .711, .11, .704, .568, .879], [axle, .716, .003, .704, .6, .811],
     [1.314, .711, .179, .695, .61, .914], [tail, .691, .225, .693, .31, .763]],
   build(p) {
-    openTrim(p, this);
     const fine = !p.lod, cut = p.count(16, 10, 6), rear = 'bootlid', frame = 'rollbar';
     p.box('underbody', 'underbody', [0, .237, .032], [.879, .116, 3.025], .029);
     p.box('interior', 'interior', [0, .275, .115], [1.23, .042, 1.429], 0, hide('pad'));
@@ -64,9 +62,7 @@ await openCar({
     p.box('guard', dark, [0, .17, -1.017], [.739, .026, .889]);
     p.box(body, paint, [0, .508, -.457], [1.337, .619, .107], .019, plan);
     p.box(body, paint, [0, .557, 1.137], [.864, .326, .814], .013, plan);
-    // The top rail spans both rear wings. Below it, stop at the wheel tubs.
-    p.box(body, paint, [0, .507, .772], [.858, .417, .091], .017, plan);
-    p.box(body, paint, [0, .727, .772], [1.28, .045, .091], .013, plan);
+    p.box(body, paint, [0, .524, .772], [1.28, .451, .091], .017, plan);
     p.box(rear, paint, [0, .471, tail - .049], [1.38, .479, .094], .024, end(1));
     p.box(body, paint, [0, .469, nose + .039], [1.373, .465, .081], .022, end(-1));
     // A pointed top and a rolled foot on each of the eleven punched openings.
@@ -76,8 +72,8 @@ await openCar({
         return [.069 * i + (.029 - .019 * u) * cos(a) * t, .489 + (.309 - .003 * i * i) * (u - .5) * t, nose - .006 - .005 * t];
       };
       const span = steps(cut, 0, PI * 2);
-      p.skin(body, fittings, span, [.006, 1], edge, front, wire(.489));
-      if (fine) p.skin(body, dark, span, [1, 1.088], (a, t) => plus(edge(a, t), Z, -.004 * (1.088 - t) / .088), front);
+      p.skin(body, black, span, [.006, 1], edge, front);
+      if (fine) rail(p, body, dark, .003, span.map(a => edge(a, 1)));
     }
     const bonnet = (u: number, z: number): V => [u * (.445 + (z - nose) * .086), .763 + (z - nose) * .084 - .067 * u ** 8, z];
     const bend = steps(cut, -1, 1);
@@ -87,10 +83,7 @@ await openCar({
     screen(p, [.631, .862, -.397], [.609, 1.365, -.292], 0);
     for (const s of sides) {
       const outer = mul(X, s), draw = side(s);
-      p.skin('bonnet', paint, [nose, -.643, -.412], 1, (z, u) => {
-        const [x, y] = bonnet(s, z);
-        return [x, u ? .67 + .041 * (z - nose) : y, z];
-      }, outer, draw);
+      p.skin('bonnet', paint, [nose, -.643, -.412], 1, (z, u) => plus(bonnet(s, z), Y, -.196 * u), outer, draw);
       rail(p, body, black, .006, [bonnet(s, nose), bonnet(s, -.412)]);
       // Separate arch lips on a single straight pressing. The middle box doubles as a step.
       for (const f of sides) {
@@ -102,7 +95,7 @@ await openCar({
         p.skin(body, paint, span, [0, .081, .84, .96, 1], wing, outer, draw);
         p.skin(body, paint, span, [0, .1, 1], (a, t) => plus(wing(a, 1), outer, -.302 * t), Y, plan);
         p.skin(body, black, span, 1, (a, t) => plus(wing(a, 0), outer, -.298 * t), a => [0, -.22, z - a]);
-        p.skin(body, black, span, 1, (a, t) => [s * .442, .223 + t * (height(a) - .223), a], outer);
+        p.skin(body, black, span, 1, (a, t) => [s * .426, .223 + t * (height(a) - .223), a], outer);
         if (fine) rail(p, body, dark, .007, span.map(a => wing(a, 0)));
         const stop = f < 0 ? high : low;
         p.box(body, paint, [s * .576, .47, stop], [.267, .49, .041], .006, draw);
@@ -110,38 +103,17 @@ await openCar({
       }
       p.box(body, paint, [s * .619, .326, .057], [.195, .298, 1.121], .014, draw);
       p.box(body, paint, [s * .618, .486, .057], [.204, .029, 1.14], .009, plan);
-      if (p.lod < 2) {
-        // Non-slip rubber feet on the locker lids and a pair of sprung hinges.
-        for (const x of [.563, .611, .659]) p.box(body, black, [s * x, .502, .057], [.021, .007, 1.014], .003);
-        for (const z of [-.376, .492]) {
-          p.box(body, chrome, [s * .711, .221, z], [.024, .048, .098], .005);
-          p.tube(body, dark, [s * .727, .217, z - .063], [s * .727, .217, z + .063], .011, 7, true);
-        }
-        for (const dz of [-.089, .089]) {
-          const foot: V = [s * .593, .71, 1.279 + dz];
-          p.box(body, chrome, foot, [.048, .015, .063], .005);
-          p.tube(body, dark, foot, plus(foot, Y, .035), .013, 7);
-        }
-      }
       rail(p, body, chrome, .017, [[s * .702, .238, -.507], [s * .733, .178, -.435], [s * .733, .178, .535], [s * .702, .238, .61]]);
-      if (fine) for (const z of [-.417, -.181, .243, .532]) {
+      if (fine) for (const z of [-.417, -.181, .292, .532]) {
         p.box(body, chrome, [s * .716, .461, z], [.017, .049, .062], .004);
-        p.box(body, dark, [s * .729, .449, z], [.009, .052, .028], .004);
-        p.tube(body, chrome, [s * .727, .47, z - .027], [s * .727, .47, z + .027], .006, 6, true);
         p.box(body, black, [s * .716, .343, z], [.005, .232, .005]);
       }
       const h: V = [s * head[0], head[1], head[2]], b: V = [s * brake[0], brake[1], brake[2]];
       p.box(body, paint, plus(h, Z, .133), [.227, .216, .23], .039, draw);
-      headlamp(p, lamps, plus(h, Z, -.011), .096);
-      if (fine) {
-        p.lathe(lamps, chrome, h, front, [[-.013, .104], [.009, .104], [.011, .094]], 28);
-        for (const y of [-.075, .075]) p.tube(lamps, chrome, plus(h, [s * .084, y, .028]), plus(h, [s * .084, y, .014]), .007, 6, true);
-      }
+      lamp(p, lamps, h, .096, 'lamp_head');
       lamp(p, lamps, plus(h, Y, -.164), .04, 'lamp_indicator');
       p.box(lamps, black, plus(b, [0, -.062, -.034]), [.139, .29, .048], .021);
-      for (const [i, m] of ['lamp_indicator', 'lamp_brake', 'lamp_tail'].entries()) tailLight(p, plus(b, Y, .033 - .094 * i), .043, m);
-      if (fine) for (const x of [-.058, .058])
-        p.tube(lamps, chrome, plus(b, [x, -.18, -.007]), plus(b, [x, .06, -.007]), .006, 6, true);
+      for (const [i, m] of ['lamp_indicator', 'lamp_brake', 'lamp_tail'].entries()) lamp(p, lamps, plus(b, Y, .033 - .094 * i), .043, m, 1);
       p.tube('lamp_pod', black, [s * .217, .251, -1.573], [s * .217, .388, -1.569], .02);
       rail(p, frame, dark, .027, [[s * .621, .467, .619], [s * .6, 1.347, .756], [s * .531, 1.417, .756], [0, 1.431, .756]]);
       p.tube(frame, dark, [s * .603, 1.315, .757], [s * .612, .71, 1.396], .021);
@@ -157,7 +129,8 @@ await openCar({
     plate(p, 'bonnet', [0, .703, nose - .013], .073, -1, true);
     plate(p, 'bumper_F', [0, .252, -1.614], .358, -1);
     plate(p, rear, [0, .511, tail + .011], .414);
-    nameplate(p, rear, [0, .364, tail + .012], .294, .044);
+    p.skin(rear, 'plate', 1, 1, (u, v) => [(u - .5) * .294, .386 - .044 * v, tail + .002], Z,
+      (_, u, v) => [u * .478, (753 + v * 64) / 1024]);
     for (const f of sides) {
       const name = f < 0 ? 'bumper_F' : 'bumper_R', z = f < 0 ? -1.587 : 1.611;
       rail(p, name, chrome, .029, [[-.704, .252, z - f * .147], [-.647, .252, z], [.647, .252, z], [.704, .252, z - f * .147]]);
@@ -165,23 +138,10 @@ await openCar({
     }
     // The canvas is folded up with its bows. Leave the luggage rack free to lift.
     for (let i = 0; i < 3; i++) {
-      const y = .748 + i * .042, z = .849 + i * .018;
-      p.box(body, 'interior', [0, y, z], [1.166 - i * .048, .058, .164], .023, hide('roof'));
-      if (fine) for (const t of sides) p.box(body, 'interior', [0, y + .005, z + t * .082], [1.113 - i * .048, .005, .006], 0, hide('side'));
-      for (const s of sides) p.box(body, 'interior', [s * .337, y + .008, z], [.043, .058, .173], .013, hide('pad'));
+      p.box(body, 'rim', [0, .748 + i * .042, .849 + i * .018], [1.166 - i * .048, .058, .164], .023);
+      for (const s of sides) p.box(body, black, [s * .337, .756 + i * .042, .849 + i * .018], [.043, .058, .173], .013);
     }
     spare(p, rear, [0, .821, 1.272], Y, .253, .0725);
-    if (p.lod < 2) {
-      // Two straps loop over the tyre to the rack. The clasps face the rear.
-      for (const s of sides) {
-        const path: V[] = [[s * .27, .741, 1.275], [s * .23, .857, 1.275], [s * .192, .898, 1.275], [0, .901, 1.275]];
-        p.skin(rear, 'interior', [-1, 1], [0, 1, 2, 3], (u, i) => plus(path[i], Z, .019 * u), Y, hide('seat'));
-        p.box(body, chrome, [s * .337, .835, .978], [.059, .042, .012], .005);
-        p.box(body, 'interior', [s * .337, .835, .985], [.042, .024, .007], 0, hide('pad'));
-      }
-      p.lathe(rear, chrome, [0, .9, 1.275], Y, [[0, .056], [.008, .055], [.012, .019], [.022, .019], [.022, .001]], 12);
-      p.tube(rear, dark, [-.047, .926, 1.275], [.047, .926, 1.275], .007, 8, true);
-    }
     p.tube(rear, chrome, [-.295, .741, 1.274], [.295, .741, 1.274], .018);
     p.tube('underbody', chrome, [-.321, .186, -.72], [-.323, .178, 1.564], .024);
     p.tube('underbody', black, [-.323, .178, 1.564], [-.323, .178, 1.568], .019, 10, true);

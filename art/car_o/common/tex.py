@@ -65,46 +65,6 @@ class Chart:
 R_, L_, T_, F_, B_ = (Chart(k) for k in 'RLTFB')
 
 
-def shut_lines(im):
-    """Pick out the six panel edges in the colour and height maps alike.
-    Door coordinates follow FD and BD in body.py. The front door wraps
-    round the wheel, cutting across the lower swage."""
-    height = im.mode == 'L'
-    scale = im.width / N
-    d = ImageDraw.Draw(im)
-
-    def seam(ch, points, size=.006):
-        pts = [(x * scale, y * scale) for x, y in (ch.pt(*p) for p in points)]
-        gap = max(1, round(size * PPM * scale))
-        d.line([(x+gap*.63, y+gap*.58) for x, y in pts], 137 if height else (255, 247, 224, 163),
-               width=gap, joint='curve')
-        d.line(pts, 111 if height else (51, 39, 33, 193), width=gap, joint='curve')
-
-    front = 1.204 if DR else 1.201
-    door = [(.018, 1.826), (.018, .322), (.024, .306), (.040, .300), (.842, .300), (.862, .319)]
-    for y in (.862, .895, .935, .985, 1.045, 1.110, front):
-        door.append((y, ZA + math.sqrt(.548**2 - (y-YW)**2)))
-    for ch in (R_, L_):
-        seam(ch, door + [(front, 1.156)])
-        if not DR:
-            # A riveted rubber strip round each arch.
-            for y in (-YW, YW):
-                for j in range(8):
-                    t = math.radians(8 + j*23.4)
-                    r = RA+.028
-                    x, z = [a * scale for a in ch.pt(y + r*math.cos(t), ZA + r*math.sin(t))]
-                    a = .008 * PPM * scale
-                    d.ellipse((x-a, z-a, x+a, z+a), 151 if height else (154, 150, 139, 255))
-                    d.ellipse((x-a*.75, z-a*.75, x+a*.35, z+a*.35), 139 if height else (219, 215, 204, 255))
-    seam(B_, [(0, .644), (0, 1.905)], .008)
-    for s in (-1, 1):
-        seam(B_, [(0, .642), (.740*s, .642), (.760*s, .652), (.770*s, .672), (.770*s, 1.875),
-                  (.760*s, 1.895), (.740*s, 1.905), (0, 1.905)])
-        seam(T_, [(x*s, 1.492-.105*(x/.85)**2.2) for x in (0, .18, .36, .52, .66, .77, .830)]
-             + [(s*.852, 1.432), (s*.843, 1.700), (s*.818, 1.958)])
-    seam(F_, [(-.790, .984), (-.754, .974), (.754, .974), (.790, .984)], .005)
-
-
 def rust(shape, seed, grow=0.5, edge=70, ragged=5.0):
     """shape: 'L' picture, how much it wants to rust there. Crisp edges, dark and light patches close together: only so the game leaves the colour alone"""
     w, h = shape.size; n = cloud(w, h, (26, 11, ragged), seed); a = ImageChops.add(shape, n, 2.0); a = lev(a, 255 * (1 - grow) - 3, 255 * (1 - grow) + 3)

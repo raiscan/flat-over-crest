@@ -1,5 +1,5 @@
 """Road furniture, buildings and plain 1990s road cars."""
-from math import cos, hypot, sin, tau
+from math import cos, sin, tau
 from random import Random
 from mesh import Mesh, rgb, unit, cross, sub
 from materials import *
@@ -619,875 +619,139 @@ def snowpole(lod):
 
 def tent(lod):
     m=Mesh()
-    blue,slate,ink,cream,red='49617a','34495d','26394a','ece6ce','b24432'
-    steel='b7b6aa'
-
-    # The centre bay carries the service sign. Two batten seams run down
-    # each pitch. The overhangs close the triangular ends of the flysheet.
-    for e in (-1,1):
-        def slope(x,t):
-            return (x,2.16+.75*t,e*1.55*(1-t))
-        spans=[-1,-.60,.60,1] if lod else [-1,-.69,-.665,-.637,-.39,.39,.637,.665,.69,1]
-        colours=[blue,slate,blue] if lod else [blue,cream,red,blue,slate,blue,red,cream,blue]
-        for a,b,col in zip(spans,spans[1:],colours):
-            ps=[slope(a*2.43,0),slope(a*1.44,1),slope(b*1.44,1),slope(b*2.43,0)]
-            if e>0: ps.reverse()
-            m.poly(ps,CANVAS,col,uv=[(p[0]*.8,p[2]*.8) for p in ps])
-            if not lod: m.patch(ps[::-1],CANVAS,ink)
-        ps=[(e*2.43,2.16,-1.55),(e*1.44,2.91,0),(e*2.43,2.16,1.55)]
-        if e<0: ps.reverse()
-        m.patch(ps,CANVAS,blue)
-        if not lod: m.patch(ps[::-1],CANVAS,ink)
-        # The badge follows the pitch and reads from outside on either side.
-        m.patch([(x*e,y+.004,z+e*.008) for x,y,z in
-                 [slope(.64,.14),slope(.64,.65),slope(-.64,.65),slope(-.64,.14)]],SERVICE,
-                'ffffff',((1,1),(1,0),(0,0),(0,1)))
-        m.box(0,2.05,e*1.55,4.79,.27,.025,CANVAS,slate)
-        if not lod:
-            m.box(0,1.953,e*1.55,4.79,.025,.033,CLOTH,cream)
-            for x in (-2.22,2.22):
-                m.box(x,2.05,e*1.55,.24,.272,.035,CANVAS,red)
-            m.beam((e*2.31,2.09,-1.47),(e*2.31,2.09,1.47),.022,.022,ZINC,steel,sides=5,closed=False)
-            for side in (-1,1):
-                m.beam((e*2.31,2.09,side*1.47),(e*1.44,2.86,0),.023,.023,ZINC,steel,sides=5,closed=False)
-
-        # A gathered windbreak with a doubled lower hem and ties at the posts.
-        n=1 if lod else 12
-        def edge(i,h):
-            z=(i/n-.5)*2.98
-            fold=.044*(i%2)+.016*sin(i*2.4) if i and i<n else 0
-            drop=1.72+.065*sin(i*1.8) if fold else 1.72
-            return (e*(2.39-fold*h),2.16-h*drop,z)
-        bands=[(1,0,blue)] if lod else [(1,.93,ink),(.93,.90,red),(.90,0,'627782')]
-        for k in range(n):
-            for a,b,col in bands:
-                ps=[edge(k,a),edge(k,b),edge(k+1,b),edge(k+1,a)]
-                if e<0: ps.reverse()
-                m.poly(ps,CANVAS,col,uv=[(p[2]*.52,p[1]*.52) for p in ps])
-                m.patch(ps[::-1],CANVAS,slate)
-        for s in (-1,1):
-            x,z=e*2.31,s*1.47
+    for x in (-2.31,2.31):
+        for z in (-1.47,1.47):
             m.box(x,1.04,z,.048,2.13,.051,ZINC,'938d82')
-            if not lod:
-                m.box(x,.024,z,.16,.05,.11,RUBBER,'565552')
-                for y in (.58,1.75):
-                    m.box(e*2.35,y,z,.13,.072,.11,CANVAS,cream)
-                m.beam((x,1.61,z),(x*.78,2.075,z),.018,.018,ZINC,steel,sides=4,closed=False)
-                m.beam((x,2.09,z),(0,2.09,z),.023,.023,ZINC,steel,sides=5,closed=False)
-    if lod: return m
-
-    # Workbench, two tool chests and a pair of wheels ready to go on.
-    m.box(-.37,.87,.6,2.13,.086,.69,WOOD,'aa906c')
-    for x in (-1.25,.5):
-        for z in (.36,.85):
-            m.box(x,.43,z,.04,.88,.04,ZINC,steel)
-        m.box(x,.32,.605,.045,.044,.53,ZINC,steel)
-    for x,y,z in ((.26,.92,.61),(-1.86,.04,-.36)):
-        m.box(x,y+.16,z,.65,.32,.37,PAINT,'a73626')
-        m.box(x,y+.305,z,.67,.064,.395,RUBBER,'27292e')
-        m.box(x,y+.36,z,.24,.046,.06,ZINC,steel)
-        for h in (.105,.225):
-            m.box(x,y+h,z-.19,.57,.022,.027,ZINC,steel)
-    m.box(-.81,.953,.60,.78,.08,.33,PAINT,ink)
-    for i in range(5):
-        m.box(-1.10+i*.145,1.005,.6,.04,.026,.16+i*.026,ZINC,steel)
-    for y in (.05,.29):
-        x,z=1.57,-.24
-        m.beam((x,y,z),(x,y+.226,z),.36,.36,RUBBER,'363638',sides=16,cap=RUBBER)
-        m.beam((x,y+.22,z),(x,y+.239,z),.26,.255,ALLOY,'a3a6a4',sides=16)
-    m.beam((1.57,.529,-.24),(1.57,.536,-.24),.13,.13,RUBBER,'32373c',sides=10)
+            m.box(x,.024,z,.16,.05,.11,RUBBER,'565552')
+            if lod==0:
+                m.beam((x,2.01,z),(x*.70,1.71,z),.014,.014,ZINC,'8f8e88',sides=4)
+    roof=[(-2.43,2.16,-1.55),(2.43,2.16,-1.55),(2.43,2.16,1.55),(-2.43,2.16,1.55)]
+    top=[(-1.44,2.91,0),(-1.44,2.91,0),(1.44,2.91,0),(1.44,2.91,0)]
+    for ps in (
+        [roof[0],top[0],top[2],roof[1]],
+        [roof[2],top[2],top[0],roof[3]],
+        [roof[1],top[2],roof[2]],
+        [roof[3],top[0],roof[0]],
+    ):
+        m.patch(ps,CANVAS,'465767')
+    for x in (-2.39,2.39):
+        ps=[(x,.44,-1.49),(x,2.18,-1.49),(x,2.18,1.49),(x,.44,1.49)]
+        m.patch(ps if x>0 else ps[::-1],CANVAS,'596873')
+        m.patch(ps[::-1] if x>0 else ps,CANVAS,'3c4b54')
+    for z in (-1.55,1.55):
+        m.box(0,2.05,z,4.79,.27,.025,CANVAS,'3b4858')
+    front(m,0,2.046,-1.572,1.89,.239,SERVICE)
+    if lod==0:
+        m.box(-.37,.87,.6,2.13,.086,.69,WOOD,'948b74')
+        for x in (-1.1,.42):
+            for z in (.36,.85):
+                m.box(x,.45,z,.04,.86,.04,ZINC,'87857b')
+        m.box(.31,.994,.66,.44,.18,.28,PLAIN,'575b58')
     return m
 
 
-def shade(col,f):
-    return tuple(c*f for c in rgb(col))
-
-
-class HouseFace:
-    """One elevation. u runs along the wall, out is positive towards the street."""
-    def __init__(self,m,nx,nz,distance=0,anchor=(0,0,0)):
-        self.m,self.nx,self.nz=m,nx,nz
-        self.x,self.z=anchor[0]+nx*distance,anchor[2]+nz*distance
-
-    def at(self,u,y,out=0):
-        return self.x+self.nx*out-self.nz*u,y,self.z+self.nz*out+self.nx*u
-
-    def hinged(self,u,out,angle):
-        a,b=cos(angle),sin(angle)
-        return HouseFace(self.m,self.nx*a+self.nz*b,self.nz*a-self.nx*b,anchor=self.at(u,0,out))
-
-    def panel(self,points,mat,col,uv=None):
-        ps=[self.at(*p) for p in points]
-        if uv is None:
-            uv=[(u/1.4,-y/1.4) for u,y,*_ in points]
-        self.m.poly(ps,mat,col,uv=uv)
-
-    def strip(self,a,b,mat,col,light=(1,1)):
-        """Join two contours. The grain follows each piece round the opening."""
-        for i in range(len(a)-1):
-            p,q=a[i],a[i+1]
-            length=hypot(*sub(p,q))/1.4
-            width=hypot(*sub(p,b[i]))/1.4
-            self.panel([p,q,b[i+1],b[i]],mat,[shade(col,f) for f in (light[0],light[0],light[1],light[1])],
-                       [(0,0),(length,0),(length,width),(0,width)])
-
-    def board(self,u,y,out,w,h,mat,col,depth=0,*,free=False):
-        """Planks stand against something unless they are free, like the porch rail."""
-        a,b=u-w/2,u+w/2
-        l,t=y-h/2,y+h/2
-        ps=[(a,l,out),(a,t,out),(b,t,out),(b,l,out)]
-        uv=[((-q,p) if h>w and mat in (WOOD,WOOD_RED) else (p,-q)) for p,q,_ in ps]
-        if mat==END: uv=[(0,1),(0,0),(1,0),(1,1)]
-        if depth or free:
-            back=[(p,q,out-depth) for p,q,_ in ps]
-            if depth: self.strip(back+back[:1],ps+ps[:1],WOOD if mat==END else mat,col,(.66,.94))
-            if free: self.panel(back[::-1],mat,shade(col,.76),uv[::-1])
-        self.panel(ps,mat,col,uv)
-
-    def louvre(self,u,y,out,w,h,col):
-        """Slats tip down to shed rain. The lower edge catches the light."""
-        a,b=u-w/2,u+w/2
-        v=out+h*.5
-        points=[(a,y-h/2,v),(a,y+h/2,out),(b,y+h/2,out),(b,y-h/2,v)]
-        self.panel(points,WOOD,[shade(col,f) for f in (1.16,.82,.82,1.16)])
-
-    def brace(self,a,l,b,t,out,w,col,depth=0):
-        """A diagonal plank between two rails. Run the grain along its length."""
-        length=hypot(b-a,t-l)
-        dx,dy=(t-l)*w/(2*length),(b-a)*w/(2*length)
-        ps=[(a-dx,l+dy,out),(b-dx,t+dy,out),(b+dx,t-dy,out),(a+dx,l-dy,out)]
-        if depth:
-            for edge in (ps[:2],ps[2:]):
-                self.strip([(u,y,out-depth) for u,y,_ in edge],edge,WOOD,col,(.65,.86))
-        self.panel(ps,WOOD,col,[(0,0),(length,0),(length,w),(0,w)])
-
-    def beam(self,a,b,r,mat,col,sides=5):
-        self.m.beam(self.at(*a),self.at(*b),r,r,mat,col,sides=sides,closed=False)
-
-
 def house(place,barn,lod):
-    """Long walls face the roads, including the joker behind the red barn on Moose Loop."""
     m=Mesh()
-    near,far=lod==0,lod==2
-    x,z,e,h=(4,3.25,2.8,4.95) if barn else (3.225,2.425,2.62,4.47)
-    wall,tone,roof,slates,trim,paint={
-        'glen': (STONE,'b7b2a3',SLATE,'666c76','ded4b9','455e62' if barn else '29604f'),
-        'jarvi':(WOOD_RED,'bc5141',SLATE,'595958','f4ecd6','743637' if barn else 'd19945'),
-        'fjell':(WOOD,'a8805f',SNOW,'e6ebee','dec39b','456573' if barn else 'ad4234'),
-        'col':  (STONE,'c2b497',SLATE,'6e6b74','a57750','813f31' if barn else '405f52'),
-        'terra':(PLASTER,'dbaf79' if barn else 'ebd4ac',TILE,'b46847','f5e2c0','458080' if barn else '657947'),
+    w,d,e,h= (8.0,6.5,2.8,4.95) if barn else (6.45,4.85,2.62,4.47)
+    wall, tone, roof, rtone, trim = {
+        'glen':(STONE,'a19887',SLATE,'656971','a09b87'),
+        'jarvi':(WOOD_RED,'a35848',SLATE,'535750','cec2a7'),
+        'fjell':(WOOD,'997c5e',SNOW,'e0e0d9','847364'),
+        'col':(STONE,'ac9e86',SLATE,'66636b','856e57'),
+        'terra':(PLASTER,'e1d1b1',TILE,'995e47','988269'),
     }[place]
-    glen,jarvi,fjell,col,terra=(place==name for name in ('glen','jarvi','fjell','col','terra'))
-    iron='413c37'
-    over=.59 if col else .31
-    if col: e+=.14
-    slope=(h-e)/z
-    # The downhill corner of the high pass barn needs another half metre of stone.
-    foot,base=.20,-1.90 if col else -1.36
-    m.masonry(0,(foot+base)/2,0,2*x+.08,foot-base,2*z+.08,STONE,'938a7a',tile=1.9)
-
-    # One grid for window heads and sills, so the logs in Fjell end on whole courses.
-    course=(e-foot)/11
-
-    def cladding(f,r,gable,holes):
-        # Cut actual holes at close range. Keep the scale and phase of the courses
-        # through every cut and round onto the gables. Darken damp feet and sheltered heads.
-        def intervals(lo,hi,gaps):
-            for a,b in sorted(gaps):
-                if a>lo: yield lo,a
-                lo=b
-            if lo<hi: yield lo,hi
-
-        def light(u,y):
-            top=h-slope*abs(u) if gable else e
-            return 1-.22*max(0,1-(y-foot)/.63)-.33*max(0,1-(top-y)/(.77 if col else .48))
-
-        if fjell and not far:
-            # One curved face per course. The ends interlock with the logs of the next wall.
-            for j in range(11):
-                low=foot+course*j
-                high=low+course
-                if not near:
-                    ps=[(-r,low),(-r,high),(r,high),(r,low)]
-                    f.panel(ps,wall,[shade(tone,k) for k in (.78,1.07,1.07,.78)],[(u/1.65,-y/1.25) for u,y in ps])
-                    continue
-                gaps=[(a,b) for a,b,l,t in holes if l<high-.0001 and t>low+.0001]
-                reach=r+(.14 if (j%2)==gable else 0)
-                for a,b in intervals(-reach,reach,gaps):
-                    pts,uv,colors,normals=[],[],[],[]
-                    for u in (a,b):
-                        for k in range(4):
-                            y=low+k*course/3
-                            pts.append(f.at(u,y,.056 if k in (1,2) else 0))
-                            uv.append((u/1.65,-y/1.25))
-                            colors.append(shade(tone,light(u,y)*(.67,1.03,1.06,.81)[k]*(1+.06*sin(j*7.1))))
-                            normals.append(unit((f.nx,(k-1.5)*.74,f.nz)))
-                    faces=[tri for k in range(3) for tri in ((k,k+1,k+5),(k,k+5,k+4))]
-                    m.poly(pts,WOOD,colors,uv=uv,normals=normals,faces=faces)
-                if reach>r:
-                    for side in (-1,1):
-                        profile=[(0,0),(.056,1/3),(.056,2/3),(0,1),(-.14,1),(-.19,.67),(-.19,.33),(-.14,0)]
-                        ps=[(reach*side,low+y*course,out) for out,y in profile[::side]]
-                        f.panel(ps,END,'bc926a',[(.77+out*3.85,1-q) for out,q in profile[::side]])
-                        back=ps[3:]+ps[:1] if side>0 else ps[7:]+ps[:5]
-                        f.strip([(r*side,y,out) for _,y,out in back],back,WOOD,tone,(.72,1))
-            return
-
-        rows={foot,e}
-        if not far: rows.update((foot+.58,e-.45))
-        if near:
-            for a,b,l,t in holes: rows.update((l,t))
-        rows=sorted(rows)
-        for low,high in zip(rows,rows[1:]):
-            gaps=[(a,b) for a,b,l,t in holes if near and l<high and t>low]
-            for a,b in intervals(-r,r,gaps):
-                cuts=(a,0,b) if gable and high==e and not far else (a,b)
-                for l,t in zip(cuts,cuts[1:]):
-                    ps=[(l,low),(l,high),(t,high),(t,low)]
-                    colors=[shade(tone,light(u,y) if not far else .90) for u,y in ps]
-                    uv=[(-y/1.55,u/1.55) if jarvi else (u/2.1,-y/2.1) for u,y in ps]
-                    f.panel(ps,wall,colors,uv)
-
-        if jarvi and not far:
-            # Upright battens across the joints, stopping at the head and foot of a window.
-            n=round(r/.29)
-            for i in range(1-n,n):
-                u=i*r/n
-                if not near:
-                    f.board(u,(foot+e)/2,.009,.038,e-foot,WOOD_RED,shade(tone,.79))
-                    continue
-                gaps=[(l,t) for left,right,l,t in holes if left-.02<=u<=right+.02]
-                for a,b in intervals(foot,e,gaps):
-                    for side in (-1,1):
-                        coords=[(u+side*.028,a,0),(u+side*.028,b,0),(u,b,.038),(u,a,.038)][::-side]
-                        f.panel(coords,wall,[shade(tone,(.77 if out==0 else 1.13)*(1+.05*sin(7.3*i))*light(s,y)) for s,y,out in coords],
-                                [(-y/1.55,s/1.55) for s,y,_ in coords])
-
-    def surround(f,u,low,w,high,door=False):
-        """Turn the trim over into the wall, down to the sill and back to the sash."""
-        depth=(-.16 if glen or col or terra else -.085) if near else .035
-        casing=CONCRETE if glen or terra else WOOD
-        spread=.14 if door else .10
-        out=(.105 if fjell else .069) if near else depth
-        arch=terra and door
-        def line(grow,d):
-            a=w/2+grow
-            y=low if door else low-grow
-            top=high+grow
-            if arch:
-                rise=.40 if barn else .34
-                n=10 if near else 6
-                crown=[(u-a*cos(tau*k/(2*n)),high-rise+(rise+grow)*sin(tau*k/(2*n)),d) for k in range(n+1)]
-            else: crown=[(u-a,top,d),(u+a,top,d)]
-            return [(u-a,y,d),*crown,(u+a,y,d)]+([] if door else [(u-a,y,d)])
-        if far:
-            f.board(u,(low+high)/2,.018,w+2*spread,high-low+spread,casing,shade(trim,.85))
-            return depth
-        if near:
-            if arch: # fill the corners above the curve, then vary the stones around it
-                arc=line(0,0)[1:-1]
-                for k in range(len(arc)-1):
-                    a,b=arc[k:k+2]
-                    ps=[a,(a[0],high,0),(b[0],high,0),b]
-                    if abs(b[1]-high)<1e-6: ps.pop(2)
-                    if abs(a[1]-high)<1e-6: ps.pop(1)
-                    f.panel(ps,wall,tone)
-            f.strip(line(spread,-.008),line(spread-.018,out),casing,trim,(.69,.97))
-            f.strip(line(0,out),line(0,depth),casing,trim,(.87,.52))
-        if arch:
-            outer,inner=line(spread-.018,out),line(0,out)
-            for i in range(len(outer)-1):
-                f.strip(outer[i:i+2],inner[i:i+2],casing,shade(trim,(.97,.87,.91,1.02)[i%4]))
-        else:
-            f.strip(line(spread-.018,out),line(0,out),casing,trim,(1,.91))
-        return depth
-
-    def window(f,u,low,w,high):
-        d=surround(f,u,low,w,high)
-        hh=high-low
-        y=(low+high)/2
-        f.panel([(u-w/2,low,d),(u-w/2,high,d),(u+w/2,high,d),(u+w/2,low,d)],PANE,'374249',
-                ((0,1),(0,0),(1,0),(1,1)))
-        if col or terra:
+    x,z=w/2,d/2
+    m.masonry(0,-.58,0,w+.08,1.56,d+.08,STONE,'8b8474')
+    dw=1.70 if barn else .83
+    for s in (-1,1):
+        ps=[(-x,.2,s*z),(-x,e,s*z),(x,e,s*z),(x,.2,s*z)]
+        m.patch(ps if s<0 else ps[::-1],wall,tone,((0,1),(0,0),(4,0),(4,1)) if wall==STONE else ((0,1),(0,0),(2,0),(2,1)))
+        ps=[(s*x,.2,-z),(s*x,.2,z),(s*x,e,z),(s*x,h,0),(s*x,e,-z)]
+        across,up=(3,2.6) if wall==STONE else (3,4.75) # courses of stone as high as on the front, not stretched to the ridge
+        m.poly(ps if s<0 else ps[::-1],wall,tone,uv=((0,(h-.2)/up),(across,(h-.2)/up),(across,(h-e)/up),(across/2,0),(0,(h-e)/up)))
+        if lod<2 and place in ('glen','col'):
+            for corner in (-1,1):
+                for i in range(8):
+                    m.box(s*(x-.066),.33+i*.32,corner*(z-.049),.22 if i%2 else .37,.277,.35 if i%2 else .24,CONCRETE,'a79f92')
+    if place in ('jarvi','fjell') and lod<2:
+        for f in range(1,12):
             for s in (-1,1):
-                # Hinged shutters. The slatted green ones keep the heat out in Terra Rossa.
-                angle=.32 if s*f.nz*u<0 else .079
-                leaf=f.hinged(u+s*(w*.5+.12),.10,s*angle if near else 0)
-                a=s*w*.235
-                leaf.board(a,y+.02,0,w*.47,hh+.06,WOOD,paint,.079 if near else 0,free=near)
-                if near:
-                    if terra:
-                        for k in range(-3,4):
-                            leaf.louvre(a,y+.018+k*hh*.121,.005,w*.385,hh*.108,shade(paint,1.15))
-                    else:
-                        for k in (-1,1): leaf.board(a,y+k*hh*.33,.027,w*.41,.085,WOOD,shade(paint,1.24),.03)
-                        leaf.brace(a-s*.16,y-.38,a+s*.16,y+.38,.033,.079,shade(paint,1.16),.036)
-                    for k in (-1,1): leaf.board(s*.068,y+k*hh*.39,.039,.164,.044,ZINC,iron)
-        if far: return
-        sash='f1e6cc' if not fjell else trim
-        if near:
-            f.board(u,y,d+.014,.049,hh,WOOD,sash,.014)
-            for k in ((-.17,.17) if glen or jarvi else (.08,)):
-                f.board(u,y+hh*k,d+.018,w,.036,WOOD,sash,.014)
-        else:
-            f.board(u,y,d+.014,.045,hh,WOOD,sash)
-        f.board(u,low-.053,.182,w+.34,.11,CONCRETE if glen or terra else WOOD,
-                trim,.25 if near else 0)
-        if near:
-            f.board(u,high+.094,.125,w+.31,.107,CONCRETE if glen or terra else WOOD,trim,.13)
-            if fjell:
-                f.board(u,low+.017,.194,w+.29,.061,SNOW,'e3e9ee',.12)
-
-    sill,rise=foot+.025,.18
-
-    def stone_step(f,u,w,top,out):
-        # Continue the courses of the foundation under the projecting stone flags.
-        bottom,cap=base+.01,top-.06
-        m.masonry(*f.at(u,(bottom+cap)/2,(out-.03)/2),w,cap-bottom,out-.01,STONE,'938a7a',tile=1.9)
-        f.board(u,top-.03,out,w,.06,CONCRETE,'ab9f8e',out+.18)
-
-    def along_wall(f,u,level,out,count,stone=False):
-        # The last steps turn under the window without reaching further into the road.
-        bottom=base+.01
-        for i in range(count):
-            centre=u-.23*(i+.5)
-            top=level-(i+1)*rise
-            if stone: stone_step(f,centre,.23,top,out)
-            else: f.board(centre,(top+bottom)/2,out,.23,top-bottom,CONCRETE,'a1947c',out+.01)
-
-    def steps(f,u,w,count,run):
-        # The sill sits on solid steps. The hillside hides the lower treads on level plots.
-        f.board(u,sill-rise/2,.12,w,rise,WOOD if jarvi else CONCRETE,'a2927a',.14)
-        if fjell and not barn: u,w=u+.23,w+.46 # a place to rest the skis
-        for i in range(count):
-            top=sill-(i+1)*rise
-            out=.12+(i+1)*run
-            f.board(u,(top+base)/2,out,w,top-base,CONCRETE,'a39885',run+(.08 if i==0 else 0))
-        if count<3: along_wall(f,u-w/2,top,out,3-count)
-
-    def yard_steps(f,u,w,low):
-        # Recess the loading sill into the doorway and stand it above the uphill bank.
-        out=.60 if col else .35 if jarvi else .45
-        landing=low+.025
-        if col:
-            stone_step(f,u,w,landing,out)
-        elif far:
-            f.board(u,(landing+base)/2,out,w,landing-base,CONCRETE,'a1947c',out-.04)
-        else:
-            f.board(u,landing-rise/2,out,w,rise,WOOD if jarvi else CONCRETE,'a2927a',out+.18)
-            top,bottom=landing-rise,base+.01
-            f.board(u,(top+bottom)/2,out,w,top-bottom,CONCRETE,'a1947c',out+.01)
-        if far: return
-        along_wall(f,u-w/2,landing,out,10,stone=col)
-        if col:
-            # A low iron handrail on the exposed flight, leaving the landing clear.
-            def rail(step,height):
-                return f.at(u-w/2-.23*(step+.5),landing-rise*(step+1)+height,out-.05)
-            for i in (0,4,9):
-                m.beam(rail(i,-.025),rail(i,.94),.022,.022,ZINC,iron,sides=5,closed=False)
-            m.beam(rail(-.23,.94),rail(9.23,.94),.029,.029,ZINC,iron,sides=6)
-            if near: m.beam(rail(0,.44),rail(9,.44),.014,.014,ZINC,iron,sides=5,closed=False)
-
-    def entrance(f,u,low,w,high,front):
-        d=surround(f,u,low,w,high,True)
-        top=high-(.40 if barn else .34) if terra and not far else high
-        if terra and not far:
-            n=10 if near else 6
-            arc=[(u-w/2*cos(tau*k/(2*n)),top+(high-top)*sin(tau*k/(2*n)),d) for k in range(n+1)]
-            f.panel(arc,GLASS,'322c23')
-            if near:
-                for k in (2,4,6,8):
-                    a,y,_=arc[k]
-                    f.beam((u,top,d+.014),(a,y,d+.014),.017,WOOD,trim,4)
-        hh=top-low
-        y=(low+top)/2
-        door=paint if front else shade(paint,.84)
-        f.board(u,y,d,w,hh,WOOD,shade(door,.64) if near else door)
-        if far and not (barn and jarvi): return
-        if not front: yard_steps(f,u,w+.36,low)
-        elif not far and (barn or not col): # the chalet has a deck and steps of its own
-            if fjell or jarvi: steps(f,u,w+.36,1,.23)
-            else: steps(f,u,w+.36,2,.17)
-        if near and not barn:
-            # A sheet-metal lamp over a gold glass shade beside the door.
-            v=-.777
-            f.board(v,1.91,.099,.11,.296,ZINC,iron,.11)
-            f.beam((v,2.0,.087),(v,2.0,.248),.019,ZINC,iron)
-            m.surface([(*f.at(v,1.745,.218),.055,.055),(*f.at(v,1.929,.218),.087,.087)],6,LAMP,'eab16a',caps=False)
-            m.surface([(*f.at(v,1.921,.218),.12,.12),(*f.at(v,2.011,.218),.028,.028)],6,ZINC,iron)
-            m.beam(f.at(v,1.73,.218),f.at(v,1.766,.218),.052,.072,ZINC,iron,sides=6)
-        for s in ((-1,1) if barn else (1,)):
-            a,b=(u+s*w*.25,w*.5) if barn else (u,w)
-            if near:
-                for i in range(6):
-                    f.board(a+b*((i+.5)/6-.5),y,d+.009,b/6-.009,hh-.018,WOOD,shade(door,.94+.11*sin(i*7+s)))
-                for at in (low+.26,top-.26):
-                    f.board(a,at,d+.054,b-.04,.144,WOOD,shade(door,1.15),.044)
-                    f.board(a+s*b*.32,at,d+.073,b*.35,.056,ZINC,iron,.017)
-                f.board(a-s*b*.39,y+.023,d+.053,.064,.195,ZINC,iron,.04)
-                f.board(a-s*b*.34,y+.054,d+.088,.134,.038,ALLOY,'bc925d',.05)
-            if barn:
-                brace=trim if jarvi else shade(door,1.24)
-                for k in ((-1,1) if jarvi else (1,)):
-                    span=k*s*b*.427
-                    f.brace(a+span,low+.28,a-span,top-.28,d+.066+.009*k,.13,brace,.052 if near else 0)
-            elif near:
-                f.board(a,y+.405,d+.024,b*.57,.39,WOOD,shade(door,1.25),.016)
-                f.board(a,y+.405,d+.03,b*.49,.30,GLASS,'394141')
-                f.board(a,y+.405,d+.04,.034,.30,WOOD,trim)
-        if barn and not far:
-            f.board(u,y,d+.08,.041,hh,WOOD,iron)
-            if not terra:
-                f.board(u,high+.147,.125,w+.57,.095,ZINC,iron,.135 if near else 0)
-                if near:
-                    for v in (-.42,-.12,.12,.42):
-                        f.board(u+w*v,high+.074,.142,.074,.21,ZINC,'625b4e',.035)
-
-    # Roof edges and the things that break the skyline.
-    def verge(f):
-        # The fascia follows the pitch all the way round the end of the roof.
-        r=z+over
-        peak=h+.225 if fjell else h+.12
-        line=[(-r,peak-slope*r,over-.02),(0,peak,over-.02),(r,peak-slope*r,over-.02)]
-        board=CONCRETE if glen else WOOD
-        under=[(u,y-(.29 if fjell else .17),out) for u,y,out in line]
-        f.strip(line,under,board,trim,(1,.83))
-        if far: return
-        f.strip(under,[(u,y,out-.085) for u,y,out in under],board,trim,(.71,.48))
-        if near:
-            f.strip([(u,y+.018,out+.01) for u,y,out in line],
-                    [(u,y-.045,out+.01) for u,y,out in line],SNOW if fjell else board,
-                    'eef3f7' if fjell else shade(trim,1.09))
-            if jarvi:
-                f.board(0,h-.17,over-.001,.085,.69,WOOD,trim,.055)
-                f.board(0,h-.31,over,.92,.068,WOOD,trim,.055)
-            if fjell:
-                # The bargeboards cross at the ridge and end in two upturned tips.
-                for s in (-1,1):
-                    pts=[(-.91,h-.91*slope-.034),(-.91,h-.91*slope+.12),(.36,h+.36*slope+.18),(.26,h+.26*slope-.026)]
-                    f.panel([(u*s,y,over-(.005 if s==1 else 0)) for u,y in pts[::s]],WOOD,trim)
-
-    def roof_half(f):
-        r=x+over
-        edge=e-slope*over
-        thick=.225 if fjell else .12
-        points=[(-r,edge,over),(-r,h,-z),(r,h,-z),(r,edge,over)]
-        uv=[(u/2.05,(out+z)*hypot(1,slope)/2.05) for u,_,out in points]
-        top=uv
-        if fjell:
-            top=[(.50+.46*u/r,.08+.84*(out+z)/(z+over)) for u,_,out in points]
-        if terra:
-            # Ten pans per repeat. The half-round covers below sit over the joints.
-            pans=round(2*r/.216)
-            rows=round(hypot(z+over,h-edge)/.23)
-            top=[(((u+r)*pans/(2*r)-.5)/10,(out+z)*rows/(9*(z+over))) for u,_,out in points]
-        f.panel([(u,y+thick,out) for u,y,out in points],roof,[shade(slates,k) for k in (.91,1,1,.92)],top)
-        f.panel(points[::-1],WOOD,'645141',uv[::-1])
-        f.board(0,edge+.035,over,r*2,.17,WOOD,trim,.073 if near else 0,free=near)
-        if fjell:
-            # A lip of snow, thinner where the wind has caught it.
-            count=(22,9,1)[lod]
-            for i in range(count):
-                a,b=r*(2*i/count-1),r*(2*(i+1)/count-1)
-                f.panel([(a,edge+.081+.035*sin(i*5),over+.027),(a,edge+thick,over),
-                         (b,edge+thick,over),(b,edge+.081+.035*sin((i+1)*5),over+.027)],
-                        SNOW,['b8cad5','f0f4fa','f0f4fa','b8cad5'])
-                if near and i%4==1:
-                    for k in range(i%3+1):
-                        at=a+.05+.068*k
-                        m.beam(f.at(at,edge+.075,over+.02),f.at(at,edge-.08-.095*sin(i+2*k),over+.018),
-                               .029,.002,SNOW,'c3dce3',sides=4,closed=False)
-        if far: return
-        if near and terra:
-            # Ends of the half-round clay tiles. Only the last course breaks the silhouette.
-            for i in range(pans):
-                u=r*((2*i+1)/pans-1)
-                end=[(u-.080*cos(tau*k/8),edge+.105+.075*sin(tau*k/8),over+.048) for k in range(5)]
-                f.strip([(v,y+.152*slope-.066,d-.20) for v,y,d in end],end,TILE,shade(slates,1+.08*sin(i*4)))
-                f.panel(end,TILE,'794331')
-        elif not (fjell or terra):
-            metal='54595a'
-            f.beam((-r,edge-.02,over+.007),(r,edge-.02,over+.007),.046,ZINC,metal,6 if near else 4)
-            if near:
-                u=x-.21
-                path=[(u,edge,over+.007),(u,edge-.13,over+.007),(u,edge-.29,.089),(u,.21,.089),(u,.12,.21)]
-                for a,b in zip(path,path[1:]): f.beam(a,b,.041,ZINC,metal,6)
-                for y in (.42,1.90): f.board(u,y,.136,.106,.057,ZINC,'838076',.105)
-        if near and (terra or col):
-            half=4 if barn else 3
-            for i in range(-half,half+1):
-                u=i*x/(half+.15)
-                f.beam((u,e-.056,0),(u,edge-.016,over-.043),.096,WOOD,'7c593e',4)
-                f.board(u,edge-.025,over-.025,.122,.129,END,'977658')
-
-    def dormer(f,u):
-        # The two little upstairs rooms of the croft have slate cheeks and their own ridges.
-        out=-.48
-        base=e+.12-slope*out
-        top=base+.71
-        peak=top+.32
-        back=-(peak-e-.10)/slope
-        f.panel([(u-.48,base,out),(u-.48,top,out),(u,peak,out),(u+.48,top,out),(u+.48,base,out)],PLASTER,trim)
-        for s in (-1,1):
-            cheek=[(u+s*.48,base,out),(u+s*.48,top,out),(u+s*.48,top,back)][::s]
-            f.panel(cheek,SLATE,slates,[(d/2,-y/2) for _,y,d in cheek])
-            cap=[(u+s*.57,top-.06,out+.095),(u,peak,out+.095),(u,peak,back),(u+s*.57,top-.06,back)][::s]
-            f.panel(cap,SLATE,slates,[(d/2,abs(a-u)*.60) for a,y,d in cap])
-        f.board(u,base+.37,out+.021,.66,.52,GLASS,'434d52')
-        if not far:
-            f.board(u,base+.37,out+.036,.042,.52,WOOD,trim)
-            f.board(u,base+.37,out+.039,.66,.043,WOOD,trim)
-            f.board(u,base+.065,out+.079,.87,.089,CONCRETE,trim,.081)
-            for s in (-1,1):
-                f.beam((u,peak+.038,out+.091),(u+s*.575,top-.02,out+.091),.05,WOOD,trim,4)
-
-    def ridge_vent():
-        # The red barn ventilates the hay through a little four-sided lantern on the ridge.
-        if not far:
-            for u in (-.39,.39):
-                for v in (-.39,.39): m.masonry(u,h+.251,v,.129,.36,.129,WOOD,trim)
-        for nx,nz in ((0,-1),(0,1),(1,0),(-1,0)):
-            f=HouseFace(m,nx,nz,.41)
-            f.board(0,h+.086,0,.82,.693,WOOD_RED,tone)
-            f.board(0,h+.318,.014,.65,.204,WOOD,'402e26')
-            if not far:
-                for i in range(3): f.board(0,h+.267+.055*i,.025,.65,.026,WOOD,trim)
-                f.board(0,h+.424,.088,.995,.076,WOOD,trim)
-            f.panel([(-.499,h+.453,.089),(0,h+.607,-.41),(.499,h+.453,.089)],SLATE,slates,
-                    [(0,.29),(.31,0),(.62,.29)])
-
-    def chimney(u):
-        # Match the smoke positions in src/gfx/props/layout.ts, including at a distance.
-        top=5.5 if barn else 5
-        c=.49-.146 if glen else .49
-        body=PLASTER if terra or jarvi else STONE
-        m.masonry(u,top-(.74 if far else .93),c,.498,1.48 if far else 1.22,.56,body,'e5cbb0' if terra else 'aaa392',tile=1.3)
-        if far: return
-        m.masonry(u,top-.296,c,.592,.105,.66,SLATE,'787572',tile=1.6)
-        if glen:
-            sides=8 if near else 5
-            rim=[(cos(tau*i/sides),-sin(tau*i/sides)) for i in range(sides)]
-            for v in (-.146,.146):
-                m.beam((u,top-.25,c+v),(u,top-.004 if near else top,c+v),.098,.078,TILE,'aa6547',sides=sides,closed=False)
-                if near:
-                    m.beam((u,top-.058,c+v),(u,top,c+v),.096,.10,TILE,'ae714e',sides=8,closed=False)
-                m.poly([(u+.08*a,top-.003,c+v+.08*b) for a,b in rim],PLAIN,'332723',uv=rim)
-        elif terra:
-            m.box(u,top-.178,c,.4,.15,.44,PLAIN,'4d352b')
-            if near:
-                for a in (-.19,.19):
-                    for b in (-.226,.226):
-                        m.box(u+a,top-.174,c+b,.092,.148,.098,PLASTER,trim)
-            m.masonry(u,top-.054,c,.594,.108,.66,TILE,slates)
-        else:
-            m.box(u,top-.165,c,.32,.17,.39,ZINC,'46464a')
-            m.box(u,top-.046,c,.57,.092,.59,SNOW if fjell else ZINC,'e7eaf3' if fjell else '6d6d66')
-
-    # Things left outside the house.
-    def flower_box(f,u,y):
-        f.board(u,y,.283,1.08,.18,WOOD,'895238',.258 if near else 0)
-        if not near:
-            f.board(u,y+.14,.242,1,.16,WOOD,'6f793b')
-            for j in (-.29,0,.29): f.board(u+j,y+.21,.257,.141,.078,PLAIN,'ba4734')
-            return
-        f.board(u,y+.068,.295,1.11,.055,WOOD,'b77947',.077)
-        rng=Random(481 if u>0 else 967)
-        for i in range(13):
-            v=u+rng.uniform(-.47,.47)
-            a=rng.uniform(.115,.18)
-            high=y+rng.uniform(.14,.32)
-            for _ in range(2):
-                tilt=rng.uniform(-.077,.077)
-                leaf=[(v,y+.075,a),(v+tilt-.044,high,a+.036),(v+tilt*1.21,high+.045,a+.055),
-                      (v+tilt+.055,high,a+.036)]
-                f.panel(leaf,PLAIN,['34411f','697731','8d9d44','455d23'])
-            if i%2:
-                hue=rng.choice(('bb2d32','f35d49','e4ad37'))
-                f.panel([(v-.045,high,a+.113),(v-.04,high+.06,a+.096),(v+.027,high+.083,a+.078),
-                         (v+.065,high+.017,a+.105),(v,high-.03,a+.118)],PLAIN,hue)
-
-    def gallery(f):
-        # A low covered porch. The rail turns along each side and leaves room for the front steps.
-        span=x-.39
-        edge=e-.52
-        width=span+.15
-        back=e-slope*over+.029
-        awning=[(-width,edge,1.20),(-width,back,over-.03),(width,back,over-.03),(width,edge,1.20)]
-        f.panel(awning,SLATE,slates,[(u/1.95,v/1.95) for u,_,v in awning])
-        if far:
-            m.masonry(0,(base+.14)/2,-z-.57,span*2+.10,.14-base,1.06,STONE,'9c907c',tile=1.9)
-            f.board(0,.074,1.13,span*2+.14,.29,WOOD,trim)
-            f.board(0,edge-.05,1.19,span*2+.32,.19,WOOD,trim)
-            for s in (-1,1):
-                f.board(s*span,edge/2,1.07,.15,edge,WOOD,trim)
-                f.board(s*(span+.78)/2,.84,1.08,span-.74,.32,WOOD,trim)
-                f.panel([(s*span,.84,.0),(s*span,1,.0),(s*span,1,1.1),(s*span,.84,1.1)][::-s],WOOD,trim,[(0,0),(0,1),(1,1),(1,0)])
-            return
-        # Recess the stairs between two stone footings, inside the canopy.
-        gap,outer,deck=.71,span+.05,sill-.088
-        steps(f,0,2*gap,6,.187)
-        under=[(u,y-.078,d) for u,y,d in awning]
-        f.panel(under[::-1],WOOD,'6d4f36',[(u/1.95,v/1.95) for u,_,v in under[::-1]])
-        f.strip(under,awning,WOOD,trim,(.75,.93))
-        f.board(0,edge-.054,1.21,span*2+.33,.158,WOOD,trim,.121,free=True)
-        for side in (-1,1):
-            m.masonry(side*(outer+gap)/2,(base+deck)/2,-z-.57,outer-gap,deck-base,1.06,STONE,'9c907c',tile=1.9)
-            f.board(side*(outer+gap+.04)/2,(deck+sill)/2,1.14,outer-gap+.04,sill-deck,WOOD,trim,1.17)
-            mid=side*(span+.78)/2
-            for u in (span,.78):
-                f.board(side*u,edge/2+.10,1.083,.125,edge-.18,WOOD,trim,.148,free=True)
-                if near: f.beam((side*u,edge-.61,1),(side*(u+(.51 if u==.78 else -.51)),edge-.096,1),.067,WOOD,trim,4)
-            for y in (.33,.96):
-                f.board(mid,y,1.097,span-.74,.089,WOOD,'bf9265',.13,free=True)
-                f.beam((side*span,y,0),(side*span,y,1.05),.07,WOOD,trim,4)
-            flower_box(HouseFace(m,0,-1,z+.953),mid,1.09)
-            n=9 if near else 5
-            for k in range(n):
-                u=side*(.81+(span-.84)*(k+.5)/n)
-                f.board(u,.64,1.051,.114 if near else .18,.61,WOOD,trim,.057 if near else 0,free=True)
-                if near: f.board(u,.65,1.063,.163,.29,WOOD,'b48a61')
-
-    def woodpile(f):
-        # Short lengths of firewood, end grain out, sheltered by the gable.
-        f.board(0,(base+.204)/2,.238,1.02,.204-base,CONCRETE,'8a847a',.198)
-        for j in range(3):
-            for k in range(5-j):
-                v=(k-(4-j)/2)*.17
-                y=.286+j*.143
-                a=.236+.032*cos(k*3+j)
-                if k==0 or k==4-j or j==2: f.beam((v,y,0),(v,y,a),.086,BARK,'745b46',6)
-                f.panel([(v+.085*sin(tau*i/6),y+.085*cos(tau*i/6),a) for i in range(6)],END,
-                        shade('c49b6a',1+.12*sin(k-j*3)),[(.5+.48*sin(tau*i/6),.5-.48*cos(tau*i/6)) for i in range(6)])
-
-    def skis(f):
-        # Two painted runners propped up by the door. Flat blades curl up at the tips.
-        for i in (0,1):
-            left,right=[],[]
-            for y,out,w in ((sill-rise,.286,.059),(.89,.18,.047),(1.71,.073,.065),(1.85,.11,.073),(1.93,.181,.018)):
-                u=.838+.155*i+.153*y
-                left.append((u-w,y,out))
-                right.append((u+w,y,out))
-            f.strip(left,right,WOOD,paint if i else 'd7a55d')
-            f.strip([(u+.043,y,out+.005) for u,y,out in left[2:4]],[(u-.043,y,out+.005) for u,y,out in right[2:4]],WOOD,trim)
-            edge=left+right[::-1]+left[:1]
-            f.strip([(u,y,out-.025) for u,y,out in edge],edge,WOOD,trim,(.65,.96))
-            u=.975+.155*i
-            f.board(u,.891,.239,.107,.245,ZINC,iron,.074)
-            for y in (.81,.95): f.board(u,y,.263,.126,.048,ALLOY,'988a6e',.044)
-
-    def vine(f):
-        # A vine trained on wires at the warm end of the house.
-        bark='795537'
-        for j in range(3): f.board(0,.72+j*.61,.07,1.37,.023,ZINC,iron)
-        f.brace(.09,base+.05,-.1,.43,.121,.077,bark,.037)
-        for s in (-1,1):
-            f.board(s*.68,(2.025+base)/2,.067,.057,2.025-base,WOOD,bark,.027)
-            f.brace(-.09,.36,s*.53,1.93,.104+s*.01,.047,bark)
-        f.brace(.26,1.28,-.43,1.94,.118,.038,bark)
-        rng=Random(6 if barn else 29)
-        for j in range(12):
-            t=.48+.138*j
-            u=(t-.3)*(.31 if j%2 else -.33)-.07+.092*sin(3.7*j)
-            if j>=8:
-                u=(-.54,.4,-.22,.07)[j-8]
-                t=1.8+.18*sin(j)
-            for _ in range(4 if near else 1):
-                a=u+rng.uniform(-.16,.16)
-                y=t+rng.uniform(-.137,.137)
-                d=rng.uniform(.13,.26)
-                w=rng.uniform(.083,.153) if near else .218
-                theta=rng.uniform(-1.47,1.47)
-                p,q=w*cos(theta),w*sin(theta)
-                leaf=[(a+p*l-q*b,y+q*l+p*b,d+v) for l,b,v in
-                      ((-.26,-1.29,0),(-1,.12,.042),(-.24,.51,.017),(.67,.48,.034),(.93,-.11,.033))]
-                f.panel(leaf,PLAIN,['445329','586a28','8c963c','787e32','54602f'])
-
-    def store_windows(f,centres,low,w,high):
-        # Unlit stores under the loft. Narrow slits in the byre, ventilated shutters
-        # on the drying barn, and solid shutters on the room where tools are kept.
-        for u in centres:
-            d=surround(f,u,low,w,high)
-            y,hh=(low+high)/2,high-low
-            f.board(u,y,d,w,hh,WOOD,'302c29')
-            if barn and glen:
-                if not far: f.board(u,high+.069,.135,w+.24,.124,CONCRETE,trim,.144 if near else 0)
-                continue
-            if not barn:
-                for s in (-1,1):
-                    v=u+s*w*.248
-                    f.board(v,y,d+.017,w*.465,hh-.042,WOOD,paint)
-                    if near:
-                        for k in (-1,1):
-                            f.board(v,y+k*hh*.34,d+.046,w*.442,.085,WOOD,shade(paint,1.23),.03)
-                            f.board(v+s*.139,y+k*hh*.34,d+.065,.191,.041,ZINC,iron)
-                        if not terra:
-                            f.brace(v+s*.17,low+.17,v-s*.17,high-.17,d+.05,.084,shade(paint,1.2),.031)
-                        else:
-                            for k in range(5):
-                                f.louvre(v,y+(k-2)*.073,d+.02,.39,.062,shade(paint,1.19))
-            elif not far:
-                for i in range(4):
-                    v=(i-1.5)*.194
-                    if terra or fjell or jarvi:
-                        f.louvre(u,y+v*hh,d+.021,w,.104,trim if jarvi else paint)
-                    else:
-                        f.board(u+v*w,y,d+.05,.072,hh,WOOD,trim,.04 if near else 0)
-            if near:
-                f.board(u,low-.061,.152,w+.28,.096,CONCRETE if glen or terra else WOOD,trim,.211)
-
-    # Under the ridge.
-    def end_wall(f,side):
-        low,high=foot+course*(6 if barn else 4),foot+course*9
-        w=.205 if glen and barn else .72 if barn else 1.04
-        centres=(-z*.52,z*.52) if barn else (side*.37,)
-        holes=[(u-w/2,u+w/2,low,high) for u in centres]
-        cladding(f,z,True,holes)
-        store_windows(f,centres,low,w,high)
-        if not barn and side<0 and not far and (col or terra):
-            flower_box(f,centres[0],low-.132)
-
-    def oculus(f):
-        # A ring of clay brick round the little vent in the plaster.
-        y=e+.639
-        n=(16,10,6)[lod]
-        def ring(r,d):
-            return [(r*sin(tau*j/n),y+r*cos(tau*j/n),d) for j in range(n+1)]
-        f.panel(ring(.321,.021)[:-1],WOOD,'332b25')
-        outer,inner=ring(.455,.092),ring(.32,.092)
-        if near:
-            f.strip(ring(.455,-.012),outer,TILE,slates,(.75,.92))
-            f.strip(inner,ring(.32,.018),TILE,slates,(.92,.61))
-        f.strip(outer,inner,TILE,'bc7552')
-        if not far:
-            for j in (-1,0,1):
-                hh=.315 if j==0 else .263
-                f.board(j*.18,y,.047,.044,2*hh,ZINC,iron)
-            f.board(0,y,.061,.66,.041,ZINC,iron)
-
-    def loft(f,side):
-        """At the ends the gable is all timber in the mountains, stone down to the eaves in Glen."""
-        timber=col or fjell or jarvi
-        mat=WOOD if col else wall
-        colour='8b5e41' if col else tone
-        for s in (-1,1):
-            ps=[(0,e),(0,h),(s*z,e)][::s]
-            uv=[(-y/1.55,u/1.55) if jarvi or col else (u/2.1,-y/2.1) for u,y in ps]
-            f.panel(ps,mat,[shade(colour,k) for k in ((1,.70,.67) if not far else (.90,.81,.90))[::s]],uv)
-        if not far and timber:
-            f.board(0,e-.07,.116,z*2+.16,.17,WOOD,trim,.14)
-            if near and not fjell:
-                for j in range(-7,8):
-                    u=j*z/8
-                    if abs(u)<(.67 if barn else .41): continue
-                    hh=h-e-slope*abs(u)-.02
-                    f.board(u,e+hh/2,.032,.038,hh,mat,shade(colour,1.16),.032)
-            if col:
-                for u in (-z*.69,0,z*.69):
-                    y=h-slope*abs(u)-.13
-                    f.board(u,y-.051,.55,.23,.23,END,'a87951',.57)
-        verge(f)
-        if terra and (not barn or side>0):
-            oculus(f)
-            return
-        width,height=(1.26,1.12) if barn else (.71,.62)
-        y=e+height/2+(.18 if barn else .36)
-        f.board(0,y,.06,width+.16,height+.16,WOOD,trim,.09 if near else 0)
-        f.board(0,y,.072,width,height,WOOD,'342b26')
-        if barn:
-            for s in (-1,1):
-                a=s*width*.252
-                f.board(a,y,.096,width*.46,height-.045,WOOD,paint,.028 if near else 0)
-                if not far:
-                    f.brace(a+s*.234,y-.4,a-s*.234,y+.4,.134,.102,trim,.04 if near else 0)
-                    for b in (-.4,.4): f.board(a,b+y,.14,width*.462,.086,WOOD,trim)
-        elif not far:
-            for k in range(5):
-                f.louvre(0,y+(k-2)*.109,.079,width,.076,trim)
-        if col and barn and side<0 and not far:
-            # A pulley on the projecting centre beam for lifting hay to the loft.
-            f.beam((-.046,h-.352,.411),(.046,h-.352,.411),.105,ZINC,iron,7)
-            if near:
-                for u in (-.05,.05): f.board(u,h-.272,.442,.025,.233,ZINC,iron,.073)
-                f.beam((0,h-.35,.512),(0,e+.52,.517),.016,WOOD,'bfa076',4)
-                f.beam((0,h-.35,.31),(0,e+.28,.312),.016,WOOD,'987447',4)
-        if near and glen and side>0: woodpile(f)
-        if near and barn and side<0:
-            # The ladder leans against the sill of the hay door.
-            bottom=base+.04
-            for s in (-1,1): f.beam((s*.286,bottom,.268),(s*.286,e+.25,.149),.047,WOOD,'ae845b',5)
-            for j in range(-5 if col else -3,10):
-                at=.24+j*.298
-                out=.149+.119*(e+.25-at)/(e+.25-bottom)
-                f.beam((-.30,at,out),(.30,at,out),.035,WOOD,'c9a477',5)
-
-    # Two windows flank each entrance. The red barn opens onto a raised loading dock at the back.
-    low=foot+3*course
-    high=foot+(8 if barn else 9)*course
-    w=(.92 if jarvi else .85) if barn else (.98 if col else .84)
-    at=x*.585 if barn else x*.596
-    dw=2.31 if barn else .99
-    top=foot+9*course if fjell else (2.36 if barn else 2.21)
+                if place=='jarvi':
+                    for i in range(4):
+                        m.box((f-6)*w/12,.27+i*.57,s*(z+.006),.026,.57,.025,WOOD_RED,'995043')
+                else:
+                    y=.22+f*.205
+                    excluded=[]
+                    if s<0 and y<2.11:
+                        excluded.append((-dw/2-.13,dw/2+.13))
+                    if 1.01<y<1.98:
+                        for wx in (-w*.30,w*.30):
+                            excluded.append((wx-.46,wx+.46))
+                    begin=-x
+                    for low,high in sorted(excluded):
+                        if low>begin:
+                            m.beam((begin,y,s*z),(low,y,s*z),.112,.112,WOOD,'9a785b',sides=7,cap=END)
+                        begin=high
+                    m.beam((begin,y,s*z),(x,y,s*z),.112,.112,WOOD,'9a785b',sides=7,cap=END)
+    over=.31 if place!='col' else .59
     for side in (-1,1):
-        f=HouseFace(m,0,side,z)
-        front=side<0
-        holes=[(v-w/2,v+w/2,low,high) for v in (-at,at)]
-        if front or (jarvi and barn):
-            threshold,head=(foot,top) if front else (.76,2.49)
-            holes.append((-dw/2,dw/2,threshold,head))
-            entrance(f,0,threshold,dw,head,front)
-        elif barn and (glen or col):
-            # A smaller ledged door to the yard, just beside the centre.
-            a=.22 if glen else -.15
-            threshold=.52
-            y=threshold+.96
-            holes.append((a-.443,a+.443,threshold,threshold+1.92))
-            d=surround(f,a,threshold,.886,threshold+1.92,True)
-            f.board(a,y,d,.886,1.92,WOOD,shade(paint,.84))
-            if near:
-                f.brace(a-.35,y-.63,a+.35,y+.63,d+.055,.11,paint,.048)
-                for k in (-1,1):
-                    f.board(a,y+.675*k,d+.059,.87,.127,WOOD,paint,.07)
-                    f.board(a-.31,y+.675*k,d+.073,.33,.036,ZINC,iron)
-                f.board(a+.35,y-.04,d+.064,.08,.16,ZINC,iron,.06)
-            yard_steps(f,a,1.11,threshold)
-        elif glen or col:
-            # On the small houses the bank can reach almost a metre up the back.
-            bottom=foot+4*course
-            holes.append((-.52,.52,bottom,high))
-            store_windows(f,(0,),bottom,1.04,high)
-        elif terra and not far: vine(f)
-        elif fjell and near: woodpile(f)
-        cladding(f,x,False,holes)
-        for u in (-at,at):
-            window(f,u,low,w,high)
-            if not far and not barn and ((terra and front) or (jarvi and (front or u>0))):
-                flower_box(f,u,low-.129)
-        roof_half(f)
-        if front and not barn:
-            if glen:
-                for u in (-at,at): dormer(f,u)
-            if col: gallery(f)
-            if near and fjell: skis(f)
-        g=HouseFace(m,side,0,x)
-        end_wall(g,side)
-        loft(g,side)
-        if not far:
-            if jarvi:
-                for end in (-1,1):
-                    f.board(end*(x-.065),(foot+e-.064)/2,.04,.21,e-foot-.064,WOOD,trim,.21,free=True)
-            if glen:
-                courses=8 if near else 1
-                height=(e-foot-.103)/courses
-                for end in (-1,1):
-                    for j in range(courses):
-                        m.masonry(side*(x-.127),foot+height*(j+.5),end*(z-.127),
-                                  .36 if j%2 else .49,height-.017,.49 if j%2 else .36,
-                                  CONCRETE,shade('c9bfaa',1+.08*sin(7*j+side)))
-    if not fjell:
-        m.beam((-x-over,h+.117,0),(x+over,h+.117,0),.091,.091,roof,slates,sides=(8,5,4)[lod])
-    chimney(2.32 if barn else 1.87)
-    if glen and not barn: chimney(-1.87)
-    if jarvi and barn: ridge_vent()
+        edge, ridge = side*(z+over),0.
+        ps=[(-x-over,e-.13,edge),(-x-over,h+.12,ridge),(x+over,h+.12,ridge),(x+over,e-.13,edge)]
+        m.patch(ps if side<0 else ps[::-1],roof,rtone,((0,2.1),(0,0),(4,0),(4,2.1)))
+        m.box(0,e-.14,edge,w+over*2,.16,.11,WOOD,trim)
+        if lod==0:
+            m.beam((-x-over,e-.19,edge),(x+over,e-.19,edge),.040,.040,ZINC,'807b71',sides=7)
+    m.beam((-x-over,h+.127,0),(x+over,h+.127,0),.074,.074,roof,rtone,sides=8)
+    m.masonry(x*.58,h-.25,.49,.49,1.51,.62,STONE if place!='terra' else PLASTER,trim,tile=1.3)
+    m.box(x*.58,h+.52,.49,.57,.18,.69,SLATE,'6e6b65')
+    m.box(0,1.02,-z-.02,dw,1.97,.095,WOOD,'625646')
+    for p in (-1,1):
+        m.box(p*(dw*.5+.051),1.02,-z-.06,.12,2.08,.12,WOOD,trim)
+    m.box(0,2.05,-z-.06,dw+.16,.14,.12,WOOD,trim)
+    m.box(0,.08,-z-.125,dw+.24,.15,.32,CONCRETE,'928778')
+    if lod==0:
+        for offset in (-.29,.35):
+            m.box(-dw*.36,1.02+offset,-z-.074,dw*.29,.037,.029,ZINC,'6a6255')
+        m.box(dw*.27,1.01,-z-.086,.092,.040,.039,ZINC,'86745d')
+        if barn:
+            m.box(0,1.04,-z-.071,.022,1.88,.014,WOOD,'433d33')
+            m.box(0,2.41,-z-.034,.39,.22,.025,WOOD,'675c4b')
+            for i in range(4):
+                m.box(0,2.341+i*.046,-z-.059,.36,.018,.030,WOOD,'918177')
+        if place in ('glen','col','terra'):
+            for side in (-1,1):
+                down=side*(z+.33)
+                m.beam((x-.19,e-.19,down),(x-.19,.21,down),.038,.037,ZINC,'80766d',sides=7)
+                m.beam((x-.19,.21,down),(x-.19,.14,down+side*.12),.037,.044,ZINC,'777269',sides=7)
+        if place=='col':
+            m.box(0,1.2,-z-.64,w*.82,.13,1.24,WOOD,'907965')
+            for k in range(14):
+                m.box((k-6.5)*w*.054,1.65,-z-1.20,.059,.88,.053,WOOD,'a08873')
+            m.box(0,2.071,-z-1.20,w*.81,.083,.11,WOOD,'98806b')
+            for k in (-1,1):
+                m.beam((k*w*.31,.56,-z-.032),(k*w*.31,1.20,-z-1.10),.078,.062,WOOD,'827161',sides=4)
+        if place=='terra':
+            for side in (-1,1):
+                for i in range(int(w/.22)):
+                    xx=(i+.5)*.22-w/2
+                    m.beam((xx,e-.084,side*(z+.350)),(xx,e-.022,side*(z+.195)),.064,.055,TILE,'ac7052',sides=6)
+
+    if lod<2:
+        for at in (-w*.30,w*.30):
+            for side in (-1,1):
+                wy=1.49
+                m.box(at,wy,side*(z+.035),.83,.92,.12,WOOD,trim)
+                pane=[(at-.325,wy-.37,side*(z+.112)),(at-.325,wy+.37,side*(z+.112)),(at+.325,wy+.37,side*(z+.112)),(at+.325,wy-.37,side*(z+.112))]
+                m.patch(pane if side<0 else pane[::-1],PANE,'363a3c',((0,1),(0,0),(1,0),(1,1)) if side<0 else ((1,1),(1,0),(0,0),(0,1)))
+                m.box(at,wy,side*(z+.125),.03,.75,.041,WOOD,trim)
+                m.box(at,wy+.02,side*(z+.125),.65,.028,.041,WOOD,trim)
+                m.box(at,wy-.47,side*(z+.085),.96,.11,.24,CONCRETE,trim)
+                if place=='terra' and lod==0:
+                    for inner in (-1,1):
+                        m.box(at+inner*.58,wy,side*(z+.077),.31,.87,.065,WOOD,'786d56')
+                        for iy in range(8):
+                            m.box(at+inner*.58,wy+.075*(iy-3.5),side*(z+.110),.26,.021,.021,WOOD,'94836b')
+
     return m
 
 

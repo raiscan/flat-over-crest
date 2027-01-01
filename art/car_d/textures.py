@@ -3,8 +3,6 @@ import os, sys, math, json, random
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops, ImageMath
 import layout as LY
-sys.path.insert(1, os.path.dirname(HERE))
-import rally_fasteners as fasteners
 
 OUT = HERE + '/' + os.environ.get('FOC_TEX', 'out/tex') + '/'; os.makedirs(OUT, exist_ok=True)
 FD = '/usr/share/fonts/TTF/'
@@ -108,7 +106,6 @@ R_, L_, T_, F_, B_ = [Chart(k) for k in 'RLTFB']
 
 # ------------------------------------------------------------------ livery: three golds
 FLASH = [(.80, .285), (.80, .395), (-.10, .520), (-.02, .600), (-.62, .690), (-.62, .285)]          # satin lightning over the door (y, z)
-RAIL = [(.50, -.940), (.61, -1.480), (.562, -1.442), (.620, -1.721), (.50, -1.358), (.555, -1.396)]
 HAUNCH = [(-.98, .930), (-1.40, .930), (-1.90, .700), (-2.30, .740), (-2.30, .560), (-1.86, .600), (-1.30, .800)]
 
 
@@ -129,10 +126,6 @@ def livery_mask():
         T_.poly(d, [(s * .46, -1.96), (s * .46, -2.30), (s * .10, -2.30), (s * .02, -2.12), (s * .10, -1.96)], G)
         T_.line(d, [(s * .468, -.80), (s * .468, -1.60), (s * .40, -1.93)], .005, B)
         T_.line(d, [(s * .80, -1.02), (s * .80, -2.12)], .005, B)
-        # Satin gold on the road, black enamel for the rally. The bright edge shows on both.
-        stripe = [(s * x, y) for x, y in RAIL]
-        T_.poly(d, stripe, G)
-        T_.line(d, stripe[:4], .010, B)
     F_.poly(d, [(-1, .17), (1, .17), (1, .262), (-1, .262)], G); F_.line(d, [(-1, .4535), (1, .4535)], .005, B)
     B_.poly(d, [(-1, .30), (1, .30), (1, .505), (-1, .505)], G); B_.line(d, [(-1, .512), (1, .512)], .006, B)
     for k in ('WT', 'WB'):
@@ -144,8 +137,7 @@ def livery_mask():
     c = Chart('POD'); A_ = [(-.40, 1.98), (-.17, 1.98), (0, 1.86), (.17, 1.98), (.40, 1.98)]; Z_ = [(.40, 1.83), (.20, 1.83), (0, 1.70), (-.20, 1.83), (-.40, 1.83)]
     c.poly(d, A_ + Z_, G); c.line(d, A_, .006, B); c.line(d, Z_, .006, B)
     SS = 1
-    im = im.resize((N, N), Image.LANCZOS)
-    im.quantize(256, method=Image.MEDIANCUT, dither=0).save(OUT + 'livery_mask.png', optimize=True)
+    im = im.resize((N, N), Image.LANCZOS); im.save(OUT + 'livery_mask.png', compress_level=9)
 
 
 DOORPLATE = (.255, .605)
@@ -188,10 +180,7 @@ def mini(kind, s):
 def livery_decals():
     im = Image.new('RGBA', (N, N), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
     for ch in (R_, L_):
-        # Black enamel inside the pale edge of the gold flash. The name sits on the wide end.
-        ch.poly(d, [(.755, .374), (-.137, .502), (-.056, .585), (-.590, .665),
-                    (-.525, .364), (-.160, .364), (-.197, .399)], CARB)
-        ch.line(d, [(.75, .344), (-.226, .356), (-.524, .343)], .007, CARB)
+        sgn = 1 if ch is R_ else -1
         ch.paste(im, hexplate(900, 640, 130, 'GOLDEN HILLS RALLY', True), *DOORPLATE, w=.520)
         ch.paste(im, wordmark(160, K), -1.905, .755, w=.29)
         ch.paste(im, wordmark(90, K, 'DORATA'), -1.865, .665, w=.155)
@@ -199,36 +188,26 @@ def livery_decals():
         for i, t in enumerate(('L. HARROW', 'M. FINCH')):
             nm.alpha_composite(flag(74, 48), (0, 8 + 74 * i)); nm.alpha_composite(text_img(t, 44, K, CB, .04), (94, 10 + 74 * i))
         ch.paste(im, nm.crop(nm.getchannel('A').getbbox()), -.175, .768, h=.050)
-        ch.paste(im, wordmark(128, PALE, 'DORATA', gap=.16), -.330, .524, w=.384)
-        ch.paste(im, sticker('VELTREX', 60, K, GOLD), -.339, .430, h=.045)
-        ch.paste(im, hexbadge(180, PALE), .679, .594, h=.128)
+        ch.paste(im, sticker('TORVANE', 60, W, CARB), -.36, .585, h=.052)
+        ch.paste(im, sticker('VELTREX', 60, K, GOLD), -.36, .520, h=.044)
         for i, t in enumerate(('FERNWICK', 'ALDER & PIKE', 'TORVANE')):
-            ch.paste(im, sticker(t, 60, PALE, CARB), .56 - .49 * i, .290, h=.046)
+            ch.paste(im, text_img(t, 60, PALE, CBI, .04), .56 - .49 * i, .291, h=.022)
         ch.paste(im, mini('E', 90), .905, .735, h=.045); ch.paste(im, mini('cut', 90), .965, .738, h=.045)
         ch.paste(im, sticker('98 RON', 50, K, PALE, CB), -1.805, .893, h=.020)
     # bonnet, roof, deck (viewer in front for the bonnet, behind for the deck)
     T_.paste(im, hexplate(560, 380, 78), 0, 1.335, w=.300, rot=90)
     T_.paste(im, wordmark(120, K), 0, 1.130 + .055, w=.30, rot=90)
-    fasteners.keepers(im, T_, .280, 1.520, .077, 76, GOLD)
-    T_.paste(im, wordmark(180, K, 'DORATA', gap=.19), 0, -2.075, w=.663, rot=-90)
-    # The flash of the badge runs along the two engine rails and the ends of the wing.
-    for side in (-1, 1):
-        T_.poly(d, [(side * x, y) for x, y in RAIL], CARB)
-        for k in range(3):
-            x = .563 + k * .093
-            Chart('WT').poly(d, [(side * (x + dx), y) for dx, y in ((0, -1.988), (.068, -1.988),
-                                 (.133, -2.206), (.070, -2.206))], CARB)
+    T_.paste(im, wordmark(180, K), 0, -2.075, w=.62, rot=-90)
     for s in (-1, 1):
         T_.paste(im, sticker('VELTREX', 60, K, None), s * .47, 1.36, w=.13, rot=90 + s * -17)
         T_.paste(im, hexbadge(180), s * .645, -1.80, h=.075, rot=-90)
     F_.paste(im, mini('tow', 90), -.250, .290 - .06, h=.045)
     F_.paste(im, wordmark(60, K), 0, .2135, w=.24)
     B_.paste(im, mini('tow', 90), .46, .56, h=.050); B_.paste(im, sticker('TORVANE', 60, W, CARB), -.52, .575, w=.22); B_.paste(im, sticker('FERNWICK', 60, W, CARB), .68, .575, w=.22)
-    Chart('WT').paste(im, wordmark(160, K, gap=.24), 0, -2.070, w=.702)
-    Chart('WB').paste(im, wordmark(160, K, 'DORATA'), 0, -2.070, w=.639, rot=180)
+    Chart('WT').paste(im, wordmark(160, K), 0, -2.070, w=.52); Chart('WB').paste(im, wordmark(160, K), 0, -2.070, w=.52, rot=180)
     for k in ('PR', 'PL'):
         c = Chart(k); c.paste(im, hexplate(420, 290, 58), -2.115, 1.268, w=.180); c.paste(im, hexbadge(160), -1.985, 1.215, h=.050)
-    im.save(OUT + 'livery_decals.webp', quality=90, method=6, exact=False)
+    im.save(OUT + 'livery_decals.webp', quality=92, method=5, exact=False)
 
 
 def numbers():
@@ -330,13 +309,13 @@ GOLDS = {'gold': [.94, .61, .20], 'silver': [.80, .81, .83], 'bronze': [.62, .30
 def materials_json():
     T = lambda n, r=True, k=True: dict(color=f'{n}_col.webp', **({'normal': f'{n}_nrm.jpg'} if k else {}), **({'roughness': f'{n}_rgh.webp'} if r else {}))
     m = lambda b, r, me=0.0, c=0.0, **kw: dict(base=b, roughness=r, metallic=me, clearcoat=c, **kw)
-    g = [.89, .601, .232]
+    g = [.80, .47, .14]
     M = {'paint': dict(m(GOLDS['gold'], .15, 1.0, 1.0), metals=GOLDS, textures=dict(mask='livery_mask.png', decals='livery_decals.webp'), note='mask red = bright polished gold, green = deep satin gold, blue = pale gold lines; decals over by alpha'),
-         'trim': m([.013, .013, .014], .38, 0, .3), 'metal_bright': m([1, 1, 1], .24, 1.0, textures=T('metal')), 'metal_dark': m([.14, .135, .128], .32, 1.0), 'rim': m(g, .225, 1.0, .47, road=[.747, .439, .156, .276, 1.0]), 'tyre': m([1, 1, 1], .85, textures=T('tyre')),
-         'disc': m([.34, .32, .31], .34, 1.0), 'caliper': m([.290, .013, .007], .29, 0, .62), 'glass': m([.62, .66, .64], 0.0, opacity=.3), 'lamp_glass': m([.96, .96, .96], .02, opacity=.15), 'mirror': m([.9, .9, .9], .02, 1.0), 'lamp_reflector': m([.93, .93, .93], .06, 1.0),
-         'lamp_head': m([.89, .94, 1], .16, emissive=[1, .93, .8]), 'lamp_drive': m([1, .97, .9], .2, emissive=[1, .96, .88]), 'lamp_tail': m([.23, .003, .009], .18, 0, .69, emissive=[1, .03, .02]), 'lamp_brake': m([.53, .009, .003], .16, 0, .69, emissive=[1, .04, .02]),
+         'trim': m([.013, .013, .014], .38, 0, .3), 'metal_bright': m([1, 1, 1], .24, 1.0, textures=T('metal')), 'metal_dark': m([.085, .083, .085], .40, 1.0), 'rim': m(g, .26, 1.0, .6), 'tyre': m([1, 1, 1], .85, textures=T('tyre')),
+         'disc': m([.34, .32, .31], .34, 1.0), 'caliper': m([.022, .021, .021], .32, 0, .6), 'glass': m([.62, .66, .64], 0.0, opacity=.3), 'lamp_glass': m([.96, .96, .96], .02, opacity=.15), 'mirror': m([.9, .9, .9], .02, 1.0), 'lamp_reflector': m([.93, .93, .93], .06, 1.0),
+         'lamp_head': m([1, .95, .86], .2, emissive=[1, .93, .8]), 'lamp_drive': m([1, .97, .9], .2, emissive=[1, .96, .88]), 'lamp_tail': m([.50, .010, .010], .2, 0, .6, emissive=[1, .03, .02]), 'lamp_brake': m([.62, .012, .010], .2, 0, .6, emissive=[1, .04, .02]),
          'lamp_reverse': m([.85, .85, .85], .2, 0, .6, emissive=[1, 1, .95]), 'lamp_indicator': m([.95, .36, .01], .22, 0, .6, emissive=[1, .45, .02]),
-         'interior': m([1, 1, 1], .55, textures=T('interior')), 'dash': m([1, 1, 1], .6, textures=T('dash', k=False)), 'fabric': m([.016, .0155, .016], .9), 'suede': m([.026, .0255, .027], .95), 'harness': m([.74, .455, .09], .78), 'cage': m([.51, .30, .079], .30, 0, .58),
+         'interior': m([1, 1, 1], .55, textures=T('interior')), 'dash': m([1, 1, 1], .6, textures=T('dash', k=False)), 'fabric': m([.016, .0155, .016], .9), 'suede': m([.026, .0255, .027], .95), 'harness': m([.62, .36, .08], .75), 'cage': m([.62, .36, .10], .34, 0, .5),
          'suit': m([1, 1, 1], .85, textures=T('suit')), 'helmet': m([.72, .42, .11], .2, 0, .9), 'visor': m([.012, .011, .010], .03, 0, 1.0, opacity=.85), 'mesh': m([.02, .02, .02], .45, .6, textures=dict(color='mesh_col.png'), note='alpha tested, repeats'),
          'plate': m([1, 1, 1], .35, textures=dict(color='plate_col.webp')), 'flap': m([1, 1, 1], .6, textures=dict(color='flap_col.webp')), 'underbody': m([.022, .022, .024], .75)}
     f = round(-1.5 * math.pi, 6); M['needles'] = {'needle_rpm': dict(zero_angle=0.0, full_angle=f, zero_value=0, full_value=9000, unit='rpm', axis='local Z'), 'needle_speed': dict(zero_angle=0.0, full_angle=f, zero_value=0, full_value=320, unit='km/h', axis='local Z')}
