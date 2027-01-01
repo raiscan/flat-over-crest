@@ -95,8 +95,8 @@ describe('the steering', () => {
     const far = (hold: boolean) => { let most = 0; start('vesper', { rules: { hold } }).go((r, c) => { const t = r.now - r.mine.green; c.throttle = 1; c.steer = t > 1.5 && t < 2 ? 1 : 0; most = Math.max(most, Math.abs(r.mine.car.d)); }, home); return most; };
     expect(far(true)).toBeWithin(.1, 1.5); expect(far(false)).toBeGreaterThan(MID);
   });
-  test('without any help a hand that is a fifth of a second late can hold the four fastest', () => {
-    for (const id of DRAGSTERS) {
+  test('without any help a hand that is a fifth of a second late can hold it', () => {
+    for (const id of ['vesper', 'tarn', 'fubuki', 'biscuit', 'citizen', 'ladybird', 'sidekick', 'daft', ...DRAGSTERS] as const) {
       const { go } = start(id, { help: 'off' }), seen: number[] = []; let most = 0;
       go((r, c) => { const { car, green } = r.mine, t = r.now - green; seen.push(car.d + .7 * car.vel[0]); const off = seen.at(-25) ?? 0; c.throttle = 1; c.steer = t < 1 ? 0 : t < 1.25 ? 1 : clamp(-off * .4, -1, 1); most = Math.max(most, Math.abs(car.d)); }, home);
       if (most > MID) expect(`${id}: ${most}`).toBe('in its lane');

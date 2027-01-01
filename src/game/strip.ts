@@ -260,9 +260,13 @@ export class StripRace {
     return Math.abs(home(rival.lane) - home(mine));
   }
 
-  /** the help with the steering */
+  /** what the hands on the stick come to */
   private guide(hands: Controls): Controls {
-    const { mine, mine: { car, rules }, c, room } = this; if (!rules.hold || hands === c) return hands; // the ace needs none
+    const { mine, mine: { car, rules }, c, room } = this; if (hands === c) return hands; // the ace needs no help
+    if (!rules.hold) { // By hand: there are no bends here, so with the stick hard over it moves over with a third of its weight, at any speed. On the road that would be far too little, and here anything more ends in the wall.
+      if (mine.chute) return hands; // their front wheels turn little enough as it is
+      const { steering: s, chassis: { wheelbase } } = this.tuning, v2 = Math.max(.01, car.speed * car.speed); Object.assign(c, hands); c.steer *= Math.min(1, 3.3 * wheelbase * (1 + s.speedScale * v2) / (s.lock * v2)); return c;
+    }
     const soon = car.d + 1.2 * car.vel[0]; // where it will be in a second or so: two wheels must lean before they turn
     const v = Math.abs(car.speed); let keen = 1, fast = Math.max(36, v);
     if (mine.chute) { // three seconds from now it goes 300 km/h, and the faster it goes the less its front wheels turn
