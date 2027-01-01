@@ -23,13 +23,19 @@ export function yew(m: Mason, x: number, n: number, high: number, kind: number):
 export const hedge = (m: Mason, points: readonly (readonly [number, number])[], high = 1.1, thick = 0.9): void => m.wall(points, high, thick, { stuff: 'leaf', tone: 0.35, solid: true });
 /** a white tent with a pointed roof, open to the front */
 export function tent(m: Mason, x: number, n: number, yaw: number, wide: number, long: number, tone = 0.9): void {
-  const put = about(m, x, n, yaw); for (const a of [-1, 1]) for (const b of [-1, 1]) put(a * wide / 2, b * long / 2, 0.12, 2.7, 0.12, { stuff: 'steel', tone: 0.8, solid: false }); put(0, 0, wide + 0.5, 0.35, long + 0.5, { stuff: 'paint', tone, up: 2.55, solid: false }); put(0, 0, wide + 0.5, 1.7, long + 0.5, { shape: 'hip', stuff: 'paint', tone, up: 2.9, solid: false });
-  put(0, -long / 2, wide, 2.6, 0.08, { stuff: 'paint', tone, solid: true }); put(0, 0.2, wide * 0.7, 0.9, 0.9, { stuff: 'cloth', tone: 0.3 });
+  const put = about(m, x, n, yaw);
+  put(0, 0, wide + .5, 4.6, long + .5, { shape: 'marquee', stuff: 'canvas', tone, solid: false });
+  // The back and the counter stop a car. The loose sides stay open.
+  put(0, -long / 2, wide, 2.6, .08, { stuff: 'canvas', tone, solid: true, unseen: true });
+  put(0, .2, wide * .7, .9, .9, { stuff: 'cloth', tone: .3, unseen: true });
 }
-/** a lorry that carries spare parts and a kitchen: cab, box, wheels */
+/** The load space and the cab keep their two outlines. Each tyre stands on the ground beneath it. */
 export function lorry(m: Mason, x: number, n: number, yaw: number, tone: number): void {
-  const put = about(m, x, n, yaw); put(0, -1.6, 2.5, 2.9, 7.6, { stuff: 'paint', tone, up: 1.0, solid: true }); put(0, 3.4, 2.4, 2.3, 2.1, { stuff: 'paint', tone: 0.92, up: 0.75, solid: true }); put(0, 4.3, 2.2, 0.85, 0.36, { stuff: 'slate', tone: 0.1, up: 1.9, solid: false }); put(0, 0, 2.2, 0.5, 9, { stuff: 'steel', tone: 0.1, up: 0.55, solid: false });
-  for (const b of [3.3, -2.6, -3.9]) for (const e of [-1, 1]) put(e * 1.0, b, 0.36, 1.0, 1.0, { stuff: 'steel', tone: 0.02, solid: false }); put(0, 3.4, 2.0, 0.2, 0.3, { stuff: 'lamp', tone: 0.45, up: 3.05, solid: false });
+  const put = about(m, x, n, yaw);
+  put(0, -1.6, 2.5, 2.9, 7.6, { shape: 'lorry', stuff: 'paint', tone, up: 1, solid: true });
+  put(0, 3.4, 2.4, 2.3, 2.1, { stuff: 'paint', tone: .92, up: .75, solid: true, unseen: true });
+  for (const b of [3.3, -2.6, -3.9]) for (const e of [-1, 1])
+    put(e, b, .36, 1, 1, { shape: 'wheel', stuff: 'rubber', solid: false }, e < 0 ? Math.PI : 0);
 }
 /** a balloon in the morning air: `up` metres to its basket, `size` metres across */
 export function balloon(m: Mason, x: number, n: number, up: number, size: number, tone: number): void {

@@ -4,13 +4,13 @@ import type { Kit } from '../props.ts';
 
 /** what one piece of a building is: a box, a roof with two sides (its ridge runs along the length), a roof with four, a round tower, a cone, a wedge that rises towards its front, half a ball, a piece of wall with a round opening one can go through, a leaf of a palm that
  *  grows out of its zero, up and over, and a cloth that hangs between two sides, `high` deep in the middle */
-export type Shape = 'box' | 'gable' | 'hip' | 'round' | 'cone' | 'wedge' | 'dome' | 'arch' | 'frond' | 'sag';
-export const SHAPES: readonly Shape[] = ['box', 'gable', 'hip', 'round', 'cone', 'wedge', 'dome', 'arch', 'frond', 'sag'];
+export type Shape = 'box' | 'gable' | 'hip' | 'round' | 'cone' | 'wedge' | 'dome' | 'arch' | 'frond' | 'sag' | 'lorry' | 'wheel' | 'marquee';
+export const SHAPES: readonly Shape[] = ['box', 'gable', 'hip', 'round', 'cone', 'wedge', 'dome', 'arch', 'frond', 'sag', 'lorry', 'wheel', 'marquee'];
 /** half the opening of an arch, and how high its pillars are, for one so wide and so high */
 export const archOf = (wide: number, high: number): [half: number, spring: number] => { const o = Math.min(0.39 * wide, 0.8 * high); return [o, Math.max(0.05, 0.9 * high - o)]; };
 /** what it is made of; how that looks is in src/gfx/desert/masonry.ts */
-export type Stuff = 'plaster' | 'stone' | 'mud' | 'slate' | 'tile' | 'wood' | 'steel' | 'paint' | 'crate' | 'cloth' | 'lamp' | 'concrete' | 'leaf' | 'snow' | 'water' | 'shale';
-export const STUFFS: readonly Stuff[] = ['plaster', 'stone', 'mud', 'slate', 'tile', 'wood', 'steel', 'paint', 'crate', 'cloth', 'lamp', 'concrete', 'leaf', 'snow', 'water', 'shale'];
+export type Stuff = 'plaster' | 'stone' | 'mud' | 'slate' | 'tile' | 'wood' | 'steel' | 'paint' | 'crate' | 'cloth' | 'lamp' | 'concrete' | 'leaf' | 'snow' | 'water' | 'shale' | 'rubber' | 'glass' | 'canvas' | 'alloy' | 'enamel';
+export const STUFFS: readonly Stuff[] = ['plaster', 'stone', 'mud', 'slate', 'tile', 'wood', 'steel', 'paint', 'crate', 'cloth', 'lamp', 'concrete', 'leaf', 'snow', 'water', 'shale', 'rubber', 'glass', 'canvas', 'alloy', 'enamel'];
 /** rows of windows in its four sides: tall ones with bars, small ones deep in mud, round ones of a ship, large doors of a shed */
 export type Windows = 'none' | 'tall' | 'small' | 'round' | 'doors';
 export const WINDOWS: readonly Windows[] = ['none', 'tall', 'small', 'round', 'doors'];

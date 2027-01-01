@@ -8,6 +8,7 @@ import type { Drawable, Renderer } from '../renderer.ts';
 import { CRAZED } from '../roads.ts';
 import { bindShadow, compileSurface, type SurfaceDef, type SurfacePrograms } from '../surface.ts';
 import { plough } from './plough.ts';
+import { paddock } from './paddock.ts';
 
 /** Houses, towers, ships and walls made of plain pieces (src/stage/place/masonry.ts): what they are made of is painted by the shader, metre by metre, so nothing has to be downloaded */
 const surface: SurfaceDef = {
@@ -123,6 +124,30 @@ vec3 dents(vec3 p) { return vec3(vnoise(p.yz) + 0.5 * vnoise(p.zy * 2.7 + 3.0), 
       float grain = vnoise(p * 38.0);
       c = vec3(.36,.35,.33) * (.64 + .66*tone) * (.91+.18*n3 + .22*(n2-.5) + fine*(.13*(grain-.5) - .26*seam - .47*tie));
       relief = .0023*grain - .006*seam - .012*tie;
+    }
+    else if (what == ${STUFFS.indexOf('alloy')}) {
+      // Smaller, separate sheets. The joints are in the mesh, so the bolt rows of a
+      // hangar shouldn't continue over the roller shutters, wheel hubs and mirrors.
+      c = mix(vec3(.023,.026,.031), vec3(.42,.45,.48), tone) * (.91 + .1*n1 + .075*n2);
+      s.param = .64; r = .34 + .15 * n3;
+    }
+    else if (what == ${STUFFS.indexOf('enamel')}) {
+      c = vec3(.73,.735,.71) * (.87 + .12*n3 + .056*n2); r = .24;
+    }
+    else if (what == ${STUFFS.indexOf('canvas')}) {
+      float fold = sin(14.0*p.x + .73*n1 + 1.3*n3) + .3*sin(40.0*p.x + n2);
+      float hem = 1.0 - smoothstep(.004, .013 + px, abs(fract(p.x*.61 + seed)-.5));
+      c = vec3(.75,.72,.65) * tone * (.88 + n1*.08 + n3*.1 + .05*fold - .18*hem);
+      s.model = MODEL_CLOTH; s.param = .26; r = .94;
+    }
+    else if (what == ${STUFFS.indexOf('rubber')}) {
+      c = vec3(.022,.021,.020) * (.7 + .8*tone + .3*n1 + .26*n2);
+      r = .79;
+    }
+    else if (what == ${STUFFS.indexOf('glass')}) {
+      float light = smoothstep(-.36,.19,reflect(normalize(s.rel),N).y);
+      c = mix(vec3(.012,.021,.023), vec3(.075,.137,.166),light) * (.83 + .67*tone + .11*n2);
+      r = .085;
     }
     else if (heap) { /* snow that a plough has pushed aside (plough.ts): lumps, the more it was cut the more layers, one for every storm of the winter, and at its foot the grit of the road */
       float cut = tone * (1.0 - smoothstep(0.30, 0.75, N.y)), up = vUV.y, bed = vnoise3(vec3(vAt.x * 0.12, up * 6.0, vAt.z * 0.12)) * 0.6 + vnoise3(vec3(vAt.x * 0.6, up * 17.0, vAt.z * 0.6)) * 0.4, grain = vnoise3(vAt * 7.0);
@@ -359,6 +384,7 @@ export class Shell {
     const shape = SHAPES[v[o]!]!, windows = v[o + 2]!, [x, y, z, yaw, W, H, L] = [v[o + 4]!, v[o + 5]!, v[o + 6]!, v[o + 7]!, v[o + 8]!, v[o + 9]!, v[o + 10]!], c = Math.cos(yaw), s = Math.sin(yaw), w = W / 2, l = L / 2;
     this.what = [v[o + 1]!, windows, Math.round(Math.min(1, Math.max(0, v[o + 3]!)) * 255), Math.round(Math.abs(Math.sin(x * 12.9 + z * 78.2 + y)) * 255)];
     const at = (a: number, h: number, b: number): number[] => [x + c * a - s * b, y + h, z - s * a - c * b]; // to the right, up, forwards
+    if (shape === 'lorry' || shape === 'wheel' || shape === 'marquee') return paddock(this, at, shape, W, H, L);
     const street = shape === 'box' && windows > 0 && windows !== 3 && H >= 2 && Math.min(W, L) > 1.5 ? this.street(x, z, W, L) : null;
     const [ex, ey] = EVERY[windows]!, wall = (a: number[], b: number[], c2: number[], d: number[], wide: number) => {
       const nx = windows ? Math.max(1, Math.round(wide / ex)) : 1, ny = windows ? Math.max(1, Math.round(H / ey)) : H;

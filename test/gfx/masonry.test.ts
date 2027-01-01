@@ -1,7 +1,12 @@
 import { expect, test } from 'bun:test';
-import type { RoadData } from '../../src/contracts.ts';
+import type { PropPlacement, RoadData } from '../../src/contracts.ts';
 import { Shell } from '../../src/gfx/desert/masonry.ts';
-import { SHAPES, STUFFS, WINDOWS, type Windows } from '../../src/stage/place/masonry.ts';
+import { Rng } from '../../src/shared/rng.ts';
+import { Collector } from '../../src/stage/scatter.ts';
+import type { Kit } from '../../src/stage/props.ts';
+import { lorry, tent } from '../../src/stage/place/decor.ts';
+import { lorryPart, shipPart } from '../../src/gfx/outback/wrecks.ts';
+import { Mason, PIECE, SHAPES, STUFFS, WINDOWS, type Windows } from '../../src/stage/place/masonry.ts';
 
 function wall(windows: Windows, distance: number, turn = 0, street = 343) {
   // Co-ordinates of pieces are relative to the first house in a block.
@@ -82,5 +87,42 @@ test('a turned façade has complete quads, consistent attributes and finite unit
     for (let i = 0; i < mesh.normal.length; i += 3) worst = Math.max(worst, Math.abs(Math.hypot(...mesh.normal.subarray(i, i+3)) - 1));
     expect(worst).toBeLessThan(1e-5);
     if (kind === 'none' || kind === 'round') expect(mesh.index.length).toBe(36);
+  }
+});
+
+test('one truck and tent share one scenery batch, with six tyres but only the four solid outlines', () => {
+  const props: PropPlacement[] = [], out = new Collector(), zones: Kit['zones'] = [];
+  const m = new Mason({ props, ground: { height: (x: number, z: number) => x * .015 + z * .024 }, rng: new Rng(42), out, zones } as unknown as Kit);
+  lorry(m, 20, 20, .4, .24); tent(m, 33, 20, -.4, 6.5, 5.5); m.done();
+  expect(props.length).toBe(1); expect(zones.length).toBe(4);
+  // Four edges of the cab and of the load bay. The back and counter each have one segment.
+  expect(out.segments.length).toBe(10 * 7); expect(out.circles.length).toBe(0);
+  const shell = new Shell(), group = props[0]!, path = group.path!;
+  let wheels = 0;
+  for (let i = 0; i < path.length; i += PIECE) {
+    shell.piece(path, i);
+    if (SHAPES[path[i]!] === 'wheel') {
+      wheels++;
+      const x = group.x + path[i + 4]!, y = group.y + path[i + 5]!, z = group.z + path[i + 6]!;
+      expect(y).toBeCloseTo(x * .015 + z * .024, 6);
+    }
+  }
+  expect(wheels).toBe(6);
+  const [mesh, tags] = shell.done();
+  for (const mat of ['rubber', 'glass', 'lamp', 'canvas'] as const) expect(tags.some((n, i) => !(i % 4) && n === STUFFS.indexOf(mat))).toBe(true);
+  expect(mesh.index.length / 3).toBeLessThan(4200);
+});
+
+test('the wrecks on the dunes and the salt stay inside the spheres used to draw them', () => {
+  for (const [part, max] of [[lorryPart(), 4.6], [shipPart(), 12]] as const) {
+    expect(part.index.length / 3).toBeLessThan(3600);
+    expect(part.index.every(i => i < part.position.length / 3)).toBe(true);
+    let extent = 0, error = 0;
+    for (let i = 0; i < part.position.length; i += 3) {
+      extent = Math.max(extent, Math.hypot(...part.position.subarray(i, i + 3)));
+      error = Math.max(error, Math.abs(1 - Math.hypot(...part.normal.subarray(i, i + 3))));
+    }
+    expect(extent).toBeLessThan(max);
+    expect(error).toBeLessThan(1e-5);
   }
 });
