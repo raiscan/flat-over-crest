@@ -203,19 +203,19 @@ test('five thousand keys in any order: no page stumbles, and the rest of the sto
   const store = JSON.parse(kept.get('foc.v1.purse')!); store.things.push('car:bull'); kept.set('foc.v1.purse', JSON.stringify(store)); host.purse.unwrapped('bull'); expect(host.purse.has('car:bull')).toBe(true); // the tractor is there already, or it would come along the way
   switchOn(); press('Career'); host.privateer.book.money = 30000; const before = others(), dice = new Rng(77), keys: NavInput[] = ['up', 'down', 'down', 'down', 'left', 'right', 'right', 'ok', 'ok', 'ok', 'tabL', 'tabR', 'back'], seen = new Set<string>(), kinds = new Set<string>(); let runs = 0;
   for (let i = 0; i < 5000; i++) {
-    if (i % 200 === 199 && screen() === 'privateer') { const { book } = host.privateer; for (const { id } of LEVELS[0]!.tests) (book as unknown as { done: Set<string> }).done.add(id); if (!book.motor) { book.money = 30000; book.buy(book.ads.findIndex((_, k) => !book.shut(k))); } const turn = Math.floor(i / 200) % 3; if (turn) soon(turn === 1 ? 'lr' : 'x'); turn === 0 ? book.enter('sprint', 'l') : turn === 1 ? book.enter('rally', 'lr') : book.enter('cross', 'l'); } // so that everything has its turn; "Start over" takes the licence away again
+    if (i % 200 === 199 && screen() === 'privateer') { const { book } = host.privateer; for (const { id } of LEVELS[0]!.tests) (book as unknown as { done: Set<string> }).done.add(id); if (!book.motor) { book.money = 30000; book.buy(book.ads.findIndex((_, k) => !book.shut(k))); } const turn = Math.floor(i / 200) % 4; if (turn % 3) soon(turn === 1 ? 'lr' : 'x'); if (turn === 3) while (!book.day) book.week++; turn === 0 ? book.enter('sprint', 'l') : turn === 1 ? book.enter('rally', 'lr') : book.enter(turn === 2 ? 'cross' : 'strip', 'l'); } // so that everything has its turn; "Start over" takes the licence away again
     if (i % 1000 === 500 && screen() === 'privateer') { root.querySelectorAll('.pv-tabs .foc-tab').find(b => b.textContent === 'Cups')!.click(); root.querySelectorAll('.pv-row').find(e => e.textContent === 'Album and accounts')!.click(); key('ok'); } // the last row of a long list: chance alone comes by too seldom
     if (screen() === 'menu' || screen() === 'race') press('Career'); if (screen() === 'loading') await until(() => screen() !== 'loading');
     if (screen() === 'drive' && game.state.stage?.practice) {
       const saved = kept.get('foc.v1.privateer'); key('start', 'down', 'down', 'ok');
       expect(screen()).toBe('privateer'); expect(kept.get('foc.v1.privateer')).toBe(saved);
-    } else if (screen() === 'drive') { runs++; game.skipCountdown(); if (dice.next() < 0.2) { key('start'); goHome(); } else { await nap(8); game.finish(); kinds.add(results.at(-1)!.privateer!.kind); } }
-    if (screen() === 'privateer') { seen.add(root.querySelectorAll('.foc-priv').at(-1)!.dataset.tab!); if (host.privateer.book.money < 500) host.privateer.book.money = 30000; } key(dice.pick(keys)); for (let n = 0; n < 4; n++) await Promise.resolve(); expect(['privateer', 'menu', 'race', 'loading', 'results', 'replay']).toContain(screen()); if (screen() === 'replay') key('back');
+    } else if (screen() === 'drive') { runs++; game.skipCountdown(); if (dice.next() < 0.2) { key('start'); goHome(); } else if (game.strip) { game.drive('bot'); play.fast = true; await until(() => screen() === 'slip', 20); play.fast = false; game.drive(null); kinds.add('strip'); } else { await nap(8); game.finish(); kinds.add(results.at(-1)!.privateer!.kind); } }
+    if (screen() === 'privateer') { seen.add(root.querySelectorAll('.foc-priv').at(-1)!.dataset.tab!); if (host.privateer.book.money < 500) host.privateer.book.money = 30000; } key(dice.pick(keys)); for (let n = 0; n < 4; n++) await Promise.resolve(); expect(['privateer', 'menu', 'race', 'loading', 'results', 'slip', 'replay']).toContain(screen()); if (screen() === 'replay') key('back');
   }
   if (screen() !== 'menu') { for (let i = 0; i < 9 && screen() !== 'menu'; i++) { if (screen() === 'loading') await until(() => screen() !== 'loading'); if (screen() === 'drive') { key('start'); if (game.state.stage?.practice) key('down', 'down', 'ok'); else if (game.state.phase === 'running') goHome(); else press('Go home'); } else key('back'); } }
   expect([...seen].sort()).toEqual(['bank', 'calendar', 'cups', 'dealer', 'events', 'garage', 'line', 'map', 'over', 'paper', 'service', 'setup', 'shelf', 'tuner']);
   // The dealer may also lend a car along the way. trial.test.ts drives it deliberately.
-  expect([...kinds]).toEqual(expect.arrayContaining(['cross', 'rally', 'round', 'sprint', 'test']));
+  expect([...kinds]).toEqual(expect.arrayContaining(['cross', 'rally', 'round', 'sprint', 'strip', 'test']));
   expect(runs).toBeGreaterThan(20); expect(others()).toBe(before); expect(errors).toEqual([]);
 }, 60_000);
 test('whoever has raced on one circuit is known on every other, also after the page was opened again: nobody there drives as if they were a stranger', async () => {
@@ -374,7 +374,7 @@ test('the map without graphics: a turn and back, future flags, a local sprint an
   expect(row()).toContain('Stuffed Trout');
   root.querySelector('.pv-fold')!.click(); expect(root.querySelector('.pv-map')!.classList.contains('close')).toBe(false);
   expect(row()).toContain('Stuffed Trout'); key('ok'); expect(tab()).toBe('cups');
-  expect(root.querySelectorAll('.pv-silver')).toHaveLength(20); expect(text()).toContain('The Stuffed Trout');
+  expect(root.querySelectorAll('.pv-silver')).toHaveLength(21); expect(text()).toContain('The Stuffed Trout');
   key('ok'); expect(tab()).toBe('calendar'); expect(book.sprint.road.place).toBe('glen'); expect(row()).toContain('Round 1');
   key('down', 'ok'); expect(book.sprint.road.id).toBe(sprint.road.id); expect(book.club).toBeNull();
   expect([book.money, book.week, book.event]).toEqual([money, week, null]); expect(errors).toEqual([]);

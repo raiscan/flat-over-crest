@@ -1,15 +1,17 @@
 /** The drag strip: how far and against whom, the lights and the gears on the screen, and the slip of paper one gets afterwards. */
 import { CAR_SPEC, DRAGSTERS, HOUSE_CARS, type CarId, type Dragster, type StageSpec } from '../contracts.ts';
 import type { DragCard, Opponent } from '../game/drag.ts';
+import type { PrivateerResults } from '../game/privateer.ts';
 import type { StripRace } from '../game/strip.ts';
 import { dragMedals, dragPace, expected, headStart, rivalPace, type Change, type Slip } from '../shared/drag.ts';
+import { RACES } from '../shared/privateer/strip.ts';
 import { STRIPS, wordFor } from '../shared/strip.ts';
 import { against, OWNERS, ROUNDS } from '../shared/topfuel.ts';
 import { ActionBar, keyGlyph, padKey, pageHead, Prompts, type Ctx, type Screen } from './core.ts';
 import { carPhoto } from './cups.ts';
 import { css } from './css.ts';
 import { clear, h, toggle } from './dom.ts';
-import { medalWord, speedValue, stageTime } from './format.ts';
+import { medalWord, placeWord, secs, speedValue } from './format.ts';
 import { icon, medalDisc, trophy, type IconName } from './glyphs.ts';
 import { Shots } from './stages.ts';
 import type { HudFrame, NavInput } from './types.ts';
@@ -99,8 +101,6 @@ export const STRIP_CSS = css`
 .foc.compact .foc-slip .foc-actions { padding: 6u 24u; gap: 26u; } .foc.compact .foc-slip .foc-action { font-size: 31u; } .foc.compact .foc-slip .foc-action svg { width: 29u; height: 29u; }
 `;
 
-/** 13.248 -> "13.24", 72.1 -> "1:12.10" */
-const secs = (t: number): string => stageTime(t).replace(/^0:0?/, '');
 /** what one could win next with this machine, and in what time. After gold there is only the run in which everything goes right */
 function goal(car: CarId, real: boolean, spec: StageSpec, time = Infinity): string {
   const medals = dragMedals(car, real, spec), best = dragPace(car, real, spec)?.[1] ?? 0, next = time > medals.bronze ? 'bronze' : time > medals.silver ? 'silver' : time > medals.gold ? 'gold' : null;
@@ -261,6 +261,9 @@ export class StripHud {
 
 const CUP = ['', 'Bronze', 'Silver', 'Gold'] as const;
 /** Printed as one comes home. The other column fills up when they do. */
+/** in the career for grown-ups: what this race means for the meeting */
+const after = ({ over, place, road }: NonNullable<PrivateerResults['rally']>): string => !over ? `Through to the ${RACES[road + 1]!.toLowerCase()}.` : place === 1 ? 'Nobody left to race. First of eight.' : `${placeWord(place)} of eight. The chairs are by the tower.`;
+
 export class SlipScreen implements Screen {
   readonly el: HTMLElement; private result = h('div', 'result foc-plate-d rise'); private paper = h('div', 'paper'); private bar: ActionBar; private card: DragCard | null = null; private spoken: string[] = []; private first = () => { /* set as the page comes up */ };
   constructor(private ctx: Ctx) { this.bar = new ActionBar(ctx); this.el = h('div', 'foc-screen foc-slip', h('div', 'foc-safe', this.result, h('div', 'sheet rise', this.paper), this.bar.el)); }
@@ -268,13 +271,13 @@ export class SlipScreen implements Screen {
   show(card: DragCard): void { this.card = card; this.update(); }
   update(): void {
     const { card } = this; if (!card) return;
-    const { race, medal, before, record, spec, evening } = card, { mine, rival } = race, { units } = this.ctx.settings(), them = rival?.lane, won = race.winner, name = rival?.who.name ?? '', by = race.lead, whole = !them || !!them.time, ahead = them ? Math.round((them.green - mine.green) * 100) / 100 : 0;
+    const { race, medal, before, record, spec, evening, meeting } = card, { mine, rival } = race, { units } = this.ctx.settings(), them = rival?.lane, won = race.winner, name = rival?.who.name ?? '', by = race.lead, whole = !them || !!them.time, ahead = them ? Math.round((them.green - mine.green) * 100) / 100 : 0;
     const line = mine.soon ? 'Too soon!' : mine.wide ? 'Wrong lane!' : won > 0 ? `You beat ${name}!` : won < 0 ? ahead ? `${name} was first` : `${name} was quicker` : 'Home!';
     const why = mine.soon ? 'Wait for the green light.' : mine.wide ? 'Stay on your side of the middle line.' : !won || !whole ? '' : by < .01 ? 'By a whisker!' : by < .1 ? `By ${secs(by)} seconds. What a finish!` : `By ${secs(by)} seconds`;
-    const { won: through = false, round = 0, cup = 0 } = evening ?? {}, prize = evening ? cup ? `${CUP[cup]} cup!` : through ? `On to ${units === 'mph' ? 'the ' : ''}${wordFor(STRIPS[round + 1] ?? spec, units === 'mph').toLowerCase().replace('one ', '')}!` : 'Race again. You can do it!' : '';
-    this.spoken = [mine.soon || mine.wide ? 'Try again!' : line, ...(evening ? cup ? [prize] : [] : medal ? [medalWord(medal) + '!'] : [])];
+    const { won: through = false, round = 0, cup = 0 } = evening ?? {}, prize = meeting ? after(meeting.paper.rally!) : evening ? cup ? `${CUP[cup]} cup!` : through ? `On to ${units === 'mph' ? 'the ' : ''}${wordFor(STRIPS[round + 1] ?? spec, units === 'mph').toLowerCase().replace('one ', '')}!` : 'Race again. You can do it!' : '';
+    this.spoken = meeting ? [] : [mine.soon || mine.wide ? 'Try again!' : line, ...(evening ? cup ? [prize] : [] : medal ? [medalWord(medal) + '!'] : [])];
     clear(this.result); this.result.className = 'result foc-plate-d rise' + (won > 0 ? ' won' : won < 0 ? ' lost' : '');
-    this.result.append(h('div', 'foc-label', [evening && `Race ${round + 1} of ${ROUNDS}`, why || 'Drag race'].filter(Boolean).join('  \u00b7  ')), h('div', 'jumbo', line), h('div', 'prize' + (cup ? ' cup' : ''), evening ? cup ? trophy(cup) : null : medal ? medalDisc(medal) : null, record && before ? h('span', 'new', 'New best!') : null, h('span', '', evening ? prize : mine.soon || mine.wide ? 'No medal this time' : goal(card.car, card.real, spec, Math.min(mine.time, before?.time ?? Infinity)))));
+    this.result.append(h('div', 'foc-label', [evening && `Race ${round + 1} of ${ROUNDS}`, why || 'Drag race'].filter(Boolean).join('  \u00b7  ')), h('div', 'jumbo', line), h('div', 'prize' + (cup ? ' cup' : ''), meeting ? null : evening ? cup ? trophy(cup) : null : medal ? medalDisc(medal) : null, !meeting && record && before ? h('span', 'new', 'New best!') : null, h('span', '', meeting || evening ? prize : mine.soon || mine.wide ? 'No medal this time' : goal(card.car, card.real, spec, Math.min(mine.time, before?.time ?? Infinity)))));
     const row = (what: string, value: (s: Slip) => string, better: (s: Slip) => number, cls = ''): HTMLElement => {
       const a = mine.slip, b = them?.time ? them.slip : null, k = b ? Math.sign(better(b) - better(a)) : 0;
       return h('tr', cls, h('td', '', what), h('td', k > 0 ? 'best' : '', value(a)), them ? h('td', k < 0 ? 'best' : '', b ? value(b) : '\u2026') : null);
@@ -284,15 +287,16 @@ export class SlipScreen implements Screen {
       left, row('20 metres', s => secs(s.start), s => cut(s.start)), row('Halfway', s => secs(s.half), s => cut(s.half)), row('Finish', s => secs(s.time), s => cut(s.time), 'main'), row('Speed', s => `${speedValue(s.speed, units)} ${speed}`, s => -speedValue(s.speed, units)),
       mine.geared ? row('Perfect gears', s => s.changes ? `${s.perfect} of ${s.changes}` : '\u2013', s => s.changes ? -s.perfect / s.changes : 0) : null);
     if (mine.soon) left.children[1]!.className = 'bad';
-    clear(this.paper); this.paper.append(h('h2', '', 'Straight Face'), h('div', 'how', wordFor(spec, units === 'mph') + '  \u00b7  ' + CAR_SPEC[card.car].name), table);
+    clear(this.paper); this.paper.append(h('h2', '', 'Straight Face'), h('div', 'how', [meeting && RACES[meeting.paper.rally!.road], wordFor(spec, units === 'mph'), meeting?.name ?? CAR_SPEC[card.car].name].filter(Boolean).join('  \u00b7  ')), table);
   }
   enter(): void {
     const { host } = this.ctx, { card } = this, fair = card?.against.rival === 'fair', on = card?.evening, next = on?.won ? (on.round + 1) % ROUNDS : 0;
-    const all: [string, IconName, () => void][] = [on?.won ? [next ? 'Next race' : 'Once more', next ? 'right' : 'reset', () => host.startStage(STRIPS[next]!, { ghost: false, strip: heat(on.ride, next) })] : ['Again', 'reset', () => host.retry()], ...(fair ? [['Next rival', 'right', () => host.startStage(card!.spec, { ghost: false, strip: card!.against })] as [string, IconName, () => void]] : []), ['Replay', 'play', () => host.watchReplay()], ['Drag race', 'flag', () => host.quit()]];
+    const all: [string, IconName, () => void][] = card?.meeting ? [['Go on', 'right', () => host.privateer.handIn?.()], ['Replay', 'play', () => host.watchReplay()]] : [on?.won ? [next ? 'Next race' : 'Once more', next ? 'right' : 'reset', () => host.startStage(STRIPS[next]!, { ghost: false, strip: heat(on.ride, next) })] : ['Again', 'reset', () => host.retry()], ...(fair ? [['Next rival', 'right', () => host.startStage(card!.spec, { ghost: false, strip: card!.against })] as [string, IconName, () => void]] : []), ['Replay', 'play', () => host.watchReplay()], ['Drag race', 'flag', () => host.quit()]];
     this.first = all[0]![2]; this.bar.set(all.map(([label, , act]) => ({ label, act }))); this.bar.el.querySelectorAll('button').forEach((el, i) => el.prepend(icon(all[i]![1])));
   }
   nav(input: NavInput): void {
-    if (input === 'back') { this.ctx.host.sound('back'); this.ctx.host.quit(); } else if (input === 'start') this.first(); else this.bar.nav(input);
+    const { host } = this.ctx; if (this.card?.meeting && (input === 'back' || input === 'start')) { host.sound('select'); this.first(); }
+    else if (input === 'back') { host.sound('back'); host.quit(); } else if (input === 'start') this.first(); else this.bar.nav(input);
   }
-  says(): string[] { const at = this.bar.el.querySelector('.is-focus')?.textContent; return [...this.spoken, at === 'Replay' ? 'Watch the replay' : at === 'Drag race' ? 'Back' : at === 'Next rival' ? 'Rival' : 'Again']; }
+  says(): string[] { if (this.card?.meeting) return []; const at = this.bar.el.querySelector('.is-focus')?.textContent; return [...this.spoken, at === 'Replay' ? 'Watch the replay' : at === 'Drag race' ? 'Back' : at === 'Next rival' ? 'Rival' : 'Again']; }
 }

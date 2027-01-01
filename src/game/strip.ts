@@ -162,8 +162,9 @@ export class StripFoe {
   private readonly c: Controls = { ...still };
   private moved = true; private sample = -1; private told = 0; private ticks = 0; private since = 0;
 
-  constructor(readonly who: Foe, stage: StageData, ground: Ground, private readonly plan: Plan, real: boolean) {
-    const tuning = stripTuning(tuningFor(who.car, stripFit(stage.spec, TEAM, who.car, real), real), stage.spec);
+  /** `real`: the driving is set to real cars; or the car as its owner has built it */
+  constructor(readonly who: Foe, stage: StageData, ground: Ground, private readonly plan: Plan, real: boolean | Tuning) {
+    const tuning = stripTuning(typeof real === 'object' ? real : tuningFor(who.car, stripFit(stage.spec, TEAM, who.car, real), real), stage.spec);
     this.vehicle = createVehicle(stage, ground, who.car, tuning); this.vehicle.setAids(stripAids(LEVELS.strong)); this.lane = new Lane(this.vehicle, tuning, stage, who.car, APART);
     this.lane.haste = clamp((plan.best - .1) / Math.max(1, plan.time - plan.react), HASTE[0], HASTE[1]);
     this.tape.prepare(120); copyCar(this.before, this.vehicle.state);

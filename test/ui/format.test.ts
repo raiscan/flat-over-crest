@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { delta, distance, speedValue, stageTime, stageTimeWhole } from '../../src/ui/format.ts';
+import { delta, distance, farIn, speedValue, stageTime, stageTimeWhole } from '../../src/ui/format.ts';
 import { css } from '../../src/ui/css.ts';
 import { cornerArrow, gradeTone, noteTone, noteWords } from '../../src/ui/glyphs.ts';
 import type { PaceNote } from '../../src/contracts.ts';
@@ -13,6 +13,11 @@ test('stage clock cuts hundredths and never rounds up', () => {
   expect(stageTime(600)).toBe('10:00.00');
   expect(stageTime(NaN)).toBe('-:--.--');
   expect(stageTimeWhole(125.9)).toBe('2:05');
+});
+
+test('a knock near the start is so many yards or metres in, further on it is miles or kilometres', () => {
+  expect(farIn(37, 'mph')).toBe(', 40 yards in'); expect(farIn(37, 'kmh')).toBe(', 40 m in'); expect(farIn(2, 'mph')).toBe(', 10 yards in');
+  expect(farIn(2100, 'mph')).toBe(', 1.3 miles in'); expect(farIn(1300, 'kmh')).toBe(', 1.3 km in'); expect(farIn(0, 'mph')).toBe('');
 });
 
 test('differences carry a sign and a real minus', () => {

@@ -9,6 +9,7 @@ import { monster } from '../shared/monsters.ts';
 import { ROUNDS } from '../shared/topfuel.ts';
 import type { Medal, StageRecord } from '../ui/types.ts';
 import { awardMedal } from './rules.ts';
+import type { PrivateerResults } from './privateer.ts';
 import type { Plan, StripRace } from './strip.ts';
 
 /** `fair`: somebody who is about as quick, or this machine. `ahead`: whoever is slower may leave first */
@@ -20,6 +21,7 @@ export interface DragCard {
   spec: StageSpec; car: CarId; real: boolean; race: StripRace; against: Opponent;
   medal: Medal | null;
   /** the best run before this one */ before: Slip | null; record: boolean;
+  /** a race of a meeting in the career for grown-ups: no medals, but a purse. What the car is called there, and what the paper will say */ meeting?: { name: string; paper: PrivateerResults };
   /** a race of a top fuel evening: the cup is there after the last one */ evening?: { ride: Dragster; round: number; won: boolean; lost: number; cup: Cup };
 }
 

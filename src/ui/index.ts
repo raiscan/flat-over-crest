@@ -196,7 +196,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   });
   const career = new CareerResultsScreen(ctx, { next: road => { prepare(road); host.quit('ready'); }, replay: () => host.watchReplay(), retry: () => host.retry(), quit: () => host.quit() });
   const privateer = new PrivateerResultsScreen(ctx, { again: id => { host.quit(); if (current instanceof PrivateerScreen) current.again(id); }, replay: () => host.watchReplay(), quit: () => host.quit() });
-  let replayScreen: ReplayScreen | null = null;
+  let replayScreen: ReplayScreen | null = null; /** the page that asked for the film */ let filmed: UIScreen | null = null;
   function make(name: UIScreen): Screen | null {
     switch (name) {
       case 'title': return new TitleScreen(ctx);
@@ -241,7 +241,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       case 'results': return results;
       case 'hillScore': return hillScore;
       case 'slip': return slip;
-      case 'replay': return (replayScreen = new ReplayScreen(ctx, () => { if (race?.spec.hill && !host.privateer.driving) show('hillScore'); else if (isStrip(race?.spec)) show('slip'); else if (results.data) show('results'); else host.quit(); }));
+      case 'replay': return (replayScreen = new ReplayScreen(ctx, () => { if (race?.spec.hill && !host.privateer.driving) show('hillScore'); else if (isStrip(race?.spec) && filmed !== 'results') show('slip'); else if (results.data) show('results'); else host.quit(); }));
       default: return null; // 'drive' has no screen: the HUD is its own layer
     }
   }
@@ -275,6 +275,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       if (host.career.away) host.career.leave();
       const id = parked; if (host.purse.has(`car:${id}`)) ctx.change(s => { s.car = id; }); parked = null;
     }
+    if (next === 'replay') filmed = screen;
     screen = next;
     if (next === 'shed' && host.shed?.pending) uncover = new Uncover(ctx, ['matador'], 'shed');
     current = uncover ? uncover : next === 'results' && results.data?.career ? career : next === 'results' && results.data?.privateer ? privateer : made[next] ?? (made[next] = make(next) ?? undefined) ?? null;

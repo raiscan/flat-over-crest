@@ -4,6 +4,7 @@ import { inShed } from '../shared/shed.ts';
 import { CAR_SPEC, type StageSpec } from '../contracts.ts';
 import { PHOTO_FILTERS, type NavInput, type PhotoFilter, type PhotoParams, type ReplayFrame, type ResultsData, type StagePreview } from './types.ts';
 import { EXAM } from '../shared/privateer/events.ts';
+import { RACES } from '../shared/privateer/strip.ts';
 import { SetupKey } from './setup.ts';
 import { lessonOf } from './career.ts';
 import { pointed } from './aloud.ts';
@@ -205,7 +206,7 @@ export class LoadingScreen implements Screen {
     if (strip) {
       this.serial++; this.hasMap = true;
       this.placeEl.textContent = 'Drag race'; this.name.textContent = wordFor(spec, this.ctx.settings().units === 'mph');
-      this.facts.textContent = against ? `You against ${against}` : '';
+      const e = this.ctx.host.privateer.driving && this.ctx.host.privateer.book.event; this.facts.textContent = [e && RACES[e.times.length], against && `You against ${against}`].filter(Boolean).join('  \u00b7  ');
       this.tipWord.textContent = 'How to be quick'; this.tip.textContent = STRIP_TIPS[this.tipIdx++ % STRIP_TIPS.length]!;
       this.shots.show(spec.id); this.progress(0, 'Warming up the tyres'); return;
     }

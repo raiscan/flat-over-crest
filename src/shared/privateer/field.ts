@@ -63,9 +63,9 @@ export function entries(cls: Class, seed: number, week: number, mine?: PrivateCa
   });
 }
 
-export function regulars(cls: Class, seed: number, week: number, mine?: PrivateCar) {
+export function regulars(cls: Class, seed: number, week: number, mine?: PrivateCar, who: readonly number[] = pack(seed, week)) {
   const cars = entries(cls, seed, week, mine);
-  return pack(seed, week).map(i => {
+  return who.map(i => {
     const foe = foeOf(RIVALS[i])!, car = cars[i]!, { plain } = lookOf(car, trim(cls, car));
     return { ...foe, car, livery: plain ? { ...foe.livery, plain, wrap: 'none' as const } : foe.livery };
   });

@@ -51,6 +51,14 @@ An evening is three races: a quarter of a mile, then half a mile, then the mile,
 
 They're too quick for their brakes. Over the line a sign comes up, and the button for the gears lets out a parachute. Forget it, and it comes out by itself a good two seconds later. Each machine has its own, and you see it best from in front, so the camera looks back until you've stopped.
 
+## In the career for grown-ups
+
+Every other weekend the airfield opens its gate for **Run what you brung**. Bring your own car, whatever state it's in. Eight cars race two at a time, and whoever loses may help with the chairs. Three wins and the purse is yours.
+
+The slower car leaves first. The club has timed both, so an old banger has a chance against anything. What the club hasn't counted is your start, your gears and whatever you've left broken. The start line tells you what the stopwatch says, and between two races there are ten minutes for a spanner.
+
+Here you can always leave too soon, whatever the help is set to. And only what is built into the car helps with the steering: a new one may hold its lane by itself, an old banger never will. There's one start, and no second try. The rules are in [PRIVATEER.md](PRIVATEER.md).
+
 ## How to time the machines
 
 ```sh
@@ -66,6 +74,7 @@ The first prints the times of two machines. The second compares all of them with
 - [The place](../src/stage/strip.ts) has the people, the stands, what is solid about the walls and the cameras for the film. [The buildings](../src/gfx/airfield.ts) are numbers in code, not files: masts with floodlights, the boards over the lines, hangars, a tower, two old planes and a tea bar. [One shader](../src/gfx/strip.ts) paints them all. A veil over the finished picture puts the light of the masts on whatever drives under them. Smoke gets its share of it (`masts` in [the look of the air](../src/gfx/place/strip.ts)). The concrete is swept, so there is [no dust](../src/gfx/fx/index.ts), but anybody's tyres smoke when they spin.
 - [The race](../src/game/strip.ts) is two `Lane`s, each with a green light, a clock and a gearbox of its own. It knows nothing about pages or pictures, because the tool above times the machines with the same code. The team fits the quickest set (`stripFit` in [fit.ts](../src/shared/fit.ts)) and a longer final drive the longer the race is (`stripTuning`).
 - [Who comes](../src/shared/drag.ts), when they mean to be home and what a fair head start is. Your rival drives a real car of the game's, dead straight, and changes gear on the light. Their time runs a little faster or slower than yours (`haste`) so that they come home when they mean to. A fair rival goes by your last run. After each race you lose they mean to be home a little later, and after each one you win a little sooner, but never so soon that nearly everything right is not enough (`soonest`).
+- [A meeting in the career](../src/shared/privateer/strip.ts) says when, who and how quick. The car is timed with whatever has been done to it (`lane` and `gearing` in [privateer.ts](../src/game/privateer.ts)), and the race is the same `StripRace`.
 - [The day at the strip](../src/game/drag.ts) keeps the book of best runs. [The pages](../src/ui/strip.ts) are the choice of race, the lights on the screen and the slip.
 
 ## Under the four of top fuel

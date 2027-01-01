@@ -1,14 +1,14 @@
 /** The entry list on the club's notices, the time sheet and the garage bill. */
 import { CAR_SPEC, type Paint } from '../../contracts.ts';
-import type { Privateer, PrivateerResults } from '../../game/privateer.ts';
+import type { OtherLane, Privateer, PrivateerResults } from '../../game/privateer.ts';
 import { foeOf } from '../../shared/foes.ts';
 import type { PrivateCar } from '../../shared/privateer/cars.ts';
 import { RIVALS, type Class, type Row } from '../../shared/privateer/events.ts';
 import { entries } from '../../shared/privateer/field.ts';
 import { CLOCK } from '../../shared/privateer/arcade.ts';
 import { css } from '../css.ts';
-import { h } from '../dom.ts';
-import { capital } from './kit.ts';
+import { h, type Child } from '../dom.ts';
+import { capital, say } from './kit.ts';
 
 function colours(paint: Paint) {
   const el = h('span', 'pv-colours');
@@ -16,11 +16,17 @@ function colours(paint: Paint) {
   return el;
 }
 
-const model = (id: PrivateCar, book?: Privateer) => book && !book.offered(id) ? 'PICKUP' : CAR_SPEC[id].name;
+export const model = (id: PrivateCar, book?: Privateer) => book && !book.offered(id) ? 'PICKUP' : CAR_SPEC[id].name;
 
+const driver = (paint: Paint, name: string, car: string) => h('div', '', colours(paint), h('span', '', name), h('span', 'pv-model', car));
 export function programme(book: Privateer, cls: Class, week = book.week) {
   const four = book.regulars(cls, week);
-  return h('div', 'pv-programme', ...four.map(f => h('div', '', colours(f.livery), h('span', '', f.name), h('span', 'pv-model', model(f.car, book)))));
+  return h('div', 'pv-programme', ...four.map(f => driver(f.livery, f.name, model(f.car, book))));
+}
+/** the two lanes of the drag strip, and which of them has the first green light */
+export function lanes({ foe, wait }: OtherLane, book: Privateer): Child[] {
+  const m = (book.event ?? book).motor!, by = Math.abs(wait).toFixed(1); return [h('div', 'pv-programme', driver(m.paint, 'You', model(m.id)), driver(foe.livery, foe.name, model(foe.car, book))),
+    say(by === '0.0' ? 'One is as quick as the other. You leave together.' : wait > 0 ? `Yours is the slower car. You leave ${by} s before them.` : `Theirs is the slower car. They leave ${by} s before you.`)];
 }
 
 export function entrant(r: PrivateerResults, q: Row, book: Privateer) {
