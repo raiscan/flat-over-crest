@@ -46,12 +46,42 @@
  },
  "rim": {
   "base": [
-   0.41,
-   0.426,
-   0.388
+   0.264,
+   0.288,
+   0.278
   ],
   "roughness": 0.32,
-  "metallic": 0.62,
+  "metallic": 0.72,
+  "clearcoat": 0
+ },
+ "spruce": {
+  "base": [
+   0.035,
+   0.118,
+   0.082
+  ],
+  "roughness": 0.73,
+  "metallic": 0,
+  "clearcoat": 0
+ },
+ "metal_brass": {
+  "base": [
+   0.95,
+   0.52,
+   0.119
+  ],
+  "roughness": 0.31,
+  "metallic": 1,
+  "clearcoat": 0
+ },
+ "steel": {
+  "base": [
+   0.28,
+   0.312,
+   0.356
+  ],
+  "roughness": 0.33,
+  "metallic": 0.7,
   "clearcoat": 0
  },
  "trim": {
@@ -65,16 +95,6 @@
   "clearcoat": 0,
   "note": "black plastic and rubber"
  },
- "steel": {
-  "base": [
-   0.28,
-   0.312,
-   0.356
-  ],
-  "roughness": 0.33,
-  "metallic": 0.7,
-  "clearcoat": 0
- },
  "red": {
   "base": [
    0.76,
@@ -84,16 +104,6 @@
   "roughness": 0.38,
   "metallic": 0,
   "clearcoat": 0.42
- },
- "spruce": {
-  "base": [
-   0.035,
-   0.118,
-   0.082
-  ],
-  "roughness": 0.73,
-  "metallic": 0,
-  "clearcoat": 0
  },
  "bone": {
   "base": [
@@ -156,16 +166,6 @@
   ],
   "roughness": 0.53,
   "metallic": 0,
-  "clearcoat": 0
- },
- "metal_brass": {
-  "base": [
-   0.95,
-   0.52,
-   0.119
-  ],
-  "roughness": 0.31,
-  "metallic": 1,
   "clearcoat": 0
  },
  "metal_copper": {

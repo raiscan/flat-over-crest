@@ -13,7 +13,8 @@ const colours = {
   spruce: finish([.035,.118,.082],.73), ochre: finish([.92,.504,.081]), felt: finish([.031,.049,.043],.92),
 };
 const front = -1.505, rear = 1.302, jet: V = [-.405,1.14,0], flap: V = [.794,1.786,1.387];
-const board = (i: number): UV => (_,u,v) => [.013+.974*u,((i%6)*123+3+117*(1-v))/1024];
+const board = (i: number): UV => (_,u,v) => [.013+.974*(i<6?u:1-u),((i%6)*123+3+117*(1-v))/1024];
+const badge: UV = (_,u,v) => [(555+466*u)/1024,(742+136*v)/1024];
 const felt: UV = (_,u,v) => [.02+.96*u,.87+.122*v];
 const depth = (s: number) => s < 0 ? front : rear;
 
@@ -76,9 +77,9 @@ function house(p: Press) {
     windowBox(p,s);
   }
   p.tube(body,'felt',[0,2.418,-1.674],[0,2.418,1.46],.038,10,true);
-  // White ceramic plate with round brass screws.
+  // Green ceramic plate with round brass screws.
   p.box(body,brass,[-.408,1.777,front-.048],[.737,.149,.033],.013);
-  p.skin(body,wood,1,1,(u,v)=>[-.408+.715*(.5-u),1.777+.129*(.5-v),front-.066],mul(Z,-1),(_,u,v)=>[u,(740+139*v)/1024]);
+  p.skin(body,wood,1,1,(u,v)=>[-.408+.715*(.5-u),1.777+.129*(.5-v),front-.066],mul(Z,-1),(_,u,v)=>[(3+538*u)/1024,(742+136*v)/1024]);
   for (const s of sides) pebble(p,body,brass,[-.408+s*.339,1.777,front-.068],[.009,.009,.006]);
   p.box(body,black,[.41,.955,front+.031],[.804,.483,.042]);
   p.box(body,black,[.402,1.35,.82],[.835,1.28,.048]);
@@ -115,7 +116,11 @@ function door(p: Press, name: string, at: V, width: number, height: number, angl
   }
   for (const s of sides) {
     p.box(name,cream,c(0,s*height*.37,f*.034),[width,.064,.023],0,undefined,axes);
-    if (!back || s===1) p.box(name,dark,c(width*.32,s*height*.37,f*.052),[width*.36,.035,.013],.004,undefined,axes);
+    if (!back || s===1) {
+      p.box(name,dark,c(width*.32,s*height*.37,f*.052),[width*.36,.035,.013],.004,undefined,axes);
+      if (!p.lod) for (const x of [.18,.3,.428])
+        p.tube(name,brass,c(width*x,s*height*.37,f*.058),c(width*x,s*height*.37,f*.066),.009,6,true);
+    }
   }
   for (const s of sides) {
     const line = (t:number) => c(t*width*.442,t*height*.351,s*.036);
@@ -123,6 +128,10 @@ function door(p: Press, name: string, at: V, width: number, height: number, angl
   }
   p.tube(name,brass,c(-.273,.03,.017*f),c(-.273,.03,.089*f),.024,10,true);
   p.box(name,brass,c(-.21,.03,.09*f),[.151,.035,.037],.01,undefined,axes);
+  if (back) {
+    p.box(name,brass,c(-.097,.301,.035),[.455,.113,.028],.009,undefined,axes);
+    p.skin(name,wood,1,1,(u,v)=>c(-.097+.44*(u-.5),.301+.099*(.5-v),.051),axes[2],badge);
+  }
 }
 
 function windowBox(p: Press, s: number) {
@@ -141,9 +150,13 @@ function windowBox(p: Press, s: number) {
   p.box(body,rust,[s*.946,1.15,z],[.214,.195,1.031],.014);
   p.box(body,rust,[s*.946,1.23,z],[.243,.066,1.063],.012);
   p.box(body,'spruce',[s*.946,1.266,z],[.201,.015,1.01]);
+  p.box(body,brass,[s*1.061,1.137,z],[.018,.1,.474],.007);
+  p.skin(body,wood,1,1,(u,v)=>[s*1.072,1.137+.088*(.5-v),z+s*.461*(.5-u)],mul(X,s),badge);
   for (const j of sides) {
     p.box(body,dark,[s*.947,1.049,z+.337*j],[.238,.031,.04]);
     p.box(body,dark,[s*1.056,1.121,z+.337*j],[.023,.17,.04]);
+    if (!p.lod) for (const y of [1.082,1.17])
+      p.tube(body,brass,[s*1.066,y,z+.337*j],[s*1.076,y,z+.337*j],.01,6,true);
   }
   for (let j=0; j<9; j++) {
     const a = z+.109*(j-4), h = 1.405+.048*sin(j*8), r: V = [s*.963,1.254,a];
@@ -161,14 +174,29 @@ function turbine(p: Press) {
   const ring = (m:string, profile:number[][]) => p.lathe(body,m,jet,Z,profile,n);
   ring('metal_hot',[[-1.821,.355],[-1.507,.35],[1.321,.35],[1.54,.401],[1.667,.395]]);
   ring(chrome,[[-1.805,.359],[-1.942,.366],[-2.005,.387],[-2.032,.412],[-2.028,.431],[-1.978,.44],[-1.854,.418],[-1.802,.359]]);
+  if (p.lod<2) {
+    ring('red',[[-1.977,.442],[-1.951,.438]]);
+    ring(cream,[[-1.95,.437],[-1.941,.436]]);
+    for (const a of circle(16)) p.tube(body,dark,round(-2.024,a,.42),round(-2.035,a,.42),.007,6,true);
+  }
   ring(black,[[-1.638,.001],[-1.639,.34],[-1.806,.36]]);
   p.node(hub,end(-1.788));
-  p.lathe(hub,steel,jet,Z,[[-1.992,.001],[-1.972,.048],[-1.925,.084],[-1.841,.108],[-1.677,.114]],n);
-  p.lathe(hub,brass,jet,Z,[[-1.984,.031],[-1.968,.059],[-1.961,.06]],n);
+  const spinner = [[-1.992,.001],[-1.972,.048],[-1.925,.084],[-1.841,.108],[-1.677,.114]];
+  p.lathe(hub,'metal_blue',jet,Z,spinner,n);
+  p.lathe(hub,brass,jet,Z,[[-1.85,.106],[-1.84,.112],[-1.816,.113]],n);
+  if (p.lod<2) {
+    // Follow the three slopes of the spinner. The middle row keeps the stripe clear of the cone.
+    p.skin(hub,cream,p.count(42,36,10),[-1,0,1],(u,v)=>{
+      const r = .008+.092*u, i = spinner.findIndex(([,radius])=>radius>=r);
+      const [a,lo] = spinner[i-1], [b,hi] = spinner[i], z = a+(b-a)*(r-lo)/(hi-lo);
+      return round(z-.003,7.3*u+(.4-.22*u)*v,r);
+    },mul(Z,-1));
+  }
   for (const a of circle(19)) {
     const blade = (u:number,v:number): V => round(-1.832+.115*u+.041*v,a+.192*u+.32*v+.076*sin(PI*v),.105+.242*v);
-    p.skin(hub,steel,p.count(6,3,1),p.count(6,3,2),blade,mul(Z,-1));
-    p.skin(hub,dark,1,2,(u,v)=>blade(.89+.11*u,v),mul(Z,-1));
+    const rows = p.count(6,3,2);
+    p.skin(hub,chrome,[0,.115],rows,blade,mul(Z,-1));
+    p.skin(hub,steel,steps(p.count(5,3,1),.115,1),rows,blade,mul(Z,-1));
   }
   // Copper feed lines cranked out over the split flanges. Each clamp has two ears and a through bolt.
   for (const z of [-1.745,-1.585,1.378,1.54,1.666]) {
@@ -185,6 +213,15 @@ function turbine(p: Press) {
     thread(p,body,copper,steps(12).map(t=>round(z+f*.279*t,a+.155*t,(f>0?.352+.069*t:.353)+.065*sin(PI*t)**.5)),.012,Z,6);
   }
   ring(black,[[1.94,.295],[1.611,.34],[1.601,.001]]);
+  if (p.lod<2) {
+    // A tapered tail cone and flame holders sit inside the open petals.
+    ring('metal_blue',[[1.6,.113],[1.694,.098],[1.801,.02],[1.805,.001]]);
+    ring('metal_hot',[[1.615,.223],[1.688,.228],[1.693,.208],[1.615,.21]]);
+    for (const a of circle(9)) {
+      p.skin(body,steel,1,1,(u,v)=>round(1.62+.054*v,a+.29*u+.14*v,.098+.229*u),Z);
+      p.tube(body,copper,round(1.682,a,.095),round(1.676,a+.29,.321),.008,6);
+    }
+  }
   ring(copper,[[1.91,.294],[1.792,.313]]);
   ring('metal_blue',[[1.625,.379],[1.985,.303],[1.978,.288],[1.865,.306]]);
   for (const a of circle(18)) {

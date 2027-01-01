@@ -8,7 +8,7 @@ const materials = {
   paper: finish([1,.925,.76],.72), cedar: finish([.82,.51,.269],.69), grain: finish([.529,.236,.083],.68),
   rubber: finish([.925,.165,.294],.79), yellow: finish([1,.478,.006],.31,0,.69), hide: finish([.192,.012,.016],.41),
   silk: finish([.852,.009,.025],.44), graphite: finish([.043,.046,.054],.35),
-  story: { ...finish([1,1,1]), textures: { color: 'story.webp' } }, page: { ...finish([1,1,1],.71), textures: { color: 'page.webp' } },
+  story: { ...finish([1,1,1],.34,0,.66), textures: { color: 'story.webp' } }, page: { ...finish([1,1,1],.71), textures: { color: 'page.webp' } },
 };
 
 function pencil(p: Press) {
@@ -21,20 +21,24 @@ function pencil(p: Press) {
     const cone = (u:number,t:number) => face(u,.004+.235*t,-4.05+t*(edge(u)+4.05));
     p.skin(body,'graphite',row,[0,.201],cone,out);
     p.skin(body,'cedar',row,[.201,1],cone,out);
-    if (!p.lod) for (let i=1;i<11;i++) {
-      const u = .176*i-1, l = .31+.3*(1+sin(j+i));
-      p.skin(body,'grain',[u,u+.015],[l,l+.075],(w,t)=>plus(cone(w,t),out,.001),out);
+    if (!p.lod) for (let i=1;i<16;i++) {
+      const u = .123*i-1, l = .23+.39*(1+sin(17*j+i*3.7))*.5;
+      p.skin(body,'grain',1,[0,.48,1],(w,t)=>plus(cone(u+w*(.003+.025*sin(PI*t)),l+.32*t),out,.001),out);
     }
     p.skin(body,'yellow',row,1,(u,t)=>face(u,.239,edge(u)+(start-edge(u))*t),out);
     const wall = (u:number,z:number) => face(u,.239+.04*(z-start)/(end-start),z);
-    if (j%3) {
-      p.skin(body,j===1 || j===2 ? 'yellow' : 'hide',[-1,1],[start,end],wall,out);
+    if (j===1 || j===2) {
+      const s = Math.sign(sign);
+      p.skin(body,'story',[-1,1],[start,end],wall,out,(_,u,z)=>[.5+s*(.5-(z-start)/(end-start))*.996,(808-s*u*93)/1024]);
+    } else if (j%3) {
+      p.skin(body,'hide',[-1,1],[start,end],wall,out);
       p.skin(body,red,[-.87,-.75],[start,end],(u,z)=>plus(wall(u,z),out,.0015),out);
     } else for (const k of [0,1]) {
       const z = (v:number) => (start+end)/2 - sign*(v+k-1)*(end-start)/2;
-      p.skin(body,'story',[-1,1],1,(u,v)=>wall(u,z(v)),out,(_,u,v)=>[.002+.996*v,((j===0?2:0)+k+.5-.495*sign*u)/4]);
+      p.skin(body,'story',[-1,1],1,(u,v)=>wall(u,z(v)),out,(_,u,v)=>[.002+.996*v,((j===0?2:0)*176+k*176+88-86*sign*u)/1024]);
     }
-    p.skin(body,'graphite',[-1,1],1,(u,t)=>face(u,.279*t,end),Z);
+    for (const z of [start,end-.028]) p.skin(body,gold,[-1,1],[z-.012,z+.012],(u,v)=>plus(wall(u,v),out,.002),out);
+    p.skin(body,'graphite',[-1,1],1,(u,t)=>face(u,.279*t,end),()=>Z);
     p.skin(body,'yellow',[-1,1],1,(u,t)=>face(u,.282,end-.022*t),out);
   }
   p.tube(body,'graphite',[0,.415,-4.05],[0,.415,-4.025],.006,7,true);
@@ -88,7 +92,9 @@ function book(p: Press) {
   for (const s of sides) {
     const page = (u:number,v:number,h=0): V => [s*(.012+u*1.005),1.869+.225*v+.164*sin(PI*u)+.039*u+h,2.84+1.18*v];
     const skin = (m:string,h:number,n:V) => p.skin(body,m,U,1,(u,v)=>page(u,v,h),n);
-    p.skin(body,'page',U,1,(u,v)=>page(u,v),Y,(_,u,v)=>[s>0?u:1-u,v]);
+    // The loose corners must carry the same lines as the fixed leaves below them.
+    const print = (u:number,v:number): [number,number] => [.5+s*(.001+.498*u),.002+.996*v];
+    p.skin(body,'page',U,1,(u,v)=>page(u,v),Y,(_,u,v)=>print(u,v));
     skin('hide',-.131,mul(Y,-1));
     for (const [h,t,m] of [[-.131,-.097,'hide'],[-.097,0,'paper']] as const) {
       for (const v of [0,1]) p.skin(body,m,U,[h,t],(u,y)=>page(u,v,y),mul(Z,2*v-1));
@@ -100,13 +106,18 @@ function book(p: Press) {
     }
     for (const v of [0,1]) thread(p,body,gold,U.map(u=>page(u,v,-.109)),.007,Z,5);
     p.box(body,'hide',page(1,.5,-.105),[.079,.062,1.227],.015,undefined,[X,[0,.982,-.187],[0,.187,.982]]);
+    if (p.lod<2) for (const v of [.036,.964]) {
+      p.box(body,gold,page(1,v,-.105),[.087,.069,.126],.009,undefined,[X,[0,.982,-.187],[0,.187,.982]]);
+      const stud = page(1,v,-.105);
+      p.tube(body,'hide',plus(stud,X,.042*s),plus(stud,X,.048*s),.011,6,true);
+    }
     // The free edges rise from straight folds parallel to the trailing edge.
     for (const k of [0,1]) {
       const name = (k ? 'leaf_' : 'corner_')+tag(s), v = .615;
       p.node(name,page(0,v,.18));
       const min = k ? .274 : .58;
       const sheet = (u:number,t:number): V => page(u,v+t*(1-v),.006+.012*k+t*t*(.038+.068*k)*(.35+u*.76));
-      p.skin(name,'page',steps(p.count(12,8,4),min,1),4,sheet,Y,(_,u,t)=>[s>0?u:1-u,v+t*(1-v)]);
+      p.skin(name,'page',steps(p.count(12,8,4),min,1),4,sheet,Y,(_,u,t)=>print(u,v+t*(1-v)));
       p.skin(name,'paper',steps(p.count(12,8,4),min,1),4,(u,t)=>plus(sheet(u,t),Y,-.002),mul(Y,-1));
     }
   }

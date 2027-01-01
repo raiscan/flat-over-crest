@@ -15,6 +15,7 @@ export const circle = (n: number) => steps(n, 0, tau).slice(1);
 
 function running(p: Press, spec: CarSpec) {
   const { radius: r, tyre: w } = spec, half = spec.track / 2, base = spec.wheelbase / 2;
+  const dairy = spec === CAR_SPEC.earlyriser;
   const n = p.count(68, 36, 18), h = p.count(36, 18, 10);
   for (const f of sides) for (const s of sides) {
     const name = 'wheel_' + (f < 0 ? 'F' : 'R') + tag(s), at: V = [s * half, r, f * base], axis = mul(X, s);
@@ -29,10 +30,18 @@ function running(p: Press, spec: CarSpec) {
     p.lathe(name, dark, at, axis, [[-.059,.16],[.008,.16],[.009,.002]], h);
     p.lathe(name, 'rim', at, axis, [[.01,.16],[w-.013,.154],[w-.009,.084],[w,.06],[w,.001]], h);
     p.lathe(name, chrome, at, axis, [[w-.002,.047],[w+.019,.043],[w+.025,.027],[w+.025,.001]], p.count(18,10,6));
-    if (p.lod < 2) for (const a of circle(8)) {
-      const on = (y: number) => plus(at, [s*(w-.009), y*cos(a), y*sin(a)]);
-      p.lathe(name, black, on(.126), axis, [[-.005,.031],[.001,.027],[.001,.001]], p.count(12,7,4));
-      p.lathe(name, chrome, on(.065), axis, [[-.006,.009],[.014,.009],[.014,.001]], 6);
+    if (p.lod < 2) {
+      const enamel = dairy ? 'blue' : 'spruce';
+      p.lathe(name, enamel, at, axis, [[w-.002,.174],[w+.005,.168],[w+.004,.156],[w-.01,.151]], h);
+      p.lathe(name, 'metal_brass', at, axis, [[w+.021,.033],[w+.029,.028],[w+.029,.001]], 8);
+      // The nuts sit between the pressed vents. A rolled lip catches the light above each hole.
+      for (const a of circle(8)) {
+        const on = (y: number, t = a) => plus(at, [s*(w-.009), y*cos(t), y*sin(t)]);
+        if (!p.lod) p.lathe(name, 'steel', on(.126), axis, [[-.006,.035],[.002,.032],[.002,.027]], 12);
+        p.lathe(name, black, on(.126), axis, [[-.005,.031],[.001,.027],[.001,.001]], p.count(12,7,4));
+        p.lathe(name, chrome, on(.065,a+tau/16), axis, [[-.006,.011],[.016,.011],[.016,.001]], 6);
+      }
+      if (dairy) p.lathe(name, 'milk', at, axis, [[w+.001,.204],[w+.006,.207],[w+.006,.215],[w+.001,.217]], n);
     }
     if (!p.lod) for (const radius of [.201,.276])
       p.lathe(name, 'tyre', at, axis, [[w-.005,radius-.004],[w+.003,radius],[w-.005,radius+.004]], n);
@@ -78,6 +87,8 @@ async function driver(p: Press, suffix: string, eye: V, standing: boolean) {
   p.box(inside,black,at(0,-.366-drop,-.665),[.644,.244,.19],edge);
   if (!p.lod) for (const s of sides) {
     p.box(inside,'steel',at(.214*s,-.339-drop,-.563),[.167,.122,.013],.004);
+    p.skin(inside,'dash',1,1,(u,v)=>at(.214*s+.154*(u-.5),-.302-drop+.03*(.5-v),-.555),Z,
+      (_,u,v)=>[(432+482*u)/1024,((s<0?16:124)+91*v)/1024]);
     for (let j=-1; j<=1; j++) {
       const q = at(.214*s+.051*j,-.344-drop,-.551);
       p.tube(inside,black,plus(q,Z,-.009),q,.019,10,true);
@@ -141,7 +152,7 @@ export async function draw({id, head, brake, colours, build, shadow}: Drawing) {
   await Bun.write(dir+'car.json',JSON.stringify({ eye: spec.eye, lamps: { head: paired(head), drive: [] }, brake: paired(brake), exhaust: spec.pipes },null,1));
   const stock = await Bun.file(kit+'materials.json').json();
   Object.assign(stock,{ tyre: finish([.019,.018,.022],.76), steel: finish([.28,.312,.356],.33,.7), red: finish([.76,.038,.019],.38,0,.42),
-    ping: finish([.048,1,.18],.19), rim: finish([.41,.426,.388],.32,.62), ...colours });
+    ping: finish([.048,1,.18],.19), rim: id==='earlyriser' ? finish([.94,.87,.694],.34,.09,.59) : finish([.264,.288,.278],.32,.72), ...colours });
   const table: Record<string,unknown> = { needles: { needle_rpm: stock.needles.needle_rpm } };
   for (const key of used) {
     if (!stock[key]) throw new Error(key);

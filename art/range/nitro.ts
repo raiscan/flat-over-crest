@@ -15,7 +15,8 @@ const shared = {
   metal_bright: colours.metal_bright, metal_dark: colours.metal_dark, suit: colours.suit, interior: colours.interior,
   helmet: colours.helmet, visor: colours.visor, harness: colours.harness, trim: colours.trim, dash: { ...colours.dash, textures: { color: 'dial.webp' } }, needles: { needle_rpm: colours.needles.needle_rpm },
   metal_hot: finish([.43,.308,.27],.36,1), disc: colours.disc, ping: finish([.18,1,.11],.23),
-  tyre: finish([.022,.022,.026],.69), metal_brass: finish([.91,.53,.16],.29,1), enamel: finish([.74,.026,.018],.32,0,.68),
+  tyre: { ...finish([1,1,1],.69), textures: { color: 'slick.webp' } },
+  metal_alloy: finish([.38,.404,.442],.31,1), metal_brass: finish([.91,.53,.16],.29,1), enamel: finish([.74,.026,.018],.32,0,.68),
 };
 function wheels(p: Press, id: Car) {
   const spec = CAR_SPEC[id], rail = id === 'longstory';
@@ -37,7 +38,11 @@ function wheels(p: Press, id: Car) {
       const d = after[1]-before[1], spread = w*(after[0]-before[0]);
       const wave = back && !p.lod && v < .39 ? .017*sin(19*a+v*26)*sin((v-hub)*17.4)**2 : 0;
       return [-s*d,spread*cos(a)+wave*sin(a),spread*sin(a)-wave*cos(a)];
-    },undefined,1,true);
+    },(_,a,i)=>{
+      // Each wall takes half the strip. Read the lettering from outside on both sides of the car.
+      const [u,v] = rows[i];
+      return [.25-s*a/tau,.5+.48*Math.sign(u)*(r-v)/(r-hub)];
+    },1,true);
     const rim = (m: string, profile: number[][]) => p.lathe(name,m,at,axis,profile,n);
     const l = w*.81;
     rim(bright,[[-l,hub-.017],[-l-.004,hub],[-l,hub+.007],[l,hub+.007],[l+.004,hub],[l,hub-.015]]);
@@ -50,16 +55,25 @@ function wheels(p: Press, id: Car) {
       if (wire) p.tube(name,bright,point(i%2 ? -.029 : .029,a+(i%2 ? .58 : -.58),.027),point(0,a,hub-.009),.0029,4);
       else {
         const x = back ? .094 : .014;
-        p.box(name,dark,point(x,a,.122),[.044,.157,.054],p.lod ? 0 : .011,undefined,[X,[0,cos(a),sin(a)],[0,-sin(a),cos(a)]]);
-        p.tube(name,bright,point(x+.022,a,.075),point(x+.022,a,.181),.007,5);
-        if (p.lod < 2) p.tube(name,gold,point(x,a,.054),point(x+.045,a,.054),.012,6,true);
+        p.box(name,'metal_alloy',point(x,a,.122),[.044,.157,.054],p.lod ? 0 : .011,undefined,[X,[0,cos(a),sin(a)],[0,-sin(a),cos(a)]]);
+        p.tube(name,dark,point(x+.021,a,.075),point(x+.021,a,.181),.009,5);
+        if (p.lod < 2) p.tube(name,gold,point(x,a,.054),point(x+.058,a,.054),.012,6,true);
       }
     }
     const h = back ? .136 : .043, b = wire ? .035 : .071;
     p.lathe(name,dark,at,axis,[[-w-.025,.025],[-w,b],[h,b],[h,.001]],p.count(18,12,8));
     p.lathe(name,bright,at,axis,[[h,b*.71],[h+.009,b*.71],[h+.016,b*.42],[h+.016,.001]],12);
-    if (back && p.lod < 2) for (const a of steps(24,0,tau).slice(1))
-      p.tube(name,bright,point(l,a,hub-.006),point(l+.009,a,hub-.006),.006,6,true);
+    if (back && p.lod < 2) {
+      rim('metal_alloy',[[l,hub-.033],[l+.006,hub-.024],[l+.006,hub-.013]]);
+      for (const a of steps(24,0,tau).slice(1))
+        p.tube(name,bright,point(l,a,hub-.018),point(l+.012,a,hub-.018),.006,6,true);
+    }
+    if (!p.lod) {
+      rim(bright,[[l-.006,hub+.007],[l+.007,hub+.004],[l+.006,hub]]);
+      p.tube(name,gold,point(h+.015,0,0),point(h+.025,0,0),b*.26,6,true);
+      const valve = point(l+.002,.25,hub-.009);
+      p.tube(name,black,valve,plus(valve,axis,.022),.005,6,true);
+    }
     if (!wire) p.lathe(name,'disc',at,axis,[[-w*.57,.062],[-w*.57,.152],[-w*.4,.15],[-w*.4,.062]],p.count(32,16,10));
     p.tube(body,dark,[0,r,at[2]],point(-w,0,0),back ? .057 : .022);
     if (!back) for (const t of sides) {
@@ -106,6 +120,8 @@ async function seat(p: Press, id: Car, suffix: string) {
     p.tube(body,black,at(s*.249,.085,.268),at(s*.307,-.118,.34),.037);
     p.tube(shade,bright,at(s*.186,-.286,-.623),at(s*.186,-.342,-.632),.013);
     p.box(shade,dark,at(s*.192,-.298,-.617),[.18,.076,.044],.014);
+    if (!p.lod) p.skin(shade,'dash',1,1,(u,v)=>at(s*.194+.15*(u-.5),-.274+.019*(.5-v),-.593),Z,
+      (_,u,v)=>[((s<0?4:408)+99*u)/512,(478+23*v)/512]);
     for (let j=0;j<3;j++) {
       const button = at(s*(.143+j*.051),-.298,-.584);
       p.tube(shade,bright,plus(button,Z,-.028),button,.014,8,true);
@@ -162,12 +178,29 @@ function engine(p: Press, id: Car) {
   for (const s of sides) box(black,at(s*.098,.218,-.436),[.013,.45,.074],.004);
   box(bright,at(0,.566,0),[.362,.08,.49]);
   box(red,at(0,.674,-.044),[.468,.214,.587],.065);
+  // Polished ribs on the intake hat, with a maker's plate just clear of the foam on the sandal.
+  if (p.lod < 2) {
+    for (let i=-2;i<=2;i++) {
+      const x = i*.063, reach = .201-i*i*.012;
+      p.tube(body,bright,at(x,.781,-.044-reach),at(x,.781,-.044+reach),.009,6,true);
+    }
+    for (const s of sides) {
+      box(bright,at(s*.235,.68,-.044),[.009,.079,.409],.004);
+      const sheet = rail ? 1024 : 512;
+      p.skin(body,rail?'story':'ticket',1,1,(u,v)=>at(s*.241,.68+.066*(.5-v),-.044+s*.35*(.5-u)),mul(X,s),
+        (_,u,v)=>[(8+496*u)/sheet,1-(102-88*v)/sheet]);
+      if (!p.lod) for (const t of sides)
+        p.tube(body,dark,at(s*.239,.68,-.044+t*.19),at(s*.245,.68,-.044+t*.19),.008,6,true);
+    }
+  }
   for (const i of [-1,0,1]) {
     const c = at(i*.146,.675,-.339), front = mul(Z,-1);
     p.lathe(body,bright,c,front,[[0,.066],[.024,.072],[.03,.07],[.03,.062],[.008,.059]],n);
     p.tube(body,black,c,plus(c,front,.009),.062,n,true);
     p.tube(body,gold,plus(c,front,.009),plus(c,front,.014),.051,n,true);
     p.tube(body,bright,plus(c,[-.069,0,-.017]),plus(c,[.069,0,-.017]),.006,5);
+    if (!p.lod) for (const s of sides)
+      p.tube(body,dark,plus(c,[s*.029,0,-.019]),plus(c,[s*.029,0,-.025]),.006,6,true);
   }
   for (const [i,[x,h,b]] of CAR_SPEC[id].pipes.entries()) {
     const s = Math.sign(x), start = at(s*.318,.11,-.27+.18*(i%4)), end: V = [x,h,b];
@@ -194,7 +227,9 @@ export async function build(id: Car, materials: object, draw: (p: Press) => void
   for (const lod of [0,1,2]) {
     const p = new Press(lod), suffix = lod ? '_lod'+lod : '';
     wheels(p,id); await seat(p,id,suffix); engine(p,id); draw(p);
-    for (const part of p.node('steering_wheel').parts) if (part.material === 'dash') { part.material = dark; part.uv = null; }
+    // Transfer the kit's wheel boss from its lower-right quarter to the corner of the rev counter.
+    for (const part of p.node('steering_wheel').parts) if (part.material === 'dash' && part.uv)
+      for (let i=0;i<part.uv.length;i++) part.uv[i] = (part.uv[i]-.75)*.5+4/512;
     const parts = [...p.nodes.values()].flatMap(n => n.parts), used = new Set(parts.map(q => q.material));
     console.log(lod, parts.reduce((a,q) => a+q.index.length/3,0),'triangles',p.nodes.size,'nodes',used.size,'materials');
     if (used.size > 40 || p.nodes.size > 57) throw new Error('too many materials or nodes');

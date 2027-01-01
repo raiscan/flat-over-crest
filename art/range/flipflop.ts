@@ -22,6 +22,8 @@ function sole(p: Press) {
     ...around(-1.693,-.799,p.count(11,7,4)),-.73,-.641,-.46,-.389,-.317,-.21,
     ...around(-.21,1.093,p.count(16,10,5)),1.176,1.239,1.312,...around(1.312,2.472,p.count(20,12,7)),2.495,2.5];
   const chart: UV = ([x,,z])=>[.5+x*216/512,.5+z*200/1024];
+  // Follow the camber even at the toe and heel, where the two edges meet at a point.
+  const normal = (z:number): V => [0,1,(bed(z-.001)-bed(z+.001))/.002];
   const opening = (z:number) => z>=-1.78 && z<=-.64 ? z<=-1.75 || z>=-.68 ? 0 : .269
     : z>=-.46 && z<1.31 ? z<-.395 || z>1.25 ? 0 : z<-.33 || z>1.19 ? .295 : .392 : 0;
   for (const s of sides) {
@@ -30,8 +32,8 @@ function sole(p: Press) {
       return [start+u*(edge-start),bed(z)+h,z];
     };
     const count = p.count(7,4,1);
-    p.skin(shell,'bed',zs,count,(z,u)=>panel(z,u),Y,chart);
-    p.skin(shell,navy,zs,1,(z,u)=>panel(z,u,-.165),mul(Y,-1));
+    p.skin(shell,'bed',zs,count,(z,u)=>panel(z,u),normal,chart);
+    p.skin(shell,navy,zs,1,(z,u)=>panel(z,u,-.165),z=>mul(normal(z),-1));
     for (const [m,high,low] of [[blue,0,-.047],[white,-.047,-.061],[pink,-.061,-.109],[sun,-.109,-.128],[navy,-.128,-.165]] as const)
       p.skin(shell,m,zs,[high,low],(z,h)=>panel(z,1,h),mul(X,s));
     for (const [a,b] of [[-1.78,-.64],[-.46,1.312]])
@@ -76,7 +78,11 @@ function straps(p: Press) {
       thread(p,shell,pink,t.map(z=>band(k,z)),.035,Z,p.count(10,6,4));
       if (p.lod<2) thread(p,shell,white,t.map(z=>band(.832*k,z,.039)),.006,Z,5);
     }
-    if (!p.lod) for (let i=3;i<25;i++) {
+    // Follow the same stations as the strap. The hanging ticket clears the print even with the heel up.
+    const n = t.length-1, bandRows = t.slice(Math.round(.11*n),1+Math.round(.38*n)), length = bandRows.at(-1)!-bandRows[0];
+    p.skin(shell,'ticket',[-.58,-.4,0,.4,.58],bandRows,(v,z)=>band(v,z,.054-.017*v*v),[s,1,0],
+      (_,v,z)=>[.5+s*(.5-(z-bandRows[0])/length)*.99,(315+132*v)/512]);
+    if (!p.lod) for (let i=12;i<25;i++) {
       const z = i/27;
       thread(p,shell,pink,[band(-.52,z,.048),band(0,z-.023,.051),band(.52,z,.048)],.007,Z,4);
     }
@@ -89,9 +95,13 @@ function straps(p: Press) {
   const knot: V = [.798,1.548,.353], card: V = [.907,1.359,.357];
   thread(p,shell,white,[[.661,1.307,.346],[.549,1.506,.353],[.626,1.671,.353],[.743,1.652,.353],knot,[.661,1.307,.346]],.009,Z);
   p.node('ticket',knot);
-  for (const s of sides) thread(p,'ticket',white,[knot,plus(card,[0,.091,s*.107])],.008,Z);
+  for (const s of sides) {
+    const hole = plus(card,[0,.085,s*.139]);
+    thread(p,'ticket',white,[knot,hole],.008,Z);
+    if (!p.lod) p.lathe('ticket',gold,hole,X,[[-.011,.01],[-.011,.021],[.011,.021],[.011,.01]],12);
+  }
   p.box('ticket',white,card,[.014,.228,.423],p.lod ? 0 : .006);
-  for (const s of sides) p.skin('ticket','ticket',1,1,(u,v)=>plus(card,[.0072*s,.11-.22*v,s*(.205-.41*u)]),mul(X,s),(_,u,v)=>[.002+.996*u,.002+.996*v]);
+  for (const s of sides) p.skin('ticket','ticket',1,1,(u,v)=>plus(card,[.008*s,.11-.22*v,s*(.205-.41*u)]),mul(X,s),(_,u,v)=>[.002+.996*u,(2+221*v)/512]);
 }
 
 function chassis(p: Press) {
@@ -159,6 +169,13 @@ function passenger(p: Press) {
   p.tube(shell,bright,plus(hold,X,-.098),plus(hold,X,.098),.017,10,true);
   pebble(p,name,'belly',at(0,-.028,0),[.246,.109,.184],n);
   pebble(p,name,'shell',c,[.27,.132,.207],n);
+  if (!p.lod) {
+    // A pale lip on the lower edge of the shell and two ridges along its back.
+    const lip = steps(32,0,2*PI).map(a=>at(.268*cos(a),-.018+.008*cos(6*a),.205*sin(a)));
+    thread(p,name,'belly',lip,.007,Y,5);
+    for (const s of sides) thread(p,name,red,steps(14,-.92,.92).map(a=>
+      at(s*.115*cos(a),.12*cos(a),.208*sin(a))),.008,X,5);
+  }
   for (const s of sides) {
     for (let i=0;i<4;i++) {
       const b = -.152+.082*i, reach = .383+.097*sin(PI*(i+.22)/4);
