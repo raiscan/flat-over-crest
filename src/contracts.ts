@@ -68,6 +68,8 @@ export interface StageSpec {
   difficulty: number;
   /** how high the biggest ramp is; 1.12 is the usual one */
   leap?: number;
+  /** No road, stages or medals. The place and look still say what the sand and sunlight are made of. */
+  arena?: 'drive' | 'points' | 'survive';
 }
 
 /** What a tyre (or a boot) is touching. */
@@ -191,8 +193,10 @@ export interface PropPlacement {
   seed?: number;
 }
 
-export const Hit = { Tree: 0, Rock: 1, Wall: 2, Barrier: 3, Post: 4, Bush: 5, Bale: 6, Building: 7, SnowBank: 8, /** one bay of a wooden fence */ Fence: 9, /** a snow pole */ Pole: 10, /** a light barrier of plastic, red or white: it gives way and takes some speed with it */ Block: 11, /** a rounded bank of packed earth */ Kerb: 12 } as const;
-export type HitKind = (typeof Hit)[keyof typeof Hit];
+export const Hit = { Tree: 0, Rock: 1, Wall: 2, Barrier: 3, Post: 4, Bush: 5, Bale: 6, Building: 7, SnowBank: 8, /** one bay of a wooden fence */ Fence: 9, /** a snow pole */ Pole: 10, /** a light barrier of plastic, red or white: it gives way and takes some speed with it */ Block: 11, /** a rounded bank of packed earth */ Kerb: 12,
+  /** Put out in the ring. A wheel can drive over the tin. */ Domino: 13, Loo: 14, China: 15, Tin: 16, House: 17, Garden: 18 } as const;
+export type RingHit = typeof Hit.Domino | typeof Hit.Loo | typeof Hit.China | typeof Hit.Tin | typeof Hit.House | typeof Hit.Garden;
+export type HitKind = Exclude<(typeof Hit)[keyof typeof Hit], RingHit>;
 
 /** Things the car can touch. People are never in here: they always get out of the way. */
 export interface ColliderData {
@@ -367,6 +371,9 @@ export const TRICKS = ['fire', 'bounce', 'tip', 'right', 'fall', 'mount', 'mop',
 export type Trick = (typeof TRICKS)[number];
 export type SimEvent =
   | { type: 'impact'; kind: HitKind | -1; speed: number; pos: Vec3; normal: Vec3; /** it was another car: which of them, as in `meet` */ car?: number }
+  | { type: 'pancake'; pop: boolean }
+  | { type: 'cheer'; shout: 'ole' | 'ooh' | ''; flowers: number; roses: number }
+  | { type: 'smash'; kind: RingHit; target: number; nth: number; rank?: number; speed: number; direct: boolean; pos: Vec3 }
   | { type: 'land'; speed: number }
   | { type: 'splash'; size: number; pos: Vec3 }
   | { type: 'shift'; from: number; to: number }
@@ -385,7 +392,7 @@ export interface Vehicle {
   readonly gauges?: { flick?: FlickReading; kw: number; abs: boolean; tc: boolean; stability: boolean };
   readonly state: VehicleState;
   /** put the car on the road at s, standing still and facing along it. `again`: a new run, with everything beside the road standing again (the default); false = what was knocked down stays down. `fast`: already rolling at so many m/s */
-  place(s: number, d?: number, again?: boolean, fast?: number): void;
+  place(s: number, d?: number, again?: boolean, fast?: number, heading?: number): void;
   /** null, as at the beginning: what the computer drives with. The medal times come from there */
   setAids(aids: Aids | null): void;
   /** on a circuit: the help with steering and braking goes the longer way at the next fork */
@@ -760,6 +767,7 @@ export interface RivalFrame {
 
 /** What the game tells the picture for every frame. One object, reused; the picture side copies what it keeps. */
 export interface SceneFrame {
+  /** In the ring only. One when the car is as flat as a pancake. */ flat?: number;
   /** In a maker’s window. Omitted everywhere else, including the normal garage. */
   dealer?: CarId;
   /** The shed. No sheet unless pull is set. Negative keeps it on, 0 waits for the first picture, then seconds since the tug. */

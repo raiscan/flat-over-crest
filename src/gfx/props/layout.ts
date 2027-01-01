@@ -45,6 +45,11 @@ export function layOut(stage: StageData, ground: Ground) {
     const small = style === 4 || style === 10 || style === 14;
     const y = floor ?? ground.height(x, z), scale = small ? rng.range(.67, .80) : rng.range(.89, 1.075);
     const instance = add('person' + style, x, y, z, yaw, rng.next(), scale, scale, scale, 0, Motion.Person);
+    if (stage.spec.arena && instance.seed < .28) {
+      // Groups who came together in the same colours.
+      const shirt = [4, 5, 6, 9][Math.floor(16 + yaw * 2) % 4];
+      instance.seed = (rng.int(1, 6) + (shirt + rng.range(.1, .9)) * .1 - .13) / 7.71;
+    }
     instance.person = people.length;
     rows.push(row); people.push({
       style, scale, phase: rng.next(), act: rng.int(0, 5), homeX: x, homeZ: z, homeYaw: yaw,
@@ -72,11 +77,12 @@ export function layOut(stage: StageData, ground: Ground) {
         while (j < distance.length - 1 && distance[j] < along) j++;
         const t = (along - distance[j - 1]) / Math.max(.001, distance[j] - distance[j - 1]);
         const a = (j - 1) * 3, b = j * 3, yaw = p.yaw + rng.range(-.46, .46);
-        const back = stand ? .1 : rng.range(-.44, .66) + .32 * Math.sin(along * .64 + p.s) + row * .86;
+        const back = stage.spec.arena ? rng.range(-.15, .21) : stand ? .1 : rng.range(-.44, .66) + .32 * Math.sin(along * .64 + p.s) + row * .86;
         const x = path[a] + (path[b] - path[a]) * t + Math.sin(p.yaw) * back;
         const z = path[a + 2] + (path[b + 2] - path[a + 2]) * t + Math.cos(p.yaw) * back;
         const ax = (path[b] - path[a]) / Math.max(.001, distance[j] - distance[j - 1]), az = (path[b + 2] - path[a + 2]) / Math.max(.001, distance[j] - distance[j - 1]);
         person(rng.int(0, 15), x, z, yaw, rng, p.floor, { ax, az, from: Math.min(0, .2 - along), to: Math.max(0, length - along - .2), bx: Math.sin(p.yaw), bz: Math.cos(p.yaw), near: Math.min(0, -.76 - back), stand });
+        if (stage.spec.arena && rng.chance(.32)) people[people.length - 1].sat = true;
       }
       return;
     }

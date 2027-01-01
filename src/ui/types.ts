@@ -34,8 +34,10 @@
 
 import type { GuestState } from '../net/guest.ts';
 import type {
-  CameraMode, CarId, CoDriverId, GarageBike, HornKind, PaceNote, PlaceId, Settings, ShedCar, StageData, StageSpec, SurfaceId, UiSound, Vehicle, VehicleState,
+  CameraMode, CarId, CoDriverId, GarageBike, HornKind, Livery, PaceNote, PlaceId, Settings, ShedCar, StageData, StageSpec, SurfaceId, UiSound, Vehicle, VehicleState,
 } from '../contracts.ts';
+import type { Escape, Survive } from '../game/survive.ts';
+import type { Tally, Board } from '../game/chain.ts';
 import type { Bike } from '../shared/bikes.ts';
 import type { HillBook, HillResult } from '../game/climb.ts';
 import type { HillBike } from '../sim/climb.ts';
@@ -130,6 +132,7 @@ export interface StageRecord {
 
 /** Everything the HUD needs for one run. Given once, when the stage has been generated. */
 export interface RaceInfo {
+  body?: string;
   /** One visit to the club. */
   practice?: import('../game/practice.ts').Practice;
   /** The car at the start. A different car selected during a pause waits until the next run. */
@@ -192,6 +195,7 @@ export interface StartOptions {
   /** on the drag strip: who comes to the other lane */ strip?: Opponent;
   /** Borrowed or chosen for this climb. The garage selection stays as it was. */ bike?: Bike;
   ghost: boolean;
+  /** On loan for one visit to the ring. */ arena?: CarId; arenaLook?: Livery;
   /** the test or rally of the career this is driven for */ career?: string;
   /** the event of the career for grown-ups that is under way */ privateer?: boolean;
   /** against a car that the computer drives: the name of whoever sits in it (src/shared/foes.ts) */ against?: string;
@@ -208,6 +212,8 @@ export interface StartOptions {
  * and allocates nothing.
  */
 export interface HudFrame {
+  ring?: Board;
+  dodge?: Survive;
   climb?: Pick<HillBike, 'id' | 'height' | 'time' | 'hill' | 'end' | 'started' | 'down'> & { ease?: boolean; markS?: number };
   climbTry?: number;
   /** on the drag strip: both lanes with their lights, borrowed like the poses */ strip?: StripRace;
@@ -287,7 +293,7 @@ export interface TouchControls {
   brake: number;
   handbrake: number;
   horn: boolean;
-  hornTap?: boolean; rearTap?: boolean;
+  hornTap?: boolean; rearTap?: boolean; lookBack?: boolean;
 }
 
 // ---------------------------------------------------------------------------------------------- results, replay, photo
@@ -302,6 +308,8 @@ export interface CarMedal {
 }
 
 export interface ResultsData {
+  ring?: Tally & { best: number };
+  dodge?: Escape;
   /** the first medal here has opened the other way */ opened?: StageSpec;
   /** The shed keeps its own figures. Anybody out for a drive can find a new machine. */
   shed?: { car: ShedCar; jet?: true; before: number | null; counts: Record<string, number> };
@@ -475,7 +483,9 @@ export interface UIHost {
   readonly purse: PurseView;
   readonly shed?: Pick<Shed, 'has' | 'open' | 'last' | 'remember' | 'knocks' | 'splashes' | 'best' | 'tried' | 'rose' | 'roses' | 'pending' | 'cheatRose' | 'uncover'>;
   /** Try one in the shed without changing the car for the next race. */
-  machine?(id: ShedCar | null, red?: boolean): void;
+  machine?(id: CarId | null, red?: boolean, borrowed?: Livery): void;
+  ringBest?(): number;
+  dodgeBest?(): { trucks: number; roses: number };
   /** On Ready, show the bike for this hill without parking it in the garage. */
   showBike?(id: Bike | null): void;
   reveal?(id: ShedCar): void;
@@ -492,7 +502,7 @@ export interface UIHost {
   /** from the pause menu or results: same stage again */
   retry(): void;
   /** leave the stage; the host answers with ui.go('menu') */
-  /** `ready`: not to the menu, but to the page before the next event */ quit(to?: 'ready' | 'stages' | 'random' | 'tracks' | 'hills' | 'strips' | 'menu'): void;
+  /** `ready`: not to the menu, but to the page before the next event */ quit(to?: 'shed' | 'ready' | 'stages' | 'random' | 'tracks' | 'hills' | 'strips' | 'menu'): void;
   /** from results: the host shows the replay and calls ui.go('replay') */
   watchReplay(): void;
   replay(command: ReplayCommand): void;

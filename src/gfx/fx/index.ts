@@ -120,6 +120,8 @@ class Fx implements Effects {
   private burners = new Map<Place, Burner>();
   own: OwnAir | null = null; private lent: Tools;
   private puffs: Puffs; private specks: Specks; private weather: Weather; private stones: Stones; readonly tracks: Tracks; readonly lens: Lens; readonly aurora: AuroraLayer; get dust() { return this.puffs; } private hitWater = 0; private hitMud = 0;
+  private ring = false;
+  private dodge = false;
   private place: OldPlace = 'glen'; private air: AirLook = AIRS.glen_mist; private pal: Palette = PALETTES.glen; private veils = 1; private ground: Ground | null = null; /** a drag strip: swept clean, so no dust, and everybody's tyres smoke when they spin, not only a truck's */ private rubber = false;
   private seed = 0x2f6e2b1; private owe = new Float32Array(296 + 3 * 64 + 3); /** where in there the car being worked on keeps its fractions: ours, the other one, our load, theirs; after them what a place has of its own (`lent`) */ private desk = 0; private hit: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, wet: 0, s: 0, d: 0 };
   private finish: StageData['props'][number] | undefined;
@@ -134,6 +136,8 @@ class Fx implements Effects {
   constructor(private r: Renderer) { this.puffs = new Puffs(r); this.specks = new Specks(r); this.weather = new Weather(r); this.stones = new Stones(r); this.tracks = new Tracks(r); this.lens = new Lens(r); this.aurora = new AuroraLayer(r); this.lent = { rnd: () => this.rnd(), due: (slot, ...a) => this.due(256 - this.desk + slot, ...a), puff: (...a) => this.puff(...a), specks: this.specks }; }
 
   async load(stage: StageData, ground: Ground) {
+    this.ring = !!stage.spec.arena;
+    this.dodge = stage.spec.arena === 'survive';
     this.tracks.stage(stage.spec.hill ? stage.spec.length : 0); this.rubber = isStrip(stage.spec);
     this.finish = stage.spec.place === 'medina' ? stage.props.find(p => p.type === 'finish') : undefined;
     this.place = PLACE[stage.spec.place].like; this.air = AIRS[stage.spec.look]; this.pal = lateLook(stage.spec.place)?.palette ?? PALETTES[this.place]; this.veils = lateLook(stage.spec.place)?.veils ?? 1; this.ground = ground;
@@ -202,7 +206,7 @@ class Fx implements Effects {
     if (o.ghost) return;
     const { car, hitWater, hitMud } = this;
     this.desk = desk; this.car = CAR_SPEC[o.id]; if (this.show.wheels) { this.wheels(o.car, dt, now); if (this.guestTowed && desk === 64) this.drag(this.guestTowed, 192, dt, now); }
-    if (this.car.brawn && !bars.has(this.car) && !nitro.has(this.car)) { this.stacks(o.car, dt, now); this.soot(o.car, dt, now); }
+    if (!this.dodge && this.car.brawn && !bars.has(this.car) && !nitro.has(this.car)) { this.stacks(o.car, dt, now); this.soot(o.car, dt, now); }
     const smoke = OILY.get(this.car), pot = BOIL.get(this.car); if (smoke) this.oil(o.car, dt, now, smoke); if (o.car.shed && pot) this.boil(o.car, dt, now, pot);
     if (this.car === CAR_SPEC.secondwind && o.car.shed?.[3]) this.breath(o.car, dt, now);
     for (const e of o.events) this.event(e, o.car, now, o);
@@ -228,6 +232,13 @@ class Fx implements Effects {
 
   private puff(now: number, x: number, y: number, z: number, vx: number, vy: number, vz: number, ground: number, c: RGB, size: number, grow: number, life: number, thick: number, kind = 0, drag = 1.6, lift = 0.2) {
     const s = this.spec, v = 0.92 + 0.16 * this.rnd(); s.size = size; s.grow = grow; s.life = life; s.thick = thick; s.kind = kind; s.drag = drag; s.lift = lift; s.r = c[0] * v; s.g = c[1] * v; s.b = c[2] * v;
+    // On the watered sand the plumes are a long way apart. Soften each one with two lighter curls.
+    if (this.ring && !kind && size >= .22 && grow > 1.1) {
+      s.thick *= .34;
+      const d = size * .52;
+      this.puffs.add(now, x + d, y, z - d, vx, vy, vz, ground, s, this.rnd());
+      this.puffs.add(now, x - d, y + d, z, vx, vy, vz, ground, s, this.rnd());
+    }
     this.puffs.add(now, x, y, z, vx, vy, vz, ground, s, this.rnd());
   }
 
@@ -279,22 +290,32 @@ class Fx implements Effects {
         }
       }
       // ---- dust: a tight jet at the tyre, then billows that hang
-      if (m.dust > 0.02 && !(this.rubber && w.surface === Surface.Tarmac)) {
-        const k = m.dust * (rear ? 1 : 0.55);
+      if (this.dodge && brawn && rear && speed < .5 && slip >= 3) {
+        // Two fans of sand stay down by the rear wheels. See the next truck through them.
+        for (let n = this.due(o, 3.5 * slip, dt, 6); n > 0; n--) {
+          const side = this.sym() * 4, a = this.rnd() * dt;
+          this.puff(now - a, px + rx * side * .07, py + .075, pz + rz * side * .07,
+            tx * .84 + rx * side, .37 + .83 * this.rnd(), tz * .84 + rz * side, py,
+            pal.dust, .18 + .07 * this.rnd(), .65 + .27 * this.rnd(), 1.05 + .62 * this.rnd(), .42 + .32 * this.rnd(), 0, 1.7, -.32);
+        }
+      } else if (m.dust > 0.02 && !(this.rubber && w.surface === Surface.Tarmac)) {
+        // Water the sand before the show. A spinning wheel can still dig through to the dry stuff.
+        const damp = this.ring && (this.dodge || !(slip > 9 && speed < 3));
+        const k = m.dust * (rear ? 1 : 0.55) * (damp ? .21 : 1);
         for (let n = this.due(o, k * (speed * 0.9 + slip * 4.5) * Math.min(1, load + 0.3), dt, 6); n > 0; n--) {
-          const up = 0.7 + 1.6 * this.rnd() + slip * 0.12, life = 6 + 4 * this.rnd(), a = this.rnd() * dt;
+          const up = (0.7 + 1.6 * this.rnd() + slip * 0.12) * (damp ? .32 : 1), life = (6 + 4 * this.rnd()) * (damp ? .13 : 1), a = this.rnd() * dt;
           this.puff(now - a, bx - vx * a + this.sym() * 0.2, py + 0.15, bz - vz * a + this.sym() * 0.2, vx * 0.42 + tx * 0.35 + this.sym() * 1.1, up, vz * 0.42 + tz * 0.35 + this.sym() * 1.1, py, pal.dust,
             (0.34 + 0.24 * this.rnd()) * big, (3.0 + 2.6 * this.rnd()) * big, life, Math.min(3.2, (0.9 + work * 1.3) * k), 0, 1.5, 0.32);
         }
         for (let n = this.due(o + 1, k * (slip * 9 + speed * 0.5), dt, 5); n > 0; n--) {
           const a = this.rnd() * dt;
-          this.puff(now - a, bx - vx * a, py + 0.08, bz - vz * a, vx * 0.25 + tx * 0.8 + this.sym() * 0.8, 0.5 + this.rnd() * 1.5 + slip * 0.1, vz * 0.25 + tz * 0.8 + this.sym() * 0.8, py, pal.dust,
-            (0.22 + 0.14 * this.rnd()) * big, (1.5 + 1.0 * this.rnd()) * big, 1.1 + 1.0 * this.rnd(), Math.min(2.6, 0.8 + work * 0.7), 0, 2.2, 0.3);
+          this.puff(now - a, bx - vx * a, py + 0.08, bz - vz * a, vx * 0.25 + tx * 0.8 + this.sym() * 0.8, (0.5 + this.rnd() * 1.5 + slip * 0.1) * (damp ? .37 : 1), vz * 0.25 + tz * 0.8 + this.sym() * 0.8, py, pal.dust,
+            (0.22 + 0.14 * this.rnd()) * big, (1.5 + 1.0 * this.rnd()) * big, (1.1 + 1.0 * this.rnd()) * (damp ? .53 : 1), Math.min(2.6, 0.8 + work * 0.7) * (damp ? .36 : 1), 0, 2.2, 0.3);
         }
       }
       const hard = w.surface === Surface.Tarmac || w.surface === Surface.WetTarmac;
       // ---- two thousand horses on dry tar: the tyres smoke. On the drag strip a hundred will do
-      const burn = !hard || wet >= .4 ? 0 : brawn ? 26 * brawn * Math.max(0, slip - .7) : this.rubber && !lug ? Math.min(44, 5 * Math.max(0, slip - 1.4)) : 0, wide = brawn ? 1 : .68;
+      const burn = !hard || wet >= .4 || this.ring ? 0 : brawn ? 26 * brawn * Math.max(0, slip - .7) : this.rubber && !lug ? Math.min(44, 5 * Math.max(0, slip - 1.4)) : 0, wide = brawn ? 1 : .68;
       if (burn) for (let n = this.due(60 + i, burn, dt, 4); n > 0; n--) {
         const a = this.rnd() * dt;
         this.puff(now - a, px - vx * a + this.sym() * 0.2, py + 0.15, pz - vz * a + this.sym() * 0.2, vx * 0.4 + tx * 0.5 + this.sym() * 0.9, 0.7 + this.rnd(), vz * 0.4 + tz * 0.5 + this.sym() * 0.9, py, WHITE, (0.5 + 0.3 * this.rnd()) * wide, (3.4 + 2 * this.rnd()) * wide, 1.6 + 1.6 * this.rnd(), 0.75, 0, 1.6, 0.5);
@@ -553,6 +574,19 @@ class Fx implements Effects {
       this.burst(now, SPECK.Drop, Math.round(160 * k), x, gy + 0.05, z, cv[0] * 0.6, 0, cv[2] * 0.6, 6 + 2 * k, 0.3, 2.2, pal.water, 0.002, 0.8, 1, 1, 0.5);
       for (let i = 0; i < 10 * k; i++) { const a = this.rnd() * 6.2832, s = 1.5 + 3 * this.rnd(); this.puff(now, x, gy + 0.2, z, cv[0] * 0.45 + Math.cos(a) * s, 1.2 + 2.8 * this.rnd(), cv[2] * 0.45 + Math.sin(a) * s, gy, pal.water, 0.3 + 0.2 * this.rnd(), 1.4 + k * 0.8, 1.2 + 1.3 * this.rnd(), 1.3, 1, 2.2, -0.3); }
       this.specks.add(now, SPECK.Ring, x, gy, z, 0, 0, 0, gy, 1.2 + k, 0.9, 1, 0, 0, 0.09, pal.water[0], pal.water[1], pal.water[2], this.rnd());
+    } else if (e.type === 'pancake' && e.pop && car) {
+      const [x,,z] = car.pos, ground = this.ground?.height(x, z) ?? 0;
+      for (let i = 0; i < 32; i++) {
+        const a = i * Math.PI / 16, dx = Math.cos(a), dz = Math.sin(a), speed = 7.2 + 1.8 * this.rnd();
+        this.puff(now, x + dx, ground + .1, z + dz, dx * speed, .53 + this.rnd() * .7, dz * speed, ground,
+          pal.dust, .18, .88, .83 + .33 * this.rnd(), 1.06, 0, 2, -.29);
+      }
+    } else if (e.type === 'smash' && e.kind === Hit.Tin) {
+      const [x,,z] = e.pos;
+      for (let i = 0; i < 6; i++) {
+        const a = this.rnd() * 2 * Math.PI, dx = Math.sin(a), dz = Math.cos(a);
+        this.puff(now, x + dx, .15, z + dz, dx * 4, .5 + this.rnd(), dz * 4, 0, pal.dust, .23, 1.15, .89, .6, 0, 2, .18);
+      }
     } else if (e.type === 'land' && car) {
       const k = Math.max(0.3, Math.min(2.5, e.speed / 4));
       const single = this.car === CAR_SPEC.piggyback ? this.tread.under(car.wheels) : null;
