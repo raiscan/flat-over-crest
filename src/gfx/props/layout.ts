@@ -1,4 +1,4 @@
-import type { Ground, StageData, PropPlacement } from '../../contracts.ts';
+import type { Ground, StageData, PropPlacement, Vec3 } from '../../contracts.ts';
 import { Rng } from '../../shared/rng.ts';
 import { lateLook } from '../place/index.ts';
 import { appoint } from './fair.ts';
@@ -18,6 +18,20 @@ export const crowdWardrobe = (place: StageData['spec']['place']) => lateLook(pla
   (place === 'fjell' ? 'snow' : place === 'jarvi' || place === 'terra' ? 'warm' : 'wet');
 /** model, place, heading, seed, size, how much it rises along its length, how it moves */
 export type AddProp = (model: string, x: number, y: number, z: number, yaw: number, seed: number, sx?: number, sy?: number, sz?: number, rise?: number, mode?: PropInstance['mode']) => PropInstance;
+
+/** The front step can be above the centre of the plot on a slope. Stand the house and its smoke on the same floor. */
+function houseFloor(p: PropPlacement, ground: Ground, c = Math.cos(p.yaw), s = Math.sin(p.yaw)): number {
+  if (p.type !== 'barn' && p.type !== 'cabin') return p.y;
+  const depth = p.type === 'barn' ? 3.25 : 2.42;
+  return Math.max(p.y - .12, ground.height(p.x - s * depth, p.z - c * depth) + .055);
+}
+
+/** Metres in the model, from art/props/dressing.py. The coast has its own taller houses. */
+export function chimney(p: PropPlacement, ground: Ground, pot?: Vec3): Vec3 {
+  const [x, y, z] = pot ?? (p.type === 'barn' ? [2.32, 5.5, .49] : [1.87, 5, .49]);
+  const c = Math.cos(p.yaw), s = Math.sin(p.yaw);
+  return [p.x + c * x + s * z, houseFloor(p, ground, c, s) + y, p.z - s * x + c * z];
+}
 
 export function layOut(stage: StageData, ground: Ground) {
   const props: PropInstance[] = [], people: Spectator[] = [], rows: (Row | undefined)[] = [], own = lateLook(stage.spec.place);
@@ -138,12 +152,7 @@ export function layOut(stage: StageData, ground: Ground) {
         person(rng.int(first, first + 1), x, z, yaw, rng, undefined, { ax: c, az: -s, from: -1.4, to: 1.4, bx: s, bz: c, near: 0, stand: false }); break;
       }
       case 'gate': add(p.type, x, y - .06, z, yaw + Math.PI / 2, rng.next()); break;
-      case 'barn': case 'cabin': {
-        const depth = p.type === 'barn' ? 3.25 : 2.42, c = Math.cos(yaw), s = Math.sin(yaw);
-        const doorstep = ground.height(x - s * depth, z - c * depth);
-        add(p.type, x, Math.max(y - .12, doorstep + .055), z, yaw, rng.next());
-        break;
-      }
+      case 'barn': case 'cabin': add(p.type, x, houseFloor(p, ground), z, yaw, rng.next()); break;
       case 'bridge': add(p.type, x, y - .01, z, yaw, rng.next(), (n ?? 6.6) / 6.6); break;
       case 'arrow_L': case 'arrow_R': case 'split': case 'sign': case 'snowpole': case 'tent':
         add(p.type, x, y - .044, z, yaw, rng.next()); break;

@@ -56,7 +56,7 @@ export interface LaterLook {
   /** grass grows in round cushions with bare ground between them (SPINIFEX in place/red.ts) */ clumps?: true;
   /** turns a thing the generator put down (a type that src/gfx/props/layout.ts does not know) into models; without it the model is called like the type */
   lay?(p: PropPlacement, add: AddProp, ground: Ground, rng: Rng): void;
-  /** where smoke rises: tops of the chimneys, at most 16. `usual` = those of the common cabins and barns */ chimneys?(props: readonly PropPlacement[], usual: Vec3[]): Vec3[];
+  /** where smoke rises: tops of the chimneys, at most 16. `usual` = those of the common cabins and barns */ chimneys?(props: readonly PropPlacement[], usual: Vec3[], ground: Ground): Vec3[];
   /** how thick the veils of dust are that the wind lifts far off, where the place is `like` the red hills; 1 = as thick as there */ veils?: number;
   extras?(r: Renderer): Extra[];
   /** where one drives so fast that things must be seen earlier: how many times as far as usual, by the beginning of the name of a bush or a stone (src/gfx/flora.ts) */ sight?: Record<string, number>;

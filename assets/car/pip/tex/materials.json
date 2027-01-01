@@ -17,11 +17,11 @@
  },
  "trim": {
   "base": [
-   0.02,
-   0.019,
-   0.019
+   0.03,
+   0.027,
+   0.026
   ],
-  "roughness": 0.62,
+  "roughness": 0.656,
   "metallic": 0.0,
   "clearcoat": 0.0,
   "note": "black plastic gone grey"
@@ -43,23 +43,30 @@
  },
  "metal_dark": {
   "base": [
-   0.085,
-   0.08,
-   0.078
+   0.134,
+   0.104,
+   0.084
   ],
-  "roughness": 0.55,
+  "roughness": 0.485,
   "metallic": 1.0,
   "clearcoat": 0.0
  },
  "rim": {
   "base": [
-   0.5,
-   0.51,
-   0.52
+   0.433,
+   0.421,
+   0.382
   ],
-  "roughness": 0.42,
-  "metallic": 0.0,
-  "clearcoat": 0.25,
+  "roughness": 0.458,
+  "metallic": 0.25,
+  "clearcoat": 0.19,
+  "road": [
+   0.338,
+   0.331,
+   0.306,
+   0.529,
+   0.31
+  ],
   "note": "silver steel wheels, sticky silver tape"
  },
  "tyre": {
@@ -89,11 +96,11 @@
  },
  "caliper": {
   "base": [
-   0.15,
-   0.152,
-   0.152
+   0.101,
+   0.106,
+   0.113
   ],
-  "roughness": 0.6,
+  "roughness": 0.608,
   "metallic": 0.0,
   "clearcoat": 0.0,
   "note": "dull grey plastic and paint: bumper ends, lamp bar, plumbing"
@@ -148,10 +155,10 @@
  "lamp_head": {
   "base": [
    1.0,
-   0.93,
-   0.8
+   0.858,
+   0.6
   ],
-  "roughness": 0.2,
+  "roughness": 0.245,
   "metallic": 0.0,
   "clearcoat": 0.0,
   "emissive": [
@@ -177,11 +184,11 @@
  },
  "lamp_tail": {
   "base": [
-   0.3,
-   0.008,
-   0.008
+   0.28,
+   0.011,
+   0.006
   ],
-  "roughness": 0.25,
+  "roughness": 0.29,
   "metallic": 0.0,
   "clearcoat": 0.6,
   "emissive": [
@@ -192,11 +199,11 @@
  },
  "lamp_brake": {
   "base": [
-   0.36,
-   0.01,
-   0.008
+   0.459,
+   0.022,
+   0.01
   ],
-  "roughness": 0.25,
+  "roughness": 0.22,
   "metallic": 0.0,
   "clearcoat": 0.6,
   "emissive": [
@@ -222,11 +229,11 @@
  },
  "lamp_indicator": {
   "base": [
-   0.72,
-   0.26,
-   0.01
+   0.789,
+   0.222,
+   0.028
   ],
-  "roughness": 0.25,
+  "roughness": 0.24,
   "metallic": 0.0,
   "clearcoat": 0.6,
   "emissive": [
@@ -276,11 +283,11 @@
  },
  "cage": {
   "base": [
-   0.3,
-   0.31,
-   0.31
+   0.255,
+   0.285,
+   0.293
   ],
-  "roughness": 0.5,
+  "roughness": 0.446,
   "metallic": 0.0,
   "clearcoat": 0.2
  },

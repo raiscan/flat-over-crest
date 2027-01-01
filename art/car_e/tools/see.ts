@@ -27,8 +27,7 @@ try {
   if (args.includes('--garage')) {
     await page.waitForTimeout(400); for (let i = 0; i < 3 && await page.evaluate(() => (window as any).game.state.screen !== 'menu'); i++) { await page.keyboard.press('Enter', { delay: 40 }); await page.waitForTimeout(700); }
     await page.waitForFunction(car => (window as any).game.world?.standing === car, car, { timeout: 60000 }); await page.waitForTimeout(2500); await page.screenshot({ path: file('menu'), type: 'jpeg', quality: 93 });
-    for (let i = 0; i < 6 && !(await page.evaluate(() => document.querySelector('.foc-screen.is-in .foc-item.is-focus .name')?.textContent ?? '')).startsWith('Garage'); i++) { await page.keyboard.press('ArrowDown', { delay: 40 }); await page.waitForTimeout(200); }
-    await page.keyboard.press('Enter', { delay: 40 }); await page.waitForTimeout(2500); await page.screenshot({ path: file('garage'), type: 'jpeg', quality: 93 }); console.log('garage', await page.evaluate(() => [(window as any).game.state.screen, (window as any).game.world.standing].join(' ')));
+    await page.locator('.foc-screen.is-in .mine').click(); await page.waitForTimeout(2500); await page.screenshot({ path: file('garage'), type: 'jpeg', quality: 93 }); console.log('garage', await page.evaluate(() => [(window as any).game.state.screen, (window as any).game.world.standing].join(' ')));
   }
   for (const id of opt('stages', 'glen-1').split(',').filter(Boolean)) {
     await page.evaluate(id => { (window as any).film.hold(false); void (window as any).game.start(id); }, id); await page.waitForTimeout(300); await until(page, () => (window as any).game.state.ready && (window as any).game.state.screen === 'drive');

@@ -1,69 +1,38 @@
 /** A hill and a bike. Neither choice changes the car parked in the hall. */
-import { CAR_SPEC, type CarId, type HelpLevel } from '../contracts.ts';
+import type { HelpLevel } from '../contracts.ts';
 import { NOSE } from '../shared/nose.ts';
 import type { Bike } from '../shared/bikes.ts';
 import { HILLS, hillTarget, solo } from '../shared/climb.ts';
 import { inGarage, inShed, MOTORBIKES } from '../shared/shed.ts';
 import { rosette } from '../game/downhill.ts';
-import { BACK, DOWN_CSS, downhillScore, FAIR } from './downhill.ts';
+import { BACK, downhillScore, FAIR } from './downhill.ts';
 import { ribbon, type Mark, type HillResult } from '../game/climb.ts';
-import { helpStep, HELP_NAME, medalWord, stageTime } from './format.ts';
+import { helpStep, medalWord, stageTime } from './format.ts';
 import { ActionBar, pageHead, Prompts, type Ctx, type Screen } from './core.ts';
-import { carPhoto } from './cups.ts';
+import { PurseTag } from './cups.ts';
+import { trackStep, trackTile } from './tracks.ts';
 import { css } from './css.ts';
 import { clear, h, toggle } from './dom.ts';
 import { icon, medalDisc } from './glyphs.ts';
-import { ghostOn, Shots } from './stages.ts';
+import { ghostOn } from './stages.ts';
 import type { NavInput } from './types.ts';
 
-export const CLIMB_CSS = DOWN_CSS + css`
-.foc-hills .routes { position: absolute; left: 0; right: 0; top: 112u; bottom: 362u; display: flex; gap: 30u; }
-.foc-hills .bank { position: relative; flex: 1; min-width: 0; background: #252a2c center / cover no-repeat; border-radius: 9u; text-align: left; opacity: .72; transition: opacity .2s, transform .22s var(--ease); }
-.foc-hills .bank:before, .foc-hills .bank:after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
-.foc-hills .bank:before { background: linear-gradient(180deg, transparent 42%, rgba(3,5,7,.88)); }
-.foc-hills .bank:after { border: max(1px, 2u) solid rgba(243,240,232,.23); }
-.foc-hills .bank:not(.is-focus):hover { opacity: .9; }
-.foc-hills .bank.is-focus { opacity: 1; transform: scale(1.024); }
-.foc-hills .bank.is-focus:after { border: max(3px, 6u) solid var(--sig); }
-.foc-hills .name { position: absolute; left: 23u; right: 15u; bottom: 24u; }
-.foc-hills b, .foc-hills .ride { display: block; font: 600 60u/1 'FOC Cond', sans-serif; text-transform: uppercase; }
-.foc-hills .bank b { font-size: 54u; }
-.foc-hills .bank:last-child b { font-size: 47u; }
-.foc.compact .foc-hills .bank:last-child b { font-size: 32u; }
-.foc-hills .bike b.long { font-size: 36u; }
-.foc.compact .foc-hills .bike b.long { font-size: 25u; }
-.foc-hills .bank .foc-label { margin-bottom: 10u; letter-spacing: .12em; }
-.foc-hills .tall { position: absolute; top: 14u; left: 14u; padding: 8u 9u; background: #141618df; font: 600 33u/1 'FOC Cond', sans-serif; border-left: 5u solid var(--sig); }
-.foc-hills .lapel { left: auto; right: 14u; display: flex; align-items: center; gap: 7u; border: none; }
-.foc-hills .lapel svg { width: 33u; height: 33u; }
+export const CLIMB_CSS = css`
+.foc-hills .foc-note { max-width: 100%; }
+.foc-hills .foc-track::before { background: linear-gradient(180deg, transparent 31%, rgba(5,8,9,.25) 55%, rgba(5,8,9,.9)); }
+.foc-hills .going { position: absolute; bottom: 83u; left: 24u; color: var(--ink); }
+.foc-hills .height, .foc-hills .lapel { position: absolute; top: 18u; left: 20u; display: flex; align-items: center; gap: 10u; font: 600 34u/1 'FOC Cond', sans-serif; padding: 9u 14u; background: #080b0dd9; border-radius: 6u; }
+.foc-hills .lapel { left: auto; right: 20u; }
 .foc-hills .lapel:empty { display: none; }
-.foc-hills .start { position: absolute; bottom: 100u; left: 0; right: 0; height: 204u; display: flex; gap: 42u; align-items: center; }
-.foc-hills .bike { display: flex; align-items: center; gap: 24u; background: #111519dc; border-radius: 8u; height: 100%; }
-.foc-hills .bike b { font-size: 52u; margin-top: 10u; }
-.foc-hills .bike .which { width: 310u; }
-.foc-hills .photo { background: center / cover no-repeat; width: 266u; height: 162u; border-radius: 5u; }
-.foc-hills .swap { height: 100%; width: 68u; color: var(--sig); }
-.foc-hills .swap:hover { color: var(--ink); }
-.foc-hills .swap .foc-ico { width: 42u; height: 42u; }
-.foc-hills .words { flex: 1; font-size: 32u; line-height: 1.28; }
-.foc-hills .words .foc-label { margin-bottom: 10u; color: var(--sig); }
-.foc-hills .ride { display: flex; align-items: center; justify-content: center; padding: 0 40u; height: 126u; gap: 20u; background: var(--sig); color: #111416; border-radius: 8u; }
-.foc-hills .ride:hover { background: var(--ink); }
-.foc-hills .ride .foc-ico { width: 42u; height: 42u; }
-.foc.compact .foc-hills .routes { top: 66u; bottom: 228u; gap: 17u; }
-.foc.compact .foc-hills .name { left: 15u; right: 10u; bottom: 14u; }
-.foc.compact .foc-hills b, .foc.compact .foc-hills .ride { font-size: 39u; }
-.foc.compact .foc-hills .tall { left: 9u; top: 9u; padding: 5u 6u; font-size: 23u; }
-.foc.compact .foc-hills .lapel { left: auto; right: 9u; gap: 4u; }
-.foc.compact .foc-hills .lapel svg { width: 23u; height: 23u; }
-.foc.compact .foc-hills .start { bottom: 62u; height: 136u; gap: 25u; }
-.foc.compact .foc-hills .bike { gap: 12u; }
-.foc.compact .foc-hills .bike .which { width: 216u; }
-.foc.compact .foc-hills .bike b { font-size: 36u; }
-.foc.compact .foc-hills .photo { width: 164u; height: 100u; }
-.foc.compact .foc-hills .swap { width: 50u; }
-.foc.compact .foc-hills .ride { height: 88u; padding: 0 24u; gap: 10u; }
-.foc.compact .foc-hills .words { font-size: 25u; }
+.foc-hills .lapel .foc-medal, .foc-hills .height .foc-ico { position: static; height: 34u; width: 34u; }
+.foc-hills .height .foc-ico { color: var(--sig); }
+.foc-hills .foc-track:disabled { filter: grayscale(.8); cursor: default; }
+.foc-hills .foc-track:disabled::before { background: #06090ba8; }
+.foc.compact .foc-hills .foc-note { max-width: 100%; }
+.foc.compact .foc-hills .going { bottom: 50u; left: 14u; font-size: 17u; letter-spacing: .1em; }
+.foc.compact .foc-hills .height, .foc.compact .foc-hills .lapel { left: 12u; top: 10u; padding: 5u 9u; font-size: 23u; gap: 6u; }
+.foc.compact .foc-hills .lapel { left: auto; right: 12u; }
+.foc.compact .foc-hills .lapel .foc-medal, .foc.compact .foc-hills .height .foc-ico { height: 23u; width: 23u; }
 .foc-hill-end .board { position: absolute; top: 0; left: 0; padding: 24u 36u 26u; border-left: 8u solid var(--sig); }
 .foc-hill-end .foc-label { letter-spacing: .1em; }
 .foc-hill-end .jumbo { display: flex; align-items: center; gap: 20u; margin: 4u 0 7u; font: 600 96u/1 'FOC Cond', sans-serif; }
@@ -97,148 +66,127 @@ const hints: Record<HelpLevel, string> = {
   custom: 'Your own mix of help with wheelspin, slides and steering.',
 };
 
+/** The rider may try several hills on the same bike. The garage keeps its own choice. */
+export class HillRide {
+  bike: Bike = 'conker';
+  bikes: Bike[] = [];
+  hill = HILLS[0]!;
+  down = false;
+  private chosen = false;
+
+  constructor(private ctx: Ctx) {}
+  enter() {
+    const { car } = this.ctx.settings();
+    this.bikes = [...MOTORBIKES, 'secondwind'].filter(solo).filter(id => this.ctx.host.purse.has(`car:${id}`));
+    if (!this.bikes.some(b => !inShed(b))) this.bikes.unshift('conker');
+    // A shed bike only comes first when it is the one parked in the hall.
+    if (!this.chosen || !this.bikes.includes(this.bike)) this.bike = solo(car) && this.bikes.includes(car) ? car : this.bikes.find(b => !inShed(b))!;
+  }
+  get help() { return this.ctx.host.hillBook?.help ?? this.ctx.settings().help; }
+  get kind() { return inShed(this.bike) ? 'Just for fun' : this.ctx.host.purse.has(`car:${this.bike}`) ? 'Your bike' : 'On loan'; }
+  get target() { return hillTarget(this.hill.rise, this.ctx.settings().units === 'mph'); }
+  get hint() {
+    if (this.bike === 'secondwind') return this.down ? 'Pedal left, right. Toot on the way down. First to the chalk wins!' : 'Pedal left, right. Toot on the hill!';
+    return this.down ? DOWN : this.hill.hint;
+  }
+  get tip() {
+    if (this.bike === 'secondwind') return this.help === 'full' ? 'Hold Go to pedal. Give the horn a toot on the hill.' : 'Pedal left, right, left. Toot on the hill. Too long and over you go.';
+    if (this.down) return 'Use the brakes to keep both wheels down. Steer for the gaps.';
+    return this.hill === FAIR && this.help === 'full' ? FAIR.hint : hints[this.help];
+  }
+  aid(d: number) {
+    const book = this.ctx.host.hillBook;
+    if (book) book.help = helpStep(this.help, d);
+  }
+  swap(d: number) {
+    if (this.bikes.length < 2) return;
+    this.chosen = true;
+    this.bike = this.bikes[(this.bikes.indexOf(this.bike) + d + this.bikes.length) % this.bikes.length]!;
+  }
+}
+
+const DOWN = 'First to the chalk wins. Go easy on the brakes. Even a tumble counts!';
+const ROAD = 'From the lake to the stars. Pick any machine. One set of tyres all the way.';
+
 export class HillsScreen implements Screen {
   readonly el: HTMLElement;
   private prompts: Prompts;
+  private purse: PurseTag;
+  private ride: HillRide;
+  private note = h('p', 'foc-note');
   private index = 0;
-  private bike: Bike = 'conker';
-  private bikes: Bike[] = [];
-  private chosen = false;
-  private rideWord = h('span', '', 'Ride!');
-  private pictures = new Map<CarId, HTMLElement>();
-  private name = h('b', '');
-  private kind = h('div', 'foc-label');
-  private note = h('p', '');
-  private how = h('div', 'foc-label');
-  private photo = h('div', '');
-  private back = h('button', 'way-back');
-  private order: number[] = [];
-  private get descending() { return this.index === this.banks.length; }
-  private get selected() { return this.descending ? FAIR : HILLS[this.index]; }
-  private banks = [...HILLS, { ...NOSE, going: 'Road · All machines' }].map(hill => {
-    const tall = h('div', 'tall'), best = h('div', 'tall lapel'), el = h('button', 'bank', tall, best, h('div', 'name foc-shadow', h('div', 'foc-label', hill.going), h('b', '', hill.name)));
-    el.type = 'button';
-    Shots.url(hill.id).then(link => { el.style.backgroundImage = 'url(' + link + ')'; }, () => {});
-    return { el, tall, best };
+  private tiles = [...HILLS, FAIR, NOSE].map((spec, i) => {
+    const down = i === HILLS.length, name = down ? BACK : spec.name;
+    const el = trackTile(down ? 'climb-down' : spec.id, name, i), height = h('div', 'height'), best = h('div', 'lapel'), going = h('div', 'going foc-label foc-shadow');
+    el.addEventListener('click', () => { if (!el.disabled) { this.focus(i, false); this.go(); } });
+    el.append(going, height, best);
+    return { el, spec, down, name, height, best, going };
   });
 
   constructor(private ctx: Ctx) {
-    this.prompts = new Prompts(ctx);
-    this.banks.forEach(({ el }, i) => {
-      el.addEventListener('click', () => this.pick(i));
-    });
-    const swap = (d: -1 | 1) => {
-      const b = h('button', 'swap', icon(d === 1 ? 'right' : 'left'));
-      b.type = 'button'; b.setAttribute('aria-label', d === 1 ? 'Next bike' : 'Previous bike'); b.addEventListener('click', () => this.swap(d)); return b;
-    };
-    this.back.type = 'button';
-    this.back.addEventListener('click', () => { if (!this.back.disabled) { this.pick(this.banks.length); this.go(); } });
-    const ride = h('button', 'ride', this.rideWord, icon('play'));
-    ride.type = 'button'; ride.addEventListener('click', () => this.go());
-    this.el = h('div', 'foc-screen foc-page foc-hills', h('div', 'foc-shade full'), h('div', 'foc-safe',
-      pageHead('Race / Hill climb'), h('div', 'routes rise', ...this.banks.map((b, i) => HILLS[i] === FAIR ? h('div', 'both', b.el, this.back) : b.el)),
-      h('div', 'start rise', h('div', 'bike', swap(-1), this.photo, h('div', 'which', this.kind, this.name), swap(1)),
-        h('div', 'words foc-shadow', this.how, this.note), ride), this.prompts.el));
-  }
-
-  enter() {
-    const { car, units } = this.ctx.settings();
-    this.bikes = [...MOTORBIKES, 'secondwind'].filter(solo).filter(id => this.ctx.host.purse.has(`car:${id}`));
-    if (!this.bikes.some(b => !inShed(b))) this.bikes.unshift('conker');
-    // bikes from the shed ride for fun: unless one is parked in the hall, start with a bike that can win a medal
-    if (!this.chosen || !this.bikes.includes(this.bike)) this.bike = solo(car) && this.bikes.includes(car) ? car : this.bikes.find(b => !inShed(b))!;
-    this.banks.forEach(({ tall, best }, i) => {
-      if (i === HILLS.length) {
-        const record = this.ctx.host.record(NOSE.id);
-        tall.textContent = '+' + altitude(706, units); clear(best);
-        if (record?.medal) best.append(medalDisc(record.medal));
-        if (record && Number.isFinite(record.best)) best.append(h('span', '', stageTime(record.best)));
-        return;
-      }
-      const hill = HILLS[i], book = this.ctx.host.hillBook, mark = book?.best(hill), medal = book?.medal(hill) ?? null;
-      tall.textContent = hillTarget(hill.rise, units === 'mph'); clear(best);
-      if (mark || medal) best.append(medalDisc(medal, undefined, 'bike'), h('span', '', mark ? score(mark, units) : medalWord(medal)));
-    });
-    const down = this.ctx.host.hillBook?.down;
-    this.back.disabled = !down?.open;
-    clear(this.back);
-    if (down?.open) this.back.append(down.place ? medalDisc(rosette(down.place), undefined, 'bike') : icon('down'), h('span', '', BACK));
-    else this.back.textContent = 'Get to the top to race them down.';
-    this.order = this.banks.flatMap((_, i) => HILLS[i] === FAIR && down?.open ? [i, this.banks.length] : [i]);
-    this.pick(this.back.disabled && this.descending ? HILLS.indexOf(FAIR) : this.index);
-  }
-  private get road() { return this.index === HILLS.length; }
-  private get help() { return this.ctx.host.hillBook?.help ?? this.ctx.settings().help; }
-  private aid(d: -1 | 1) {
-    if (this.road) return;
-    const book = this.ctx.host.hillBook;
-    if (!book) return;
-    book.help = helpStep(this.help, d);
-    this.ctx.host.sound('move');
-    this.how.textContent = 'Hill help · ' + HELP_NAME[book.help];
-    const hint = HILLS[this.index] === FAIR && book.help === 'full' ? FAIR.hint : hints[book.help];
-    this.note.textContent = this.bike !== 'secondwind' ? hint
-      : book.help === 'full' ? 'Hold Go to pedal. Give the horn a toot on the hill.' : 'Pedal left, right, left. Toot on the hill. Too long and over you go.';
+    this.ride = new HillRide(ctx);
+    this.prompts = new Prompts(ctx); this.purse = new PurseTag(ctx);
+    this.el = h('div', 'foc-screen foc-page foc-tracks foc-hills', h('div', 'foc-shade full'), h('div', 'foc-safe',
+      pageHead('Race / Hill climb', this.purse.el), h('div', 'tiles', ...this.tiles.map(t => t.el)), this.note, this.prompts.el));
     this.refresh();
   }
-  refresh() {
-    if (this.road) { this.prompts.set([{ nav: 'ok', label: 'Choose' }, { nav: 'left', label: 'Hill', only: 'keys' }, { nav: 'back', label: 'Race' }]); return; }
-    this.prompts.set([{ nav: 'ok', label: this.descending ? 'Race!' : 'Ride!' }, { nav: 'left', label: 'Hill', only: 'keys' }, { nav: 'up', label: 'Help · ' + HELP_NAME[this.help] }, ...(this.bikes.length > 1 ? [{ nav: 'tabL' as const, pair: 'tabR' as const, label: 'Bike', only: 'keys' as const }] : []), { nav: 'back', label: 'Race' }]);
+  enter() {
+    const { units } = this.ctx.settings(), book = this.ctx.host.hillBook;
+    this.purse.update(); this.ride.enter();
+    this.tiles.forEach(({ el, spec, name, down, height, best, going }, i) => {
+      clear(height); clear(best);
+      if (spec === NOSE) {
+        going.textContent = 'Road · All machines';
+        height.append(icon('up'), h('span', '', altitude(706, units)));
+        const record = this.ctx.host.record(NOSE.id);
+        if (record?.medal) best.append(medalDisc(record.medal));
+        if (record && Number.isFinite(record.best)) best.append(h('span', '', stageTime(record.best)));
+      } else if (down) {
+        const race = book?.down;
+        el.disabled = !race?.open;
+        going.textContent = el.disabled ? 'Reach the top of Hard Cheese' : 'Downhill · Bikes';
+        if (el.disabled) height.append(icon('lock'), h('span', '', 'Locked'));
+        else {
+          height.append(icon('down'), h('span', '', hillTarget(FAIR.rise, units === 'mph')));
+          if (race?.place) best.append(medalDisc(rosette(race.place), undefined, 'bike'));
+          if (race?.fastest) best.append(h('span', '', stageTime(race.fastest.time)));
+        }
+      } else {
+        const hill = HILLS[i]!, mark = book?.best(hill), medal = book?.medal(hill) ?? null;
+        height.append(icon('up'), h('span', '', hillTarget(hill.rise, units === 'mph')));
+        going.textContent = hill.going + ' · Bikes';
+        if (mark || medal) best.append(medalDisc(medal, undefined, 'bike'), h('span', '', mark ? score(mark, units) : medalWord(medal)));
+      }
+      el.setAttribute('aria-label', [name, going.textContent, height.textContent, best.textContent].filter(Boolean).join('. '));
+    });
+    this.focus(this.tiles[this.index]!.el.disabled ? HILLS.indexOf(FAIR) : this.index, false);
   }
-  private pick(i: number) {
-    if (this.index !== i) this.ctx.host.sound('move');
-    this.index = i;
-    if (this.road) {
-      this.how.textContent = 'How quick can you get there?';
-      this.note.textContent = 'From the lake to the stars. Pick a machine and race the clock. One set of tyres all the way.';
-    } else if (this.descending) {
-      const best = this.ctx.host.hillBook?.down.fastest;
-      this.how.textContent = BACK + (best ? ' · Best ' + stageTime(best.time) : '');
-      this.note.textContent = this.bike === 'secondwind' ? 'Pedal left, right. Toot on the way down. First to the chalk wins!' : 'First to the chalk wins. Go easy on the brakes. Even a tumble counts!';
-    } else {
-      this.how.textContent = this.bike === 'secondwind' ? 'Pedal left, right. Toot on the hill!' : 'How high can you get?';
-      this.note.textContent = this.selected.hint;
-    }
-    toggle(this.back, 'is-focus', this.descending);
-    this.rideWord.textContent = this.road ? 'Choose' : this.descending ? 'Race!' : 'Ride!';
-    this.el.querySelectorAll<HTMLElement>('.swap').forEach(b => b.style.visibility = !this.road && this.bikes.length > 1 ? '' : 'hidden');
-    this.showBike(); this.refresh();
-    this.banks.forEach(({ el }, j) => toggle(el, 'is-focus', i === j));
-  }
-  private swap(d: number) {
-    if (this.road || this.bikes.length < 2) return;
-    this.chosen = true;
-    const last = this.bike;
-    this.bike = this.bikes[(this.bikes.indexOf(last) + d + this.bikes.length) % this.bikes.length];
-    this.ctx.host.sound('move');
-    if (last === 'secondwind' || this.bike === 'secondwind') this.pick(this.index); else this.showBike();
-  }
-  private showBike() {
-    const id = this.road ? this.ctx.settings().car : this.bike;
-    let photo = this.pictures.get(id);
-    if (!photo) { this.pictures.set(id, photo = h('div', 'photo')); carPhoto(id, photo); }
-    clear(this.photo); this.photo.appendChild(photo);
-    this.kind.textContent = this.road ? 'Your machine' : inShed(id) ? 'Just for fun' : this.ctx.host.purse.has(`car:${id}`) ? 'Your bike' : 'On loan';
-    this.name.textContent = CAR_SPEC[id].name; toggle(this.name, 'long', CAR_SPEC[id].name.length > 12);
+  refresh() { this.prompts.set([{ nav: 'ok', label: 'Choose' }, { nav: 'left', label: 'Move' }, { nav: 'back', label: 'Back' }]); }
+  private focus(i: number, sound = true) {
+    if (sound && this.index !== i) this.ctx.host.sound('move');
+    this.index = i; this.tiles.forEach(({ el }, j) => toggle(el, 'is-focus', i === j));
+    const { spec, down } = this.tiles[i]!;
+    this.note.textContent = spec === NOSE ? ROAD : down ? DOWN : HILLS[i]!.hint;
   }
   private go() {
-    this.ctx.host.sound('select');
-    if (this.road) this.ctx.ready({ spec: NOSE, from: 'hills', over: 'Hill climb  ·  One set of tyres', go: () => { this.ctx.suit(NOSE); this.ctx.host.startStage(NOSE, { ghost: ghostOn() }); } });
-    else if (this.descending) this.ctx.host.startStage(FAIR, { ghost: ghostOn(), bike: this.bike, down: true });
-    else this.ctx.host.startStage(this.selected, { ghost: ghostOn(), bike: this.bike });
+    const { spec, down, el } = this.tiles[this.index]!, { ctx, ride } = this;
+    if (el.disabled) return;
+    ctx.host.sound('select');
+    if (spec === NOSE) {
+      ctx.ready({ spec, from: 'hills', over: 'Hill climb  ·  One set of tyres', go: () => { ctx.suit(spec); ctx.host.startStage(spec, { ghost: ghostOn() }); } });
+      return;
+    }
+    ride.hill = down ? FAIR : HILLS[this.index]!; ride.down = down;
+    ctx.ready({ spec, ride, from: 'hills', over: down ? 'Hill climb  ·  Hard Cheese' : 'Hill climb  ·  Bikes',
+      go: () => ctx.host.startStage(spec, { ghost: ghostOn(), bike: ride.bike, ...(down && { down: true }) }) });
   }
-  place() { return this.road ? NOSE.place : this.selected.place; }
+  place() { return this.tiles[this.index]!.spec.place; }
   says() {
-    if (this.road) return ['Road', this.name.textContent!, 'Pick a road and beat the clock.'];
-    return [this.descending ? 'Race' : this.selected.name, CAR_SPEC[this.bike].name, 'Driving help', HELP_NAME[this.help], this.note.textContent!];
+    const { name, going, height, best } = this.tiles[this.index]!;
+    return [name, going.textContent!, height.textContent!, best.textContent!, this.note.textContent!].filter(Boolean);
   }
   nav(input: NavInput) {
-    if (input === 'left' || input === 'right') {
-      const { order } = this;
-      this.pick(order[(order.indexOf(this.index) + (input === 'left' ? -1 : 1) + order.length) % order.length]);
-    }
-    else if (input === 'tabL' || input === 'tabR') this.swap(input === 'tabL' ? -1 : 1);
-    else if (input === 'up' || input === 'down') this.aid(input === 'up' ? 1 : -1);
+    if (input === 'left' || input === 'right' || input === 'up' || input === 'down') this.focus(trackStep(this.index, input, this.tiles));
     else if (input === 'ok' || input === 'start') this.go();
     else if (input === 'back') { this.ctx.host.sound('back'); this.ctx.open('race'); }
   }

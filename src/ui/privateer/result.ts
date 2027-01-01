@@ -43,7 +43,7 @@ export class PrivateerResultsScreen implements Screen {
     }
     /* there is nothing above this */ const crown = !!rally?.over && r.kind === 'rally' && r.cls.id === 'w' && rally.place === 1 && book.won.w === 1;
     /* below the table there is room for two lines, then come the buttons: so all the news is one paragraph */
-    const news = [crown && `World champion, in ${many(book.week - 1, 'week')}. It began with ${pounds(START)} in a biscuit tin.`, r.tractor && 'And the farmer has given you his tractor. It waits in the garage in the main menu.', r.opened && `The ${r.opened.name} class is open.${r.tractor ? '' : ` ${r.opened.line}`}`].filter(Boolean).join(' ');
+    const news = [crown && `World champion, in ${many(book.week - 1, 'week')}. It began with ${pounds(START)} in a biscuit tin.`, r.tractor && 'And the farmer has given you his tractor. Look in Race, then Garage.', r.opened && `The ${r.opened.name} class is open.${r.tractor ? '' : ` ${r.opened.line}`}`].filter(Boolean).join(' ');
     if (news) { toggle(main, 'full', !!rally); main.append(rise(h('p', 'words open', news), 7)); }
     /* the bill is sorted, the dearest first; there is no end to what can break */ const shown = r.bill.length > 5 ? 4 : 5;
     const tin = h('div', 'l sum', h('span', '', 'In the tin'), h('b', '', pounds(book.money))), over = !rally || rally.over, total = cost, line = (k: string, v: string, note?: string, cls = '') => h('div', 'l ' + cls, h('span', '', k, note ? h('small', '', note) : null), h('b', '', v));

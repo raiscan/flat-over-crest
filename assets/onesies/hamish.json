@@ -138,7 +138,10 @@
    0.098,
    0.019
   ],
-  "roughness": 0.87
+  "roughness": 0.87,
+  "textures": {
+   "normal": "felt_nrm.jpg"
+  }
  },
  "ginger": {
   "base": [
@@ -171,5 +174,12 @@
    0.153
   ],
   "roughness": 0.87
+ },
+ "webbing": {
+  "roughness": 0.81,
+  "textures": {
+   "color": "webbing.webp",
+   "normal": "webbing_nrm.jpg"
+  }
  }
 }

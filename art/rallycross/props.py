@@ -124,9 +124,26 @@ def planks(lod):
     return m
 
 
+def market_root(m, x, y, z, r, turn, lean=(0., 0.)):
+    # Four rings are enough for a handful of roots in a basket. Save the broad folded leaves for the monument.
+    rings, cols = [], []
+    for height, radius, color in ((-.96, .04, 'f1e2bd'), (-.15, .98, 'f6f0da'), (.58, .85, '9b4593'), (.85, .04, '873d74')):
+        rings.append((x + lean[0]*height*r, y + height*r, z + lean[1]*height*r, radius*r, radius*r))
+        cols.extend([color]*6)
+    m.surface(rings, 5, PLAIN, cols, caps=False)
+    tx, ty, tz = x+lean[0]*.8*r, y+.8*r, z+lean[1]*.8*r
+    for i, color in enumerate(('628a34', '83b446', '548039')):
+        a = turn + tau*i/3
+        ps = [(tx + (q*cos(a)-w*sin(a))*r, ty+h*r, tz + (q*sin(a)+w*cos(a))*r)
+              for q, w, h in ((0, 0, 0), (.52, -.32, .93), (1.18, 0, 1.15), (.52, .32, .93))]
+        m.patch(ps, PLAIN, color)
+        m.patch(ps[::-1], PLAIN, color)
+
+
 def root(m, x, y, z, r, lod, leaves=5, turn=0., lean=(0., 0.)):
     """a turnip: cream below, violet above, a tuft of leaves; r = half as thick as it is"""
-    s, rows = ((22, 14), (12, 8), (7, 5))[lod]; rings, cols = [], []
+    s, rows = ((22, 14), (12, 8), (7, 5))[lod]
+    rings, cols = [], []
     for j in range(rows + 1):
         t = j / rows; a = pi * (t - .5); w = max(.001, cos(a) ** .8) * (1 if t > .5 else 1 - .28 * (1 - 2 * t) ** 1.5); h = sin(a) * (.86 if t > .5 else 1.12); k = min(1, max(0, (t - .52) / .16)); c = mixed('f3ecd9', '8d3a86', k)
         rings.append((x + lean[0] * h * r, y + h * r, z + lean[1] * h * r, r * w, r * w)); cols += [c] * (s + 1)
@@ -142,79 +159,410 @@ def root(m, x, y, z, r, lod, leaves=5, turn=0., lean=(0., 0.)):
 def mixed(a, b, k): a, b = rgb(a), rgb(b); return tuple(p + (q - p) * k for p, q in zip(a, b))
 
 
+def crest(m, x, y, z, size, side, color, pitch=0):
+    """A brush-painted turnip. The same mark on the shop curtains and the stone in the square."""
+    root = [(0, -.95), (-.46, -.57), (-.65, -.20), (-.56, .10), (-.26, .24), (.26, .24), (.56, .10), (.65, -.20), (.46, -.57)]
+    leaves = [[(-.06, .31), (-.60, .51), (-.77, .83), (-.36, .76)],
+              [(-.04, .36), (-.20, .80), (.02, 1.), (.22, .82), (.10, .44)],
+              [(.20, .36), (.49, .83), (.86, .81), (.66, .56)]]
+    for ps in [root, *leaves]:
+        m.poly([(x + a*size, y + b*size, z + b*size*pitch) for a, b in ps[::-side]], PAINT, color)
+
+
+def awning(m, kind, lod, dye):
+    """The cloth pulls tight over the end poles and sags between them. A scalloped hem shields the front."""
+    stripes, rows = (11, 11, 5)[lod], (4, 2, 1)[lod]
+    def at(u, v):
+        sag = 4*u*(1-u) * (.095 + .03*sin(23*u)) + .07*sin(pi*v)
+        return (u*3.50 - 1.75, 2.18 + .48*v - sag, -1.30 + 2.20*v)
+
+    def cloth(ps, col):
+        m.poly(ps, CANVAS, col)
+        m.poly(ps[::-1], CANVAS, tuple(v*.77 for v in rgb(col)))
+
+    for i in range(stripes):
+        a, b = i/stripes, (i+1)/stripes
+        col = dye if i % 2 == 0 else 'f6eaca'
+        for j in range(rows):
+            low, high = j/rows, (j+1)/rows
+            cloth([at(a, low), at(a, high), at(b, high), at(b, low)], col)
+        p, q = at(a, 0), at(b, 0)
+        drop = .27 if kind else .22
+        hem = [p, q, (q[0], q[1]-.17, -1.32), ((p[0]+q[0])/2, (p[1]+q[1])/2-drop, -1.32), (p[0], p[1]-.17, -1.32)]
+        if lod == 2:
+            m.poly(hem, CANVAS, col)
+        else:
+            cloth(hem, col)
+
+
+def stock(m, x, z, y, w, h, d, lod, basket):
+    """Turned straw baskets or vented packing crates, scuffed darker along the edges."""
+    if basket:
+        n = (10, 6)[lod]
+        rings = [(x, y+h*t, z, w*r, d*r) for t, r in ((0, .40), (.73, .5), (1., .47), (1., .42), (.68, .40))]
+        m.surface(rings, n, STRAW, 'f3cc86', caps=False, uv_scale=(3, 1))
+        m.poly([(x+.4*w*cos(tau*i/n), y+.68*h, z-.4*d*sin(tau*i/n)) for i in range(n)], STRAW, '8f673f')
+    else:
+        m.box(x, y+h/2, z, w, h, d, WOOD, 'dbaa71')
+        if lod == 0:
+            for e in (-1, 1):
+                face = [(x-w/2, y+h*.40, z+e*(d/2+.004)), (x-w/2, y+h*.52, z+e*(d/2+.004)),
+                        (x+w/2, y+h*.52, z+e*(d/2+.004)), (x+w/2, y+h*.40, z+e*(d/2+.004))]
+                m.patch(face[::-e], WOOD, '745236')
+                for side in (-1, 1):
+                    a, b = x+side*(w/2-.063), z+e*(d/2+.011)
+                    m.patch([(a-.026, y, b), (a-.026, y+h, b), (a+.026, y+h, b), (a+.026, y, b)][::-e], WOOD, 'b38a5a')
+
+
 def stall(kind, lod):
-    m = Mesh(); rng = Random(11 + kind); w, d = 3.0, 1.5; cloth = (('f4efe2', '2f5f9e'), ('f4efe2', 'c23a2e'))[kind]
-    for x in (-1, 1):
-        for z, h in ((-d / 2, 2.15), (d / 2, 2.55)): m.beam((x * w / 2, -.4, z), (x * w / 2, h, z), .045, .04, WOOD, '8a6d4c', sides=(7, 5, 3)[lod], closed=False)
-    m.box(0, .78, -.35, w, .06, .95, WOOD, 'b08f66'); m.box(0, .40, -.79, w, .72, .04, WOOD, '9a7a54'); n = (10, 10, 4)[lod]
-    for i in range(n): # the cloth hangs down in front with a wavy hem
-        a, b = -w / 2 - .25 + (w + .5) * i / n, -w / 2 - .25 + (w + .5) * (i + 1) / n; c = cloth[i % 2]; ps = [(a, 2.66, d / 2 + .15), (b, 2.66, d / 2 + .15), (b, 2.18, -d / 2 - .55), (a, 2.18, -d / 2 - .55)]; m.poly(ps, CANVAS, c); m.poly(ps[::-1], CANVAS, tuple(v * .7 for v in rgb(c))); mid = (a + b) / 2; fr = [(a, 2.18, -d / 2 - .55), (b, 2.18, -d / 2 - .55), (b, 1.98, -d / 2 - .57), (mid, 1.90, -d / 2 - .57), (a, 1.98, -d / 2 - .57)]; m.poly(fr, CANVAS, c); m.poly(fr[::-1], CANVAS, c)
-    if lod == 2: m.box(0, .92, -.4, w - .3, .2, .7, PLAIN, 'b58bb0'); return m
-    for i in range(3): # crates that lean towards whoever comes to buy
-        x = (i - 1) * .97; m.box(x, .87, -.42, .88, .13, .74, WOOD, ('c9a878', 'b99665', 'd0b184')[i])
-        for a in range(3):
-            for b in range((2, 1)[lod]): r = rng.uniform(.12, .15); root(m, x - .29 + a * .29 + rng.uniform(-.02, .02), .97 + rng.uniform(0, .03), -.60 + b * .30, r, 2, 3, rng.uniform(0, 6), (rng.uniform(-.3, .3), rng.uniform(-.5, 0)))
-    for x, z in ((1.75, -.3), (1.86, .35)): r = .30; m.box(x, .20, z, .56, .40, .5, WOOD, 'a98660'); [root(m, x + a, .45, z + b, .15, 2, 4, a * 9) for a, b in ((-.13, -.1), (.13, .08), (.02, .16))]
+    m, rng = Mesh(), Random(11 + kind)
+    dye, deep = (('355f97', '233f62'), ('c53f2c', '922c20'))[kind]
+    awning(m, kind, lod, dye)
+    for x in (-1.5, 1.5):
+        for z, h in ((-.75, 2.17), (.75, 2.54)):
+            m.beam((x, -.4, z), (x, h, z), .046, .04, WOOD, 'af8962', sides=(6, 4, 3)[lod], closed=False)
+        if lod < 2:
+            for a, b in (((x, 2.10, -1.30), (x, 2.255, -.20)), ((x, 2.255, -.20), (x, 2.56, .89))):
+                m.beam(a, b, .042, .039, WOOD, 'c2935e', sides=4, closed=False)
+    if lod == 2:
+        m.box(0, .42, -.35, 3., .76, .94, CANVAS, dye)
+        # At this range the produce is just the light and dark bands below a row of leaves.
+        m.box(0, .94, -.4, 2.7, .28, .7, PLAIN, ['fbecd2', '9e448c', '9e448c', 'fbecd2'])
+        for i in range(4):
+            x = i*.68 - 1.02
+            leaf = [(x-.31, 1.27, -.43), (x, 1.05, -.36), (x+.30, 1.27, -.43)]
+            m.poly(leaf, PLAIN, '6d963e')
+            m.poly(leaf[::-1], PLAIN, '6d963e')
+        m.patch([(-1.44, 1.89, .66), (1.44, 1.89, .66), (1.44, 2.44, .74), (-1.44, 2.44, .74)], CANVAS, deep)
+        return m
+    m.box(0, .78, -.35, 3., .06, .95, WOOD, 'bc966b')
+    for z, h in ((-.75, 2.075), (.75, 2.44)):
+        m.beam((-1.58, h, z), (1.58, h, z), .04, .04, WOOD, 'a67d57', sides=4, cap=END)
+    for x in (-1.37, 1.37):
+        m.box(x, .35, -.36, .082, .82, .82, WOOD, 'a17b56')
+
+    # The split shop curtain is readable from the road behind the stall, too.
+    for i in (-1, 0, 1):
+        x, y = .96*i, 1.815 + .03*i
+        ps = [(x-.46, y, .65), (x-.46, 2.45, .74), (x+.46, 2.43, .74), (x+.46, y-.03, .65)]
+        for e in (-1, 1):
+            m.patch(ps[::-e], CANVAS, deep if i else dye)
+            crest(m, x, 2.12, .695 + e*.013, .232, e, 'fae5ba', .144)
+    # Loose apron below the trays, with a woven border and scooped folds.
+    def edge(x, h):
+        fold = .054*sin(15*x) if abs(x) > .26 else 0
+        return (x, .045 + h*.72 + .024*cos(6*x)*(1-h), -.811 + fold*(1-h))
+    for i in range(12):
+        a, b = i*.25-1.5, (i+1)*.25-1.5
+        for low, high, c in ((0, .12, deep), (.12, .17, 'f3cd88'), (.17, 1., dye)):
+            m.patch([edge(a, low), edge(a, high), edge(b, high), edge(b, low)], CANVAS, c)
+    crest(m, 0, .45, -.82, .26, -1, 'fff1d0')
+    m.patch([(-1.45, .05, -.75), (1.45, .05, -.75), (1.45, .76, -.75), (-1.45, .76, -.75)], CANVAS, deep)
+
+    m.patch([(-1.45, .135, -.74), (1.45, .135, -.74), (1.45, .17, -.74), (-1.45, .17, -.74)], CANVAS, 'e9bf72')
+    crest(m, 0, .45, -.733, .26, 1, 'ffebc3')
+
+    # A pair of paper lanterns on dark bamboo sticks.
+    for x in (-1.27, 1.27):
+        col = 'f9c665' if kind else 'f56735'
+        n = (8, 5)[lod]
+        m.beam((x, 1.95, -.75), (x, 2.08, -.75), .016, .016, WOOD, '593a2a', sides=3, closed=False)
+        ribs = [(1.56, .09), (1.65, .145), (1.76, .162), (1.87, .145), (1.96, .09)]
+        tint = [mixed(col, '5b291a', abs(i-2)*.17) for i in range(5) for _ in range(n+1)]
+        m.surface([(x, y, -.75, r, r) for y, r in ribs], n, CANVAS, tint)
+        if lod == 0:
+            for y in (1.555, 1.965):
+                m.surface([(x, y-.022, -.75, .092, .092), (x, y+.022, -.75, .092, .092)], n, WOOD, '432821', caps=False)
+
+    for i in (-1, 0, 1):
+        x = i * .97
+        stock(m, x, -.39, .81, .88, .18, .76, lod, kind)
+        for row in range(2 if lod == 0 else 1):
+            for a in (-1, 0, 1):
+                r = rng.uniform(.128, .153)
+                market_root(m, x + .26*a, 1.055 + rng.uniform(-.02, .02), -.53 + row*.28, r, rng.uniform(0, 6),
+                            (rng.uniform(-.28, .28), rng.uniform(-.42, .03)))
+    for x, z in ((1.75, -.3), (1.86, .35)):
+        stock(m, x, z, 0, .56, .40, .5, lod, False)
+        for a, b in ((-.126, -.106), (.125, -.052), (.0, .136)):
+            market_root(m, x + a, .47, z + b, .138, a*9)
     return m
 
 
 def turnip(lod):
-    m = Mesh(); s = (28, 16, 8)[lod]; m.surface([(0, -.6, 0, 2.35, 2.35), (0, .30, 0, 2.3, 2.3), (0, .38, 0, 2.2, 2.2)], s, STONE, 'a39c8c'); m.surface([(0, .38, 0, 1.6, 1.6), (0, .95, 0, 1.5, 1.5)], s, STONE, 'b4ad9b'); root(m, 0, 3.15, 0, 2.05, lod, 9, .3); return m
+    m = Mesh()
+    # Two courses of stone, with level joints at a brick's scale all the way round.
+    n = (20, 11, 8)[lod]
+    m.surface([(0, -.6, 0, 2.35, 2.35), (0, .30, 0, 2.3, 2.3), (0, .38, 0, 2.2, 2.2),
+               (0, .38, 0, 1.6, 1.6), (0, .95, 0, 1.5, 1.5)], n, STONE, 'c8bdaa', caps=False, uv_scale=(8, 1.15))
+    cap = [(1.5*cos(tau*i/n), .95, -1.5*sin(tau*i/n)) for i in range(n)]
+    m.poly(cap, STONE, 'c8bdaa', uv=[(x/1.6, z/1.6) for x, y, z in cap])
+    if lod < 2:
+        m.surface([(0, .76, 0, 1.55, 1.55), (0, .85, 0, 1.54, 1.54)], n, ALLOY, 'cf9142', caps=False)
+        m.box(0, .67, -1.53, .78, .50, .16, ALLOY, '755839')
+        crest(m, 0, .67, -1.617, .225, -1, 'ffd479')
+        if lod == 0:
+            for x in (-.335, .335):
+                for y in (.48, .86):
+                    m.poly([(x+.026*cos(tau*i/6), y-.026*sin(tau*i/6), -1.619) for i in range(6)], ALLOY, 'f7c97e')
+    root(m, 0, 3.15, 0, 2.05, lod, 9, .3)
+    return m
+
+
+# The open workshop spans the joker. The collision walls, light pools and smoke outlet
+# have matching positions in globe-dress.ts and gfx/noel/index.ts.
+LENGTH, WIDTH, EAVES, RIDGE, DOOR, HEAD = 8., 5.3, 4.3, 8.3, 4.62, 3.95
+CRANBERRY, IVORY, FIR, HONEY, PINE = 'c13e31', 'fff1d5', '236253', 'f5b545', '95613f'
+
+
+def gable(m, end, lod):
+    """Looking at either door from outside, x runs to the right. A glazed star over a painted sign."""
+    def panel(ps, out, mat, col, uv=None):
+        if uv is None:
+            uv = [(x/1.55, -y/1.55) for x, y in ps]
+        m.poly([(end*x, y, end*(LENGTH+out)) for x, y in ps], mat, col, uv=uv)
+
+    def wall(ps):
+        panel(ps, 0, WOOD_RED, CRANBERRY)
+        panel(ps[::-1], 0, WOOD, 'daae7c')
+
+    def strip(x, y, w, h, col, depth=.19):
+        panel([(x-w/2, y-h/2), (x+w/2, y-h/2), (x+w/2, y+h/2), (x-w/2, y+h/2)], depth, WOOD_RED, col)
+
+    wall([(-WIDTH, EAVES), (WIDTH, EAVES), (0, RIDGE)])
+    wall([(-DOOR, HEAD), (DOOR, HEAD), (DOOR, EAVES), (-DOOR, EAVES)])
+    z = end*LENGTH
+    # Continuous posts and lintel, with diagonal candy stripes painted on each face.
+    m.box(0, HEAD+.13, z, 2*DOOR+.26, .26, .34, WOOD, IVORY)
+    for side in (-1, 1):
+        wall([(side*DOOR, -.50), (side*WIDTH, -.50), (side*WIDTH, EAVES), (side*DOOR, EAVES)][::side])
+        m.box(side*DOOR, HEAD/2, z, .26, HEAD, .34, WOOD, IVORY)
+        for i in range(7 if lod < 2 else 4):
+            y = .09 + i*(.555 if lod < 2 else .97)
+            h = .27 if lod < 2 else .47
+            x = side*DOOR
+            ps = [(x-.13, y), (x+.13, y+.18), (x+.13, y+.18+h), (x-.13, y+h)]
+            panel(ps, .177, PAINT, 'da3123')
+            if lod < 2:
+                panel(ps[::-1], -.177, PAINT, 'da3123')
+        if lod < 2:
+            m.box(side*(WIDTH-.095), 2.08, z, .19, 4.48, .18, WOOD, IVORY)
+            m.beam((0, RIDGE+.02, z+end*.5), (side*(WIDTH+.75), EAVES-.55, z+end*.5),
+                   .14, .14, WOOD, IVORY, sides=4)
+            # The ends of the trusses under the eaves.
+            m.beam((side*3.45, 4.21, z+end*.08), (side*1.11, 6.94, z+end*.08), .10, .10, WOOD, IVORY, sides=4, closed=False)
+    for i in range(11 if lod < 2 else 7):
+        x = -4.35 + i*(.82 if lod < 2 else 1.30)
+        w = .39 if lod < 2 else .63
+        ps = [(x, HEAD), (x+w, HEAD), (x+w+.2, HEAD+.26), (x+.2, HEAD+.26)]
+        panel(ps, .177, PAINT, 'da3123')
+        if lod < 2:
+            panel(ps[::-1], -.177, PAINT, 'da3123')
+
+    # Two strips of carved trim and a dark green lozenge with gold cut ends.
+    if lod < 2:
+        strip(0, 4.33, 9.94, .10, FIR, .07)
+        strip(0, 4.43, 9.72, .05, HONEY, .075)
+        m.box(0, 4.94, z+end*.135, 3.62, .95, .24, WOOD, PINE)
+    for w, h, depth, color in ((2.16, .54, .266, HONEY), (2.04, .47, .277, FIR)):
+        panel([(-w, 4.94), (-w+.29, 4.94-h), (w-.29, 4.94-h), (w, 4.94), (w-.29, 4.94+h), (-w+.29, 4.94+h)], depth, WOOD_RED, color)
+    letters = {
+        'T': ([[(0, 7), (5.8, 7), (5.8, 5.3), (3.9, 5.3), (3.9, 0), (1.9, 0), (1.9, 5.3), (0, 5.3)]], []),
+        'O': LETTER['O'],
+        'Y': ([[(0, 7), (1.95, 7), (2.8, 4.5), (3.65, 7), (5.6, 7), (3.75, 2.8), (3.75, 0), (1.85, 0), (1.85, 2.8)]], []),
+        'S': ([[(.8, 0), (4.35, 0), (5.3, 1), (5.3, 3.25), (4.45, 4.2), (1.85, 4.2), (1.85, 5.4),
+                (5.1, 5.4), (5.1, 7), (1, 7), (0, 6), (0, 3.8), (1.0, 2.7), (3.5, 2.7), (3.5, 1.6), (.1, 1.6), (.1, .8)]], []),
+    }
+    for j, letter in enumerate('TOYS'):
+        for layer, parts in enumerate(letters[letter]):
+            for shape in parts:
+                ps = [(end*((x - 2.7)*.11 + (j-1.5)*.72), 4.60 + y*.098, z+end*(.29+.008*layer)) for x, y in shape]
+                m.poly(ps, PAINT, FIR if layer else IVORY, faces=outback.ears(shape), normals=[(0, 0, end)]*len(ps))
+
+    # The fanlight stays lit on the far model. Each folded point of the star catches light differently.
+    n = (20, 12, 8)[lod]
+    if lod < 2:
+        m.beam((0, 6.45, z), (0, 6.45, z+end*.095), 1., 1., WOOD, PINE, sides=n, closed=False)
+    for r, depth, mat, color in ((1., .095, WOOD, IVORY), (.90, .112, WOOD, FIR), (.78, .122, PANE, WHITE)):
+        circle = [(r*cos(tau*i/n), 6.45+r*sin(tau*i/n)) for i in range(n)]
+        panel(circle, depth, mat, color, [(.5+x*.55, .5-(y-6.45)*.55) for x, y in circle])
+    rim = []
+    for i in range(10):
+        a, r = pi/2 + tau*i/10, .746 if i%2 == 0 else .31
+        rim.append((end*r*cos(a), 6.45+r*sin(a), z+end*.156))
+    for i in range(10):
+        m.poly([(0, 6.45, z+end*.38), rim[i], rim[(i+1)%10]], PAINT, ('ffd368', 'eb8d21')[i%2])
+    if lod == 0:
+        for side in (-1, 1):
+            for i in range(7):
+                x = side*(1.01 + i*.64)
+                y = RIDGE - abs(x)*(RIDGE-EAVES)/WIDTH - .48
+                drop = (.19, .28, .17)[i%3]
+                panel([(x-.098, y), (x, y-drop), (x+.098, y), (x, y+drop)], .076, WOOD, IVORY)
+
+
+def workshop_side(m, side, lod):
+    """Boarding, shutters, glazed casements outside and inside. The upper shelf sits above the glass."""
+    def face(z, y, w, h, mat, col, depth, outside=True):
+        a, b = z-w/2, z+w/2
+        ps = [(a, y-h/2), (a, y+h/2), (b, y+h/2), (b, y-h/2)]
+        turn = side if outside else -side
+        uv = [(0, 1), (0, 0), (1, 0), (1, 1)] if mat == PANE else [(u/1.6, -v/1.6) for u, v in ps]
+        m.poly([(side*(WIDTH+depth), v, u) for u, v in ps[::turn]], mat, col, uv=uv[::turn])
+
+    face(0, 1.90, 2*LENGTH, 4.80, WOOD_RED, CRANBERRY, 0)
+    face(0, 1.90, 2*LENGTH, 4.80, WOOD, 'efbf8f', 0, False)
+    face(0, .17, 2*LENGTH, .64, STONE, 'c7bfac', .02)
+    if lod < 2:
+        m.box(side*(WIDTH+.07), .54, 0, .15, .11, 2*LENGTH, WOOD, IVORY)
+        m.box(side*(WIDTH+.07), 3.72, 0, .18, .19, 2*LENGTH, WOOD, FIR)
+        if lod == 0:
+            for i in range(13):
+                face(0, .72 + .24*i, 2*LENGTH, .024, WOOD, '7f3126', .012)
+    for z in (-5.25, -1.75, 1.75, 5.25):
+        for outside in (True, False):
+            if not outside and lod == 2:
+                continue
+            sign = 1 if outside else -1
+            face(z, 2.11, 1.71, 1.75, WOOD, IVORY if outside else PINE, .049*sign, outside)
+            face(z, 2.11, 1.39, 1.43, PANE, WHITE, .068*sign, outside)
+            if lod < 2:
+                face(z, 2.11, .079, 1.51, WOOD, IVORY, .083*sign, outside)
+                face(z, 2.24, 1.47, .079, WOOD, IVORY, .086*sign, outside)
+        if lod < 2:
+            m.box(side*(WIDTH+.115), 1.23, z, .28, .126, 1.97, SNOW, 'e9eff9')
+            for e in (-1, 1):
+                u = z + e*1.12
+                face(u, 2.11, .44, 1.65, WOOD_RED, FIR, .056)
+                if lod == 0:
+                    face(u, 1.51, .45, .092, WOOD, '468071', .069)
+                    face(u, 2.71, .45, .092, WOOD, '468071', .069)
+                    m.poly([(side*(WIDTH+.075), y, q) for y, q in [(2.11, u-.115), (2.29, u), (2.11, u+.115), (1.93, u)][::side]], PAINT, IVORY)
+    if lod < 2:
+        for i in (-1, 0, 1):
+            m.box(side*(WIDTH-.045), 2., 3.5*i, .19, 4., .15, WOOD, PINE)
+
+
+def snow_roof(m, lod):
+    """Boards underneath, snow hanging past them. The two slopes share a ridge, right down to each dip."""
+    slope, span, lip = (RIDGE-EAVES)/WIDTH, LENGTH+.74, WIDTH+1.01
+    n = (12, 7, 3)[lod]
+    for side in (-1, 1):
+        under = [(0, RIDGE, -span), (0, RIDGE, span), (side*lip, RIDGE-lip*slope, span), (side*lip, RIDGE-lip*slope, -span)]
+        m.poly(under[::-side], WOOD, 'b9885e', uv=[(z/1.8, x/1.45) for x, y, z in under[::-side]])
+        rows = []
+        for j in range(5):
+            x = side * lip * j/4
+            row = []
+            for i in range(n+1):
+                z = span*(2*i/n - 1)
+                fat = .44 + .10*sin(z*.9 + j) + .06*sin(z*2.3 + side*j)
+                edge = min(1., .40 + 4*min(i, n-i)/n)
+                row.append((x, RIDGE - abs(x)*slope + .10 + fat*edge*(1.12 if j < 4 else .28), z))
+            rows.append(row)
+        for j in range(4):
+            for i in range(n):
+                ps = [rows[j][i], rows[j][i+1], rows[j+1][i+1], rows[j+1][i]][::side]
+                m.poly(ps, SNOW, 'eef2f8', uv=[(x/2, z/2) for x, y, z in ps])
+            for e in (-1, 1):
+                i = 0 if e < 0 else n
+                a, b = rows[j][i], rows[j+1][i]
+                ps = [a, b, (b[0], RIDGE-abs(b[0])*slope, b[2]), (a[0], RIDGE-abs(a[0])*slope, a[2])]
+                m.poly(ps[::-side*e], SNOW, 'e7eef9')
+        for i in range(n):
+            a, b = rows[4][i], rows[4][i+1]
+            y = RIDGE - lip*slope
+            m.poly([a, b, (b[0], y-.095, b[2]), (a[0], y-.095, a[2])][::side], SNOW, 'e2e8f2')
+        if lod == 0:
+            # Short icicles tucked under the rolled edge, in groups where it drips.
+            for i in range(19):
+                z = 8.12*sin(2.4*i + side)
+                x = side*(lip-.046)
+                y = RIDGE - lip*slope
+                m.beam((x, y+.05, z), (x, y-.20-.19*sin(i*1.8)**4, z), .042, .005, GLASS, 'c6e8ee', sides=3, closed=False)
+    m.masonry(2.6, 7.6, 3.4, .95, 2.6, .95, STONE, 'c58e73')
+    m.box(2.6, 9., 3.4, 1.05, .26, 1.05, SNOW, 'eef2f8')
+    if lod < 2:
+        m.box(2.6, 8.84, 3.4, 1.11, .15, 1.11, STONE, 'aa785a')
+
+
+def present(m, side, z, y, w, h, color, ribbon, lod):
+    """Paper parcels tied with contrasting ribbon. The back of each is up against the wall."""
+    x = side*4.995
+    d = .35 if y < 2 else .30
+    m.box(x, y+h/2, z, d, h, w, CANVAS, color)
+    if lod > 0:
+        return
+    a = x - side*(d/2+.006)
+    for low, high, half in ((y, y+h, .036), (y+h*.52, y+h*.52+.053, w/2)):
+        m.patch([(a, low, z-half), (a, high, z-half), (a, high, z+half), (a, low, z+half)][::-side], PAINT, ribbon)
+    for e in (-1, 1):
+        v = z + e*(w/2+.004)
+        m.patch([(x-.034, y, v), (x-.034, y+h, v), (x+.034, y+h, v), (x+.034, y, v)][::-e], PAINT, ribbon)
+    for dx, dz, top in ((d/2, .036, y+h+.005), (.034, w/2, y+h+.008)):
+        m.patch([(x-dx, top, z-dz), (x-dx, top, z+dz), (x+dx, top, z+dz), (x+dx, top, z-dz)], PAINT, ribbon)
+
+
+def engine(m, side, z):
+    """A wooden engine on the bench. Four red wheels, a little cab and a brass funnel."""
+    x = side*4.965
+    m.box(x, 1.09, z, .39, .12, 1.06, WOOD_RED, 'cc3332')
+    m.box(x, 1.40, z+.29, .38, .52, .36, PAINT, '337e72')
+    m.box(x, 1.69, z+.29, .47, .074, .45, WOOD_RED, 'd1382a')
+    m.box(x, 1.48, z+.29, .395, .21, .21, PLAIN, '302737')
+    m.beam((x, 1.32, z-.48), (x, 1.32, z+.15), .16, .16, PAINT, '29618c', sides=8)
+    m.beam((x, 1.455, z-.36), (x, 1.65, z-.36), .058, .092, ALLOY, HONEY, sides=6)
+    for offset in (-.35, .30):
+        m.beam((x-.236, 1.034, z+offset), (x+.236, 1.034, z+offset), .134, .134, PAINT, 'd84e33', sides=8)
+        m.beam((x-side*.23, 1.034, z+offset), (x-side*.255, 1.034, z+offset), .05, .05, PAINT, HONEY, sides=5)
 
 
 def workshop(lod):
-    m = Mesh(); rng = Random(24); L, W, E, R, D, T = 8., 5.3, 4.3, 8.3, 4.62, 3.95 # half its length, half its width, eaves, ridge, half the door, its height
-    red, trim, dark = 'a8382c', 'f1ece0', '6b4a35'
-    def both(ps, mat, col, uv=None, inner=None): m.poly(ps, mat, col, uv=uv); m.poly(ps[::-1], mat, inner or col, uv=uv[::-1] if uv else None)
-    # boards of the floor and the four walls; the gables stand open as wide as the road
-    n = (16, 8, 2)[lod]
-    for i in range(n): z = -L + (i + .5) * 2 * L / n; k = rng.uniform(.86, 1.1); m.box(0, -.04, z, 2 * W - .1, .08, 2 * L / n - (.02 if lod == 0 else 0), WOOD, tuple(min(1, c * k) for c in rgb('a58a68')))
-    for s in (-1, 1):
-        x = s * W; tiles = [((z + L) / 1.6, y / 1.6) for z, y in ((-L, -.5), (-L, E), (L, E), (L, -.5))]; ps = [(x, -.5, -L), (x, E, -L), (x, E, L), (x, -.5, L)]; both(ps if s < 0 else ps, WOOD_RED, red, tiles, 'c9a878')
-        for z in ((-5.2, -1.75, 1.75, 5.2) if lod < 2 else (-3.5, 3.5)):
-            for f, mat, col, g, out in ((.16, PLAIN, trim, 0, .03), (0, PANE, 'ffffff', 0, .05)):
-                w, a, b = (.62 + f, 1.35 - f, 2.75 + f) if lod < 2 else (1.6 + f, 1.35 - f, 2.75 + f); o = x + s * out; q = [(o, a, z - w), (o, b, z - w), (o, b, z + w), (o, a, z + w)]; m.poly(q if s > 0 else q[::-1], mat, col, uv=((0, 1), (0, 0), (1, 0), (1, 1)))
-            if lod < 2: m.box(x + s * .06, 2.05, z, .05, 1.4, .06, PLAIN, trim); m.box(x + s * .06, 2.05, z, .05, .06, 1.24, PLAIN, trim)
-    for e in (-1, 1):
-        z = e * L; up = [(-W, E), (-D, E), (-D, T), (D, T), (D, E), (W, E), (0, R)]
-        for ps in ([(-W, -.5), (-W, E), (-D, E), (-D, -.5)], [(D, -.5), (D, E), (W, E), (W, -.5)], [(-D, T), (-D, E), (D, E), (D, T)], [(-W, E), (0, R), (W, E)]):
-            both([(x, y, z) for x, y in ps], WOOD_RED, red, [((x + W) / 1.6, y / 1.6) for x, y in ps], 'c9a878')
-        # the frame of the door is striped like a sugar cane
-        q = (13, 13, 5)[lod]
-        for i in range(q):
-            col = ('f4f1ea', 'c8261f')[i % 2]; h = T / q; [m.box(s * D, (i + .5) * h, z, .26, h, .34, PLAIN, col) for s in (-1, 1)]; w = (2 * D + .26) / q; m.box(-D - .13 + (i + .5) * w, T + .13, z, w, .26, .34, PLAIN, ('f4f1ea', 'c8261f')[(i + 1) % 2])
-        r = [(cos(pi / 2 + tau * k / 10) * (.78 if k % 2 == 0 else .33), 6.05 + sin(pi / 2 + tau * k / 10) * (.78 if k % 2 == 0 else .33)) for k in range(10)] # a golden star under the ridge
-        for k in range(10): a, b = r[k], r[(k + 1) % 10]; f = [(0, 6.05, z + e * .24), (a[0], a[1], z + e * .06), (b[0], b[1], z + e * .06)]; m.poly(f if e > 0 else f[::-1], PLAIN, 'ffc83a')
-        if lod < 2:
-            for s in (-1, 1): m.beam((0, R + .02, z + e * .5), (s * (W + .75), E - .55, z + e * .5), .11, .11, WOOD, trim, sides=4)
-    # rafters, and the roof: boards below, a fat blanket of snow above that hangs over the eaves
-    if lod < 2:
-        for i in range(5): z = -L + .1 + i * (2 * L - .2) / 4; m.box(0, E - .02, z, 2 * W, .2, .2, WOOD, dark); m.box(0, (E + R) / 2, z, .18, R - E, .18, WOOD, dark)
-    slope = (R - E) / W; over = .85; q = (12, 7, 3)[lod]; e = L + .62
-    for s in (-1, 1):
-        under = [(0, R + .03, -e), (0, R + .03, e), (s * (W + over), E - over * slope + .03, e), (s * (W + over), E - over * slope + .03, -e)]; m.poly(under if s < 0 else under[::-1], WOOD, '8a6a4c')
-        rows = []
-        for j in range(5):
-            t = j / 4; x = s * (W + over + .16) * t; row = []
-            for i in range(q + 1): z = -e - .12 + (2 * e + .24) * i / q; fat = .44 + .10 * sin(z * .9 + j) + .06 * sin(z * 2.3 + s); edge = min(1, .35 + 4 * min(i, q - i) / q); row.append((x, R + .10 - abs(x) * slope + fat * edge * (1.12 if j < 4 else .12), z))
-            rows.append(row)
-        for j in range(4):
-            for i in range(q): f = [rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i]]; m.poly(f if s > 0 else f[::-1], SNOW, 'eef2f8')
-        for i in range(q): a, b = rows[4][i], rows[4][i + 1]; f = [a, b, (b[0] - s * .10, b[1] - .34, b[2]), (a[0] - s * .10, a[1] - .34, a[2])]; m.poly(f if s > 0 else f[::-1], SNOW, 'e2e8f2')
-        for z in (0, q): col = [rows[j][z] for j in range(5)] + [(rows[j][z][0], R - abs(rows[j][z][0]) * slope, rows[j][z][2]) for j in (4, 0)]; m.poly(col if (s > 0) == (z == 0) else col[::-1], SNOW, 'e2e8f2')
-    m.masonry(2.6, 7.6, 3.4, .95, 2.6, .95, STONE, 'a8a296'); m.box(2.6, 9.0, 3.4, 1.05, .26, 1.05, SNOW, 'eef2f8')
-    if lod == 2: return m
-    # inside: a bench along each wall, parcels and toys on it and on the shelf above, lamps from the rafters
-    paper = ('c8261f', '2c7a3f', '2f5f9e', 'e8b23a', '7a35d8', 'f4f1ea', 'd8702a')
-    for s in (-1, 1):
-        x = s * (W - .36); m.box(x, .86, 0, .62, .08, 2 * L - 1.4, WOOD, 'b08f66'); m.box(x + s * .1, .43, 0, .1, .8, 2 * L - 1.6, WOOD, '8a6a4c'); m.box(x + s * .10, 3.05, 0, .42, .06, 2 * L - 1.6, WOOD, 'b08f66'); z = -L + 1.1; k = 0
-        while z < L - 1:
-            w, h, d = rng.uniform(.24, .5) * (1 + lod), rng.uniform(.2, .48), rng.uniform(.26, .46); y = .90; c = paper[rng.randrange(7)]; r = paper[(rng.randrange(6) + 1 + paper.index(c)) % 7]; m.box(x, y + h / 2, z, d, h, w, PLAIN, c)
-            if lod == 0: m.box(x, y + h / 2, z, d + .012, h + .012, .055, PLAIN, r); m.box(x, y + h / 2, z, .055, h + .012, w + .012, PLAIN, r)
-            if k % 2 == 0 and lod == 0: h2, w2 = rng.uniform(.18, .34), rng.uniform(.2, .4); m.box(x + s * .1, 3.08 + h2 / 2, z, .3, h2, w2, PLAIN, paper[(k * 3 + 1) % 7])
-            z += w + rng.uniform(.12, .5); k += 1
-        ball = rng.uniform(-2, 2); m.ellipsoid(x - s * .02, 1.10, ball, .2, .2, .2, PLAIN, 'e8451f', (12, 7)[lod], (8, 5)[lod])
-    for z in (-4.0, 0., 4.0): m.beam((0, E - .1, z), (0, 3.86, z), .015, .015, PLAIN, '2a2a2c', sides=4, closed=False); m.surface([(0, 3.58, z, .34, .34), (0, 3.80, z, .10, .10), (0, 3.88, z, .05, .05)], (12, 7)[lod], PLAIN, '2c7a3f'); m.ellipsoid(0, 3.58, z, .11, .10, .11, LAMP, 'fff0d0', (8, 5)[lod], (6, 4)[lod])
+    m, rng = Mesh(), Random(24)
+    # Each board catches the headlights a little differently. The surface remains at road height.
+    n = (38, 14, 2)[lod]
+    for i in range(n):
+        a, b = LENGTH*(2*i/n-1), LENGTH*(2*(i+1)/n-1)
+        tone = rng.uniform(.84, 1.12)
+        ps = [(-WIDTH, 0, a), (-WIDTH, 0, b), (WIDTH, 0, b), (WIDTH, 0, a)]
+        m.poly(ps, WOOD, tuple(tone*p for p in rgb('b78c65')), uv=[(x/2, z/1.55) for x, y, z in ps])
+    for side in (-1, 1):
+        workshop_side(m, side, lod)
+        gable(m, side, lod)
+    snow_roof(m, lod)
+    if lod == 2:
+        return m
+    # Tied rafters and enamel lamps centred on the pools of light in the lane.
+    for z in (-7.8, -4., 0., 4., 7.8):
+        m.box(0, EAVES-.02, z, 2*WIDTH, .20, .20, WOOD, PINE)
+        m.box(0, (EAVES+RIDGE)/2, z, .18, RIDGE-EAVES, .18, WOOD, PINE)
+        if abs(z) < 5:
+            for side in (-1, 1):
+                m.beam((side*2.84, EAVES, z), (0, EAVES+2.42, z), .092, .092, WOOD, 'b08052', sides=4, closed=False)
+            m.beam((0, EAVES-.1, z), (0, 3.86, z), .018, .018, PLAIN, '30241b', sides=4, closed=False)
+            n = (9, 6)[lod]
+            m.surface([(0, 3.58, z, .34, .34), (0, 3.80, z, .10, .10), (0, 3.88, z, .05, .05)], n, PAINT, FIR, caps=False)
+            m.surface([(0, 3.48, z, .075, .075), (0, 3.54, z, .13, .13), (0, 3.60, z, .33, .33)], n, PANE, IVORY)
+    paper = ('cd3024', '398453', '4c84b1', 'dea330', '966190', 'ead1ac', 'de6931')
+    for side in (-1, 1):
+        x = side*(WIDTH-.36)
+        m.box(x, .86, 0, .62, .08, 2*LENGTH-1.4, WOOD, 'e0b582')
+        m.box(x+side*.10, .43, 0, .10, .80, 2*LENGTH-1.6, WOOD, PINE)
+        m.box(x+side*.10, 3.05, 0, .42, .06, 2*LENGTH-1.6, WOOD, 'c49163')
+        for i in range(17 if lod == 0 else 11):
+            z = -6.84 + i*(.855 if lod == 0 else 1.368)
+            if abs(z) > .65:
+                w, h = rng.uniform(.37, .64), rng.uniform(.21, .60)
+                j = (3*i+side)%7
+                present(m, side, z, .90, w, h, paper[j], paper[(j+4)%7], lod)
+                if lod == 0 and (i+side)%5 == 1:
+                    present(m, side, z+.033, .90+h, w*.76, .24, paper[(j+3)%7], IVORY, lod)
+            if lod == 0 and i%2 == 0:
+                present(m, side, z+rng.uniform(-.15, .15), 3.08, rng.uniform(.33, .52), rng.uniform(.22, .45), paper[(i+3)%7], IVORY, lod)
+        if lod == 0:
+            engine(m, side, 0)
+            for z in (-6.75, -3.35, .0, 3.35, 6.75):
+                m.box(x-side*.21, .44, z, .11, .82, .12, WOOD, 'ae794c')
     return m
 
 

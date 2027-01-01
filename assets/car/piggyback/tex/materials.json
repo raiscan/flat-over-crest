@@ -192,7 +192,10 @@
    0.272,
    0.425
   ],
-  "roughness": 0.84
+  "roughness": 0.84,
+  "textures": {
+   "normal": "felt_nrm.jpg"
+  }
  },
  "rouge": {
   "base": [
@@ -225,5 +228,19 @@
    0.68
   ],
   "roughness": 0.78
+ },
+ "webbing": {
+  "roughness": 0.81,
+  "textures": {
+   "color": "webbing.webp",
+   "normal": "webbing_nrm.jpg"
+  }
+ },
+ "grip": {
+  "roughness": 0.84,
+  "textures": {
+   "color": "grip.webp",
+   "normal": "grip_nrm.jpg"
+  }
  }
 }

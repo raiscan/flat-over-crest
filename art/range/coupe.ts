@@ -4,12 +4,13 @@ import { Press, type V, X, Y, mix, mul, plus, steps } from './press.ts';
 import { body, paint, black, dark, chrome, sides, tag } from './touring.ts';
 import { Sport, type Profile, plan, side, clamp } from './sport.ts';
 import { lining, scuttle, surround } from './cabin.ts';
-import { cockpit } from './fittings.ts';
 
-const { sin, cos, PI, abs, min, max } = Math;
+const { sin, PI, abs, min, max } = Math;
 interface Section extends Omit<Profile, 'finish' | 'deck'> {
   /** Heel of the back window, radius of the turn in plan, curve across the roof. */
   heel: number; bow: number; camber: number;
+  /** Bright insert in the rubber around both screens. */
+  brightwork?: boolean;
   /** Rise of the sheet above the line joining the tops of the wings. */
   bonnet: (u: number, t: number) => number;
   deck: (u: number, t: number) => number;
@@ -60,9 +61,16 @@ export class Coupe extends Sport {
       paneStrip(paint, .944 * s, s, 0, 1);
     }
     paneStrip(black, -.915, .915, 0, .065); paneStrip(black, -.915, .915, .915, 1);
+    if (!p.lod && this.c.brightwork) {
+      const edge = (u: number, t: number) => plus(pane(u, t), [0, .65, f], .004);
+      for (const s of sides) {
+        p.skin(body, chrome, [.922 * s, .935 * s], m, edge, [0, .69, f]);
+        p.skin(body, chrome, steps(n, -.929, .929), s < 0 ? [.029, .045] : [.939, .955], edge, [0, .69, f]);
+      }
+    }
   }
   frame(p: Press) {
-    const { c } = this, n = p.count(16, 10, 6), m = p.count(9, 6, 4);
+    const { c } = this, n = p.count(24, 12, 6), m = p.count(11, 6, 4);
     for (const f of sides) {
       const pane = (u: number, v: number) => this.pane(f, u, v);
       this.glaze(p, f, n, m);
@@ -75,15 +83,30 @@ export class Coupe extends Sport {
         p.tube(node, black, on(.12, .069), on(.706, .109), .008);
       }
       const sheet = f < 0 ? this.lid.bind(this) : this.deck.bind(this);
-      const name = f < 0 ? 'bonnet' : 'bootlid', w = f < 0 ? .742 : .696, rows = p.count(11, 7, 4);
-      p.skin(name, paint, steps(n, -w, w), rows, sheet, Y, plan);
+      const name = f < 0 ? 'bonnet' : 'bootlid', w = f < 0 ? .742 : .696, rows = p.count(16, 8, 4);
+      // Roll three edges into the reveal. The last few millimetres catch a line
+      // of light round the lid, including where it closes against the nose or tail.
+      const edge = p.lod === 2 ? 0 : .012, gap = edge ? .008 / (f < 0 ? c.screen - c.nose : c.tail - c.heel) : 0;
+      const span = steps(n, edge - w, w - edge), row = steps(rows, f < 0 ? 2 * gap : 0, f < 0 ? 1 : 1 - 2 * gap);
+      if (edge) { span.push(w); span.unshift(-w); }
+      const tip = f < 0 ? gap : 1 - gap;
+      if (gap) {
+        if (f < 0) row.unshift(tip); else row.push(tip);
+        p.skin(body, black, span, [f < 0 ? 0 : 1, tip], (u, t) => plus(sheet(u, t), Y, t === tip ? -.004 : 0), Y);
+      }
+      const roll = (u: number, t: number) => plus(sheet(u, t), Y, edge && (abs(u) === w || t === tip) ? -.004 : 0);
+      p.skin(name, paint, span, row, roll, Y, plan);
       for (const s of sides) {
-        p.skin(body, black, [s * w, s * (w + .009)], rows, sheet, Y);
-        p.skin(body, paint, steps(p.count(6, 4, 2), s * (w + .009), s), rows, sheet, Y, plan);
+        p.skin(body, black, [s * w, s * (w + .009)], rows, roll, Y);
+        p.skin(body, paint, steps(p.count(8, 4, 2), s * (w + .009), s), rows, sheet, Y, plan);
         if (f < 0 && p.lod < 2) {
           const pin = sheet(s * .625, .188);
           p.tube('pins', chrome, plus(pin, Y, -.012), plus(pin, Y, .007), .022, 10, true);
           p.tube('pins', dark, pin, plus(pin, Y, .017), .007, 6, true);
+          if (!p.lod) {
+            p.tube('pins', chrome, plus(pin, [-.023, .012, -.006]), plus(pin, [.023, .012, .006]), .0024, 5);
+            for (const h of sides) p.tube('pins', dark, plus(pin, [0, .004, .017 * h]), plus(pin, [0, .009, .017 * h]), .003, 6, true);
+          }
         }
       }
     }
@@ -114,7 +137,7 @@ export class Coupe extends Sport {
       } else pane(start, end);
       if (p.lod < 2) for (let i = 0; i < n; i++) {
         const pos = (u: number) => plus(at(c.screen + (c.heel - c.screen) * u / n, .013), X, .002 * s);
-        p.tube(body, chrome, pos(i), pos(i + 1), .007, 5);
+        p.tube(body, c.brightwork ? chrome : dark, pos(i), pos(i + 1), .007, 5);
       }
     }
     // A closed scuttle, including when the bonnet is hanging from its hinges.
@@ -164,7 +187,7 @@ export class Coupe extends Sport {
   }
   async cabin(p: Press, suffix: string) {
     const { spec, c } = this, kit = new Press(p.lod), lift = spec.eye[1] - 1.075, shift = spec.eye[2] - .13;
-    await cockpit(kit, suffix, lift, c.cabin);
+    await super.cabin(kit, suffix);
     for (const [name, node] of kit.nodes) {
       node.translation[2] += shift;
       // Tuck the feet up into the footwell. Keep the reach, hands, shoulders and dial pivots together.

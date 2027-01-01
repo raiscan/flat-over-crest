@@ -102,41 +102,197 @@ def margherita():
         d.ellipse((x+15, y+6, x+23, y+22), green)
     word(385, 382, 'Margherita', 48, red)
 
+def rally_plate(maker, edge, ink):
+    """A painted edge, enamel header and four rivets outside the field for the number."""
+    d.rounded_rectangle((529, 13, 1008, 397), radius=37, fill=edge)
+    d.rounded_rectangle((538, 22, 999, 388), radius=30, fill='#faf8ed')
+    d.rounded_rectangle((548, 30, 989, 102), radius=17, fill=edge)
+    d.line((552, 108, 986, 108), fill=ink, width=5)
+    word(769, 65, ' '.join(maker), 49, cream)
+    for x in (563, 975):
+        for y in (65, 359):
+            d.ellipse((x-9, y-9, x+9, y+9), '#393635')
+            d.ellipse((x-7, y-8, x+7, y+6), '#d7d7cb')
+            d.line((x-4, y+3, x+4, y-4), '#606056', 3)
+    d.line((583, 369, 955, 369), ink, 3)
+
+def sponsor(at, y, z, name, size, ground, letters):
+    """Small swatches of the paddock colours used on the works cars."""
+    x, h = at(y, z)
+    half = round(font(CB, size).getlength(name) * .5) + 3
+    d.polygon([(x-half, h-size*.62), (x+half+3, h-size*.62), (x+half, h+size*.62), (x-half-3, h+size*.62)], fill=ground)
+    word(x, h-1, name, size, letters)
+
+def band(at, points, width, colour, keyline=None):
+    """A painted stripe from its upper edge. Coordinates in the same metres as flank()."""
+    upper = [at(y, z) for y, z in points]
+    lower = [at(y, z - width) for y, z in points]
+    m.polygon(upper + lower[::-1], colour)
+    if keyline:
+        for side in (upper, lower):
+            d.line(side, keyline, 2, joint='curve')
+
+def upholstery(style):
+    """Shared seat covers, front to back. Creases, piping and the two rows of topstitching travel with the saddle."""
+    leather = Image.new('RGB', (256, 512), '#201e20')
+    pen = ImageDraw.Draw(leather)
+    if style == 'quilt':
+        # Warm leather with a puff at the heart of each lozenge.
+        for y in range(512):
+            for x in range(256):
+                h = min(abs((x + s*y*.5) % 20 - 10) for s in (-1, 1))
+                light = round(31 * (min(h, 7)/7)**.48)
+                leather.putpixel((x, y), (118 + light, 62 + light, 30 + light))
+                if h < .75 and y % 9 < 6:
+                    leather.putpixel((x, y), (201, 154, 99))
+        thread, shadow = '#edc98e', '#522910'
+    else:
+        # A seam either side and a darker skirt, with a pale welt on the earlier road bikes.
+        pen.rectangle((60, 0, 196, 511), '#28282a')
+        if style in ('pleat', 'chestnut'):
+            for y in range(512):
+                v = 22 + round(31 * abs(math.sin(math.pi*y/32))**.53)
+                pen.line((68, y, 188, y), (v+16, v-6, v-15) if style == 'chestnut' else (v, v-1, v))
+                if y % 32 == 0:
+                    pen.line((68, y, 188, y), '#100e0e', 2)
+        else:
+            for y in range(2, 512, 5):
+                for x in range(68 + y//5 % 2 * 2, 189, 5):
+                    pen.rectangle((x, y, x+1, y+1), '#101115')
+            for s in (-1, 1):
+                for y in range(118, 409, 42):
+                    pen.line((128, y+19, 128+s*60, y), '#18191a', 7)
+                    pen.line((128, y+23, 128+s*60, y+4), '#34363a', 2)
+        thread, shadow = ('#c1a98c', '#0f0e0d') if style != 'sport' else ('#9d9793', '#0e1013')
+    for s in (-1, 1):
+        x = 128 + s * 62
+        pen.line((x, 0, x, 511), shadow, 6)
+        pen.line((x+s, 0, x+s, 511), thread if style != 'sport' else shadow, 2)
+        for t in (-5, 5):
+            for y in range(1, 512, 9):
+                pen.line((x+t, y, x+t, y+5), thread, 1)
+    # The stitch repeats make lossless WebP smaller than a lossy print.
+    leather.save(here / 'saddle_col.webp', lossless=True, method=5)
+
+def instruments(face, ink, rim, badge, style='pleat'):
+    """Use the actual dial stops and engine limit from cycle(). The lower half is free for maps or a road book."""
+    rpm, speed, limit = map(int, sys.argv[2:5])
+    maker = sys.argv[5].upper()
+    upholstery(style)
+    page = Image.new('RGB', (1024, 512), panel.getpixel((0, 0)))
+    draw = ImageDraw.Draw(page)
+    for cx, end, rpm_face in [(256, rpm, True), (768, speed, False)]:
+        def circle(r, fill, edge=None, width=2):
+            draw.ellipse((cx-r, 256-r, cx+r, 256+r), fill, edge, width)
+        def print_at(at, text, size, colour, weight=CB):
+            draw.text(at, text, anchor='mm', font=font(weight, size), fill=colour)
+        def mark(number, radius):
+            a = -2.27 + 4.54 * number / end
+            return cx + math.sin(a) * radius, 256 - math.cos(a) * radius
+        circle(253, '#151619', rim, 5)
+        circle(237, face, rim, 2)
+        circle(117, face, rim)
+        redline = round(limit * .93)
+        hot = '#ed4632' if face != '#f2f2ee' else '#a4231b'
+        def arc(low, high, colour, width):
+            draw.line([mark(low + (high - low) * i / 120, 222) for i in range(121)], colour, width)
+        if rpm_face:
+            arc(redline, limit, hot, 23)
+            arc(limit, end, '#782322', 10)
+        else:
+            arc(0, end, badge, 4)
+        # Divide the whole scale, including the last tick on the 13,000 and 260 faces.
+        if rpm_face:
+            step = 1000 if end <= 10000 or end % 2000 else 2000
+            tick, size = step // 5, 44
+        else:
+            step = 30 if end >= 300 else 40 if end == 240 else 20
+            tick, size = 5, min(39, round(375 * step / end))
+        for value in range(0, end + 1, tick):
+            main = value % step == 0
+            colour = hot if rpm_face and value >= redline else ink
+            draw.line([mark(value, 215), mark(value, 185 if main else 202)], colour, 8 if main else 4)
+            if main:
+                print_at(mark(value, 157), str(value // 1000 if rpm_face else value), size, colour)
+        print_at((cx, 182), maker, 32, badge)
+        draw.line((cx-51, 210, cx+51, 210), badge, 4)
+        print_at((cx, 337), '×1000' if rpm_face else 'km/h', 35, ink, CS)
+        circle(32, '#121417', rim, 3)
+        if rpm_face:
+            print_at((cx, 403), 'RPM', 27, ink)
+        else:
+            for k in (-1, 0, 1):
+                x = cx + 40*k
+                draw.ellipse((x-10, 399, x+10, 419), ['#134b37', '#483f22', '#442020'][k+1], rim, 2)
+    panel.paste(page.resize((512, 256), Image.LANCZOS), (0, 0))
+
 def billycan():
-    """Blue, and the maker's name on each side of the tank."""
-    for x, y in ((317, 134), (194, 441)): word(x, y, 'TANIGAWA', 23, cream)
-    board('TANIGAWA', navy, red)
+    """Polished shoulders and low cream and vermilion darts on the blue enamel."""
+    for at in flank(-.16, .32, 1.01, .91):
+        band(at, [(-.135, .785), (.015, .808), (.18, .815), (.296, .862)], .022, ivory)
+        band(at, [(-.135, .76), (.015, .782), (.18, .789), (.296, .836)], .008, accent)
+        word(*at(.136, .866), 'TANIGAWA', 40, cream)
+        for z, reach in [(.9, .071), (.893, .056)]:
+            d.line([at(.136-reach, z), at(.136+reach, z)], cream, 3)
+        d.polygon([at(.125, .899), at(.136, .915), at(.147, .899)], red)
+    rally_plate('TANIGAWA', navy, red)
     word(512, 705, 'BILLYCAN', 118, navy)
-    sheet(cream); clocks('#101316', cream, '#c9ccd0', gold, 'T', 8, 160)
+    sheet(cream); instruments('#101316', cream, '#c9ccd0', gold)
 
 def conker():
-    """Deep brown gloss, a cream panel with a fine gold line on each side of the tank."""
+    """Two fine gold lines round a cream inset. The ends rise with the curve of the tank."""
     for at in flank(-.115, .3, .945, .95):
-        oval = [at(.1 + .125*math.cos(a), .826 + .047*math.sin(a) + .05*math.cos(a)*.125) for a in [math.tau*i/80 for i in range(80)]]
-        m.polygon(oval, ivory); d.line(oval + oval[:2], gold, 5, joint='curve'); word(*at(.1, .827), 'KITAMI', 46, '#4a1d0e')
-    board('KITAMI', '#4a1d0e', '#4a1d0e')
+        def oval(a, b):
+            return [at(.105+a*math.cos(t), .825+b*math.sin(t)+.006*math.cos(t)) for t in (math.tau*i/80 for i in range(81))]
+        m.polygon(oval(.139, .053), ivory)
+        d.line(oval(.148, .061), '#e7bd6f', 3, joint='curve')
+        d.line(oval(.139, .053), '#ae7026', 5, joint='curve')
+        d.line(oval(.13, .046), '#6a3016', 2, joint='curve')
+        word(*at(.105, .829), 'KITAMI', 49, '#461e12')
+        for s in (-1, 1):
+            d.line([at(.105+s*.026, .802), at(.105+s*.069, .802)], '#a06125', 3)
+        word(*at(.105, .801), '174', 17, '#6a3016')
+    rally_plate('KITAMI', '#4a1d0e', '#4a1d0e')
     word(512, 705, 'CONKER', 118, '#4a1d0e')
-    sheet('#d8c19c'); clocks('#101214', '#f2ead8', '#c9ccd0', '#d88a3a', 'K', 10, 140)
+    sheet('#d8c19c'); instruments('#101214', '#f2ead8', '#c9ccd0', '#d88a3a', 'chestnut')
 
 def mousetrap():
-    """Yellow plastic with two black slashes and the maker's name, as on anything that raced in those years."""
+    """The two slashes lead into the red and graphite number-board colours."""
     for at in flank(-.112, .32, 1.075, .8):
-        for a in (.0, .034): d.polygon([at(-.005 + a, .84), at(.012 + a, .84), at(.082 + a, 1.05), at(.065 + a, 1.05)], '#22272c')
-        word(*at(.196, .935), 'NORRBO', 45, '#22272c')
-    board('NORRBO', '#2a2f35', red)
+        for a in (-.022, .005):
+            d.polygon([at(a, .834), at(.014+a, .834), at(.084+a, 1.035), at(.07+a, 1.035)], '#22272c')
+        mark = [(.042, .865), (.091, .973), (.297, .982), (.283, .932), (.241, .878)]
+        d.polygon([at(*q) for q in mark], '#22272c')
+        m.polygon([at(*q) for q in [(.038, .857), (.248, .871), (.305, .936), (.241, .839), (.018, .824)]], accent)
+        word(*at(.181, .931), 'NORRBO', 42, '#f9f7ed')
+        for a in (.16, .185, .21):
+            d.line([at(a, .894), at(a+.012, .907)], '#f0b426', 4)
+    rally_plate('NORRBO', '#2a2f35', red)
     word(512, 705, 'MOUSETRAP', 92, '#2a2f35')
-    sheet('#f0b426'); clocks('#14171a', '#f5f2e8', '#9aa2a9', '#f0b426', 'N', 13, 140)
+    sheet('#f0b426'); instruments('#14171a', '#f5f2e8', '#9aa2a9', '#f0b426', 'sport')
 
 def lighthouse():
-    """Bands by height, for the tank and the fairing. The strip beside them is the tail."""
-    y = lambda up: (.01 + (1.4 - up) * .64) * 1024
+    """One continuous run of stripes. The narrow right strip supplies the standing tower."""
+    def y(z):
+        return (.01 + (1.4 - z) * .64) * 1024
     m.rectangle((0, 0, 522, 524), ivory)
-    for middle, half in [(.775, .052), (.965, .046), (1.150, .046), (1.335, .046)]:
-        m.rectangle((0, y(middle + half), 522, y(middle - half)), primary)
-    m.rectangle((522, 402, 1024, 524), ivory); m.rectangle((835, 402, 890, 524), primary)
-    board('HONCHO', red, navy)
+    for middle, half in [(.775, .052), (.965, .046), (1.15, .046), (1.335, .046)]:
+        m.rectangle((395, y(middle+half), 522, y(middle-half)), primary)
+        if middle < 1.3:
+            for at in flank(-.22, .59, 1.215, .42):
+                band(at, [(-.22, middle+half-.022), (.3, middle+half+.03), (.59, middle+half+.03)], half*2, primary)
+    for at in flank(-.22, .59, 1.215, .42):
+        word(*at(.262, .985), 'HONCHO', 34, cream)
+        for i in range(3):
+            d.polygon([at(.017+.024*i, .943), at(.047+.024*i, 1.002), at(.063+.024*i, 1.004), at(.033+.024*i, .945)], gold)
+        d.line([at(.098, .832), at(.29, .851), at(.41, .851)], navy, 3)
+        word(*at(.206, .886), 'R A I D', 20, navy)
+        sponsor(at, .215, .79, 'FERNWICK', 15, navy, gold)
+    m.rectangle((522, 402, 1024, 524), ivory)
+    m.rectangle((835, 402, 890, 524), primary)
+    rally_plate('HONCHO', red, navy)
     word(512, 705, 'LIGHTHOUSE', 150, navy)
-    sheet(navy); clocks('#14171a', '#f5f2e8', '#9aa2a9', red, 'H', 10, 200)
+    sheet(navy); instruments('#14171a', '#f5f2e8', '#9aa2a9', red, 'sport')
     # The road book: distance, what comes, and a hint.
     d.rectangle((0, 256, 511, 511), fill='#f7f3e6')
     for i, (km, turn, note) in enumerate([('212.4', 40, 'DUNES'), ('218.9', -36, 'WELL'), ('231.0', 0, 'KEEP N')]):
@@ -144,74 +300,134 @@ def lighthouse():
     for x in (168, 330): d.line((x, 256, x, 512), navy, 4)
 
 def elbows():
-    """A pinstriped band along the tank, rising to the front."""
-    for s, at in zip((1, -1), flank(-.14, .39, 1.09, .73)):
-        m.polygon([at(*q) for q in [(-.2, .908), (.10, .958), (.45, 1.003), (.45, .955), (.10, .905), (-.2, .868)]], ivory)
-        for up in (.0115, -.062):
-            d.line([at(y, z + up) for y, z in [(-.2, .908), (.10, .958), (.45, 1.003)]], '#f3e6c4', 3)
-        word(*at(.13, .935), 'HOLLBACH', 27, '#2c3426')
-    board('HOLLBACH', '#2c3426', '#2c3426')
+    """A low ochre tank stripe edged in ivory and the maker's boxer motif."""
+    for at in flank(-.14, .39, 1.09, .73):
+        edge = [(-.14, .924), (.044, .969), (.21, .98), (.395, 1.014)]
+        band(at, edge, .071, ivory, '#f3e6c4')
+        band(at, [(y, z-.083) for y, z in edge], .009, accent)
+        word(*at(.132, .939), 'HOLLBACH', 37, '#232d24')
+        for sign in (-1, 1):
+            for z in (.875, .864, .853):
+                d.line([at(.14 + sign*.031, z), at(.14 + sign*(.072 + z-.87), z)], '#f3e6c4', 4)
+        word(*at(.14, .864), 'H', 28, '#f3e6c4')
+    rally_plate('HOLLBACH', '#2c3426', '#2c3426')
     word(512, 705, 'ELBOWS', 118, '#2c3426')
-    sheet('#1a1d18'); clocks('#101210', '#f3e6c4', '#b9bcc0', '#c9a66b', 'H', 10, 180)
+    sheet('#1a1d18'); instruments('#101210', '#f3e6c4', '#b9bcc0', '#c9a66b')
 
 def carryon():
-    """Two-tone: teal above, cream below, a red line between. The nose uses the same page as the tank, a little higher up in the air."""
-    for s, at in zip((1, -1), flank(-.17, .82, 1.145, .48)):
-        edge = [(-.3, .885), (.05, .912), (.25, .938), (.45, .958), (.9, .925)]
-        m.polygon([at(*q) for q in edge + [(.9, .645), (-.3, .645)]], ivory); d.line([at(*q) for q in edge], '#d9472b', 5, joint='curve')
-        word(*at(.17, .975), 'GRUMBOLD', 26, cream)
-    board('GRUMBOLD', '#1d4d59', '#d9472b')
-    word(512, 705, 'CARRY-ON', 140, '#1d4d59')
-    sheet('#17191b'); clocks('#0f1112', '#efe6d0', '#8a9095', '#d9472b', 'G', 8, 300)
+    """Racing colours carried across the tank and the wide shoulders above the fork."""
+    for at in flank(-.17, .82, 1.145, .48):
+        edge = [(-.17, .875), (.05, .9), (.25, .912), (.47, .951), (.82, .925)]
+        band(at, edge, .25, ivory)
+        band(at, edge, .014, accent)
+        band(at, [(y, z-.025) for y, z in edge], .005, primary)
+        # A winged tank badge and the full name on the fairing.
+        x, y = at(.151, .952)
+        for s in (-1, 1):
+            for j, length in enumerate((55, 45, 35)):
+                d.line((x+s*18, y-5+j*6, x+s*length, y-9+j*7), cream, 4)
+        d.ellipse((x-18, y-18, x+18, y+18), '#1d4d59', cream, 3)
+        word(x, y, 'G', 27, cream)
+        word(*at(.505, 1.02), 'GRUMBOLD', 30, cream)
+        for a in (.399, .436, .473):
+            d.polygon([at(a, .839), at(a+.029, .843), at(a+.099, .912), at(a+.072, .91)], '#d9472b')
+        word(*at(.157, .851), 'V  •  2100', 21, '#1d4d59')
+        sponsor(at, .588, .867, 'TARN', 17, red, cream)
+    rally_plate('GRUMBOLD', '#1d4d59', '#d9472b')
+    d.rounded_rectangle((40, 551, 984, 853), radius=29, fill='#f9e7be', outline='#1d4d59', width=14)
+    word(512, 652, 'CARRY-ON', 146, '#1d4d59')
+    d.line((146, 724, 878, 724), '#d9472b', 12)
+    word(512, 783, 'G R U M B O L D', 71, '#1d4d59')
+    sheet('#17191b'); instruments('#0f1112', '#efe6d0', '#8a9095', '#d9472b', 'sport')
 
 def organetto():
-    """A gold line along the tank with the maker's name below it, as thin as a hair on both edges."""
-    for s, at in zip((1, -1), flank(-.14, .375, .985, .85)):
-        m.polygon([at(*q) for q in [(.03, .899), (.4, .936), (.4, .954), (.03, .917)]], ivory)
-        word(*at(.17, .872), 'SAETTA', 40, '#f0dcae')
-    m.rectangle((522, 402, 1024, 524), primary); m.rectangle((522, 455, 1024, 470), ivory)
-    board('SAETTA', '#5a0e18', '#5a0e18')
+    """Gilt script band and six silver pipes on wine-red enamel."""
+    for at in flank(-.14, .375, .985, .85):
+        spine = [(-.115, .854), (.015, .902), (.143, .925), (.283, .937), (.371, .958)]
+        band(at, spine, .015, ivory)
+        d.line([at(y, z+.006) for y, z in spine], '#f0dcae', 2, joint='curve')
+        word(*at(.16, .87), 'SAETTA', 49, '#f7e0a9')
+        for i in range(6):
+            a = .118 + .016*i
+            m.polygon([at(a, .839), at(a+.01, .839), at(a+.01, .818-.003*i), at(a, .818-.003*i)], accent)
+        for s in (-1, 1):
+            d.line([at(.162+s*.059, .83), at(.162+s*.112, .83)], '#d8b25a', 3)
+    m.rectangle((522, 402, 1024, 524), primary)
+    for y in (450, 467):
+        m.rectangle((522, y, 1024, y+8), ivory)
+    rally_plate('SAETTA', '#5a0e18', '#5a0e18')
     word(512, 705, 'ORGANETTO', 128, '#5a0e18')
-    sheet('#2a1210'); clocks('#101112', '#f4ecd8', '#cfd2d4', '#d8b25a', 'S', 10, 260)
+    sheet('#2a1210'); instruments('#101112', '#f4ecd8', '#cfd2d4', '#d8b25a')
 
 def teaspoon():
-    """Bare metal with one thin blue line from the nose to the tail end."""
-    for s, at in zip((1, -1), flank(-.13, 1.0, .84, .34)):
-        d.line([at(*q) for q in [(-.13, .655), (.2, .70), (.5, .66), (.8, .565), (1.0, .47)]], '#26407a', 5, joint='curve')
-        word(*at(.33, .735), 'KITAMI', 25, '#26407a')
+    """A blue scallop and fine gilt keyline sweep round the bare silver bowl."""
+    for at in flank(-.13, 1.0, .84, .34):
+        curve = [(-.12, .653), (.105, .691), (.262, .717), (.45, .71), (.64, .667), (.845, .586), (.996, .49)]
+        band(at, curve, .076, ivory)
+        band(at, [(y, z-.088) for y, z in curve], .011, accent)
+        word(*at(.405, .674), 'KITAMI', 25, cream)
+        sponsor(at, .491, .34, 'FERNWICK', 15, navy, gold)
+        low = [(-.115, .331), (.205, .262), (.475, .24), (.785, .33), (.993, .435)]
+        band(at, low, .013, ivory)
+        for i in range(3):
+            h = .02 * i
+            d.line([at(.705+h, .42), at(.738+h, .483)], '#26407a', 3)
     m.rectangle((522, 402, 1024, 524), primary)
-    board('KITAMI', '#26407a', '#26407a')
+    rally_plate('KITAMI', '#26407a', '#26407a')
     word(512, 705, 'TEASPOON', 128, '#26407a')
-    sheet('#17191b'); clocks('#f2f2ee', '#22262a', '#9aa0a6', '#26407a', 'K', 18, 180)
+    sheet('#17191b'); instruments('#f2f2ee', '#22262a', '#9aa0a6', '#26407a')
 
 def tembo():
-    """Grey, with two narrow bands that climb towards the front, a white one and a red one, and black below them. The strip beside it is the panel under the seat."""
+    """The white and red bands climb out of the black lower fairing."""
     for at in flank(-.12, .65, 1.07, .47):
-        band = lambda low, high: [at(y, b + .3 * (y - .1)) for y, b in ((-.15, low), (.7, low), (.7, high), (-.15, high))]
-        m.polygon(band(.766, .834), ivory); m.polygon(band(.698, .758), accent); d.polygon([at(*q) for q in ((-.15, .615), (.7, .87), (.7, .555), (-.15, .555))], '#17181a')
-        word(*at(.405, .985), 'HONCHO', 34, '#eceae4')
+        path = [(-.085, .782), (.17, .824), (.38, .876), (.639, .984)]
+        band(at, path, .078, ivory)
+        band(at, [(y, z-.084) for y, z in path], .064, accent)
+        band(at, [(y, z-.156) for y, z in path], .012, ivory)
+        d.polygon([at(y, z-.169) for y, z in path] + [at(.635, .574), at(-.085, .574)], '#17181a')
+        word(*at(.308, .965), 'HONCHO', 38, '#182233')
+        for i in range(3):
+            a = .217 + .032*i
+            d.line([at(a, .916), at(a + .014, .934)], '#bb2923', 6)
+        word(*at(.376, .843), 'T W I N', 18, '#121825')
     x = lambda s: (.53 + (s - .25) * .7) * 1024
-    m.rectangle((522, 402, 1024, 524), primary); m.rectangle((x(.526), 402, x(.594), 524), ivory); m.rectangle((x(.606), 402, x(.666), 524), accent)
-    board('HONCHO', '#3a4045', '#c3221d')
+    m.rectangle((522, 402, 1024, 524), primary)
+    m.rectangle((x(.526), 402, x(.594), 524), ivory)
+    m.rectangle((x(.606), 402, x(.666), 524), accent)
+    rally_plate('HONCHO', '#3a4045', '#c3221d')
     word(512, 705, 'TEMBO TWIN', 140, '#3a4045')
-    sheet('#0b0d0f'); clocks('#0b0d0f', '#eef2f4', '#39424a', '#c3221d', 'H', 10, 240)
+    sheet('#0b0d0f'); instruments('#0b0d0f', '#eef2f4', '#39424a', '#c3221d', 'sport')
 
 def tabby():
-    """Ginger. The stripes are drawn on the bike itself (tabby.ts), where they stay sharp."""
-    board('WADE', '#5d2c12', '#93461a')
+    """An ivory flash and the maker's badge ahead of three raised stripes."""
+    for at in flank(.08, .67, .995, .47):
+        edge = [(.161, .698), (.318, .736), (.47, .807), (.647, .806)]
+        band(at, edge, .045, ivory)
+        band(at, [(y, z-.051) for y, z in edge], .01, accent)
+        word(*at(.431, .868), 'WADE', 36, '#28190e')
+        for i in range(3):
+            a = .401 + .024*i
+            d.line([at(a, .835), at(a+.014, .849)], '#fff6de', 4)
+    rally_plate('WADE', '#5d2c12', '#93461a')
     word(512, 705, 'TABBY', 190, '#5d2c12')
-    sheet('#0c0c0d'); clocks('#0c0c0d', '#f4efe6', '#4a3a2c', '#e08a34', 'W', 12, 260)
+    sheet('#0c0c0d'); instruments('#0c0c0d', '#f4efe6', '#4a3a2c', '#e08a34', 'sport')
 
 def carousel():
-    """Deep plum. On the tank a cream drop with a gold line round it, on the tail the same gold line with cream below."""
+    """Deep plum with a gold-edged cream drop. A matching pinstripe follows the tail."""
     for at in flank(-.13, .35, .955, .98):
-        drop = [at(y, z) for y, z in [(-.2, .812), (.04, .824), (.165, .848), (.225, .874), (.238, .888), (.224, .9), (.19, .903), (.06, .873), (-.2, .832)]]
-        m.polygon(drop, ivory); d.line(drop + drop[:2], gold, 7, joint='curve'); word(*at(.12, .864), 'GRUMBOLD', 22, '#4d1b45')
+        drop = [at(y, z) for y, z in [(-.10, .812), (.035, .824), (.134, .822), (.205, .829), (.241, .848), (.252, .877), (.237, .894), (.211, .905), (.185, .906), (.067, .874), (-.1, .832)]]
+        m.polygon(drop, ivory)
+        d.line(drop + drop[:2], '#e0a63a', 5, joint='curve')
+        word(*at(.131, .854), 'GRUMBOLD', 32, '#4d1b45')
+        d.line([at(-.095, .804), at(.104, .807), at(.193, .813), at(.241, .829)], '#dca849', 2, joint='curve')
+        word(*at(.135, .786), '7 5 0', 18, cream)
     x = lambda w: (.53 + (w + .12) * 1.6) * 1024
-    m.rectangle((522, 402, 1024, 524), primary); m.rectangle((522, 402, x(0), 524), ivory); m.rectangle((x(-.005), 402, x(.004), 524), accent)
-    board('GRUMBOLD', '#4d1b45', '#4d1b45')
+    m.rectangle((522, 402, 1024, 524), primary)
+    m.rectangle((522, 402, x(0), 524), ivory)
+    m.rectangle((x(-.005), 402, x(.004), 524), accent)
+    rally_plate('GRUMBOLD', '#4d1b45', '#4d1b45')
     word(512, 705, 'CAROUSEL', 150, '#4d1b45')
-    sheet('#17121a'); clocks('#101012', '#f3ead2', '#c9ccd0', '#e0a63a', 'G', 10, 220)
+    sheet('#17121a'); instruments('#101012', '#f3ead2', '#c9ccd0', '#e0a63a')
 
 def longweekend():
     """A teardrop on the tank, which lies along the frame. The strip beside it is the canvas of the chair, seen from the left to the right."""
@@ -314,18 +530,32 @@ def toaster():
     mask.paste(big.resize((1024, 1024), Image.LANCZOS)); m.rectangle((0, 906, 338, 1024), primary); m.rectangle((340, 906, 668, 1024), ivory); m.rectangle((680, 906, 1024, 1024), accent)
     for at in on(-.97, -.435, 1.07, .43, (.52, .76), .397):
         d.polygon([tuple(x/4 for x in at(*q)) for q in [(-.560, .858), (-.560, .930), (-.755, 1.000), (-.755, .945)]], '#f4f2ea')
-    for f in (a, c): word(*f(.70, .757), 'HONCHO', 17, '#2a1130')
-    board('HONCHO', '#2a1130', '#f0492a')
-    sheet('#141416'); clocks('#0f1012', '#f3efe4', '#8a9095', '#f0492a', 'H', 14, 330)
+    for f in (a, c):
+        word(*f(.689, .74), 'HONCHO', 21, '#2a1130')
+        sponsor(f, .521, .819, 'FERNWICK', 13, navy, gold)
+        sponsor(f, .016, .488, 'TARN', 16, red, cream)
+        word(*f(-.087, .348), 'V4  GP', 19, cream)
+        d.line([f(-.173, .304), f(.012, .313), f(.077, .365)], '#f0492a', 3)
+        for y in (.381, .414, .447):
+            d.line([f(y, .58), f(y+.048, .618)], '#f0492a', 3)
+    for at in on(-.13, .355, 1.02, .98, (.01, .51), .525):
+        word(*(x/4 for x in at(.185, .92)), 'HONCHO', 40, '#2a1130')
+    rally_plate('HONCHO', '#2a1130', '#f0492a')
+    sheet('#141416'); instruments('#0f1012', '#f3efe4', '#8a9095', '#f0492a', 'sport')
 
 def settee():
     """Dark blue over warm silver, a thin line of copper, slots for the hot air. Below the clocks the map on the screen."""
     for s, at in zip((1, -1), flank(.02, .81, .83, .42)):
-        m.polygon([at(*q) for q in [(-.1, .332), (.9, .752), (.9, .254), (-.1, .254)]], ivory)
+        edge = [(.02, .382), (.46, .567), (.81, .714)]
+        m.polygon([at(*q) for q in edge + [(.81, .25), (.02, .25)]], ivory)
+        band(at, edge, .011, accent)
+        word(*at(.346, .759), 'HONCHO', 25, '#f6e9da')
         for slot in [[(.200, .655), (.420, .690), (.440, .668), (.225, .628)], [(.265, .600), (.430, .636), (.440, .614), (.285, .578)], [(.305, .545), (.440, .578), (.446, .558), (.318, .526)]]:
             d.polygon([at(*q) for q in slot], '#141517')
-    board('HONCHO', '#1d3350', '#b8652c')
-    sheet('#101216'); clocks('#0c0e11', '#eef1f4', '#7d858c', '#e07a35', 'H', 7, 240)
+    rally_plate('HONCHO', '#1d3350', '#b8652c')
+    d.rectangle((0, 528, 1024, 880), '#152237')
+    word(512, 691, 'H O N C H O', 198, '#ead7af')
+    sheet('#101216'); instruments('#0c0e11', '#eef1f4', '#7d858c', '#e07a35', 'quilt')
     d.rectangle((0, 256, 511, 511), fill='#18222c')
     for land in [[(0, 256), (190, 256), (150, 340), (60, 370), (0, 350)], [(330, 511), (360, 430), (450, 400), (511, 420), (511, 511)]]: d.polygon(land, '#22402f')
     d.line([(0, 430), (120, 420), (210, 455), (330, 360), (511, 330)], '#2f6d9a', 16, joint='curve')

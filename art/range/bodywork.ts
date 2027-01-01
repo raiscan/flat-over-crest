@@ -1,6 +1,6 @@
 /** Tanks, fairings, bent sheet, square tube and cylinders that lie down: what the larger bikes need on top of motorcycle.ts. The outlines come from the clay in art/bikes, which counts right, ahead, up. */
 import { type V, type UV, type Press, X, Y, plus, mul, sub, steps } from './press.ts';
-import { axes, blue, body, bright, dark, flow, pipe, ribs, sides, white } from './motorcycle.ts';
+import { axes, blue, body, bright, dark, flow, pipe, pointer, ribs, sides, white } from './motorcycle.ts';
 
 const { sin, cos, PI, abs, min, max, sign, sqrt, hypot } = Math;
 const unit = (a: V) => mul(a, 1 / (hypot(...a) || 1)), cross = ([a, b, c]: V, [d, e, f]: V): V => [b * f - c * e, c * d - a * f, a * e - b * d];
@@ -28,14 +28,17 @@ export interface Hull {
 }
 interface Cut { uv?: UV; /** a print of its own for each side: see `flank` */ sided?: (s: number) => UV; /** rings along it, points round it, at full detail */ n?: [number, number]; /** a part of the way round, from the top (or front), to the right */ part?: [number, number];
   /** another skin inside, of this */ lining?: string; /** thicker by */ grow?: number; /** beside the middle */ x?: number; /** it doesn't begin at its back end but, by the angle from the top, here: a fairing that is cut out for knees and hands */ starts?: Line }
-/** A body from its outlines, from the back to the front. `up`: it stands instead, and is given from its foot to its top. */
+/** A body from its outlines, from the back to the front. `up`: it stands instead, and is given from its foot to its top. Returns a point on the surface by angle and distance along it. */
 export function hull(p: Press, name: string, m: string, [from, to]: [number, number], { wide, top, belt, low, nt = 2.6, nb = 2.6, cap = [.03, .03] }: Hull, { uv, sided, n = [26, 32], part, lining, grow = 0, x: mid = 0, starts }: Cut = {}, up = false) {
   const ends = (t: number) => { const a = cap[0] ? min(1, (t - from) / cap[0]) : 1, b = cap[1] ? min(1, (to - t) / cap[1]) : 1, q = (k: number) => sqrt(max(0, 1 - (1 - k) ** 2)); return max(.002, q(a) * q(b)); };
   const at = (a: number, t: number, off = grow): V => {
     const e = ends(t), b = belt(t), s = sin(a), k = cos(a), over = k > 0, q = 2 / (over ? nt : nb), h = over ? top(t) - b : b - low(t);
     const side = mid + sign(s) * abs(s) ** q * (wide(t) + off) * e, high = b + sign(k) * abs(k) ** q * (h + off) * e; return up ? [side, t, -high] : [side, high, -t];
   };
-  if (sided) return sides.forEach(s => hull(p, name, m, [from, to], { wide, top, belt, low, nt, nb, cap }, { uv: sided(s), n: [n[0], n[1] >> 1], part: s > 0 ? [0, PI] : [-PI, 0], lining, grow, x: mid, starts }, up));
+  if (sided) {
+    sides.forEach(s => hull(p, name, m, [from, to], { wide, top, belt, low, nt, nb, cap }, { uv: sided(s), n: [n[0], n[1] >> 1], part: s > 0 ? [0, PI] : [-PI, 0], lining, grow, x: mid, starts }, up));
+    return at;
+  }
   const whole = !part, bits = max(6, p.lod === 2 ? min(8, n[1]) : p.lod ? Math.round(n[1] * .5) : n[1]), rings = p.lod === 2 ? 5 : p.lod ? Math.round(n[0] * .5) : n[0], [a, b] = part ?? [-PI, PI];
   // The steepest part of a flattened ring is where the sine is small: more places there.
   const round = steps(bits, 0, 1).map(t => { const v = a + (b - a) * t; return v - .1 * sin(4 * v); }), along = steps(rings, 0, 1).map(t => from + (to - from) * (.35 * t + .65 * (.5 - .5 * cos(PI * t))));
@@ -43,6 +46,7 @@ export function hull(p: Press, name: string, m: string, [from, to]: [number, num
   const run = (u: number, t: number) => { if (!starts) return t; const s = starts(abs(u)); return s + (to - s) * (t - from) / (to - from); };
   const facing = up ? -1 : 1, skin = (mat: string, off: number, f: number) => p.skin(name, mat, round, along, (u, t) => at(u, run(u, t), off), (u, t) => mul(out(u, run(u, t), off), f * facing), plain(mat, uv && starts ? (q, u, t) => uv(q, u, run(u, t)) : uv), 1, whole);
   skin(m, grow, 1); if (lining) skin(lining, grow - .005, -1);
+  return at;
 }
 
 /** Bent sheet along a line in the middle plane, both sides of it: half width, how far the edges drop, one value or one for each part of the way. */
@@ -90,8 +94,11 @@ export function cover(p: Press, name: string, m: string, ahead: number, up: numb
   p.lathe(name, m, o, axis, [[a, r], [b - .3 * (b - a), r * .98], [b - .05 * (b - a), r * .88], [b, r * .72], [b + .001, .001]], p.count(30, 16, 8));
   if (!p.lod) for (const t of steps(bolts, 0, 2 * PI).slice(1)) { const q = plus(o, [s * (b - .3 * (b - a)), r * .9 * cos(t), r * .9 * sin(t)]); p.tube(name, dark, plus(q, axis, -.004), plus(q, axis, .006), .0042, 6, true); }
 }
+interface Cylinder {
+  a?: number; b?: number; n?: number; pitch?: number; thick?: number; head?: number; lid?: number; shape?: number; cap?: string; name?: string;
+}
 /** One cylinder with round ribs, head and lid. foot: middle of its foot, up: the way it stands, across: the way it is wide. Returns places on it: along, across, and the third way. */
-export function pot(p: Press, m: string, foot: V, up: V, across: V, { a = .076, b = a, n = 8, pitch = .011, thick = .0026, head = 4, lid = .03, shape = .8 as number, cap = m, name = body } = {}) {
+export function pot(p: Press, m: string, foot: V, up: V, across: V, { a = .076, b = a, n = 8, pitch = .011, thick = .0026, head = 4, lid = .03, shape = .8, cap = m, name = body }: Cylinder = {}) {
   up = unit(up); across = unit(across); const third = cross(across, up), frame: V[] = [across, up, third], at = (h: number, x = 0, z = 0): V => plus(plus(plus(foot, up, h), across, x), third, z), h1 = pitch * n;
   ribs(p, m, foot, 0, Array.from({ length: n }, (_, i) => [i * pitch, a, b]), thick, shape, frame, name);
   if (head) ribs(p, m, at(h1 + .006), 0, Array.from({ length: head }, (_, i) => [i * pitch, a * (1.08 - .02 * i), b * (1.04 - .02 * i)]), thick * 1.1, shape, frame, name);
@@ -187,14 +194,29 @@ export function panel(p: Press, name: string, m: string, outline: number[][], as
     p.skin(name, m, idx, [0, thick * .7], (i, d) => { const q = at(i, 1); return [q[0] - s * d, q[1], q[2]]; }, (i) => unit([0, ring[i][1] - mz, -(ring[i][0] - my)]), plain(m, sided?.(s)), 1, true);
   }
 }
+/** A louvred vent following a curved fairing. A dark reveal below the raised leading lip. */
+export function louvre(p: Press, s: number, aside: (ahead: number, up: number) => number, from: number[], to: number[], width: number, lip = bright) {
+  if (p.lod === 2) return;
+  const y = to[0] - from[0], z = to[1] - from[1], half = width / (2 * hypot(y, z));
+  const at = (u: number, t: number, depth: number) => {
+    const v = t * half * (.78 + .22 * sin(PI * u)), a = from[0] + u * y - v * z, h = from[1] + u * z + v * y;
+    return c(s * (aside(a, h) + depth), a, h);
+  };
+  const n = p.count(8, 4, 1), normal = mul(X, s);
+  p.skin(body, 'soot', n, [-1, 1], (u, t) => at(u, t, .003), normal);
+  p.skin(body, lip, n, [0, .25, 1], (u, t) => at(u, .66 + t * .4, .009 - .009 * t * t),
+    (_, t) => unit([s, t * y * 12, t * z * 12]));
+  if (!p.lod) p.skin(body, dark, n, [0, 1], (u, v) => at(u, .66, .003 + .006 * v), [s * .1, -y, -z]);
+}
+
 /** A dashboard of today: one flat screen that shows two dials. Its middle, how far it leans back, how wide. */
 export function tablet(p: Press, at: V, tilt: number, wide: number, name = body) {
-  const [, up, out] = axes(-tilt), high = wide / 2; p.box(name, 'soot', plus(at, out, -.009), [wide + .016, high + .018, .018], p.lod === 2 ? 0 : .006, undefined, [X, up, out]);
+  const frame = axes(-tilt), [, up, out] = frame, high = wide / 2; p.box(name, 'soot', plus(at, out, -.009), [wide + .016, high + .018, .018], p.lod === 2 ? 0 : .006, undefined, [X, up, out]);
   p.skin(name, 'dash', 1, 1, (u, v) => plus(plus(plus(at, out, .0006), X, wide * (u - .5)), up, high * (.5 - v)), out, (_, u, v) => [u, .5 * v]);
-  for (const s of sides) { const a = plus(plus(at, X, s * wide / 4), out, .001), hand = s < 0 ? 'needle_rpm' : 'needle_speed'; p.node(hand, a); p.box(hand, 'caliper', plus(plus(a, up, high * .16), out, .0015), [high * .024, high * .46, .001], 0, undefined, [X, up, out]); if (p.lod < 2) p.tube(hand, dark, a, plus(a, out, .0025), high * .04, 8, true); }
+  for (const s of sides) { const a = plus(plus(at, X, s * wide / 4), out, .001), hand = s < 0 ? 'needle_rpm' : 'needle_speed'; pointer(p, hand, a, high / 2, frame); }
 }
 /** A pad laid on a hull: from how far back to how far ahead, half its width there, how far it stands up. */
-export function pad(p: Press, name: string, m: string, { wide, top, belt, nt = 2.6 }: Hull, from: number, to: number, half: Line, lift = .004) {
+export function pad(p: Press, name: string, m: string, { wide, top, belt, nt = 2.6 }: Hull, from: number, to: number, half: Line, lift = .004, uv?: UV) {
   const high = (y: number, x: number) => belt(y) + (top(y) - belt(y)) * (1 - min(1, abs(x) / wide(y)) ** nt) ** (1 / nt), e = .004;
-  p.skin(name, m, steps(p.count(12, 7, 2), -1, 1), steps(p.count(20, 10, 4), from, to), (u, y) => c(u * half(y), y, high(y, u * half(y)) + lift * (1 - u ** 6)), (u, y) => { const x = u * half(y); return unit([-(high(y, x + e) - high(y, x - e)) / (2 * e), 1, (high(y + e, x) - high(y - e, x)) / (2 * e)]); });
+  p.skin(name, m, steps(p.count(12, 7, 2), -1, 1), steps(p.count(20, 10, 4), from, to), (u, y) => c(u * half(y), y, high(y, u * half(y)) + lift * (1 - u ** 6)), (u, y) => { const x = u * half(y); return unit([-(high(y, x + e) - high(y, x - e)) / (2 * e), 1, (high(y + e, x) - high(y - e, x)) / (2 * e)]); }, uv);
 }

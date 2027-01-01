@@ -27,7 +27,12 @@ function runningGear(k: Kit, rim?: string) {
         const t = j * tau / 12, x = .16 * Math.cos(t), h = .16 * Math.sin(t);
         k.tube(bright, cover(h, .24, x), cover(h, .256, x), .013, .013, 5);
       }
-      k.tube(bright, cover(-.036, .28), cover(-.036, .305), .027, .024, 6);
+      // The inspection plate is a casting. A row of short cooling fins stops just above the plug.
+      if (near) for (let i = 0; i < 4; i++) {
+        k.box(iron, cover(.014 + i * .026, .292), [.19 - .009 * i * i, .012, .022]);
+      }
+      k.tube(black, cover(-.044, .283), cover(-.044, .295), .041, .038, n);
+      k.tube(bright, cover(-.044, .289), cover(-.044, .314), .029, .024, 6);
       k.both(s => {
         const a = (x: number, h = 0, d = 0): V => [s * x, r + h, z + f * d];
         k.tube(paint, a(.555), a(.706), .136, .149, n);
@@ -38,7 +43,12 @@ function runningGear(k: Kit, rim?: string) {
         k.tube(bright, a(.694), a(.716), .166, .166, 12);
         k.tube(bright, a(.348, -.109), a(.434, -.109), .031, .031, 6);
         k.tube(iron, a(.26, .034, .16), a(.301, .013, 0), .038);
-        k.path(black, [a(.05, .184), a(.33, .139), a(.57, .159), a(.69, .081, .123)], .012, 5);
+        // Brake line and its two ferrules, strapped to the axle so the whole run travels with it.
+        k.path(black, [a(.05, .184), a(.33, .139), a(.57, .159), a(.69, .091, .138), a(.807, .043, .151)], .014, 6);
+        k.tube(bright, a(.517, .155), a(.553, .158), .021, .021, 6);
+        k.tube(bright, a(.783, .053, .148), a(.822, .035, .152), .022, .022, 6);
+        k.tube(iron, a(.821, .034, .151), a(.821, .034, .094), .024, .029, 6);
+        k.tube(bright, a(.418, .003, .073), a(.418, .003, .097), .026, .024, 6);
       });
     });
   }
@@ -62,7 +72,16 @@ function runningGear(k: Kit, rim?: string) {
       if (near) {
         collar(.114, .067, iron);
         k.tube(bright, at(-.002, -.079), at(-.002, .079), .027, .027, 6);
+        // Indexed adjuster, dust seal and a pair of inspection bands below the upper mount.
+        rod(black, .243, .319, .065);
+        rod(bright, .255, .301, .066);
+        rod('harness', .256, .266, .067);
         for (let i = 0; i < 5; i++) rod(iron, .436 + i * .013, .441 + i * .013, .066);
+        k.tube(black, at(end + .005), at(end + .046), .058, .047, 9);
+        if (!old) {
+          k.tube(bright, at(.364, x), at(.391, x), .05, .047, 8);
+          k.tube(iron, at(.389, x), at(.416, x), .026, .019, 6);
+        }
       }
     });
     k.part('link' + i, pin, () => {
@@ -81,7 +100,14 @@ function runningGear(k: Kit, rim?: string) {
         k.box(paint, at(.5), [.131, length, .193], near ? .03 : 0);
         if (!far) {
           k.box(iron, at(.5), [.139, length * .87, .108]);
-          for (const t of [0, .5, 1]) k.tube('rim', at(t, -.108), at(t, .108), .102, .102, near ? 10 : 6);
+          for (const t of [0, .5, 1]) {
+            k.tube('rim', at(t, -.108), at(t, .108), .102, .102, near ? 10 : 6);
+            if (near) {
+              const s = Math.sign(pin[0]);
+              k.tube(iron, at(t, s * .107), at(t, s * .129), .083, .076, 10);
+              k.tube(bright, at(t, s * .128), at(t, s * .155), .051, .051, 6);
+            }
+          }
         }
       } else if (kind === 'leaf') {
         const dir = Math.sign(foot[2] - pin[2]);
@@ -96,7 +122,13 @@ function runningGear(k: Kit, rim?: string) {
           });
           k.rail(j % 2 ? 'cage' : iron, rows);
         }
-        if (near) k.box(bright, at(.884, 0, .038 * dir), [.119, .043, .149]);
+        if (near) {
+          k.box(bright, at(.884, 0, .038 * dir), [.119, .043, .149]);
+          for (const x of [-.069, .069]) {
+            k.tube(iron, at(.884, x, -.061), at(.884, x, .124), .012, .012, 6);
+            k.tube(bright, at(.884, x, -.062), at(.884, x, -.083), .018, .018, 6);
+          }
+        }
       } else if (kind === 'ram') {
         if (far) return;
         rod(bright, .147, 1, .027); rod(iron, 0, .41, .046);
@@ -179,6 +211,18 @@ function chassis(k: Kit) {
     // A tow loop, and on the high one a chain hanging slightly slack from the back.
     if (!far) {
       const d = s * (half + .168);
+      // Cap the frame rails with a pressed crossmember and bolt the tow eyes through its web.
+      const bar = (x: number, h: number, z: number): V => [x, top + h, s * (half + z)];
+      k.box(iron, bar(0, 0, .012), [.942, .163, .119], near ? .031 : 0);
+      k.box(m, bar(0, -.063, .064), [.884, .031, .048]);
+      k.both(a => {
+        k.box(black, bar(a * .286, .003, .073), [.163, .066, .015], near ? .007 : 0);
+        if (!near) return;
+        k.box('rim', bar(a * .127, .001, .072), [.116, .132, .031], .013);
+        for (const h of [-.041, .041]) k.tube(bright, bar(a * .127, h, .084), bar(a * .127, h, .102), .014, .014, 6);
+        k.tube(bright, bar(a * .42, 0, .056), bar(a * .42, 0, .091), .026, .026, 6);
+        k.box(iron, bar(a * .287, -.003, .082), [.011, .067, .009]);
+      });
       k.path('harness', [[-.134, top, s * half], [-.081, top - .048, d], [.081, top - .048, d], [.134, top, s * half]], .021, 6);
       if (near && old) {
         for (let i = 0; i < 17; i++) {

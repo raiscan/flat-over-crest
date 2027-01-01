@@ -5,7 +5,7 @@ ink, milk = '#15233e', '#fff9e9'
 italic = 'FiraSansCondensed-ExtraBoldItalic'
 
 
-def print_car(car, ribbon, roundel, lettering):
+def print_car(car, ribbon, roundel, lettering, sticker):
     def plan(z, x):
         return .5 + z * .189, .814 - x * .196
 
@@ -22,6 +22,8 @@ def print_car(car, ribbon, roundel, lettering):
                 ribbon(door, [(z, .321), (z + .791, 1.035)], .083, 1)
             ribbon(door, [(-1.089, .914), (-.517, .354)], .121, 1)
             roundel('door_' + name, door(-.343, .603), .189 * .239, .18 * .239)
+            sticker(door, -.785, .677, .263, .074, 'ZIP CELL', '#db4525')
+            sticker(door, -.785, .598, .263, .065, 'PINCH CLUB', ink)
             lettering(door(-.35, .878), 'S O R A K    S P O R T', 31, ink, rim=2)
             lettering(door(.467, .627), 'NEAT FOLD', 91, milk, italic, rim=6, outside=ink)
             lettering(door(.448, .539), 'P A P E R    W O R K S', 27, ink, rim=2)
@@ -40,6 +42,8 @@ def print_car(car, ribbon, roundel, lettering):
             for z in [1.925, 2.101]:
                 ribbon(door, [(z, .323), (z + .103, .615)], .117, 2)
             roundel('door_' + name, door(-.354, .531), .189 * .211, .18 * .211)
+            sticker(door, -.782, .604, .26, .075, 'ARCVALE', '#ab164d')
+            sticker(door, -.782, .524, .26, .063, 'SOCKET & SONS', ink)
             lettering(door(.51, .585), 'TUMBLE', 135, ink, italic, rim=4)
             lettering(door(.511, .489), 'F R U I T   G U M S', 31, ink, rim=2)
             lettering(door(-.102, .316), 'M A Y P O L E', 49, milk, italic)

@@ -1,8 +1,8 @@
 /** The front half is still the little saloon. The back half has a pair of cupboards. */
 import { dye, hide } from './cabin.ts';
 import { Press, type V, X, Y, Z, mul, plus, steps } from './press.ts';
-import { body, black, dark, paint, sides, tag } from './touring.ts';
-import { Sport, clamp, plan } from './sport.ts';
+import { body, black, chrome, dark, paint, sides, tag } from './touring.ts';
+import { Sport, clamp, plan, wire, fittings } from './sport.ts';
 
 const { sin, PI, max, abs } = Math;
 class Hips extends Sport {
@@ -19,10 +19,15 @@ class Hips extends Sport {
       const z = .575 + u * .24 - .012 * t, y = .327 + .435 * t;
       return plus(this.flank(s, z, y), X, s * (.017 + .014 * u));
     };
-    p.skin(body, black, 7, 5, fin, [s, 0, -.63]);
+    p.skin(body, fittings, 7, 5, fin, [s, 0, -.63], wire(.544, true));
     for (const t of [.147, .293, .453, .612, .772, .928]) {
       const louvre = (u: number, v: number) => plus(fin(u, t), [s * .017, -.035, -.021], v);
       p.skin(body, dark, 6, 1, louvre, [s, .43, -.37]);
+      if (!p.lod) p.skin(body, black, 6, 1, (u, v) => plus(louvre(u, 1), Y, -.007 * v), [s, 0, -.52]);
+    }
+    if (!p.lod) for (const u of [0, 1]) {
+      p.tube(body, black, fin(u, 0), fin(u, 1), .011, 6);
+      for (const t of [.06, .49, .94]) p.tube(body, chrome, fin(u, t), plus(fin(u, t), X, .016 * s), .006, 6, true);
     }
     for (const t of [0, 1]) p.skin(body, paint, 7, 1, (u, v) => plus(fin(u, t), X, -s * .081 * v), mul(Y, 1 - 2 * t), plan);
     const intake = (u: number, t: number): V => [s * (.794 + u * .08 + .014 * t), .193 + .081 * t, -.067 + .722 * u + .043 * t];
@@ -52,7 +57,7 @@ class Hips extends Sport {
 await new Hips({
   cabin: {
     colours: {
-      pad: '#263168', fascia: '#c02d1d', edge: '#fca82a', roof: '#363b5c', seat: '#e04b28', side: '#303d87',
+      pad: '#202843', fascia: '#a32c1e', edge: '#fca82a', roof: '#363b5c', seat: '#ad3d23', side: '#242e58',
       rim: '#1b2041', glove: '#213678', stitch: '#f9ecd0', suit: '#203071', belt: '#f04a23',
     },
     wheel: { radius: .163, grip: .017, spokes: [5, 216], hub: .051, band: .045, depth: -.219 },
@@ -93,8 +98,8 @@ await new Hips({
   roof: z => 1.247 - .037 * (z - .271) ** 2, crown: .536, pillar: [.378, .218],
   width: z => .699 - .042 * max(0, abs(z) - 1.11) ** 2,
   flare: (z, h) => clamp(h * 17.1) * (.174 * clamp((z - .547) / .177) + .057 * clamp((-z - .69) / .31)),
-  jamb: .534, base: .188, gap: .062, spokes: 7, dish: .036, rise: .036, seams: [.432, .478],
-  wheels: { works: [.592, .337, .091, .315, 0], road: [.319, .335, .36, .331, 0] },
+  jamb: .534, base: .188, gap: .062, spokes: 7, dish: .036, sweep: -.197, vane: .046, rise: .036, seams: [.432, .478],
+  wheels: { works: [.592, .337, .091, .305, .42], road: [.319, .335, .36, .316, .69] },
   lenses: [1, .61, .089],
   head: [.592, .552, -1.845], brake: [.689, .668, 1.815], pods: [[.104, .523, -1.946], [.294, .518, -1.919]],
   plate: '82  BCL  14', legend: '1.4 L    •    TURBO',
@@ -115,6 +120,17 @@ await new Hips({
         p.tube(body, black, edge(0), edge(1), .011, 4);
       }
       p.box('bonnet', black, car.lid(s * .545, .674), [.134, .032, .203], .013);
+      if (p.lod < 2) {
+        for (let i = 0; i < 4; i++) {
+          const at = plus(car.lid(s * .545, .601 + i * .047), Y, .019);
+          p.box('bonnet', dark, at, [.116, .012, .034], .004, undefined, [X, [0, .92, -.393], [0, .393, .92]]);
+        }
+        // A rubber overrider and two chrome bolts on the split bumper.
+        p.box('bumper_F', dark, [.408 * s, .334, -1.877], [.071, .119, .027], .01);
+        for (const x of [.352, .651]) p.tube('bumper_F', chrome, [x * s, .338, -1.87], [x * s, .338, -1.885], .009, 6, true);
+        p.box('bumper_R', black, [s * .621, .395, 1.938], [.071, .142, .024], .011);
+        p.box('bumper_R', 'lamp_tail', [s * .482, .389, 1.94], [.147, .041, .017], .007);
+      }
     }
     p.box('bumper_R', dark, [0, .395, 1.851], [1.677, .135, .171], .031);
     // The five slats follow the backlight including its curve in plan.

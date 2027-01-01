@@ -2,7 +2,7 @@
 import { hide } from './cabin.ts';
 import { Press, X, Y, mul, plus, steps, type V } from './press.ts';
 import { sides, tag, body, paint, black, chrome, dark } from './touring.ts';
-import { Sport, clamp, front, plan, side } from './sport.ts';
+import { Sport, clamp, front, plan, side, wire, fittings } from './sport.ts';
 
 /** Bolt-on boxes with a short, almost vertical return into the door. The window sill
  * stays well inboard of the top of the arch, leaving a level shelf along either wing. */
@@ -51,10 +51,21 @@ class Boxes extends Sport {
       };
       p.skin(body, paint, 3, rows, face, [s, 0, -f], uv);
       const vent = (u: number, v: number) => plus(face(.144 + .747 * u, .311 + v * .366), [s, 0, -f], .005);
-      p.skin(body, black, 3, 3, vent, [s, 0, -f]);
-      if (p.lod < 2) for (const v of [.2, .4, .6, .8]) p.tube(body, dark, vent(0, v), vent(1, v), .008, 5);
-      if (!p.lod) for (const z of steps(5, centre - .333, centre + .333))
-        p.tube(body, chrome, lip(z, .911, .709), lip(z, .921, .709), .008, 6, true);
+      p.skin(body, fittings, 3, 3, vent, [s, 0, -f], wire(.494, true));
+      if (p.lod < 2) {
+        for (const v of [.2, .4, .6, .8]) {
+          const fin = (u: number, t: number) => plus(vent(u, v), [.014 * s, -.019, -.036 * f], t);
+          p.skin(body, dark, 3, 1, fin, [s, 1, -f]);
+          p.skin(body, black, 3, 1, (u, t) => plus(fin(u, 1), Y, -.007 * t), [s, 0, -f]);
+        }
+        for (const u of [0, 1]) p.tube(body, black, vent(u, 0), vent(u, 1), .009, 5);
+      }
+      if (!p.lod) for (const a of steps(10, .092, Math.PI - .092)) {
+        if (Math.abs(Math.cos(a)) < .34) continue; // keep the sponsor strip clear
+        const bolt = ring(a, rim + .033, half);
+        p.lathe(body, dark, bolt, out, [[-.004, .011], [.003, .011], [.004, .001]], 8);
+        p.lathe(body, chrome, bolt, out, [[.003, .007], [.007, .007], [.007, .001]], 6);
+      }
     }
   }
   flank(s: number, z: number, y: number): V {
@@ -119,13 +130,15 @@ await new Boxes({
   id: 'rattlebag', nose: -1.87, tail: 1.767, inset: .109, screen: -1.069, brow: -.739, peak: 1.322,
   waist: () => .808, roof: z => 1.28 - .022 * (z - .293) ** 2, crown: .562, pillar: [.259, .202],
   width: () => .686, flare: () => 0,
-  jamb: .295, base: .187, gap: .065, spokes: 6, rise: .031, seams: [.462, .478],
+  jamb: .295, base: .187, gap: .065, spokes: 12, pressed: true, wheelLip: 'rim', rise: .031, seams: [.462, .478],
   wheels: { works: [.75, .73, .66, .3, 0], road: [.39, .405, .42, .34, 1] },
   head: [.61, .644, -1.862], brake: [.622, .705, 1.757], pods: [[.104, .565, -1.981], [.3, .565, -1.971]],
   plate: 'C 86  CRN', legend: '3 L    •    SIX',
   finish(p, car) {
     const nose = 'bumper_F', tail = 'bumper_R';
     car.grille(p, -1, body, -.523, .523, .497, .175, 5, .012);
+    car.badge(p, .744, .013, .081);
+    car.filler(p, [-.913, .572, 1.614]);
     car.grille(p, -1, nose, -.605, .605, .225, .095, 2);
     car.grille(p, 1, tail, -.789, .789, .258, .13, 4);
     p.box(nose, black, [0, .168, -1.895], [1.812, .046, .359], .014);
@@ -134,7 +147,7 @@ await new Boxes({
     for (const s of sides) {
       p.box(nose, dark, [s * .826, .295, -1.919], [.051, .211, .208], .014);
       car.lens(p, -1, s, .61, .823, () => .596, () => .128, black, .018, 5);
-      for (const h of [.535, .657]) car.light(p, [s * .605, h, -1.881], .054, [s * .126, 0, -1]);
+      for (const h of [.535, .657]) car.light(p, [s * .605, h, -1.897], .054, [s * .126, 0, -1]);
       car.lens(p, -1, s, .843, .971, () => .511, () => .027, 'lamp_indicator', .026, 5);
       car.grille(p, -1, nose, s * .712, s * .939, .256, .126, 2);
       car.lens(p, 1, s, .651, .853, () => .678, () => .169, black, .017, 6);
@@ -142,17 +155,26 @@ await new Boxes({
         car.lens(p, 1, s, .67, .834, () => y, () => h, mat, .026, 6);
       car.lens(p, 1, s, .864, .935, () => .557, () => .025, 'lamp_reverse', .026, 4);
       p.box(body, black, [s * .739, .212, -.134], [.178, .094, 1.312], .018);
+      if (p.lod < 2) {
+        // Two wire stays pull the tray up against the nose.
+        const upper: V = [s * .558, .438, -1.899], lower: V = [s * .647, .254, -2.049];
+        p.tube(nose, chrome, upper, lower, .006, 6);
+        for (const pin of [upper, lower]) p.tube(nose, dark, pin, plus(pin, front, .014), .014, 7, true);
+        for (const z of [-.632, .42]) p.box(body, dark, [s * .826, .212, z], [.01, .061, .062], .004);
+        p.box('bumper_R', black, [s * .782, .343, 1.718], [.127, .142, .108], .017);
+      }
     }
     // The lip of the scoop bends down to the gutter as the duct narrows.
     const scoop = (u: number, v: number): V => [u * (.249 - .119 * v), 1.452 - .14 * v ** 2 - .031 * u ** 4, .722 + v * .578 - .05 * u * u];
     p.skin(body, paint, steps(10, -1, 1), 5, scoop, Y, plan);
     for (const s of sides) p.skin(body, dark, 5, 1, (v, t) => plus(scoop(s, v), Y, -.118 * t), mul(X, s));
-    p.skin(body, black, steps(10, -1, 1), 1, (u, v) => plus(scoop(u, 0), Y, -.118 * v), front);
+    p.skin(body, fittings, steps(10, -1, 1), 1, (u, v) => plus(scoop(u, 0), Y, -.118 * v), front, wire(1.38));
+    if (p.lod < 2) for (const u of [-.72, -.36, 0, .36, .72])
+      p.tube(body, dark, scoop(u, 0), plus(scoop(u, 0), Y, -.118), .006, 5);
     p.node('wing', [0, 1.29, 1.277]);
-    p.box('wing', dark, [0, 1.399, 1.401], [1.818, .048, .274], .019);
+    car.rearWing(p, [0, 1.399, 1.401], 1.818, .274, .17, .477);
     for (const s of sides) {
-      p.box('wing', black, [s * .477, 1.323, 1.291], [.049, .153, .119], .012);
-      p.box('wing', black, [s * .907, 1.408, 1.401], [.016, .099, .29], .007);
+      p.tube('wing', dark, [s * .477, 1.266, 1.243], [s * .477, 1.395, 1.45], .015, 6);
       p.box('bonnet', black, car.lid(.45 * s, .61), [.218, .027, .105], .012);
       if (!p.lod) for (const v of [.57, .61, .65])
         p.box('bonnet', dark, plus(car.lid(.45 * s, v), Y, .017), [.204, .013, .021], .005);

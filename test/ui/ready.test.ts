@@ -20,7 +20,7 @@ function game() {
   const root = (document as unknown as { createElement(t: string): El }).createElement('div'), store = new Map<string, string>(), storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); } } as unknown as Storage, did: string[] = [], purse = new Purse(STAGES, () => null, () => storage), career = new Career(purse, () => storage);
   let settings = purse.allowed(new Records(() => storage).settings()), ui: GameUI;
   const own = Object.assign(Object.create(career) as Career, { start: (id: string) => did.push('career ' + id), enter: () => { settings = { ...settings, car: career.enter(settings.car) }; }, leave: () => {} });
-  const host = new Proxy({ stages: STAGES, party: null, shed: undefined, hillBook: undefined, medals: { count: () => [0, 0, 0], golden: () => false }, purse, career: own, privateer: { on: false, enter() {}, leave() {} } as never, getSettings: () => settings, setSettings: (n: typeof settings) => { settings = n; }, record: () => null, preview: () => new Promise(() => {}), sound() {}, startStage: (s: { id: string }) => did.push('start ' + s.id), ahead: (s: { id: string }) => did.push('ahead ' + s.id), quit: (to?: 'ready') => { did.push('quit ' + to); ui.go(to ?? 'menu'); } } as Partial<UIHost>, { get: (t: any, k) => k in t ? t[k] : () => {} }) as UIHost;
+  const host = new Proxy({ stages: STAGES, party: null, shed: undefined, hillBook: undefined, medals: { count: () => [0, 0, 0], golden: () => false }, showBike: id => did.push('show ' + id), purse, career: own, privateer: { on: false, enter() {}, leave() {} } as never, getSettings: () => settings, setSettings: (n: typeof settings) => { settings = n; }, record: () => null, preview: () => new Promise(() => {}), sound() {}, startStage: (s: { id: string }) => did.push('start ' + s.id), ahead: (s: { id: string }) => did.push('ahead ' + s.id), quit: (to?: 'ready') => { did.push('quit ' + to); ui.go(to ?? 'menu'); } } as Partial<UIHost>, { get: (t: any, k) => k in t ? t[k] : () => {} }) as UIHost;
   ui = createUI(root as unknown as HTMLElement, host); ui.scenery(null); const page = () => root.querySelector('.foc-ready')!;
   return { ui, did, root, page, career, purse, press: (...keys: NavInput[]) => { for (const k of keys) ui.nav(k, 'keyboard'); return ui.screen; }, focus: () => page().querySelector('.is-focus')!.textContent, get settings() { return settings; }, change: (f: (s: typeof settings) => void) => { settings = structuredClone(settings); f(settings); } };
 }
@@ -118,27 +118,38 @@ test('crossing other places with the mouse on the way to Drive keeps the place t
   expect(g.page().querySelector('.name')!.textContent).toBe(STAGES[0]!.name);
 });
 
-test('returning to the hills after the mountain and clicking another hill starts that hill even when the mouse crosses the mountain', async () => {
-  const g = game(); await g.ui.ready;
-  g.ui.go('hills');
-  const banks = g.root.querySelectorAll('.bank'), ride = g.root.querySelector('.ride')!;
-  banks[4]!.click(); ride.click();
-  expect(g.ui.screen).toBe('ready');
+test('returning from the mountain and clicking a hill opens that ride even if the pointer crosses the mountain', async () => {
+  const g = game(); await g.ui.ready; g.ui.go('hills');
+  const tiles = g.root.querySelectorAll('.foc-track');
+  tiles[5]!.click(); expect(g.ui.screen).toBe('ready');
   // Load fails and returns the player to the hills page.
   g.ui.go('hills');
-  banks[0]!.click();
-  banks[1]!.fire('pointerenter', { pointerType: 'mouse' });
-  banks[4]!.fire('pointerenter', { pointerType: 'mouse' });
-  ride.click();
+  tiles[0]!.click(); expect(g.ui.screen).toBe('ready');
+  tiles[1]!.fire('pointerenter', { pointerType: 'mouse' });
+  tiles[5]!.fire('pointerenter', { pointerType: 'mouse' });
+  g.page().querySelector('.go')!.click();
   expect(g.did.at(-1)).toBe('start ' + HILLS[0]!.id);
   // Keyboard and controller navigation after the mouse rests over another tile.
-  g.ui.go('hills');
-  banks[0]!.click();
-  banks[4]!.fire('pointerenter', { pointerType: 'mouse' });
-  g.ui.nav('right', 'keyboard'); g.ui.nav('ok', 'keyboard');
-  expect(g.did.at(-1)).toBe('start ' + HILLS[1]!.id);
-  g.ui.go('hills');
-  banks[4]!.fire('pointerenter', { pointerType: 'mouse' });
-  g.ui.nav('right', 'gamepad'); g.ui.nav('ok', 'gamepad');
-  expect(g.did.at(-1)).toBe('start ' + HILLS[2]!.id);
+  for (const [i, device] of (['keyboard', 'gamepad'] as const).entries()) {
+    g.ui.go('hills'); tiles[5]!.fire('pointerenter', { pointerType: 'mouse' });
+    g.ui.nav('right', device); g.ui.nav('ok', device); expect(g.ui.screen).toBe('ready');
+    g.ui.nav('ok', device); expect(g.did.at(-1)).toBe('start ' + HILLS[i + 1]!.id);
+  }
+});
+
+test('the bike stands in for the road car only while getting ready for a short hill', () => {
+  const g = game(); g.change(s => { s.car = 'tarn'; s.cars.tarn.fit.tyres = 'snow'; });
+  const parked = structuredClone(g.settings); g.ui.go('hills');
+  expect(g.press('right', 'ok')).toBe('ready'); expect(g.focus()).toStartWith('Go!');
+  expect(g.did).toContain('ahead ' + HILLS[1]!.id); expect(g.did.at(-1)).toBe('show conker');
+  expect(g.purse.has('car:conker')).toBe(true);
+  expect(g.page().textContent).toContain('Your bike'); expect(g.page().textContent).not.toContain('Set up');
+  expect(g.page().querySelector('.foc-shed-door')!.style.display).toBe('none');
+  expect(g.press('right', 'ok', 'tabL', 'tabR')).toBe('ready');
+  expect(g.press('back')).toBe('hills'); expect(g.did.at(-1)).toBe('show null');
+  expect(g.root.querySelector('.foc-hills .is-focus')!.textContent).toContain(HILLS[1]!.name);
+  expect(g.settings).toEqual(parked); expect(g.did.some(s => s.startsWith('start'))).toBe(false);
+  expect(g.press('left', 'left', 'ok')).toBe('ready');
+  expect(g.page().textContent).toContain('Set up'); expect(g.page().textContent).toContain('Strong');
+  expect(g.page().textContent).not.toContain('On loan'); expect(g.press('right', 'ok')).toBe('garage');
 });

@@ -3,6 +3,7 @@
  *   bun tools/screens.ts --out shots/ui [--size 1920x1080] [--only garage-vesper,shop] [--set '{"quality":"low"}'] [--medals glen-1=gold,glen-2=silver] [--coins 40] [--stage glen-1]
  *     [--port 5199 | --url http://127.0.0.1:5278/] [--hands gamepad] [--chrome http://127.0.0.1:9333] [--blind]
  * --only visits just the pages it needs for these pictures; `--only career` drives the whole first licence, `--only race` against somebody; `--only privateer` a week in the career for grown-ups (`privateer-week`: the switch, a banger, the ramp, a repair, a test, a part, goodbye) and a rally there (`privateer-rally`: a crash, the service park, the prize, no money left, the ice-cream van), and Dust Run (`privateer-raid`: the calendar, the entry, a mishap, a night in camp, a late start, the prize, the album and the paper); `--only present` finds the box that stands in front of the menu at Christmas, which our tools otherwise never see.
+ * --only races,hills,hill-ready visits the Race menu and chooses a hill and a bike.
  * --only privateer-raid photographs the whole visit. Name individual pictures after it, e.g. --only privateer-raid-calendar,privateer-raid-out, for those alone.
  * It drives part of the first and last stages, closes the page at camp and opens it again. Stages two to seven go straight into the book.
  * --medals pretends an earlier visit. --chrome uses a Chrome that is running already, in a page of its own.
@@ -45,7 +46,7 @@ const wants = (...names: string[]) => !only.length || only.some(o => names.some(
 const shot = async (name: string, ms = 700) => { if (only.length && !only.includes(name) && !(only.includes('dust') && name.startsWith('dust-')) && !(only.includes('privateer-raid') && name.startsWith('privateer-raid-'))) return; await wait(ms); const f = `${out}-${String(files.length).padStart(2, '0')}-${name}.jpg`; await page.screenshot({ path: f, type: 'jpeg', quality: 93 }); files.push(f); console.log(((Date.now() - t0) / 1000).toFixed(1).padStart(6), name.padEnd(16), JSON.stringify(await state())); };
 /** moves on until the thing in focus begins with these words */
 const find = async (css: string, name: string, way: NavInput) => { for (let i = 0; i < 18; i++) { if ((await text(css)).trim().startsWith(name)) return; await press(way); } throw new Error(`"${name}" is not on the page ${(await state()).screen}`); };
-const RACES = ['Rally', 'Rallycross', 'Rival', 'Career', 'Cups', 'Play together', 'Random stage'], races = async () => { await find('.foc-item.is-focus .name', 'Race', 'down'); await press('ok'); await on('race'); await wait(300); };
+const RACES = ['Rally', 'Rallycross', 'Rival', 'Career', 'Cups', 'Play together', 'Hill climb', 'Random stage', 'Garage'], races = async () => { await find('.foc-item.is-focus .name', 'Race', 'down'); await press('ok'); await on('race'); await wait(300); };
 const choose = async (name: string) => { if (RACES.includes(name) && (await state()).screen === 'menu') await races(); await find('.foc-item.is-focus .name', name, 'down'); await press('ok'); await wait(500); }, next = async (name: string) => { await find('.foc-action.is-focus', name, 'right'); await press('ok'); await wait(500); }, row = (name: string) => find('.foc-row.is-focus', name, 'down');
 const home = async () => { await press('back'); await wait(400); if ((await state()).screen === 'race') await press('back'); await on('menu'); await wait(300); };
 /** whether there is such an entry behind Race: playing together needs a house that can be heard, and grown-ups have no rival */
@@ -66,6 +67,11 @@ try {
     const { screen } = await state(); if (screen === 'title') { await press('ok'); calm = 0; } else if (screen === 'who') { await shot('who'); await press('ok'); calm = 0; } else calm++;
   }
   await until('the garage', "document.querySelector('.foc-backdrop.away')", 60); console.log('garage after', Date.now() - t0, 'ms'); await prizes(); await shot('menu', 900);
+  if (wants('races')) { await races(); await shot('races'); await home(); }
+  if (wants('hills', 'hill-ready')) {
+    await choose('Hill climb'); await on('hills'); await shot('hills');
+    await press('ok'); await on('ready'); await shot('hill-ready', 1600); await press('back'); await on('hills'); await home();
+  }
   if (wants('cups')) { await choose('Cups'); await on('cups'); await shot('cups'); await press('right', 2); await shot('cups-2'); await home(); }
   if (wants('shop')) {
     await choose('Shop'); await on('shop'); await shot('shop'); const had = (await state()).coins ?? 0; await press('right'); await press('ok'); const has = (await state()).coins ?? 0; if (has !== (had >= 5 ? had - 5 : had)) say(`a strong engine for 5 coins: ${had} before, ${has} after`); await shot('shop-engine');

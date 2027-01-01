@@ -18,6 +18,14 @@ def livery_mask():
     im = Image.new('RGB', (N, N), ONE); lines = []; gusts(lambda k, p: lines.append((p, (TWO, THREE, TWO)[k])))
     for ch in (R_, L_): ch.zone(im, ((-2.16, .16), (1.05, 1.26)), lines, ONE)
     T_.zone(im, ((-1.0, -2.49), (1.0, -2.115)), [([(-1.0, -2.115), (1.0, -2.115), (1.0, -2.60), (-1.0, -2.60)], TWO)], ONE)      # the wing, which lies behind the car in this picture
+    # The fine yellow thread from the flanks continues inside the two lamps.
+    streaks = []
+    for s in (-1, 1):
+        for x, y, d, w, colour in ((.275, 1.886, .298, .043, TWO), (.330, 1.880, .307, .024, THREE)):
+            f = lambda t: (s * (x + d*t + .040*math.sin(math.pi*t)), y - .880*t)
+            strip = [f(k / 40) for k in range(41)]
+            streaks.append((strip + [(a + s*w*math.sin(k*math.pi/40), b) for k, (a, b) in reversed(list(enumerate(strip)))], colour))
+    T_.zone(im, ((-.72, .94), (.72, 1.944)), streaks, ONE)
     save_mask(im)
 
 
@@ -29,15 +37,39 @@ def barb(s):
     mid(im, fit(text_img('FORCE 8', 120, ink, XB), w=46 * u), 50 * u, 79 * u); return im.resize((s, s), Image.LANCZOS)
 
 
+def panelwork(im):
+    for ch in (R_, L_):
+        joint(im, ch, [(.801, .788), (.858, .524), (.721, .198), (.666, .168),
+                       (-.254, .168), (-.312, .190), (-.470, .450), (-.497, .828)])
+        fasteners(im, ch, [(.644, .219), (.15, .219), (-.225, .219), (-.585, .253)], .021)
+    for s in (-1, 1):
+        fasteners(im, T_, [(s * x, y) for x, y in ((.545, 1.69), (.590, 1.466), (.696, 1.245))])
+        louvres(im, T_, (s * .682, 1.068), .173, 5, .037, .15 * s)
+
+
+def works_print(im):
+    panelwork(im)
+    navy = (24, 43, 56, 255)
+    for ch in (R_, L_):
+        ch.paste(im, text_img('FAIRWEATHER', 110, W, CBI, track=8), DOOR_AT[0], .653, w=.243)
+        ch.paste(im, text_img('TWELVE', 100, W, CBI, track=12), -.203, .294, w=.195)
+        ch.paste(im, sign('BROLLY & CO.', 80, W, navy, CBI, .23), .230, .252, w=.259)
+    # A windsock at the centre of the wing separates the two ends of the sign.
+    for s in (-1, 1):
+        T_.paste(im, text_img('FORCE 8', 120, navy, XBI, track=8), s * .393, -2.321, w=.456)
+    T_.paste(im, text_img('GALE', 120, W, XBI, track=18), 0, 1.787, w=.357, rot=180)
+
+
 def livery_decals():
     im = Image.new('RGBA', (N, N), (0, 0, 0, 0)); b = board(DOOR_WH, 'RALLY WORLD CUP', 'SAILS WITH THE WIND', SKY); f = board(NOSE_WH, 'FAIRWEATHER', 'HOLD ON TO YOUR HAT', SKY); w = barb(420)
-    for ch in (R_, L_): ch.paste(im, b, *DOOR_AT, w=DOOR_WH[0]); ch.paste(im, w, -.330, .420, w=.170); ch.paste(im, sign('BROLLY & CO.', 60, W, (24, 24, 27, 255), CBI), 1.000, .2550, h=.036)
+    for ch in (R_, L_): ch.paste(im, b, *DOOR_AT, w=DOOR_WH[0]); ch.paste(im, w, -.206, .432, w=.170)
     T_.paste(im, f, *NOSE_AT, w=NOSE_WH[0], rot=180); B_.paste(im, text_img('GALE', 150, W, XBI, stroke=12, stroke_fill=K, track=24), -.500, .5020, h=.092)      # the name beside the fan is read from behind
+    works_print(im)
     save_decals(im)
 
 
 def number(): put_numbers(DOOR_AT, .310, .196, NOSE_AT, .280, .176)
-def paint_nrm(): save_nrm(raised(), 'paint_nrm.jpg')
+def paint_nrm(): save_presswork(panelwork)
 
 
 def rev_counter(size=384):

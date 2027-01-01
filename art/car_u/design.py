@@ -13,7 +13,28 @@ FLAP = ((C.YW - C.R - .055, .285), (-C.YW - C.R - .055, .285))
 F, whole, WELL, SCREEN, GLASS = C.F, C.whole, C.WELL, C.SCREEN, C.GLASS
 def CAB(x, y, z): return join(join(C.lower(x, y, z), C.wing(x, y, z), .035), np.maximum(meet(C.plan(x, y, z), C.roof(x, y, z), .16), .40 - z), .030)      # the body without its arches and its lid, rounder at the edge of the roof: the cabin is lined with it
 def body(h): return C.body(h, real=True)
-def bits(): return real(lambda add: C.bits(add, real=True))
+def fittings(add):
+    C.bits(add, real=True)
+    # A narrow rolled lip round the bottom of the tin. Leave the front
+    # opening, the pipe and the two towing eyes unobstructed.
+    for node, sy in (('bumper_F', 1), ('bumper_R', -1)):
+        path = [(x, sy*(y + (.015 if sy < 0 else 0)), .341) for x, y in
+                ((-.610, 1.364), (-.588, 1.450), (-.437, 1.486), (0, 1.505),
+                 (.437, 1.486), (.588, 1.450), (.610, 1.364))]
+        add(node + '/chrome', sweep(bent(path, .060, 3), rrect(.018, .019, .009, 3)))
+        add(node + '/trim', twin(block((.397, sy*(1.507 if sy > 0 else 1.522), .345),
+                                      (.021, .022, .049), .007)))
+    # Punch holes through the ends of the leather straps.
+    for x in (-.170, .170):
+        for y in (.854, .972, 1.090, 1.302):
+            p = stick(F, [(x, y, .800)], .007)[0]
+            add('bonnet/trim', lathe([(.005, .000), (.005, .002), (.0001, .002)], p, 2, 8))
+    # The bright waist moulding follows the shoulders, including the doors.
+    for node, a, b in (('body', -1.285, -.342), ('door_F?', -.334, .644), ('body', .657, 1.227)):
+        add(node + '/chrome', twin(edge(F, [(.676, y, .751) for y in np.linspace(a, b, 13)], .005, .002, 6)))
+
+
+def bits(): return real(fittings)
 
 
 def PANELS(label, mid, lo, hi):
