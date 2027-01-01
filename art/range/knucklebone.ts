@@ -3,6 +3,7 @@ import { hide } from './cabin.ts';
 import { type V, X, Y, Z, plus, mul, steps } from './press.ts';
 import { sides, body, lamps, black, chrome, dark, paint, tag } from './touring.ts';
 import { openCar, side, plan, end, screen, lamp, plate, rail, front } from './open.ts';
+import { headlamp, tailLight, nameplate, openTrim, wire, fittings } from './sport.ts';
 
 const { sin, cos, max, PI } = Math, axle = 1.1125;
 const nose = -1.617, tail = 1.563, head: V = [.61, .699, -1.267], brake: V = [.628, .436, 1.457];
@@ -63,6 +64,7 @@ await openCar({
     [.78, .58, .126, .56, .42, 1.066], [.939, .737, .055, .56, .405, 1.015], [axle, .74, .004, .612, .49, .765],
     [1.383, .701, .151, .517, .49, .629], [tail, .482, .205, .57, .441, .608]],
   build(p) {
+    openTrim(p, this);
     const fine = !p.lod, cut = p.count(20, 12, 8), bonnet = 'bonnet', boot = 'bootlid';
     const sections = [nose, -1.593, -1.48, -1.329, -1.24, -.997, -.66, -.35, -.193, -.055, .034, .119, .247, .451, .621, .742, .851, .915, 1.082, 1.311, 1.44, 1.526, tail];
     const rise = (z: number) => .108 + .022 * z - .041 * max(0, -z - 1.475) ** 2 * 49;
@@ -89,7 +91,9 @@ await openCar({
     // Five sides to the mouth. A deep folded lip over the radiator.
     const lip = (y: number) => .228 - .04 * y - .146 * max(0, .26 - y) / .26;
     const rows = [0, .25, .26, .31, .95, 1];
-    p.skin('bumper_F', black, steps(8, -1, 1), rows, (x, y) => [x * lip(y), .214 + .272 * y, nose - .008], front);
+    p.skin('bumper_F', fittings, steps(8, -1, 1), rows, (x, y) => [x * lip(y), .214 + .272 * y, nose - .008], front, wire(.35));
+    if (fine) for (const x of [-.143, -.098, -.051, .051, .098, .143])
+      p.tube('bumper_F', dark, [x, .262, nose - .013], [x, .478, nose - .013], .003, 5);
     for (const s of sides) {
       rail(p, 'bumper_F', chrome, .011, rows.map(y => [s * lip(y), .214 + .272 * y, nose - .019]));
       const skin = (z: number, u: number): V => [s * width(z) * (.96 + .04 * u + .013 * sin(PI * u)), .157 + u * (edge(z) - .157), z];
@@ -97,6 +101,12 @@ await openCar({
       p.skin('interior', 'interior', sections, 1, (z, u) => plus(skin(z, u), X, -s * .009), mul(X, -s), hide('side'), .72);
       rail(p, body, black, .012, sections.filter(z => z >= .034 && z <= .915).map(z => skin(z, 1)));
       rail(p, body, chrome, .009, sections.map(z => skin(z, .042)));
+      if (p.lod < 2) {
+        const lip = sections.filter(z => z >= -1.329 && z <= -.193).map(z => skin(z, 1));
+        rail(p, body, black, .006, lip);
+        if (fine) for (let i = 1; i < lip.length; i++)
+          p.tube(bonnet, chrome, plus(lip[i - 1], Y, .005), plus(lip[i], Y, .005), .0035, 5);
+      }
       for (const f of sides) {
         const name = f < 0 ? 'caliper_F' + tag(s) : body, mid = f < 0 ? .61 : .6505;
         const arc = (u: number, v: number): V => {
@@ -119,13 +129,22 @@ await openCar({
           const at: V = [s * brake[0], brake[1], brake[2]];
           p.box(lamps, black, plus(at, Z, -.032), [.198, .122, .091], .022);
           for (const [dx, m] of [[.049, 'lamp_brake'], [-.049, 'lamp_tail']] as const)
-            lamp(p, lamps, plus(at, [s * dx, .009, .024]), .044, m, 1);
+            tailLight(p, plus(at, [s * dx, .009, .024]), .044, m);
           p.box(lamps, 'lamp_indicator', plus(at, [0, -.046, .016]), [.17, .017, .008]);
+          if (fine) {
+            rail(p, lamps, chrome, .006, [[s * .537, .486, 1.453], [s * .537, .486, 1.497],
+              [s * .721, .486, 1.497], [s * .721, .486, 1.453]]);
+            for (const dx of sides) p.tube(lamps, chrome, plus(at, [dx * .089, -.047, .009]), plus(at, [dx * .089, -.047, .018]), .005, 6, true);
+          }
           continue;
         }
         const at: V = [s * head[0], head[1], head[2]];
         p.tube(name, black, [s * mid, .588, -1.218], plus(at, Z, .031), .021);
-        lamp(p, name, at, .081, 'lamp_head');
+        headlamp(p, name, at, .081);
+        if (fine) {
+          p.lathe(name, chrome, at, front, [[-.027, .082], [-.023, .083], [-.017, .082]], 24);
+          p.tube(name, chrome, plus(at, [s * .068, -.018, .043]), plus(at, [s * .087, -.018, .043]), .011, 6, true);
+        }
         lamp(p, name, plus(at, [s * .058, -.073, .018]), .026, 'lamp_indicator');
         const flap = p.nodes.get('flap_F' + tag(s))!.translation;
         p.tube('guard', dark, plus(flap, X, s * .081), [.371 * s, flap[1], flap[2]], .011);
@@ -134,9 +153,15 @@ await openCar({
         for (const a of [0, 1]) for (const b of sides) p.tube('underbody', dark, [s * .278, .184 + .194 * a, -axle + b * .182], [s * .575, .194 + .168 * a, -axle], .014);
         const foot: V = [s * .546, .203, -axle], top: V = [s * .321, .462, -axle];
         p.tube('underbody', chrome, foot, top, .024);
-        if (p.lod < 2) for (let i = 1; i < (fine ? 10 : 6); i++) {
-          const point = (t: number) => plus(foot, [-s * .225, .259, 0], t / (fine ? 10 : 6));
-          p.tube('underbody', 'caliper', point(i), point(i + .39), .039);
+        if (p.lod < 2) {
+          const axis: V = [-s * .225, .259, 0];
+          const spring = steps(fine ? 74 : 37).map(t => {
+            const a = 14 * PI * t;
+            return plus(plus(foot, axis, .149 + .71 * t), [s * .028 * cos(a), .024 * cos(a), .037 * sin(a)]);
+          });
+          rail(p, 'underbody', 'caliper', .009, spring);
+          for (const t of [.109, .864])
+            p.tube('underbody', dark, plus(foot, axis, t), plus(foot, axis, t + .048), .047, 9, true);
         }
         rail(p, name, dark, .009, [[s * .539, .297, -axle], [s * .51, .57, -axle], arc(.36, -.94)]);
       }
@@ -146,10 +171,17 @@ await openCar({
       rail(p, hoop, black, .026, [[.469 * s, .27, .88], [.443 * s, .993, .913], [.394 * s, 1.064, .914], [0, 1.064, .914]]);
       p.tube(hoop, black, [.427 * s, 1.018, .913], [.446 * s, .59, 1.482], .021);
       if (fine) {
-        for (const z of [-1.228, -.293]) p.box(body, chrome, skin(z, .96), [.023, .083, .036], .005);
+        for (const z of [-1.228, -.293]) {
+          const at = skin(z, .96);
+          p.box(body, chrome, at, [.023, .083, .036], .005);
+          p.box(body, black, plus(at, [s * .011, -.017, 0]), [.009, .059, .025], .003);
+          p.tube(body, chrome, plus(at, [s * .014, .021, -.024]), plus(at, [s * .014, .021, .024]), .008, 6, true);
+        }
         for (let i = 0; i < 8; i++) {
           const z = -.827 + i * .047;
-          p.tube(bonnet, dark, cover(s * .738, z), cover(s * 1.157, z), .008, 5);
+          const fin = (a: number, v: number) => plus(cover(s * (.738 + .419 * a), z + .036 * v), Y, .004 + .018 * v * sin(a * PI));
+          p.skin(bonnet, paint, 6, 1, fin, Y, plan);
+          p.skin(bonnet, dark, 6, 1, (a, v) => plus(fin(a, 1), Y, -.022 * v), Z);
         }
       }
     }
@@ -159,9 +191,7 @@ await openCar({
       const w = lip((y - .214) / .272) - .012;
       p.tube('bumper_F', dark, [-w, y, nose - .014], [w, y, nose - .014], .005);
     }
-    p.box('bumper_R', dark, [0, .246, tail + .009], [.247, .049, .017], .005);
-    p.skin('bumper_R', 'plate', 1, 1, (u, v) => [(u - .5) * .234, .246 + (.5 - v) * .034, tail + .019], Z,
-      (_, u, v) => [u * .478, (753 + v * 64) / 1024]);
+    nameplate(p, 'bumper_R', [0, .246, tail + .019], .268, .038);
     for (let i = -7; i <= 7; i++) p.box(body, black, [.044 * i, .491, tail + .005], [.021, .086, .017], p.lod ? 0 : .008);
     plate(p, body, [0, .381, nose - .031], .085, -1, true);
     plate(p, 'bumper_F', [0, .196, nose - .04], .333, -1);
@@ -171,6 +201,16 @@ await openCar({
     // Three short headers, a long silencer and the curled lip of the side exit.
     for (const z of [-.612, -.527, -.442]) rail(p, 'underbody', chrome, .024, [[-.395, .392, z], [-.512, .358, z], [-.546, .225, -.227]]);
     p.lathe('underbody', chrome, [-.546, .225, -.276], Z, [[0, .021], [.065, .063], [.697, .063], [.725, .031], [.834, .031]], 14);
+    if (p.lod < 2) {
+      // The passenger's heat shield rests on two clamps, clear of the hot pipe.
+      const shield = (a: number, z: number): V => [-.546 - .079 * cos(a), .225 + .079 * sin(a), z];
+      const arc = steps(15, -.721, 1.5);
+      p.skin('underbody', dark, arc, [-.16, .376], shield, a => [-cos(a), sin(a), 0]);
+      for (const z of [-.144, .359])
+        p.lathe('underbody', chrome, [-.546, .225, z], Z, [[-.012, .063], [-.01, .082], [.01, .082], [.012, .063]], 16);
+      if (fine) for (const z of steps(11, -.094, .293)) p.skin('underbody', chrome, arc, [0, .012],
+        (a, t) => plus(shield(a, z + t), [-cos(a), sin(a), 0], .002), a => [-cos(a), sin(a), 0]);
+    }
     p.tube('underbody', chrome, [-.546, .225, .558], [-.571, .211, .699], .034);
     p.tube('underbody', black, [-.571, .211, .699], [-.572, .211, .702], .029, 12, true);
     p.skin(body, black, steps(16, -1, 1), 1, (u, t) => [u * .508, .58 + t * .163, .034 + u * u * .012], front);

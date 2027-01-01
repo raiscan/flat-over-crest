@@ -76,11 +76,14 @@
  "lamp_head": {
   "base": [
    1,
-   0.679,
-   0.292
+   1,
+   1
   ],
-  "roughness": 0.8,
-  "metallic": 0
+  "roughness": 0.83,
+  "metallic": 0,
+  "textures": {
+   "color": "silk.webp"
+  }
  },
  "lamp_tail": {
   "base": [
@@ -189,12 +192,17 @@
  },
  "walnut": {
   "base": [
-   0.158,
-   0.043,
-   0.014
+   1,
+   1,
+   1
   ],
-  "roughness": 0.41,
-  "metallic": 0
+  "roughness": 0.44,
+  "metallic": 0,
+  "textures": {
+   "color": "walnut.webp",
+   "normal": "walnut_nrm.jpg"
+  },
+  "clearcoat": 0.36
  },
  "brass": {
   "base": [
@@ -261,20 +269,47 @@
  },
  "tabby": {
   "base": [
-   0.72,
-   0.208,
-   0.036
+   1,
+   1,
+   1
   ],
-  "roughness": 0.72,
+  "roughness": 0.92,
+  "metallic": 0,
+  "textures": {
+   "color": "tabby.webp"
+  }
+ },
+ "marmalade": {
+  "base": [
+   0.193,
+   0.049,
+   0.012
+  ],
+  "roughness": 0.9,
   "metallic": 0
  },
  "ping": {
   "base": [
    1,
-   0.679,
-   0.292
+   1,
+   1
   ],
-  "roughness": 0.8,
-  "metallic": 0
+  "roughness": 0.83,
+  "metallic": 0,
+  "textures": {
+   "color": "silk.webp"
+  }
+ },
+ "label": {
+  "base": [
+   1,
+   1,
+   1
+  ],
+  "roughness": 0.5,
+  "metallic": 0,
+  "textures": {
+   "color": "dash_col.webp"
+  }
  }
 }

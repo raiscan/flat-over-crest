@@ -130,7 +130,10 @@
    0.022
   ],
   "roughness": 0.84,
-  "metallic": 0
+  "metallic": 0,
+  "textures": {
+   "normal": "felt_nrm.jpg"
+  }
  },
  "milk": {
   "base": [
@@ -158,5 +161,12 @@
   ],
   "roughness": 0.84,
   "metallic": 0
+ },
+ "webbing": {
+  "roughness": 0.81,
+  "textures": {
+   "color": "webbing.webp",
+   "normal": "webbing_nrm.jpg"
+  }
  }
 }

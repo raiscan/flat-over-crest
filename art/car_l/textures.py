@@ -110,6 +110,25 @@ def paste(canvas, art, uv, turn=0):
 GUARD_NO, TANK_NO = 1.205, ((D.TANK_Y0 + D.TANK_Y1) / 2, .252)                # middle of the ovals
 
 
+def bull_mark(width):
+    """Brush-painted longhorn, in the same cream and oxblood as the signwriting."""
+    im = Image.new('RGBA', (600, 390))
+    d = ImageDraw.Draw(im)
+    for s in (-1, 1):
+        def side(points, colour):
+            d.polygon([(300 + s * x, y) for x, y in points], fill=colour)
+        side([(0, 106), (108, 100), (177, 149), (113, 173), (74, 314), (0, 337)], CREAM)
+        side([(0, 135), (93, 127), (118, 160), (61, 280), (0, 300)], (150, 39, 23))
+        side([(81, 115), (176, 106), (238, 74), (298, 3), (272, 89),
+              (218, 137), (130, 154)], CREAM)
+        side([(30, 199), (91, 176), (70, 208)], INK)
+    d.rounded_rectangle([219, 269, 381, 355], 41, fill=BRASSC, outline=CREAM, width=12)
+    for x in (260, 340):
+        d.ellipse([x - 15, 299, x + 15, 324], fill=INK)
+    d.arc([269, 313, 331, 380], -30, 210, fill=CREAM, width=11)
+    return im.resize((width, round(.65 * width)), Image.LANCZOS)
+
+
 def livery_decals():
     im = Image.new('RGBA', (N, N), (0, 0, 0, 0)); d = ImageDraw.Draw(im); q = 2
     # worn paint for everything without a place of its own: chips to grey undercoat and iron (scratches are relief only, see paint_nrm: the game turns thin lines over when their brightness is near the paint's)
@@ -123,8 +142,18 @@ def livery_decals():
     # the name on both sides of the bonnet
     t = sign('THE BULL', .086 * PPM, wide=.86)
     for s, turn in ((1, 0), (-1, 180)): paste(im, t, LY.bonnet(.768, s * .3130), turn)
-    # coach lines: mudguards, tank
+    # A little V8 engine plate just ahead of the name.
+    v8 = sign('V8', .065 * PPM, wide=.92)
+    for s, turn in ((1, 0), (-1, 180)):
+        paste(im, v8, LY.bonnet(1.134, s * .313), turn)
+    for y in (.107, .344):
+        line([LY.tank(y, x * .370) for x in (-1, 1)], max(1, round(.008 * PPM)), BRASSC)
+    # Coach lines trace the raised ribs. Keep the longhorn inboard of the oil lamp.
+    mark = bull_mark(round(.170 * PPM))
     for s in (1, -1):
+        paste(im, mark, LY.guard(s, 1.563, s * .661), 90)
+        for x in (.543, .897):
+            line([LY.guard(s, t, s * x) for t in (.035, 1.684)], max(1, round(.008 * PPM)), BRASSC)
         for x in (.500 + .440 * .145, .500 + .440 * .855): line([LY.guard(s, .980 + .02 * k, s * x) for k in range(35)], 5)
         for a in (.980, 1.660): line([LY.guard(s, a, s * (.500 + .440 * (.145 + .071 * k))) for k in range(11)], 5)
     # ovals for the numbers: enamel white with a double line, a little rubbed
@@ -177,9 +206,9 @@ def tyre():
 def metal_bright():
     s = 1024; col = Image.new('RGB', (s, s), (226, 226, 228)); rgh = Image.new('L', (s, s), 70); hgt = Image.new('L', (s, s), 128); br = CP.pat('brush', 1024, 256)
     # temper colours, from the hot foot (below) to bright steel (above)
-    tab = [(0, (74, 66, 62)), (.06, (92, 84, 84)), (.14, (74, 82, 112)), (.24, (70, 104, 160)), (.33, (110, 98, 156)), (.41, (158, 100, 128)), (.50, (190, 132, 84)), (.62, (214, 180, 116)), (.75, (218, 206, 178)), (.86, (220, 219, 215)), (1, (228, 228, 230))]; g = Image.new('RGB', (1, 256)); g.putdata([ramp(tab, 1 - (y + .5) / 256) for y in range(256)]); heat = g.resize((s, 256)); w = cloud(s, 256, (150, 50), 3, 2); wob = Image.new('RGB', (s, 256)); up, dn = ImageChops.offset(heat, 0, -10), ImageChops.offset(heat, 0, 10); up.paste(heat.crop((0, 246, s, 256)), (0, 246)); dn.paste(heat.crop((0, 0, s, 10)), (0, 0)); heat = Image.composite(up, Image.composite(heat, dn, lev(w, 40, 130)), lev(w, 130, 220)); col.paste(ImageChops.multiply(heat, grey(gain(cloud(s, 256, (30, 8, 3), 4), 214, 255))), (0, 0)); rg = Image.new('L', (1, 256)); rg.putdata([clamp(66 + 96 * ss(.22, 0, 1 - y / 256) if 1 - y / 256 < .22 else 66) for y in range(256)]); rgh.paste(ImageChops.add(rg.resize((s, 256)), gain(cloud(s, 256, (30, 8), 5), 0, 26)), (0, 0))
+    tab = [(0, (74, 66, 62)), (.06, (92, 84, 84)), (.14, (65, 70, 100)), (.24, (56, 86, 137)), (.33, (101, 89, 144)), (.41, (160, 94, 109)), (.50, (190, 123, 71)), (.62, (221, 179, 112)), (.75, (218, 206, 178)), (.86, (220, 219, 215)), (1, (228, 228, 230))]; g = Image.new('RGB', (1, 256)); g.putdata([ramp(tab, 1 - (y + .5) / 256) for y in range(256)]); heat = g.resize((s, 256)); w = cloud(s, 256, (150, 50), 3, 2); wob = Image.new('RGB', (s, 256)); up, dn = ImageChops.offset(heat, 0, -10), ImageChops.offset(heat, 0, 10); up.paste(heat.crop((0, 246, s, 256)), (0, 246)); dn.paste(heat.crop((0, 0, s, 10)), (0, 0)); heat = Image.composite(up, Image.composite(heat, dn, lev(w, 40, 130)), lev(w, 130, 220)); col.paste(ImageChops.multiply(heat, grey(gain(cloud(s, 256, (30, 8, 3), 4), 214, 255))), (0, 0)); rg = Image.new('L', (1, 256)); rg.putdata([clamp(66 + 96 * ss(.22, 0, 1 - y / 256) if 1 - y / 256 < .22 else 66) for y in range(256)]); rgh.paste(ImageChops.add(rg.resize((s, 256)), gain(cloud(s, 256, (30, 8), 5), 0, 26)), (0, 0))
     # brass: polished by hands, brown where nobody gets at it
-    n = cloud(s, 192, (220, 60, 8), 7, 1.6); b = ImageOps.colorize(n, (196, 146, 72), (240, 198, 114), (226, 180, 96)); col.paste(ImageChops.multiply(b, grey(gain(br.crop((0, 0, s, 192)), 232, 255))), (0, 256)); rgh.paste(ImageChops.add(gain(ImageChops.invert(n), 44, 116), gain(br.crop((0, 0, s, 192)), 0, 18)), (0, 256)); hgt.paste(gain(cloud(s, 192, (60, 26), 8), 112, 144), (0, 256))
+    n = cloud(s, 192, (220, 60, 8), 7, 1.6); b = ImageOps.colorize(n, (138, 88, 40), (247, 216, 149), (223, 166, 78)); col.paste(ImageChops.multiply(b, grey(gain(br.crop((0, 0, s, 192)), 232, 255))), (0, 256)); rgh.paste(ImageChops.add(gain(ImageChops.invert(n), 34, 105), gain(br.crop((0, 0, s, 192)), 0, 18)), (0, 256)); hgt.paste(gain(cloud(s, 192, (60, 26), 8), 112, 144), (0, 256))
     n = cloud(s, 128, (60, 18, 5), 9); col.paste(ImageChops.multiply(ImageOps.colorize(n, (176, 174, 170), (232, 231, 228)), grey(gain(br.crop((0, 64, s, 192)), 220, 255))), (0, 448)); rgh.paste(ImageChops.add(gain(ImageChops.invert(n), 58, 110), gain(br.crop((0, 64, s, 192)), 0, 24)), (0, 448))                                       # aluminium
     sp = Image.new('RGB', (s, 96), (176, 180, 182)); d = ImageDraw.Draw(sp); rn = random.Random(4)          # galvanised: crystals
     for k in range(900): x, y, r = rn.randrange(s), rn.randrange(96), rn.uniform(5, 17); a0 = rn.uniform(0, 6.28); v = rn.randrange(150, 204); d.polygon([(x + r * math.cos(a0 + i * 1.05) * rn.uniform(.6, 1), y + r * math.sin(a0 + i * 1.05) * rn.uniform(.6, 1)) for i in range(6)], fill=(v, v + 3, v + 5))
@@ -324,7 +353,7 @@ def materials():
     T = lambda c, n=True, r=True, k=None: dict(textures={**{'color': k + '_col.webp'}, **({'normal': k + '_nrm.jpg'} if n else {}), **({'roughness': k + '_rgh.webp'} if r else {})}); m = lambda base, r, metal=0.0, coat=0.0, **kw: dict(base=list(base), roughness=r, metallic=metal, clearcoat=coat, **kw)
     M = {'paint': m((.8, .8, .8), .40, 0, .75, textures=dict(mask='livery_mask.png', decals='livery_decals.webp', normal='paint_nrm.jpg'), note='old brushed enamel; base = mask.r*primary + mask.g*secondary + mask.b*accent, then decals over it'),
          'metal_bright': m((1, 1, 1), .30, 1.0, **T(0, k='metal_bright')), 'metal_dark': m((1, 1, 1), .60, 1.0, **T(0, k='metal_dark'), note='cast iron, uv repeats every 0.62 m'), 'tyre': m((1, 1, 1), .88, **T(0, k='tyre')), 'interior': m((1, 1, 1), .70, **T(0, k='interior'), note='leather, tartan, neckerchief, hemp, heat tape, planks, horn'), 'dash': m((1, 1, 1), .45, coat=.3, **T(0, n=False, r=False, k='dash')), 'suit': m((1, 1, 1), .88, **T(0, r=False, k='suit')), 'plate': m((1, 1, 1), .42, coat=.3, **T(0, n=False, r=False, k='plate')), 'horse': m((1, 1, 1), .55, **T(0, k='horse'), note='painted wood, leather, wool, rosette'),
-         'trim': m((.022, .021, .020), .66), 'underbody': m((.030, .028, .026), .85), 'helmet': m((.78, .74, .62), .32, coat=.6), 'visor': m((.012, .012, .014), .04, coat=1.0, opacity=.8), 'mirror': m((.9, .9, .9), .02, 1.0), 'lamp_glass': m((.96, .96, .96), .03, opacity=.14), 'lamp_reflector': m((.93, .92, .90), .08, 1.0), 'lamp_head': m((1, .90, .72), .2, emissive=[1.0, .86, .62]), 'lamp_drive': m((1, .94, .82), .2, emissive=[1.0, .92, .76]), 'lamp_tail': m((.30, .008, .008), .22, coat=.6, emissive=[1.0, .03, .02]), 'lamp_brake': m((.36, .010, .008), .22, coat=.6, emissive=[1.0, .04, .02])}
+         'trim': m((.029, .026, .021), .60), 'underbody': m((.030, .028, .026), .85), 'helmet': m((.804, .728, .564), .285, coat=.5), 'visor': m((.012, .012, .014), .04, coat=1.0, opacity=.8), 'mirror': m((.9, .9, .9), .02, 1.0), 'lamp_glass': m((.96, .96, .96), .03, opacity=.14), 'lamp_reflector': m((.93, .92, .90), .08, 1.0), 'lamp_head': m((1, .811, .52), .168, emissive=[1.0, .86, .62]), 'lamp_drive': m((1, .930, .771), .153, emissive=[1.0, .92, .76]), 'lamp_tail': m((.319, .008, .004), .165, coat=.71, emissive=[1.0, .03, .02]), 'lamp_brake': m((.606, .023, .008), .158, coat=.75, emissive=[1.0, .04, .02])}
     a = dict(zero_angle=0.0, full_angle=round(-1.5 * math.pi, 6), zero_value=0, axis='local Z'); M['needles'] = {'needle_rpm': dict(a, full_value=7000, unit='rpm'), 'needle_speed': dict(a, full_value=200, unit='km/h')}; json.dump(M, open(OUT + 'materials.json', 'w'), indent=1)
 
 

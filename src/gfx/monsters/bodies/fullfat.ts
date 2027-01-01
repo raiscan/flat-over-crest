@@ -206,7 +206,6 @@ function lightbox(k: BodyKit) {
 
 // A slatted dairy crate across the front apron, right down to the hand holes.
 function apron(k: BodyKit) {
-  const n = k.pick(20, 11, 6);
   k.box(green, [0, 2.31, -2.361], [1.369, .55, .085], .034);
   for (let i = 0; i < 4; i++) k.box(china, [0, 2.119 + i * .127, -2.417], [1.304, i === 3 ? .123 : .078, .039], k.lod ? 0 : .01);
   if (k.lod < 2) k.box(ink, [0, 2.501, -2.437], [.442, .066, .016], .007);
@@ -215,8 +214,7 @@ function apron(k: BodyKit) {
     const x = s * .947;
     k.box(china, [s * .566, 2.312, -2.448], [.091, .527, .041], k.lod ? 0 : .017);
     k.box(green, [x, 2.344, -2.328], [.456, .47, .139], k.lod ? 0 : .061);
-    k.tube(silver, [x, 2.359, -2.324], [x, 2.359, -2.439], .201, .19, n);
-    k.tube('lamp_head', [x, 2.359, -2.436], [x, 2.359, -2.499], .164, .148, n);
+    k.headlamp([x, 2.359, -2.499], .198, .128, k.pick(12, 10, 6));
     if (k.lod < 2) {
       k.tube('lamp_indicator', [s * 1.203, 2.344, -2.188], [s * 1.203, 2.344, -2.296], .066, .06, 10);
       k.box(trim, [s * .83, 1.989, -2.564], [.142, .243, .233], k.lod ? 0 : .046);

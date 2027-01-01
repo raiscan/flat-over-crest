@@ -1,4 +1,5 @@
 /** Everything that stays in the truck when the four body pins come out. */
+import { MATADOR } from '../../shared/monsters.ts';
 import { Kit, tau, type V } from './kit.ts';
 import { crank, prizeDrawing } from './rig.ts';
 
@@ -90,6 +91,29 @@ export function engine(k: Kit) {
   });
 }
 
+// Seven luminous strokes, clockwise from the top with the crossbar last.
+const bars = [[0, 2], [1, 1], [1, -1], [0, -2], [-1, -1], [-1, 1], [0, 0]];
+const digits = ['012345', '12', '01346', '01236', '1256', '02356', '023456', '012', '0123456', '012356'];
+function dial(k: Kit, at: V, revs: boolean) {
+  const [x, y, z] = at, limit = revs ? (k.spec === prizeDrawing ? MATADOR : k.spec).limit : 46 * 3.6;
+  const step = revs ? 250 : 10;
+  for (let i = 0; i * step <= limit; i++) {
+    // Follow the travel in rig.ts. Read revolutions in thousands, speed in kilometres per hour.
+    const t = i * step / limit, angle = 4.7 * t - 2.35, major = i % 4 === 0, m = revs && t >= .88 ? 'harness' : 'dash';
+    k.rotate(at, [0, 0, -angle], () => k.box(m, [x, y + (major ? .073 : .076), z + .009],
+      major ? [.005, .014, .002] : [.003, .008, .002]));
+    if (!major) continue;
+    const value = String(revs ? i / 4 : i * step), r = revs ? .05 : .046;
+    for (let j = 0; j < value.length; j++) {
+      const u = x + r * Math.sin(angle) + .011 * (j - (value.length - 1) / 2), v = y + r * Math.cos(angle);
+      for (const bar of digits[+value[j]]) {
+        const [dx, dy] = bars[+bar];
+        k.box(m, [u + .003 * dx, v + .003 * dy, z + .009], dx ? [.0023, .007, .002] : [.008, .0023, .002]);
+      }
+    }
+  }
+}
+
 export function seat(k: Kit) {
   const y = k.floor, c = k.cab, near = !k.lod, far = k.lod === 2;
   const pair = k.spec === prizeDrawing, width = pair ? .58 : .427;
@@ -150,28 +174,42 @@ export function seat(k: Kit) {
     if (!far) {
       k.tube(steel, p(x, .476, -.648), at, .094, .094, near ? 24 : 9);
       k.tube(black, at, p(x, .476, -.61), .086, .086, near ? 22 : 8);
-      if (near) for (let i = -6; i <= 6; i++) {
-        const a = i * .385, u = Math.sin(a), v = Math.cos(a);
-        tube(p(x + .067 * u, .476 + .067 * v, -.608), p(x + .08 * u, .476 + .08 * v, -.608), .0037, i > 4 ? 'harness' : 'dash');
+      if (near) {
+        // Turned bezel with the dial set back from the lip.
+        k.rotate(at, [0, -Math.PI / 2, 0], () => k.lathe(bright, at, [
+          [0, .094], [.012, .093], [.015, .089], [.012, .085], [0, .085],
+        ], 28));
+        dial(k, at, s < 0);
+        k.tube(steel, at, p(x, .476, -.599), .012, .012, 12);
+        k.tube(black, p(x, .476, -.6), p(x, .476, -.598), .008, .007, 10);
       }
     }
     k.part(s < 0 ? 'needle_rpm' : 'needle_speed', at, () => {
-      if (!far) tube(p(x, .466, -.604), p(x, .545, -.604), .004, 'dash');
+      if (!far) k.tube('dash', p(x, .459, -.604), p(x, .547, -.604), .005, .0026, 6);
     });
     if (near) for (const a of [-1, 1]) {
-      const x = s * (pair ? .226 : .32) + a * .031;
-      k.tube(steel, p(x, .466, -.643), p(x, .466, -.61), .022);
-      tube(p(x, .466, -.61), p(x, .484, -.585), .008, a > 0 ? 'accent' : 'harness');
+      // The short Matador has a narrow binnacle. Stack the switches clear of the two glasses.
+      const x = pair ? s * .243 : s * .312 + a * .034, y = pair ? .474 + a * .038 : .466;
+      k.tube(iron, p(x, y, -.637), p(x, y, -.612), .026, .024, 12);
+      k.tube(steel, p(x, y, -.613), p(x, y, -.606), .019, .019, 6);
+      tube(p(x, y, -.608), p(x, y + .018, -.583), .008, a > 0 ? 'accent' : 'harness');
     }
   });
   const boss = p(0, .405, -.387);
   tube(p(0, .349, -.713), boss, .046, iron);
   k.part('steering_wheel', boss, () => {
     if (far) return;
-    const count = near ? 24 : 13;
-    k.path(black, Array.from({ length: count + 1 }, (_, j) => p(.166 * Math.sin(j * tau / count), .405 + .166 * Math.cos(j * tau / count), -.387)), .019, near ? 7 : 4);
-    for (const a of [1.63, Math.PI, -1.63]) tube(boss, p(.166 * Math.sin(a), .405 + .166 * Math.cos(a), -.387), .016, steel);
-    tube(p(0, .405, -.387), p(0, .405, -.358), .054, iron);
+    const count = near ? 32 : 13;
+    const rim = (a: number) => p(.166 * Math.sin(a), .405 + .166 * Math.cos(a), -.387);
+    k.path(black, Array.from({ length: count + 1 }, (_, j) => rim(j * tau / count)), .019, near ? 8 : 4);
+    for (const a of [1.63, Math.PI, -1.63]) {
+      if (!near) tube(boss, rim(a), .016, steel);
+      else k.rotate(boss, [0, 0, -a], () => {
+        k.box(steel, p(0, .506, -.387), [.039, .134, .017], .006);
+        for (const h of [.48, .507, .534]) k.tube(black, p(0, h, -.38), p(0, h, -.377), .009, .008, 8);
+      });
+    }
+    k.tube(iron, boss, p(0, .405, -.358), .054, .054, near ? 20 : 7);
     if (near) {
       tube(p(0, .405, -.357), p(0, .405, -.351), .031, 'accent');
       for (let j = 0; j < 8; j++) {
@@ -179,7 +217,8 @@ export function seat(k: Kit) {
         tube(p(x, h, -.361), p(x, h, -.351), .004, bright);
       }
     }
-    tube(p(-.015, .571, -.387), p(.015, .571, -.387), .02, 'accent');
+    if (near) k.path('accent', [rim(-.117), rim(0), rim(.117)], .021, 10);
+    else tube(p(-.015, .571, -.387), p(.015, .571, -.387), .02, 'accent');
   });
   const helmet = () => {
     k.oval('helmet', p(0, .77, 0), [.151, .168, .177], k.pick(18, 10, 6));

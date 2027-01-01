@@ -8,7 +8,34 @@
   "roughness": 0.83,
   "metallic": 0,
   "textures": {
-   "color": "bark.webp"
+   "color": "bark.webp",
+   "normal": "bark_nrm.jpg"
+  }
+ },
+ "rings": {
+  "base": [
+   1,
+   1,
+   1
+  ],
+  "roughness": 0.83,
+  "metallic": 0,
+  "textures": {
+   "color": "rings.webp",
+   "normal": "rings_nrm.jpg"
+  }
+ },
+ "seat": {
+  "base": [
+   1,
+   1,
+   1
+  ],
+  "roughness": 0.59,
+  "metallic": 0,
+  "textures": {
+   "color": "seat.webp",
+   "normal": "seat_nrm.jpg"
   }
  },
  "wood": {
@@ -56,7 +83,8 @@
   "roughness": 0.83,
   "metallic": 0,
   "textures": {
-   "color": "grain.webp"
+   "color": "grain.webp",
+   "normal": "grain_nrm.jpg"
   }
  },
  "shale": {
@@ -104,15 +132,6 @@
   "roughness": 0.83,
   "metallic": 0
  },
- "cord": {
-  "base": [
-   0.76,
-   0.467,
-   0.191
-  ],
-  "roughness": 0.83,
-  "metallic": 0
- },
  "twine": {
   "base": [
    0.934,
@@ -121,6 +140,18 @@
   ],
   "roughness": 0.83,
   "metallic": 0
+ },
+ "cord": {
+  "base": [
+   0.76,
+   0.467,
+   0.191
+  ],
+  "roughness": 0.83,
+  "metallic": 0,
+  "textures": {
+   "normal": "cord_nrm.jpg"
+  }
  },
  "oat": {
   "base": [
@@ -233,11 +264,15 @@
  "lamp_head": {
   "base": [
    1,
-   0.73,
-   0.294
+   1,
+   1
   ],
-  "roughness": 0.26,
-  "metallic": 0
+  "roughness": 0.24,
+  "metallic": 0,
+  "clearcoat": 0.79,
+  "textures": {
+   "color": "amber.webp"
+  }
  },
  "lamp_brake": {
   "base": [

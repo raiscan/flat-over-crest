@@ -1,8 +1,8 @@
 /** The Soup Kitchen: the Kitchen Sink with its side open, so that one sees the sink. bun art/trucks/dressed/soupkitchen.ts. Its measures are those of the clay (../kitchensink.py). */
 import { CAR_SPEC } from '../../../src/contracts.ts';
 import { above, block, less, pane, round, type Flat, type Solid } from '../shape.ts';
-import { F, X, Y, Z, at, beam, black, body, both, bright, cab, dark, drape, egg, facing, flow, hide, make, mirror, motor, mul, paint, pipe, plain, plate, plus, printed, put, reveal, running, seal, sheet, sides, steps, stern, tag, tailpipe, tank, unit, well, wiper, Press, type UV, type V } from '../parts.ts';
-import { lamp } from '../../range/open.ts';
+import { access, coach, sealDoor } from '../norrbo.ts';
+import { F, X, Y, Z, at, beam, black, body, both, bright, cab, dark, drape, egg, facing, flow, hide, lamp, make, mirror, motor, mul, paint, pipe, plain, plate, plus, printed, put, reveal, running, seal, sheet, sides, steps, stern, stud, tailpipe, tank, unit, well, wiper, Press, type UV, type V } from '../parts.ts';
 import { rounded, wheel } from '../kit.ts';
 
 const id = 'soupkitchen', spec = CAR_SPEC[id], AXLE = spec.wheelbase / 2, FRAME = 1.16, HIGH = .72, R = .87, IN = .54, { sin, cos, PI, abs, min, max } = Math;
@@ -35,14 +35,42 @@ function house(p: Press) {
   sheet(p, body, paint, box, 'F', { from: [0, 2.42], to: both(facing(box, 'F', { deep: -4 }), low), uv: printed(id, 'F'), deep: -4 }); sheet(p, body, paint, box, 'B', { from: [0, 2.42], to: both(facing(box, 'B'), low, corner), uv: printed(id, 'B') });
   for (const [y, to] of [[-.95, (a: number) => abs(a) - IN - .02], [.10, above(-1.12)], [-2.96, (_: number, b: number) => b + 2.78]] as [number, Flat][]) sheet(p, 'underbody', 'underbody', box, 'U', { from: [0, y], to: both(facing(box, 'U'), to), tol: .03 }); well(p, -AXLE, HIGH, R, IN, 1.24, 1.31, { lip: .014 });
   for (let i = 0; i < 6; i++) { const y = -2.55 + .612 * i; p.box(body, paint, at(-1.236, y, 2.66), [.03, 1.10, .58], p.lod ? 0 : .010, second); if (p.lod < 2) for (const z of steps(p.count(10, 5, 2)!, 2.20, 3.12)) p.box(body, paint, at(-1.253, y, z), [.010, .026, .54], 0, second); if (p.lod < 2) p.box(body, 'brass', at(-1.262, y, 2.15), [.016, .03, .14], p.lod ? 0 : .005); }
-  for (const s of sides) for (const y of s > 0 ? [-2.58, -.94, -.32, .30] : [-.94, -.32, .30]) if (p.lod < 2) egg(p, body, 'brass', at(s * 1.262, y + .20, 1.82), .018, .018, .018, p.count(10, 6, 4), p.count(6, 4, 3)); // the cupboards' knobs; their doors are printed
+  for (const s of sides) for (const y of s > 0 ? [-2.58, -.94, -.32, .30] : [-.94, -.32, .30]) if (p.lod < 2) egg(p, body, 'brass', at(s * 1.262, y + .20, 1.82), .018, .018, .018, p.count(10, 6, 4), p.count(6, 4, 3));
+  coach(p, 3.54, third, true);
+  if (!p.lod) {
+    for (const s of sides) {
+      for (const y of s > 0 ? [-2.58, -.94, -.32, .30] : [-.94, -.32, .30]) {
+        sealDoor(p, s, y, 1.72, .56, .47);
+        p.lathe(body, 'brass', at(s * 1.241, y + .20, 1.82), mul(X, s), [[-.001, .035], [.009, .033], [.010, .014]], 12);
+      }
+      for (const x of [.21, .62, 1.095]) for (const z of [1.615, 1.985])
+        stud(p, body, at(s * x, 2.940, z), F, .009, 'brass');
+    }
+    for (let i = 0; i < 6; i++) {
+      const y = -2.55 + .612 * i;
+      for (const h of [2.17, 3.16]) for (const d of [-.24, .24]) stud(p, body, at(-1.253, y + d, h), mul(X, -1), .010, 'brass');
+      p.box(body, black, at(-1.257, y, 2.15), [.012, .068, .203]);
+      p.box(body, bright, at(-1.261, y, 3.131), [.008, .032, .536]);
+    }
+    // A folding serving shelf over the lockers. Its double stripe returns along the front.
+    p.box(body, 'plate', at(1.313, -1.02, 2.081), [.208, .048, 3.792], .012, counter);
+    p.box(body, bright, at(1.414, -1.02, 2.075), [.016, .058, 3.790], .007);
+    p.box(body, 'red', at(1.424, -1.02, 2.076), [.009, .026, 3.764]);
+    for (const y of [-2.656, -1.695, -.22, .64]) {
+      beam(p, body, 'alu', at(1.240, y, 1.955), at(1.391, y, 2.055), .024, .025);
+      p.box(body, 'alu', at(1.248, y, 2.00), [.022, .138, .054]);
+      stud(p, body, at(1.261, y, 1.955), X, .010, dark);
+    }
+    for (const y of [-2.885, .845]) for (const z of [2.165, 2.627, 3.136])
+      stud(p, body, at(1.264, y, z), X, .009, dark);
+  }
   // the roller blind over the hole, rolled up
   for (let i = 0; i < 3; i++) p.box(body, 'alu', at(1.185, -1.02, 3.205 - .052 * i), [.022, .046, 3.66], p.lod ? 0 : .008);
   // a chimney with a hat, a rail, a ladder
   const c = at(.62, -1.02, 0), n = p.count(28, 16, 8)!; p.lathe(body, 'alu', c, Y, [[3.52, .13], [3.56, .115], [3.58, .105], [4.16, .105], [4.16, .09], [4.0, .088]], n); p.lathe(body, black, c, Y, [[4.02, .09], [4.021, .001]], n); p.lathe(body, 'alu', c, Y, [[4.23, .001], [4.24, .20], [4.25, .185], [4.36, .02], [4.366, .001]], n);
   if (p.lod < 2) for (const q of [.3, 2.4, 4.5]) p.tube(body, dark, plus(c, [.1 * cos(q), 4.12, .1 * sin(q)]), plus(c, [.13 * cos(q), 4.25, .13 * sin(q)]), .008, 5);
   for (const s of sides) { pipe(p, body, 'alu', [at(s * 1.16, 1.0, 3.52), at(s * 1.16, .98, 3.67), at(s * 1.16, .90, 3.70), at(s * 1.16, -2.86, 3.70), at(s * 1.16, -2.94, 3.67), at(s * 1.16, -2.96, 3.52)], .016, p.count(24, 12, 6)!, p.count(8, 5, 3)!); if (p.lod < 2) for (const y of [.2, -.6, -1.4, -2.2]) p.tube(body, 'alu', at(s * 1.16, y, 3.53), at(s * 1.16, y, 3.70), .012, 6); }
-  for (const x of [-.2, .2]) pipe(p, body, 'alu', [at(x, -3.08, 2.72), at(x, -3.16, 2.77), at(x, -3.17, 3.70), at(x, -3.05, 3.80)], .016, p.count(16, 8, 4)!, p.count(8, 5, 3)!); for (const z of [2.85, 3.10, 3.35, 3.60]) p.tube(body, 'alu', at(-.2, -3.17, z), at(.2, -3.17, z), .013, p.count(8, 5, 3));
+  access(p, 3.54, true);
 }
 
 /** wheels on the roof, wheels at the back: it is the truck that has one of everything */
@@ -50,9 +78,14 @@ function spares(p: Press) {
   const g = new Press(min(2, p.lod + 1)); wheel(g, 'x', [0, 0, 0], 1, spec.radius, spec.tyre, .35); const flat: V[] = [Y, mul(X, -1), Z];
   for (const [i, y] of [-2.16, .20].entries()) {
     const name = 'strapped_tyres_' + (i ? 'F' : 'R'), o = at(0, y, 3.54); p.node(name, o); put(p, name, g, at(.05, y, 3.55 + spec.tyre), flat); put(p, name, g, at(-.05, y + .04, 3.55 + spec.tyre * 3 + .01), flat);
+    if (!p.lod) for (const x of [-.24, .24]) {
+      const buckle = at(x, y + .372, 3.56 + spec.tyre * 4 + .028);
+      p.box(name, black, buckle, [.088, .027, .132], .006);
+      p.box(name, bright, plus(buckle, Y, .018), [.074, .012, .064]);
+    }
     for (const x of [-.24, .24]) { const h = 3.56 + spec.tyre * 4 + .015, line: V[] = [at(x, y - .72, 3.545), at(x, y - .64, h), at(x, y + .68, h), at(x, y + .76, 3.545)]; for (let k = 0; k < 3; k++) beam(p, name, paint, line[k]!, line[k + 1]!, .06, .008, k === 1 ? Y : F, 0, third); }
   }
-  for (const s of sides) { put(p, body, g, at(s * .60, -3.10 - spec.tyre, 2.03), [Z, Y, mul(X, -1)]); p.tube(body, dark, at(s * .60, -3.06, 2.03), at(s * .60, -3.42, 2.03), .05, p.count(12, 7, 4), true); }
+  for (const s of sides) { put(p, body, g, at(s * .64, -3.10 - spec.tyre, 2.03), [Z, Y, mul(X, -1)]); p.tube(body, dark, at(s * .64, -3.06, 2.03), at(s * .64, -3.42, 2.03), .05, p.count(12, 7, 4), true); }
 }
 
 const WALL = .32, EDGE = 1.14, TOP = 2.108, HOOK = 3.12, SINK = [.76, -.41] as const;
@@ -62,11 +95,14 @@ function pot(p: Press, name: string, m: string, o: V, r: number, h: number, lid 
   for (const s of p.lod === 2 ? [] : sides) pipe(p, name, m, [[0, h * .75, s * r], [0, h * .78, s * (r + .035)], [0, h * .70, s * (r + .035)], [0, h * .62, s * r]].map(q => plus(o, q as V)), .007, p.count(10, 6, 3)!, p.count(6, 4, 3)!);
   if (lid) { p.lathe(name, m, o, Y, [[h + .004, r + .006], [h + .022, r * .7], [h + .032, .02], [h + .032, .0001]], n); egg(p, name, black, plus(o, Y, h + .05), .017, .015, .017, p.count(10, 6, 4), p.count(6, 4, 3)); }
 }
+// The grain carries through the boards on either side of the sink and out to the serving ledge.
+const counter: UV = ([x, h, d]) => [(512 + 120 * (2.97 - d)) / 1024, (478 + 65 * (x - WALL) + 150 * (TOP - h)) / 1024];
 function kitchen(p: Press) {
   const white = 'white', tile: UV = ([, y, z]) => [(-z + 2.97) / 1.924, (3.284 - y) / 1.924], room = [-2.97, .93] as const, mid = (WALL + EDGE) / 2, wide = EDGE - WALL, small = p.lod ? 0 : .008, n = p.count(20, 12, 6)!;
   p.skin(body, 'tiles', steps(2, ...room), [2.05, 3.284], (y, z) => at(WALL, y, z), X, tile, .95); for (const [y, f] of [[room[0], 1], [room[1], -1]] as const) p.skin(body, white, [WALL, 1.20], [2.05, 3.30], (x, z) => at(x, y, z), [0, 0, -f], undefined, .55); p.skin(body, white, [WALL, 1.20], [...room], (x, y) => at(x, y, 3.285), [0, -1, 0], undefined, .55); p.skin(body, black, [WALL, 1.20], [...room], (x, y) => at(x, y, 2.045), Y, undefined, .4);
   if (p.lod < 2) p.box(body, 'glow', at(.60, -1.0, 3.272), [.08, .02, 1.6], 0); // a strip light
-  const plank = (x: number, y: number, a: number, b: number) => p.box(body, 'wood', at(x, y, TOP - .028), [a, .056, b], small); plank(mid, -2.40, wide, 1.12); plank(mid, -.96, wide, .32); plank(mid, .06, wide, .20); plank(mid, .54, wide, .76); plank(EDGE - .03, -.41, .06, .78); plank(WALL + .06, -.41, .12, .78);
+  const plank = (x: number, y: number, a: number, b: number) => p.box(body, p.lod ? 'wood' : 'plate', at(x, y, TOP - .028), [a, .056, b], small, p.lod ? undefined : counter);
+  plank(mid, -2.40, wide, 1.12); plank(mid, -.96, wide, .32); plank(mid, .06, wide, .20); plank(mid, .54, wide, .76); plank(EDGE - .03, -.41, .06, .78); plank(WALL + .06, -.41, .12, .78);
   // the sink itself
   const ring = rounded(1, 1, .2, p.count(4, 2, 1)!), line = [...ring, ring[0]!], rows: [number, number][] = [[1.06, 2.112], [1, 2.116], [.96, 2.100], [.92, 1.93], [.80, 1.91], [.001, 1.905]]; p.skin(body, bright, line.map((_, i) => i), rows.map((_, i) => i), (i, j) => { const [k, z] = rows[j]!, q = line[i]!; return at(SINK[0] + q[0] * .30 * k, SINK[1] + q[1] * .36 * k, z); }, (i, j) => j < 2 ? Y : unit(at(-line[i]![0], -line[i]![1], j > 3 ? 3 : .3)), undefined, 1, true);
   const [sx, sy] = SINK; pipe(p, body, bright, [at(WALL + .07, sy, 2.10), at(WALL + .07, sy, 2.34), at(WALL + .13, sy, 2.45), at(WALL + .25, sy, 2.45), at(WALL + .31, sy, 2.34)], .017, p.count(24, 12, 6)!, p.count(10, 6, 4)!); if (p.lod < 2) for (const d of [-.13, .13]) p.lathe(body, bright, at(WALL + .07, sy + d, 2.105), Y, [[0, .030], [.02, .030], [.03, .012], [.06, .012], [.065, .026], [.08, .026], [.085, .001]], p.count(14, 8, 5)!);
@@ -78,14 +114,20 @@ function kitchen(p: Press) {
   p.tube(body, bright, at(.92, -2.80, HOOK), at(.92, -.02, HOOK), .012, p.count(9, 6, 4)); for (const y of [-2.75, -1.4, -.06]) p.tube(body, bright, at(.92, y, HOOK), at(.92, y, 3.285), .008, p.count(6, 4, 3));
   for (const [i, [y, r, m]] of ([[-2.60, .150, black], [-2.24, .120, 'copper'], [-1.93, .095, bright], [-1.05, .135, 'copper'], [-.74, .105, black]] as const).entries()) {
     const name = 'wobble_pan_' + (i + 1), o = at(.92, y, HOOK), c = plus(o, Y, -.20 - r), h = m === black ? 'wood' : black; p.node(name, o); p.lathe(name, m, c, X, [[-.02, .0001], [-.02, r * .85], [.022, r], [.022, r - .008], [-.008, r * .82], [-.008, .0001]], p.count(28, 16, 8)!);
+    if (!p.lod) {
+      p.lathe(name, bright, c, X, [[.015, r - .005], [.021, r + .002], [.025, r], [.025, r - .009]], 22);
+      for (const t of [.033, .069, .151]) stud(p, name, plus(c, [.010, r + t, 0]), X, .005, 'brass');
+      p.lathe(name, m, c, X, [[-.008, r * .66], [-.003, r * .66], [-.003, r * .62]], 18);
+    }
     p.box(name, h, plus(c, [.004, r + .085, 0]), [.012, .19, .026], small); if (p.lod < 2) pipe(p, name, bright, [plus(o, [.01, -.035, 0]), plus(o, [.012, .006, 0]), plus(o, [0, .018, 0]), plus(o, [-.014, .004, 0])], .004, 8, 4);
   }
   const name = 'wobble_spoons', o = at(.92, -.44, HOOK); p.node(name, o); for (const y of [-.52, -.44, -.36]) p.tube(name, bright, at(.92, y, HOOK), at(.92, y, 2.82), .006, p.count(6, 4, 3)); egg(p, name, bright, at(.92, -.52, 2.79), .022, .030, .030, p.count(10, 6, 4), p.count(6, 4, 3)); p.box(name, bright, at(.92, -.44, 2.785), [.005, .09, .056], 0); if (p.lod < 2) for (const d of [-.012, 0, .012]) p.tube(name, bright, at(.92, -.36 + d, 2.83), at(.92, -.36 + d, 2.76), .003, 4);
   // mugs and tins on the shelf
   p.box(body, 'wood', at(WALL + .10, -.95, 2.72), [.20, .028, 3.40], small); for (const [i, m] of ['red', white, 'yellow', 'green', white, 'red'].entries()) { const q = at(WALL + .11, -.30 + .14 * i, 2.735), k = p.count(14, 8, 5)!; p.lathe(body, m, q, Y, p.lod === 2 ? [[0, .038], [.09, .040], [.09, .001]] : [[0, .001], [0, .036], [.01, .040], [.09, .040], [.09, .036], [.015, .035], [.015, .001]], k); if (p.lod < 2) pipe(p, body, m, [[0, .075, -.038], [0, .065, -.066], [0, .03, -.064], [0, .02, -.038]].map(v => plus(q, v as V)), .005, 8, 4); }
   for (const [y, h] of [[-2.42, .165], [-2.28, .125], [-2.15, .095]] as const) p.lathe(body, 'brass', at(WALL + .10, y, 2.735), Y, [[0, .001], [0, .050], [.01, .054], [h, .054], [h, .056], [h + .025, .056], [h + .027, .001]], n);
-  // what there is today; a curtain
-  p.box(body, 'wood', at(WALL + .02, -1.48, 2.98), [.03, .42, .58], small); p.skin(body, 'tiles', [0, 1], [0, 1], (u, v) => at(WALL + .037, -1.75 + .54 * u, 3.17 - .38 * v), X, (_, u, v) => [.02 + .44 * u, .66 + .31 * v]);
+  // Keep the menu below the rolled shutter and above the shelf.
+  p.box(body, 'wood', at(WALL + .015, -1.48, 2.943), [.042, .364, .58], small);
+  p.skin(body, 'tiles', [0, 1], [0, 1], (u, v) => at(WALL + .037, -1.75 + .54 * u, 3.109 - .332 * v), X, (_, u, v) => [.02 + .44 * u, .66 + .31 * v]);
   for (let i = 0; i < 9; i++) for (const f of [1, -1]) drape(p, body, i % 2 ? white : 'red', [.42 + .048 * i, .444 + .048 * i, .468 + .048 * i], [3.24, 2.65, 2.12], (y, z) => at(1.13 + .016 * sin((y - .42) / .048 * PI) + .003 * f, y, z), [f, 0, 0], undefined, f < 0 ? .6 : 1);
 }
 

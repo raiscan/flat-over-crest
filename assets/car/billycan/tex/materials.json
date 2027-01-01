@@ -188,21 +188,6 @@
    0.02
   ]
  },
- "interior": {
-  "base": [
-   1,
-   1,
-   1
-  ],
-  "roughness": 0.6,
-  "metallic": 0,
-  "clearcoat": 0,
-  "textures": {
-   "color": "interior_col.webp",
-   "normal": "interior_nrm.jpg",
-   "roughness": "interior_rgh.webp"
-  }
- },
  "dash": {
   "base": [
    1,
@@ -231,6 +216,17 @@
   ],
   "roughness": 0.105,
   "clearcoat": 1
+ },
+ "saddle": {
+  "base": [
+   1,
+   1,
+   1
+  ],
+  "textures": {
+   "color": "saddle_col.webp"
+  },
+  "roughness": 0.59
  },
  "brass": {
   "base": [

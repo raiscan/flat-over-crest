@@ -4,4 +4,4 @@ A tiny hatch of the 1960s in rallycross trim, dressed like a tin of biscuits: br
 
 - **Seat:** eye x 0.31, y 1.06, z 0.22 (game axes); steering 30 degrees. **Pipe:** one, x -0.16, y 0.205, z 1.565.
 - **The jokes are parts of the car:** the roof has the rolled rim of a lid, the grille is pressed with rows of holes in a scalloped frame, the small dial shows the temperature of the TEA.
-- Weighs 1.28 MB in the finished game; 154,000 triangles.
+- The full model has 155,986 triangles. With the smaller models and its own pictures it adds 0.76 MB to the game.

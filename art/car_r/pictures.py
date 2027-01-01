@@ -22,12 +22,22 @@ def livery_mask():
     im = Image.new('RGB', (N, N), ONE); banded(im, BANDS, TWO, ONE)
     for ch in (R_, L_): ch.zone(im, ((-.42, .11), (1.72, .19)), [([(1.72, .100), (1.72, .180), (-.38, .180), (-.40, .100)], THREE)], ONE)
     T_.zone(im, ((-.82, .55), (.82, 1.72)), [([(s * x, y) for x, y in ((.440, 1.70), (.462, 1.70), (.452, 1.05), (.442, .62), (.420, .62), (.430, 1.05))], THREE) for s in (-1, 1)], ONE); T_.zone(im, ((-.82, -1.79), (.82, -1.53)), [([(-.82, -1.530), (.82, -1.530), (.82, -1.80), (-.82, -1.80)], TWO)], ONE)
-    F_.zone(im, ((-.81, .11), (.81, .175)), [([(-.81, .10), (.81, .10), (.81, .170), (-.81, .170)], THREE)], ONE); save_mask(im)
+    F_.zone(im, ((-.81, .11), (.81, .175)), [([(-.81, .10), (.81, .10), (.81, .170), (-.81, .170)], THREE)], ONE)
+    # A sliver of the band colour follows the two humps. The five glowing
+    # bands on the spine have their own phase map and stay exactly as drawn.
+    slashes = []
+    for s in (-1, 1):
+        for start, end, w, outer in ((.425, 1.511, .048, .555), (.638, 1.298, .017, .631)):
+            slashes.append(([(s * x, y) for x, y in ((outer, start), (outer-.027, .91),
+                                                       (.487 + outer-.555, end), (outer-.027+w, .91))], TWO))
+    for shape, colour in slashes:
+        ImageDraw.Draw(im).polygon([T_.pt(*p) for p in shape], fill=colour)
+    save_mask(im)
 
 
 def paint_nrm():
-    """red and green: the edges of the boards stand a hair above the paint. Blue and alpha: the bands glow like a firefly, and the pulse runs through them to the tail (src/gfx/ribbons.ts): an arrow for every point, as long as the light is strong"""
-    n = raised(); s = n.width; on = []
+    """red and green: the rivets, shut lines and slots in the panels. Blue and alpha: the bands glow like a firefly, and the pulse runs through them to the tail (src/gfx/ribbons.ts): an arrow for every point, as long as the light is strong"""
+    n = presswork(panelwork); s = n.width; on = []
     for b in BANDS: im = Image.new('RGB', (N, N)); banded(im, [b], (255, 255, 255), (0, 0, 0)); on.append(im.getchannel(0).resize((s, s), Image.LANCZOS))
     two = [Image.new('L', (s, s), 128) for _ in range(2)]
     for k, m in enumerate(on): [w.paste(round(128 + 127 * .62 * f(-k * 2 * math.pi / 5)), (0, 0), m) for w, f in zip(two, (math.cos, math.sin))]
@@ -44,10 +54,36 @@ def bottle(s):
     mid(im, fit(text_img('NO BITE', 120, ink, XB), w=52 * u), 50 * u, 80 * u); return im.resize((s, s), Image.LANCZOS)
 
 
+def panelwork(im):
+    # Quarter turns follow the removable wheel pods. Keep the vents by
+    # the front outlets, clear of the player's stickers on the rear flanks.
+    for s in (-1, 1):
+        fasteners(im, T_, [(s * x, y) for x, y in ((.402, .78), (.407, 1.05), (.412, 1.31), (.416, 1.49))], .023)
+    for ch in (R_, L_):
+        fasteners(im, ch, [(a, .205) for a in (-.197, -.098, 0, .098, .197, .310, .445)])
+        joint(im, ch, [(-.205, .277), (-.123, .281), (.232, .281), (.280, .380)], .004)
+        louvres(im, ch, (.235, .426), .096, 4, .023, -.20)
+
+
+def works_print(im):
+    panelwork(im)
+    # A live timing mark and a fan count beside the canopy.
+    for ch in (R_, L_):
+        ch.paste(im, text_img('THIMBLE', 120, (*LIME, 255), XBI, track=14), -.015, .622, w=.241)
+        ch.paste(im, sign('2 FANS', 80, K, (*LIME, 255), CBI, .24), .236, .541, w=.115)
+    T_.paste(im, text_img('MIDGE', 140, W, XBI, track=22), 0, 1.326, w=.395, rot=180)
+    for s in (-1, 1):
+        for k in range(4):
+            coachline(im, T_, [(s * (.132 - .021*k), 1.396), (s * (.093 - .021*k), 1.451)],
+                      .014, (*LIME, 255))
+        B_.paste(im, sign('HIGH VOLTS', 90, K, (*AMBER, 255), CB, .20), s * .591, .687, w=.180)
+
+
 def livery_decals():
     im = Image.new('RGBA', (N, N), (0, 0, 0, 0)); d = ImageDraw.Draw(im); b = board(DOOR_WH, 'THE ISLAND LAP', 'WIND IT UP AND LET GO', LIME); f = board(NOSE_WH, 'THIMBLE', 'MIND THE MIDGE', LIME); pot = bottle(400)
     for ch in (R_, L_): ch.paste(im, b, *DOOR_AT, w=DOOR_WH[0]); ch.paste(im, pot, -.350, .585, w=.140, rot=-6 if ch is R_ else 6); ch.paste(im, sign('DECKCHAIR RADIO', 60, W, (24, 24, 27, 255), CBI), -.010, .2480, h=.034)
     T_.paste(im, f, *NOSE_AT, w=NOSE_WH[0], rot=180); B_.paste(im, text_img('MIDGE', 150, W, XBI, stroke=12, stroke_fill=K, track=90), 0, 1.1750, h=.074)      # the name stands on the flap of the wing, to be read from behind
+    works_print(im)
     save_decals(im)
 
 

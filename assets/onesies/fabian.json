@@ -130,7 +130,10 @@
    0.087
   ],
   "roughness": 0.84,
-  "metallic": 0
+  "metallic": 0,
+  "textures": {
+   "normal": "felt_nrm.jpg"
+  }
  },
  "shrimp": {
   "base": [
@@ -167,5 +170,12 @@
   ],
   "roughness": 0.12,
   "metallic": 0.62
+ },
+ "webbing": {
+  "roughness": 0.81,
+  "textures": {
+   "color": "webbing.webp",
+   "normal": "webbing_nrm.jpg"
+  }
  }
 }

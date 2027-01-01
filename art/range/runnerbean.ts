@@ -1,12 +1,12 @@
 /** A very small boot. Everything that wouldn't go in has to go on top. */
 import { Press, type UV, type V, X, Y, Z, plus, steps } from './press.ts';
 import { sides, body, chrome, black, dark } from './touring.ts';
-import { rail } from './open.ts';
+import { plate, rail } from './open.ts';
 import { small } from './small.ts';
 import { crew } from './crew.ts';
 
 const { sin, cos, PI } = Math;
-const cloth: UV = ([x, y, z]) => [.5 + x * .8 + z * .31, .1 + (y - 1.35) * .68 + z * .184];
+const cloth: UV = ([x, y, z]) => [.5 + (x - .055) * 3.25 + z * 1.36, (2.31 - y) * 3.25 + z * 1.91];
 function upholstery(p: Press) {
   const n = 'chair', x = .055, count = p.count(16, 10, 6), fine = !p.lod, far = p.lod === 2;
   p.node(n, [x, 1.37, .267]);
@@ -18,10 +18,19 @@ function upholstery(p: Press) {
   for (const s of sides) {
     const a = x + .34 * s;
     cushion([a, 1.739, .258], [.172, .405, .683], .076);
-    p.lathe(n, 'damask', [a, 1.936, .214], Z, [[-.381, .003], [-.376, .085], [-.341, .117], [.321, .117], [.369, .066], [.369, .003]], count, cloth);
+    p.lathe(n, 'damask', [a, 1.936, .214], Z, [[-.381, .003], [-.376, .085], [-.341, .117], [.321, .117], [.369, .066], [.369, .003]], count,
+      ([, , z], u) => [z * 3.25, 2 * u]);
     if (!far) {
       p.tube(n, 'brass', [a, 1.936, -.165], [a, 1.936, -.179], .023, count, true);
       rail(p, n, 'mustard', .006, steps(count, 0, PI * 2).map(t => [a + .097 * cos(t), 1.936 + .097 * sin(t), -.146]));
+      // Piping runs down the wings and around the sprung cushion. Tack heads catch the sun.
+      rail(p, n, 'mustard', .006, [[a, 1.619, -.071], [a, 1.737, -.089], [a, 1.814, -.073]]);
+      rail(p, n, 'mustard', .005, [[x + s * .288, 1.69, -.05], [x + s * .255, 1.69, -.113], [x, 1.69, -.113]]);
+      rail(p, n, 'mustard', .006, [[x + s * .369, 1.557, .581], [x + s * .369, 2.26, .669], [x + s * .336, 2.363, .727], [x, 2.363, .736]]);
+      if (fine) for (const t of steps(10, 0, PI * 2).slice(1)) {
+        const at: V = [a + .074 * cos(t), 1.936 + .074 * sin(t), -.16];
+        p.lathe(n, 'brass', at, Z, [[-.009, .001], [-.007, .007], [.002, .007]], 6);
+      }
       for (const f of sides) {
         p.lathe(n, 'hide', [a, 1.342, .259 + f * .289], Y, [[0, .044], [.036, .043], [.075, .025], [.12, .06]], count);
         p.tube(body, chrome, [.604 * s, 1.288, .262 + f * .426], [.604 * s, 1.358, .262 + f * .426], .014);
@@ -64,7 +73,8 @@ function shopping(p: Press) {
   }
   // A roll of carpet with a fringe and a spiral of underlay at each end.
   const roll: V = [-.072, 1.511, .836];
-  p.lathe(body, 'wax', roll, X, [[-.597, .002], [-.597, .144], [.597, .144], [.597, .002]], k);
+  p.lathe(body, far ? 'wax' : 'carpet', roll, X, [[-.597, .002], [-.597, .144], [.597, .144], [.597, .002]], k,
+    far ? undefined : ([x], u) => [(x - roll[0]) / 1.2 + .5, 2 * u]);
   for (const s of sides) {
     for (const x of [.227, .498]) p.lathe(body, x > .4 ? 'mustard' : 'cord', roll, X, [[x * s - .013, .146], [x * s + .013, .146]], k);
     if (!fine) continue;
@@ -90,6 +100,10 @@ function shopping(p: Press) {
     if (!far) {
       ball('cord', s * .13, .447, .029, .036, .036, .028);
       ball(black, s * .06, .366, .121, .015);
+      if (fine) {
+        ball('wool', s * .06 - .004, .372, .132, .004);
+        rail(p, toy, black, .003, [[lap[0], 1.974, 1.023], [lap[0], 1.942, 1.026], [lap[0] + s * .023, 1.95, 1.025]]);
+      }
       ball('hide', s * .126, .139 + .032 * s, .023, .056, .085, .057);
       ball('cord', s * .093, .018, .163, .043, .046, .019);
     }
@@ -171,7 +185,16 @@ await small({
   finish(p) {
     p.box(body, chrome, [0, .538, -1.481], [.743, .252, .038], p.lod ? 0 : .018);
     p.box(body, black, [0, .538, -1.497], [.703, .213, .019], p.lod ? 0 : .009);
-    for (let i = -3; i <= 3; i++) p.box(body, chrome, [0, .538 + .028 * i, -1.509], [.702, .009, .011]);
+    for (let i = -3; i <= 3; i++) p.box(body, chrome, [0, .538 + .028 * i, -1.509], [.702, .009, .014], 0, undefined, [X, [0, .94, .342], [0, -.342, .94]]);
+    if (p.lod < 2) {
+      for (let i = -5; i <= 5; i++) p.box(body, dark, [i * .059, .538, -1.507], [.008, .204, .007]);
+      plate(p, body, [0, .558, -1.523], .088, -1, true);
+      for (const s of sides) {
+        const latch: V = [s * .282, .363, 1.509];
+        p.box('bootlid', chrome, latch, [.08, .021, .046], .008);
+        p.tube('bootlid', chrome, plus(latch, X, -.027), plus(latch, X, .027), .014, 8, true);
+      }
+    }
     p.box('bootlid', chrome, [0, .727, 1.508], [.202, .032, .046], p.lod ? 0 : .014);
     upholstery(p); shopping(p); errands(p);
     crew(p, 'roof', 'tweed');

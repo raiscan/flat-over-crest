@@ -329,19 +329,22 @@
  },
  "wicker": {
   "base": [
-   0.478,
-   0.218,
-   0.062
+   1,
+   1,
+   1
   ],
-  "roughness": 0.77
+  "textures": {
+   "color": "willow.webp"
+  },
+  "roughness": 0.78
  },
  "cane": {
   "base": [
-   0.742,
-   0.394,
-   0.14
+   0.512,
+   0.249,
+   0.09
   ],
-  "roughness": 0.64
+  "roughness": 0.63
  },
  "paper": {
   "base": [

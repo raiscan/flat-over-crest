@@ -284,20 +284,23 @@
  },
  "alloy": {
   "base": [
-   0.6,
-   0.6,
-   0.59
+   0.261,
+   0.258,
+   0.244
   ],
-  "roughness": 0.34,
-  "metallic": 0.88
+  "roughness": 0.32,
+  "metallic": 0.78
  },
  "wood": {
   "base": [
-   0.42,
-   0.235,
-   0.095
+   1,
+   1,
+   1
   ],
-  "roughness": 0.55
+  "roughness": 0.52,
+  "textures": {
+   "color": "oak.webp"
+  }
  },
  "fringe": {
   "base": [

@@ -5,6 +5,8 @@ sys.path.insert(0, HERE)
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops, ImageMath
 import layout as LY
 import livery as LV
+sys.path.insert(1, os.path.dirname(HERE))
+import rally_fasteners as fasteners
 
 OUT = HERE + '/out/tex/'
 os.makedirs(OUT, exist_ok=True)
@@ -94,11 +96,15 @@ class Chart:
 
 
 R_, L_, T_, F_, B_ = Chart('R'), Chart('L'), Chart('T'), Chart('F'), Chart('B')
+STUDS = fasteners.arches((1.255, .418), (-1.255, .418), .325, 8, 162, 15, .019)
+PINS = (.500, 1.800, .092, 76)  # x, y, plate width, angle in the bonnet chart
 
 
 # ------------------------------------------------------------------ livery mask
 def livery_mask():
-    im = LV.paint_mask(Chart, N); im.save(OUT + 'livery_mask.png', optimize=False, compress_level=6); return im
+    im = LV.paint_mask(Chart, N)
+    im.quantize(256, method=Image.MEDIANCUT, dither=0).save(OUT + 'livery_mask.png', optimize=True)
+    return im
 
 
 # ------------------------------------------------------------------ decals
@@ -177,7 +183,9 @@ def livery_decals():
     for ch in (R_, L_):
         ch.poly(d, [(-0.178, 0.935), (-0.178, 1.380), (-0.262, 1.380), (-0.262, 0.935)], (9, 9, 10, 255))       # blacked-out middle pillar
         ch.paste(im, plate, 0.245, 0.612, w_m=0.50)
-        ch.paste(im, big, -0.520, 0.730, w_m=0.53)
+        ch.paste(im, big, -.520, .730, w_m=.533)
+        ch.paste(im, LV.mask(340, K, W), 1.126, .826, h_m=.155)
+        fasteners.studs(im, ch, STUDS)
         for yy, a in ((0.52, VEL()), (0.12, FER()), (-0.30, BRA())): ch.paste(im, a, yy, 0.268, h_m=0.062)
         ch.paste(im, TARN(), -1.965, 0.330, w_m=0.155)
         ch.paste(im, TOR(), 1.865, 0.470, w_m=0.150)
@@ -191,14 +199,17 @@ def livery_decals():
     rp = Image.new('RGBA', (760, 640), (0, 0, 0, 0)); ImageDraw.Draw(rp).rounded_rectangle([0, 0, 759, 639], radius=26, fill=(247, 246, 241, 255), outline=(12, 12, 14, 255), width=9)
     T_.paste(im, rp, 0.0, -0.570, w_m=0.66, rot=-90)
     band = Image.new('RGBA', (1060, 92), (12, 12, 14, 255)); t = fit_h(wordmark(80, W), 60); band.alpha_composite(t, ((1060 - t.width) // 2, 16)); T_.paste(im, band, 0.0, 0.066, w_m=1.02, rot=90)
-    T_.paste(im, LV.mask(760, W, K), 0.0, 1.590, h_m=0.225, rot=90); T_.paste(im, LV.oni(260, W, K, e=0.100), 0.0, 1.822, w_m=0.450, rot=90)
+    fasteners.keepers(im, T_, *PINS, W)
+    T_.paste(im, LV.mask(760, W, K), 0.0, 1.590, h_m=.235, rot=90); T_.paste(im, LV.oni(260, W, K, e=0.100), 0.0, 1.822, w_m=0.450, rot=90)
     T_.paste(im, sponsor('VELTREX', 70, K, (247, 246, 241, 255), XBI), 0.300, 1.585, w_m=0.205, rot=90)
     T_.paste(im, wordmark(110, K), 0.0, -1.700, w_m=0.66, rot=-90)
     # nose
     F_.paste(im, KES(), -0.640, 0.532, w_m=0.180); F_.paste(im, TARN(), 0.640, 0.532, w_m=0.120); F_.paste(im, arrow(80), 0.560, 0.284, h_m=0.036)
     # tail: the name, big enough for the car behind
     B_.paste(im, LV.oni(420, K, W, e=0.075), 0.0, 0.526, w_m=0.500)
-    B_.paste(im, FER(), -0.535, 0.575, w_m=0.215); B_.paste(im, TOR(), 0.535, 0.575, w_m=0.215); B_.paste(im, arrow(80), -0.500, 0.395, h_m=0.055)
+    B_.paste(im, FER(), -0.535, 0.575, w_m=0.215); B_.paste(im, TOR(), 0.535, 0.575, w_m=0.215)
+    B_.paste(im, arrow(80, W), -.500, .427, h_m=.065)
+    B_.paste(im, arrow(80, K), -.500, .427, h_m=.049)
     B_.paste(im, wordmark(90, K), 0.0, 0.862, w_m=0.270)
     # wing: the maker's name on top and underneath, a mask on each end plate
     WT.paste(im, wordmark(170, W), 0.0, LY.WY + 0.018, w_m=0.90)
@@ -207,7 +218,7 @@ def livery_decals():
     # mud flap print (opaque panel, 6 px of bleed all round)
     u0, v0, u1, v1 = LY.FLAPS; x0, y1 = px((u0, v0)); x1, y0 = px((u1, v1)); fw, fh = int(round(x1 - x0)) + 12, int(round(y1 - y0)) + 12
     fp = Image.new('RGBA', (fw, fh), (196, 22, 28, 255)); tt = fit_h(LV.oni(120, W), int(fh * 0.62)); fp.alpha_composite(tt, ((fw - tt.width) // 2, (fh - tt.height) // 2)); im.alpha_composite(fp, (int(round(x0)) - 6, int(round(y0)) - 6))
-    im.save(OUT + 'livery_decals.webp', quality=92, method=4)
+    im.save(OUT + 'livery_decals.webp', quality=90, method=6)
     return im
 
 
@@ -406,22 +417,15 @@ def suit():
 
 
 def paint_nrm():
-    """Fine unmodelled panel detail: rivets round the arch flares, bonnet-pin plates, tape edges on the roof vent."""
+    """Rivets around the arch flares and sill, pressed plates under the bonnet pins."""
     s = 2048; k = s / N
     hgt = Image.new('L', (s, s), 128); d = ImageDraw.Draw(hgt)
     for ch in (R_, L_):
-        for yw in (1.255, -1.255):
-            for a in range(8, 173, 11):
-                r = 0.392 + 0.026
-                y = yw + r * math.cos(math.radians(a)); z = 0.325 + r * math.sin(math.radians(a))
-                x0, y0 = ch.pt(y, z)
-                d.ellipse([x0 * k - 3.2, y0 * k - 3.2, x0 * k + 3.2, y0 * k + 3.2], fill=190)
+        fasteners.press_studs(d, ch, k, STUDS)
         for y in [0.9 - i * 0.12 for i in range(16)]:
             x0, y0 = ch.pt(y, 0.335)
             d.ellipse([x0 * k - 2.6, y0 * k - 2.6, x0 * k + 2.6, y0 * k + 2.6], fill=185)
-    for sx in (-1, 1):
-        x0, y0 = T_.pt(sx * 0.47, 1.83)
-        d.rounded_rectangle([x0 * k - 22, y0 * k - 22, x0 * k + 22, y0 * k + 22], radius=5, fill=150)
+    fasteners.press(hgt, T_, k, *PINS)
     save_nrm(normal_from_height(hgt.filter(ImageFilter.GaussianBlur(0.9)), 3.0), 'paint_nrm.jpg')
 
 
@@ -469,8 +473,8 @@ def materials_json():
         'trim': dict(base=[0.012, 0.012, 0.013], roughness=0.5, metallic=0.0, clearcoat=0.0),
         'metal_bright': dict(base=[0.80, 0.80, 0.82], roughness=0.25, metallic=1.0, clearcoat=0.0, textures=dict(color='metal_col.webp', normal='metal_nrm.jpg', roughness='metal_rgh.webp'),
                              note='sheet metal, brushed metal and plain metals for the cabin; the four corners of the picture hold the old plain colour, all outside parts look there'),
-        'metal_dark': dict(base=[0.09, 0.09, 0.10], roughness=0.45, metallic=1.0, clearcoat=0.0),
-        'rim': dict(base=[0.82, 0.82, 0.80], roughness=0.35, metallic=0.0, clearcoat=0.5),
+        'metal_dark': dict(base=[0.107, 0.113, 0.127], roughness=0.31, metallic=1.0, clearcoat=0.0),
+        'rim': dict(base=[0.80, 0.796, 0.766], roughness=0.25, metallic=0.0, clearcoat=0.5, road=[.402, .419, .441, .314, .67]),
         'tyre': dict(base=[1, 1, 1], roughness=0.85, metallic=0.0, clearcoat=0.0, textures=dict(color='tyre_col.webp', normal='tyre_nrm.jpg', roughness='tyre_rgh.webp')),
         'disc': dict(base=[0.40, 0.38, 0.36], roughness=0.32, metallic=1.0, clearcoat=0.0),
         'caliper': dict(base=[0.55, 0.015, 0.015], roughness=0.35, metallic=0.0, clearcoat=0.5),
@@ -478,17 +482,17 @@ def materials_json():
         'lamp_glass': dict(base=[0.96, 0.96, 0.96], roughness=0.02, metallic=0.0, clearcoat=0.0, opacity=0.15, textures=dict(normal='lamp_flute_nrm.jpg'), note='uv = metres x 6 across the car; fine vertical prism ribs, about 5 mm pitch, keep the strength low (0.3)'),
         'mirror': dict(base=[0.9, 0.9, 0.9], roughness=0.02, metallic=1.0, clearcoat=0.0),
         'lamp_reflector': dict(base=[0.93, 0.93, 0.93], roughness=0.06, metallic=1.0, clearcoat=0.0),
-        'lamp_head': dict(base=[1.0, 0.95, 0.85], roughness=0.2, metallic=0.0, clearcoat=0.0, emissive=[1.0, 0.93, 0.80]),
+        'lamp_head': dict(base=[0.934, 0.954, 0.994], roughness=0.165, metallic=0.0, clearcoat=0.0, emissive=[1.0, 0.93, 0.80]),
         'lamp_drive': dict(base=[1.0, 0.97, 0.90], roughness=0.2, metallic=0.0, clearcoat=0.0, emissive=[1.0, 0.96, 0.88]),
-        'lamp_tail': dict(base=[0.30, 0.008, 0.008], roughness=0.25, metallic=0.0, clearcoat=0.6, emissive=[1.0, 0.03, 0.02]),
-        'lamp_brake': dict(base=[0.36, 0.010, 0.008], roughness=0.25, metallic=0.0, clearcoat=0.6, emissive=[1.0, 0.04, 0.02]),
+        'lamp_tail': dict(base=[0.231, 0.003, 0.012], roughness=0.17, metallic=0.0, clearcoat=0.6, emissive=[1.0, 0.03, 0.02]),
+        'lamp_brake': dict(base=[0.577, 0.012, 0.007], roughness=0.16, metallic=0.0, clearcoat=0.6, emissive=[1.0, 0.04, 0.02]),
         'lamp_reverse': dict(base=[0.46, 0.46, 0.47], roughness=0.25, metallic=0.0, clearcoat=0.6, emissive=[1.0, 1.0, 0.95]),
-        'lamp_indicator': dict(base=[0.72, 0.26, 0.01], roughness=0.25, metallic=0.0, clearcoat=0.6, emissive=[1.0, 0.45, 0.02]),
+        'lamp_indicator': dict(base=[0.911, 0.196, 0.009], roughness=0.18, metallic=0.0, clearcoat=0.6, emissive=[1.0, 0.45, 0.02]),
         'interior': dict(base=[1, 1, 1], roughness=0.55, metallic=0.0, clearcoat=0.0, textures=dict(color='interior_col.webp', normal='interior_nrm.jpg', roughness='interior_rgh.webp')),
         'dash': dict(base=[1, 1, 1], roughness=0.7, metallic=0.0, clearcoat=0.0, textures=dict(color='dash_col.webp', roughness='dash_rgh.webp')),
         'suede': dict(base=[0.020, 0.020, 0.022], roughness=0.97, metallic=0.0, clearcoat=0.0),
         'harness': dict(base=[0.78, 0.045, 0.035], roughness=0.8, metallic=0.0, clearcoat=0.0),
-        'cage': dict(base=[0.76, 0.755, 0.72], roughness=0.40, metallic=0.0, clearcoat=0.3),
+        'cage': dict(base=[0.635, 0.646, 0.674], roughness=0.295, metallic=0.0, clearcoat=0.3),
         'suit': dict(base=[1, 1, 1], roughness=0.85, metallic=0.0, clearcoat=0.0, textures=dict(color='suit_col.webp', normal='suit_nrm.jpg', roughness='suit_rgh.webp')),
         'helmet': dict(base=[0.85, 0.85, 0.83], roughness=0.2, metallic=0.0, clearcoat=0.8),
         'visor': dict(base=[0.01, 0.01, 0.012], roughness=0.03, metallic=0.0, clearcoat=1.0, opacity=0.8),

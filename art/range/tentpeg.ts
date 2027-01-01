@@ -1,8 +1,8 @@
 /** Tanigawa Tent Peg. The tailgate carries a full-size spare to the right of the latch. */
 import { dye } from './cabin.ts';
 import { type V, X, Y, Z, mul, plus, steps } from './press.ts';
-import { make, sides, body, black, chrome, dark } from './touring.ts';
-import { band, bowl, enamel } from './coach.ts';
+import { make, sides, body, black, chrome, dark, badgeUV } from './touring.ts';
+import { band, bowl, enamel, intake } from './coach.ts';
 
 const { max, sin, cos, PI } = Math;
 const spare: V = [.109, 1.033, 2.049];
@@ -53,11 +53,9 @@ await make({
     p.box('lamp_pod', dark, [0, 1.899, -.251], [1.219, .038, .086], p.lod ? 0 : .011);
     for (const s of sides) p.box('lamp_pod', black, [s * .554, 1.854, -.251], [.093, .078, .132], p.lod ? 0 : .019);
     band(p, car, .326, .121, dark);
-    for (const y of [.781, .877, .973]) {
-      const v = (u: number, t: number) => car.nose(.519 * u, y + t, .019);
-      p.skin(body, black, steps(12, -1, 1), [-.034, .034], v, out);
-      p.skin(body, chrome, steps(12, -1, 1), [.027, .033], (u, t) => plus(v(u, t), Z, -.008), out);
-    }
+    // Three horizontal cooling slots lie behind the bright bars.
+    for (const y of [.781, .877, .973])
+      intake(p, body, (u, v) => car.nose(.519 * u, y + .07 * (v - .5), .013), 0, chrome, .021);
     enamel(p, car, .884, .136, .044);
     // The wide shoulders are flat at the top and turn down sharply at the outer edge.
     for (const s of sides) {
@@ -77,7 +75,15 @@ await make({
       car.lens(p, -1, s, .877, .988, () => .886, () => .103, 'lamp_indicator', .023, 5);
       p.skin(nose, black, 7, 1, (u, v) => car.nose(s * (.481 + .479 * u), .452 + .221 * v, .039), out);
       bowl(p, car.nose(s * .676, .565, .071), axis, .077, 'lamp_reflector', nose);
-      p.box('guard', 'caliper', [s * .359, .344, -2.002], [.045, .119, .042], .013);
+      const eye: V = [s * .359, .353, -2.002];
+      p.lathe('guard', 'caliper', eye, out, [[-.024, .031], [-.024, .052], [.006, .054], [.017, .046], [.017, .028], [-.024, .031]], p.count(16, 10, 7));
+      p.tube('guard', dark, plus(eye, Y, .042), plus(eye, [0, .042, .143]), .016, 7);
+      if (!p.lod) {
+        // Raised ribs and plated ends on the step.
+        for (const z of steps(7, -.45, .45))
+          p.box(body, chrome, [s * .929, .332, z], [.052, .012, .017], .003);
+        for (const z of [-.729, .729]) p.lathe(body, chrome, [s * .929, .298, z], mul(Z, Math.sign(z)), [[-.042, .039], [0, .039], [.005, .032]], 10);
+      }
       p.tube(body, dark, [s * .929, .298, -.729], [s * .929, .298, .729], .038, 10, true);
       for (const z of [-.58, .58]) p.tube(body, dark, [s * .681, .341, z], [s * .927, .298, z], .025);
       // Long quarter window with a sliding front section.
@@ -98,6 +104,7 @@ await make({
       const a = i * PI / 3;
       p.tube(gate, chrome, plus(spare, [.298 * sin(a), .298 * cos(a), .064]), plus(spare, [.298 * sin(a), .298 * cos(a), .079]), .011, 7, true);
     }
+    p.skin(gate, 'plate', 1, 1, (u, v) => plus(spare, [(u - .5) * .24, -.211 + (.5 - v) * .043, .082]), Z, badgeUV());
     p.box(gate, black, car.tail(-.501, .945, .048), [.063, .217, .043], .012);
     p.box(gate, chrome, car.tail(-.501, .945, .073), [.031, .169, .025], .01);
     for (const z of [-.319, .52]) p.box('guard', dark, [0, .255, z], [1.268, .102, .61], .027);

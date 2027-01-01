@@ -26,7 +26,8 @@ const state = () => page.evaluate(() => {
     focus: rows.find(r => r.classList.contains('is-focus'))?.querySelector('.k')?.textContent ?? null,
     name: document.querySelector('.foc-garage .show .name')?.textContent ?? null,
     gold: !!document.querySelector('.foc-garage .show.gold'),
-    metal: document.querySelector('.foc-garage .txt.name')?.textContent ?? null,
+    metal: rows.find(r => r.classList.contains('is-focus'))?.querySelector('.name')?.textContent ?? null,
+    screen: (window as unknown as { ui: { screen: string } }).ui.screen,
   };
 });
 let bad = 0;
@@ -37,28 +38,30 @@ const expect = (what: string, got: unknown, want: unknown) => {
 };
 
 let s = await state();
-expect('vesper rows', s.rows, ['Car', 'Scheme', 'Body', 'Stripes', 'Details', 'Start number']);
+expect('from the title through Race to Garage', s.screen, 'garage');
+expect('vesper rows', s.rows, ['For', 'Car', 'Set up the car', 'Stickers', 'Paint', 'Body', 'Stripes', 'Details', 'Start number']);
 expect('vesper plate', [s.name, s.gold], ['Vesper', false]);
 
 await nav('right'); s = await state();
 expect('tarn plate', [s.name, s.gold], ['Tarn', false]);
 
-await nav('right'); s = await state();
-expect('trophee rows', s.rows, ['Car', 'Main metal', 'Start number']);
+// At the far end of the rally row, beyond all the cars on sale.
+await nav('left', 'left', 'left'); s = await state();
+expect('trophee rows', s.rows, ['For', 'Car', 'Set up the car', 'Stickers', 'Main metal', 'Start number']);
 expect('trophee plate', [s.name, s.gold], ['Trophée', true]);
-await nav('down'); s = await state();
+await nav('down', 'down', 'down'); s = await state();
 expect('down skips the hidden rows', s.focus, 'Main metal');
 await nav('right'); s = await state();
 expect('metal after one step', s.metal, 'Silver');
 await nav('right', 'right'); s = await state();
 expect('metal wraps round', s.metal, 'Gold');
-await nav('up', 'up'); s = await state();
+await nav('up', 'up', 'up', 'up', 'up'); s = await state();
 expect('up from the top wraps to the last row', s.focus, 'Start number');
-await nav('down'); s = await state();
+await nav('down', 'down'); s = await state();
 expect('and down again to the car', s.focus, 'Car');
 
 await nav('right'); s = await state();
-expect('dorata rows', s.rows, ['Car', 'Paint', 'Start number']);
+expect('dorata rows', s.rows, ['For', 'Car', 'Set up the car', 'Stickers', 'Paint', 'Doors', 'Start number']);
 expect('dorata plate', [s.name, s.gold], ['Dorata', true]);
 await nav('right'); s = await state();
 expect('round to the first car', s.name, 'Vesper');
@@ -66,8 +69,21 @@ await nav('left'); s = await state();
 expect('and back to the last', s.name, 'Dorata');
 
 const cars = host.filter(l => l.includes('settings')).map(l => l.split(' ')[2]);
-expect('cars the host was told, in order', cars.filter((c, i) => c !== cars[i - 1]), ['tarn', 'trophee', 'dorata', 'vesper', 'dorata']);
-expect('fanfares for golden cars', host.filter(l => l.includes('medal')).length, 3);
+expect('cars the host was told, in order', cars.filter((c, i) => c !== cars[i - 1]), ['tarn', 'vesper', 'dorata', 'trophee', 'dorata', 'vesper', 'dorata']);
+expect('fanfares for golden cars', host.filter(l => l.includes('medal')).length, 4);
+await nav('back');
+expect('Back to Race', (await state()).screen, 'race');
+const race = page.locator('.foc-menu.is-in');
+expect('Race remembers Garage', await race.locator('.is-focus .name').textContent(), 'Garage');
+const rows = await race.locator('.foc-item .name').allTextContents();
+const steps = rows.indexOf('Garage') - rows.indexOf('Hill climb');
+if (steps <= 0 || !rows.includes('Hill climb')) throw new Error('No Hill climb above Garage');
+await nav(...Array(steps).fill('up'), 'ok');
+expect('Hill climb', (await state()).screen, 'hills');
+await nav('ok');
+expect('a hill opens Ready', (await state()).screen, 'ready');
+await nav('back', 'back');
+expect('Back through Hill climb to Race', (await state()).screen, 'race');
 console.log(host.filter(l => l.includes('sound') || l.includes('settings')).slice(0, 6).join('\n'));
 
 await browser.close();

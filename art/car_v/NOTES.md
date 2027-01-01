@@ -6,4 +6,4 @@ A tiny truck with its cab over the front wheels: milk white, sky blue, a plum li
 - **Load:** `turnip_1` to `turnip_10` are parts of their own, the uppermost first, each with its origin in its foot; five more lie below them as one heap (`load`).
 - **The fire extinguisher** lies between the seats: where it was, the co-driver sits now.
 - **The jokes are parts of the car:** the small dial is a scale for the load, the emblem on the wheel a turnip that is pleased with itself.
-- Weighs 1.39 MB in the finished game; 180,000 triangles.
+- The full model has 182,932 triangles. With the smaller models and its own pictures it adds 0.81 MB to the game.

@@ -57,7 +57,14 @@
    0.055
   ],
   "roughness": 0.3,
-  "metallic": 1
+  "metallic": 1,
+  "road": [
+   0.19,
+   0.21,
+   0.215,
+   0.45,
+   0.78
+  ]
  },
  "caliper": {
   "base": [
@@ -327,7 +334,7 @@
    "zero_angle": 0,
    "full_angle": -4.712389,
    "zero_value": 0,
-   "full_value": 240,
+   "full_value": 320,
    "unit": "km/h",
    "axis": "local Z"
   }

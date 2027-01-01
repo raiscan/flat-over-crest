@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import { Hit, Surface, type Ground, type StageData, type VehicleState } from '../../src/contracts.ts';
+import { lateLook } from '../../src/gfx/place/index.ts';
 import { parseGLB } from '../../src/gfx/glb.ts';
 import { CLEARANCE, LOOK_AHEAD, updateSpectator, type Spectator } from '../../src/gfx/props/crowd.ts';
-import { layOut, Motion } from '../../src/gfx/props/layout.ts';
+import { chimney, layOut, Motion } from '../../src/gfx/props/layout.ts';
 import { Poses, POSE_PREVIOUS, POSE_STRIDE, writePose } from '../../src/gfx/props/pose.ts';
 
 const ground: Ground = {
@@ -156,6 +157,33 @@ describe('roadside props', () => {
     expect(result.props.some(p => p.model === 'wall')).toBe(false);
     expect(result.props.find(p => p.model === 'timber')?.sz).toBe(8);
     expect(result.props.some(p => p.model === 'parked2')).toBe(true);
+  });
+
+  test('the smoke starts at the chimney even on a slope and on the distant model', async () => {
+    const houses = { 'homes-glen': 2, 'homes-jarvi': 2, 'homes-fjell': 2, 'homes-col': 2, 'homes-terra': 2, 'homes-coast': 1, coast: 6, island: 3 };
+    for (const [file, count] of Object.entries(houses)) {
+      const place = file.replace('homes-', ''), coastal = lateLook(place)?.chimneys;
+      const models = parseGLB(await Bun.file(`assets/props/${file}.glb`).arrayBuffer());
+      let checked = 0;
+      for (const model of models) {
+        const type = model.name.split('/')[0], yaw = .84, c = Math.cos(yaw), s = Math.sin(yaw);
+        const prop = { type, x: 7, y: 0, z: 3, yaw, s: 0, d: 8, seed: 14 };
+        const smoke = coastal ? coastal([prop], [], ground)[0] : chimney(prop, ground);
+        if (!smoke) continue;
+        const stage = { spec: { place, seed: 1 }, props: [prop], colliders: { circles: new Float32Array(0), segments: new Float32Array(0) } } as unknown as StageData;
+        const home = layOut(stage, ground).props[0];
+        if (type === 'cabin' || type === 'barn') expect(home.y).not.toBeCloseTo(prop.y, 2);
+        // Pots can be open. Find the top of the rim immediately around the plume in model space.
+        const dx = smoke[0] - home.x, dz = smoke[2] - home.z, x = c * dx - s * dz, z = s * dx + c * dz;
+        let top = -Infinity;
+        for (const { position: v } of model.parts) for (let i = 0; i < v.length; i += 3) {
+          if (Math.hypot(v[i] - x, v[i + 2] - z) < (coastal ? .14 : .46)) top = Math.max(top, v[i + 1]);
+        }
+        expect(home.y + top, file + ' ' + model.name).toBeCloseTo(smoke[1], 2);
+        checked++;
+      }
+      expect(checked, file).toBe(count * 3);
+    }
   });
 
   test('ships all crowd detail levels within the download budget', async () => {

@@ -4,6 +4,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, '..', 'cockpit'))
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops, ImageMath, ImageOps
 import layout as LY
+sys.path.insert(1, os.path.dirname(HERE))
+import rally_fasteners as fasteners
 
 OUT = HERE + '/out/tex/'
 os.makedirs(OUT, exist_ok=True)
@@ -163,6 +165,35 @@ def bleach(im):
         x0, y0 = T_.pt(-(b1), a0); x1, y1 = T_.pt(-(b0), a1); w, h = int(abs(x1 - x0)), int(abs(y1 - y0)); n = cloud(w // 4, h // 4, (70, 30, 9, 4), seed).resize((w, h), Image.BICUBIC); a = n.point([int(clamp(5 + 51 * ss(90, 225, v)) / 6) * 6 for v in range(256)]); edge = band(w, h, lambda u, v: ss(0, .05, u) * ss(1, .95, u) * ss(0, .06, v) * ss(1, .94, v)); art = Image.new('RGBA', (w, h), (252, 250, 243, 0)); art.putalpha(ImageChops.multiply(a, edge)); im.alpha_composite(art, (int(min(x0, x1)), int(min(y0, y1))))
 
 
+def bonnet_name():
+    """Leftover paint from the door and a sign brush. The second P leans a bit, like the one on the boot."""
+    im = brushed(730, 324, 244, 5)
+    d = ImageDraw.Draw(im)
+    strokes = [[(125, 245), (116, 88), (208, 79), (243, 99), (239, 148), (207, 171), (122, 176)],
+               [(344, 93), (335, 238)],
+               [(443, 249), (474, 77), (578, 85), (602, 115), (583, 170), (545, 181), (465, 169)]]
+    for line in strokes:
+        d.line(line, fill=(35, 81, 119), width=45, joint='curve')
+        for x, y in (line[0], line[-1]):
+            d.line((x - 24, y, x + 22, y - 5), fill=(35, 81, 119), width=12)
+    d.line([(115, 235), (112, 264)], fill=(35, 81, 119), width=5)
+    return faded(im, .08, 245, .095)
+
+
+def sill_repair():
+    """An offcut folded over the rusty lower wing, held on by four odd screws."""
+    im = Image.new('RGBA', (362, 163))
+    d = ImageDraw.Draw(im)
+    d.polygon([(6, 6), (336, 0), (360, 63), (353, 160), (11, 160)], fill=(67, 46, 35))
+    d.polygon([(9, 12), (332, 4), (354, 65), (346, 153), (16, 154)], fill=(146, 139, 119))
+    d.line([(11, 14), (332, 6), (350, 63)], fill=(199, 188, 160), width=6)
+    d.line([(16, 139), (348, 138)], fill=(91, 84, 75), width=11)
+    stud = fasteners.screw().resize((34, 34), Image.LANCZOS)
+    for x, y in ((19, 24), (285, 16), (302, 90), (25, 95)):
+        im.alpha_composite(stud, (x, y))
+    return faded(im, .07, 246, .051)
+
+
 def livery_decals():
     im = Image.new('RGBA', (N, N), (0, 0, 0, 0)); d = ImageDraw.Draw(im); rn = random.Random(77); bleach(im)
     # a coach line in two brown stripes; it stops where doors and wings have been changed
@@ -198,11 +229,24 @@ def livery_decals():
         q = [ch.pt(a, b) for a, b in P]; d.line([(x, y + w * 0.9) for x, y in q], fill=(56, 32, 22, 255), width=max(1, int(w * 0.8)), joint='curve'); d.line(q, fill=(238, 234, 222, 255), width=int(w), joint='curve')
     P = [(0.335 - 1.08 * t, 0.7520 - 0.026 * t + 0.0045 * math.sin(t * 7.0) + 0.0016 * math.sin(t * 31)) for t in [i / 60 for i in range(61)]]; scratch(L_, [p for p in P if p[0] > -0.4245], 3.4); scratch(L_, [p for p in P if p[0] < -0.4255], 3.0); scratch(L_, [(a + 0.03, b - 0.0085) for a, b in P[14:38]], 2.0)
     scratch(R_, [(-1.02 - 0.012 * i, 0.742 + 0.0006 * i) for i in range(16)], 2.2); scratch(B_, [(0.02 + 0.010 * i, 0.722 + 0.0009 * i * i / 6) for i in range(14)], 2.0); scratch(L_, [(-1.488 - 0.010 * i, 0.624 - 0.0035 * i) for i in range(12)], 2.4)
-    # stickers
-    L_.paste(im, st_go(), -0.600, 0.590, w=0.205, rot=4); R_.paste(im, st_beep(), -0.590, 0.600, w=0.200, rot=-5); L_.paste(im, st_palm(), -1.500, 0.800, w=0.112, rot=-7)
+    L_.paste(im, sill_repair(), -.577, .304, w=.252, rot=2)
+    T_.paste(im, bonnet_name(), 0, 1.321, w=.610, rot=94)
+    # The two old club strips are now different lengths. One was on the wing that got replaced.
+    for ch, y, z, w, turn in ((R_, 1.095, .749, .334, 0), (L_, .901, .737, .223, -4)):
+        club = Image.new('RGBA', (392, 118), (240, 226, 180))
+        check = ImageDraw.Draw(club)
+        for row in range(2):
+            for i in range(7):
+                if (row + i) % 2:
+                    x = 7 + i * 54
+                    check.rectangle((x, 6 + row * 53, x + 53, 58 + row * 53), fill=(65, 56, 44))
+        ch.paste(im, faded(club, .325, 91, .145), y, z, w=w, rot=turn)
+    L_.paste(im, st_go(), -.596, .569, w=.240, rot=4)
+    R_.paste(im, st_beep(), -.590, .587, w=.231, rot=-5)
+    L_.paste(im, st_palm(), -1.500, .800, w=.112, rot=-7)
+    B_.paste(im, st_go(), .409, .751, w=.200, rot=-7)
     # name of the works, small; where the last letter of the name used to sit straight, a line of old glue
     B_.paste(im, text_img('WADE', 90, K, 'FiraSans-Medium.ttf', track=26), -0.3700, 0.6865, w=0.104)
-    im.alpha_composite(Image.new('RGBA', (1, 1)))
     # comb of ink bars for the letters on the tailgate, clean white for nothing in particular
     x, y = px(LY.INK)
     for k in range(-1, 2): d.rectangle([x + k * 44 - 5, y - 34, x + k * 44 + 5, y + 34], fill=(20, 18, 17, 255))
@@ -420,21 +464,21 @@ def materials_json():
     t = lambda **k: k
     M = {
         'paint': dict(base=[0.8, 0.8, 0.8], roughness=0.42, metallic=0.0, clearcoat=1.0, textures=t(mask='livery_mask.png', decals='livery_decals.webp', normal='paint_nrm.jpg'), note='base = mask.r*primary + mask.g*secondary + mask.b*accent, then decals over by alpha'),
-        'trim': dict(base=[0.020, 0.019, 0.019], roughness=0.62, metallic=0.0, clearcoat=0.0, note='black plastic gone grey'),
+        'trim': dict(base=[0.030, 0.027, 0.026], roughness=0.656, metallic=0.0, clearcoat=0.0, note='black plastic gone grey'),
         'metal_bright': dict(base=[0.80, 0.80, 0.82], roughness=0.25, metallic=1.0, clearcoat=0.0, textures=t(color='metal_col.webp', normal='metal_nrm.jpg', roughness='metal_rgh.webp')),
-        'metal_dark': dict(base=[0.085, 0.080, 0.078], roughness=0.55, metallic=1.0, clearcoat=0.0),
-        'rim': dict(base=[0.50, 0.51, 0.52], roughness=0.42, metallic=0.0, clearcoat=0.25, note='silver steel wheels, sticky silver tape'),
+        'metal_dark': dict(base=[0.134, 0.104, 0.084], roughness=0.485, metallic=1.0, clearcoat=0.0),
+        'rim': dict(base=[0.433, 0.421, 0.382], roughness=0.458, metallic=0.25, clearcoat=0.19, road=[.338, .331, .306, .529, .31], note='silver steel wheels, sticky silver tape'),
         'tyre': dict(base=[1, 1, 1], roughness=0.85, metallic=0.0, clearcoat=0.0, textures=t(color='tyre_col.webp', normal='tyre_nrm.jpg', roughness='tyre_rgh.webp')),
         'disc': dict(base=[0.36, 0.33, 0.31], roughness=0.38, metallic=1.0, clearcoat=0.0),
-        'caliper': dict(base=[0.150, 0.152, 0.152], roughness=0.60, metallic=0.0, clearcoat=0.0, note='dull grey plastic and paint: bumper ends, lamp bar, plumbing'),
+        'caliper': dict(base=[0.101, 0.106, 0.113], roughness=0.608, metallic=0.0, clearcoat=0.0, note='dull grey plastic and paint: bumper ends, lamp bar, plumbing'),
         'glass': dict(base=[0.72, 0.80, 0.76], roughness=0.0, metallic=0.0, clearcoat=0.0, opacity=0.25, note='thin tinted glass, double sided'),
         'lamp_glass': dict(base=[0.96, 0.96, 0.96], roughness=0.02, metallic=0.0, clearcoat=0.0, opacity=0.15, textures=t(normal='lamp_flute_nrm.jpg'), note='uv = metres x 6 across the car'),
         'mirror': dict(base=[0.9, 0.9, 0.9], roughness=0.02, metallic=1.0, clearcoat=0.0), 'lamp_reflector': dict(base=[0.93, 0.93, 0.93], roughness=0.06, metallic=1.0, clearcoat=0.0),
-        'lamp_head': dict(base=[1.0, 0.93, 0.80], roughness=0.2, metallic=0.0, clearcoat=0.0, emissive=[1.0, 0.90, 0.72]), 'lamp_drive': dict(base=[1.0, 0.95, 0.84], roughness=0.2, metallic=0.0, clearcoat=0.0, emissive=[1.0, 0.92, 0.76]),
-        'lamp_tail': dict(base=[0.30, 0.008, 0.008], roughness=0.25, metallic=0.0, clearcoat=0.6, emissive=[1.0, 0.03, 0.02]), 'lamp_brake': dict(base=[0.36, 0.010, 0.008], roughness=0.25, metallic=0.0, clearcoat=0.6, emissive=[1.0, 0.04, 0.02]),
-        'lamp_reverse': dict(base=[0.50, 0.50, 0.49], roughness=0.35, metallic=0.0, clearcoat=0.4, emissive=[1.0, 1.0, 0.95]), 'lamp_indicator': dict(base=[0.72, 0.26, 0.01], roughness=0.25, metallic=0.0, clearcoat=0.6, emissive=[1.0, 0.45, 0.02]),
+        'lamp_head': dict(base=[1.0, 0.858, 0.600], roughness=0.245, metallic=0.0, clearcoat=0.0, emissive=[1.0, 0.90, 0.72]), 'lamp_drive': dict(base=[1.0, 0.95, 0.84], roughness=0.2, metallic=0.0, clearcoat=0.0, emissive=[1.0, 0.92, 0.76]),
+        'lamp_tail': dict(base=[0.280, 0.011, 0.006], roughness=0.29, metallic=0.0, clearcoat=0.6, emissive=[1.0, 0.03, 0.02]), 'lamp_brake': dict(base=[0.459, 0.022, 0.010], roughness=0.22, metallic=0.0, clearcoat=0.6, emissive=[1.0, 0.04, 0.02]),
+        'lamp_reverse': dict(base=[0.50, 0.50, 0.49], roughness=0.35, metallic=0.0, clearcoat=0.4, emissive=[1.0, 1.0, 0.95]), 'lamp_indicator': dict(base=[0.789, 0.222, 0.028], roughness=0.24, metallic=0.0, clearcoat=0.6, emissive=[1.0, 0.45, 0.02]),
         'interior': dict(base=[1, 1, 1], roughness=0.6, metallic=0.0, clearcoat=0.0, textures=t(color='interior_col.webp', normal='interior_nrm.jpg', roughness='interior_rgh.webp')), 'dash': dict(base=[1, 1, 1], roughness=0.7, metallic=0.0, clearcoat=0.0, textures=t(color='dash_col.webp', roughness='dash_rgh.webp')),
-        'harness': dict(base=[0.055, 0.075, 0.130], roughness=0.85, metallic=0.0, clearcoat=0.0), 'cage': dict(base=[0.30, 0.31, 0.31], roughness=0.5, metallic=0.0, clearcoat=0.2),
+        'harness': dict(base=[0.055, 0.075, 0.130], roughness=0.85, metallic=0.0, clearcoat=0.0), 'cage': dict(base=[0.255, 0.285, 0.293], roughness=0.446, metallic=0.0, clearcoat=0.2),
         'suit': dict(base=[1, 1, 1], roughness=0.88, metallic=0.0, clearcoat=0.0, textures=t(color='suit_col.webp', normal='suit_nrm.jpg', roughness='suit_rgh.webp')), 'helmet': dict(base=[0.80, 0.78, 0.70], roughness=0.30, metallic=0.0, clearcoat=0.7), 'visor': dict(base=[0.01, 0.01, 0.012], roughness=0.03, metallic=0.0, clearcoat=1.0, opacity=0.8),
         'plate': dict(base=[1, 1, 1], roughness=0.5, metallic=0.0, clearcoat=0.0, textures=t(color='plate_col.webp')), 'lplate': dict(base=[1, 1, 1], roughness=0.55, metallic=0.0, clearcoat=0.0, textures=t(color='lplate_col.webp'), note='learner plates, their string and tape: no lacquer'),
         'flap': dict(base=[0.022, 0.022, 0.023], roughness=0.75, metallic=0.0, clearcoat=0.0), 'underbody': dict(base=[0.026, 0.025, 0.025], roughness=0.85, metallic=0.0, clearcoat=0.0)}

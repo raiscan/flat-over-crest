@@ -178,6 +178,17 @@
    "roughness": "interior_rgh.webp"
   }
  },
+ "dash": {
+  "base": [
+   1,
+   1,
+   1
+  ],
+  "textures": {
+   "color": "dash_col.webp"
+  },
+  "roughness": 0.58
+ },
  "visor": {
   "base": [
    0.009,
@@ -268,27 +279,44 @@
  },
  "cane": {
   "base": [
-   0.47,
-   0.23,
-   0.073
+   0.52,
+   0.263,
+   0.079
   ],
-  "roughness": 0.77
+  "roughness": 0.69
  },
  "willow": {
   "base": [
-   0.23,
-   0.091,
-   0.023
-  ]
+   0.209,
+   0.073,
+   0.014
+  ],
+  "roughness": 0.82
  },
  "gum": {
   "base": [
-   0.88,
-   0.091,
-   0.218
+   1,
+   1,
+   1
   ],
-  "roughness": 0.47,
-  "clearcoat": 0.14
+  "roughness": 0.44,
+  "clearcoat": 0.23,
+  "textures": {
+   "color": "cushion.webp",
+   "normal": "cushion_nrm.jpg"
+  }
+ },
+ "picnic": {
+  "base": [
+   1,
+   1,
+   1
+  ],
+  "roughness": 0.83,
+  "textures": {
+   "color": "dash_col.webp",
+   "normal": "picnic_nrm.jpg"
+  }
  },
  "welt": {
   "base": [

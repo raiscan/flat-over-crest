@@ -1,4 +1,4 @@
-import { PLACES, TILE_N, type StageData } from '../../contracts.ts';
+import { PLACES, TILE_N, type PropPlacement, type StageData, type TerrainLevel } from '../../contracts.ts';
 import { fetchJSON } from '../../shared/files.ts';
 import { boxVisible } from '../frame.ts';
 import type { Device, Mesh, Tex } from '../gl.ts';
@@ -63,30 +63,51 @@ function mesh(g: Device, v: number[], idx: number[], count: number): Pattern {
 
 // Rasterise only at stage load. Cells on the far side of a tile edge must also
 // see a wall whose centreline lies in the adjacent tile.
-function obstacles(g: Device, stage: StageData) {
-  const s = stage.colliders.segments, levels = stage.terrain.levels.slice(0, 2);
+export function coverMask(levels: readonly Pick<TerrainLevel, 'cell' | 'count' | 'ix' | 'iz'>[], s: Float32Array, props: readonly PropPlacement[]) {
   const depth = levels.reduce((n, l) => n + l.count, 0);
   const sheets = Math.ceil(depth / 4), data = new Uint8Array(sheets * 16384); // four tiles in a sheet, like the ground's own pictures
   let first = 0;
   for (const l of levels) {
     const step = l.cell, span = step * 64, key = (x: number, z: number) => (x + 4096) * 8192 + z + 4096, tiles = new Map<number, number>();
     for (let i = 0; i < l.count; i++) tiles.set(key(l.ix[i], l.iz[i]), first + i);
-    for (let j = 0; j < s.length; j += 7) {
-      const r = s[j + 4] + step * 0.71 + 0.07, dx = s[j + 2] - s[j], dz = s[j + 3] - s[j + 1], inv = 1 / Math.max(0.0001, dx * dx + dz * dz);
-      const x0 = Math.min(s[j], s[j + 2]) - r, x1 = Math.max(s[j], s[j + 2]) + r, z0 = Math.min(s[j + 1], s[j + 3]) - r, z1 = Math.max(s[j + 1], s[j + 3]) + r;
+    const pad = step * 0.71 + 0.07;
+    function block(xa: number, za: number, xb: number, zb: number, radius: number, square = false) {
+      const r = radius + pad, dx = xb - xa, dz = zb - za, inv = 1 / Math.max(0.0001, dx * dx + dz * dz);
+      const end = square ? pad * Math.sqrt(inv) : Infinity;
+      const x0 = Math.min(xa, xb) - r, x1 = Math.max(xa, xb) + r, z0 = Math.min(za, zb) - r, z1 = Math.max(za, zb) + r;
       for (let tz = Math.floor(z0 / span); tz <= Math.floor(z1 / span); tz++) for (let tx = Math.floor(x0 / span); tx <= Math.floor(x1 / span); tx++) {
         const tile = tiles.get(key(tx, tz)); if (tile === undefined) continue;
-        const x = tx * span, z = tz * span, ax = s[j] - x, az = s[j + 1] - z, right = Math.min(63, (x1 - x) / step), base = (tile >> 2) * 16384 + ((tile >> 1) & 1) * 8192 + (tile & 1) * 64;
+        const x = tx * span, z = tz * span, ax = xa - x, az = za - z, right = Math.min(63, (x1 - x) / step), base = (tile >> 2) * 16384 + ((tile >> 1) & 1) * 8192 + (tile & 1) * 64;
         for (let b = Math.max(0, Math.floor((z0 - z) / step)); b <= Math.min(63, (z1 - z) / step); b++) {
           for (let a = Math.max(0, Math.floor((x0 - x) / step)); a <= right; a++) {
-            const u = (a + 0.5) * step - ax, v = (b + 0.5) * step - az, t = Math.max(0, Math.min(1, (u * dx + v * dz) * inv));
+            const u = (a + 0.5) * step - ax, v = (b + 0.5) * step - az, along = (u * dx + v * dz) * inv;
+            if (along < -end || along > 1 + end) continue;
+            const t = Math.max(0, Math.min(1, along));
             if ((u - t * dx) ** 2 + (v - t * dz) ** 2 < r * r) data[base + b * 128 + a] = 255;
           }
         }
       }
     }
+    for (let j = 0; j < s.length; j += 7) block(s[j], s[j + 1], s[j + 2], s[j + 3], s[j + 4]);
+    // The floor extends beyond the posts or the solid walls, towards local -Z.
+    // Keep the grass in the gaps between the separate concrete pads.
+    function slab(p: PropPlacement, halfWidth: number, halfDepth: number, forward = 0) {
+      const c = Math.cos(p.yaw), sn = Math.sin(p.yaw), x = p.x - forward * sn, z = p.z - forward * c;
+      block(x - halfWidth * c, z + halfWidth * sn, x + halfWidth * c, z - halfWidth * sn, halfDepth, true);
+    }
+    for (const p of props) {
+      if (p.type === 'roadhouse') slab(p, 6.55, 4.6, .9);
+      else if (p.type === 'bowser') block(p.x, p.z, p.x, p.z, .5);
+      else if (p.type === 'own:bus_stop') slab(p, 1.85, 1.05, .1);
+      else if (p.type === 'own:vending') slab(p, .58, .44);
+    }
     first += l.count;
   }
+  return data;
+}
+
+function obstacles(g: Device, stage: StageData) {
+  const data = coverMask(stage.terrain.levels.slice(0, 2), stage.colliders.segments, stage.props), sheets = data.length / 16384;
   const tex = g.texture({ kind: 'array', width: 128, height: 128, depth: sheets, format: 'r8', filter: 'nearest', name: 'cover exclusions' });
   g.upload(tex, data, { depth: sheets });
   return tex;

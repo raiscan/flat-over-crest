@@ -11,13 +11,91 @@ function box(b: Build, at: At, x0: number, x1: number, y0: number, y1: number, z
 }
 const plain: At = (x, y, z) => [x, y, z];
 
+/** Tyres on the stranded lorry and under the gunwales. Sweep the shoulder and sidewall
+ * together so there is a hole through a fender and a recess for a steel wheel. */
+function tyre(b: Build, at: At, x: number, y: number, z: number, radius: number, width: number, wheel = false) {
+  const n = wheel ? 20 : 12, w = width / 2;
+  const p = (i: number, d: number, r: number) => at(x + d, y + r * radius * Math.sin(i * 2 * Math.PI / n), z + r * radius * Math.cos(i * 2 * Math.PI / n));
+  function ring(a: number, r: number, c: number, s: number, colour: number[]) {
+    for (let i = 0; i < n; i++) b.sheet([p(i, a, r), p(i + 1, a, r), p(i + 1, c, s), p(i, c, s)], colour);
+  }
+  ring(-w * .74, 1, w * .74, 1, DARK);
+  for (const d of [-w, w]) {
+    ring(d * .74, 1, d, .90, [.065, .059, .051]);
+    ring(d, .90, d, .53, DARK);
+  }
+  ring(w, .53, -w, .53, DARK);
+  if (!wheel) return;
+  ring(w + .008, .56, w + .022, .50, RIM);
+  ring(w + .022, .50, w - .025, .44, RUST);
+  ring(w - .025, .44, w - .025, .19, [.19, .225, .2]);
+  ring(w - .025, .19, w + .026, .15, RUST);
+  // Rim holes, hub and raised, staggered tread bars.
+  for (let i = 0; i < n; i++) {
+    const s = i % 2 ? -1 : 1;
+    b.sheet([p(i - .34, s * w * .87, 1.017), p(i + .22, s * w * .87, 1.017), p(i + .45, -s * w * .18, 1.017), p(i - .08, -s * w * .18, 1.017)], [.073,.071,.066]);
+    if (!(i % 2)) b.sheet([p(i - .45, w - .019, .40), p(i + .45, w - .019, .40), p(i + .35, w - .019, .28), p(i - .35, w - .019, .28)], DARK);
+  }
+  for (let i = 1; i < n - 1; i += 2) b.sheet([0, i, i + 1, i + 2].map(j => p(j, w + .026, .15)), RIM);
+}
+
 /** An old lorry that the sand has half swallowed: a cab, a bonnet, bare hoops over a bed that goes down into the ground, one front wheel in the air */
 export function lorryPart(): Part {
   const b = new Build(), lean = 0.14, nose = -0.13, c = Math.cos(lean), s = Math.sin(lean), at: At = (x, y, z) => { const Y = y + z * nose; return [x * c - Y * s, x * s + Y * c, z]; }, PAINT = [0.19, 0.225, 0.20];
-  box(b, at, -0.72, 0.72, -1.2, 1.02, -3.3, -1.9, RUST); box(b, at, -1.0, 1.0, -1.2, 1.22, -1.9, -0.4, PAINT); box(b, at, -0.94, 0.94, 1.22, 1.86, -1.72, -0.5, PAINT); box(b, at, -0.82, 0.82, 1.30, 1.76, -1.735, -1.72, DARK); for (const x of [-0.955, 0.94]) box(b, at, x, x + 0.015, 1.30, 1.74, -1.55, -0.72, DARK); // windows
+  box(b, at, -0.72, 0.72, .06, 1.02, -3.3, -1.9, RUST); box(b, at, -1.0, 1.0, .17, 1.22, -1.9, -0.4, PAINT); box(b, at, -0.94, 0.94, 1.22, 1.86, -1.72, -0.5, PAINT); box(b, at, -0.82, 0.82, 1.30, 1.76, -1.735, -1.72, DARK); for (const x of [-0.955, 0.94]) box(b, at, x, x + 0.015, 1.30, 1.74, -1.55, -0.72, DARK); // windows
   box(b, at, -1.08, 1.08, 0.38, 0.52, -0.3, 3.4, RUST); for (const x of [-1.08, 1.02]) box(b, at, x, x + 0.06, 0.52, 0.92, -0.3, 3.4, PAINT); box(b, at, -1.08, 1.08, 0.52, 0.92, -0.32, -0.26, PAINT);
-  for (const z of [0.2, 1.2, 2.2, 3.2]) { let was = at(-1.05, 0.9, z); for (let i = 1; i <= 8; i++) { const a = Math.PI * i / 8, p = at(-1.05 * Math.cos(a), 1.5 + 0.55 * Math.sin(a) - (i === 8 ? 0.6 : 0), z); b.rod(was, p, 0.028, RIM, 5); was = p; } }
-  b.rod(at(1.02, 0.18, -2.5), at(1.30, 0.18, -2.5), 0.46, DARK, 14); b.rod(at(1.29, 0.18, -2.5), at(1.32, 0.18, -2.5), 0.24, RUST, 10); b.sheet([0, 1, 2, 3].map(i => at(1.305, 0.18 + 0.46 * Math.sin(i * 1.5708), -2.5 + 0.46 * Math.cos(i * 1.5708))), DARK);
+  for (const z of [0.2, 1.2, 2.2, 3.2]) { let was = at(-1.05, 1.5, z); for (let i = 1; i <= 8; i++) { const a = Math.PI * i / 8, p = at(-1.05 * Math.cos(a), 1.5 + 0.55 * Math.sin(a), z); b.rod(was, p, 0.028, RIM, 5); was = p; } }
+  // Dead radiator, missing left headlamp, dented wings and a dry, split screen.
+  const dark = [.017, .02, .016], faded = [.32, .335, .27], oxide = [.32, .16, .069];
+  box(b, at, -.6, .6, .11, .94, -3.367, -3.296, dark);
+  for (let k = -7; k <= 7; k++) {
+    const x = k * .075;
+    if (k !== -4) b.rod(at(x, .13, -3.38), at(x + (k === -3 ? -.066 : 0), .94, -3.38), .018, k % 3 ? RIM : RUST, 5);
+  }
+  box(b, at, -.735, .735, .98, 1.054, -3.37, -1.87, PAINT);
+  box(b, at, -.026, .026, 1.053, 1.078, -3.33, -1.9, oxide);
+  box(b, at, -1.18, 1.1, -.02, .18, -3.51, -3.33, RUST);
+  box(b, at, -1.01, 1.01, 1.84, 1.92, -1.81, -.41, faded);
+  box(b, at, -.039, .039, 1.27, 1.80, -1.77, -1.72, RIM);
+  box(b, at, -.74, .74, 1.31, 1.74, -.5, -.48, GLASS);
+  b.rod(at(-.61, 1.27, -1.761), at(-.06, 1.42, -1.761), .014, dark, 5);
+  b.rod(at(.25, 1.29, -1.761), at(.4, 1.69, -1.761), .013, dark, 5);
+  for (const e of [-1, 1]) {
+    function plate(x: number, y: number, z: number, w: number, h: number, l: number, col: number[]) {
+      box(b, at, x * e - w / 2, x * e + w / 2, y - h / 2, y + h / 2, z - l / 2, z + l / 2, col);
+    }
+    for (let k = 0; k < 6; k++) plate(.723, .855, -2.63 + k * .103, .031, .186, .056, DARK);
+    plate(.923, .754, -2.6, .51, .083, 1.47, PAINT);
+    plate(.906, .427, -3.283, .45, .64, .109, e > 0 ? faded : RUST);
+    const lens = (i: number, r: number, z: number) => at(e * .925 + r * Math.sin(i * Math.PI / 6), .503 + r * Math.cos(i * Math.PI / 6), z);
+    b.rod(at(e * .925, .503, -3.31), at(e * .925, .503, -3.437), .18, RIM, 12);
+    for (let i = 0; i < 12; i++) {
+      b.sheet([lens(i, .18, -3.437), lens(i + 1, .18, -3.437), lens(i + 1, .14, -3.462), lens(i, .14, -3.462)], TIN);
+      b.sheet([lens(i, .14, -3.462), lens(i + 1, .14, -3.462), lens(i + 1, .136, -3.406), lens(i, .136, -3.406)], DARK);
+    }
+    for (let i = 1; i < 11; i += 2)
+      b.sheet([0, i, i + 1, i + 2].map(k => lens(k, .136, -3.406)), e > 0 ? [.71, .624, .422] : dark);
+    plate(.95, 1.528, -1.4, .026, .46, .035, PAINT);
+    plate(1.015, .22, -1.16, .27, .065, 1.45, RUST);
+    plate(1.002, 1.085, -.79, .077, .048, .219, TIN);
+    for (const z of [-1.69, -.573]) plate(1.003, .789, z, .012, .815, .034, dark);
+    if (e > 0) {
+      b.rod(at(.97, 1.19, -1.63), at(1.29, 1.57, -1.75), .024, RIM);
+      plate(1.29, 1.59, -1.75, .18, .25, .058, RUST);
+    }
+    // The bed has lost its canvas and its tailboard. Two slats are a different colour.
+    for (const z of [-.23, .74, 1.68, 2.62, 3.32]) plate(1.09, .708, z, .052, .47, .075, RUST);
+    for (let k = 0; k < 3; k++) plate(1.083, .552 + .14 * k, 1.55, .015, .113, 3.68, k === 1 ? (e > 0 ? faded : oxide) : PAINT);
+    plate(1.085, .932, 1.55, .084, .048, 3.78, RIM);
+    for (const z of [.2, 1.2, 2.2, 3.2]) b.rod(at(e * 1.05, .87, z), at(e * 1.05, 1.5, z), .032, RUST, 5);
+    plate(.73, .275, 1.45, .15, .26, 3.82, dark);
+  }
+  for (let i = 0; i < 11; i++) box(b, at, -.99 + i * .18, -.821 + i * .18, .517, .539, -.24, 3.39, i % 3 ? [.235,.158,.087] : RUST);
+  b.rod(at(-1.145, .18, -2.5), at(1.145, .18, -2.5), .09, RUST);
+  tyre(b, at, 1.005, .18, -2.5, .46, .32, true);
+  tyre(b, at, -1.005, .18, -2.5, .46, .32);
+  b.rod(at(-1.08, .025, 2.14), at(1.08, .025, 2.14), .095, RUST);
+  for (const x of [-.97, .97]) tyre(b, at, x, .025, 2.14, .448, .315, true);
   return b.done();
 }
 
@@ -30,6 +108,49 @@ export function shipPart(): Part {
   b.sheet([at(-1.5, 2.7, 6.9), at(1.5, 2.7, 6.9), at(0.8, 0.9, 6.9), at(-0.8, 0.9, 6.9)], HULL);
   box(b, at, -1.15, 1.15, 2.0, 4.1, 1.2, 4.2, WHITE); box(b, at, -1.3, 1.3, 4.1, 4.25, 0.9, 4.5, HULL); for (const x of [-0.75, 0, 0.75]) box(b, at, x - 0.28, x + 0.28, 3.1, 3.75, 1.185, 1.2, GLASS); for (const e of [-1.165, 1.15]) for (const z of [1.7, 2.9]) box(b, at, e, e + 0.015, 3.1, 3.75, z, z + 0.8, GLASS);
   b.rod(at(0, 2.0, -2.2), at(0, 8.6, -2.0), 0.085, WOOD, 7); b.rod(at(0, 3.2, -2.2), at(0, 6.2, 1.4), 0.055, WOOD, 6); b.rod(at(0, 8.4, -2.0), at(0, 3.4, -7.4), 0.016, DARK, 4); b.rod(at(0, 8.4, -2.0), at(0, 4.2, 4.4), 0.016, DARK, 4); b.rod(at(0, 4.2, 3.2), at(0, 5.6, 3.4), 0.24, RUST, 9);
+  // A rubbing strip follows the sheer. The bow keeps its rail but the aft one has gone.
+  const orange = [.83, .165, .028], worn = [.18, .162, .128];
+  for (const e of [-1, 1]) {
+    for (let i = 0; i + 1 < ribs.length; i++) {
+      const [z0, d0, , h0] = ribs[i]!, [z1, d1, , h1] = ribs[i + 1]!;
+      const gunwale = (t: number, h: number) => at(e * (d0 + (d1 - d0) * t), h0 + (h1 - h0) * t + h, z0 + (z1 - z0) * t);
+      b.rod(gunwale(0, 0), gunwale(1, 0), .077, WOOD);
+      b.rod(gunwale(0, -.135), gunwale(1, -.135), .055, WHITE);
+      if (i >= 5) continue;
+      b.rod(gunwale(0, .64), gunwale(1, .64), .029, TIN);
+      b.rod(gunwale(0, .31), gunwale(1, .31), .02, RIM);
+      for (const t of [0, .5]) b.rod(gunwale(t, 0), gunwale(t, .64), .031, RIM);
+    }
+    for (const z of [-1.5, 1.46, 3.82]) {
+      const x = e * (z > 3 ? 2.03 : 2.16);
+      tyre(b, at, x, 1.75, z, .386, .177);
+      b.rod(at(x - e * .12, 2.77, z), at(x + e * .07, 2.054, z), .029, worn);
+    }
+    // Sliding wheelhouse windows, a handrail and a slender rain gutter.
+    const side = 1.19 * e;
+    for (const z of [1.68, 2.09, 2.54, 2.87, 3.26, 3.73])
+      box(b, at, side - .043, side + .043, 3.075, 3.785, z - .026, z + .026, WOOD);
+    for (const h of [3.062, 3.787, 4.259]) b.rod(at(side, h, 1.14), at(side, h, 4.31), .047, h > 4 ? RIM : WOOD);
+    for (const z of [1.3, 2.52, 3.82]) b.rod(at(1.38 * e, 2.08, z), at(1.38 * e, 2.845, z), .028, RIM);
+    b.rod(at(1.38 * e, 2.845, 1.3), at(1.38 * e, 2.845, 3.82), .039, WHITE);
+    b.rod(at(.975 * e, 4.28, 1.3), at(.975 * e, 4.28, 4.31), .067, WOOD);
+    box(b, at, side - .094, side + .094, 4.27, 4.48, 1.46, 1.72, e > 0 ? [.04,.365,.2] : [.49,.046,.027]);
+    b.rod(at(0, 7.9, -2.04), at(1.98 * e, 2.35, -.44), .018, DARK, 4);
+  }
+  // Hatch coaming, a lifebuoy hung up outside and the tilted cap on the smoke stack.
+  box(b, at, -.77, .77, 1.98, 2.34, -1.38, .38, HULL);
+  for (let i = 0; i < 5; i++) box(b, at, -.8 + .32 * i, -.494 + .32 * i, 2.34, 2.428, -1.43, .43, i % 2 ? WOOD : RUST);
+  box(b, at, -.95, -.18, 2.0, 3.81, 4.198, 4.25, WOOD);
+  box(b, at, -.84, -.29, 3.12, 3.64, 4.25, 4.284, GLASS);
+  box(b, at, -.96, .96, 3.87, 4.01, 4.209, 4.25, HULL);
+  b.rod(at(-1.49, 2.72, 6.9), at(1.49, 2.72, 6.9), .071, WOOD);
+  const buoy = (i: number) => at(.54 + .344 * Math.sin(i * Math.PI / 8), 3.09 + .344 * Math.cos(i * Math.PI / 8), 4.297);
+  for (let i = 0; i < 16; i++) b.rod(buoy(i), buoy(i + 1), .087, i % 4 ? orange : WHITE, 7);
+  b.rod(at(0, 5.4, 3.3714), at(0, 5.63, 3.41), .275, DARK, 12);
+  const cap = (i: number, r: number, y: number) => at(r * Math.sin(i * Math.PI / 6), y, 3.416 + r * Math.cos(i * Math.PI / 6));
+  for (let i = 0; i < 12; i++)
+    b.sheet([cap(i, .345, 5.597), cap(i + 1, .345, 5.597), cap(i + 1, .15, 5.71), cap(i, .15, 5.71)], RIM);
+  for (let i = 1; i < 11; i += 2) b.sheet([0, i, i + 1, i + 2].map(k => cap(k, .15, 5.71)), worn);
   return b.done();
 }
 
