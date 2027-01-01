@@ -43,7 +43,7 @@ There are no coins in it, and the only cups are those of the top fuel evening. T
 The fourth picture lends you one of four machines with far too much power. Nobody sells them and you don't have to win anything first.
 
 - **Long Story** is as long as a bus and has an open book for a wing.
-- **Flip Flop** is a beach sandal. The top half comes up with the wind, and there's a crab.
+- **Long Thong** is a beach sandal. The top half comes up with the wind, and there's a crab.
 - **Shedload** is a garden shed with a jet engine in it.
 - **Early Riser** is a milk float that does the whole race on its back wheels.
 
@@ -82,7 +82,7 @@ The first prints the times of two machines. The second compares all of them with
 The rear wing is a book on four stays. Four loose corners lift off it and the bookmark bends in three places.
 The wheels tell the paper how far the wind has blown, so the picture can run backwards. The rope comes out of the rubber.
 
-[Flip Flop](../art/range/flipflop.ts) has a pin across the toe and two holes in the foam, for the blower and the driver.
+[Long Thong](../art/range/flipflop.ts) has a pin across the toe and two holes in the foam, for the blower and the driver.
 The frame, the seat and the bucket stay down when the heel rises. The crab swings round the pin in its claw and the ticket turns on its string.
 Both cars share [an eight, a set of slicks and a rev counter](../art/range/nitro.ts). The green lamp beside it comes on at 6,900 rpm.
 

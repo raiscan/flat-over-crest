@@ -205,7 +205,7 @@ if sys.argv[1] == 'flipflop':
     d.ellipse((24,266,122,364),sun)
     for y in range(311,366,12):
         d.line((20,y,125,y),sea,5)
-    label(ticket,(148,280,340,84),'FLIP FLOP',rose,'FiraSans-HeavyItalic')
-    label(ticket,(144,273,340,84),'FLIP FLOP',paper,'FiraSans-HeavyItalic')
+    label(ticket,(148,280,340,84),'LONG THONG',rose,'FiraSans-HeavyItalic')
+    label(ticket,(144,273,340,84),'LONG THONG',paper,'FiraSans-HeavyItalic')
     makers_plate(ticket,'PARLOUR',sea)
     ticket.save(tex/'ticket.webp',quality=95,method=6)

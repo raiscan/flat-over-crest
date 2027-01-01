@@ -1,4 +1,4 @@
-/** Parlour Flip Flop. Run with bun art/range/flipflop.ts. */
+/** Parlour Long Thong. Run with bun art/range/flipflop.ts. */
 import { Press, type V, type UV, X, Y, Z, mix, plus, mul, steps } from './press.ts';
 import { sin, cos, PI, thread, pebble } from './flint.ts';
 import { body, sides } from './touring.ts';

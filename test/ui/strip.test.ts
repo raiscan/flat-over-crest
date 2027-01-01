@@ -62,7 +62,7 @@ describe('the page of the strip', () => {
 describe('a top fuel evening', () => {
   const evening = () => { const all = hall(), page = new StripsScreen(all.ctx); page.enter(); page.nav('left'); return { ...all, page }; };
   test('the fourth tile lends one of four machines, and nobody has to choose a rival', () => {
-    const { page, starts, plans } = evening(); for (const word of ['Top fuel', 'Long Story', 'Flip Flop', 'Quarter mile', 'Half mile', 'One mile']) expect(told(page)).toContain(word);
+    const { page, starts, plans } = evening(); for (const word of ['Top fuel', 'Long Story', 'Long Thong', 'Quarter mile', 'Half mile', 'One mile']) expect(told(page)).toContain(word);
     page.nav('ok'); expect(starts[0]).toEqual(['strip-1', { ghost: false, strip: { rival: 'flipflop', ahead: false, ride: 'longstory', round: 0 } }]); expect(plans).toEqual([]);
     page.nav('up'); page.nav('tabL'); page.nav('ok'); expect(starts[1]![1].strip).toEqual({ rival: 'longstory', ahead: false, ride: 'earlyriser', round: 0 });
     page.nav('right'); page.nav('ok'); expect(starts[2]![1].strip).toEqual({ rival: 'fair', ahead: true }); // the normal races are as they were
