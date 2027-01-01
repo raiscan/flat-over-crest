@@ -44,6 +44,8 @@ A [worker](../src/people/worker.ts) makes [three levels of detail](../src/gfx/pe
 
 [Truck cabs](../src/gfx/monsters/cockpit.ts) supply the wheel and helmet directly. `Seat.steer` finds the wrist from two fixed lengths. The fingers ease open as the spokes go by.
 
+`bun art/range/look.ts teaspoon --dressed --pillion --views three,back,low` draws an open machine with both people on it in the clothes the game gives them. It needs no browser and no graphics card.
+
 Look from the chase camera first. Try a photograph close to the shoulder, the driver's seat at full lock both ways and the view through the side window. Take the reader out too. Pack the page if you change what stays in the car.
 
 ```sh

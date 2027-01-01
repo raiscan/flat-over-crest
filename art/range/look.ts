@@ -1,3 +1,4 @@
+import { clothed, type Cloth } from './clothed.ts';
 import { checks, poses, position, proof } from './monster.ts';
 import { tile } from '../../src/gfx/monsters/surface.ts';
 /**
@@ -16,7 +17,8 @@ import { tile } from '../../src/gfx/monsters/surface.ts';
  * --pillion   the co-driver rides along on the back of a motorbike
  * --aim    height to look at in metres
  * --mate   Piggyback or Sole Trader co-driver id, e.g. gran
- * Of the people inside a car or a truck it draws only what is stored with the model, such as a helmet. The game dresses them from its wardrobe (src/gfx/people/).
+ * --dressed   the people on a bike or a quad in the clothes the game gives them (src/gfx/people/), instead of the plain figures stored with the model
+ * Of the people inside a car or a truck it draws only what is stored with the model, such as a helmet.
  * --standing   beside the Piggyback in the garage
  * --parked   on its stand without a driver. The seat view hides the driver's own helmet.
  * --steer, --spin, --travel   the wheels, radians and metres. --lod 1 or 2: the other shapes. --hide names to leave out, by their beginning. --beside another car
@@ -59,8 +61,9 @@ async function sheet(file: string): Promise<Sheet | null> {
 }
 interface Look { base: V; rough: number; metal: number; coat: number; alpha: number; light: V | null; color: Sheet | null; mask: Sheet | null; decals: Sheet | null }
 interface Piece { node: string; at: V; q: Quat; parts: { look: Look; pos: Float32Array; nrm: Float32Array; uv: Float32Array | null; col: Uint8Array | null; index: Uint32Array }[] }
+type Dress = ReturnType<typeof clothed>;
 const truck = await proof(id, Number(opt('lod', '0')), opt('body'), Number(opt('number', '7')));
-async function load(of: CarId, shape = ''): Promise<{ pieces: Piece[]; paint: V[]; id: CarId; rig: ReturnType<typeof actOf> }> {
+async function load(of: CarId, shape = ''): Promise<{ pieces: Piece[]; paint: V[]; id: CarId; rig: ReturnType<typeof actOf>; people?: Dress }> {
   const made = of === id ? truck : await proof(of, Number(opt('lod', '0')), '', 7);
   const home = `assets/car/${existsSync(`assets/car/${of}/car.glb`) ? of : CAR_SPEC[of].like ?? of}/`, base = made ? made.nodes.filter(n => args.includes('--body-only') ? made.panels.includes(n) : !args.includes('--bare') || !made.panels.includes(n)) : parseGLB(await Bun.file(`${home}car${shape}.glb`).arrayBuffer());
   const suit = of === 'piggyback' && mate !== 'rory' ? 'assets/onesies/' + mate : '';
@@ -78,7 +81,9 @@ async function load(of: CarId, shape = ''): Promise<{ pieces: Piece[]; paint: V[
   const looks = new Map(await Promise.all([...names].map(async name => { const m = table[name] ?? {}, tex = async (k: string) => (m.textures?.[k] ? sheet(home + 'tex/' + m.textures[k]) : null), [color, mask, decals] = await Promise.all(['color', 'mask', 'decals'].map(tex));
     return [name, { base: m.base ?? (m.textures ? [1, 1, 1] : [0.5, 0.2, 0.5]), rough: m.roughness ?? 0.6, metal: m.metallic ?? 0, coat: m.clearcoat ?? 0, alpha: m.opacity ?? 1, light: m.emissive && /head|drive/.test(name) ? m.emissive : null, color: made ? tile(name) ?? null : color!, mask: name === 'paint' && made ? made.mask : mask!, decals: name === 'paint' && made ? made.decals : decals! } satisfies Look] as const; })));
   const place = (i: number): { at: V; q: Quat } => { const n = nodes[i]!; if (n.parent < 0) return { at: n.translation, q: n.rotation }; const p = place(n.parent), t = turn(p.q, n.translation); return { at: [p.at[0] + t[0], p.at[1] + t[1], p.at[2] + t[2]], q: times(p.q, n.rotation) }; };
-  const { primary, secondary, accent } = CAR_SPEC[of].works; return { id: of, rig: made ? actOf(of, made.hinges) : null, paint: [hex(opt('primary', primary)), hex(opt('secondary', secondary)), hex(opt('accent', accent))], pieces: nodes.map((n, i) => ({ node: n.name, ...place(i), parts: n.parts.map(p => ({ look: looks.get(p.material)!, pos: p.position, nrm: p.normal, uv: p.uv, col: p.color, index: p.index })) })) };
+  const { primary, secondary, accent } = CAR_SPEC[of].works, paint = [hex(opt('primary', primary)), hex(opt('secondary', secondary)), hex(opt('accent', accent))];
+  const people = args.includes('--dressed') ? clothed(of, nodes, mate, table, Number(opt('lod', '0')), paint) : undefined;
+  return { id: of, people, rig: made ? actOf(of, made.hinges) : null, paint, pieces: nodes.map((n, i) => ({ node: n.name, ...place(i), parts: n.parts.map(p => ({ look: looks.get(p.material)!, pos: p.position, nrm: p.normal, uv: p.uv, col: p.color, index: p.index })) })) };
 }
 
 const pick = (s: Sheet, u: number, v: number): number => { const x = Math.min(s.w - 1, Math.floor((u - Math.floor(u)) * s.w)), y = Math.min(s.h - 1, Math.floor((v - Math.floor(v)) * s.h)); return (y * s.w + x) * 4; };
@@ -195,10 +200,16 @@ rows.forEach((shed, r) => {
     const cam = camera(v), rgb = new Float32Array(w * h * 3), depth = new Float32Array(w * h).fill(Infinity), back = norm([cam.pos[0] - cam.to[0], cam.pos[1] - cam.to[1], cam.pos[2] - cam.to[2]]), right = norm(cross([0, 1, 0], back)), up = cross(back, right), f = h / 2 / Math.tan(cam.fov / 2);
     // the ground: squares of half a metre
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = y * w + x, a = (x + 0.5 - w / 2) / f, b = (h / 2 - y - 0.5) / f, d: V = [right[0] * a + up[0] * b - back[0], right[1] * a + up[1] * b - back[1], right[2] * a + up[2] * b - back[2]], t = d[1] < -1e-4 ? -cam.pos[1] / d[1] : Infinity, gx = cam.pos[0] + d[0] * t, gz = cam.pos[2] + d[2] * t, on = t > 0 && t < 60, sq = on && ((Math.floor(gx * 2) + Math.floor(gz * 2)) & 1), under = on && Math.abs(gx) < sx / 2 && Math.abs(gz) < sz / 2 ? 0.45 : 1; for (let q = 0; q < 3; q++) rgb[o * 3 + q] = on ? (sq ? 0.2 : 0.24) * under : 0.42 + 0.1 * b + 0.03 * q; depth[o] = on ? t : Infinity; }
-    draw(model, (name, q, at) => {
+    const placed = (name: string, q: Quat, at: V) => {
       const p = moved(name, q, at);
       return p && v !== 'seat' ? { ...p, q: times(car.quat, p.q), at: turn(car.quat, p.at) } : p;
-    }, cam, [0, v === 'seat' ? 0 : lift, 0], rgb, depth);
+    }, shift: V = [0, v === 'seat' ? 0 : lift, 0];
+    draw(model, placed, cam, shift, rgb, depth);
+    if (model.people && !parked) {
+      const cloth = model.people(name => { const n = model.pieces.find(p => p.node === name)!; return placed(name, n.q, n.at); }, args.includes('--pillion') ? 2 : 1);
+      const fabric = ({ dye, pos, nrm, col, index }: Cloth) => ({ look: { base: dye, rough: 0.85, metal: 0, coat: 0, alpha: 1, light: null, color: null, mask: null, decals: null }, pos, nrm, uv: null, col, index });
+      draw({ ...model, pieces: [{ node: 'people', at: [0, 0, 0], q: [0, 0, 0, 1], parts: cloth.map(fabric) }] }, (_name, q, at) => ({ q, at }), cam, shift, rgb, depth);
+    }
     if (other) draw(other, (name, q, at) => {
       const p = other.rig?.pose(name, q, at);
       return p === undefined ? { q, at } : p;
