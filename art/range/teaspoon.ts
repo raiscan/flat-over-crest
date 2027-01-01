@@ -1,6 +1,6 @@
 /** The smallest grand prix class of the sixties: fifty cubic centimetres in two cylinders, fourteen gears, and a body of beaten metal that lets the wind slip past. Seen from the side it has the shape of its name. */
 import { type V, type UV, X, Z, plus, steps } from './press.ts';
-import { all, arch, block, c, flank, hull, line, louvre, peg, pot, sheet, visor, type Hull } from './bodywork.ts';
+import { all, arch, block, c, flank, hull, line, louvre, pot, sheet, visor, type Hull } from './bodywork.ts';
 import { arm, bars, blue, board, body, bright, casing, clocks, crosser, cycle, dark, drive, filler, fork, headlight, hide, legs, paint, pipe, rubber, saddle, screw, sides, white, type Make } from './motorcycle.ts';
 
 const { PI, abs } = Math, head: V = c(0, .988, .425), tail: V = c(0, -1.0, .722);
@@ -41,7 +41,7 @@ await cycle('teaspoon', make, head, tail, p => {
   const top = line([-1, .742], [-.88, .738], [-.7, .712], [-.56, .694], [-.42, .64], [-.27, .632], [-.13, .69], [.02, .752], [.14, .762], [.235, .74]), belt = line([-1, .722], [-.6, .665], [-.3, .605], [0, .66], [.235, .68]), wide = line([-1, .07], [-.9, .082], [-.76, .064], [-.58, .05], [-.4, .062], [-.2, .072], [-.04, .098], [.12, .112], [.235, .09]);
   hull(p, body, paint, [-1, .235], { wide, top, belt, low: line([-1, .706], [-.8, .682], [-.6, .64], [-.42, .588], [-.22, .572], [0, .575], [.235, .62]), nt: 2.4, nb: 2.6, cap: [.075, .05] }, { uv: blue, n: [46, 30] });
   hull(p, body, 'saddle', [-.585, -.225], { wide: line([-.585, .046], [-.4, .058], [-.225, .062]), top: a => top(a) + .009, belt: a => top(a) - .012, low: a => top(a) - .02, nt: 3.4, nb: 3, cap: [.03, .03] }, { uv: saddle(.225, .585), n: [18, 22] });
-  p.lathe(body, 'interior', c(0, -.885, .728), [0, 1, .06], [[0, .068], [.014, .066], [.021, .056], [.024, .001]], n, hide); for (const s of sides) pipe(p, body, paint, steps(10, -.96, .2).map(a => c(s * wide(a) * .995, a, belt(a))), .0034, p.count(30, 14, 5), 5, white);
+  p.lathe(body, 'interior', c(0, -.885, .728), [0, 1, .06], [[0, .068], [.014, .066], [.021, .056], [.024, .001]], n, hide); if (!far) for (const s of sides) pipe(p, body, paint, steps(10, -.96, .2).map(a => c(s * wide(a) * .995, a, belt(a))), .0034, p.count(30, 14, 5), 5, white);
   filler(p, c(0, .06, .753), 0, .025);
   // Two thimbles side by side. The gearbox behind them has a rib for every gear and is larger than the engine.
   block(p, body, 'alloy', [[.14, .3], [.145, .2], [.1, .148], [-.19, .15], [-.215, .22], [-.2, .325], [-.03, .345], [.03, .325]], .078, { r: .016 }); for (const s of sides) {
@@ -54,11 +54,15 @@ await cycle('teaspoon', make, head, tail, p => {
     pipe(p, body, 'soot', all([s * .045, .15, .325], [s * .052, .195, .275], [s * .078, .165, .18], [s * .094, .04, .165], [s * .1, -.16, .185], [s * .104, -.38, .215], [s * .104, -.58, .23], [s * .104, -.8, .25]), [[0, .0105], [.2, .012], [.5, .031], [.62, .032], [.84, .0078], [1, .0078]], p.count(46, 22, 11), p.count(13, 8, 5));
     // Thin tubes, thin arm, thin everything.
     pipe(p, body, dark, all([s * .014, .372, .69], [s * .07, .1, .61], [s * .064, -.2, .56], [s * .055, -.55, .605]), .0095, p.count(16, 8, 4), 7); pipe(p, body, dark, all([s * .012, .398, .61], [s * .095, .22, .33], [s * .09, .12, .14], [s * .08, -.16, .145], [s * .07, -.225, .28], [s * .062, -.24, .555]), .0095, p.count(22, 11, 5), 7); p.tube(body, dark, c(s * .07, -.225, .33), c(s * .056, -.45, .575), .0095, 7);
-    pipe(p, arm, dark, all([s * .06, -.225, .282], [s * .062, -.4, .285], [s * .062, -.58, .288]), .0115, p.count(8, 4, 2), 8); if (!far) p.tube(arm, dark, c(s * .054, -.595, .288), c(s * .078, -.595, .288), .013, 10, true);
+    pipe(p, arm, dark, all([s * .06, -.225, .282], [s * .062, -.4, .285], [s * .062, -.58, .288]), .0115, p.count(8, 4, 2), 8); if (!far) { const nut = (x: number): V => c(s * x, -.595, .288); p.tube(arm, dark, nut(.054), nut(.1), .0135, 10, true); p.tube(arm, rubber, nut(.1), nut(.196), .012, 10, true); } // a passenger stands on the axle
     pipe(p, bars, bright, all([s * .06, .379, .706], [s * .069, .329, .698], [s * .063, .274, .663], [s * .043, .243, .655]), .011, p.count(10, 5, 3), p.count(8, 6, 4));
-    if (fine) pipe(p, body, 'alloy', all([s * .092, -.35, .3], [s * .096, -.27, .282], [s * .098, -.215, .29]), .0045, 8, 5);
+    // Pegs behind the knees, outside the springs, on two struts from the foot of the frame. The pedal ends under the toes.
+    const at = (x: number): V => c(s * x, -.5, .3275); p.tube(body, dark, at(.108), at(.142), .0145, n >> 1, true); p.tube(body, rubber, at(.142), at(.234), .0125, n >> 1, true);
+    pipe(p, body, dark, all([s * .07, -.225, .282], [s * .1, -.35, .298], [s * .12, -.5, .3275]), .008, p.count(7, 4, 2), p.count(8, 6, 4)); if (far) continue;
+    pipe(p, body, dark, all([s * .064, -.237, .43], [s * .102, -.37, .372], [s * .12, -.5, .3275]), .0065, p.count(7, 4, 2), p.count(7, 5, 4));
+    if (fine) { pipe(p, body, 'alloy', all([s * .13, -.482, .316], [s * .142, -.39, .266], [s * .15, -.33, .236]), .0048, 8, 6); p.tube(body, rubber, c(s * .144, -.33, .236), c(s * .205, -.33, .236), .0068, 8, true); }
   }
-  legs(p, [.082, .56, .365], [.082, .318, .525], .019); drive(p, [.24, .15], [.288, .595], .026, .068, -.062); peg(p, .082, -.355, .31, .055, c(.07, -.24, .32));
+  legs(p, [.082, .56, .365], [.082, .318, .525], .019); drive(p, [.24, .15], [.288, .595], .026, .068, -.062);
   sheet(p, fork, bright, arch(.595, .285, .312, 60, 160), .033, .012, undefined, { thick: .002 }); sheet(p, body, bright, arch(-.595, .288, .315, 62, 128), .036, .012, undefined, { thick: .002 });
   p.box(body, 'lamp_tail', tail, [.05, .014, .014], fine ? .005 : 0); p.box(body, 'lamp_brake', plus(tail, Z, .006), [.036, .008, .006]);
 });

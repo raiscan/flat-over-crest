@@ -142,6 +142,7 @@ interface Seat {
   /** the hip, nine centimetres above the cushion */ hip: [number, number];
   /** half span, height and aft of the soles; how far aft one goes to steady a slow bend */ foot: [number, number, number, number];
   knee: number;
+  /** how far out the elbows go, when that isn't the usual: below nothing is inside the knees */ elbow?: number;
   /** the seat tips back with car.shed[2], about this place: height, aft */ hinge?: [number, number];
   /** radians further forward than somebody who sits up, or back */ tuck?: number;
   /** up on two pegs over rough ground; else feet on a board */ pegs: boolean;
@@ -156,7 +157,7 @@ const SEAT: Record<Bike, Seat> = {
   elbows: { lamp: [1.04, -.487], hip: [.945, .285], foot: [.158, .318, .125, .42], knee: .27, pegs: true },
   carryon: { lamp: [.895, -.87], hip: [.965, .405], foot: [.193, .418, .268, .32], knee: .3, tuck: .6, pegs: false },
   organetto: { lamp: [.941, -.575], hip: [.895, .27], foot: [.18, .335, .14, .3], knee: .42, tuck: .2, pegs: false },
-  teaspoon: { lamp: [.425, -.99], hip: [.728, .485], foot: [.112, .32, .355, .2], knee: .55, tuck: 1.12, pegs: false },
+  teaspoon: { lamp: [.425, -.99], hip: [.728, .485], foot: [.172, .34, .5, .2], knee: .43, elbow: -.1, tuck: 1.12, pegs: false },
   toaster: { lamp: [.784, -.94], hip: [.905, .345], foot: [.18, .462, .33, .25], knee: .5, tuck: .92, pegs: false },
   settee: { lamp: [.885, -.98], hip: [.84, .33], foot: [.235, .318, .12, .2], knee: .4, pegs: false },
   tembo: { lamp: [1.028, -.74], hip: [.96, .33], foot: [.18, .418, .17, .48], knee: .29, pegs: true },
@@ -242,7 +243,7 @@ const PILLION: Record<Bike, Pillion> = {
   elbows: { hip: [.97, .60], foot: [.16, .47, .44] },
   carryon: { hip: [1.0, .83], foot: [.17, .53, .5] },
   organetto: { hip: [.945, .60], foot: [.16, .455, .44] },
-  teaspoon: { hip: [.83, .875], foot: [.128, .34, .63], lean: .62 },
+  teaspoon: { hip: [.83, .875], foot: [.142, .398, .716], lean: .62 },
   longweekend: { hip: [1.2, 1.53], foot: [.17, .42, 1.27], lean: .34, arms: [.2, 1.45, 1.36], page: [1.06, 1.16, .6] },
   fullenglish: { hip: [.9, .82], foot: [.245, .488, .555] },
   boilwash: { hip: [1.17, .70], foot: [.205, .6, .47], lean: .5 },
@@ -285,7 +286,7 @@ const boiler: Loose = (name, at, t, _lean, _tip, car, time) => {
 const tilt = pose(), LOOSE: Partial<Record<Bike, { move: Loose; again: number }>> = { fullenglish: { move: pan, again: PAN }, boilwash: { move: laundry, again: RINSE }, kettle: { move: boiler, again: STEAM } };
 
 export function act(id: CarId): Act {
-  const bike = id as Bike, spec = CAR_SPEC[id], { rake, grip, pivot, dials, wheelie, still }: Frame = FRAME[bike], { lamp, hip, foot: [fx, fy, fz, fa], knee, pegs, tuck = 0, hinge, skim } = SEAT[bike];
+  const bike = id as Bike, spec = CAR_SPEC[id], { rake, grip, pivot, dials, wheelie, still }: Frame = FRAME[bike], { lamp, hip, foot: [fx, fy, fz, fa], knee, elbow, pegs, tuck = 0, hinge, skim } = SEAT[bike];
   const half = spec.wheelbase * .5, r = spec.radius, back = spec.rear?.[0] ?? r, shaft = Math.tan(rake);
   const [px, py, pz] = grip, [height, aft] = pivot, length = Math.hypot(half - aft, height - back), rest = atan2(height - back, half - aft);
   const bicycle = bike === 'secondwind' ? new Bicycle() : null;
@@ -363,6 +364,7 @@ export function act(id: CarId): Act {
         steered(hand, px * s, py, pz);
         rider.hand(s, lerp(hand[0], .75 * s, wave), lerp(hand[1], 1.99, wave), lerp(hand[2], .16, wave));
         if (!bicycle) rider.foot(s, s * (fx + .175 * foot + .29 * out), fy - .058 * foot + .08 * out, fz - fa * foot - .36 * out).knee(s, s * knee, .35, -1);
+        if (elbow !== undefined) rider.elbow(s, s * elbow, -1, .42);
         if (iron) { boot!.reach(rider, +(s > 0)); if (s * lean > 0) rider.elbow(s, s * .9, lerp(-.62, .3, iron), lerp(.47, .2, iron)); }
       }
       if (fly) rider.hanging(fly);
