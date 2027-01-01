@@ -494,7 +494,7 @@ void main() { a = uHas.x > 0.5 ? texture(uCol, vUV) : vec4(1.0); b = vec4(0.5, 0
     }
     const tone = (rgb: RGB, i: number): Tone => ({ rgb, shine: own && zones[i] < 0 ? 0 : 1 }), skin = l.plain || monsterFrame(this.id) ? null : this.stick(l.wrap, [tone(A, 0), kind === 'gold' ? { rgb: lin(l.secondary), shine: 0 } : tone(B, 1), tone(C, 2)]);
     const t = g.target([this.livery], null), p = paintProgram(g).use(), P = new Float32Array(32), K = new Float32Array(32); g.setTarget(t); g.blend('none');
-    this.places.slice(0, 8).forEach((q, i) => { P.set([q.u, q.v, q.width, q.height], i * 4); K.set([q.color[0], q.color[1], q.color[2], q.angle], i * 4); }); const off = skin && this.body && (isScattered(l.wrap) || l.wrap === 'shark') ? this.body.places(l.wrap).off.slice(0, 12) : [], any = this.mask ?? this.decals ?? this.digits ?? this.paintBumps ?? skin;
+    this.places.slice(0, 8).forEach((q, i) => { P.set([q.u, q.v, q.width, q.height], i * 4); K.set([q.color[0], q.color[1], q.color[2], q.angle], i * 4); }); const off = skin && this.body && (isScattered(l.wrap) || l.wrap === 'shark') ? this.body.places(l.wrap).off.slice(0, SIGN_PATCHES) : [], any = this.mask ?? this.decals ?? this.digits ?? this.paintBumps ?? skin;
     if (any) p.t('uMask', this.mask ?? any).t('uDecals', this.decals ?? any).t('uDigits', this.digits ?? any).t('uSkin', skin ?? any); p.f('uWrapped', !skin ? 0 : isScattered(l.wrap) ? 2 : 1).i('uOffs', off.length).f('uA', ...A).f('uB', ...B).f('uC', ...C).f('uHas', this.mask ? 1 : 0, this.decals && (!l.plain || this.signs) ? 1 : 0, this.digits && this.places.length && !l.plain ? 1 : 0).v('uPlace', P).v('uInk', K).i('uPlaces', Math.min(8, this.places.length)).f('uShine', ...zones.map(z => (own && z < 0 ? 0 : 1)) as RGB).f('uNumber', Math.max(0, Math.min(99, l.number))); if (off.length) p.v('uOff', new Float32Array(off.flat())); g.full(p); g.freeTarget(t, false); g.mips(this.livery);
     if (!this.guest && !later) this.tint();
   }
@@ -546,8 +546,11 @@ void main() { a = uHas.x > 0.5 ? texture(uCol, vUV) : vec4(1.0); b = vec4(0.5, 0
     this.changed++;
   }
 }
+// A sponsor can cross several panels in the paint atlas. The Dust Run
+// shield on Twostep can clear 25 separate patches.
+const SIGN_PATCHES = 32;
 const BLIT: { p: Program | null } = { p: null }, PAINT: { p: Program | null } = { p: null }, TINT: { p: Program | null } = { p: null };
-export const paintProgram = (g: Device): Program => PAINT.p ??= g.program('car:paint', FULL_VERTEX, `${HEAD}in vec2 vUV; layout(location = 0) out vec4 o; uniform sampler2D uMask, uDecals, uDigits, uSkin; uniform float uWrapped; uniform vec3 uA, uB, uC, uHas, uShine; uniform vec4 uPlace[8]; uniform vec4 uInk[8], uOff[12]; uniform int uPlaces, uOffs; uniform float uNumber;
+export const paintProgram = (g: Device): Program => PAINT.p ??= g.program('car:paint', FULL_VERTEX, `${HEAD}in vec2 vUV; layout(location = 0) out vec4 o; uniform sampler2D uMask, uDecals, uDigits, uSkin; uniform float uWrapped; uniform vec3 uA, uB, uC, uHas, uShine; uniform vec4 uPlace[8]; uniform vec4 uInk[8], uOff[${SIGN_PATCHES}]; uniform int uPlaces, uOffs; uniform float uNumber;
 void main() { vec3 c = uA; float metal = uShine.x, cover = 0.0; if (uHas.x > 0.5) { vec3 m = texture(uMask, vUV).rgb; float s = m.r + m.g + m.b; if (s > 0.02) { c = (uA * m.r + uB * m.g + uC * m.b) / s; metal = dot(uShine, m) / s; } }
   if (uWrapped > 0.5) { // stickers; past the edge of a panel the nearest one goes on for a few pixels, or its seams would show from a distance
     ivec2 at = ivec2(gl_FragCoord.xy), end = textureSize(uSkin, 0) - 1; vec4 k = texelFetch(uSkin, at, 0);
