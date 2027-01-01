@@ -2,6 +2,8 @@
 
 Pick **Race → Hill climb**. The four short hills are for bikes. [The Nosebleed](#the-nosebleed) is a race up a mountain road for the whole garage.
 
+![Choose a hill. The left corner shows the height, the right your best ride.](pictures/hills.webp)
+
 ## The four hills
 
 No bike? There's a Conker on loan. You have thirty metres of flat ground to gather speed and as long as you like to aim.
