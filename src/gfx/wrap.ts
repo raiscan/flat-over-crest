@@ -18,6 +18,8 @@ export interface Places { heroes: Spot[]; spots: Spot[]; off: [number, number, n
 export interface Body { nose: number; tail: number; half: number; wing: number; places(set: Scattered | 'shark'): Places }
 
 const CELL = 0.02;
+/** those between the giants: how wide, how many pairs, and how far from the next one at least */
+const SMALL: [size: number, pairs: number, room: number][] = [[0.3, 3, 0.08], [0.2, 4, 0.1]];
 /** the car seen from five sides: across, up, towards the one who looks (axis, and which way) */
 const VIEWS = [[2, 1, 0, -1], [2, 1, 0, 1], [0, 2, 1, 1], [0, 1, 2, -1], [0, 1, 2, 1]] as const;
 /** where the chase camera is, seen from the tail: what lies towards it is what the player looks at all day */
@@ -80,22 +82,8 @@ const DISC = Array.from({ length: 11 }, (_, k): [number, number] => { const x = 
 export function measure(nodes: Node[], taken: (u: number, v: number) => number): Body {
   const outside = nodes.filter(n => !/interior|crew|steering|hands|needle/.test(n.name)), lo = [9, 9, 9], hi = [-9, -9, -9];
   for (const n of outside) if (!/mirror/.test(n.name)) for (const p of n.parts) if (p.material === 'paint') for (let i = 0; i < p.position.length; i++) { const k = i % 3, v = p.position[i] + n.translation[k]; lo[k] = Math.min(lo[k], v); hi[k] = Math.max(hi[k], v); }
-  // With a sidecar the front wheel is off centre. A good place on the bike
-  // says nothing about the panel on the other side, so find each separately.
-  const wheel = (name: string) => outside.find(n => n.name === name)?.translation;
-  const left = wheel('wheel_FL'), right = wheel('wheel_FR');
-  const paired = !left || !right || Math.abs(left[0] + right[0]) < .1;
-  const front = left?.[2] ?? lo[2] + .87, rear = wheel('wheel_RL')?.[2] ?? hi[2] - .95;
-  const corners = outside.flatMap(n => n.parts.map(p => ({ p, at: p.position.map((v, i) => v + n.translation[i % 3]), wing: n.name === 'wing' }))), views = VIEWS.map(axes => look(corners, lo, hi, axes, taken));
-  let wing = 0;
-  const { W, H, depth, kind } = views[0], axle = Math.floor((front - lo[2]) / CELL);
-  if (axle >= 0 && axle < W) for (let r = 0; r < H; r++) {
-    const cell = r * W + axle;
-    if (kind[cell] >= 0 && depth[cell] > hi[0] * .72) wing = lo[1] + r * CELL;
-  }
-  // On an open frame there can be no wing above the tyre. Flames and
-  // teeth still need a height to scale the artwork by.
-  if (wing <= 0) wing = (lo[1] + hi[1]) * .5;
+  const axle = (name: string, or: number) => outside.find(n => n.name === name)?.translation[2] ?? or, front = axle('wheel_FL', lo[2] + 0.87), rear = axle('wheel_RL', hi[2] - 0.95), corners = outside.flatMap(n => n.parts.map(p => ({ p, at: p.position.map((v, i) => v + n.translation[i % 3]), wing: n.name === 'wing' }))), views = VIEWS.map(axes => look(corners, lo, hi, axes, taken));
+  let wing = 0; { const { W, H, depth, kind } = views[0], q = Math.floor((front - lo[2]) / CELL); for (let r = 0; r < H; r++) if (kind[r * W + q] >= 0 && depth[r * W + q] > hi[0] * 0.72) wing = lo[1] + r * CELL; }
   const middleOf = (view: number, o: number): RGB => { const { W, depth, axes: [a, b, c, way] } = views[view], at: RGB = [0, 0, 0]; at[a] = lo[a] + (o % W + 0.5) * CELL; at[b] = lo[b] + (Math.floor(o / W) + 0.5) * CELL; at[c] = depth[o] * way; return at; };
   // on the bonnet they stand upright for whoever is in front of the car, on roof and boot for whoever comes from behind
   const upright = (at: RGB, out: RGB, flat = out[1] > 0.72): RGB => { const want = flat ? [0, 0, at[2] < front + 0.7 ? 1 : -1] : [0, 1, 0], k = dot(want, out); return unit([want[0] - out[0] * k, want[1] - out[1] * k, want[2] - out[2] * k]); };
@@ -111,7 +99,7 @@ export function measure(nodes: Node[], taken: (u: number, v: number) => number):
     const v = views[view], { W, H, axes: [a, b, c, way], depth, face, kind, step } = v, q = o % W, r = Math.floor(o / W), far = Math.max(1, Math.round(size * 0.12 / CELL)), sum = [0, 0, 0]; let deep = 0, across = 0, along = 0, many = 0;
     for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const x = q + i * far, y = r + j * far, k = y * W + x; if (x < 0 || y < 0 || x >= W || y >= H || kind[k] < 0 || step[k] || face[k * 3 + c] * way < 0.5) continue; for (let m = 0; m < 3; m++) sum[m] += face[k * 3 + m]; deep += depth[k]; across += i * far; along += j * far; many++; }
     if (many < 13) return null; const out = unit(sum), at = middleOf(view, o); at[c] = (deep + (out[a] * across + out[b] * along) / out[c] * way * CELL) / many * way;
-    const middle = paired && view > 1 && Math.abs(at[0]) < CELL, pair = paired && !middle; if (middle) { at[0] = 0; out.splice(0, 3, ...unit([0, out[1], out[2]])); }
+    const middle = view > 1 && Math.abs(at[0]) < CELL, pair = !middle; if (middle) { at[0] = 0; out.splice(0, 3, ...unit([0, out[1], out[2]])); }
     const up = stand ? upright(at, out, false) : upright(at, out), right = cross(up, out), other = view < 2 ? 1 - view : view, away = reflected(out), touched = new Map<string, [number, number]>(), most = Math.max(0.045, size * 0.12), even = smooth(out), P: RGB = [0, 0, 0]; let left = Math.floor(shape.length * miss), bent = Math.floor(shape.length * 0.08);
     for (const [x, y] of shape) {
       for (let m = 0; m < 3; m++) P[m] = at[m] + (right[m] * x + up[m] * y) * size; const here = under(view, P, out, most, even), Q = pair ? reflected(P) : P, there = pair ? under(other, Q, away, most, even) : 0;
@@ -133,59 +121,18 @@ export function measure(nodes: Node[], taken: (u: number, v: number) => number):
       for (const q of boxes) if (!off.some(o => o[0] <= q[0] + 0.004 && o[1] <= q[1] + 0.004 && o[2] >= q[2] - 0.004 && o[3] >= q[3] - 0.004)) off.push(q); }
   };
 
-  // Try smaller prints only when necessary. All sets use the same gaps in the lettering.
-  const round = points(DISC), seen = new Map<number, Lie[]>();
-  const gaps = (size: number) => {
-    const old = seen.get(size);
-    if (old) return old;
-    const list: Lie[] = [];
-    for (const view of paired ? [1, 2, 3, 4] : [0, 1, 2, 3, 4]) {
-      const { W, H, kind } = views[view];
-      for (let r = 1; r < H; r += 3) for (let q = 1; q < W; q += 3) {
-        const o = r * W + q;
-        if (kind[o] || paired && view > 1 && lo[0] + q * CELL < size * .55) continue;
-        const s = lie(view, o, size, round, { smooth: out => out[1] > .7 });
-        if (s) list.push(s);
-      }
-    }
-    seen.set(size, list);
-    return list;
-  };
+  /** where the small ones could go, the same for every set */
+  const round = points(DISC), seen = SMALL.map(([size]) => { const list: Lie[] = []; for (const view of [1, 2, 3, 4]) { const { W, H, kind } = views[view]; for (let r = 1; r < H; r += 3) for (let q = 1; q < W; q += 3) { const o = r * W + q; if (kind[o] || view > 1 && lo[0] + q * CELL < size * 0.55) continue; const s = lie(view, o, size, round, { smooth: out => out[1] > 0.7 }); if (s) list.push(s); } } return list; });
   const high = lo[1] + (hi[1] - lo[1]) * 0.8, known = new Map<Scattered | 'shark', Places>();
-  // On the bike and sidecar the two eyes need different pieces of paint.
+  /** an eye looks out over the front wheel, wherever that car has room for one between its lamp and its bonnet; the other one is its reflection */
   const eyes = (): Places => {
-    const heroes: Spot[] = [], off: Places['off'] = [], lid = points(EYE);
-    const place = (side: number) => {
-      let eye: Lie | null = null, wide = 0;
-      const x = .94 * (side > 0 ? hi[0] : lo[0]);
-      // Round wings can take a little bend. Only a very narrow mudguard needs a smaller eye further back.
-      for (const [miss, min, back] of [[.10, .28, 0], [.22, .28, 0], [.13, .145, .45]]) {
-        if (wide > .44 || back && eye) break;
-        let least = 9;
-        for (const view of [side > 0 ? 1 : 0, 2]) {
-          const { W, H, kind } = views[view];
-          for (let r = 1; r < H; r += 3) for (let q = view < 2 || side < 0 ? 1 : W >> 1; q < W; q += 3) {
-            const o = r * W + q;
-            if (kind[o]) continue;
-            const at = middleOf(view, o);
-            if (at[2] > Math.min(-.05, Math.max(front, lo[2]) + back) || !paired && at[0] * side < .07) continue;
-            for (let size = .49; size > min; size -= .04) {
-              const s = lie(view, o, size, lid, { miss, stand: true, signs: true });
-              if (!s) continue;
-              if ((!paired || s.pair) && s.out[1] < .96) {
-                const d = Math.hypot((s.at[0] - x) * 1.6, (s.at[1] - wing + .05) * 1.6, s.at[2] - front + .5)
-                  + Math.max(0, .6 - side * s.out[0]) * .8 + (.49 - size) * 1.5 + s.over.length * .12;
-                if (d < least) { least = d; eye = s; wide = size; }
-              }
-              break;
-            }
-          }
-        }
-      }
-      if (eye) { put(heroes, eye, wide); clear(eye, wide, off); }
-    };
-    place(1);
-    if (!paired) place(-1);
+    const want = [hi[0] * 0.94, wing - 0.05, front - 0.5], heroes: Spot[] = [], off: Places['off'] = []; let eye: Lie | null = null, least = 9;
+    const lid = points(EYE), away = (s: Lie, size: number) => Math.hypot((s.at[0] - want[0]) * 1.6, (s.at[1] - want[1]) * 1.6, s.at[2] - want[2]) + Math.max(0, 0.6 - s.out[0]) * 0.8 + (0.49 - size) * 1.5 + s.over.length * 0.12; let wide = 0;
+    // round wings have no place where all of it lies flat: then a fifth of it may bend round
+    for (const miss of [0.1, 0.22]) { if (wide > 0.44) break; least = 9;
+      for (const view of [1, 2]) { const { W, H, kind } = views[view]; for (let r = 1; r < H; r += 3) for (let q = view < 2 ? 1 : W >> 1; q < W; q += 3) { const o = r * W + q; if (kind[o] || middleOf(view, o)[2] > front) continue;
+        for (let size = 0.49; size > 0.28; size -= 0.04) { const s = lie(view, o, size, lid, { miss, stand: true, signs: true }); if (!s) continue; const d = s.pair && s.out[1] < 0.96 ? away(s, size) : 9; if (d < least) { least = d; eye = s; wide = size; } break; } } } }
+    if (eye) { put(heroes, eye, wide); clear(eye, wide, off); }
     // and nobody advertises between its teeth
     const over: Lie['over'] = []; for (const w of [0, 1, 3]) views[w].signs.forEach((cells, n) => { const at = middleOf(w, cells[cells.length >> 1]); if (at[2] < front && at[1] < wing * 0.85) over.push([w, n]); }); clear({ over }, 0.45, off);
     return { heroes, spots: [], off };
@@ -193,11 +140,11 @@ export function measure(nodes: Node[], taken: (u: number, v: number) => number):
   const places = (set: Scattered | 'shark'): Places => {
     const old = known.get(set); if (old) return old; if (set === 'shark') { known.set(set, eyes()); return known.get(set)!; } const shape = points(OUTLINE[set]), heroes: Spot[] = [], spots: Spot[] = [], off: Places['off'] = [], near = (at: RGB) => { let d = 9; for (const list of [heroes, spots]) for (const s of list) d = Math.min(d, apart(s.at, at) - s.size / 2); return d; };
     /** the largest one these cells have room for. `two`: a pair beside the middle will do as well */
-    const giant = (from: number[], most: number, least: number, here: (z: number, y: number) => boolean, { signs = false, centre = false, two = false, miss = 0.03, smooth = (_out: RGB): boolean => false, worth = (_s: Lie, _size: number) => 1 }) => {
+    const giant = (from: number[], most: number, least: number, here: (z: number, y: number) => boolean, { signs = false, two = false, miss = 0.03, smooth = (_out: RGB): boolean => false, worth = (_s: Lie, _size: number) => 1 }) => {
       let best: Lie | null = null, wide = 0, top = 0;
       for (const view of from) { const { W, H, kind } = views[view], middle = Math.round(-lo[0] / CELL - 0.5);
-        for (let r = 1; r < H; r += 2) for (let q = !paired || view < 2 ? 1 : middle; q < (!paired || view < 2 || two ? W : middle + 1); q += 2) {
-          const o = r * W + q, cell = middleOf(view, o), beside = paired && view > 1 && q !== middle; if (kind[o] < 0 || kind[o] > 1 || centre && kind[o] !== 0 || !here(cell[2], cell[1])) continue;
+        for (let r = 1; r < H; r += 2) for (let q = view < 2 ? 1 : middle; q < (view < 2 || two ? W : middle + 1); q += 2) {
+          const o = r * W + q, cell = middleOf(view, o), beside = view > 1 && q !== middle; if (kind[o] < 0 || kind[o] > 1 || !here(cell[2], cell[1])) continue;
           for (let size = most; size >= least && size > top; size -= 0.04) { if (beside && cell[0] < size * 0.56 || near(cell) < size / 2) continue; const s = lie(view, o, size, shape, { signs, miss, smooth }); if (!s) continue; const far = size * worth(s, size); if (far > top) { top = far; best = s; wide = size; } } } }
       if (!best) return 0; put(heroes, best, wide);
       clear(best, wide, off);
@@ -206,39 +153,14 @@ export function measure(nodes: Node[], taken: (u: number, v: number) => number):
     const bonnet = (miss: number) => giant([2], 1.04, 0.4, z => z < front + 0.7, { signs: true, miss, smooth: () => true, worth: (s, size) => shown(s, size, shape) * Math.max(0, dot(s.out, AHEAD)) * (1 - 0.1 * Math.abs(s.at[2] - front + 0.2)) });
     if (!bonnet(0.015)) bonnet(0.08); // a bonnet full of louvres: over the line between two panels then
     giant([2], 1, 0.24, (z, y) => z > front + 0.7 && z < rear && y > high, { signs: true });
-    const flank = (least: number, miss: number, from = -0.6, signs = false, centre = false) => giant([1], 0.8, least, z => z > from, { miss, signs, centre, worth: s => (s.at[2] > 0.6 ? 1 : 0.7) });
+    const flank = (least: number, miss: number, from = -0.6, signs = false) => giant([1], 0.8, least, z => z > from, { miss, signs, worth: s => (s.at[2] > 0.6 ? 1 : 0.7) });
     // the shield of Dust Run has words on it: no edge may take a letter, and rather than be tiny it takes a sponsor's place
-    if (set !== 'dust' || !flank(0.5, 0, 0.22) && !flank(0.5, 0, 0.22, true) && !flank(0.4, 0, 0.22) && !flank(0.28, 0)) {
-      // If there is no clear patch, let the rim of a sticker displace a sign.
-      if (!flank(.28, .06)) flank(.24, .06, -.6, true, true);
-    }
+    if (set !== 'dust' || !flank(0.5, 0, 0.22) && !flank(0.5, 0, 0.22, true) && !flank(0.4, 0, 0.22) && !flank(0.28, 0)) flank(0.28, 0.06);
     const tail = (from: number[], least: number) => giant(from, 0.88, least, z => z > rear + 0.2, { signs: true, two: true, smooth: out => dot(out, CHASE) < 0.7, worth: s => Math.sqrt(Math.max(0, dot(s.out, CHASE))) });
     if (tail([4], 0.24) < 0.46) tail([2], 0.34); // where there was only room for small ones the boot lid gets another
-    if (!paired) giant([0], .56, .2, () => true, { signs: true, miss: .04 });
-    // A tractor or a kart may have only two narrow mudguards.
-    if (!heroes.length && !giant([1], .4, .16, () => true, { signs: true, miss: .06 }))
-      giant([2, 4, 3], .4, .16, () => true, { signs: true, two: true, miss: .06 });
-    let n = 0;
-    const scatter = (size: number, count: number, room: number) => {
-      if (count <= 0) return;
-      const choices = gaps(size);
-      for (let i = 0; i < count; i++) {
-        let best: Lie | null = null, most = 0;
-        for (let j = 0; j < choices.length; j++) {
-          const s = choices[j], free = near(s.at) - size / 2;
-          if (free < room) continue;
-          const far = Math.min(free, .5) * (.6 + .8 * Math.max(0, dot(s.out, CHASE))) + hash(n * 7919 + j) * .08;
-          if (far > most) { most = far; best = s; }
-        }
-        if (!best) break;
-        const { up, out } = best, turn = (hash(n++ * 31 + 5) * 2 - 1) * .35, right = cross(up, out);
-        put(spots, { ...best, up: unit([0, 1, 2].map(m => up[m] * Math.cos(turn) + right[m] * Math.sin(turn))) }, size);
-      }
-    };
-    scatter(.30, 3, .08);
-    scatter(.20, 4, .10);
-    scatter(.16, 6 - n, .08);
-    scatter(.12, (paired ? 3 : 6) - n, .04);
+    let n = 0; SMALL.forEach(([size, pairs, room], k) => { for (let i = 0; i < pairs; i++) {
+      let best: Lie | null = null, most = 0; for (let j = 0; j < seen[k].length; j++) { const s = seen[k][j], free = near(s.at) - size / 2; if (free < room) continue; const far = Math.min(free, 0.5) * (0.6 + 0.8 * Math.max(0, dot(s.out, CHASE))) + hash(n * 7919 + j) * 0.08; if (far > most) { most = far; best = s; } }
+      if (!best) break; const { up, out } = best, turn = (hash(n++ * 31 + 5) * 2 - 1) * 0.35, right = cross(up, out); put(spots, { ...best, up: unit([0, 1, 2].map(m => up[m] * Math.cos(turn) + right[m] * Math.sin(turn))) }, size); } });
     const found = { heroes, spots, off }; known.set(set, found); return found;
   };
   return { nose: lo[2], tail: hi[2], half: hi[0], wing, places };

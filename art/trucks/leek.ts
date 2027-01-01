@@ -1,7 +1,7 @@
 /** The Leek for the game: a small farm truck, short, tall and square, on portal axles. bun art/trucks/leek.ts. What it is named after one sees in its colours only. Places to the right, forwards from the middle of the wheelbase, up. */
 import { CAR_SPEC } from '../../src/contracts.ts';
 import { above, after, block, join, less, meet, pane, round, type Solid } from './shape.ts';
-import { F, X, Y, Z, at, black, body, both, bright, cab, can, chest, dark, facing, hide, ladder, lamp, lampBar, make, mirror, motor, mul, outward, paint, pipe, plain, plate, plus, printed, running, seal, sheet, sides, spare, spot, steps, stern, strap, stud, tailpipe, tank, tilt, unit, well, winch, wiper, Press, type UV } from './parts.ts';
+import { F, X, Y, at, beam, black, body, both, bright, cab, can, chest, dark, facing, hide, ladder, lamp, lampBar, make, mirror, motor, mul, outward, paint, pipe, plain, plate, plus, printed, running, seal, sheet, sides, spare, spot, steps, stern, strap, tailpipe, tank, tilt, unit, well, winch, wiper, Press, type UV, type V } from './parts.ts';
 
 const id = 'leek', spec = CAR_SPEC[id], AXLE = spec.wheelbase / 2, FRAME = 1.20, LIFT = .13, { abs, max } = Math, ARCH: [number, number, number] = [AXLE, .68, .84];
 const second: UV = () => [.985, .985], first: UV = () => [.905, .985], CLOTH: UV = () => [.5, .93];
@@ -10,7 +10,7 @@ const cabin: Solid = (x, y, z) => { const w = x * (1 + .035 * max(0, z - 1.95));
 const SCREEN = pane(.83, .335, .10, [0, 2.42]), WINDOW = pane(.42, .31, .075, [1.70, 2.40]), DOOR = less(pane(.50, .80, .075, [1.72, 2.05]), round(ARCH[2] + .025, [ARCH[0], ARCH[1]])), GRILLE = pane(.86, .165, .06, [0, 1.62]);
 
 function front(p: Press) {
-  cab(p, { f: cabin, uv: s => printed(id, s === 'U' ? 'T' : s), door: DOOR, window: WINDOW, from: [1.70, 2.40], front: [{ pane: SCREEN, from: [0, 2.42] }], sill: above(1.14), hinge: at(1.02, 2.20, 2.1), handle: [1.38, 1.66], arch: ARCH });
+  cab(p, { f: cabin, uv: s => printed(id, s === 'U' ? 'T' : s), door: DOOR, window: WINDOW, from: [1.70, 2.40], front: [{ pane: SCREEN, from: [0, 2.42] }], sill: above(1.14), hinge: at(1.02, 2.20, 2.1), handle: [1.32, 1.98], arch: ARCH });
   sheet(p, body, paint, cabin, 'F', { from: [0, 1.62], hole: GRILLE, to: both(facing(cabin, 'F'), above(1.14), (_, b) => b - 2.02), uv: printed(id, 'F') }); sheet(p, body, paint, cabin, 'T', { from: [0, 2.58], to: both(facing(cabin, 'T', { lap: .45 }), above(2.30)), uv: printed(id, 'T') });
   for (const [y, to] of [[1.62, (a: number) => abs(a) - .52], [2.62, above(2.50)]] as const) sheet(p, 'underbody', 'underbody', cabin, 'U', { from: [0, y], to: both(facing(cabin, 'U'), to), tol: .03 }); well(p, AXLE, ARCH[1], ARCH[2], .50, 1.02, 1.13, { skin: cabin, lip: .022 });
   for (const s of ['R', 'L'] as const) sheet(p, body, paint, cabin, s, { from: [2.52, 1.66], to: both(facing(cabin, s), after(2.30), above(1.52)), uv: printed(id, s), under: .0012 }); // the cheek of the snout: the pane does not see it
@@ -24,18 +24,6 @@ function front(p: Press) {
     mirror(p, s, { y: 2.40, z: 2.42, x: 1.24, foot: .97, high: .21, wide: .20 }); wiper(p, cabin, s, s * .17 + .34, 2.13, .46, .11);
     if (p.lod < 2) { for (const z of [1.44, 2.70]) p.box(body, black, at(s * 1.028, 2.225, z), [.022, .10, .055], .006); pipe(p, body, bright, [at(s * .995, 1.10, 1.92), at(s * 1.07, 1.10, 1.95), at(s * 1.07, 1.10, 2.64), at(s * .985, 1.10, 2.67)], .013, p.count(12, 7, 3)!, p.count(7, 5, 3)!); }
     p.box('underbody', dark, at(s * .98, 1.05, 1.00), [.18, .03, .24], p.lod ? 0 : .008); for (const x of p.lod === 2 ? [] : sides) p.tube('underbody', dark, at(s * .98 + x * .08, 1.05, 1.01), at(s * .98 + x * .08, 1.05, 1.18), .012, 6);
-    if (!p.lod) {
-      // Cab latches and pressed ridges on the little step below the grab rail.
-      for (const z of [1.44, 2.70]) {
-        p.tube(body, 'alu', at(s * 1.04, 2.226, z - .042), at(s * 1.04, 2.226, z + .042), .012, 8, true);
-        for (const h of [-.028, .028]) stud(p, body, at(s * 1.044, 2.226, z + h), mul(X, s), .007);
-      }
-      for (const y of steps(4, .97, 1.13)) p.box('underbody', 'alu', at(s * .98, y, 1.017), [.132, .006, .016]);
-      for (const x of [.47, .96]) stud(p, 'bumper_F', at(s * x, 2.920, 1.17), F, .016);
-      for (const y of [1.37, 1.87]) stud(p, body, at(s * .31, y, 2.985), Y);
-      p.box(body, black, at(s * .19, 2.734, 1.62), [.022, .24, .024]);
-      for (const h of [1.52, 1.72]) stud(p, body, at(s * .19, 2.747, h), F, .009);
-    }
     // a hoop before each lamp, from the bumper up
     pipe(p, 'bumper_F', black, [at(s * .44, 2.86, 1.24), at(s * .44, 2.90, 1.55), at(s * .46, 2.90, 1.78), at(s * .56, 2.90, 1.84), at(s * .80, 2.90, 1.84), at(s * .90, 2.90, 1.78), at(s * .92, 2.90, 1.55), at(s * .92, 2.86, 1.24)], .022, p.count(34, 18, 8)!, p.count(9, 6, 4)!);
     p.box('bumper_F', 'caliper', at(s * .70, 2.955, 1.17), [.05, .10, .09], p.lod ? 0 : .02);
@@ -43,7 +31,7 @@ function front(p: Press) {
   p.box('bumper_F', black, at(0, 2.86, 1.17), [2.06, .17, .12], p.lod ? 0 : .02); for (const x of [-.44, .44]) p.box('bumper_F', dark, at(x, 2.56, 1.13), [.08, .14, .60]); winch(p, 2.80, 1.33); plate(p, 'bumper_F', at(-.42, 2.95, 1.17), .40, -1);
   for (const f of [1, -1]) p.skin('bumper_F', 'alu', [-.52, .52], [0, 1, 2], (x, i) => at(x, [2.84, 2.66, 2.24][i]!, [1.10, .90, .86][i]! + .004 * f), mul(unit([0, .6, -.8]), f));
   // On the roof: a visor, a hatch, four lamps, a horn, an aerial
-  p.box(body, black, at(0, 2.40, 2.855), [1.72, .022, .26], p.lod ? 0 : .009, undefined, [X, unit([0, 1, .22]), unit([0, -.22, 1])]); if (p.lod < 2) { p.box(body, paint, at(0, 1.62, 2.968), [.66, .03, .56], p.lod ? 0 : .012, printed(id, 'T')); for (const x of [-.24, .24]) p.box(body, black, at(x, 1.915, 2.978), [.07, .022, .05], 0); }
+  p.box(body, black, at(0, 2.40, 2.855), [1.72, .022, .26], p.lod ? 0 : .009, undefined, [X, unit([0, 1, .22]), unit([0, -.22, 1])]); if (p.lod < 2) { p.box(body, paint, at(0, 1.62, 2.968), [.66, .03, .56], p.lod ? 0 : .012, first); for (const x of [-.24, .24]) p.box(body, black, at(x, 1.915, 2.978), [.07, .022, .05], 0); }
   lampBar(p, body, 2.22, 3.145, [-.66, -.24, .24, .66], .095, { feet: [[-.80, 2.94], [0, 2.94], [.80, 2.94]] }); if (p.lod < 2) { p.lathe(body, bright, at(-.42, 1.72, 3.03), F, [[-.10, .001], [-.10, .035], [0, .018], [.26, .022], [.36, .055], [.37, .056]], p.count(16, 9, 5)!); p.tube(body, black, at(.62, 1.10, 2.95), at(.62, 1.02, 4.0), .005, 4); }
 }
 
@@ -63,38 +51,6 @@ function bed(p: Press) {
   if (p.lod < 2) for (const s of sides) { for (const y of steps(p.count(9, 5, 2)!, BACK + .16, FORE - .16)) pipe(p, body, 'rope', [plus(t.cloth(s)(y, .02), X, s * .006), at(s * 1.072, y + .03, HIGH - .10), at(s * 1.085, y + .06, HIGH - .16)], .006, 4, 4); }
   for (const y of [-2.34, .06]) for (const s of sides) strap(p, body, [at(s * 1.075, y, HIGH - .02), ...[.25, .52, .60, .70, 1].map(w => { const v = t.cloth(s)(y, w); return plus(v, [s * .006 * (w < .6 ? 1 : 0), w < .55 ? 0 : .007, 0]); })], F, black, .05);
   if (p.lod < 2) for (const x of [-.55, .55]) { strap(p, body, [at(x, BACK + .012, 2.78), at(x, BACK - .008, 2.74), at(x, BACK - .008, 1.66)], X, black, .05); p.box(body, bright, at(x, BACK - .014, 1.95), [.07, .09, .012], 0); } // the flap at the back is tied down
-  if (!p.lod) {
-    // Separate flap over the end of the tilt. The edge sags between straps and rolls up round a batten.
-    const hem = (x: number) => 1.695 + .014 * Math.sin(x * 8) ** 2;
-    const edge = (x: number) => BACK + .013 - .012 * Math.sin(13 * x) ** 2;
-    p.skin(body, 'canvas', steps(40, -.835, .835), [0, .08, .38, .68, 1],
-      (x, v) => at(x, edge(x) + .003 * Math.sin(7 * x - 12 * v), hem(x) * (1 - v) + 2.761 * v), Z,
-      (_, x, v) => [.245 + x * .276, .997 - v * .122]);
-    pipe(p, body, 'canvas', steps(18, -.835, .835).map(x => at(x, edge(x), hem(x))), .018, 26, 7, CLOTH);
-    for (const s of sides) {
-      for (const y of steps(9, BACK + .16, FORE - .16)) {
-        const eye = plus(t.cloth(s)(y, .02), X, s * .005);
-        p.lathe(body, 'brass', eye, mul(X, s), [[-.005, .019], [.004, .019], [.004, .010]], 9);
-        stud(p, body, at(s * 1.084, y + .06, HIGH - .16), mul(X, s), .010, dark);
-      }
-      for (const z of steps(4, 1.78, 2.67)) {
-        const eye = at(s * .791, edge(.791) - .004, z);
-        p.lathe(body, 'brass', eye, Z, [[-.005, .023], [.006, .023], [.006, .012]], 10);
-        pipe(p, body, 'rope', [eye, at(s * .855, BACK - .01, z - .023), at(s * .915, BACK + .02, z - .068)], .007, 4, 5);
-      }
-      p.box(body, black, at(s * .55, BACK - .022, 1.95), [.043, .068, .006]);
-      stud(p, body, at(s * .55, BACK - .026, 1.956), Z, .010);
-      // Galvanised drop-side hinges and the pin at the top corner.
-      const hinge = at(s * .69, BACK - .041, 1.345);
-      p.box(body, dark, hinge, [.078, .15, .022], .008);
-      for (const z of [1.335, 1.39]) stud(p, body, at(s * .69, BACK - .053, z), Z, .011);
-      p.tube(body, 'alu', at(s * .62, BACK - .055, LOW), at(s * .76, BACK - .055, LOW), .023, 10, true);
-      p.box(body, 'alu', at(s * .979, BACK - .056, 1.56), [.054, .14, .022]);
-      p.tube(body, dark, at(s * .929, BACK - .077, 1.594), at(s * 1.039, BACK - .077, 1.594), .012, 8, true);
-    }
-    for (const h of [3.048, 3.083, 3.118])
-      p.lathe(body, 'alu', at(.90, .84, h), Y, [[-.007, .112], [.003, .12], [.009, .109]], 18);
-  }
   // Between the cab and the bed stands the spare wheel, in a hoop of its own; beside it goes the air for the engine
   spare(p, body, at(-.20, .66, 1.86), mul(F, -1), spec, .33); for (const f of sides) p.tube(body, black, at(-.20 + f * .66, .66, 1.20), at(-.20 + f * .66, .66, 2.42), .026, p.count(10, 6, 4)); pipe(p, body, black, [at(-.86, .66, 2.40), at(-.80, .66, 2.53), at(-.20, .66, 2.56), at(.40, .66, 2.53), at(.46, .66, 2.40)], .026, p.count(18, 9, 4)!, p.count(10, 6, 4)!);
   p.lathe(body, 'alu', at(.76, .66, 1.32), Y, [[0, .001], [0, .15], [.02, .165], [.44, .165], [.46, .15], [.46, .08]], p.count(24, 14, 7)!); pipe(p, body, black, [at(.76, .66, 1.76), at(.78, .67, 2.10), at(.86, .78, 2.30), at(.90, .84, 2.60), at(.90, .84, 3.02)], .068, p.count(24, 12, 5)!, p.count(14, 9, 6)!); p.lathe(body, black, at(.90, .84, 3.00), Y, [[0, .068], [.01, .11], [.14, .115], [.18, .06], [.19, .001]], p.count(20, 12, 6)!);

@@ -52,19 +52,12 @@
  },
  "rim": {
   "base": [
-   0.12,
-   0.13,
-   0.135
+   0.26,
+   0.258,
+   0.247
   ],
-  "roughness": 0.33,
-  "metallic": 0.68,
-  "road": [
-   0.088,
-   0.093,
-   0.089,
-   0.38,
-   0.65
-  ]
+  "roughness": 0.31,
+  "metallic": 0.83
  },
  "caliper": {
   "base": [
@@ -91,16 +84,6 @@
    "normal": "tyre_nrm.jpg",
    "roughness": "tyre_rgh.webp"
   }
- },
- "disc": {
-  "base": [
-   0.42,
-   0.4,
-   0.38
-  ],
-  "roughness": 0.35,
-  "metallic": 1,
-  "clearcoat": 0
  },
  "lamp_glass": {
   "base": [
@@ -139,21 +122,6 @@
    0.78
   ]
  },
- "lamp_tail": {
-  "base": [
-   0.3,
-   0.008,
-   0.008
-  ],
-  "roughness": 0.25,
-  "metallic": 0,
-  "clearcoat": 0.6,
-  "emissive": [
-   1,
-   0.03,
-   0.02
-  ]
- },
  "lamp_brake": {
   "base": [
    0.36,
@@ -168,36 +136,6 @@
    0.04,
    0.02
   ]
- },
- "lamp_indicator": {
-  "base": [
-   0.72,
-   0.26,
-   0.01
-  ],
-  "roughness": 0.25,
-  "metallic": 0,
-  "clearcoat": 0.6,
-  "emissive": [
-   1,
-   0.45,
-   0.02
-  ]
- },
- "interior": {
-  "base": [
-   1,
-   1,
-   1
-  ],
-  "roughness": 0.6,
-  "metallic": 0,
-  "clearcoat": 0,
-  "textures": {
-   "color": "interior_col.webp",
-   "normal": "interior_nrm.jpg",
-   "roughness": "interior_rgh.webp"
-  }
  },
  "dash": {
   "base": [

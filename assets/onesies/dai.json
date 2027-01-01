@@ -129,10 +129,7 @@
    0.015,
    0.021
   ],
-  "roughness": 0.87,
-  "textures": {
-   "normal": "felt_nrm.jpg"
-  }
+  "roughness": 0.87
  },
  "cinder": {
   "base": [
@@ -157,12 +154,5 @@
    0.006
   ],
   "roughness": 0.87
- },
- "webbing": {
-  "roughness": 0.81,
-  "textures": {
-   "color": "webbing.webp",
-   "normal": "webbing_nrm.jpg"
-  }
  }
 }

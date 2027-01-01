@@ -3,8 +3,6 @@ import { lining, scuttle, surround, type Cabin, dye } from './cabin.ts';
 import { mkdirSync } from 'node:fs';
 import { Press, type V, type UV, X, Y, Z, mul, plus, mix, steps } from './press.ts';
 import { running, cockpit } from './fittings.ts';
-import { CAR_SPEC } from '../../src/contracts.ts';
-import { badgeUV, reflector, wheelTrim } from './touring.ts';
 
 const dir = 'assets/car/chaperone/', clay = process.argv.includes('--clay');
 const front = -1.895, rear = 2.065, axle = 1.194, door = -.705, pillar = .436, base = .207;
@@ -106,11 +104,6 @@ function sidesOf(p: Press, s: number) {
   p.node(mirror, [s * .755, .825, -.53]);
   p.tube(mirror, black, [s * .755, .825, -.53], [s * .862, .902, -.559], .019);
   p.box(mirror, black, [s * .879, .922, -.558], [.172, .104, .083], .03);
-  if (!p.lod) {
-    p.box(mirror, chrome, [s * .879, .923, -.568], [.174, .106, .067], .031);
-    p.lathe(doorName, chrome, [s * .803, .692, .348], out, [[-.023, .014], [.005, .013], [.006, .001]], 12);
-    p.box(doorName, black, [s * .81, .692, .348], [.002, .013, .002]);
-  }
   const face = (u: number, v: number): V => {
     const q = max(0, abs(u) - .051);
     return [s * .879 + u, .921 + v * (.017 + Math.sqrt(max(0, .019 ** 2 - q ** 2))), -.516];
@@ -138,13 +131,6 @@ function lids(p: Press, f: number) {
   const across = steps(p.count(18, 10, 6), -.836, .836), along = steps(p.count(11, 5, 3), edge, back);
   p.skin(lid, paint, across, along, at, Y, top);
   for (const s of sides) {
-    // Two rows of pressed slots take fresh air into the heater at the foot of the windscreen.
-    if (f < 0 && !p.lod) for (const z of steps(5, -.926, -.791)) {
-      const row = steps(5, .238, .604), slot = (u: number, t: number) =>
-        plus(at(s * u, z + .017 * t), Y, .002 + .009 * t * (1 - ((u - .421) / .183) ** 6));
-      p.skin(lid, black, row, [0, 1], slot, Y);
-      p.skin(lid, dark, row, [.81, 1], (u, t) => plus(slot(u, t), Y, .001), Y);
-    }
     p.skin(body, paint, [.844 * s, .925 * s, .973 * s, s], along, at, Y, top);
     p.skin(body, black, [.836 * s, .844 * s], along, at, Y);
     p.skin(lid, black, [0, 1], along, (u, z) => plus(at(s * .836, z), Y, -.024 * u), mul(X, s));
@@ -231,18 +217,11 @@ function faces(p: Press) {
     for (const s of sides) p.box(name, black, [s * .741, .405, z - f * .078], [.071, .11, .245], .024);
   }
   p.box(body, black, [0, .63, -1.905], [1.435, .278, .047], .021);
-  p.skin(body, 'mesh', 1, 1, (u, v) => [.852 * (u - .5), .513 + .234 * v, -1.932], mul(Z, -1), ([x, y]) => [x * 6, -y * 8]);
-  if (!p.lod) for (const x of [-.394, -.227, -.061, .061, .227, .394])
-    p.box(body, dark, [x, .626, -1.941], [.009, .219, .014]);
+  p.box(body, 'mesh', [0, .625, -1.932], [.84, .226, .012]);
   for (const y of steps(p.count(8, 5, 2), .53, .727)) p.box(body, dark, [0, y, -1.95], [.851, .009, .026]);
   for (const y of [.505, .753]) p.box(body, chrome, [0, y, -1.933], [1.382, .011, .024]);
   p.box(body, black, [0, .63, -1.959], [.069, .236, .019]);
   p.box(body, black, [0, .284, -1.91], [.95, .115, .018], radius);
-  for (const s of sides) {
-    p.skin(body, 'mesh', 1, 1, (u, v) => [s * (.253 + .21 * u), .236 + .09 * v, -1.92], mul(Z, -1), ([x, y]) => [x * 6, -y * 8]);
-    if (!p.lod) for (const y of [.385, .439])
-      p.lathe('bumper_F', chrome, [s * .512, y, -1.982], mul(Z, -1), [[-.004, .008], [.005, .008], [.007, .001]], 6);
-  }
   p.skin(body, paint, steps(p.count(14, 8, 4), -1, 1), [0, .16, .7, 1], (u, v) => {
     const k = .74 * u, y = .24 - .044 * v;
     return [k, y, -1.894 - .035 * v + .015 * u ** 6];
@@ -262,10 +241,14 @@ function faces(p: Press) {
       const name = pod ? 'lamp_pod' : 'lamps', at: V = [s * x, y, z], axis = mul(Z, -1), n = p.count(32, 16, 10);
       p.lathe(name, black, at, axis, [[-.084, r * .52], [-.042, r * 1.05], [0, r * 1.08]], n);
       p.lathe(name, chrome, at, axis, [[-.01, r * 1.05], [.003, r * 1.065], [.012, r], [.01, r * .9], [0, r * .888]], n);
-      reflector(p, name, plus(at, axis, .008), axis, r * .9, pod ? 'lamp_drive' : 'lamp_head', pod ? name : 'lamps_glass');
-      if (!p.lod) for (const j of [-2, -1, 1, 2]) {
-        const w = j * .29, a = r * Math.sqrt(.69 - w * w);
-        p.tube(name, 'lamp_glass', plus(at, [r * w, -a, -.018]), plus(at, [r * w, a, -.018]), .002, 4);
+      p.lathe(name, pod ? 'lamp_drive' : 'lamp_head', at, axis, [[0, .915 * r], [-.018, .62 * r], [-.026, .001]], n);
+      p.lathe(pod ? name : 'lamps_glass', 'lamp_glass', at, axis, [[.007, .92 * r], [.014, .68 * r], [.017, .0001]], n);
+      if (!p.lod) {
+        p.lathe(name, chrome, at, axis, [[-.029, r * .13], [.002, r * .14], [.009, .0002]], 12);
+        for (const j of [-2, -1, 1, 2]) {
+          const w = j * .29, a = r * Math.sqrt(.75 - w * w);
+          p.tube(name, 'lamp_reflector', plus(at, [r * w, -a, -.002]), plus(at, [r * w, a, -.002]), .0012, 4);
+        }
       }
     };
     lamp(false, .563, .631, -1.951, .113);
@@ -274,11 +257,8 @@ function faces(p: Press) {
     if (s > 0) p.box('lamp_pod', black, [0, .615, -1.969], [.697, .036, .059]);
     p.box('lamps', 'lamp_indicator', [s * .593, .3, -1.912], [.164, .056, .032], radius);
     p.box('lamps', black, [s * .535, .632, 2.078], [.4, .193, .055], .022);
-    for (const [x, y, w, h, mat] of [[.63, .649, .169, .131, 'lamp_brake'], [.444, .611, .185, .106, 'lamp_tail'], [.444, .696, .185, .047, 'lamp_indicator'], [.628, .562, .16, .03, 'lamp_reverse']] as const) {
+    for (const [x, y, w, h, mat] of [[.63, .649, .169, .131, 'lamp_brake'], [.444, .611, .185, .106, 'lamp_tail'], [.444, .696, .185, .047, 'lamp_indicator'], [.628, .562, .16, .03, 'lamp_reverse']] as const)
       p.box('lamps', mat, [s * x, y, 2.108], [w, h, .028], radius);
-      if (!p.lod) p.skin('lamps', 'lamp_glass', steps(18, -.452, .452), [-.397, 0, .397], (u, v) =>
-        [s * (x + u * w), y + v * h, 2.126 + .002 * cos(20 * PI * u) - .012 * v * v], Z);
-    }
     p.box('lamps', black, [s * .729, .632, 2.016], [.056, .192, .178], .016);
     p.box('lamps', 'lamp_indicator', [s * .754, .694, 2.012], [.028, .046, .145], radius);
     p.box('lamps', 'lamp_tail', [s * .754, .609, 2.012], [.028, .108, .145], radius);
@@ -295,7 +275,7 @@ function faces(p: Press) {
     const x = s * .399, w = s < 0 ? .252 : .159;
     p.box(body, chrome, [x, .79, 2.075], [w + .009, .046, .021], .005);
     p.skin(body, 'plate', 1, 1, (u, v) => [x + w * (u - .5), .79 + .037 * (.5 - v), 2.087], Z,
-      badgeUV(s < 0 ? 0 : 1));
+      (_, u, v) => [(.5 + (u - .5) * (s < 0 ? 1 : .7)) * .479, ((s < 0 ? 785 : 891) + 64 * (v - .5)) / 1024]);
     if (!p.lod) {
       p.box(body, black, [s * .278, .615, 2.08], [.037, .106, .055], .009);
       for (const x of [.363, .513, .555, .697]) p.tube('lamps', chrome, [s * x, .644, 2.121], [s * x, .644, 2.125], .0045, 6, true);
@@ -373,12 +353,7 @@ mkdirSync(dir + 'tex', { recursive: true });
 for (const lod of [0, 1, 2]) {
   const p = new Press(lod), suffix = lod ? '_lod' + lod : '';
   for (const s of sides) { sidesOf(p, s); lids(p, s); }
-  greenhouse(p); faces(p); finish(p);
-  const wheels = { spokes: 8, dish: .023, vane: .036 };
-  const { track, radius, tyre } = CAR_SPEC.chaperone;
-  running(p, axle, track / 2, radius, tyre, wheels.spokes, 0, wheels);
-  wheelTrim(p, CAR_SPEC.chaperone, wheels);
-  await cockpit(p, suffix, 0, cabin);
+  greenhouse(p); faces(p); finish(p); running(p, axle); await cockpit(p, suffix, 0, cabin);
   p.write(dir + 'car' + suffix + '.glb');
 }
 shadow();

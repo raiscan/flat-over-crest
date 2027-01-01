@@ -20,7 +20,7 @@ import { joint, undress } from './people/omit.ts';
 import { roundHelmets } from './people/helmet.ts';
 import { colours, dress, type Outfit } from './people/wardrobe.ts';
 import { dataTex } from './folded.ts';
-import { MOST_DOTS, spotsOnPaint } from './dots.ts';
+import { MOST_DOTS, dotsOn } from './dots.ts';
 import { ATTR, type Device, type Mesh, type Program, type Tex } from './gl.ts';
 import { uploadSheet } from './sheets.ts';
 import { BIKE_PIECE_OF, bikeTyres } from './biketyres.ts';
@@ -46,7 +46,7 @@ const FALLBACK: Record<string, [number, number, number, number, number, number]>
   mesh: [0.04, 0.04, 0.045, 0.45, 0.4, 0], plate: [0.75, 0.72, 0.6, 0.4, 0, 0], flap: [0.04, 0.035, 0.03, 0.8, 0, 0], underbody: [0.07, 0.07, 0.07, 0.75, 0, 0],
 };
 type RGB = [number, number, number];
-interface MaterialEntry { raised?: boolean; road?: [number, number, number, number, number]; base_color?: number[]; base?: number[]; roughness?: number; metallic?: number; clearcoat?: number; textures?: Record<string, string>; metals?: { gold: RGB; silver: RGB; bronze: RGB } }
+interface MaterialEntry { road?: [number, number, number, number, number]; base_color?: number[]; base?: number[]; roughness?: number; metallic?: number; clearcoat?: number; textures?: Record<string, string>; metals?: { gold: RGB; silver: RGB; bronze: RGB } }
 type Table = Record<string, MaterialEntry>;
 export interface Part { name: string; at: RGB; turn: [number, number, number, number]; /** what a steering wheel or needle turns about: the way it is thin */ axis: RGB }
 export interface Lod { solid: Mesh; glass: Mesh; /** how many helmet indices to skip at the front or back of the body */ helmets?: [number, number]; /** where the four wheels (a truck may have six) begin among the solid triangles, and where the last one ends */ wheels: number[]; /** where each piece of the shaped tyres begins */ sets: number[]; /** where the closed belly begins that only shadows are made of, and its length */ belly: [number, number] }
@@ -160,9 +160,6 @@ export class CarModel {
   lods: Lod[] = []; parts: Part[] = []; index = new Map<string, number>(); /** two rows of four numbers per material: colour + roughness; metalness, lacquer, KIND, picture layer */ private works = new Float32Array(8 * MAX_MATERIALS); names: string[] = [];
   /** Twins share both finishes. The bare car may have steel wheels while the works car wears alloys. */
   private road?: Float32Array;
-  private raised = false;
-  /** A plain coat has no edges of lettering. Rivets and the light ribbons are independent of the print. */
-  get paintRelief() { return !!this.paintBumps && !(this.raised && this.coat?.[0].plain); }
   get materials() { return this.road && this.coat?.[0].plain ? this.road : this.works; }
   colors: Tex; bumps: Tex; paintBumps: Tex | null = null; private mask: Tex | null = null; private decals: Tex | null = null; private digits: Tex | null = null; private places: NumberPlace[] = []; livery: Tex;
   /** instrument needles: angle at zero, angle at the end of the scale, value there (rpm; km/h) */ needles = { rpm: [0, -4.1, 9000], speed: [0, -4.1, 240] };
@@ -287,7 +284,6 @@ export class CarModel {
       m.lods.push(await m.build(nodes, nodes === b ? 1 : 2, live));
     }
     m.lods.unshift(m.lods[0]);
-    m.raised = !!table.paint?.raised;
     if (table.paint?.metals) m.metals = table.paint.metals;
     if (CAR_SPEC[id].doors || CAR_SPEC[id].pops) { const j = await fetchJSON<{ scissor?: Record<string, { pivot: RGB; axis: RGB; angle: number; carries?: string[] }>; popup?: { node: string; rise: number; tilt: number } }>(dir + 'car.json').catch(() => null); m.popup = j?.popup ?? null; for (const [name, d] of Object.entries(j?.scissor ?? {})) for (const part of [name, ...d.carries ?? []]) m.hinges.set(part, d); }
     check(); m.dir = dir;
@@ -433,12 +429,7 @@ void main() { a = uHas.x > 0.5 ? texture(uCol, vUV) : vec4(1.0); b = vec4(0.5, 0
     this.names.forEach((full, i) => {
       if (i >= MAX_MATERIALS) return; const name = full.replace(NEEDLE, ''), e = table[name], f = FALLBACK[name] ?? FALLBACK.trim, layer = this.layerOf.get(name) ?? -1, own: number[] = e?.base_color ?? e?.base ?? f, c = name === 'lamp_reverse' ? own.map(x => x * 0.6) : own, /* off, it is clear plastic over a dark hollow, not white paint */ textured = this.colored.has(name), taxi = this.names.includes('lamp_roof'), lamp = taxi && name === 'lamp_indicator' ? undefined : name === 'lamp_roof' ? 'indicator' as const : /^lamp_(head|drive|tail|brake|reverse|indicator)$/.exec(name)?.[1] as 'head' | undefined;
       const kind = lamp ? KIND[lamp] : name.startsWith('fire_') ? KIND.fire : name === 'paint' ? KIND.paint : name === 'tyre' || name === 'slick' ? KIND.tyre : name === 'rim' ? KIND.rim : name === 'disc' ? KIND.disc : name === 'mesh' ? KIND.mesh : name === 'suit' ? KIND.cloth : name === 'mirror' ? KIND.mirror : name === 'dash' || name === 'torch' || name === 'ping' /* what the blade on the tail says: lit at night like a dial */ || name.startsWith('bulb_') && (this.id === 'piggyback' || monsterFrame(this.id)) || full !== name ? KIND.dial : INSIDE.has(name) ? KIND.inside : KIND.plain;
-      // Cast parts, brass and other workshop materials have their own metal content.
-      // The standard kit still takes its finish from the paint, wheel or lamp code below.
-      const shiny = /mirror|reflector/.test(name), custom = !FALLBACK[name] && !GLASS.has(name);
-      const metal = shiny || /^metal_|disc/.test(name) || (name === 'rim' && CAR_SPEC[this.id].paint !== 'colours') ? 1
-        : name === 'steel_worn' ? f[4] : name === 'iridium' ? e?.metallic ?? f[4] : custom || this.suit || this.springs ? e?.metallic ?? 0 : 0;
-      const coat = name === 'paint' ? (CAR_SPEC[this.id].paint === 'colours' ? 1 : 0.45) : e?.clearcoat !== undefined && e.clearcoat > 0.25 && !shiny ? Math.min(1, e.clearcoat * 1.4) : name === 'visor' ? 1 : f[5] > 0.4 ? f[5] : 0;
+      const shiny = /mirror|reflector/.test(name), metal = shiny || /^metal_|disc/.test(name) || (name === 'rim' && CAR_SPEC[this.id].paint !== 'colours') ? 1 : name === 'steel_worn' ? f[4] : name === 'iridium' ? e?.metallic ?? f[4] : (this.suit || this.springs) && e?.metallic !== undefined ? e.metallic : 0, coat = name === 'paint' ? (CAR_SPEC[this.id].paint === 'colours' ? 1 : 0.45) : e?.clearcoat !== undefined && e.clearcoat > 0.25 && !shiny ? Math.min(1, e.clearcoat * 1.4) : name === 'visor' ? 1 : f[5] > 0.4 ? f[5] : 0;
       this.works.set([textured ? 1 : c[0], textured ? 1 : c[1], textured ? 1 : c[2], name === 'mirror' ? 0.03 : shiny ? 0.05 : Math.max(0.12, layer >= 0 && e?.textures?.roughness ? 1 : e?.roughness ?? f[3]), metal, coat, kind, layer], i * 8);
     });
     const rim = this.names.indexOf('rim'), e = table.rim;
@@ -494,7 +485,7 @@ void main() { a = uHas.x > 0.5 ? texture(uCol, vUV) : vec4(1.0); b = vec4(0.5, 0
     }
     const tone = (rgb: RGB, i: number): Tone => ({ rgb, shine: own && zones[i] < 0 ? 0 : 1 }), skin = l.plain || monsterFrame(this.id) ? null : this.stick(l.wrap, [tone(A, 0), kind === 'gold' ? { rgb: lin(l.secondary), shine: 0 } : tone(B, 1), tone(C, 2)]);
     const t = g.target([this.livery], null), p = paintProgram(g).use(), P = new Float32Array(32), K = new Float32Array(32); g.setTarget(t); g.blend('none');
-    this.places.slice(0, 8).forEach((q, i) => { P.set([q.u, q.v, q.width, q.height], i * 4); K.set([q.color[0], q.color[1], q.color[2], q.angle], i * 4); }); const off = skin && this.body && (isScattered(l.wrap) || l.wrap === 'shark') ? this.body.places(l.wrap).off.slice(0, SIGN_PATCHES) : [], any = this.mask ?? this.decals ?? this.digits ?? this.paintBumps ?? skin;
+    this.places.slice(0, 8).forEach((q, i) => { P.set([q.u, q.v, q.width, q.height], i * 4); K.set([q.color[0], q.color[1], q.color[2], q.angle], i * 4); }); const off = skin && this.body && (isScattered(l.wrap) || l.wrap === 'shark') ? this.body.places(l.wrap).off.slice(0, 12) : [], any = this.mask ?? this.decals ?? this.digits ?? this.paintBumps ?? skin;
     if (any) p.t('uMask', this.mask ?? any).t('uDecals', this.decals ?? any).t('uDigits', this.digits ?? any).t('uSkin', skin ?? any); p.f('uWrapped', !skin ? 0 : isScattered(l.wrap) ? 2 : 1).i('uOffs', off.length).f('uA', ...A).f('uB', ...B).f('uC', ...C).f('uHas', this.mask ? 1 : 0, this.decals && (!l.plain || this.signs) ? 1 : 0, this.digits && this.places.length && !l.plain ? 1 : 0).v('uPlace', P).v('uInk', K).i('uPlaces', Math.min(8, this.places.length)).f('uShine', ...zones.map(z => (own && z < 0 ? 0 : 1)) as RGB).f('uNumber', Math.max(0, Math.min(99, l.number))); if (off.length) p.v('uOff', new Float32Array(off.flat())); g.full(p); g.freeTarget(t, false); g.mips(this.livery);
     if (!this.guest && !later) this.tint();
   }
@@ -520,7 +511,7 @@ void main() { a = uHas.x > 0.5 ? texture(uCol, vUV) : vec4(1.0); b = vec4(0.5, 0
         }
         if (kind) for (const side of [-1, 1]) for (const [x0, y0, z0, x1, y1, z1] of lampRows(p, q.translation, side)) { // one flat face per row of lamps and side of the car
           const z = kind === 'head' || kind === 'drive' ? z0 - 0.05 : z1 + 0.05; lamps.push({ t: [x0, y0, z, x1, y0, z, x1, y1, z, x0, y0, z, x1, y1, z, x0, y1, z], kind: KIND[kind], mat }); } } }
-    if (CAR_SPEC[this.id].dots) this.dots = spotsOnPaint(lod);
+    if (CAR_SPEC[this.id].dots) { const skin: number[] = []; for (const q of lod) for (const p of q.parts) if (p.material === 'paint') for (const i of p.index) for (let k = 0; k < 3; k++) skin.push(p.position[i * 3 + k] + q.translation[k]); this.dots = dotsOn(new Float32Array(skin)); }
     const n0 = tris.length / 9; for (const l of lamps) tris.push(...l.t); this.proxy = new Float32Array(tris); const n = tris.length / 9; this.proxyUv = new Float32Array(n * 3); this.proxyColor = new Float32Array(n * 4);
     for (let i = 0; i < n0; i++) {
       const k = i * 9, x = (tris[k] + tris[k+3] + tris[k+6]) / 3, y = (tris[k+1] + tris[k+4] + tris[k+7]) / 3, z = (tris[k+2] + tris[k+5] + tris[k+8]) / 3;
@@ -546,11 +537,8 @@ void main() { a = uHas.x > 0.5 ? texture(uCol, vUV) : vec4(1.0); b = vec4(0.5, 0
     this.changed++;
   }
 }
-// A sponsor can cross several panels in the paint atlas. The Dust Run
-// shield on Twostep can clear 25 separate patches.
-const SIGN_PATCHES = 32;
 const BLIT: { p: Program | null } = { p: null }, PAINT: { p: Program | null } = { p: null }, TINT: { p: Program | null } = { p: null };
-export const paintProgram = (g: Device): Program => PAINT.p ??= g.program('car:paint', FULL_VERTEX, `${HEAD}in vec2 vUV; layout(location = 0) out vec4 o; uniform sampler2D uMask, uDecals, uDigits, uSkin; uniform float uWrapped; uniform vec3 uA, uB, uC, uHas, uShine; uniform vec4 uPlace[8]; uniform vec4 uInk[8], uOff[${SIGN_PATCHES}]; uniform int uPlaces, uOffs; uniform float uNumber;
+export const paintProgram = (g: Device): Program => PAINT.p ??= g.program('car:paint', FULL_VERTEX, `${HEAD}in vec2 vUV; layout(location = 0) out vec4 o; uniform sampler2D uMask, uDecals, uDigits, uSkin; uniform float uWrapped; uniform vec3 uA, uB, uC, uHas, uShine; uniform vec4 uPlace[8]; uniform vec4 uInk[8], uOff[12]; uniform int uPlaces, uOffs; uniform float uNumber;
 void main() { vec3 c = uA; float metal = uShine.x, cover = 0.0; if (uHas.x > 0.5) { vec3 m = texture(uMask, vUV).rgb; float s = m.r + m.g + m.b; if (s > 0.02) { c = (uA * m.r + uB * m.g + uC * m.b) / s; metal = dot(uShine, m) / s; } }
   if (uWrapped > 0.5) { // stickers; past the edge of a panel the nearest one goes on for a few pixels, or its seams would show from a distance
     ivec2 at = ivec2(gl_FragCoord.xy), end = textureSize(uSkin, 0) - 1; vec4 k = texelFetch(uSkin, at, 0);

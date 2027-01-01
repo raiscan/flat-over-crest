@@ -16,11 +16,11 @@
  },
  "trim": {
   "base": [
-   0.014,
-   0.016,
-   0.019
+   0.02,
+   0.02,
+   0.021
   ],
-  "roughness": 0.47,
+  "roughness": 0.6,
   "metallic": 0.0,
   "clearcoat": 0.0,
   "note": "black plastic and rubber"
@@ -42,30 +42,29 @@
  },
  "metal_dark": {
   "base": [
-   0.132,
-   0.146,
-   0.166
+   0.085,
+   0.085,
+   0.088
   ],
-  "roughness": 0.33,
+  "roughness": 0.52,
   "metallic": 1.0,
   "clearcoat": 0.0
  },
  "rim": {
   "base": [
-   0.029,
-   0.092,
-   0.05
+   0.023,
+   0.067,
+   0.044
   ],
-  "roughness": 0.37,
-  "metallic": 0.14,
+  "roughness": 0.42,
+  "metallic": 0,
   "clearcoat": 0.3,
-  "note": "fir",
   "road": [
-   0.129,
-   0.146,
-   0.156,
-   0.36,
-   0.54
+   0.326,
+   0.337,
+   0.352,
+   0.42,
+   0
   ]
  },
  "caliper": {
@@ -150,11 +149,11 @@
  },
  "lamp_head": {
   "base": [
-   0.55,
-   0.535,
-   0.495
+   1.0,
+   0.95,
+   0.86
   ],
-  "roughness": 0.145,
+  "roughness": 0.2,
   "metallic": 0.0,
   "clearcoat": 0.0,
   "emissive": [
@@ -165,11 +164,11 @@
  },
  "lamp_drive": {
   "base": [
-   0.53,
-   0.487,
-   0.41
+   1.0,
+   0.95,
+   0.84
   ],
-  "roughness": 0.16,
+  "roughness": 0.2,
   "metallic": 0.0,
   "clearcoat": 0.0,
   "emissive": [
@@ -180,11 +179,11 @@
  },
  "lamp_tail": {
   "base": [
-   0.228,
-   0.004,
-   0.006
+   0.3,
+   0.008,
+   0.008
   ],
-  "roughness": 0.2,
+  "roughness": 0.25,
   "metallic": 0.0,
   "clearcoat": 0.6,
   "emissive": [
@@ -195,11 +194,11 @@
  },
  "lamp_brake": {
   "base": [
-   0.394,
-   0.009,
-   0.013
+   0.36,
+   0.01,
+   0.008
   ],
-  "roughness": 0.17,
+  "roughness": 0.25,
   "metallic": 0.0,
   "clearcoat": 0.6,
   "emissive": [
@@ -225,11 +224,11 @@
  },
  "lamp_indicator": {
   "base": [
-   0.76,
-   0.186,
-   0.005
+   0.72,
+   0.26,
+   0.01
   ],
-  "roughness": 0.18,
+  "roughness": 0.25,
   "metallic": 0.0,
   "clearcoat": 0.6,
   "emissive": [
@@ -360,12 +359,6 @@
    "unit": "km/h",
    "axis": "local Z"
   }
- },
- "mesh": {
-  "textures": {
-   "color": "grille_col.webp"
-  },
-  "roughness": 0.42
  },
  "plate": {
   "textures": {

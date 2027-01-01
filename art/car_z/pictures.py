@@ -13,20 +13,6 @@ def livery_mask():
     im = Image.new('RGB', (N, N), ONE); ys = [-2.42 + k * 4.62 / 90 for k in range(91)]; line = lambda y: .560 + .055 * math.sin((y + .30) * 1.9)
     for ch in (R_, L_): ch.zone(im, ((-2.40, .20), (2.18, .700)), [([(y, line(y) + .026) for y in ys] + [(ys[-1], .1), (ys[0], .1)], THREE), ([(y, line(y) + .012) for y in ys] + [(ys[-1], .1), (ys[0], .1)], TWO)], ONE)
     for ch, y in ((F_, 2.1), (B_, -2.3)): ch.zone(im, ((-.86, .20), (.86, .640)), [([(-.9, line(y) + .026), (.9, line(y) + .026), (.9, .1), (-.9, .1)], THREE), ([(-.9, line(y) + .012), (.9, line(y) + .012), (.9, .1), (-.9, .1)], TWO)], ONE)
-    # A two-row taxi check sits under the handles, just above the door boards.
-    # Use the second and third paints so it can be recoloured with the pinstripe.
-    checks = [([(-1.309,.855), (.808,.855), (.808,.943), (-1.309,.943)], THREE)]
-    for j in range(60):
-        a, z = -1.306 + j*.035, .864 + (j%2)*.035
-        checks.append(([(a,z), (a+.035,z), (a+.035,z+.035), (a,z+.035)], TWO))
-    for ch in (L_, R_):
-        ch.zone(im, ((-1.320,.846),(.824,.952)), checks, ONE)
-    # Fine coachlines run the length of the high bonnet, inside the catches.
-    flash = []
-    for s in (-1, 1):
-        line = [(s*(.295-.099*t-.018*t*t), 1.015+.918*t) for t in (j/36 for j in range(37))]
-        flash.append((line + [(x+.014*s, y) for x, y in reversed(line)], THREE))
-    T_.zone(im, ((-.338, .980), (.338, 1.967)), flash, ONE)
     save_mask(im)
 
 
@@ -39,40 +25,14 @@ def head(s, words=None):
     return im.resize((s, s), Image.LANCZOS)
 
 
-def panelwork(im):
-    for ch in (R_, L_):
-        joint(im, ch, [(-.220, 1.064), (-.220,.301)])
-        joint(im, ch, [(-1.320, 1.052), (-1.320,.820), (-1.174,.764), (-1.037,.650),
-                       (-.947,.486), (-.925,.304), (.800,.304), (.830,.990), (.729,1.063)])
-        for a in (-.345, -.090):
-            escutcheon(im, ch, a, .985, .161)
-        fasteners(im, ch, [(a,.342) for a in (-.854,-.578,-.279,-.158,.138,.442,.739)], .018)
-    joint(im, B_, [(-.427,.963), (-.403,.583), (-.383,.542), (-.335,.520),
-                   (.335,.520),(.383,.542),(.403,.583),(.427,.963)])
-    for s in (-1, 1):
-        fasteners(im, T_, [(s*x, y) for x, y in ((.340, 1.204), (.238, 1.853))], .030)
-
-
 def livery_decals():
-    im = Image.new('RGBA', (N, N))
-    door = race_boards(im, DOOR_WH, 'KEEP THE CHANGE', LAMP, ROOF_AT, ROOF_WH)
-    veg = head(420)
-    panelwork(im)
-    cream, black = (*PALE, 255), (*INKY, 255)
-    for ch in (R_, L_):
-        ch.paste(im, door, *DOOR_AT, w=DOOR_WH[0])
-        ch.paste(im, veg, -.420, .738, w=.181)
-        ch.paste(im, text_img('WADE TAXIS', 120, cream, XB, stroke=8, stroke_fill=black), -.791, .740, w=.511)
-        ch.paste(im, text_img('GREENS ON WHEELS', 90, cream, CBI, track=6), -.608, .415, w=.493)
-        ch.paste(im, enamel('CAB 42', black, (*LAMP, 255), CB), .577, .407, w=.267)
-    T_.paste(im, veg, 0, 1.768, w=.214, rot=180)
-    B_.paste(im, text_img('CABBAGE', 150, cream, XB, stroke=8, stroke_fill=black, track=18), 0, .735, h=.088)
-    B_.paste(im, enamel('CAB  42', K, (255, 225, 131, 255)), 0, .596, w=.357)
-    save_decals(im)
+    im = Image.new('RGBA', (N, N), (0, 0, 0, 0)); door = board(DOOR_WH, 'RALLYCROSS', 'KEEP THE CHANGE', LAMP); w, h = int(ROOF_WH[0] * PPM), int(ROOF_WH[1] * PPM); top = Image.new('RGBA', (w, h), (0, 0, 0, 0)); ImageDraw.Draw(top).rounded_rectangle([0, 0, w - 1, h - 1], radius=16, fill=(248, 248, 245, 255), outline=K, width=5); T_.paste(im, top, *ROOF_AT); veg = head(420)
+    for ch in (R_, L_): ch.paste(im, door, *DOOR_AT, w=DOOR_WH[0]); ch.paste(im, veg, -.690, .780, w=.215); ch.paste(im, text_img('GREENS ON WHEELS', 90, (*PALE, 255), CBI, track=6), -.700, .420, h=.040)
+    B_.paste(im, text_img('CABBAGE', 150, (*PALE, 255), XB, stroke=8, stroke_fill=(*INKY, 255), track=18), 0, .735, h=.088); save_decals(im)
 
 
 def number(): numbers_of(DOOR_AT, .330, .206, ROOF_AT, .420, .264)
-def paint_nrm(): save_presswork(panelwork)
+def paint_nrm(): save_nrm(raised(), 'paint_nrm.jpg')
 def cabin(): interior(LEAF, DEEP, LAMP, pillar=(206, 208, 186), cloth=((255, 176, 31), (44, 58, 42)), hide=(92, 58, 36), wood=(126, 78, 42), green=(58, 112, 52))
 
 

@@ -192,17 +192,6 @@
   "roughness": 0.105,
   "clearcoat": 1
  },
- "saddle": {
-  "base": [
-   1,
-   1,
-   1
-  ],
-  "textures": {
-   "color": "saddle_col.webp"
-  },
-  "roughness": 0.59
- },
  "brass": {
   "base": [
    0.81,
@@ -292,6 +281,14 @@
   ],
   "roughness": 0.2,
   "metallic": 1
+ },
+ "grain": {
+  "base": [
+   0.036,
+   0.026,
+   0.022
+  ],
+  "roughness": 0.7
  },
  "soot": {
   "base": [

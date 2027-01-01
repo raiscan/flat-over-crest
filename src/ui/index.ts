@@ -170,7 +170,6 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   /** an event is chosen: its road is on its way while one looks at the car, and left-over tyres are off before they are shown */
   const prepare = (next: Plan) => {
     plan = next;
-    if (next.ride) { host.ahead?.(next.spec); return; }
     seat(next.spec, next.car);
     ctx.consider(next.spec); ctx.suit(next.spec);
   };
@@ -256,7 +255,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     if (next === 'menu' && !navigator.webdriver && !host.privateer.on && host.purse.gift?.()) next = 'present'; // and at Christmas a box; not for our own tools, which press their way through the menus, and not for grown-ups
     const old = current; curtain?.();
     if (old) {
-      old.leave?.(next);
+      old.leave?.();
       const el = old.el, out = () => {
         curtain = null; el.classList.remove('is-in'); el.classList.add('is-out');
         setTimeout(() => { if (current?.el !== el) el.remove(); }, 240);

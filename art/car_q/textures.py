@@ -5,8 +5,6 @@ sys.path.insert(0, HERE); sys.path.insert(1, os.path.join(HERE, '..', 'cockpit')
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops, ImageMath, ImageOps
 import layout as LY
 import paint as CP
-sys.path.insert(1, os.path.dirname(HERE))
-import rally_fasteners as fasteners
 
 OUT = HERE + '/out/tex/'; os.makedirs(OUT, exist_ok=True)
 FD = '/usr/share/fonts/TTF/'
@@ -98,21 +96,6 @@ def braid(im, box, turns, base, c1, c2, amp=.34, wide=.17, q=3, start=0.0):
 
 def livery_mask():
     A, G, B = (255, 0, 0), (0, 255, 0), (0, 0, 255); g, b = ribbon('two'), ribbon('three'); im = Image.merge('RGB', (ImageChops.invert(ImageChops.add(g, b)), g, b)); dr = ImageDraw.Draw(im); px = lambda u, v: (u * N, (1 - v) * N)
-    # Repeat the five uprights of each headlight at the ends of the bumpers and below the name.
-    # Keep these in the two ribbon colours so that they follow a repaint.
-    def bars(ch, x, z, step, height, turn):
-        shapes = []
-        for i, k in enumerate((.43, .69, 1, .85, .56)):
-            a = x + (i - 2) * step
-            w = abs(step) * .33
-            pts = [(a + side * w + turn * t * step * .5, z + t * k * height)
-                   for side, t in ((-1, 0), (-1, 1), (1, 1), (1, 0))]
-            shapes.append((pts, G if i < 3 else B))
-        ch.zone(im, ((x - abs(step) * 3, z - .005), (x + abs(step) * 3, z + height + .005)), shapes, A)
-    for sx, ch in ((-1, L_), (1, R_)):
-        bars(ch, -.500, .653, .061, .044, sx)
-        bars(F_, sx * .659, .347, sx * .049, .064, 1)
-        bars(B_, sx * .697, .469, sx * .036, .065, 1)
     def box(q): (x0, y0), (x1, y1) = px(q[0], q[3]), px(q[2], q[1]); return x0, y0, x1, y1
     x0, y0, x1, y1 = box(LY.SUN); w = x1 - x0; dr.rectangle([x0 - 16, y0 - 12, x1 + 16, y1 + 12], fill=A); braid(im, (x0, y0 + 30, x0 + w * .25, y1 - 30), 2, A, G, B); braid(im, (x1 - w * .25, y0 + 30, x1, y1 - 30), 2, A, G, B)
     x0, y0, x1, y1 = box(LY.FLAPS); dr.rectangle([x0 - 8, y0, x1 + 8, y1 + 12], fill=A); braid(im, (x0 - 8, y1 - 88, x1 + 8, y1 - 8), 2, A, G, B)
@@ -162,15 +145,12 @@ def board(wh, head, foot):
 def livery_decals():
     im = Image.new('RGBA', (N, N), (255, 255, 255, 0)); im.putalpha(ribbon('edge').point([v * 150 // 255 for v in range(256)])); d = ImageDraw.Draw(im); door = board(PLATE_WH, 'THE CUP OF CUPS', 'TARN TYRES')
     for ch, s in ((R_, 1), (L_, -1)):
-        ch.paste(im, door, *PLATE_AT, w=PLATE_WH[0]); ch.paste(im, rimmed(text_img('TWOSTEP', 200, W, XBI, track=8), NIGHT), -.536, .781, w=.538)
+        ch.paste(im, door, *PLATE_AT, w=PLATE_WH[0]); ch.paste(im, rimmed(text_img('TWOSTEP', 200, W, XBI, track=8), NIGHT), -0.560, 0.778, w=0.500)
         ch.paste(im, text_img('MAYPOLE', 90, W, XBI, track=10), 0.915, 0.735, w=0.150); ch.paste(im, sign('KESTREL LAMPS', 60, K, (250, 205, 40, 255), CBI), 0.915, 0.672, w=0.150); ch.paste(im, sign('SOCKET & SONS', 60, W, (30, 110, 190, 255), CB), 0.925, 0.612, w=0.150); ch.paste(im, spark(150), 0.925, 0.553, h=0.046)
-        ch.paste(im, text_img('COMES WITH A PLUG', 90, W, CBI, track=3), -1.925, .568, w=.230)
-        ch.paste(im, rimmed(maypole(200, W, 1.15), NIGHT), -.196, .745, h=.177)
+        ch.paste(im, text_img('COMES WITH A PLUG', 90, W, CBI, track=3), -1.940, 0.560, w=0.205)
     # roof: board for the number; bonnet: the name, to be read from the front
     w, h = int(ROOF_WH[0] * PPM), int(ROOF_WH[1] * PPM); b = Image.new('RGBA', (w, h), (0, 0, 0, 0)); ImageDraw.Draw(b).rounded_rectangle([0, 0, w - 1, h - 1], radius=16, fill=(248, 248, 246, 255), outline=NIGHT, width=6); T_.paste(im, b, *ROOF_AT)
-    T_.paste(im, rimmed(text_img('TWOSTEP', 160, W, XBI, track=14), NIGHT, .06), 0, 1.630, w=.639, rot=180)
-    T_.paste(im, rimmed(maypole(260, W, 1.12, TEAL, ORANGE), NIGHT), 0, 1.398, h=.225, rot=180)
-    fasteners.keepers(im, T_, .520, 1.930, .092, 14, W)
+    T_.paste(im, rimmed(text_img('TWOSTEP', 160, W, XBI, track=14), NIGHT, .06), 0.0, 1.640, w=0.560, rot=180)
     # tail and nose
     B_.paste(im, rimmed(text_img('TWO', 200, W, XBI, track=10), NIGHT), -0.470, 0.545, h=0.084); B_.paste(im, rimmed(text_img('STEP', 200, W, XBI, track=10), NIGHT), 0.470, 0.545, h=0.084)
     F_.paste(im, sign('ARCVALE', 60, W, (30, 110, 190, 255), XBI), 0.420, 0.452, h=0.040); F_.paste(im, sign('TORVANE', 60, NIGHT, W, XBI), -0.420, 0.452, h=0.040)
@@ -342,13 +322,13 @@ def suit():
 def materials_json():
     t = lambda **k: k; plain = lambda base, rough, metallic=0.0, coat=0.0, **k: dict(base=list(base), roughness=rough, metallic=metallic, clearcoat=coat, **k)
     M = {
-        'paint': plain((0.8, 0.8, 0.8), 0.32, 0.0, 1.0, raised=True, textures=t(mask='livery_mask.png', decals='livery_decals.webp', normal='paint_nrm.webp'), note='base = mask.r*primary + mask.g*secondary + mask.b*accent, then decals over by alpha'),
-        'trim': plain((.014, .015, .018), .482, note='black plastic and rubber'), 'metal_bright': plain((0.80, 0.80, 0.82), 0.25, 1.0, textures=t(color='metal_col.webp', normal='metal_nrm.jpg', roughness='metal_rgh.webp')), 'metal_dark': plain((.122, .137, .159), .330, 1.0),
-        'rim': plain((.034, .039, .050), .261, 0., .53, road=[.098, .113, .139, .31, .57], note='wheels almost black, painted: no metal; the edges of the blades are paint in the third colour'), 'caliper': plain((0.76, 0.085, 0.022), 0.38, 0.0, 0.3, note='orange-red: calipers, springs, towing eyes'), 'tyre': plain((1, 1, 1), 0.85, textures=t(color='tyre_col.webp', normal='tyre_nrm.jpg', roughness='tyre_rgh.webp')), 'disc': plain((0.42, 0.40, 0.38), 0.35, 1.0),
+        'paint': plain((0.8, 0.8, 0.8), 0.32, 0.0, 1.0, textures=t(mask='livery_mask.png', decals='livery_decals.webp', normal='paint_nrm.webp'), note='base = mask.r*primary + mask.g*secondary + mask.b*accent, then decals over by alpha'),
+        'trim': plain((0.020, 0.020, 0.021), 0.60, note='black plastic and rubber'), 'metal_bright': plain((0.80, 0.80, 0.82), 0.25, 1.0, textures=t(color='metal_col.webp', normal='metal_nrm.jpg', roughness='metal_rgh.webp')), 'metal_dark': plain((0.085, 0.085, 0.088), 0.52, 1.0),
+        'rim': plain((0.022, 0.023, 0.027), 0.34, 0.0, 0.45, note='wheels almost black, painted: no metal; the edges of the blades are paint in the third colour'), 'caliper': plain((0.76, 0.085, 0.022), 0.38, 0.0, 0.3, note='orange-red: calipers, springs, towing eyes'), 'tyre': plain((1, 1, 1), 0.85, textures=t(color='tyre_col.webp', normal='tyre_nrm.jpg', roughness='tyre_rgh.webp')), 'disc': plain((0.42, 0.40, 0.38), 0.35, 1.0),
         'glass': plain((0.74, 0.82, 0.80), 0.0, opacity=0.22, note='thin tinted glass, double sided'), 'lamp_glass': plain((0.96, 0.96, 0.96), 0.02, opacity=0.13, note='flush covers of the lamps'), 'mirror': plain((0.9, 0.9, 0.9), 0.02, 1.0), 'lamp_reflector': plain((0.93, 0.93, 0.93), 0.06, 1.0), 'mesh': plain((1, 1, 1), 0.6, textures=t(color='mesh_col.png'), note='alpha tested, uv = metres x 40'),
-        'lamp_head': plain((.751, .930, 1), .122, emissive=[1.0, 0.92, 0.78]), 'lamp_drive': plain((.920, .967, 1), .128, emissive=[1.0, 0.92, 0.76]), 'lamp_tail': plain((.454, .006, .023), .133, 0., .735, emissive=[1.0, 0.03, 0.02]), 'lamp_brake': plain((.721, .020, .012), .151, 0., .785, emissive=[1.0, 0.04, 0.02]),
+        'lamp_head': plain((1.0, 0.95, 0.86), 0.2, emissive=[1.0, 0.92, 0.78]), 'lamp_drive': plain((1.0, 0.95, 0.84), 0.2, emissive=[1.0, 0.92, 0.76]), 'lamp_tail': plain((0.30, 0.008, 0.008), 0.25, 0.0, 0.6, emissive=[1.0, 0.03, 0.02]), 'lamp_brake': plain((0.36, 0.010, 0.008), 0.25, 0.0, 0.6, emissive=[1.0, 0.04, 0.02]),
         'lamp_reverse': plain((0.60, 0.60, 0.59), 0.30, 0.0, 0.4, emissive=[1.0, 1.0, 0.95]), 'lamp_indicator': plain((0.72, 0.26, 0.01), 0.25, 0.0, 0.6, emissive=[1.0, 0.45, 0.02]),
-        'interior': plain((1, 1, 1), 0.6, textures=t(color='interior_col.webp', normal='interior_nrm.jpg', roughness='interior_rgh.webp')), 'dash': plain((1, 1, 1), 0.7, textures=t(color='dash_col.webp', roughness='dash_rgh.webp')), 'harness': plain((0.80, 0.21, 0.035), 0.85), 'cage': plain((.022, .388, .329), .285, 0., .355),
+        'interior': plain((1, 1, 1), 0.6, textures=t(color='interior_col.webp', normal='interior_nrm.jpg', roughness='interior_rgh.webp')), 'dash': plain((1, 1, 1), 0.7, textures=t(color='dash_col.webp', roughness='dash_rgh.webp')), 'harness': plain((0.80, 0.21, 0.035), 0.85), 'cage': plain((0.020, 0.300, 0.270), 0.42, 0.0, 0.25),
         'suit': plain((1, 1, 1), 0.88, textures=t(color='suit_col.webp', normal='suit_nrm.jpg', roughness='suit_rgh.webp')), 'helmet': plain((0.82, 0.81, 0.77), 0.25, 0.0, 0.8), 'visor': plain((0.01, 0.01, 0.012), 0.03, 0.0, 1.0, opacity=0.8), 'plate': plain((1, 1, 1), 0.42, textures=t(color='plate_col.webp')),
         'flap': plain((0.022, 0.022, 0.023), 0.75), 'underbody': plain((0.026, 0.026, 0.027), 0.80)}
     M['needles'] = {n: dict(zero_angle=0.0, full_angle=round(-math.radians(ARCS[n][4]), 6), zero_value=0, full_value=MAXI[n], unit='power, -1 to 1' if n == 'needle_rpm' else 'km/h', axis='local Z') for n in ARCS}; json.dump(M, open(OUT + 'materials.json', 'w'), indent=1)

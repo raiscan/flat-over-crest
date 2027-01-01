@@ -1,4 +1,3 @@
-import { WEATHERING } from '../weathering.ts';
 import { IDS_GLSL } from '../ids.ts';
 import type { SurfaceDef } from '../surface.ts';
 import { Grip, SEATS, type V3 } from './grip.ts';
@@ -148,7 +147,6 @@ export const propSurface: SurfaceDef = {
     vSeed = extra.x;
   `,
   surfaceHead: `
-    ${WEATHERING}
     uniform sampler2D uPropAtlas, uPeople;
     uniform float uSnowProps;
     #define SNOWED (uSnowProps > .5)
@@ -202,29 +200,8 @@ export const propSurface: SurfaceDef = {
     if (tile == 5 || tile == 56) color *= mix(vec3(.80,.80,.82), vec3(.95,.92,.86), fract(vSeed * 3.71)); // straw that has been out for a while
 
     float texLuma = luma(texel);
-    bool wall = tile == 6 || tile == 7 || tile == 39, roof = tile == 16 || tile == 17;
-    bool timber = tile == 2 || tile == 38;
-    float relief = roof ? .016 : tile == 6 ? .014 : timber ? .004 : tile == 39 ? .008 : tile == 7 ? .004 : tile == 1 ? .0018 :
-                   tile == 3 ? .005 : tile == 5 || tile == 56 || tile == 57 ? .007 : tile >= 58 && tile <= 62 ? 0.0 : tile == 64 ? .0013 : tile == 70 ? .0006 : tile == 65 ? .004 : folk ? .003 : .00085;
-    float bump = texLuma * relief, damp = 0.0;
+    float bump = texLuma * (tile == 3 || tile == 6 || tile == 2 ? .005 : tile == 5 || tile == 56 || tile == 57 ? .007 : tile >= 58 && tile <= 62 ? 0.0 : tile == 64 ? .0013 : tile == 70 ? .0006 : tile == 65 ? .004 : folk ? .003 : .00085);
     vec3 dpx = dFdx(s.rel), dpy = dFdy(s.rel);
-    float footprint = max(length(dpx), length(dpy));
-    if (!person && (wall || roof || timber)) {
-      // Weather crosses the repeat and continues round the corner. Wood runs along U.
-      vec2 p = vec2(dot(vLocal.xz, vec2(.857, .721)), vLocal.y);
-      if (wall) {
-        vec2 wear = weatherWall(color, p, vLocal.y, fract(vSeed * 13.17), footprint, tile == 7 && abs(s.geo.y) < .35);
-        bump += wear.x; damp = wear.y;
-      } else {
-        vec2 grain = (roof ? vLocal.xz : p) + vSeed * 37.4;
-        float bleached = vnoise(grain * .87) * .66 + vnoise(grain * 4.6) * .34;
-        color *= .83 + .32 * bleached;
-        if (roof) {
-          float growth = smoothstep(.68, .86, bleached + .14 * (.64 - texLuma));
-          color = mix(color, vec3(.105,.108,.057), growth * .60);
-        } else color = mix(color, vec3(luma(color)) * vec3(1.18, 1.09, .92), smoothstep(.61, .82, bleached) * .30);
-      }
-    }
     if (tile == 21 || tile == 20 && !person) {
       vec3 folded = normalize(cross(dpx, dpy));
       s.geo = dot(folded, s.geo) > 0.0 ? folded : -folded;
@@ -232,10 +209,10 @@ export const propSurface: SurfaceDef = {
     vec3 crossX = cross(dpy, s.geo), crossY = cross(s.geo, dpx);
     float det = dot(dpx, crossX);
     vec3 gradient = sign(det) * (dFdx(bump) * crossX + dFdy(bump) * crossY);
-    float close = 1.0 - smoothstep(14.0, wall || roof ? 62.0 : 43.0, length(s.rel));
+    float close = 1.0 - smoothstep(14.0, 43.0, length(s.rel));
     s.normal = normalize(max(abs(det), 1e-7) * s.geo - gradient * close);
     s.albedo = color * texel;
-    s.rough = roof ? (tile == 16 ? .53 : .70) + .16 * (.60 - texLuma) : wall ? .88 - .12 * damp : timber ? .71 + .20 * (.62 - texLuma) : .78;
+    s.rough = .78;
     bool cloth = tile == 8 || tile == 9 || tile == 10 || (tile >= 32 && tile <= 35);
     bool organic = tile >= 2 && tile <= 7 || tile == 56 || tile == 57 || tile == 16 || tile == 17 || tile == 38 || tile == 39;
     if (cloth) { s.rough = .83; s.model = MODEL_CLOTH; s.param = tile == 9 ? .18 : .23; }
@@ -263,7 +240,7 @@ export const propSurface: SurfaceDef = {
     float dirt = (1.0 - smoothstep(.035, person ? .30 : .53, vLocal.y)) * (.31 + .69 * texLuma);
     if (!person && tile != 21 && tile != 24 && tile != 25 && tile != 18) {
       s.albedo = mix(s.albedo, vec3(.12,.097,.067), dirt * .32);
-      s.ao = (1.0 - dirt * .27) * (wall || roof ? .76 + .24 * smoothstep(.17, .60, texLuma) : 1.0);
+      s.ao = 1.0 - dirt * .27;
     }
     float wet = uWeather.x * (cloth || person ? .37 : 1.0);
     s.albedo *= 1.0 - wet * (organic ? .20 : .09);
@@ -278,35 +255,14 @@ export const propSurface: SurfaceDef = {
     }
     if (pane) {
       // curtains drawn back to both sides, a sill with something on it, a lamp hanging in the room; each window a little different
-      // Recover the centre of this pane. Hashing each fragment's position cuts a curtain
-      // in half where a window straddles a metre mark. The room lies behind the sash.
-      float detUV = alongX.x * alongY.y - alongX.y * alongY.x;
-      vec2 q = vUV;
-      vec3 centre = vLocal;
-      if (abs(detUV) > 1e-12) {
-        vec2 fromCentre = q - .5;
-        vec2 span = (fromCentre.x * vec2(alongY.y, -alongX.y) + fromCentre.y * vec2(-alongY.x, alongX.x)) / detUV;
-        centre -= dFdx(vLocal) * span.x + dFdy(vLocal) * span.y;
-        vec3 U = (dpx * alongY.y - dpy * alongX.y) / detUV, V = (dpy * alongX.x - dpx * alongY.x) / detUV;
-        vec3 view = s.rel / max(.15, abs(dot(s.rel, s.geo)));
-        vec2 behind = vec2(dot(view, U), dot(view, V)) / max(vec2(.04), vec2(dot(U,U), dot(V,V)));
-        q += clamp(behind * .13, vec2(-.24), vec2(.24));
-      }
-      float own = hash21(floor(vec2(centre.x + centre.z, centre.y) * 3.0 + .5) + vSeed * 19.31);
-      float gather = .10 + .15 * own + .05 * sin(q.y * 2.6 + own * 5.0);
+      vec2 q = vUV; float own = fract(vSeed * 7.31 + floor(vLocal.x * .7) * .37 + step(0.0, vLocal.z) * .53), gather = .15 + .10 * own + .05 * sin(q.y * 2.6 + own * 5.0);
       float side = min(q.x, 1.0 - q.x), cloth = 1.0 - smoothstep(gather - .012, gather + .012, side), fold = .72 + .28 * sin(q.x * 95.0 + sin(q.y * 6.0) * .8);
       float sill = step(.86 - .07 * step(.5, fract(q.x * 3.0 + own)) - .05 * own, q.y) * (1.0 - cloth);
       vec2 l = (q - vec2(.42 + .2 * own, .24)) * vec2(1.0, 1.1); float bulb = exp(-dot(l, l) * 160.0), room = .30 + .55 * exp(-dot(l, l) * 7.0);
       if (uHomely > 0.0) {
         vec3 warm = mix(vec3(1.0, .52, .17), vec3(1.0, .72, .38), bulb) * mix(room + 2.2 * bulb, .42 * fold, cloth) * (1.0 - .85 * sill) * (.75 + .5 * own);
         float want = uHomely / 64.0, whole = clamp(ceil(want * 512.0), 1.0, 400.0) / 512.0; s.model = MODEL_GLOW; s.param = whole; s.albedo = min(vec3(1.0), warm * want / whole); s.rough = .9;
-      } else {
-        vec2 reveal = min(vUV, 1.0 - vUV);
-        vec3 curtain = mix(vec3(.32,.24,.16), vec3(.43,.47,.45), own);
-        s.albedo = mix(s.albedo * (.40 + .44 * own), curtain * fold, cloth * .66);
-        s.albedo *= (1.0 - .65 * sill) * (.4 + .60 * smoothstep(-.02,.045,min(reveal.x, reveal.y)));
-        s.rough = .11 + .08 * own;
-      }
+      } else { s.albedo = mix(s.albedo, vec3(.42, .40, .36) * fold, cloth * .7); s.albedo *= 1.0 - .5 * sill; }
     }
   `,
 };

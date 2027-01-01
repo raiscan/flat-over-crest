@@ -1,7 +1,7 @@
 /** Norrbo Boxroom. A short cabin between a long bonnet and a full-height boot. */
 import { X, Y, Z, mul, plus, steps, type V } from './press.ts';
 import { make, sides, body, lamps, black, chrome, dark } from './touring.ts';
-import { band, enamel, intake, podRail, sealed } from './coach.ts';
+import { band, enamel, podRail } from './coach.ts';
 
 const { max } = Math;
 await make({
@@ -48,46 +48,31 @@ await make({
   jamb: .224, level: true, back: 1.148, base: .188, gap: .053, spokes: 4, wheelFace: dark, vane: .077, rise: .025, inset: .102, seams: [.542, .524],
   head: [.53, .667, -2.248], brake: [.652, .784, 2.438], pods: [[.262, .686, -2.416]], podScale: 1.22,
   plate: 'E98  NRB', legend: '2.3    •    TURBO',
-  wing(p, foot) {
-    // A thick rubber lip follows the boot at each end. A pair of screws holds its metal strip.
-    const span = steps(p.count(14, 8, 4), -1, 1), chord = p.lod ? [0, .52, 1] : [0, .22, .54, .81, .96, 1];
-    const at = (u: number, v: number, h: number) => plus(foot, [
-      .716 * u * (1 - .038 * v), -.01 - .028 * u ** 4 + h * (.015 + .094 * v ** 1.5), -.091 + .175 * v - .052 * u ** 4,
-    ]);
-    p.skin('wing', black, span, chord, (u, v) => at(u, v, 1), Y);
-    p.skin('wing', black, span, [0, 1], (u, v) => at(u, v, 0), mul(Y, -1));
-    for (const s of sides) {
-      p.skin('wing', black, chord, [0, 1], (v, h) => at(s, v, h), mul(X, s));
-      p.skin('wing', black, span, [0, 1], (u, h) => at(u, s > 0 ? 1 : 0, h), mul(Z, s));
-    }
-    if (p.lod) return;
-    p.skin('wing', dark, span, [.27, .48], (u, h) => plus(at(.968 * u, 1, h), Z, .004), Z);
-    for (const s of sides) p.lathe('wing', chrome, at(s * .883, 1, .37), Z, [[0, .007], [.008, .007], [.009, .001]], 6);
-  },
   finish(p, car) {
     const out = mul(Z, -1), bars = steps(p.count(14, 8, 6), -.434, .434);
     band(p, car, .317, .083, black, .058);
     podRail(p, car);
     p.skin(body, chrome, bars, [.559, .775], (x, y) => car.nose(x, y, .014), out);
-    intake(p, body, (x, v) => car.nose(.419 * x, .571 + .192 * v, .019), 5, dark, .021);
-    intake(p, 'bumper_F', (x, v) => car.nose(.433 * x, .198 + .093 * v, .031), 2);
+    p.skin(body, black, bars, [.571, .763], (x, y) => car.nose(.966 * x, y, .019), out);
+    for (const h of [.586, .626, .666, .706, .746])
+      p.skin(body, dark, bars, [0, .013], (x, t) => car.nose(x * .958, h + t, .033), out);
     enamel(p, car, .668, .105, .05);
     for (const s of sides) {
       const low = () => .665, half = () => .112;
       car.lens(p, -1, s, .446, 1, low, half, black, .014);
       car.lens(p, -1, s, .459, .966, low, () => .105, chrome, .019);
-      // Twin full-height sealed beams. The inner unit is the wider of the two.
-      for (const [a, b] of [[.471, .68], [.689, .855]])
-        sealed(p, car, s, a, b, low, .089, .036);
+      for (const [a, b] of [[.477, .68], [.689, .852]]) {
+        car.lens(p, -1, s, a, b, low, () => .088, 'lamp_head', .023, 6);
+        if (!p.lod) for (const u of steps(5, a, b)) p.tube(lamps, 'lamp_glass', car.nose(s * u, .588, .034), car.nose(s * u, .743, .034), .004, 5);
+      }
       car.lens(p, -1, s, .868, .99, low, () => .101, 'lamp_indicator', .027, 5);
       p.skin('bumper_F', black, 7, 1, (u, v) => car.nose(s * (.489 + .391 * u), .212 + .09 * v, .038), out);
-      sealed(p, car, s, .593, .839, () => .257, .034, .044, 'lamp_reflector', 'bumper_F');
+      p.skin('bumper_F', 'lamp_reflector', 4, 1, (u, v) => car.nose(s * (.593 + .246 * u), .224 + .065 * v, .041), out);
       car.lens(p, 1, s, .616, .999, () => .732, () => .181, black, .01);
       for (const [j, material] of ['lamp_tail', 'lamp_reverse', 'lamp_brake', 'lamp_indicator'].entries()) {
         const y = .604 + .085 * j;
         car.lens(p, 1, s, .641, .989, () => y, () => .037, material, .022, 8);
-        if (!p.lod) for (const t of [.759, .877])
-          p.skin(lamps, dark, [t, t + .006], [-.035, .035], (u, v) => car.tail(s * u, y + v, .036), Z);
+        if (!p.lod) p.skin(lamps, 'lamp_glass', 8, 1, (u, v) => car.tail(s * (.642 + .347 * u), y + .007 * v, .034), Z);
       }
       const trim = (z: number, h: number) => plus(car.flank(s, z, h), X, s * .021);
       p.skin(body, black, steps(12, -.961, .961), [.264, .314], trim, mul(X, s));

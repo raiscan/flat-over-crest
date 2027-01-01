@@ -13,15 +13,7 @@ const finish: Record<string, string> = { ring_gravel: web, ring_snow: rope, stee
 export function matadorTyres(wheels: Node[], level: number) {
   const gravel = wheels[0].parts.filter(p => p.material === 'tyre');
   return truckPatterns(MATADOR.radius, MATADOR.tyre, .30 * prizeScale, level, gravel).map(parts => {
-    for (const p of parts) {
-      p.material = finish[p.material] ?? p.material;
-      if (p.material !== 'tyre' || parts === gravel || !p.uv) continue;
-      // The lorry drawing crops two .432-wide prints from a road-car tyre. Give each the whole mould.
-      for (let i = 0; i < p.uv.length; i += 2) {
-        const v = p.uv[i + 1];
-        if (v !== .5) p.uv[i] = .5 + (p.uv[i] - (v < .5 ? .994 : .438)) / .432;
-      }
-    }
+    for (const p of parts) p.material = finish[p.material] ?? p.material;
     return wheels.map(wheel => ({ ...wheel, parts }));
   });
 }
@@ -43,14 +35,11 @@ export function wheel(k: Kit, side: number, at: V, rim?: string) {
     [w, .523], [w * .969, .423], [w * .867, .343], [w * .81, .297],
   ] : [[-w * .79, .297], [-w, .51], [-w * .84, base - .028], [0, base + .008],
     [w * .84, base - .028], [w, .51], [w * .79, .297]];
-  // Both walls use the same mould. Keep the lettering below the coloured tyre ring, even on Matador.
-  k.dark(far ? 1 : .86, () => k.lathe(black, at, section, k.pick(2 * n + 6, n + 5, 11), [.32, r]));
+  k.dark(far ? 1 : .71, () => k.lathe(black, at, section, k.pick(2 * n + 6, n + 5, 11)));
   if (!far) {
     // Across the wheel, drop at the outside of the bar, step round the tyre and half the width of the cutting face.
     const slices = near ? [[.009, .007, -.119, .043], [.545, short ? 0 : .001, .048, .062], [.829, .018, .121, .059],
       [.986, .136, .153, .045]] : [[.023, 0, -.123, .055], [.759, .011, .106, .068], [.986, .143, .147, .057]];
-    // Soil stays dark at the root of each block. The cut face wears bright on the road.
-    const faceLight = near ? [.29, .75, 1, .98, .29] : [.36, 1, 1, .36], otherLight = [...faceLight].reverse();
     for (let i = 0; i < n; i++) k.both(s => {
       const a = tau * (i + s * (old ? .116 : .045)) / n, thick = old ? .89 : 1;
       const rows = slices.map(([u, drop, skew, width]) => {
@@ -65,36 +54,34 @@ export function wheel(k: Kit, side: number, at: V, rim?: string) {
         if (near) row.splice(2, 0, point(u, 0, -.724));
         return s > 0 ? row : row.reverse();
       });
-      k.rail(black, rows, s > 0 ? faceLight : otherLight);
+      k.rail(black, rows);
     });
   }
   const lip = w * .879, dish = lip - .11;
   const face = (d: number, y = 0, l = 0): V => [x + d * side, r + y, z + l];
   const spin = (mat: string, pairs: Pair[], count: number) => k.lathe(mat, at, side > 0 ? pairs : pairs.reverse().map(([d, r]): Pair => [-d, r]), count);
   const centre = rim ?? (old ? 'rim' : light ? 'metal_dark' : 'secondary'), ring = rim ?? (old ? steel : 'accent');
-  k.tube(recess, face(-lip), face(dish), .307, .305, k.pick(18, 13, 9));
+  k.tube(recess, face(-lip), face(dish), .307, .305, k.pick(24, 13, 9));
   if (far) {
     k.tube(centre, face(dish - .01), face(lip), .315, .282, 9);
     k.tube(steel, face(lip), face(lip + .077), .126, .108, 6); return;
   }
-  const six = k.id === 'sixpence', m = k.pick(six ? 24 : 32, 16, 9);
+  const m = k.pick(29, 16, 9);
   spin(ring, [[lip - .068, .311], [lip - .009, .338], [lip + .021, .335], [lip + .025, .29], [lip, .277], [dish, .29]], m);
-  k.dark(.74, () => k.tube(centre, face(dish), face(lip - .033), .303, .291, m));
-  k.tube(light ? ring : recess, face(lip - .036), face(lip), .192, .17, k.pick(six ? 19 : 24, 9, 6));
-  k.tube(steel, face(lip - .013), face(lip + .068), .126, .103, k.pick(six ? 15 : 24, 8, 6));
+  k.tube(centre, face(dish), face(lip - .03), .303, .291, m);
+  k.tube(light ? ring : recess, face(lip - .034), face(lip), .192, .17, k.pick(19, 9, 6));
+  k.tube(steel, face(lip - .013), face(lip + .068), .126, .103, k.pick(15, 8, 6));
   if (!near) return;
-  spin(steel, [[lip + .004, .305], [lip + .029, .299], [lip + .029, .286], [lip, .281]], m);
-  k.tube('trim', face(lip + .067), face(lip + .071), .075, .074, six ? 10 : 18);
+  spin(steel, [[lip - .014, .303], [lip + .029, .299], [lip + .029, .286], [lip, .281]], 28);
+  k.tube('trim', face(lip + .067), face(lip + .071), .075, .074, 10);
   k.tube(ring, face(lip + .068), face(lip + .076), .061, .057, 6);
   for (let j = 0; j < spokes; j++) {
     const t = tau * j / spokes, y = Math.cos(t), l = Math.sin(t);
     const size = light ? .049 : .039;
-    // The dark centre and the bevel of the pressed holes catch different sides of the sky.
-    k.tube(recess, face(lip - .035, y * .231, l * .231), face(lip - .021, y * .231, l * .231), size * 1.09, size * .92, six ? 7 : 12);
-    k.dark(.48, () => k.tube('trim', face(lip - .023, y * .231, l * .231), face(lip - .02, y * .231, l * .231), size * .82, size * .8, six ? 6 : 10));
+    k.tube('trim', face(lip - .034, y * .231, l * .231), face(lip - .026, y * .231, l * .231), size, size * .91, 7);
     if (light) {
-      const a = t + Math.PI / spokes, p = face(lip - .009, .223 * Math.cos(a), .223 * Math.sin(a));
-      k.rotate(p, [a + .195, 0, 0], () => k.box('accent', p, [.043, .149, .041], .008));
+      const p = face(lip - .009, .223 * y, .223 * l);
+      k.rotate(p, [t + .239, 0, 0], () => k.box('accent', p, [.034, .144, .028]));
     }
   }
   for (let j = 0; j < 12; j++) {

@@ -13,12 +13,10 @@ const deck: UV = ([x, , z]) => [.5 + z * .19, .59 - x * .165];
 const head: V = [.886, 1.098, -2.223], brake: V = [.914, 1.142, 2.295];
 const turret = 'turret', gun = 'barrel', ring: V = [0, 1.38, .38], bowl: V = [.557, 2.365, .38];
 const rubber = 'rubber', steel = 'steel', field = 'field', shade = 'shade', ivory = 'ivory';
-const casting: UV = ([x, y, z]) => [1.74 * z + x * .83, -1.74 * y + .63 * x];
-const scales: UV = ([x, y, z]) => [(x + z) * 4.2, -y * 4.2];
 const across = (s: number, [x, y, z]: V): V => [s * x, y, z];
 function oval(p: Press, name: string, m: string, at: V, [x, y, z]: V, n = p.count(12, 8, 5)) {
   p.skin(name, m, steps(n, 0, 2 * PI), steps(Math.ceil(n / 2), -1.565, 1.565), (a, b) => plus(at, [x * sin(a) * cos(b), y * sin(b), z * cos(a) * cos(b)]),
-    (a, b) => [sin(a) * cos(b) / x, sin(b) / y, cos(a) * cos(b) / z], m === 'goldfish' ? scales : undefined, 1, true);
+    (a, b) => [sin(a) * cos(b) / x, sin(b) / y, cos(a) * cos(b) / z], undefined, 1, true);
 }
 
 // Each end wheel takes six links round its outside. On the long runs a fresh link takes the place of the last one every fourteen centimetres.
@@ -32,19 +30,11 @@ function tracks(p: Press, s: number) {
     if (!end) {
       p.lathe(name, rubber, at, axis, [[-.129, .21], [-.128, .295], [.128, .295], [.13, .227]], n);
       p.lathe(name, field, at, axis, far ? [[.13, .233], [.13, .001]] : !fine ? [[.13, .234], [.14, .21], [.108, .15], [.113, .001]] :
-        [[.13, .234], [.139, .23], [.14, .21], [.095, .195], [.085, .126], [.113, .093], [.117, .001]], n, casting);
-      if (fine) {
-        p.lathe(name, steel, at, axis, [[.141, .225], [.143, .22]], n);
-        p.lathe(name, shade, at, axis, [[.126, .254], [.133, .25], [.134, .242], [.131, .24]], n);
-        for (const angle of steps(8, 0, 2 * PI).slice(1)) {
-          const spoke: V = [0, cos(angle), sin(angle)];
-          p.skin(name, field, [-1, 0, 1], [0, 1], (u, t) => plus(plus(plus(at, spoke, .098 + t * .108),
-            axis, .106 + .019 * t + .017 * (1 - Math.abs(u))), [0, -spoke[2], spoke[1]], u * .016), axis, casting);
-        }
-      }
+        [[.13, .234], [.139, .23], [.14, .21], [.095, .195], [.085, .126], [.113, .093], [.117, .001]], n);
+      if (fine) p.lathe(name, steel, at, axis, [[.141, .225], [.143, .22]], n);
     } else {
       p.lathe(name, dark, at, axis, [[-.12, .001], [-.12, .24], [.123, .24], [.123, .001]], n);
-      p.lathe(name, field, at, axis, [[.125, .23], [.135, .213], [.135, .001]], n, casting);
+      p.lathe(name, field, at, axis, [[.125, .23], [.135, .213], [.135, .001]], n);
       if (fine) for (let j = 0; j < 12; j++) {
         const a = j * PI / 6, r: V = [0, cos(a), sin(a)];
         if (i < 0) p.box(name, steel, plus(at, r, .245), [.304, .036, .048], 0, undefined, [X, r, [0, -sin(a), cos(a)]]);
@@ -52,10 +42,6 @@ function tracks(p: Press, s: number) {
       }
     }
     p.lathe(name, end ? steel : shade, at, axis, [[.112, .082], [.164, .07], [.166, .001]], p.count(14, 8, 4));
-    if (!far) {
-      p.lathe(name, paint, at, axis, [[.162, .069], [.169, .064], [.169, .053]], n / 2, end ? ginger : chalk);
-      p.lathe(name, dark, at, axis, [[.164, .037], [.185, .034], [.187, .001]], 6);
-    }
     if (fine) for (let j = 0; j < 8; j++) {
       const a = j * PI / 4, pt = plus(at, [0, cos(a) * .095, sin(a) * .095]);
       p.lathe(name, steel, pt, axis, [[.1, .012], [.13, .012], [.131, .001]], 6);
@@ -63,7 +49,7 @@ function tracks(p: Press, s: number) {
   }
   function link(name: string, y: number, z: number, a: number) {
     const at: V = [x, y, z], norm: V = [0, cos(a), sin(a)], along: V = [0, -sin(a), cos(a)], axes = [X, norm, along];
-    p.box(name, fine ? steel : dark, at, [.402, fine ? .044 : .069, .134], 0, fine ? casting : undefined, axes);
+    p.box(name, fine ? steel : dark, at, [.402, fine ? .044 : .069, .134], 0, undefined, axes);
     if (fine) p.box(name, rubber, plus(at, norm, .028), [.303, .022, .092], 0, undefined, axes);
     if (fine) {
       p.box(name, dark, plus(at, norm, -.04), [.036, .052, .052], 0, undefined, axes);
@@ -116,17 +102,10 @@ function shell(p: Press) {
     for (let j = -1; j <= 1; j++) {
       const z = j * 1.18;
       p.box(body, paint, [s * .908, 1.175, z], [.38, .277, 1.163], fine ? .015 : 0, side(s));
-      p.box(body, field, [s * .911, 1.317, z], [.392, .039, 1.168], fine ? .009 : 0, casting);
+      p.box(body, field, [s * .911, 1.317, z], [.392, .039, 1.168], fine ? .009 : 0);
       if (!far) for (const d of [-.444, .444]) {
         p.box(body, shade, [s * 1.11, 1.244, z + d], [.028, .13, .04]);
         p.box(body, steel, [s * 1.128, 1.24, z + d], [.014, .049, .052]);
-        if (fine) {
-          p.tube(body, dark, [s * 1.132, 1.24, z+d], [s * 1.143, 1.24, z+d], .012, 6, true);
-          for (const y of [1.067, 1.282]) {
-            const rivet: V = [s * 1.097, y, z + d * 1.22];
-            p.lathe(body, steel, rivet, mul(X, s), [[0, .012], [.009, .011], [.012, .001]], 7);
-          }
-        }
       }
     }
     p.box(lamps, field, [s * .894, 1.113, -2.03], [.337, .23, .32], fine ? .027 : 0);
@@ -154,7 +133,7 @@ function shell(p: Press) {
   p.node(turret, ring);
   armour(p, turret, [[1.408, .808, -.427, 1.302, .289], [1.547, .921, -.554, 1.376, .337], [1.93, .706, -.305, 1.213, .255]],
     ([x, , z]) => [.51 + .192 * z, .875 - x * .13]);
-  p.box(turret, field, [0, 1.768, -.493], [.553, .379, .357], fine ? .074 : 0, casting);
+  p.box(turret, field, [0, 1.768, -.493], [.553, .379, .357], fine ? .074 : 0);
   p.lathe(turret, rubber, [0, 1.82, -.57], front, [[0, .195], [.223, .172], [.265, .146]], n);
   p.node(gun, ring);
   const barrel: V = [0, 1.82, -.536], axis: V = [0, .116, -1];
@@ -163,40 +142,9 @@ function shell(p: Press) {
   p.lathe(gun, shade, barrel, axis, [[1.975, .078], [1.732, .078], [1.731, .001]], n);
   p.lathe(gun, paint, barrel, axis, [[1.787, .11], [1.902, .11]], n, ginger);
   p.lathe(gun, paint, barrel, axis, [[1.63, .087], [1.712, .087]], n, chalk);
-  if (!far) {
-    for (const z of [.703, 1.421]) {
-      p.lathe(gun, dark, barrel, axis, [[z, .091], [z+.008, .104], [z+.047, .104], [z+.052, .09]], n);
-      p.lathe(gun, steel, barrel, axis, [[z+.013, .105], [z+.021, .105]], n);
-    }
-    p.lathe(gun, steel, barrel, axis, [[1.915, .109], [1.926, .116], [1.944, .116], [1.95, .11]], n);
-  }
   for (const s of sides) if (!far) for (let i = 0; i < 3; i++)
     p.lathe(turret, dark, [s * (.608 + i * .105), 1.567, -.443 + i * .095], [.25 * s, .866, -.435], [[0, .051], [.215, .051], [.216, .04], [.091, .04]], p.count(10, 6, 4));
-  p.lathe(turret, field, [-.33, 1.93, .39], Y, [[0, .313], [.05, .309], [.064, .28], [.064, .001]], n, casting);
-  if (!far) for (const s of sides) {
-    // Two armoured eyebrows above a pair of squat observation ports. Match
-    // the slope of the upper plate so they stay flush through a whole turn.
-    const normal: V = [0, .545, -.839], axes: V[] = [X, [0,.839,.545], mul(normal,-1)];
-    const lens: V = [.388*s, 1.749, -.423];
-    p.box(turret, shade, lens, [.151,.087,.044], fine ? .012 : 0, undefined, axes);
-    p.box(turret, 'visor', plus(lens, normal, .023), [.121,.049,.009], 0, undefined, axes);
-    p.box(turret, field, plus(lens, [0,.051,.014]), [.173,.023,.084], 0, casting, axes);
-    if (fine) {
-      const face: V = [s*.872,.49,0];
-      for (const j of [0,1]) for (const t of steps(j ? 6 : 4)) {
-        const k = j ? .901 : .112;
-        const rivet: V = [s * (.921 - .215 * k), 1.547 + .383 * k, -.158 + k*.166 + t*(1.14 - .25*k)];
-        p.lathe(turret, shade, rivet, face, [[-.002,.017],[.006,.018],[.007,.001]], 8);
-        p.lathe(turret, steel, rivet, face, [[.006,.012],[.012,.011],[.014,.001]], 6);
-      }
-      // Folded catches on the two ends of each lid.
-      for (const z of [-1.18, 0, 1.18]) for (const dz of [-.43,.43]) {
-        const fastener: V = [s * 1.024, 1.335, z + dz];
-        p.tube(body, dark, plus(fastener, X, -.051), plus(fastener, X, .051), .012, 8, true);
-        p.tube(body, steel, plus(fastener, X, -.023), plus(fastener, X, .023), .015, 8);
-      }
-    }
-  }
+  p.lathe(turret, field, [-.33, 1.93, .39], Y, [[0, .313], [.05, .309], [.064, .28], [.064, .001]], n);
 }
 
 
@@ -251,7 +199,7 @@ function fittings(p: Press) {
     }
     // Slab-sided jerrycans with stamped ribs and a strap.
     const a = s * .466;
-    p.box(body, field, [a, 1.105, 2.256], [.309, .446, .213], fine ? .031 : 0, casting);
+    p.box(body, field, [a, 1.105, 2.256], [.309, .446, .213], fine ? .031 : 0);
     p.box(body, shade, [a, .891, 2.238], [.34, .052, .292]);
     p.box(body, shade, [a, 1.199, 2.261], [.317, .047, .221]);
     if (fine) {
@@ -290,40 +238,6 @@ function fittings(p: Press) {
       const d = .263 + k * .058;
       p.lathe(gun, dark, [0, 1.82, -.536], [0, .116, -1], [[d, .13], [d + .009, .143], [d + .029, .143], [d + .036, .13]], n);
     }
-    // The fishing party's enamel sign hangs below the engine louvres.
-    p.box(body, steel, [0, .874, 2.298], [.543, .107, .025], fine ? .011 : 0);
-    p.skin(body, paint, 1, 1, (u, v) => [(u - .5) * .528, .918 - .09 * v, 2.312], Z,
-      (_, u, v) => [.038 + .283 * u, .811 + .051 * v]);
-    for (const s of sides) {
-      const eye: V = [s * .244, .873, 2.31];
-      p.tube(body, dark, eye, plus(eye, Z, .008), .009, 6, true);
-    }
-  }
-}
-
-// A lifebelt on each forward locker. The rope sags between four canvas bindings.
-function lifebelts(p: Press) {
-  if (p.lod === 2) return;
-  const fine = !p.lod;
-  for (const s of sides) {
-    const centre: V = [s * 1.146, 1.218, -1.131];
-    const point = (a: number, r: number, out = 0) => plus(centre, [s * out, r * cos(a), r * sin(a)]);
-    const ring = (m: string, angles: number[], r: number) =>
-      p.skin(body, m, angles, steps(fine ? 10 : 6, 0, PI * 2),
-        (a, t) => point(a, .143 + r * cos(t), r * sin(t)),
-        (a, t) => [s * sin(t), cos(a) * cos(t), sin(a) * cos(t)]);
-    ring('tangerine', steps(fine ? 32 : 16, 0, 2 * PI), .04);
-    // The top fixing sits above the lid, on a cleat folded up from the locker.
-    p.box(body, shade, [s * 1.063, 1.34, centre[2]], [.092, .021, .089], fine ? .006 : 0);
-    p.box(body, shade, [s * 1.079, 1.36, centre[2]], [.02, .058, .074], fine ? .006 : 0);
-    for (const a of steps(4, 0, 2 * PI).slice(1)) {
-      ring(ivory, steps(fine ? 4 : 2, a - .233, a + .233), .043);
-      p.tube(body, shade, point(a, .142, -.061), point(a, .142, -.035), .029, 7);
-      if (fine) {
-        rail(p, body, ivory, .006, steps(8).map(t => point(a + t * PI / 2, .186 + .018 * sin(t * PI))));
-        p.tube(body, steel, point(a, .172), point(a, .195), .009, 6);
-      }
-    }
   }
 }
 
@@ -336,7 +250,7 @@ function garden(p: Press) {
   p.tube('whip', dark, mast, end, far ? .016 : .009, 5);
   p.tube('whip', 'lemon', plus(end, Y, -.027), end, .02, 6, true);
   for (const s of sides) p.skin('whip', paint, fine ? 7 : 3, 1, (u, v) => plus(end, [.056 * sin(u * 7), -.031 - .303 * v * (1 - u) - .18 * u, .553 * u - .01 * v]),
-    mul(X, s), (_, u, v) => [.771 + .178 * u, .796 + .118 * (.52 * u + v * (1-u))]);
+    mul(X, s), ginger);
   const cord = (u: number): V => [.918 * u, 1.892 - .154 * (1 - u * u), 1.433 - .227 * u ** 4];
   if (!far) {
     rail(p, turret, 'ash', .01, steps(12, -1, 1).map(cord));
@@ -364,15 +278,6 @@ function garden(p: Press) {
     }
     p.lathe(g, shade, foot, Y, [[.083, .129], [.109, .127]], n);
     p.box(g, 'lemon', at(0, .094, .128), [.044, .036, .012]);
-    if (fine) {
-      p.lathe(g, ivory, foot, Y, [[.301, .132], [.312, .137], [.329, .137]], n);
-      oval(p, g, ivory, at(0, .536, 0), [.031, .033, .031], 8);
-      p.box(g, shade, at(0, .094, .136), [.028, .017, .008]);
-      for (const s of sides) {
-        oval(p, g, ivory, at(.046 * s, .291, .124), [.004, .005, .004], 5);
-        oval(p, g, ivory, at(.039 * s, .218, .15), [.052, .024, .022], 9);
-      }
-    }
   }
 }
 
@@ -421,19 +326,6 @@ function commander(p: Press) {
   p.lathe(water, 'lamp_glass', bowl, Y, [[-.295, .241], [-.2, .328], [-.1, .368], [.05, .38], [.05, .001]], n);
   p.lathe(water, 'aqua', bowl, Y, [[ .044, .382], [.053, .384], [.062, .378], [.054, .37]], n);
   const at = (x: number, y: number, z: number) => plus(bowl, [x, y, z]);
-  if (p.lod < 2) {
-    // Washed gravel in the bottom of the jar. The water rocks independently above it.
-    for (const i of steps(p.count(26, 11, 5)).slice(1)) {
-      const a = 2 * PI * i, r = .168 + .036 * sin(7 * a);
-      oval(p, turret, i < .3 ? 'aqua' : i < .65 ? 'lemon' : ivory,
-        at(r * cos(a), -.281, r * sin(a)), [.028, .013 + .009 * cos(3 * a), .025], 5);
-    }
-    p.lathe(turret, paint, bowl, Y, [[-.386, .251], [-.371, .251]], n, ginger);
-    for (const a of steps(10, 0, PI * 2).slice(1)) {
-      const radial: V = [sin(a), 0, cos(a)];
-      p.tube(turret, chrome, at(.23 * sin(a), -.401, .23 * cos(a)), plus(at(0, -.401, 0), radial, .264), .014, 6, true);
-    }
-  }
   oval(p, name, 'goldfish', at(0, -.036, -.043), [.134, .139, .182], p.count(22, 10, 6));
   oval(p, name, 'lemon', at(0, -.102, -.07), [.097, .084, .136]);
   for (const s of sides) {
@@ -465,12 +357,6 @@ function commander(p: Press) {
   p.lathe('cap', 'lemon', cap, Y, [[.019, .104], [.032, .106]], n);
   oval(p, 'cap', 'ink', plus(cap, [0, .005, -.059]), [.102, .013, .102]);
   oval(p, 'cap', 'lemon', plus(cap, [0, .048, -.121]), [.022, .022, .01], 8);
-  if (!p.lod) {
-    const centre = plus(cap, [0, .048, -.132]);
-    rail(p, 'cap', 'navy', .0024, [plus(centre,[-.014,-.001,0]),plus(centre,Y,-.012),plus(centre,[.014,-.001,0])]);
-    p.tube('cap', 'navy', plus(centre,Y,-.012), plus(centre,Y,.013), .0027, 5);
-    p.tube('cap', 'navy', plus(centre,[-.008,.006,0]), plus(centre,[.008,.006,0]), .0025, 5);
-  }
 }
 
 // A silver flank, a dark back, the thumb print behind the gill and the long pointed first dorsal fin.
@@ -481,8 +367,7 @@ function haddock(p: Press, name: string) {
   const rows = outline.map((_, i) => i);
   for (const s of sides) {
     for (const [from, to, mat] of [[0, .95, 'blueback'], [.95, 2.23, 'silver'], [2.23, PI, ivory]] as const)
-      p.skin(name, mat, rows, steps(Math.ceil(n / 3), from * s, to * s), at, (i, a) =>
-        [i === 0 ? -.24 : i === rows.length - 1 ? .9 : 0, .62 * cos(a), sin(a)], mat === 'silver' ? scales : undefined);
+      p.skin(name, mat, rows, steps(Math.ceil(n / 3), from * s, to * s), at, (i, a) => [i === 0 ? -.24 : i === rows.length - 1 ? .9 : 0, .62 * cos(a), sin(a)]);
     const tail = (u: number, v: number): V => [-.291 - u * (.153 + .096 * v * v), v * (.038 + .105 * u), s * (.012 - .004 * u)];
     p.skin(name, 'fin', 1, steps(fine ? 10 : 4, -1, 1), tail, mul(Z, s));
     const fin = (x: number, y: number, width: number, height: number) =>
@@ -509,16 +394,9 @@ function haddock(p: Press, name: string) {
 mkdirSync(dir + 'tex', { recursive: true });
 for (const lod of [0, 1, 2]) {
   const p = new Press(lod);
-  shell(p); fittings(p); lifebelts(p); garden(p); commander(p); instruments(p);
+  shell(p); fittings(p); garden(p); commander(p); instruments(p);
   for (const name of ['haddockA', 'haddockB', 'haddockC']) haddock(p, name);
   const parts = [...p.nodes.values()].flatMap(n => n.parts);
-  // Bent guard rails, louvres and other small castings share the lockers' finish.
-  // Map each one before the press combines them into a single material group.
-  for (const part of parts) if (part.material === field && !part.uv) {
-    const a = part.position;
-    part.uv = new Float32Array(a.length * 2 / 3);
-    for (let i = 0; i < a.length; i += 3) part.uv.set(casting([a[i], a[i+1], a[i+2]], 0, 0), 2 * i / 3);
-  }
   console.log(lod, p.nodes.size, 'parts', new Set(parts.map(p => p.material)).size, 'materials', parts.reduce((s, p) => s + p.index.length / 3, 0), 'triangles');
   p.write(dir + (lod ? 'car_lod' + lod : 'car') + '.glb');
 }

@@ -1,8 +1,7 @@
 /** Folk Passé. Four doors and a long boot with a step over the load bay. */
 import { dye, hide } from './cabin.ts';
 import { X, Z, mul, plus, steps, Y, type V } from './press.ts';
-import { make, sides, body, black, chrome, dark } from './touring.ts';
-import { bowl, intake, sealed } from './coach.ts';
+import { make, sides, body, lamps, black, chrome, dark } from './touring.ts';
 
 const { max, sin, PI } = Math;
 const roof = (z: number) => 1.382 - .037 * (z - .745) ** 2 + .022 * Math.tanh((z - 1.069) * 19);
@@ -57,18 +56,18 @@ await make({
   finish(p, car) {
     const front = 'bumper_F', rear = 'bumper_R', out = mul(Z, -1), { nose } = car.d;
     const opening = (x: number, v: number, distance: number) => car.nose(x * (.468 + .027 * v), .54 + .219 * v, distance);
-    intake(p, body, (x, v) => opening(x, v, .011), 0, chrome, .013);
-    // Each upright folds back on both sides, leaving a narrow polished leading edge.
-    for (const i of steps(p.count(18, 12, 8), -.953, .953)) {
-      p.skin(body, dark, [-.026, -.009, .009, .026], [.02, .95], (u, v) => opening(i + u, v, .029 - .017 * (u / .026) ** 2), out);
-      p.skin(body, chrome, [-.007, .007], [.02, .95], (u, v) => opening(i + u, v, .03), out);
-    }
+    p.skin(body, black, steps(12, -1, 1), 4, (x, v) => opening(x, v, .013), out);
+    for (const i of steps(p.count(18, 12, 8), -.963, .963))
+      p.skin(body, chrome, [-.012, .012], [.02, .95], (u, v) => opening(i + u, v, .025), out);
     for (const h of [0, .943]) p.skin(body, chrome, steps(10, -1, 1), [h, h + .057], (u, v) => opening(u, v, .027), out);
     const plate = [0, .659, nose - .042] as const;
     p.box(body, chrome, [...plate], [.111, .111, .029], .005);
     p.skin(body, 'plate', 1, 1, (u, v) => [.1 * (.5 - u), plate[1] + .1 * (.5 - v), plate[2] - .015], out,
       (_, u, v) => [(544 + 192 * u) / 1024, (544 + 192 * v) / 1024]);
-    intake(p, front, (u, v) => car.nose(u * .923, .254 + .111 * v, .031), 3, dark, .012);
+    const intake = (u: number, v: number) => car.nose(u, .254 + .111 * v, .031);
+    p.skin(front, black, steps(12, -.923, .923), 3, intake, out);
+    if (p.lod < 2) for (const v of [.19, .49, .79])
+      p.skin(front, dark, steps(12, -.91, .91), [0, .01], (u, t) => plus(intake(u, v), [0, t, -.01]), out);
     // The bright strips form one line from the grille round to the boot.
     for (const f of sides) {
       const part = f < 0 ? front : rear;
@@ -80,14 +79,26 @@ await make({
       const span = (u: number) => .074 + .019 * sin(PI * u) - .021 * u ** 3;
       car.lens(p, -1, s, .51, 1, mid, u => span(u) + .012, black, .008);
       car.lens(p, -1, s, .524, .974, mid, span, chrome, .014);
-      car.lens(p, -1, s, .542, .876, mid, u => span(u) - .012, dark, .018);
+      car.lens(p, -1, s, .542, .876, mid, u => span(u) - .012, 'lamp_head', .018);
       car.lens(p, -1, s, .879, .972, () => .631, u => .065 - .017 * u, 'lamp_indicator', .021, 4);
       // Two bowls behind the ribbed glass and a recessed pair of fog lights in the apron.
-      for (const u of [.633, .784])
-        bowl(p, car.nose(s * u, .639, .049), [s * (u < .7 ? .139 : .325), 0, -1], .055);
-      p.skin(front, black, 5, 2, (u, v) => car.nose(s * (.573 + .317 * u), .259 + .101 * v, .046), out);
-      sealed(p, car, s, .615, .841, () => .308, .033, .052, 'lamp_drive', front);
-      if (!p.lod) car.lens(p, -1, s, .534, .871, mid, u => span(u) - .008, 'lamp_glass', .062);
+      for (const u of [.633, .784]) {
+        const centre = car.nose(s * u, .639, .035), axis: [number, number, number] = [s * (u < .7 ? .139 : .325), 0, -1];
+        const n = p.count(18, 12, 8);
+        p.lathe(lamps, dark, centre, axis, [[-.016, .058], [.004, .057], [.004, .052]], n);
+        p.lathe(lamps, chrome, centre, axis, [[.004, .052], [.005, .044]], n);
+        p.lathe(lamps, 'lamp_head', centre, axis, [[.004, .044], [.003, .001]], n);
+        if (!p.lod) p.tube(lamps, 'lamp_reflector', centre, plus(centre, axis, .012), .013, 10, true);
+      }
+      p.skin(front, dark, 5, 2, (u, v) => car.nose(s * (.573 + .317 * u), .259 + .101 * v, .046), out);
+      p.skin(front, 'lamp_drive', 5, 2, (u, v) => car.nose(s * (.615 + .226 * u), .277 + .062 * v, .05), out);
+      // Two flutes in the apron glass catch light at the ends of the bumper.
+      if (p.lod < 2) for (const u of [.677, .779])
+        p.tube(front, 'lamp_glass', car.nose(s * u, .277, .053), car.nose(s * u, .339, .053), .004, 5);
+      if (!p.lod) for (let i = 0; i < 9; i++) {
+        const u = s * (.568 + .034 * i);
+        p.tube(lamps, 'lamp_glass', car.nose(u, .584, .042), car.nose(u, .699, .045), .005, 5);
+      }
       // The red brow stretches from one side of the rear quarter to the other.
       const brow = (u: number) => .747 + .05 * sin(PI * u) + .01 * u;
       car.lens(p, 1, s, .596, 1, u => .709 + .03 * sin(PI * u), u => .146 - .019 * u, black, .015);

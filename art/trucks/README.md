@@ -67,35 +67,24 @@ One tyre and one wheel in two sizes (.60 to .63 and, a fifth larger, .76), one a
 
 Tried and left out: the Daft as a loaf-shaped delivery van and as a block of flats with balconies (`daft_sketch.py`). The flats are the funnier outline, but nobody would believe a road under them, and one could not see that it was built for sofas.
 
-## Shapes and download sizes
+## The four in the game
 
 ```
 bun art/trucks/leek.ts                             # as for the Daft; --shape leaves the pictures out, --count says where the triangles are
 bun tools/carphotos.ts --cars leek --port <port>
 ```
 
-| Truck | Near triangles | Middle triangles | Far triangles | Adds to the download |
-|---|---:|---:|---:|---:|
-| Daft | 103,727 | 28,243 | 8,366 | 0.35 MB |
-| Leek | 127,099 | 36,765 | 9,608 | 0.37 MB |
-| Grandad | 137,071 | 39,087 | 11,612 | 0.44 MB |
-| Millepiedi | 152,717 | 47,471 | 12,122 | 0.39 MB |
-| Kitchen Sink | 148,575 | 41,819 | 12,204 | 0.44 MB |
-| Dafter | 99,813 | 29,617 | 8,296 | 0.39 MB |
-| Market Day | 196,905 | 68,441 | 13,912 | 0.67 MB |
-| Great-Grandad | 149,403 | 42,925 | 11,582 | 0.50 MB |
-| Centopiedi | 167,031 | 55,213 | 13,986 | 0.45 MB |
-| Soup Kitchen | 147,949 | 45,565 | 13,880 | 0.45 MB |
-
-The last column estimates each truck’s size with `art/rx/weigh.ts`. It counts all four packed shapes and the texture files used only by that truck.
+| | Triangles near, middle, far | Adds to the download |
+|---|---|---|
+| Daft | 78,000, 28,000, 8,400 | 0.4 MB |
+| Leek | 109,000, 36,000, 9,700 | 0.5 MB |
+| Grandad | 120,000, 39,000, 11,600 | 0.6 MB |
+| Millepiedi | 131,000, 47,000, 12,100 | 0.5 MB |
+| Kitchen Sink | 127,000, 42,000, 12,100 | 0.5 MB |
 
 - `shape.ts` has the clay's formulas and cuts sheets out of them: `sheet` looks at a shape from one side and lays a skin between two outlines, so that a window is a clean hole with round corners. `facing` divides a round body among six such sheets. A wheel arch is a circle that is left out, never carved into the formula: along a carved edge no side is in charge, and the sheets fray. What a corner hides from the place a sheet starts at needs a sheet of its own (the cheeks of the Leek's snout).
 - `parts.ts` has what they share: frame and running gear, portal axles, engine, tanks, mirrors, a cab with doors, panes and lining, and what one takes along: spare wheels, cans, chests, planks for sand, a winch, lamps on a bar, straps, canvas over hoops. `make` writes all files.
-- `kit.ts` keeps the steering trim on the wheel and measures the seats' leather from the driver's eye. The Wades have tan leather and brass rings. The newer trucks have black vinyl and bright metal. The rolled wheel rims, lamp reflectors, switches and stitching show up close by.
-- `wade.ts` makes the two Wades' bonnet fittings. `norrbo.ts` makes the Norrbos' lockers, spare wheel clamps and access ladders. The workshop ladder bends out past the spares. Both ladders measure their rungs on the finished rails at each distance.
-- `sheets.json` says where each side lies on the truck's sheet of 4096 dots. `prints.py` prints them and `print.py` does the same for the two Plinths. The player picks all three colours. The number goes on the Dust Run card at play time.
-- `fittings.py` shares the sheet with the dials. Oil and air sit to the right of the main pair on the sheet. The speedometer reads its scale from the needle in `materials.json`. It goes to 320 km/h on the two Plinths and 180 on the others. The wood grain, enamel names and reflective stripes use the spaces around the switches and registration plates. On the truck those parts use `plate`, so only the instruments light up in the dark.
-- In Privateer the road rim colour lives in `rim.road`. The hinges, pulls and seams are part of the model so they stay when the paint is plain. Each flap carries its own bolts and weight. The Daft's reflective stripes and badge go with its lift when it comes off.
+- `sheets.json` says where each side lies on the truck's sheet of 4096 dots; `prints.py` prints them. The lines between two colours are in the picture, not in the shape. Canvas has a picture of its own.
 - **The Millepiedi's third axle** is `wheel_ML`, `wheel_MR`, `caliper_M*` and `axle_M`: they do what the last axle does. Tyre marks and dust come from the middle of the pair.
 - **Not as in the table of figures above:** the weight lies lower (.70, .78, .84 and .78 m; at the heights of real ones they fall over in the first bend on tarmac), the gears lie closer together at the bottom and change up early enough to climb out of deep snow, and the axles let the box lean further than its springs would. The first number of `speeds` is the reverse gear.
 - Dust Run brings them (docs/DUST-RUN.md): a medal on all eight stages with cars or with bikes gives the Grandad and puts a price on the Leek (20 coins), the Millepiedi (30) and the Kitchen Sink (35); gold on all eight with a truck gives the Daft. `tools/dust.ts` works out their medal times.
@@ -158,7 +147,7 @@ scene.rival = { car, id: 'daft', livery, metal: 0, tyres: 'gravel', ringed: fals
 - **Coming past:** let it drive. `createVehicle(stage, ground, 'daft')` with `createBot(stage, 1, 'daft')` gives a `car` that leans, hops and throws up dust by itself, and its chimneys smoke by its throttle and boost. On a flat plain it does about 290 km/h on gravel and 280 on firm sand, and needs kilometres for that: put it down already at speed, `place(s, d, true, 50)`. For a script instead of a driver fill `pos`, `quat`, `vel`, `speed`, `rpm` (700 to 2400), `throttle`, `boost` and for each wheel `spin`, `spinRate`, `contact`, `px`, `py`, `pz`. `horn: true` sounds the ship. Tell our own car about it with `vehicle.meet(car, 'daft')`, or one drives through it.
 - **Its shadow first:** nothing to do, the block `car_proxy.glb` and the three shapes cast it. It is 5.1 metres high.
 - **On its side:** the same call with a `car` that stands still. Heading `h`, lying on its right: `quat = [-sin(h/2) * k, sin(h/2) * k, -cos(h/2) * k, cos(h/2) * k]` with `k = Math.SQRT1_2`, and `pos` 1.3 metres above the sand (the box is 1.27 to each side; two chimneys go in). `contact` false on all wheels, or they leave marks; count up `spin` of all four and they turn. Everything on it stays as it is. Its wall on the ground is 2.5 by 6.4 metres on the side of the roof, from 1.5 to 4.75 metres from the wheels' ground line: give the drive a wall of its own there, the picture has none. For the driver with the cup of tea use somebody from the crowd, `floor` 2.6 metres up.
-- One such truck in sight costs 8,400 triangles far off, 28,200 near and 103,700 close by.
+- One such truck in sight costs 8,400 triangles far off, 28,200 near and 78,100 close by.
 
 ### What does not fit
 

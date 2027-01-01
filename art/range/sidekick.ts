@@ -3,8 +3,7 @@ import { copyFileSync, mkdirSync } from 'node:fs';
 import { CAR_SPEC } from '../../src/contracts.ts';
 import { makerOf } from '../../src/shared/privateer/makers.ts';
 import { Press, type V, type UV, type Surface, X, Y, Z, O, plus, mul, sub, mix, steps } from './press.ts';
-import { bolt, headlight } from './shed_fittings.ts';
-import { rail, front } from './open.ts';
+import { lamp, rail, front } from './open.ts';
 import { body, black, chrome, dark, sides, paint } from './touring.ts';
 import { crew, crewMaterials } from './crew.ts';
 import { helmetMaterials } from './helmets.ts';
@@ -15,7 +14,6 @@ const beam: V = [bike, .902, -.715], pilot: V = [-.84, .69, .174], stop: V = [bi
 const gold = 'metal_brass', hide = 'saddle', alloy = 'metal_alloy', enamel = 'enamel', bars = 'bars';
 const chart: UV = (_,u,v) => [.467+.519*u,.65+.336*v];
 const leather: UV = ([x,y,z]) => [.48+.42*x+.127*z, .044+.21*y];
-const saddlery: UV = ([x, y, z]) => [.48 + .445 * x + .203 * z, .675 + .083 * y + .009 * z];
 const trim: UV = () => [.991,.994];
 const latch = (p: Press, name: string, at: V, size: V, m = gold) => p.box(name,m,at,size,p.lod ? 0 : .003);
 const bevel = (a: number) => Math.sign(a)*abs(a)**.79;
@@ -61,7 +59,7 @@ function wheel(p: Press, name: string, at: V, spare = false) {
   p.lathe(name,'tyre',at,axis,tyre,n,(_,u,v) => [1-u,v/(tyre.length-1)]);
   const radial = (a: number): V => spare ? [cos(a),.199*sin(a),-.98*sin(a)] : [0,cos(a),sin(a)];
   const on = (along: number, a: number, radius: number) => plus(plus(at,axis,along),radial(a),radius);
-  if (!p.lod) for (const s of sides) for (const a of steps(32, 0, 2 * PI).slice(1)) {
+  if (!p.lod && !spare) for (const s of sides) for (const a of steps(32,0,2*PI).slice(1)) {
     const t = a+.022*s, u = radial(t), v = radial(t+PI/2);
     p.box(name,'tyre',on(.019*s,t,.323),[.037,.011,.036],0,() => [.52,.5],[plus(axis,u,-.19*s),plus(u,axis,.19*s),v]);
   }
@@ -71,12 +69,7 @@ function wheel(p: Press, name: string, at: V, spare = false) {
   p.lathe(hub,alloy,at,axis,[[-.059,.001],[-.058,.068],[-.042,.084],[.042,.084],[.058,.068],[.059,.001]],r);
   for (const s of sides) {
     p.lathe(hub,chrome,at,mul(axis,s),[[.05,.029],[.068,.022],[.068,.001]],r);
-    if (!p.lod) {
-      p.lathe(hub, dark, at, mul(axis, s), [[.058, .061], [.059, .053]], r);
-      p.lathe(hub, gold, at, mul(axis, s), [[.061, .026], [.066, .026], [.067, .018]], 12);
-      for (const a of steps(6, 0, 2 * PI).slice(1))
-        p.lathe(hub, chrome, on(s * .059, a, .041), mul(axis, s), [[0, .006], [.004, .006], [.004, .001]], 6);
-    }
+    if (!p.lod) p.lathe(hub,dark,at,mul(axis,s),[[.058,.061],[.059,.053]],r);
   }
   for (let i = 0, spokes = p.count(36,20,10); i < spokes; i++) {
     const a = i*2*PI/spokes, s = i%2 ? 1 : -1, b = a+(i%4 < 2 ? -.47 : .47);
@@ -96,13 +89,8 @@ function guard(p: Press, name: string, at: V, row: number, lo: number, hi: numbe
 
 function lights(p: Press) {
   const r = 'caliper_RR', c = 'caliper_RL', fine = !p.lod;
-  headlight(p, bars, beam, .113);
-  headlight(p, c, pilot, .041, gold);
-  if (fine) {
-    p.lathe(bars, enamel, beam, front, [[-.112, .047], [-.084, .093], [-.049, .119], [-.024, .12], [-.019, .113]], 24);
-    p.lathe(bars, gold, beam, front, [[-.03, .121], [-.024, .121]], 24);
-    for (const s of sides) bolt(p, bars, plus(beam, [.116 * s, 0, .049]), mul(X, s), .01, gold);
-  }
+  lamp(p,bars,beam,.113,'lamp_head');
+  lamp(p,c,pilot,.041,'lamp_head');
   // Each ruby lamp has a continuous tail ring round a brighter stop light.
   const rim = fine ? 18 : 10;
   for (const [name,light] of [[r,stop],[c,tail]] as const) {
@@ -129,12 +117,6 @@ function cycle(p: Press) {
     p.tube(bars,chrome,mix(spindle,yoke,.25),yoke,.023,n);
     p.tube(bars,enamel,mix(spindle,yoke,.67),yoke,.036,n,true);
     p.tube(bars,chrome,mix(spindle,yoke,.68),mix(spindle,yoke,.72),.037,n);
-    if (fine) {
-      for (const a of [.056, .416]) p.tube(f, gold, mix(spindle, yoke, a), mix(spindle, yoke, a + .018), .033, 16);
-      bolt(p, f, plus(spindle, X, s * .034), mul(X, s), .015);
-      p.tube(bars, gold, mix(spindle, yoke, .74), mix(spindle, yoke, .752), .037, 16);
-      p.tube(bars, enamel, point(.239, 1.044, -.296), point(.257, 1.044, -.291), .027, 10);
-    }
     p.tube(bars,dark,point(.097,.868,-.505),point(.086,.901,-.66),.014);
     const grip = point(.316,1.044,-.272);
     rail(p,bars,chrome,.014,[[bike,.964,-.437],point(.107,.964,-.437),point(.177,1.044,-.339),grip]);
@@ -187,12 +169,6 @@ function twin(p: Press) {
     p.lathe(body,alloy,crank,m,[[.161,.125],[.187,.107],[.195,.045],[.196,.001]],n);
     p.lathe(body,chrome,crank,m,[[.183,.113],[.193,.1],[.194,.091]],n);
     if (fine) for (const a of steps(8,0,2*PI).slice(1)) p.tube(body,dark,[bike+.183*s,.353+.104*sin(a),-.09+.104*cos(a)],[bike+.193*s,.353+.104*sin(a),-.09+.104*cos(a)],.006,6,true);
-    if (fine) {
-      p.lathe(body, enamel, crank, m, [[.194, .069], [.2, .063], [.201, .001]], n);
-      p.lathe(body, gold, crank, m, [[.199, .055], [.203, .052], [.203, .049]], n);
-      bolt(p, body, plus(crank, m, .203), m, .014, gold);
-      rail(p, body, black, .006, [[x + s * .082, .625, z], [x + s * .114, .653, z + .036], [x + s * .093, .724, z - .024], [x, .752, z + .032]]);
-    }
     const side = (x: number,y: number,z: number): V => [bike+x*s,y,z];
     p.tube(body,alloy,side(.087,.552,-.069),side(.092,.55,.092),.038,n);
     p.box(body,enamel,side(.104,.544,.197),[.085,.208,.216],p.lod ? 0 : .039);
@@ -231,11 +207,7 @@ function chair(p: Press) {
   p.box(body,hide,[tub,.332,.106],[.495,.13,.458],fine ? .048 : 0,leather);
   p.box(body,hide,[tub,.567,.29],[.492,.435,.1],fine ? .045 : 0,leather,[X,[0,.986,.166],[0,-.166,.986]]);
   p.box(body,black,[tub,.272,-.223],[.454,.036,.745]);
-  if (fine) for (let j=-3; j <= 3; j++) {
-    const x = tub + j * .058;
-    p.lathe(body, hide, [x, .4, .207], [0, .986, .166], [[0, .026], [.328, .028], [.353, .023], [.36, .001]], 10, saddlery);
-    for (const y of [.489, .657]) p.lathe(body, hide, [x, y, .196 + (y - .49) * .166], front, [[0, .009], [.005, .008], [.006, .001]], 7, leather);
-  }
+  if (fine) for (let j=-3;j<=3;j++) p.tube(body,hide,[tub+j*.058,.403,.207],[tub+j*.058,.748,.265],.028,8);
   // The screen rolls round at both ends, with a rubber foot and a wire bead.
   const lip: Surface = (u,v) => [tub+.293*u*(1-.103*v), .748-.137*u**2+v*(.256-.114*u**4),-.419+.087*u**2+v*.135];
   const us = steps(p.count(22,9,7),-1,1);
@@ -244,66 +216,39 @@ function chair(p: Press) {
   rail(p,body,chrome,.006,us.map(u=>lip(u,1)));
   for (const s of sides) {
     p.tube(body,chrome,lip(s,0),lip(s,1),.009);
-    if (fine) {
-      // Brass catches and a pair of windscreen stays.
-      for (const u of [.33, .721, .948]) bolt(p, body, plus(lip(s * u, 0), front, .014), front, .006, gold);
-      p.tube(body, chrome, lip(s, .53), [tub + s * .253, .616, -.112], .006);
-      bolt(p, body, plus(lip(s, .53), X, s * .009), mul(X, s), .008, gold);
-    }
     if (fine) rail(p,body,chrome,.008,rows.map((_,i) => outer(s*1.82,i)));
     rail(p,body,chrome,.012,[[tub+s*.19,.716,.47],[tub+s*.19,.775,.532],[tub+s*.19,.71,.829],[tub+s*.19,.605,.824]]);
   }
   const belt = (a: number,j: number): V => plus(outer(a,j),[sin(a),cos(a),0],.008);
   for (const j of [13,17]) {
     const arc = steps(p.count(26,10,8),-2.04,2.04);
-    p.skin(body, hide, arc, [-.021, .021], (a, d) => plus(belt(a, j), Z, d), a => [sin(a), cos(a), 0], saddlery);
+    p.skin(body,hide,arc,[-.021,.021],(a,d) => plus(belt(a,j),Z,d),a => [sin(a),cos(a),0],leather);
     for (const s of sides) latch(p,body,plus(belt(1.39*s,j),X,.006*s),[.013,.052,.054]);
   }
   wheel(p,'spare',[tub,.802,.661],true);
   p.lathe('spare',gold,[tub,.802,.661],[0,.98,.199],[[.052,.027],[.083,.029],[.089,.002]],10);
-  if (fine) {
-    const axle: V = [0, .98, .199], base: V = [tub, .802, .661];
-    p.lathe('spare', chrome, base, axle, [[.065, .045], [.071, .046], [.076, .021]], 20);
-    for (const s of sides) {
-      const wing = plus(base, [s * .062, .103, .021]);
-      p.tube('spare', gold, plus(base, axle, .084), wing, .009);
-      p.lathe('spare', gold, wing, axle, [[-.01, .003], [.001, .014], [.009, .012], [.011, .001]], 10);
-      p.box('spare', hide, [tub + s * .275, .806, .669], [.102, .11, .045], .014, saddlery, [X, axle, [0, -.199, .98]]);
-      latch(p, 'spare', [tub + s * .276, .862, .68], [.055, .008, .045]);
-    }
-  }
   // The wicker hamper rides on the rack. The map pouch is buckled to the chair.
-  p.box(body, 'cane', [bike, .874, .749], [.391, .207, .288], p.lod ? 0 : .021);
-  p.box(body, 'cane', [bike, .98, .749], [.411, .047, .303], p.lod ? 0 : .014);
+  p.box(body,'wicker',[bike,.874,.749],[.391,.207,.288],p.lod ? 0 : .023);
+  p.box(body,'wicker',[bike,.98,.749],[.411,.047,.303],p.lod ? 0 : .014);
   if (p.lod < 2) {
-    const weave: UV = (_, u, v) => [u * 1.94, v * 1.16];
-    p.skin(body, 'wicker', 1, 1, (u, v) => [bike + .383 * (u - .5), 1.005, .749 + .275 * (v - .5)], Y, weave);
+    if (fine) for (let j=0;j<9;j++) {
+      const y = .791+j*.022;
+      for (const s of sides) {
+        p.tube(body,'cane',[bike-.195,y,.749+s*.144],[bike+.195,y,.749+s*.144],.006,4);
+        p.tube(body,'cane',[bike+s*.195,y,.605],[bike+s*.195,y,.893],.006,4);
+      }
+    }
     for (const s of sides) {
-      p.skin(body, 'wicker', 1, 1, (u, v) => [bike + .359 * (u - .5), .873 + .171 * (v - .5), .749 + s * .145], mul(Z, s), weave);
-      p.skin(body, 'wicker', 1, 1, (u, v) => [bike + s * .197, .873 + .171 * (v - .5), .749 + .26 * (u - .5)], mul(X, s), weave);
-      if (fine) for (const y of [.789, .955, .978]) {
-        p.tube(body, 'cane', [bike - .191, y, .749 + s * .144], [bike + .191, y, .749 + s * .144], .007, 6);
-        p.tube(body, 'cane', [bike + s * .195, y, .609], [bike + s * .195, y, .889], .007, 6);
-      }
       const x = bike+s*.137;
-      p.box(body, hide, [x, .887, .749], [.027, .246, .31], 0, saddlery);
-      if (fine) {
-        for (const d of sides) bolt(p, body, [x, 1.012, .749 + d * .115], Y, .005, gold);
-        p.tube(body, gold, [x - .02, .895, .904], [x + .02, .895, .904], .004);
-        for (const y of [.818, .85, .882]) p.tube(body, black, [x, y, .904], [x, y, .906], .0025, 5, true);
-      }
+      p.box(body,hide,[x,.887,.749],[.027,.246,.31],0,leather);
       latch(p,body,[x,.945,.906],[.041,.036,.009]);
     }
     rail(p,body,hide,.012,[[.283,1,.741],[.302,1.056,.741],[.418,1.056,.741],[.437,1,.741]]);
   }
-  p.box(body, hide, [-.71, .476, -.231], [.074, .227, .335], fine ? .019 : 0, saddlery);
-  p.box(body, 'cane', [-.749, .453, -.231], [.006, .16, .285]);
+  p.box(body,hide,[-.71,.476,-.231],[.074,.227,.335],fine ? .019 : 0,leather);
+  p.box(body,'wicker',[-.749,.453,-.231],[.006,.16,.285]);
   p.skin(body,'paper',1,1,(u,v) => [-.753,.449+.124*(.5-v),-.231+.264*(u-.5)],mul(X,-1),chart);
-  p.box(body, hide, [-.755, .548, -.231], [.011, .085, .323], 0, saddlery);
-  if (fine) {
-    for (const t of steps(22, -.377, -.086)) p.box(body, 'wool', [-.762, .577, t], [.002, .002, .007]);
-    p.skin(body, 'paper', 1, 1, (u, v) => [-.762, .541 + .038 * (.5 - v), -.231 + .169 * (u - .5)], mul(X, -1), (_, u, v) => [.466 + .521 * u, .52 + .11 * v]);
-  }
+  p.box(body,hide,[-.755,.548,-.231],[.011,.085,.323],0,leather);
   for (const s of sides) latch(p,body,[-.761,.514,-.231+.11*s],[.012,.034,.031]);
 }
 
@@ -428,10 +373,9 @@ Object.assign(materials,{
   enamel:{ base:[.015,.029,.026], roughness:.29, clearcoat:.7 },
   metal_alloy:{ base:[.48,.46,.429], metallic:.9, roughness:.38 },
   metal_brass:{ base:[.87,.49,.112], metallic:.85, roughness:.3 },
-  wicker: { base: [1, 1, 1], textures: { color:'willow.webp' }, roughness: .78 }, cane: { base: [.512, .249, .09], roughness: .63 },
+  wicker:{ base:[.478,.218,.062], roughness:.77 }, cane:{ base:[.742,.394,.14], roughness:.64 },
   paper:{ base:[1,1,1], roughness:.83, textures:sheet }, dash:{ base:[1,1,1], roughness:.46, textures:sheet },
 });
-// The seats, straps and map case use the same black and tan hide charts as bike_print.
-for (const file of Object.values(kit.interior.textures) as string[]) copyFileSync('assets/car/flatpack/tex/' + file, tex + file);
+for (const file of Object.values(kit.interior.textures) as string[]) copyFileSync(other+file,tex+file);
 await Bun.write(tex+'materials.json',JSON.stringify(materials,null,1));
 if (Bun.spawnSync(['python3','art/range/sidekick.py',makerOf('sidekick')!.sign],{ stderr:'inherit' }).exitCode) throw Error('paint');

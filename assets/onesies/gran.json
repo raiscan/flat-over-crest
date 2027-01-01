@@ -153,10 +153,7 @@
    0.975,
    0.91
   ],
-  "roughness": 0.9,
-  "textures": {
-   "normal": "felt_nrm.jpg"
-  }
+  "roughness": 0.9
  },
  "ochre": {
   "base": [
@@ -191,12 +188,5 @@
    0.019
   ],
   "roughness": 0.82
- },
- "webbing": {
-  "roughness": 0.81,
-  "textures": {
-   "color": "webbing.webp",
-   "normal": "webbing_nrm.jpg"
-  }
  }
 }

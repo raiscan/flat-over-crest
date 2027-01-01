@@ -5,16 +5,16 @@ import { afterburner, ignition, jet } from '../jet.ts';
 import { gull } from '../gull.ts';
 import { cabin } from '../tin.ts';
 
-const milk = 'primary', ink = 'secondary', dark = 'trim', brass = 'brass';
+const milk = 'primary', ink = 'secondary', dark = 'trim', brass = '#d89c31';
 
 // A single swept curve with each section normal to its tangent.
 function horn(k: BodyKit, s: number) {
   const count = k.pick(16, 11, 7), n = k.pick(14, 9, 6);
-  const centre = (t: number): V => [s * (.496 + t * (1.713 - .903 * t)), 2.66 + .139 * t + .466 * t ** 4,
-    -2.163 - t * (.397 + t * (.68 - .311 * t))];
-  const radius = (t: number) => .006 + .139 * (1 - t) ** .78;
   const sections = Array.from({ length: count + 1 }, (_, i) => {
-    const t = i / count, r = radius(t), [x, y, z] = centre(t);
+    const t = i / count, r = .006 + .139 * (1 - t) ** .78;
+    const x = s * (.496 + t * (1.713 - .903 * t));
+    const y = 2.66 + .139 * t + .466 * t ** 4;
+    const z = -2.163 - t * (.397 + t * (.68 - .311 * t));
     const dir = normal([s * (1.713 - 1.806 * t), .139 + 1.864 * t ** 3, -.397 - 1.36 * t + .933 * t * t]);
     const u = normal(cross(dir, [0, 0, 1])), v = cross(dir, u);
     return Array.from({ length: n }, (_, j): V => {
@@ -25,11 +25,6 @@ function horn(k: BodyKit, s: number) {
   const tip = Math.round(count * .8);
   k.skin('#f1d9a4', sections.slice(0, tip + 1));
   k.skin('#523d34', sections.slice(tip));
-  // A turned brass ferrule and the two dark grooves cut into it.
-  if (k.lod !== 2) {
-    k.tube(brass, centre(.409), centre(.492), radius(.409) + .013, radius(.492) + .011, n);
-    if (!k.lod) for (const t of [.42, .464]) k.tube('metal_dark', centre(t), centre(t + .009), radius(t) + .015, radius(t) + .014, n);
-  }
 }
 
 // A silver reflector in a brass bezel. The dark bulb shield sits just inboard of centre.
@@ -67,14 +62,7 @@ function muzzle(k: BodyKit) {
     [-2.775, 2.207, 2.58, .627, .184], [-2.594, 2.215, 2.518, .65, .148], [-2.487, 2.274, 2.452, .574, .078]], k.pick(6, 3, 1));
   k.both(s => {
     const p: V = [s * .312, 2.446, -2.924];
-    k.rotate(p, [0, 0, s * .417], () => {
-      k.oval('#371d27', p, [.112, .053, .021], k.pick(12, 8, 5), k.pick(6, 4, 3));
-      if (!k.lod) {
-        const rim = Array.from({ length: 17 }, (_, i): V => [p[0] + .112 * Math.cos(tau * i / 16),
-          p[1] + .056 * Math.sin(tau * i / 16), p[2] - .01]);
-        k.dark(.68, () => k.path('#f39b9f', rim, .011, 5));
-      }
-    });
+    k.rotate(p, [0, 0, s * .417], () => k.oval('#371d27', p, [.112, .053, .021], k.pick(12, 8, 5), k.pick(6, 4, 3)));
     lamp(k, s);
     k.outside(() => horn(k, s));
   });
@@ -88,11 +76,6 @@ function muzzle(k: BodyKit) {
     k.tube(dark, [0, 2.126, -2.553], [0, 1.882, -2.553], .043);
     k.tube(brass, [0, 1.919, -2.553], [0, 1.682, -2.553], .082, .144, n);
     k.tube(brass, [0, 1.681, -2.553], [0, 1.626, -2.553], .141, .196, n);
-    if (!k.lod) {
-      k.hoop(brass, 'y', [0, 1.63, -2.553], .187, .014, 16);
-      k.tube('metal_dark', [0, 1.618, -2.553], [0, 1.63, -2.553], .173, .166, 16);
-      k.tube(brass, [0, 1.896, -2.553], [0, 1.919, -2.553], .104, .1, 14);
-    }
     k.oval('#50362a', [0, 1.624, -2.553], [.049, .061, .049], k.pick(8, 7, 4));
   });
 }
@@ -207,30 +190,12 @@ function cab(k: BodyKit) {
       k.path(milk, [[.874 * s, 2.662, -.855], [.812 * s, 3.245, -.515], [.785 * s, 3.335, -.418],
         [.786 * s, 3.383, -.291], [.787 * s, 3.39, .293], [.795 * s, 3.312, .449], [.855 * s, 3.046, .511]], .081);
     }
-    k.number(face(s), [s * .931, 2.384, -.257], .413, milk);
-    if (k.lod !== 2) {
-      const door = (y: number, z: number): V => [s * .928, y, z];
-      k.path(dark, [door(2.607, -.672), door(2.278, -.672), door(2.152, -.53),
-        door(2.152, .19), door(2.244, .271), door(2.606, .271)], .007, 5);
-      k.box(dark, door(2.534, .106), [.024, .072, .213], .012);
-      k.box(brass, [s * .953, 2.542, .106], [.031, .027, .169]);
-      k.box('accent', door(2.182, -.159), [.012, .022, .63]);
-      k.box(brass, [s * 1.075, 2.054, -.131], [.013, .022, 1.484]);
-      if (!k.lod) {
-        k.bolt(door(2.466, .159), [s, 0, 0], .017);
-        for (let i = 0; i < 8; i++) k.box('metal_dark', [s * 1.005, 2.106, .254 - i * .12], [.122, .013, .069]);
-        for (const h of [2.292, 2.496]) k.box(brass, door(h, -.672), [.028, .062, .055], .009);
-      }
-    }
+    k.number(face(s), [s * .931, 2.38, -.257], .378, milk);
     if (k.lod !== 2) k.oval(milk, [s * 1.019, 2.801, -.628], [.12, .126, .04], 10, 5);
     k.box(ink, [s * .895, 2.053, -.096], [.363, .103, 1.93], .046);
     k.box(dark, [s * .791, 2.395, 2.683], [.341, .306, .108], .051);
     k.box('lamp_tail', [s * .791, 2.343, 2.752], [.248, .074, .058], .02);
     k.box('lamp_brake', [s * .791, 2.452, 2.752], [.248, .104, .058], .027);
-    if (!k.lod) {
-      for (const h of [2.301, 2.395, 2.518]) k.box(brass, [s * .791, h, 2.75], [.26, .013, .022]);
-      for (let j = -2; j <= 2; j++) k.box('lamp_brake', [s * .791 + .043 * j, 2.452, 2.782], [.009, .073, .006]);
-    }
     wing(k, s);
     haunch(k, s);
   });

@@ -97,13 +97,6 @@ def livery_mask():
     top = [([(x, a + shift(x)) for x in xs] + [(x, b + shift(x)) for x in xs[::-1]], c) for a, b, c in SLABS[2:]]
     T_.zone(im, ((-0.97, -2.12), (0.97, 1.60)), top, A)
     X, R = 0.560, 0.030; q = [k / 60 * X for k in range(-60, 61)]; cut = lambda x: R - math.sqrt(max(0.0, R * R - max(0.0, abs(x) - X + R) ** 2)); T_.zone(im, ((-0.60, -1.96), (0.60, -1.50)), [([(x, -1.738 + 0.130 * abs(x / 0.6) ** 2.3 - cut(x)) for x in q] + [(x, -1.928 + 0.140 * abs(x / 0.6) ** 2.3 + cut(x)) for x in q[::-1]], RED_)], B)          # the blade that pops up is red
-    # The long, narrow piping on the bonnet follows its two raised folds.
-    piping = []
-    for s in (-1, 1):
-        for off, width, colour in ((0, .055, RED_), (.071, .020, DARK)):
-            piping.append(([(s * (x + off + d), y) for x, y, d in
-                            ((.478, 1.118, 0), (.352, 1.867, 0), (.352, 1.867, width * .51), (.478, 1.118, width))], colour))
-    T_.zone(im, ((-.61, 1.09), (.61, 1.899)), piping, A)
     d = ImageDraw.Draw(im)
     for k, c in ((1, A), (2, RED_), (3, B)): x, y = LY.SW[k][0] * N, (1 - LY.SW[k][1]) * N; d.rectangle([x - 70, y - 70, x + 70, y + 70], fill=c)
     ramp = [tuple(round(p + (q - p) * k / 12) for p, q in zip(a, b)) for i, a in enumerate((A, RED_, GREY, B)) for b in (A, RED_, GREY, B)[i + 1:] for k in range(13)]; pal = Image.new('P', (1, 1)); ramp = list(dict.fromkeys(ramp)); pal.putpalette(sum(ramp, ()) + ramp[0] * (256 - len(ramp)))
@@ -145,84 +138,6 @@ def sign(txt, h, fg, bg, fnt=CBI, pad=0.36, border=None):
     im.alpha_composite(t, (p, p)); return im
 
 
-# The same drawing goes on the print at 4096 and on the relief at 2048.
-# All dimensions here are in metres on a panel, including the widths of lines.
-def coachline(im, chart, points, width, colour):
-    k = im.width / N
-    p = [(x * k, y * k) for x, y in (chart.pt(*v) for v in points)]
-    ImageDraw.Draw(im).line(p, fill=colour, width=max(1, round(width * PPM * k)), joint='curve')
-
-
-def joint(im, chart, points, gap=.005):
-    """The rolled edge catches a thread of light beside a dark shut line."""
-    if im.mode == 'L':
-        coachline(im, chart, points, gap + .005, 146)
-        coachline(im, chart, points, gap, 76)
-    else:
-        coachline(im, chart, points, gap + .004, (246, 241, 225, 78))
-        coachline(im, chart, points, gap, (23, 21, 19, 177))
-
-
-def fasteners(im, chart, points, diameter=.021):
-    """Flush slotted quarter turns, down to the dark recess around the washer."""
-    k = im.width / N
-    d = ImageDraw.Draw(im)
-    for i, p in enumerate(points):
-        x, y = [a * k for a in chart.pt(*p)]
-        r = .5 * diameter * PPM * k
-        def disc(q, colour):
-            a = q * r
-            d.ellipse((x-a, y-a, x+a, y+a), fill=colour)
-        if im.mode == 'L':
-            disc(1.17, 87)
-            disc(.84, 163)
-        else:
-            disc(1.16, (28, 28, 30, 211))
-            disc(.89, (148, 146, 143, 255))
-            disc(.61, (232, 228, 213, 255))
-            a = .5 + i * 1.3
-            u, v = .47 * r * math.cos(a), .47 * r * math.sin(a)
-            d.line((x-u, y-v, x+u, y+v), fill=K, width=max(1, round(.22 * r)))
-
-
-def louvres(im, chart, at, width, count, pitch=.028, rake=0):
-    """Pressed slots. The lip is part of the panel and keeps its colour."""
-    a, b = at
-    for i in range(count):
-        z = (i - (count - 1) * .5) * pitch
-        x = a + z * rake
-        w = width / 2 - .012
-        path = [(x-w-.012, b+z-.005), (x-w, b+z), (x+w, b+z), (x+w+.012, b+z-.005)]
-        coachline(im, chart, [(p, q+.006) for p, q in path], .009, 161 if im.mode == 'L' else (249, 245, 227, 113))
-        coachline(im, chart, path, .011, 65 if im.mode == 'L' else (17, 19, 22, 225))
-
-
-def presswork(draw, s=2048):
-    """Only the metal itself dents the paint. A plain car still has the
-    shut lines and pressed slots, without the outline of a removed sticker."""
-    h = Image.new('L', (s, s), 128)
-    draw(h)
-    return normal_from_height(h.filter(ImageFilter.GaussianBlur(.7)), 1.0)
-
-
-def enamel(words, ground, ink, face=XB):
-    """A screwed-on plate with a rolled rim, in the proportions of its lettering."""
-    t = text_img(words, 100, ink, face, track=9)
-    w, h = t.width + 178, t.height + 66
-    p = Image.new('RGBA', (w, h))
-    d = ImageDraw.Draw(p)
-    d.rounded_rectangle((0, 0, w-1, h-1), 19, ground, ink, width=6)
-    mid(p, t, w/2, h/2)
-    for x in (38, w-38):
-        d.ellipse((x-9, h/2-9, x+9, h/2+9), (210, 208, 202), ink, width=3)
-        d.line((x-5, h/2+4, x+5, h/2-4), fill=K, width=3)
-    return p
-
-
-def save_presswork(draw):
-    presswork(draw).save(OUT + 'paint_nrm.jpg', quality=88, subsampling=0, optimize=True)
-
-
 def door_board():
     """empty in the middle: the game prints the number"""
     w, h = int(PLATE_WH[0] * PPM * 2), int(PLATE_WH[1] * PPM * 2); im = Image.new('RGBA', (w, h), (0, 0, 0, 0)); d = ImageDraw.Draw(im); b = int(h * .138); r = 22
@@ -230,41 +145,10 @@ def door_board():
     mid(im, fit(text_img('THE GLENS CUP', 60, W, CB, track=8), h=b * .50), w / 2, b * .52); mid(im, fit(text_img('BRISK & SONS TEA', 60, (250, 204, 60, 255), XBI), h=b * .50), w / 2, h - b * .50); return im
 
 
-def panelwork(im):
-    for ch in (R_, L_):
-        joint(im, ch, [(.785, .901), (.785, .289), (.767, .262), (-.249, .262),
-                        (-.273, .282), (-.385, .56), (-.430, .80), (-.430, .902)])
-        # The front quarters are fastened round the lip of the arch.
-        fasteners(im, ch, [(1.235 + .453 * math.cos(t), .325 + .453 * math.sin(t))
-                           for t in (2.68, 2.37, 2.06, 1.75, 1.44, 1.13, .82)], .019)
-        fasteners(im, ch, [(y, .252) for y in (-.695, -.39, .47, .695)], .022)
-    fasteners(im, F_, [(s * x, .546) for s in (-1, 1) for x in (.370, .614)])
-    for s in (-1, 1):
-        fasteners(im, T_, [(s * x, y) for x, y in ((.404, 1.209), (.178, 1.209), (.157, 1.45), (.354, 1.45))], .016)
-
-
-def works_print(im):
-    panelwork(im)
-    # Give the low nose a clear read even without the removable lamp pods.
-    T_.paste(im, text_img('HOLLBACH', 150, K, XBI, track=7), 0, 1.657, w=.604, rot=180)
-    T_.paste(im, text_img('COMPETITION', 100, RED, CB, track=35), 0, 1.530, w=.404, rot=180)
-    T_.paste(im, goat(280, K), 0, 1.332, w=.153, rot=180)
-    for ch in (R_, L_):
-        for a, name, ink, ground in ((.237, 'BRAEHEAD', K, (249, 194, 52, 255)),
-                                      (-.014, 'TARN', W, RED), (-.615, 'TORVANE', W, K)):
-            ch.paste(im, sign(name, 90, ink, ground, XBI, .22), a, .339, h=.049)
-        ch.paste(im, text_img('HOLLBACH', 130, W, XBI, stroke=6, stroke_fill=K),
-                 -1.654, .690, w=.298)
-        ch.paste(im, sign('V6', 90, W, RED, XB, .18), .664, .740, w=.085)
-    B_.paste(im, enamel('BRISK & SONS', K, W, CBI), .440, .479, w=.244)
-    T_.paste(im, text_img('TWO SUGARS', 100, W, XBI, track=12), 0, -1.827, w=.520)
-
-
 def livery_decals():
     im = Image.new('RGBA', (N, N), (0, 0, 0, 0)); d = ImageDraw.Draw(im); board = door_board(); pot = kettle(400)
     for ch in (R_, L_):
         ch.paste(im, board, *PLATE_AT, w=PLATE_WH[0]); ch.paste(im, text_img('MILK FIRST? NEVER.', 90, K, CBI), 0.205, 0.7990, h=0.0340); ch.paste(im, pot, -0.590, 0.600, w=0.168, rot=(-5 if ch is R_ else 5))
-    works_print(im)
     # roof: board for the number
     w, h = int(ROOF_WH[0] * PPM), int(ROOF_WH[1] * PPM); b = Image.new('RGBA', (w, h), (0, 0, 0, 0)); ImageDraw.Draw(b).rounded_rectangle([0, 0, w - 1, h - 1], radius=16, fill=(248, 248, 245, 255), outline=K, width=5); T_.paste(im, b, *ROOF_AT)
     F_.paste(im, sign('TWO SUGARS', 60, W, (24, 24, 27, 255), XBI), 0.480, 0.5200, h=0.0350); F_.paste(im, sign('KESTREL LAMPS', 60, K, (250, 205, 40, 255), CBI), -0.480, 0.5200, h=0.0350)
@@ -291,7 +175,8 @@ def save_nrm(im, name): im.save(OUT + name, quality=dict(paint_nrm=80, interior_
 
 
 def paint_nrm():
-    save_presswork(panelwork)
+    """the edges of the boards and stickers stand a hair above the paint; everything else is smooth"""
+    s = 2048; a = Image.open(OUT + 'livery_decals.webp').getchannel('A').resize((s, s), Image.BILINEAR); hgt = a.point([128 + v * 22 // 255 for v in range(256)]); d = ImageDraw.Draw(hgt); d.rectangle([0, int(s * .955), s, s], fill=128); save_nrm(normal_from_height(hgt.filter(ImageFilter.GaussianBlur(0.7)), 1.0), 'paint_nrm.jpg')
 
 
 def shared():

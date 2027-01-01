@@ -8,7 +8,6 @@
   "roughness": 0.32,
   "metallic": 0.0,
   "clearcoat": 1.0,
-  "raised": true,
   "textures": {
    "mask": "livery_mask.png",
    "decals": "livery_decals.webp",
@@ -18,11 +17,11 @@
  },
  "trim": {
   "base": [
-   0.014,
-   0.014,
-   0.016
+   0.02,
+   0.02,
+   0.021
   ],
-  "roughness": 0.48,
+  "roughness": 0.6,
   "metallic": 0.0,
   "clearcoat": 0.0,
   "note": "black plastic and rubber"
@@ -44,41 +43,34 @@
  },
  "metal_dark": {
   "base": [
-   0.104,
-   0.106,
-   0.113
+   0.085,
+   0.085,
+   0.088
   ],
-  "roughness": 0.4,
+  "roughness": 0.52,
   "metallic": 1.0,
   "clearcoat": 0.0
  },
  "rim": {
   "base": [
-   0.73,
-   0.71,
-   0.67
+   0.78,
+   0.77,
+   0.74
   ],
-  "roughness": 0.29,
+  "roughness": 0.34,
   "metallic": 0.0,
-  "clearcoat": 0.53,
-  "road": [
-   0.46,
-   0.471,
-   0.495,
-   0.307,
-   0.66
-  ],
+  "clearcoat": 0.25,
   "note": "wheels in warm white, painted: no metal"
  },
  "caliper": {
   "base": [
-   0.51,
-   0.015,
-   0.012
+   0.52,
+   0.018,
+   0.014
   ],
-  "roughness": 0.33,
+  "roughness": 0.4,
   "metallic": 0.0,
-  "clearcoat": 0.45,
+  "clearcoat": 0.2,
   "note": "red calipers and hub caps"
  },
  "tyre": {
@@ -166,11 +158,11 @@
  },
  "lamp_head": {
   "base": [
-   0.963,
-   0.968,
-   0.925
+   1.0,
+   0.95,
+   0.86
   ],
-  "roughness": 0.175,
+  "roughness": 0.2,
   "metallic": 0.0,
   "clearcoat": 0.0,
   "emissive": [
@@ -196,13 +188,13 @@
  },
  "lamp_tail": {
   "base": [
-   0.21,
-   0.004,
-   0.01
+   0.3,
+   0.008,
+   0.008
   ],
-  "roughness": 0.21,
+  "roughness": 0.25,
   "metallic": 0.0,
-  "clearcoat": 0.68,
+  "clearcoat": 0.6,
   "emissive": [
    1.0,
    0.03,
@@ -211,13 +203,13 @@
  },
  "lamp_brake": {
   "base": [
-   0.43,
-   0.009,
-   0.005
+   0.36,
+   0.01,
+   0.008
   ],
-  "roughness": 0.18,
+  "roughness": 0.25,
   "metallic": 0.0,
-  "clearcoat": 0.7,
+  "clearcoat": 0.6,
   "emissive": [
    1.0,
    0.04,
@@ -241,11 +233,11 @@
  },
  "lamp_indicator": {
   "base": [
-   0.8,
-   0.21,
-   0.008
+   0.72,
+   0.26,
+   0.01
   ],
-  "roughness": 0.19,
+  "roughness": 0.25,
   "metallic": 0.0,
   "clearcoat": 0.6,
   "emissive": [
@@ -295,13 +287,13 @@
  },
  "cage": {
   "base": [
-   0.71,
-   0.69,
-   0.66
+   0.74,
+   0.73,
+   0.7
   ],
-  "roughness": 0.36,
+  "roughness": 0.4,
   "metallic": 0.0,
-  "clearcoat": 0.35
+  "clearcoat": 0.2
  },
  "suit": {
   "base": [

@@ -13,26 +13,7 @@ BOX = (-2.12, 1.98, .90, .17, 1.45); CELL = .0090; LOCK = 33
 FLAP = ((C.YW - C.R - .055, .325), (-C.YW - C.R - .055, .325))
 F, whole, WELL, SCREEN, GLASS, CAB = C.F, C.shut, C.WELL, C.SCREEN, C.GLASS, C.middle
 def body(h): return C.body(h, real=True)
-def fittings(add):
-    C.bits(add, real=True)
-    # Two small wraparound blades leave the smile and the tow loop visible.
-    way = bent([(.251, 1.905, .385), (.425, 1.939, .380), (.616, 1.940, .375),
-                (.756, 1.852, .377), (.764, 1.722, .395)], .078)
-    add('bumper_F/chrome', twin(sweep(way, rrect(.019, .028, .013, 3))))
-    add('bumper_F/metal_dark', twin(tube([(.338, 1.764, .380), (.338, 1.926, .380)], .014, 8)),
-        twin(tube([(.666, 1.745, .375), (.666, 1.904, .375)], .014, 8)))
-    add('bumper_F/trim', twin(block((.343, 1.924, .388), (.020, .030, .057), .007)))
-    # Rib down the middle of the bonnet and a lifting handle above its lip.
-    add('bonnet/chrome', edge(F, [(0, y, C.deck(y)) for y in np.linspace(.82, 1.59, 18)], .006, .003),
-        tube(bent([(0, 1.565, .793), (0, 1.598, .841), (0, 1.687, .791), (0, 1.680, .726)], .014), .010, 10))
-    # Black ribbed running boards between the wings.
-    add('body/trim', twin(block((.617, 0, .237), (.156, .666, .021), .008, r=.048)))
-    add('body/chrome', twin(tube([(.770, -.615, .247), (.770, .615, .247)], .007, 8)))
-    for x in (.653, .694, .735):
-        add('body/metal_dark', twin(tube([(x, -.584, .256), (x, .584, .256)], .004, 6)))
-
-
-def bits(): return real(fittings, dict(engine='engine'))
+def bits(): return real(lambda add: C.bits(add, real=True), dict(engine='engine'))
 
 
 def PANELS(label, mid, lo, hi):

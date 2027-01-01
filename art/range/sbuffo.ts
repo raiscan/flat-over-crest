@@ -3,7 +3,7 @@ import { hide } from './cabin.ts';
 import { type Press, X, Y, Z, type V, plus, mul, mix } from './press.ts';
 import { sides, body, black, chrome, dark, paint } from './touring.ts';
 import { Coupe } from './coupe.ts';
-import { clamp, plan, wire, fittings } from './sport.ts';
+import { clamp, plan } from './sport.ts';
 
 const { exp, max, sin, PI } = Math;
 const hump = (x: number) => exp(-x * x);
@@ -12,13 +12,7 @@ class Covered extends Coupe {
   pod(p: Press, at: V) {
     const name = 'lamp_pod', axis = mul(Z, -1), n = p.count(20, 12, 8);
     p.lathe(name, black, at, axis, [[-.137, .042], [-.062, .089], [0, .095]], n);
-    p.lathe(name, 'lamp_drive', at, axis, [[-.013, .095], [.012, .095], [.019, .087], [.019, .073], [.016, .069], [.017, .001]], n);
-    if (p.lod < 2) {
-      p.lathe(name, dark, at, axis, [[.018, .082], [.02, .081], [.02, .077]], n);
-      // A pair of white slashes pressed into each red stone cover.
-      for (const x of [-.016, .016])
-        p.skin(name, 'rim', [-1, 1], [-1, 1], (u, v) => plus(at, [x + u * .01 + v * .019, .048 * v, -.0195]), axis);
-    }
+    p.lathe(name, 'lamp_drive', at, axis, [[-.013, .095], [.012, .095], [.019, .087], [.02, .001]], n);
     for (const s of sides) p.box(name, chrome, plus(at, [0, .091 * s, -.005]), [.033, .009, .029]);
     p.tube(name, black, plus(at, [0, -.111, .079]), plus(at, [0, -.043, .026]), .02, 7);
   }
@@ -75,7 +69,7 @@ await new Covered({
   roof: z => 1.184 - .101 * (z + .065) ** 2, crown: .579, camber: .061, bow: .062, pillar: [.104, .086],
   width: z => .809 + .063 * hump((z + 1.129) / .69) + .083 * hump((z - 1.39) / .778),
   flare: (z, h) => clamp(h * 16) * (.027 * hump((z - 1.22) / .658) + .023 * hump((z + 1.206) / .569)),
-  jamb: .364, base: .162, gap: .064, spokes: 5, dish: .039, vane: .062, sweep: .147, rise: .021, seams: [.409, .541],
+  jamb: .364, base: .162, gap: .064, spokes: 5, dish: .039, vane: .051, rise: .021, seams: [.409, .541],
   bonnet: (u, t) => (1 - u ** 4) * (.021 + .021 * t - .048 * sin(PI * t)),
   deck: (u, t) => (1 - u ** 4) * (.041 + .018 * (1 - t) + .026 * sin(PI * t)),
   wheels: { works: [.77, .76, .706, .32, 0], road: [.225, .229, .225, .35, 1] },
@@ -85,26 +79,14 @@ await new Covered({
   finish(p, car) {
     car.grille(p, -1, body, -.563, .423, .436, .149, 6, .022);
     car.grille(p, -1, 'bumper_F', -.559, .559, .173, .069, 2, .047);
-    car.badge(p, .628, .02, .064, .203);
-    car.filler(p, 'arch');
+    car.badge(p, .621, .02, .064, .269);
     car.grille(p, 1, body, -.97, .97, .815, .042, 2, .027);
     p.box('bumper_F', dark, [0, .167, -1.798], [1.71, .041, .169], .014);
     for (const s of sides) {
       const oblong = (u: number) => .517 - .023 * u;
       car.lens(p, -1, s, .573, .957, oblong, () => .107, black, .022);
-      // A rectangular dipped beam and a narrower main beam share one moulded cover.
-      for (const [start, stop] of [[.598, .709], [.721, .928]]) {
-        const cell = (u: number, v: number, z: number) => {
-          const x = start + (stop - start) * u;
-          return car.face(-1, s * x, oblong((x - .573) / .384) + .072 * v, z);
-        };
-        p.skin('lamps', 'lamp_reflector', [0, .135, .5, .865, 1], [-1, -.79, 0, .79, 1], (u, v) =>
-          cell(u, v, .036 + .022 * Math.max((2 * u - 1) ** 2, v * v)), [s * .22, 0, -1], undefined, .76);
-        p.skin('lamps', 'lamp_head', [.321, .679], [-.244, .244], (u, v) => cell(u, v, .049), mul(Z, -1));
-        if (!p.lod) for (const u of [.17, .83]) p.skin('lamps', dark, [u, u + .022], [-1, 1],
-          (t, v) => cell(t, v, .059), mul(Z, -1));
-      }
-      car.lens(p, -1, s, .598, .928, oblong, () => .081, 'lamp_glass', .061);
+      car.lens(p, -1, s, .598, .917, oblong, u => .074 - .024 * (2 * u - 1) ** 6, 'lamp_head', .032);
+      car.lens(p, -1, s, .598, .917, oblong, () => .081, 'lamp_glass', .046);
       car.lens(p, -1, s, .739, .951, () => .323, () => .026, 'lamp_indicator', .047);
       car.grille(p, -1, 'bumper_F', s * .612, s * .927, .196, .077, 1, .039);
       car.grille(p, 1, body, .359 * s, .969 * s, .547, .211, 8, .028);
@@ -118,22 +100,9 @@ await new Covered({
       p.skin(body, paint, 7, 5, fin, mul(X, s), plan);
       p.skin(body, paint, 7, 4, (t, v) => mix(fin(t, 0), car.deck(.67 * s, t * .641), v), mul(X, -s), plan);
       const vent = (u: number, v: number) => plus(car.flank(s, .477 + u * .301 + .036 * v, .337 + v * .377), X, s * (.018 + .033 * u));
-      p.skin(body, fittings, 4, 4, vent, mul(X, s), wire(.526, true));
-      for (const i of [.16, .324, .492, .664, .831]) {
-        const fin = (u: number, t: number) => plus(vent(u, i), [s * .024, -.022, .006], t);
-        p.skin(body, dark, 4, 1, fin, [s, 1, 0]);
-        if (!p.lod) p.skin(body, black, 4, 1, (u, v) => plus(fin(u, 1), Y, -.008 * v), mul(X, s));
-      }
+      p.skin(body, black, 4, 4, vent, mul(X, s));
+      for (const i of [.16, .324, .492, .664, .831]) p.tube(body, dark, vent(0, i), vent(1, i), .012, 5);
       for (const a of [0, 1]) p.tube(body, dark, vent(a, 0), vent(a, 1), .013);
-      if (p.lod < 2) {
-        // External clasps on the two-man clamshell.
-        for (const z of [.879, 1.828]) {
-          const lock = plus(car.flank(s, z, car.d.waist(z) - .102), X, s * .013);
-          p.box(body, black, lock, [.017, .097, .047], .005);
-          p.box(body, chrome, plus(lock, X, s * .011), [.015, .067, .018], .004);
-          p.tube(body, dark, plus(lock, [.019 * s, .012, -.029]), plus(lock, [.019 * s, .012, .029]), .007, 6);
-        }
-      }
       // Each louvre has a front edge, a raised trailing edge and a black mouth looking back.
       for (const f of sides) {
         const rear = f > 0, cover = rear ? 'bootlid' : 'bonnet', n = rear ? 8 : 3;

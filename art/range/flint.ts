@@ -21,12 +21,8 @@ export function thread(p: Press, node: string, m: string, line: V[], r: number, 
     const a = unit(cross(axis, pole)), b = cross(axis, a);
     return (v: number) => plus(mul(a, cos(v)), b, sin(v));
   });
-  const braid = m === 'cord' && !p.lod, length = [0];
-  if (braid) for (let i = 1; i < line.length; i++)
-    length.push(length[i-1] + Math.hypot(...sub(line[i], line[i-1])));
   p.skin(node, m, steps(n, 0, tau), line.map((_, i) => i), (u, i) =>
-    plus(line[i], rings[i](u), r * (tips && (!i || i === line.length - 1) ? .1 : 1)), (u, i) => rings[i](u),
-    braid ? (_, u, i) => [u / tau, length[i] / .18] : undefined, shade, true);
+    plus(line[i], rings[i](u), r * (tips && (!i || i === line.length - 1) ? .1 : 1)), (u, i) => rings[i](u), undefined, shade, true);
 }
 
 /** The first turn goes under the second. A last hitch round the two pulls them together. */

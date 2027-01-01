@@ -135,11 +135,11 @@
  },
  "trim": {
   "base": [
-   0.029,
-   0.026,
-   0.021
+   0.022,
+   0.021,
+   0.02
   ],
-  "roughness": 0.6,
+  "roughness": 0.66,
   "metallic": 0.0,
   "clearcoat": 0.0
  },
@@ -155,13 +155,13 @@
  },
  "helmet": {
   "base": [
-   0.804,
-   0.728,
-   0.564
+   0.78,
+   0.74,
+   0.62
   ],
-  "roughness": 0.285,
+  "roughness": 0.32,
   "metallic": 0.0,
-  "clearcoat": 0.5
+  "clearcoat": 0.6
  },
  "visor": {
   "base": [
@@ -208,10 +208,10 @@
  "lamp_head": {
   "base": [
    1,
-   0.811,
-   0.52
+   0.9,
+   0.72
   ],
-  "roughness": 0.168,
+  "roughness": 0.2,
   "metallic": 0.0,
   "clearcoat": 0.0,
   "emissive": [
@@ -223,10 +223,10 @@
  "lamp_drive": {
   "base": [
    1,
-   0.93,
-   0.771
+   0.94,
+   0.82
   ],
-  "roughness": 0.153,
+  "roughness": 0.2,
   "metallic": 0.0,
   "clearcoat": 0.0,
   "emissive": [
@@ -237,13 +237,13 @@
  },
  "lamp_tail": {
   "base": [
-   0.319,
+   0.3,
    0.008,
-   0.004
+   0.008
   ],
-  "roughness": 0.165,
+  "roughness": 0.22,
   "metallic": 0.0,
-  "clearcoat": 0.71,
+  "clearcoat": 0.6,
   "emissive": [
    1.0,
    0.03,
@@ -252,13 +252,13 @@
  },
  "lamp_brake": {
   "base": [
-   0.606,
-   0.023,
+   0.36,
+   0.01,
    0.008
   ],
-  "roughness": 0.158,
+  "roughness": 0.22,
   "metallic": 0.0,
-  "clearcoat": 0.75,
+  "clearcoat": 0.6,
   "emissive": [
    1.0,
    0.04,

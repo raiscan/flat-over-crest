@@ -1,7 +1,7 @@
 # The rallycross cars
 
 `car_u` Biscuit, `car_v` Turnip, `car_w` Ladybird, `car_x` Flatpack, `car_y` Cricket, `car_z` Cabbage, `car_za` Moonster.
-The approved shapes live in `../rx_clay`, one file per car. Each workshop assigns parts to the game, adds the cabin and paints the pictures. For `car_u` through `car_z`, `fittings()` in `design.py` mounts trim and hardware on those parts. `panelwork()` in `pictures.py` draws the same seams and fasteners in the decal and height maps so that plain paint keeps the metalwork. The build is that of the cars with a smooth skin (`../shell`).
+Their shapes stay where they were approved, in `../rx_clay` (one file per car); the workshop of a car only says what becomes which part, and adds cabin and pictures. The build is that of the cars with a smooth skin (`../shell`).
 
 ```sh
 sh art/rx/car.sh car_u biscuit                   # pictures, model, simpler models, checks, weight, a clay picture of the finished model, photographs in the game
@@ -16,7 +16,7 @@ bun art/rx/reach.ts biscuit                       # of the finished model: can t
 - `rxparts.py`: wheels (also with other sizes behind, or a tractor's bars), wipers, flaps with their pivots.
 - `rxcabin.py`: one plain racing cabin for all of them: cage, seats, board, dials, switches, levers, cards on the doors, gloves, driver and co-driver. The second seat and whoever sits in it are nodes of their own, for on a circuit the driver is alone; `OWN` in `rxshape.py` gives them their own triangles, so the rest of a car stays the same with and without them. An `interior.py` gives the eye, the hub of the wheel and a few measures.
 - `rxpaint.py`: dials, lettering, plain colours of the cabin, table of materials.
-- `weigh.ts` measures the model pack and the pictures unique to the car. The smaller shapes share the full model’s corners as in `tools/build.ts`. Allow at most 1.9 MB per car.
+- `weigh.ts`: what a car adds to the finished game; at most 1.9 MB each.
 
 **To change something later:** the shape in `../rx_clay/<name>.py` (`real=True` marks what only the real car has), colours and stickers in `pictures.py`, the cabin in `interior.py`; then `car.sh`. A detail of the body takes about three minutes.
 

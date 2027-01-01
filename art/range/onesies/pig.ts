@@ -21,25 +21,12 @@ function draw(p: Press) {
   for (const side of sides) {
     const nostril: V = [side * .036, -.075, -.24];
     p.tube(hat, 'hoof', plus(nostril, Z, .007), nostril, .018, p.count(12, 8, 5), true);
-    if (!p.lod) {
-      p.lathe(hat, 'petal', nostril, front, [[-.008, .022], [.003, .022], [.005, .019], [.003, .016]], 16);
-      p.lathe(hat, 'hoof', nostril, front, [[.003, .016], [.0004, .014], [.0004, .001]], 16);
-      for (let i = -1; i <= 1; i++) {
-        const pt = plus(nostril, [0, i * .007, -.001]);
-        p.tube(hat, 'rouge', plus(pt, [side * -.014, 0, 0]), plus(pt, [side * .014, 0, 0]), .0013, 5);
-      }
-    }
     const ear = side < 0 ? 'ear_L' : 'ear_R', flap = side < 0 ? 'wing_L' : 'wing_R';
     const ridge = (u: number, v: number): V => [side * v * .031 + u * (.067 - .017 * v - .049 * v ** 4), .157 * v, .036 * u * u - .042 * v ** 3];
     const across = steps(p.count(10, 5, 2), -1, 1), along = steps(p.count(8, 4, 2));
     p.skin(ear, 'rose', across, along, ridge, front);
     p.skin(ear, 'rose', across, along, (u, v) => plus(ridge(u, v), Z, .004), Z);
     p.skin(ear, 'rouge', across, along, (u, v) => plus(ridge(.72 * u, .09 + v * .74), Z, -.003), front);
-    if (!p.lod) for (const s of sides) {
-      p.skin(ear, 'rose', [0, 1], along, (u, t) => plus(ridge(s, t), Z, u * .004), [s, 0, 0]);
-      rail(p, ear, 'petal', .0035, along.map(t => plus(ridge(.75 * s, .09 + t * .74), Z, -.003)));
-      rail(p, ear, 'rose', .0027, along.map(t => plus(ridge(.33 * s * (1 - t), .07 + t * .44), Z, -.004)));
-    }
     // Five overlapping pleats open from the armpit. The lowest stays sewn to the side of the suit.
     for (let i = 0; i < 5; i++) {
       const leaf = flap + i, a = steps(p.count(6, 4, 2)), b = steps(p.count(6, 3, 2));

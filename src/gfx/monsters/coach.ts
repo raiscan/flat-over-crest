@@ -16,9 +16,8 @@ export function assemble(frameId: Monster | 'moonster', lod: number, body: Body 
   if (!body.frames.includes(id)) throw Error(body.name + ' does not fit ' + id);
   const k = new Kit(id, lod, prize ? prizeDrawing : undefined), shell = new BodyKit(id, lod, signs, k.spec);
   frame(k, body.engine === 'hum', body.rim); rose(k); body.draw(shell);
-  const panels = shell.finish(), nodes = [...k.finish(), ...panels];
-  grain(nodes, body.id === 'helpinghand');
-  const table = colours(nodes);
+  const panels = shell.finish(), nodes = [...k.finish(), ...panels], table = colours(nodes);
+  grain(nodes);
   if (prize) {
     scaleForPrize(nodes);
     for (const h of shell.hinges) {

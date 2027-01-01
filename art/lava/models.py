@@ -1,9 +1,8 @@
 """The stones of the island, built from numbers: walls and steps of basalt columns, hummocks of old lava under thick moss, raw blocks, and the farm that is half a hill.
 
 Column walls are real columns: a crooked honeycomb seen from above, each cell a pillar that has broken off at its own height. Only faces that nothing stands in front of are kept.
-Run from the root of the project: python art/lava/models.py [name ...]. Pictures for them come from art/lava/skins.py."""
+Run from the root of the project: python art/lava/models.py. Pictures for them come from art/lava/skins.py."""
 import json
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -236,44 +235,6 @@ def farm():
                     q = [quarter(c, 0, .86), quarter(c, w, .86), quarter(c, w, .86-h), quarter(c, 0, .86-h)]
                     s = shade if np.isscalar(shade) else [shade[0], shade[0], shade[1], shade[1]]
                     face([f(u0, v0), f(u1, v0), f(u1, v1), f(u0, v1)], q, s)
-        def plank(u0, u1, low, high, z, depth, c=0):
-            """A painted casing stands clear of the boards, including the shaded returns at the sides."""
-            f, b = z-depth, z
-            a, d, w, h = (u0, low, f), (u1, low, f), u1-u0, high-low
-            e, j = (u1, high, f), (u0, high, f)
-            uv = [quarter(c, .09, .51), quarter(c, .09+w/4, .51), quarter(c, .09+w/4, .51-h/8), quarter(c, .09, .51-h/8)]
-            face([a, d, e, j], uv)
-            if detail < 2:
-                return
-            aa, dd, ee, jj = (u0, low, b), (u1, low, b), (u1, high, b), (u0, high, b)
-            face([aa, a, j, jj], uv, .57)
-            face([d, dd, ee, e], uv, .67)
-            face([j, e, ee, jj], uv, .92)
-            face([d, a, aa, dd], uv, .44)
-
-        def opening(u, bottom, top, width, z, door):
-            # Keep the panes at the centres that carry their own light in src/gfx/lava/fall.ts.
-            left, right = u-width/2, u+width/2
-            a, b = (.01, .115) if door else (.26, .365)
-            glass = z-.06
-            face([(left, bottom, glass), (right, bottom, glass), (right, top, glass), (left, top, glass)],
-                 [(a, .995), (b, .995), (b, .885), (a, .885)])
-            if detail:
-                plank(left-.07, right+.07, bottom-.05, bottom+.035, z, .16, int(door))
-                plank(left-.045, right+.045, top-.035, top+.045, z, .14)
-            if detail == 2:
-                for x in (left, right):
-                    plank(x-.037, x+.037, bottom+.035, top-.035, z, .115)
-                if door:
-                    # A hood just above the red panel and the darker rail below.
-                    plank(left-.08, right+.08, top+.045, top+.097, z, .155, 1)
-                    plank(left+.037, right-.037, bottom+.035, bottom+.135, z, .087, 1)
-                else:
-                    plank(u-.022, u+.022, bottom+.035, top-.035, z-.054, .052)
-                    for v in (.36, .68):
-                        y = top-v*(top-bottom)
-                        plank(left+.037, right-.037, y-.02, y+.02, z-.054, .045)
-
         x = -8.6
         plan = [(3.6, 3.7, 7.5, 1, .0), (4.4, 4.5, 9.0, 0, .35), (3.4, 3.6, 8.0, 0, .0), (4.0, 4.1, 7.0, 1, .15)]
         for g, (w, tall, deep, skin, out) in enumerate(plan):
@@ -289,20 +250,13 @@ def farm():
             quad([(x1, -.4, z), (x1, -.4, z+.9), (x1, eave, z+.9), (x1, eave, z)], skin, .9, eave+.4, (.45, .7))
             quad([(x0, -.4, z+.9), (x0, -.4, z), (x0, eave, z), (x0, eave, z+.9)], skin, .9, eave+.4, (.45, .7))
             face([(x0, eave, z), (x1, eave, z), (mid, tall, z)], [quarter(skin, 0, .6), quarter(skin, w/4, .6), quarter(skin, w/8, .6-(tall-eave)/8)])
-            if g in (1, 3):
-                opening(mid if g == 1 else mid-.9, -.05, 1.9, .96, z, True)
-            windows = [(mid+1.35, 1.), (mid-1.35, 1.)] if g == 1 else [(mid+.75, 1.)] if g == 3 else [(mid, 1.05)]
-            if tall > 4:
-                windows.append((mid, 2.95))
-            for wx, wy in windows:
-                opening(wx, wy-.42, wy+.42, .84, z, False)
-            if detail == 2:
-                # Corner posts sit under the barge boards. Darker foot boards turn the splash off the door.
-                for u in (x0, x1):
-                    plank(u-.057, u+.057, -.26, eave+.025, z, .083, 1-skin)
-                if g not in (1, 3):
-                    plank(x0+.057, x1-.057, -.22, .17, z, .065, 1)
             if detail:
+                door = g in (1, 3)
+                dx = mid-(.0 if door and g == 1 else .9 if door else 0)
+                if door:
+                    face([(dx-.48, -.05, z-.05), (dx+.48, -.05, z-.05), (dx+.48, 1.9, z-.05), (dx-.48, 1.9, z-.05)], [(.01, .995), (.115, .995), (.115, .885), (.01, .885)])
+                for wx, wy in ([(mid+1.35, 1.0)] if g == 1 else [(mid+.75, 1.0)] if g == 3 else [(mid, 1.05)]) + ([(mid, 2.95)] if tall > 4 else []) + ([(mid-1.35, 1.0)] if g == 1 else []):
+                    face([(wx-.42, wy-.42, z-.06), (wx+.42, wy-.42, z-.06), (wx+.42, wy+.42, z-.06), (wx-.42, wy+.42, z-.06)], [(.26, .995), (.365, .995), (.365, .885), (.26, .885)])
                 # barge boards along the gable, standing a little proud
                 for s, xa in ((1, x0), (-1, x1)):
                     a, b = np.array([xa-s*.22, eave-.17, z-.16]), np.array([mid, tall+.16, z-.16])
@@ -334,21 +288,12 @@ def farm():
         for xa, s in ((-8.6, -1), (x+1.5, 1)):  # the ends lean outwards into the meadow
             p = [(xa+s*.9, -.9, 7.6), (xa+s*.5, -.9, .2), (xa-(.5 if s > 0 else 0), 1.95, .55), (xa-(.5 if s > 0 else 0), 2., 7.2)]
             quad(p if s < 0 else [p[1], p[0], p[3], p[2]], 3, 7.2, 2.9, (.7, 1))
-        # The stoves in place/lava.ts and lava/vapours.ts smoke at all three distances.
-        # Keep the second roof's flue directly below the source at (.6, 4.8, -5.2).
-        for dx, dz in ((0, -1), (1, 0), (0, 1), (-1, 0)):
-            def brim(radius, height):
-                return [(.6+radius*(dx-s*dz), height, 5.2+radius*(dz+s*dx)) for s in (-1, 1)]
-
-            def course(a, b, c, shade):
-                face(a+b[::-1], [quarter(c, 0, .5), quarter(c, .2, .5),
-                                  quarter(c, .2, .3), quarter(c, 0, .3)], shade)
-
-            course(brim(.34, 3.2), brim(.34, 4.6 if detail else 4.75), 1, .9)
-            if detail:
-                course(brim(.34, 4.6), brim(.40, 4.75), 2, .76)
-                course(brim(.40, 4.75), brim(.23, 4.75), 2, .95)
-                course(brim(.23, 4.75), brim(.23, 4.4), 1, .28)
+        if detail:  # a chimney of sods and boards on the second roof
+            cx, cz, h = -8.6+1.25+3.6+1.25+2.2+.9, 5.2, 4.75
+            for dx, dz in ((0, -1), (1, 0), (0, 1), (-1, 0)):
+                t = np.array([-dz, dx])*.34
+                o = np.array([cx, cz])+np.array([dx, dz])*.34
+                face([(o[0]-t[0], 3.2, o[1]-t[1]), (o[0]+t[0], 3.2, o[1]+t[1]), (o[0]+t[0], h, o[1]+t[1]), (o[0]-t[0], h, o[1]-t[1])], [quarter(1, 0, .5), quarter(1, .2, .5), quarter(1, .2, .3), quarter(1, 0, .3)], .9)
         lods.append(m)
     return lods
 
@@ -365,8 +310,7 @@ if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
     listing = OUT/'rocks.json'
     index = json.loads(listing.read_text())
-    for name in sys.argv[1:] or THINGS:
-        make, skin = THINGS[name]
+    for name, (make, skin) in THINGS.items():
         lods = make()
         p = np.concatenate(lods[0].p)
         size = p.max(0)-p.min(0)

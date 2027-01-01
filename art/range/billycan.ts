@@ -1,36 +1,30 @@
 /** A desert single of the late seventies: a polished alloy tank with blue sides, as square in the shoulders as a camping can, and everything on it can be mended with one spanner. */
-import { type V, X, Y, Z, plus, mul, steps } from './press.ts';
+import { type V, type UV, X, Y, Z, plus, mul, steps } from './press.ts';
 import { lamp, rail } from './open.ts';
-import { block, flank } from './bodywork.ts';
-import { arm, axes, bars, blue, board, body, bright, casing, clocks, crosser, cycle, dark, drive, filler, fork, gaiter, guard, headlight, label, legs, paint, pipe, plate, ribs, rubber, saddle, screw, shell, sides, type Make } from './motorcycle.ts';
+import { arm, axes, bars, body, bright, clocks, coil, crosser, cycle, dark, drive, flow, fork, gaiter, gold, guard, hide, legs, pipe, plate, board, ribs, rubber, shell, sides, white, paint, type Make } from './motorcycle.ts';
 
 const { sin, cos, PI } = Math, head: V = [0, 1.006, -.475], tail: V = [0, .662, 1.062];
 /** the blue from the side, so that lettering reads on both */
-const enamel = flank(-.16, .32, 1.01, .91);
+const enamel: UV = ([x, y, z]) => [.25 - .6 * z * Math.sign(x || 1), .04 + (1.03 - y) * .6 + (x < 0 ? .3 : 0)];
 const make: Make = { ...crosser, helmets: ['dune', 'scramble'], blocks: [.008, 50, .019, .029], legs: [.09, .53, .0255, .0182, bright], drums: [.076, .083], stand: .3, clothes: 'cross', mate: 'wax', block: [.42, .7], rim: { base: [.62, .62, .61], metallic: .92, roughness: .3 },
-  shade: [[.075, .88, .133], [-.34, .8, .107], [.065, .574, .102], [.01, .377, .133]],
   own: { alloy: { base: [.5, .5, .49], roughness: .42, metallic: .85 }, soot: { base: [.028, .028, .03], roughness: .5, metallic: .3 } } };
 await cycle('billycan', make, head, tail, p => {
   const fine = !p.lod, far = p.lod === 2, n = p.count(28, 14, 8);
   // The tank. Polished above the seam, blue below it.
   const can = [[-.316, .03, .865, .93], [-.303, .092, .828, .968], [-.27, .13, .8, .998], [-.2, .147, .777, 1.008], [-.1, .145, .766, .988], [-.01, .123, .766, .938], [.07, .1, .774, .9], [.13, .083, .788, .876], [.155, .03, .82, .85]];
   shell(p, body, bright, can, undefined, .72, [-PI * .37, PI * .37]);
-  for (const s of sides) shell(p, body, paint, can.map(([z, w, a, b]) => [z, w + .002, a - .002, b + .002]), enamel(s), .72, s > 0 ? [PI * .365, PI] : [-PI, -PI * .365]);
+  for (const s of sides) shell(p, body, paint, can.map(([z, w, a, b]) => [z, w + .002, a - .002, b + .002]), enamel, .72, s > 0 ? [PI * .365, PI] : [-PI, -PI * .365]);
   for (const s of sides) rail(p, body, bright, .0042, can.slice(1, -1).map(([z, w, a, b]) => [s * (w + .002) * .937, (a + b) / 2 + (b - a) * .264, z]));
   // A low cap on a strap, and the weld round the shoulders.
-  filler(p, [0, .972, -.055], .25, .043); if (!far) for (const s of sides) p.box(body, bright, [s * .05, .986, -.052], [.018, .006, .014], .002);
-  rail(p, body, bright, .0036, steps(p.count(30, 16, 8), 0, 2 * PI).map(a => [.093 * Math.sign(sin(a)) * Math.abs(sin(a)) ** .62, .995 - .11 * Math.max(0, -cos(a)) ** 3, -.14 - .115 * cos(a)]));
+  p.lathe(body, bright, [0, .972, -.055], [0, .968, .25], [[0, .043], [.013, .044], [.019, .039], [.022, .02], [.023, .001]], n); if (!far) for (const s of sides) p.box(body, bright, [s * .05, .986, -.052], [.018, .006, .014], .002);
+  rail(p, body, bright, .0036, steps(p.count(30, 16, 8), 0, 2 * PI).map(a => [.093 * Math.sign(sin(a)) * Math.abs(sin(a)) ** .62, .995 - .052 * Math.max(0, cos(a - .0)) ** 2 * 0 - .11 * Math.max(0, -cos(a)) ** 3, -.14 - .115 * cos(a)]));
   // Saddle, ribbed across. Side covers with the number.
-  shell(p, body, 'saddle', [[-.042, .001, .9, .902], [-.04, .05, .876, .93], [.02, .086, .838, .914], [.12, .11, .778, .866], [.28, .126, .762, .846], [.48, .13, .764, .85], [.64, .122, .772, .868], [.71, .1, .782, .882], [.728, .06, .796, .866], [.733, .001, .83, .832]], saddle(-.042, .733), .46);
+  shell(p, body, 'interior', [[-.042, .001, .9, .902], [-.04, .05, .876, .93], [.02, .086, .838, .914], [.12, .11, .778, .866], [.28, .126, .762, .846], [.48, .13, .764, .85], [.64, .122, .772, .868], [.71, .1, .782, .882], [.728, .06, .796, .866], [.733, .001, .83, .832]], hide, .46);
+  if (fine) for (let i = 0; i < 15; i++) { const z = .13 + .036 * i, y = .848 + (z > .5 ? (z - .5) * .1 : 0); p.tube(body, rubber, [-.108, y, z], [.108, y, z], .0045, 6); }
   for (const s of sides) {
     const axis = mul(X, s);
-    block(p, body, paint, [[-.151, .721], [-.177, .752], [-.386, .751], [-.4, .702],
-      [-.363, .525], [-.203, .518], [-.154, .578]], .009, { x: s * .101, r: .006, uv: blue });
+    p.box(body, paint, [s * .102, .632, .272], [.016, .228, .225], fine ? .007 : 0, enamel, axes(-.04));
     plate(p, body, plus([0, .648, .275], axis, .1115), [0, 0, -.176 * s], [0, .142, 0], board);
-    if (fine) {
-      plate(p, body, [s * .1115, .551, .275], [0, 0, -.138 * s], [0, .029, 0], label);
-      for (const z of [.178, .363]) screw(p, body, [s * .11, .722, z], axis);
-    }
   }
   // One tall cylinder on a round-cornered case.
   p.box(body, 'alloy', [0, .372, -.01], [.152, .262, .345], far ? 0 : .055); p.box(body, 'alloy', [0, .49, -.05], [.146, .05, .2], far ? 0 : .02);
@@ -40,12 +34,8 @@ await cycle('billycan', make, head, tail, p => {
   for (const s of sides) {
     const axis = mul(X, s);
     for (const [y, z, r, w] of [[.378, .045, .086, .048], [.372, -.09, .073, .038]]) {
-      casing(p, [s * .072, y, z], r, w, 6, z > 0 ? 'fins' : 'plug');
-    }
-    if (fine) {
-      const low: V = [s * .08, .492, -.004], high: V = [s * .077, .697, -.021];
-      p.tube(body, dark, low, high, .0082, 8);
-      for (const k of [low, high]) p.lathe(body, bright, k, [0, 1, -.085], [[-.011, .009], [-.005, .012], [.005, .012], [.01, .008]], 8);
+      p.lathe(body, 'alloy', [s * .072, y, z], axis, [[0, r], [w * .72, r * .98], [w, r * .86], [w + .002, .001]], n);
+      if (fine) { p.lathe(body, bright, [s * (.074 + w), y, z], axis, [[0, r * .5], [.005, r * .46], [.006, .001]], 20); for (const a of steps(6, 0, 2 * PI).slice(1)) p.tube(body, dark, [s * (.07 + w), y + r * .76 * cos(a), z + r * .76 * sin(a)], [s * (.077 + w), y + r * .76 * cos(a), z + r * .76 * sin(a)], .005, 6, true); }
     }
     if (p.lod < 2) p.lathe(body, bright, [s * .068, .706, -.077], axis, [[0, .027], [.011, .026], [.015, .02], [.016, .001]], p.count(18, 9, 5));
   }
@@ -73,7 +63,7 @@ await cycle('billycan', make, head, tail, p => {
   guard(p, fork, bright, [0, .347, -.71], .421, .9, 2.66, .057); guard(p, body, bright, [0, .325, .71], .412, .7, 2.87, .068);
   for (const s of sides) { gaiter(p, [s * .09, .632, -.548], [s * .09, .764, -.473], .0265); if (p.lod < 2) p.tube(fork, dark, [s * .086, .6, -.555], [s * .05, .757, -.6], .0055, 6); }
   // Round lamp in two ears, two clocks, a pair of round mirrors.
-  headlight(p, bars, head, .079); clocks(p, [0, 1.137, -.342], .042);
+  lamp(p, bars, head, .079, 'lamp_head'); clocks(p, [0, 1.137, -.342], .042);
   for (const s of sides) {
     p.tube(bars, dark, [s * .086, .985, -.405], [s * .084, 1.004, -.47], .0075, p.count(8, 5, 4), !far);
     if (!far) { lamp(p, bars, [s * .152, .95, -.452], .021, 'lamp_indicator'); p.tube(bars, dark, [s * .085, .955, -.43], [s * .15, .95, -.435], .006, 6); lamp(p, body, [s * .138, .651, 1.0], .021, 'lamp_indicator', 1); p.tube(body, dark, [s * .02, .646, .985], [s * .138, .651, .985], .0055, 6);

@@ -14,7 +14,6 @@ import { bodyFor } from '../monsters/rack.ts';
 import { paired, Tread } from './tyres.ts';
 import { PLACE, type OldPlace } from '../../stage/places.ts';
 import { lateLook } from '../place/index.ts';
-import { chimney } from '../props/layout.ts';
 import { AIRS, type AirLook } from '../places.ts';
 import type { Program } from '../gl.ts';
 import type { Rear } from '../rear.ts';
@@ -136,8 +135,10 @@ class Fx implements Effects {
     this.finish = stage.spec.place === 'medina' ? stage.props.find(p => p.type === 'finish') : undefined;
     this.place = PLACE[stage.spec.place].like; this.air = AIRS[stage.spec.look]; this.pal = lateLook(stage.spec.place)?.palette ?? PALETTES[this.place]; this.veils = lateLook(stage.spec.place)?.veils ?? 1; this.ground = ground;
     this.weather.rain = this.air.rain; this.weather.snow = this.air.snow; this.weather.motes = ({ jarvi_evening: 0.7, jarvi_day: 0.3, terra_low: 0.45, terra_noon: 0.2, glen_break: 0.35 } as Record<string, number>)[stage.spec.look] ?? this.air.motes ?? 0;
-    const usual: Vec3[] = this.place === 'terra' || this.place === 'col' && stage.spec.look !== 'col_storm' ? [] : stage.props.filter(p => p.type === 'cabin' || p.type === 'barn' && this.place !== 'glen').slice(0, 8).map(p => chimney(p, ground));
-    this.chimneys = (lateLook(stage.spec.place)?.chimneys?.(stage.props, usual, ground) ?? usual).slice(0, 16);
+    // houses as in art/props/dressing.py: the chimney stands to one side of the ridge
+    const usual: Vec3[] = this.place === 'terra' || this.place === 'col' && stage.spec.look !== 'col_storm' ? [] : stage.props.filter(p => p.type === 'cabin' || p.type === 'barn' && this.place !== 'glen').slice(0, 8).map(p => {
+      const barn = p.type === 'barn', x = barn ? 2.32 : 1.87, z = 0.49, c = Math.cos(p.yaw), s = Math.sin(p.yaw); return [p.x + c * x + s * z, p.y + (barn ? 5.5 : 5.0), p.z - s * x + c * z]; });
+    this.chimneys = (lateLook(stage.spec.place)?.chimneys?.(stage.props, usual) ?? usual).slice(0, 16);
     await this.puffs.load();
     for (const v of [this.aurora, this.tracks, this.puffs, this.specks, this.weather, this.lens]) if (!this.r.veils.includes(v)) this.r.veils.push(v);
     this.r.veils.sort((a, b) => a.order - b.order);

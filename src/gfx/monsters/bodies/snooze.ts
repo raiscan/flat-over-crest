@@ -5,7 +5,7 @@ import { cloth, fold, stitch, strip } from '../cloth.ts';
 import { gull } from '../gull.ts';
 
 const name = 'BIG SNOOZE';
-const brass = 'bronze', gold = 'brass', sock = '#116249', cream = '#fff8dc';
+const brass = 'bronze', gold = '#f5bb46', sock = '#116249', cream = '#fff8dc';
 const peach = '#f8b57d', navy = '#21315b', blue = '#407ebb', berry = '#b7193e', clip = 14;
 const arch = (z: number) => 3.34 + .32 * Math.cos(z * 1.19) ** 2;
 
@@ -129,7 +129,7 @@ function bed(k: BodyKit) {
     k.number(side, [1.427 * s, 2.236, 1.753], .467, navy);
     k.box(gold, [1.436 * s, 2.309, -.917], [.158, .538, 3.437], near ? .038 : 0);
     k.sign(side, [1.521 * s, 2.309, -.917], [3.362, .51], navy, p => {
-      for (const y of [5, 95]) stitch(p, '#f5bb46', y, 38, .53);
+      for (const y of [5, 95]) stitch(p, gold, y, 38, .53);
       p.name('snooze', 2, 8, 96, 84);
     });
   });

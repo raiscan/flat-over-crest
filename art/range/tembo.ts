@@ -1,12 +1,12 @@
 /** The Lighthouse, thirty years on: a tall twin for any road there is. A beak whose line runs on into the tank, two small lamps, large panels behind them, a plate under the engine and a rack at the back. */
 import { type V, X, plus, steps } from './press.ts';
-import { all, arch, axes, beam, block, c, cowl, flank, hull, inlay, line, louvre, pad, panel, peg, sheet, tablet, visor } from './bodywork.ts';
-import { arm, bars, blue, board, body, bright, casing, coil, crosser, cycle, dark, dialTilt, drive, filler, fork, headlight, label, paint, pipe, plate, rubber, saddle, screw, sides, type Make } from './motorcycle.ts';
+import { lamp } from './open.ts';
+import { all, arch, axes, beam, block, c, cover, cowl, flank, hull, inlay, line, pad, panel, peg, sheet, tablet, visor } from './bodywork.ts';
+import { arm, bars, blue, board, body, bright, coil, crosser, cycle, dark, drive, fork, label, paint, pipe, plate, rubber, sides, type Make } from './motorcycle.ts';
 
 const { sin, max, min, PI } = Math, head: V = c(0, .738, 1.028), tail: V = c(0, -1.06, .926);
 const make: Make = { ...crosser, helmets: ['trail', 'raid'], band: 'accent', rims: [.267, .2286], blocks: [.014, 40, .02, .034], legs: [.112, .73, .0225, .0285, dark], lead: .022, discs: { front: .155, rear: .128, two: true }, stand: .35, clothes: 'rally', mate: 'wax', block: [.6, .78], rim: { base: [.03, .03, .032], metallic: .5, roughness: .4 },
   still: true, bend: [[.03, 1.088, -.344], [.075, 1.092, -.344], [.18, 1.15, -.332]],
-  shade: [[.166, .935, .177], [.43, .868, .156, .107], [-.441, .809, .138], [.037, .492, .179]],
   own: { alloy: { base: [.55, .55, .54], roughness: .4, metallic: .85 }, slate: { base: [.075, .077, .082], roughness: .44, metallic: .7 }, grain: { base: [.032, .03, .03], roughness: .74 }, soot: { base: [.024, .024, .026], roughness: .5, metallic: .2 }, scarlet_steel: { base: [.62, .028, .016], roughness: .3, metallic: .1, clearcoat: .7 } } };
 const ears = flank(-.12, .65, 1.07, .47), aft = () => ([, y, z]: V): [number, number] => [.53 + (z - .55 * (y - .85) - .25) * .7, .452];
 await cycle('tembo', make, head, tail, p => {
@@ -14,26 +14,21 @@ await cycle('tembo', make, head, tail, p => {
   // Forehead, one dark glass across it with two lamps behind, and the beak below.
   const face = cowl(p, body, paint, { from: .402, to: .742, top: line([.4, 1.166], [.55, 1.18], [.62, 1.172], [.68, 1.128], [.742, 1.072]), low: line([.4, .912], [.6, .914], [.742, .945]), wide: line([.4, .206], [.56, .205], [.65, .186], [.71, .152], [.742, .112]), edges: [.965, .75, 1.075, .62], split: () => 0, crown: .012, round: .02, open: [.55, .56, .41] }, { n: 24, lining: 'soot', foot: blue });
   inlay(p, body, 'soot', face, [[-.176, 1.0], [-.12, .985], [0, .984], [.12, .985], [.176, 1.0]], [[-.186, 1.074], [-.12, 1.07], [0, 1.066], [.12, 1.07], [.186, 1.074]], { both: false, off: .0045, n: 26 });
-  for (const s of sides) { const o = c(s * .108, face(.108, 1.028) + .008, 1.028); headlight(p, body, o, .034); if (!far) { p.lathe(body, dark, plus(o, [0, 0, 1], .012), [0, 0, -1], [[0, .036], [.014, .041], [.019, .036], [.0195, .034]], n); inlay(p, body, 'lamp_head', face, [[s * .05, .9905], [s * .12, .9905], [s * .168, 1.0035]], [[s * .05, .9955], [s * .12, .9955], [s * .165, 1.0085]], { both: false, off: .007, n: 10 }); } }
+  for (const s of sides) { const o = c(s * .108, face(.108, 1.028) + .008, 1.028); lamp(p, body, o, .034, 'lamp_head'); if (!far) { p.lathe(body, dark, plus(o, [0, 0, 1], .012), [0, 0, -1], [[0, .036], [.014, .041], [.019, .036], [.0195, .034]], n); inlay(p, body, 'lamp_head', face, [[s * .05, .9905], [s * .12, .9905], [s * .168, 1.0035]], [[s * .05, .9955], [s * .12, .9955], [s * .165, 1.0085]], { both: false, off: .007, n: 10 }); } }
   const beak = { from: .54, to: 1.042, top: line([.5, 1.036], [.64, 1.024], [.74, .992], [.9, .953], [1.042, .92]), low: line([.5, .925], [.7, .888], [.86, .891], [1.042, .905]), wide: line([.5, .072], [.68, .084], [.8, .08], [.92, .06], [1.005, .034], [1.042, .013]) };
   cowl(p, body, paint, { ...beak, edges: [.932, .4, .95, .35], split: () => 0, crown: .022, round: .012 }, { n: 22, foot: blue }); cowl(p, body, 'soot', { ...beak, to: 1.036, top: line([.5, .934], [.8, .93], [1.04, .912]), low: y => beak.low(y) - .002, wide: y => beak.wide(y) + .0015, edges: [.9, .3, .92, .1], split: () => 0, crown: .004, round: .006 }, { n: 12 });
   visor(p, 'glass', 'glass', [[.56, 1.17, .15, .09, -.02], [.52, 1.27, .172, .1, -.022], [.462, 1.39, .168, .092, -.026], [.424, 1.462, .14, .07, -.034], [.412, 1.482, .105, .045, -.038]], undefined, { twice: false, power: 2.5 }); visor(p, body, 'soot', [[.572, 1.15, .14, .09, -.02], [.545, 1.212, .154, .094, -.022]], undefined, { power: 2.5 });
   if (!far) for (const s of sides) p.tube(body, 'soot', c(s * .07, .5, 1.12), c(s * .07, .505, 1.29), .007, 7, true); p.tube(body, 'soot', c(-.1, .5, 1.27), c(.1, .5, 1.27), .007, 6);
   // The dashboard is one flat screen with two dials on it.
-  tablet(p, c(0, .448, 1.23), dialTilt, .2);
+  tablet(p, c(0, .448, 1.23), .38, .2);
   // The tank, and the two panels that lead the air round the knees.
   const tank = { wide: line([-.21, .075], [-.08, .108], [.06, .16], [.2, .196], [.31, .18]), top: line([-.21, .888], [-.1, .945], [.04, 1.03], [.18, 1.078], [.31, 1.062]), belt: line([-.21, .87], [.05, .955], [.31, 1]), low: line([-.21, .845], [-.02, .835], [.12, .8], [.31, .85]), nt: 2.7, nb: 3, cap: [.04, .05] as [number, number] };
-  hull(p, body, paint, [-.21, .31], tank, { uv: blue, n: [26, 34] }); pad(p, body, 'grain', tank, -.03, .285, line([-.03, .045], [.285, .078])); filler(p, c(0, .13, 1.066), .31, .037, 'slate');
+  hull(p, body, paint, [-.21, .31], tank, { uv: blue, n: [26, 34] }); pad(p, body, 'grain', tank, -.03, .285, line([-.03, .045], [.285, .078])); p.lathe(body, 'slate', c(0, .13, 1.066), [0, 1, .32], [[-.004, .037], [.01, .037], [.015, .031], [.016, .001]], n);
   const soft = (a: number, b: number, x: number) => { const t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, aside = (y: number, z: number) => .176 + .078 * soft(-.06, .42, y) - .1 * max(0, y - .46) - .42 * max(0, z - 1) - .3 * max(0, .76 - z);
   panel(p, body, paint, [[-.075, .94], [.1, 1.008], [.3, 1.052], [.47, 1.052], [.585, 1], [.622, .9], [.585, .765], [.5, .64], [.405, .58], [.315, .612], [.235, .715], [.11, .8], [-.04, .872]], aside, .02, ears, { inside: 'soot' });
   panel(p, body, 'soot', [[.36, .66], [.58, .8], [.6, .95], [.46, 1.02], [.25, .98], [.25, .74]], () => .155, .01);
-  for (const s of sides) if (!far) {
-    louvre(p, s, aside, [.373, .644], [.483, .708], .024, 'slate');
-    louvre(p, s, aside, [.381, .607], [.493, .672], .019, 'slate');
-    for (const [a, h] of [[.137, .96], [.481, 1.011], [.566, .827], [.31, .686]]) screw(p, body, c(s * aside(a, h), a, h), [s, 0, 0], .006);
-  }
   // Seat for two, side panels, rack.
-  hull(p, body, 'saddle', [-.91, -.14], { wide: line([-.905, .115], [-.72, .148], [-.5, .158], [-.33, .142], [-.2, .098], [-.14, .078]), top: line([-.905, .985], [-.78, .968], [-.62, .955], [-.53, .93], [-.47, .888], [-.33, .872], [-.2, .89], [-.14, .915]), belt: line([-.905, .93], [-.55, .86], [-.33, .825], [-.14, .86]), low: line([-.905, .905], [-.6, .84], [-.33, .8], [-.14, .835]), nt: 3.8, nb: 5 }, { uv: saddle(.14, .91), n: [30, 32] });
+  hull(p, body, 'grain', [-.91, -.14], { wide: line([-.905, .115], [-.72, .148], [-.5, .158], [-.33, .142], [-.2, .098], [-.14, .078]), top: line([-.905, .985], [-.78, .968], [-.62, .955], [-.53, .93], [-.47, .888], [-.33, .872], [-.2, .89], [-.14, .915]), belt: line([-.905, .93], [-.55, .86], [-.33, .825], [-.14, .86]), low: line([-.905, .905], [-.6, .84], [-.33, .8], [-.14, .835]), nt: 3.8, nb: 5 }, { n: [30, 32] });
   panel(p, body, paint, [[-.93, .958], [-.66, .905], [-.42, .85], [-.215, .835], [-.19, .77], [-.29, .69], [-.44, .735], [-.7, .835], [-.93, .915]], (_, z) => .168 - .3 * max(0, .8 - z), .02, aft, { inside: 'soot', corner: .16 });
   hull(p, body, 'soot', [-1.03, -.7], { wide: line([-1.03, .078], [-.7, .15]), top: line([-1.03, .944], [-.88, .95], [-.7, .88]), belt: line([-1.03, .92], [-.7, .85]), low: line([-1.03, .9], [-.88, .85], [-.7, .82]), nt: 5, nb: 5, cap: [.02, .02] }, { n: [10, 20] });
   pipe(p, body, 'alloy', [...all([.12, -.7, .955], [.128, -.79, 1.004], [.127, -.86, 1.0165], [.126, -1.02, 1.02], [.105, -1.058, 1.02]), ...all([-.105, -1.058, 1.02], [-.126, -1.02, 1.02], [-.127, -.86, 1.0165], [-.128, -.79, 1.004], [-.12, -.7, .955])], .0095, p.count(40, 20, 9), p.count(10, 6, 4));
@@ -41,10 +36,7 @@ await cycle('tembo', make, head, tail, p => {
   if (!far) for (const s of sides) p.tube(body, dark, c(s * .1, -.85, .885), c(s * .112, -1, 1.01), .01, 7);
   // Two cylinders side by side, leaning forward a little.
   block(p, body, 'slate', [[.215, .6], [.25, .5], [.235, .37], [.12, .318], [-.13, .322], [-.205, .4], [-.19, .53], [-.09, .61]], .132, { r: .02 });
-  for (const s of sides) {
-    casing(p, c(s * .12, .075, .452), .1, .063, 9, 'fins', 'slate');
-    casing(p, c(s * .12, -.105, .43), .066, .045, 6, 'plug', 'slate');
-  }
+  for (const s of sides) { cover(p, body, 'slate', .075, .452, .1, s * .12, s * .172, 9); cover(p, body, 'alloy', .075, .452, .078, s * .168, s * .183); cover(p, body, 'slate', -.105, .43, .066, s * .12, s * .158, 6); cover(p, body, 'alloy', -.105, .43, .047, s * .155, s * .165); }
   const lean = Math.atan(.26), tilt = axes(-lean), q = (x: number, h: number, ahead = 0): V => plus(plus(c(x, .105, .575), tilt[1], h), tilt[2], -ahead);
   p.box(body, 'slate', q(0, .05), [.256, .11, .132], r(.012), undefined, tilt); p.box(body, 'alloy', q(0, .142), [.272, .07, .156], r(.012), undefined, tilt); p.box(body, 'slate', q(0, .202), [.264, .05, .152], r(.018), undefined, tilt); if (!far) { p.box(body, 'alloy', q(0, .178), [.276, .007, .164], .002, undefined, tilt); for (const x of [-.105, -.035, .035, .105]) for (const y of [-.05, .05]) p.tube(body, dark, q(x, .218, y), q(x, .23, y), .0065, 6, true); }
   for (const x of [-.062, .062]) {
@@ -58,16 +50,6 @@ await cycle('tembo', make, head, tail, p => {
   p.tube(body, dark, can(.415), can(.446), .021, p.count(16, 9, 5)); p.lathe(body, 'soot', can(.442), d, [[0, .0205], [0, .0001]], p.count(16, 9, 5)); if (!far) p.box(body, 'soot', plus(can(.2), X, .049), [.008, .062, .17], .003, undefined, [X, [0, .9088, -.4173], [0, .4173, .9088]]);
   // The plate below, and the cooler.
   sheet(p, body, 'alloy', all([0, .406, .56], [0, .386, .41], [0, .296, .288], [0, .13, .264], [0, -.19, .27]), .15, .004, undefined, { cap: 0, inside: dark });
-  if (!far) for (const s of sides) {
-    // The crash hoop follows the bash plate, leaving the small cover and the rider's boot clear.
-    pipe(p, body, 'slate', all([s * .128, .07, .302], [s * .19, .12, .327], [s * .213, .242, .418],
-      [s * .222, .286, .583], [s * .216, .207, .679], [s * .17, .106, .71]), .0125, p.count(24, 12, 6), 8);
-    p.tube(body, 'slate', c(s * .211, .242, .418), c(s * .13, .24, .436), .01, 7);
-    if (fine) {
-      p.box(body, rubber, c(s * .223, .286, .579), [.038, .064, .038], .01, undefined, axes(.22));
-      screw(p, body, c(s * .242, .286, .579), [s, 0, 0], .006);
-    }
-  }
   for (const s of sides) panel(p, body, 'alloy', [[.386, .44], [.296, .292], [.13, .268], [-.19, .272], [-.17, .33], [.11, .345], [.27, .395]], y => .152 - .1 * max(0, y - .3), .006, undefined, { corner: .12, only: [s] }); if (!far) for (const s of sides) for (const y of [-.1, 0, .1]) p.box(body, 'soot', c(s * .1522, y, .302), [.002, .03, .062], 0, undefined, axes(-.2));
   p.box(body, 'soot', c(0, .398, .69), [.3, .26, .04], r(.006), undefined, axes(.2)); if (fine) for (const z of steps(15, -.112, .112)) p.box(body, 'slate', c(0, .4195 + .2 * z, .69 + z), [.28, .0028, .006], 0, undefined, axes(.2));
   // Frame, back arm, one spring leg.

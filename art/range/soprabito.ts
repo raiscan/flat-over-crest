@@ -3,17 +3,17 @@ import { hide } from './cabin.ts';
 import { type V, X, Y, Z, mul, plus, steps } from './press.ts';
 import { body, black, dark, chrome, sides, paint } from './touring.ts';
 import { Coupe } from './coupe.ts';
-import { plan, clamp, wire, fittings } from './sport.ts';
+import { plan, clamp } from './sport.ts';
 
 const { abs, exp, max, sin, PI } = Math;
 const ridge = (u: number) => exp(-23 * u * u);
 await new Coupe({
   cabin: {
     colours: {
-      pad: '#382224', fascia: '#7a4228', edge: '#efba63', roof: '#77604e', seat: '#b98259', side: '#612d26',
+      pad: '#512628', fascia: '#8a4624', edge: '#efba63', roof: '#836550', seat: '#d89863', side: '#762d25',
       rim: '#713719', glove: '#93371f', stitch: '#ffd89b', suit: '#502125', belt: '#e7b87c',
     },
-    wheel: { radius: .184, grip: .0155, spokes: [7, 173, 228, 312], hub: .065, depth: -.203, grips: 'pad' },
+    wheel: { radius: .184, grip: .0155, spokes: [7, 173, 228, 312], hub: .065, depth: -.203 },
     clocks: { revs: [.265, .861, -.396, .052], speed: [.403, .861, -.396, .052], ink: '#ffe9b7', ground: '#171514',
       needle: '#f86926', trip: 'drums', small: 'terrain' },
     mirror: [.041, 1.298, -.461], roof: [.026, 1.424, -.582], width: .238, outlets: .53, head: 1.132,
@@ -71,23 +71,15 @@ await new Coupe({
   roof: z => 1.771 - .021 * (z - .31) ** 2, crown: .713, camber: .079, bow: .029, pillar: [.143, .131],
   width: z => .903 - .021 * max(0, abs(z) - 1.61),
   flare: (z, h) => clamp(h * 8.4) * .087 * clamp((abs(z) - .811) / .228),
-  jamb: .193, back: .934, base: .322, gap: .084, spokes: 8, vane: .066, dish: .038, wheelLip: chrome,
-  brightwork: true, mirrors: 'tall', rise: .081, seams: [.647, .669],
+  jamb: .193, back: .934, base: .322, gap: .084, spokes: 8, vane: .062, dish: .038, rise: .081, seams: [.647, .669],
   bonnet: (u, t) => (1 - u ** 4) * (.081 - .031 * t + ridge(u) * (.064 * sin(PI * t) + .021 * t)),
   deck: u => .041 * (1 - u ** 4),
-  wheels: { works: [.301, .323, .342, .332, .46], road: [.289, .3, .315, .296, 1] },
+  wheels: { works: [.301, .323, .342, .395, 0], road: [.289, .3, .315, .379, 1] },
   head: [.723, 1.016, -2.442], brake: [.789, .891, 2.484], pods: [], hub: .069,
   plate: 'V 12  DRY', legend: '5.2     •     4 × 4',
   finish(p, car) {
-    car.grille(p, -1, body, -.581, .581, .71, .39, 5, .024);
-    // A tall radiator behind a row of rolled stainless blades.
-    const span = steps(p.count(24, 12, 7), -.586, .586);
-    for (const y of [.708, 1.101])
-      p.skin(body, chrome, span, [-1, 0, 1], (u, v) => car.nose(u, y + .013 * v, .063 - .015 * v ** 2), mul(Z, -1));
-    for (const u of steps(16, -.567, .567)) p.skin(body, chrome, [-1, 0, 1], 2, (x, v) =>
-      car.nose(u + .012 * x, .71 + .39 * v, .062 - .021 * x ** 2), mul(Z, -1));
-    car.badge(p, 1.037, .074, .132);
-    car.filler(p);
+    car.grille(p, -1, body, -.581, .581, .71, .39, 10, .024);
+    car.badge(p, 1.037, .058, .132);
     car.grille(p, -1, 'bumper_F', -.532, .532, .331, .137, 3, .046);
     const u = steps(p.count(18, 12, 6), -.634, .634);
     for (let i = 0; i < 4; i++) {
@@ -102,7 +94,7 @@ await new Coupe({
       const air = (u: number, t: number) => plus(car.lid(s * (.407 + .311 * u), .294 + .481 * t), Y, .119 - .108 * t);
       p.skin('bonnet', paint, 6, 6, air, Y, plan);
       for (const u of [0, 1]) p.skin('bonnet', dark, 5, 1, (t, v) => plus(air(u, t), Y, -.15 * v), mul(X, s * (2 * u - 1)));
-      p.skin('bonnet', fittings, 6, 1, (u, v) => plus(air(u, 0), Y, -.15 * v), mul(Z, -1), wire(1.22));
+      p.skin('bonnet', black, 6, 1, (u, v) => plus(air(u, 0), Y, -.15 * v), mul(Z, -1));
       for (const y of [-.04, -.078, -.115]) p.tube('bonnet', dark, plus(air(0, 0), Y, y), plus(air(1, 0), Y, y), .011, 5);
       p.box(body, black, [s * .722, .891, -2.348], [.267, .523, .117], .038);
       for (const [y, r, m] of [[1.016, .094, 'lamp_head'], [.835, .071, 'lamp_head'], [.706, .042, 'lamp_indicator']] as const)
@@ -114,33 +106,10 @@ await new Coupe({
         car.lens(p, 1, s, .731, .931, () => y, () => .039, m, .041, 6);
       p.box(body, dark, [s * .928, .308, -.007], [.133, .077, 1.917], .026);
       p.tube(body, chrome, [s * .974, .393, -.887], [s * .974, .393, .829], .023, 7);
-      if (p.lod < 2) {
-        // Step plates sit on brackets below each of the two doors.
-        for (const z of [-.435, .462]) {
-          p.box(body, chrome, [s * .968, .348, z], [.139, .016, .714], .007);
-          for (const t of sides) p.box(body, dark, [s * .978, .368, z + .298 * t], [.033, .056, .039]);
-          if (!p.lod) for (const dz of steps(14, -.321, .321))
-            p.box(body, black, [s * .989, .357, z + dz], [.087, .006, .025]);
-        }
-        const latch = car.tail(s * .531, .851, .035);
-        p.box('bootlid', dark, latch, [.093, .174, .054], .014);
-        p.box('bootlid', chrome, plus(latch, Z, .031), [.051, .138, .023], .009);
-        p.tube('bootlid', black, plus(latch, [-.044, .024, .05]), plus(latch, [.044, .024, .05]), .012, 9, true);
-        for (const y of [.823, 1.056]) {
-          const pivot: V = [s * .817, y, -2.408];
-          p.tube(body, chrome, pivot, plus(pivot, Z, -.009), .011, 6, true);
-        }
-      }
       const base = car.deck(s * .905, .114);
       p.tube(body, dark, base, hoop(s), .048, 8, true);
       p.tube(body, dark, hoop(s), car.deck(s * .919, .799), .042, 8, true);
       p.tube(body, dark, base, car.deck(s * .916, .926), .036, 7);
-      if (!p.lod) for (const t of [.181, .517, .826]) {
-        const anchor = car.deck(s * .785, t);
-        p.box(body, black, plus(anchor, Y, .008), [.076, .029, .123], .011);
-        for (const dz of sides) p.tube(body, chrome, plus(anchor, Z, .041 * dz), plus(anchor, [0, .058, .027 * dz]), .009, 7);
-        p.tube(body, chrome, plus(anchor, [0, .058, -.027]), plus(anchor, [0, .058, .027]), .009, 7);
-      }
       // The broad faces of the mudguards turn in sharply under the doors.
       for (const f of sides) {
         const top = (a: number, v: number): V => {

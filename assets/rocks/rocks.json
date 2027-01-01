@@ -963,9 +963,9 @@
       "mat": "tex/farm_mat.jpg"
     },
     "triangles": [
-      968,
-      246,
-      154
+      234,
+      186,
+      128
     ],
     "source": "art/lava/models.py"
   },

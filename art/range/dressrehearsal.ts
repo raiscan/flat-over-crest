@@ -1,6 +1,6 @@
 /** A deep sill over a flat battery, a short bonnet and a double step above the glass. */
 import { make, sides, body, black, dark, chrome } from './touring.ts';
-import { enamel, guide, intake } from './coach.ts';
+import { enamel } from './coach.ts';
 import { hide } from './cabin.ts';
 import { type V, X, Y, Z, mix, mul, plus, steps } from './press.ts';
 
@@ -62,7 +62,7 @@ await make({
   jamb: .196, back: 1.015, base: .208, gap: .055, spokes: 7, dish: .039, vane: .056, sweep: .39, floor: 4.235,
   rise: .026, inset: .142, seams: [.537, .515],
   head: [.624, .735, -2.321], brake: [.708, .918, 2.387], pods: [],
-  mirrorInk: 2, plate: 'BN74  ONW', legend: '84 kWh    •    FOUR',
+  plate: 'BN74  ONW', legend: '84 kWh    •    FOUR',
   wing(p, foot) {
     const at = (x: number, y: number, z: number) => plus(foot, [x, y, z]);
     // The lower blade passes through the cheeks into a short, high step at either tip.
@@ -87,8 +87,6 @@ await make({
     const out = mul(Z, -1), span = steps(p.count(24, 12, 8), -1, 1);
     // A recess across the nose and two folded strips, each turning back at the inner end.
     p.skin(body, black, span, [.576, .675, .777], (u, y) => car.nose(u * .99, y + .021 * u ** 2, .017), out);
-    // A satin bridge links the black masks, with the maker's enamel proud of the upper crease.
-    p.skin(body, dark, span, [.597, .619, .633], (u, y) => car.nose(.434 * u, y + .019 * u * u, .025 - .009 * u ** 4), out);
     enamel(p, car, .684, .094, .045);
     for (const f of sides) {
       const bumper = f < 0 ? 'bumper_F' : 'bumper_R';
@@ -99,20 +97,19 @@ await make({
         const lip = f < 0 ? .704 : .917;
         const fold = (u: number) => lip + (f < 0 ? 1 : -1) * (.032 * u - .076 * max(0, 1 - 5 * u));
         car.lens(p, f, s, .398, .993, fold, u => .081 - .029 * u, black, .024);
-        guide(p, car, f, s, .414, .982, fold, () => .024, .039, f < 0 ? 7 : 11);
+        car.lens(p, f, s, .414, .982, fold, () => .024, f < 0 ? 'lamp_head' : 'lamp_brake', .039);
         car.lens(p, f, s, .53, .922, u => fold(.2 + .68 * u) - .048, () => .011, f < 0 ? chrome : 'lamp_tail', .037, 5);
         car.lens(p, f, s, .944, .984, u => fold(.934 + u * .066) - .043, () => .017, 'lamp_indicator', .039, 2);
+        if (!p.lod) car.lens(p, f, s, .409, .985, fold, () => .035, 'lamp_glass', .043);
       }
     }
-    intake(p, 'bumper_F', (u, v) => car.nose(u * (.534 - .042 * v), .25 + .089 * v, .047), 1, dark, .019);
     for (const s of sides) {
       // The upper half of the intake is blanked off, the lower half feeds the brakes.
-      const vent = (u: number, v: number) => car.nose(s * (.589 + .347 * u + .014 * v), .25 + (.192 + .075 * u) * v, .049);
-      intake(p, 'bumper_F', (u, v) => vent(.5 + .5 * u, v), 0, dark, .02);
-      p.skin('bumper_F', dark, 6, [.61, .91], (u, v) => plus(vent(.074 + .812 * u, v), Z, -.005), out);
-      if (p.lod < 2) for (const u of steps(4, .12, .842))
-        p.skin('bumper_F', black, [-.029, -.012, .012, .029], [.064, .973], (t, v) =>
-          plus(vent(u + t + .065 * v, v), Z, -.027 + 23 * t * t), out);
+      const vent = (u: number, v: number) => car.nose(s * (.589 + .347 * u + .014 * v), .25 + (.192 + .075 * u) * v, .037);
+      p.skin('bumper_F', black, 6, 3, vent, out);
+      p.skin('bumper_F', dark, 6, [.259, .897], (u, v) => plus(vent(.074 + .812 * u, v), Z, -.005), out);
+      if (!p.lod) for (const u of steps(6, .12, .842))
+        p.tube('bumper_F', black, plus(vent(u, .21), Z, -.011), plus(vent(u, .962), Z, -.011), .01, 5);
       car.lens(p, 1, s, .697, .892, u => .564 + .048 * u, () => .018, 'lamp_reverse', .021, 4);
       p.skin('bumper_R', 'lamp_reflector', 4, [.366, .389], (u, y) => car.tail(s * (.71 + u * .218), y + .064 * u, .039), Z);
       for (const x of [.207, .368, .527]) p.box('bumper_R', black, [s * x, .221, 2.349 - x ** 4], [.021, .092, .212], .008);

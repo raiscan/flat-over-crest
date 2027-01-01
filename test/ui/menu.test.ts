@@ -17,12 +17,3 @@ test('the main menu shows which build this is, and the page behind Race does not
   } finally { page.querySelector = found; }
   expect(shown(new MainMenu(ctx))).toBe('No build code');
 });
-
-test('Race keeps Rally first and Garage is one step up from there', () => {
-  const visits: [string, boolean][] = [], here: Ctx = { ...ctx, open(screen, remember = false) { visits.push([screen, remember]); } };
-  const menu = new MainMenu(here), race = new RaceMenu(here);
-  expect([...menu.el.querySelectorAll('.foc-item .name')].map(el => el.textContent)).not.toContain('Garage');
-  menu.nav('ok'); race.nav('ok'); race.nav('up'); race.nav('ok');
-  expect(visits).toEqual([['race', false], ['stages', true], ['garage', true]]);
-  expect(race.el.querySelector('.is-focus .name')?.textContent).toBe('Garage');
-});

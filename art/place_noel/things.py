@@ -1,6 +1,5 @@
 """What stands beside the road and in the village of Santa's Wood. Own geometry on the shared prop pictures (art/props/atlas.py).
-Usage: <venv with numpy and OpenCV> art/place_noel/things.py   -> assets/props/noel.glb, noel.webp
-To keep the original sleigh rider in a village rebuild, use crowd-snow.glb and people.webp from 831c8a00 in the build tree."""
+Usage: <venv with numpy and OpenCV> art/place_noel/things.py   -> assets/props/noel.glb, noel.webp"""
 import sys
 import json
 from math import cos, floor, hypot, pi, sin, sqrt, tau
@@ -13,8 +12,8 @@ from materials import *
 from mesh import Mesh, cross, save_glb, sub, unit
 from santa import picture, santa
 
-# materials of our own, painted by src/gfx/noel/surface.ts
-FLAME, WINDOW, PAINTED, WRAP, NEEDLES, ICE, STAR, YARN, GOLD, TALL, BOARDS, BALL, TRIM, SOOT = 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 55, 56, 57
+# materials of our own, painted by src/gfx/noel/things.ts
+FLAME, WINDOW, PAINTED, WRAP, NEEDLES, ICE, STAR, YARN, GOLD, TALL, BOARDS, BALL = 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 55
 WHITE, COAL, IRON = "f1f3f6", "1d1c1e", "2b2a2c"
 PAPERS = ("b81d24", "1f7a3c", "27489e", "d9a13a")
 FOOT = 2.4 # how far a wall goes down into the ground: the village stands on a slope
@@ -210,74 +209,21 @@ def quad(m,a,b,c,d,mat,col,tile=1.2,uv=None):
     e=hypot(*sub(b,a)); f=hypot(*sub(d,a)); m.poly([a,b,c,d],mat,col,uv=uv or [(0,0),(e/tile,0),(e/tile,f/tile),(0,f/tile)])
 
 
-def window(m,x,y,z,w,h,axis,sign,lod,frame="ece8dd",glass=WINDOW,bars=(1,2),*,arch=False,shutters=None):
-    """The red vertex channel picks a room and green locates the spring line of the arch."""
-    def at(u,v,o): return (x-u*sign if axis=='z' else x+o*sign, y+v, z+o*sign if axis=='z' else z+u*sign)
-    a,b=w/2,h/2
-    room=hash3(round(20*x),round(20*y),round(20*z))
-    def pane(outline):
-        tag=(room**(1/2.2),(h/(h+a))**(1/2.2) if arch else 1,1) # mesh.py takes colours to linear
-        m.poly([at(u,v,.032) for u,v in outline],glass,tag,
-               uv=[(.5-u/w,1-(v+b)/(h+(a if arch else 0))) for u,v in outline])
-    pane([(-a,b),(a,b),(a,-b),(-a,-b)])
-    def bar(u,v,bw,bh,out=.10,col=frame,back=0.):
-        edge=[(u-bw/2,v-bh/2),(u-bw/2,v+bh/2),(u+bw/2,v+bh/2),(u+bw/2,v-bh/2)]
-        face=[at(p,q,out) for p,q in edge]
-        m.poly(face,TRIM,col,uv=[(q,p) if bh>bw else (p,q) for p,q in edge])
-        if lod==0:
-            # Return the long edges to the wall, and cap the projecting ends.
-            for i in ((0,2) if bh>bw else range(4) if out>.11 else (1,3)):
-                j=(i+1)%4
-                quad(m,face[j],face[i],at(*edge[i],back),at(*edge[j],back),TRIM,col,1.)
-    t=.092
-    for s in (-1,1):
-        bar(s*(a+t/2),0,t,h)
-        if shutters:
-            u=s*(a+t+.151)
-            bar(u,0,.274,h-.04,.058,shutters)
-            if lod<2:
-                for k in (-1,1): bar(u,k*h*.31,.274,.074,.081,shutters,.057)
-                if not lod: bar(u,0,.016,h-.04,.060,"352b26",.057)
-    if arch:
-        count=(10,6,4)[lod]
-        arc=[(cos(pi*i/count),sin(pi*i/count)) for i in range(count+1)]
-        pane([(a*u,b+a*v) for u,v in reversed(arc)])
-        for (u,v),(p,q) in zip(arc,arc[1:]):
-            edge=[(u*a,b+v*a),(p*a,b+q*a),(p*(a+t),b+q*(a+t)),(u*(a+t),b+v*(a+t))]
-            face=[at(*point,.10) for point in edge]
-            m.poly(face,TRIM,frame,uv=edge)
-            if lod==0:
-                for i in (0,2):
-                    quad(m,face[i+1],face[i],at(*edge[i],.032 if i==0 else 0),at(*edge[i+1],.032 if i==0 else 0),TRIM,frame,1.)
-        if lod<2:
-            bar(0,b,w,.042,.062,frame,.032)
-            bar(0,b+a*.5,.034,a,.062,frame,.032)
-    else:
-        bar(0,b+t/2,w+2*t+.075,t,.125)
-    bar(0,-b-t*.45,w+2*t+.11,t*.9,.17)
+def window(m,x,y,z,w,h,axis,sign,lod,frame="ece8dd",glass=WINDOW,bars=(1,2)):
+    """axis 'z': the wall looks along z, sign = which way"""
+    def at(u,v,o): return (x+u*sign*-1 if axis=='z' else x+o*sign, y+v, z+o*sign if axis=='z' else z+u*sign)
+    q=[at(-w/2,h/2,.03),at(w/2,h/2,.03),at(w/2,-h/2,.03),at(-w/2,-h/2,.03)]
+    m.poly(q,glass,"ffffff",uv=[(1,0),(0,0),(0,1),(1,1)],normals=[(0,0,sign) if axis=='z' else (sign,0,0)]*4)
+    def bar(u,v,bw,bh,out=.075,col=frame,mat=PAINT):
+        c=at(u,v,out/2); m.box(*c,*((bw,bh,out) if axis=='z' else (out,bh,bw)),mat,col)
+    t=.085
+    for u in (-1,1): bar(u*(w/2+t/2),0,t,h+2*t)
+    bar(0,h/2+t/2,w+2*t+.06,t,.11); bar(0,-h/2-t/2,w+2*t+.10,t*.8,.14)
     if lod<2:
-        for i in range(1,bars[0]+1): bar(-a+w*i/(bars[0]+1),0,.038,h,.066,frame,.032)
-        for i in range(1,bars[1]+1): bar(0,-b+h*i/(bars[1]+1),w,.032,.058,frame,.032)
-        if not lod:
-            # A narrow bead on the inside of the casing, and a projecting drip-cap.
-            for s in (-1,1): bar(s*(a+.015),0,.030,h,.115,"c9bfa9",.099)
-            if not arch: bar(0,b+t,w+2*t+.135,.037,.154,frame,.065)
-        # A soft, slightly uneven roll of snow lies along each exposed ledge.
-        def snow(v,depth):
-            n=8 if not lod else 5
-            points,normals,faces=[],[],[]
-            for i in range(n+1):
-                x=2*i/n-1; u=x*(a+t+.045)
-                h=(1-x**4)*(.033+.035*noise(u*5,room,v))
-                for k,(y,o,ny,no) in enumerate(((.00,.043,1,0),(h,depth-.044,1,.21),(.012,depth+.020,.40,.93),(-.018,depth-.006,-.55,.74))):
-                    points.append(at(u,v+y,o))
-                    normals.append(unit(sub(at(x**5,ny,no),at(0,0,0))))
-                    if i and k:
-                        j=len(points)-1
-                        faces.extend(((j-5,j-1,j),(j-5,j,j-4)))
-            m.poly(points,SNOW,WHITE,normals=normals,faces=faces)
-        snow(-b,.17)
-        if not arch: snow(b+t+.031,.154)
+        for i in range(1,bars[0]+1): bar(-w/2+w*i/(bars[0]+1),0,.035,h,.055)
+        for i in range(1,bars[1]+1): bar(0,-h/2+h*i/(bars[1]+1),w,.03,.055)
+        c=at(0,-h/2+.02,.09); lump(m,c,.5,x*3+z,.12,9,4,squash=(w*1.05,.10,.12) if axis=='z' else (.12,.10,w*1.05)) # snow on the sill
+        c=at(0,h/2+t+.02,.07); lump(m,c,.5,x*5+z,.12,9,4,squash=(w*1.1,.09,.10) if axis=='z' else (.10,.09,w*1.1))
 
 
 def snowroof(m,half,low,ridge,z0,z1,thick,lod,seed):
@@ -286,7 +232,7 @@ def snowroof(m,half,low,ridge,z0,z1,thick,lod,seed):
     for j in range(rows+1):
         v=j/rows; z=z0+(z1-z0)*v; edge=min(1.,min(v,1-v)*rows/1.3)
         for i in range(cols+1):
-            u=2*i/cols-1; x=u*half*1.03; y=ridge-(ridge-low)*abs(u)
+            u=2*i/cols-1; x=u*half*1.03; y=ridge-(ridge-low)*sqrt(u*u+.004)
             body=(1-max(0.,abs(u)-.93)/.07*.86)*(.30+.70*sqrt(edge)); soft=thick*body*(.86+.28*noise(x*.7+seed,z*.7,seed))
             pts.append((x*(1+.012*body),y+soft-(.10 if abs(u)>.97 else 0),z+(.10*(1-edge) if v>.5 else -.10*(1-edge)))); uv.append((x*.5,z*.5))
     faces,normals=[],[]
@@ -295,103 +241,12 @@ def snowroof(m,half,low,ridge,z0,z1,thick,lod,seed):
             k=lambda a,b: pts[min(rows,max(0,a))*(cols+1)+min(cols,max(0,b))]; n=unit(cross(sub(k(j+1,i),k(j-1,i)),sub(k(j,i+1),k(j,i-1)))); normals.append(n)
             if i<cols and j<rows: a=j*(cols+1)+i; faces+=[(a,a+cols+1,a+1),(a+1,a+cols+1,a+cols+2)]
     m.poly(pts,SNOW,WHITE,uv=uv,normals=normals,faces=faces)
-    # A single skirt returns to the boards on all four sides. Share the corners so that
-    # even the soft ends of the ridge stay closed at the far level.
-    rim=[(i,0) for i in range(cols)]+[(cols,j) for j in range(rows)]
-    rim+=[(i,rows) for i in range(cols,0,-1)]+[(0,j) for j in range(rows,0,-1)]
-    points,normals,faces=[],[],[]
-    for k,(i,j) in enumerate(rim):
-        u=2*i/cols-1
-        points.extend((pts[j*(cols+1)+i],(u*(half-.05),ridge-(ridge-low)*abs(u)-.125,z0+.025+(z1-z0-.05)*j/rows)))
-        x=u if i in (0,cols) else 0
-        z=2*j/rows-1 if j in (0,rows) else 0
-        normals.extend((unit((x,-.16 if x else .60,z)),unit((x,-.60,z))))
-        a,b=2*k,2*((k+1)%len(rim))
-        faces.extend(((a,b,a+1),(a+1,b,b+1)))
-    m.poly(points,SNOW,WHITE,normals=normals,faces=faces)
-
-
-def snowcap(m,x,z0,z1,y0,y1,half,lod):
-    """A single fall of snow follows the pitch of a lean-to and curls down over its fascia."""
-    across=(10,6,4)[lod]; rows=(5,4,3)[lod]
-    pts=[]; normals=[]; faces=[]
-    for j in range(rows+1):
-        v=j/rows
-        for i in range(across+1):
-            u=i/across; a=(2*u-1)*(half+.035); z=z0+(z1-z0)*v
-            lip=min(1.,i,across-i,j,rows-j)
-            y=y0+(y1-y0)*v-.021+lip*(.14+.085*noise(a*2,z*2,x))
-            pts.append((x+a,y,z))
-            normals.append(unit((1.8*(u-.5)*(1-lip),1.,(y0-y1)/(z1-z0)+1.3*(v-.5)*(1-lip))))
-            if i and j:
-                k=len(pts)-1; l=k-across-1
-                faces.extend(((l-1,k-1,k),(l-1,k,l)))
-    m.poly(pts,SNOW,WHITE,normals=normals,faces=faces)
-
-
-def wreath(m,x,y,z,r,lod):
-    n=(16,10,7)[lod]
-    ring=[(x+r*cos(tau*i/n),y+r*sin(tau*i/n),z) for i in range(n+1)]
-    pipe(m,ring,.22*r,(6,4,3)[lod],NEEDLES,"ffffff",3,False)
-    if lod<2:
-        for s in (-1,1):
-            m.ellipsoid(x+s*r*.22,y-r,z-r*.24,.245*r,.17*r,.085*r,CLOTH,"bb1922",6,3)
-            if not lod:
-                m.beam((x,y-r,z-r*.25),(x+s*r*.18,y-1.46*r,z-r*.25),r*.07,r*.11,CLOTH,"9e101a",sides=4,closed=False)
-
-
-def clock(m,y,z,lod):
-    """A gilded rim, twelve studs and two hands. Keep the same time in every replay."""
-    n=(28,16,12)[lod]
-    def circle(r,o,col):
-        m.poly([(r*sin(tau*i/n),y+r*cos(tau*i/n),z-o) for i in range(n)],PLAIN,col)
-    if lod<2:
-        m.beam((0,y,z),(0,y,z-.075),1.08,1.06,TRIM,"4b524a",sides=n,closed=False)
-    circle(1.06,.075,"3d453e")
-    circle(.96,.083,"c79244")
-    circle(.90,.091,"f6e4be")
-    def mark(t,a,b,r,col):
-        s,c=sin(t),cos(t)
-        m.poly([(s*u+c*v,y+c*u-s*v,z-.100) for u,v in ((a,-r),(b,-r),(b,r),(a,r))],PLAIN,col)
-    if lod<2:
-        for i in range(12): mark(i*tau/12,.65 if i%3==0 else .74,.84,.035,"48382f")
-    mark(-tau/6,-.10,.52,.050,"252830")
-    mark(tau/6,-.10,.69,.030,"252830")
-    circle(.08,.113,"98712c")
-
-
-def chimney(m,x,y,z,lod):
-    """The flue ends at the smoke origin in gfx/noel/houses.ts. Snow settles around the opening."""
-    m.masonry(x,y-1,z,.72,1.75,.72,STONE,"8d6a5c",tile=1.1)
-    def ring(r,h):
-        return [(x+a*r,y+h,z+b*r) for a,b in ((-1,-1),(-1,1),(1,1),(1,-1))]
-    def band(a,b,mat,col):
-        for i in range(4): m.poly([a[i-1],a[i],b[i],b[i-1]],mat,col)
-    base,lip,flue,inside=ring(.43,-.14),ring(.43,-.025),ring(.17,0),ring(.17,-.115)
-    band(ring(.35,-.14),base,CONCRETE,"827970")
-    band(base,lip,CONCRETE,"918882")
-    band(lip,flue,CONCRETE,"76685f")
-    band(flue,inside,SOOT,"392927")
-    m.poly(inside,SOOT,"130f0e")
-    sides=(8,8,4)[lod]; pts=[]
-    for r,h in ((.42,-.04),(.398,.06),(.28,.074),(.21,-.02)):
-        for i in range(sides+1):
-            a=tau*((i%sides)/sides+.125)
-            u,v=cos(a),sin(a)
-            k=r/max(abs(u),abs(v))
-            drift=.032*v+.016*cos(a*3) if h>0 else 0.
-            pts.append((x+k*u,y+h+drift,z+k*v))
-    m.grid(pts,[(0.,0.)]*len(pts),4,sides,SNOW,WHITE)
-
-
-def drift(m,x,z,w,d,seed,lod):
-    """The rounded top of the bank gives way to a broad foot, even on a steep hillside."""
-    h=.32+.13*hash3(seed,7,1)
-    dx=w*(hash3(seed,5,1)-.5)*.45; dz=d*(hash3(seed,5,2)-.5)*.45
-    spread=1.7+.44*hash3(seed,4,2)
-    m.surface([(x,-FOOT,z,w+spread,d+spread),(x,0,z,w,d),
-               (x+dx*.5,h*.72,z+dz*.5,w*.68,d*.68),(x+dx,h,z+dz,w*.22,d*.22)],
-              (9,6)[lod],SNOW,WHITE)
+    for s in (0,cols): # the cut edge along the eaves
+        for j in range(rows):
+            a,b=pts[j*(cols+1)+s],pts[(j+1)*(cols+1)+s]; c,d=(a[0]*.985,low-.05+(ridge-low)*0,a[2]),(b[0]*.985,low-.05,b[2]); q=[a,b,d,c]; q=q if s else q[::-1]; o=1 if s else -1; m.poly(q,SNOW,WHITE,normals=[(o*.8,.6,0),(o*.8,.6,0),(o,-.1,0),(o,-.1,0)])
+    for e in (0,rows): # and along the gables
+        for i in range(cols):
+            a,b=pts[e*(cols+1)+i],pts[e*(cols+1)+i+1]; ya,yb=(ridge-(ridge-low)*abs(q[0])/half-.03 for q in (a,b)); zz=z0 if e==0 else z1; q=[a,b,(b[0],yb,zz),(a[0],ya,zz)]; o=-1 if e==0 else 1; m.poly(q if e==0 else q[::-1],SNOW,WHITE,normals=[(0,.5,o),(0,.5,o),(0,-.1,o),(0,-.1,o)] if e==0 else [(0,-.1,o),(0,-.1,o),(0,.5,o),(0,.5,o)])
 
 
 def house(kind,lod):
@@ -405,22 +260,14 @@ def house(kind,lod):
     # the ridge runs along x for the broad houses, along z for the narrow one: build it along z and turn the points
     r=Mesh(); half=(hw if turned else hd); long=(hd if turned else hw); slope=rise/half; low=top-over*slope
     for s in (-1,1):
-        e=[(s*(half+over),low,-long-over),(s*(half+over),low,long+over),(0,ridge,long+over),(0,ridge,-long-over)]; quad(r,*(e[::-1] if s>0 else e),SLATE,"54504e",2.)
-        u=[(s*(half+over),low-.14,-long-over),(s*(half+over),low-.14,long+over),(0,ridge-.14,long+over),(0,ridge-.14,-long-over)]; quad(r,*(u if s>0 else u[::-1]),WOOD,"8d7a66",1.4)
+        e=[(s*(half+over),low,-long-over),(s*(half+over),low,long+over),(0,ridge,long+over),(0,ridge,-long-over)]; e=e if s>0 else e[::-1]; quad(r,*e,SLATE,"54504e",2.)
+        u=[(s*(half+over),low-.14,-long-over),(s*(half+over),low-.14,long+over),(0,ridge-.14,long+over),(0,ridge-.14,-long-over)]; u=u[::-1] if s>0 else u; quad(r,*u,WOOD,"8d7a66",1.4)
         r.box(s*(half+over),low-.07,0,.06,.20,2*(long+over),PAINT,trim)
         for z in (-long-over,long+over): # barge boards
             a=(s*(half+over+.02),low-.18,z); b=(0,ridge-.18,z); c=(0,ridge+.05,z); e=(s*(half+over+.02),low+.05,z); q=[a,b,c,e]; o=-1 if z<0 else 1
             quad(r,*(q if s*o<0 else q[::-1]),PAINT,trim,1.2); quad(r,*[(p[0],p[1],p[2]-o*.05) for p in (q[::-1] if s*o<0 else q)],PAINT,trim,1.2)
     for z,o in ((-long,-1),(long,1)): # gables
         q=[(-half,top,z),(half,top,z),(0,ridge-.1,z)]; q=q if o>0 else [q[1],q[0],q[2]]; r.poly(q,BOARDS,boards,uv=[(0,0),(2*half,0),(half,rise)])
-        if lod<2:
-            # The bottom rail and the pair of braces in each gable stay visible down the street.
-            r.box(0,top+.04,z+o*.047,2*half+.08,.15,.10,TRIM,trim)
-            for s in (-1,1):
-                r.beam((s*half*.40,top+.10,z+o*.05),(s*half*.73,top+rise*.24,z+o*.05),.07,.07,TRIM,trim,sides=4,closed=False)
-            if not lod:
-                r.box(0,ridge-.76,z+o*.05,.105,.99,.10,TRIM,trim)
-                r.box(0,ridge-1.12,z+o*.07,half*.58,.105,.11,TRIM,trim)
     snowroof(r,half+over+.06,low+.06,ridge+.05,-long-over-.04,long+over+.04,.42,lod,kind*5+2)
     if lod==0: # icicles
         for s in (-1,1):
@@ -434,94 +281,35 @@ def house(kind,lod):
         T+=t; C+=c; I+=[i+at for i in ix]
     for x in (-hw,hw):
         for z in (-hd,hd): m.box(x,base+wall/2,z,.17,wall,.17,PAINT,trim)
-    if kind==2:
-        for s in (-1,1): m.box(0,base+2.65,s*(hd+.03),w,.14,.10,TRIM,trim)
+    m.box(0,base+.02,-hd,w+.1,.12,.10,PAINT,trim)
     floors=(base+1.55,) if kind<2 else (base+1.45,base+3.75)
     door=(-1.0,1.0,-1.2)[kind]
     for y in floors:
-        for x in ((-2.9,1.1,2.9),(-1.6,),(-3.9,1.1,2.6,4.1))[kind]: window(m,x,y,-hd,1.0,1.25,'z',-1,lod,shutters=('34564e','773633',None)[kind])
+        for x in ((-2.9,1.1,2.9),(-1.6,),(-3.9,1.1,2.6,4.1))[kind]: window(m,x,y,-hd,1.0,1.25,'z',-1,lod)
         for x in ((-2.3,0,2.3),(-1.7,1.7),(-3.4,0,3.4))[kind]: window(m,x,y,hd,1.0,1.25,'z',1,lod)
         for s in (-1,1):
             for z in ((-1.4,1.4),(-2.2,0,2.2),(-1.5,1.5))[kind]: window(m,s*hw,y,z,1.0,1.25,'x',s,lod)
-    if kind==2: window(m,door,base+3.75,-hd,1.,1.25,'z',-1,lod)
     if turned: window(m,0,top+1.05,-hd,.95,1.1,'z',-1,lod); window(m,0,top+1.05,hd,.95,1.1,'z',1,lod)
     else:
         for s in (-1,1): window(m,s*hw,top+1.0,0,.95,1.1,'x',s,lod)
-    # The opening, the porch and the little red bow on the wreath.
-    z=-hd
-    colour=("27433a","5a2320","2a3b52")[kind]
-    m.box(door,base+1.05,z-.03,1.02,2.1,.07,TRIM,colour)
-    m.poly([(door+u,base+v,z-.073) for u,v in ((-.31,1.93),(.31,1.93),(.31,1.51),(-.31,1.51))],
-           WINDOW,"ffffff",uv=[(1,0),(0,0),(0,1),(1,1)])
-    for s in (-1,1):
-        jamb=door+s*.57
-        m.box(jamb,base+1.08,z-.04,.12,2.18,.10,TRIM,trim)
-        # Stop the white skirting inside the jamb, clear of the flush door.
-        end=s*(hw+.05)
-        m.box((jamb+end)/2,base+.06,z-.015,abs(end-jamb),.12,.10,TRIM,trim)
-        x=door+s*1.02
-        m.box(x,base+1.18,z-1.25,.12,2.40,.12,TRIM,trim)
-        m.box(x,base+.80,z-.65,.082,.085,1.2,PAINT,trim)
-        if lod<2:
-            m.box(x,base+.22,z-1.25,.18,.44,.18,TRIM,trim)
-            m.box(x,base+2.26,z-1.25,.20,.11,.20,TRIM,trim)
-            m.beam((x,base+1.96,z-1.25),(x-s*.42,base+2.36,z-1.25),.058,.058,TRIM,trim,sides=4,closed=False)
-            for j in range(4): m.box(x,base+.39,z-.26-j*.24,.046,.74,.046,TRIM,trim)
-            m.box(door+s*.375,base+.97,z-.074,.076,1.80,.032,TRIM,colour)
-    if lod<2:
-        for y in (.12,.81,1.45,1.99): m.box(door,base+y,z-.074,.72,.082,.032,TRIM,colour)
-        m.box(door,base+.46,z-.074,.065,.70,.032,TRIM,colour)
-        m.box(door+.41,base+.95,z-.107,.095,.22,.035,PLAIN,IRON)
-        m.ellipsoid(door+.41,base+.96,z-.145,.047,.05,.05,GOLD,"987449",6,4)
-    m.box(door,base+2.2,z-.04,1.26,.13,.12,TRIM,trim)
-    for i in range(3): m.box(door,base-.08-.16*i,z-.72-.22*i,2.2-.1*i,.17,1.40,WOOD,"9b8b78")
-    # Away from the hill only the wooden steps show. On the slope, stone steps carry on down to the snow.
-    landing=base-.47
-    m.masonry(door,(landing-FOOT)/2,z-.94,1.96,landing+FOOT,1.80,STONE,"9a9894")
-    stride=(1,2,3)[lod]
-    for i in range(0,10,stride):
-        y=base-.32-.20*(i+1); run=.20*min(stride,10-i)
-        m.masonry(door,(y-FOOT)/2,z-1.84-.20*i-run/2,1.86,y+FOOT,run,STONE,"9a9894")
-    # Boarded soffit, side fascias and a continuous blanket of snow.
-    lo,hi=(base+2.29,base+2.54) if kind==0 else (base+2.36,base+2.82)
-    a=[(door-1.32,lo,z-1.55),(door+1.32,lo,z-1.55),(door+1.32,hi,z),(door-1.32,hi,z)]
-    quad(m,*a,WOOD,"9b8b78")
-    b=[(x,y+.11,k) for x,y,k in a]
-    quad(m,*b[::-1],TRIM,trim)
-    for i in (0,1,3):
-        j=(i+1)%4
-        quad(m,a[j],a[i],b[i],b[j],TRIM,trim)
-    snowcap(m,door,z-1.60,z,lo+.096,hi+.10,1.32,lod)
-    m.box(door,lo+.025,z-1.26,2.42,.16,.12,TRIM,trim)
-    wreath(m,door,base+1.30,z-.17,.25,lod)
-    m.box(door+.80,base+1.78,z-.10,.12,.20,.12,FLAME,"ffffff")
-    m.box(door+.80,base+1.90,z-.10,.16,.03,.16,PLAIN,IRON)
-    if lod<2:
-        m.box(door+.80,base+1.67,z-.10,.15,.035,.15,PLAIN,IRON)
-        for s in (-1,1): m.box(door+.80+s*.059,base+1.78,z-.16,.014,.22,.014,PLAIN,IRON)
-    cx,cz=(w*.22,.35) if not turned else (.5,d*.18)
-    chimney(m,cx,ridge-(cx if turned else cz)*slope+1.55,cz,lod)
-    # Keep the banks in place when the icicles disappear in the distance.
-    for i in range(12 if lod<2 else 0):
-        s=i%4; q=(i//4-1)*.66+.28*(hash3(kind,i,3)-.5)
-        if s==0 and abs(q*hw-door)<2.4: continue
-        if s<2: drift(m,q*hw,(-1 if s==0 else 1)*(hd+.2),1.45,.55,i,lod)
-        else: drift(m,(-1 if s==2 else 1)*(hw+.2),q*hd,.55,1.45,i,lod)
+    # porch: steps, two posts, a little roof with snow, the door with its wreath
+    z=-hd; m.box(door,base+1.05,z-.03,1.02,2.1,.07,PAINT,("27433a","5a2320","2a3b52")[kind]); m.box(door,base+1.72,z-.075,.62,.42,.02,WINDOW,"ffffff")
+    for s in (-1,1): m.box(door+s*.57,base+1.08,z-.04,.12,2.18,.10,PAINT,trim); m.box(door+s*1.02,base+1.18,z-1.25,.11,2.36,.11,PAINT,trim); m.box(door+s*1.02,base+.75,z-.65,.05,.07,1.2,PAINT,trim)
+    m.box(door,base+2.2,z-.04,1.26,.13,.12,PAINT,trim)
+    for i in range(3): m.box(door,base-.08-.16*i,z-.72-.28*i,2.2-.1*i,.17,1.40,WOOD,"9b8b78")
+    m.masonry(door,base-.5-FOOT/2,z-.75,2.0,FOOT,1.3,STONE,"9a9894",tile=1.6)
+    a=[(door-1.32,base+2.36,z-1.55),(door+1.32,base+2.36,z-1.55),(door+1.32,base+2.86,z),(door-1.32,base+2.86,z)]; quad(m,*a[::-1],WOOD,"9b8b78"); quad(m,*[(p[0],p[1]+.05,p[2]) for p in a][::-1],PAINT,trim); quad(m,*[(p[0],p[1]-.02,p[2]) for p in a],WOOD,"9b8b78")
+    lump(m,(door,base+2.70,z-.80),1.,9+kind,.07,(16,10,6)[lod],(7,5,3)[lod],squash=(1.42,.24,.90)); m.box(door,base+2.40,z-1.55,2.7,.14,.06,PAINT,trim)
+    ring=[(door+.25*cos(t),base+1.30+.25*sin(t),z-.12) for t in [tau*i/(14,9,6)[lod] for i in range((14,9,6)[lod]+1)]]; pipe(m,ring,.065,(8,6,4)[lod],NEEDLES,"ffffff",3,False); lump(m,(door,base+1.05,z-.17),.06,4,.2,7,5,CLOTH,"a5201c")
+    m.box(door+.80,base+1.78,z-.10,.12,.20,.12,FLAME,"ffffff"); m.box(door+.80,base+1.90,z-.10,.16,.03,.16,PLAIN,IRON)
+    # chimney
+    cx,cz=(w*.22,.35) if not turned else (.5,d*.18); hgt=ridge-(.5*slope if turned else .35*slope); m.masonry(cx,hgt+.55,cz,.72,1.75,.72,STONE,"8d6a5c",tile=1.1); m.box(cx,hgt+1.47,cz,.86,.12,.86,CONCRETE,"8c8782"); lump(m,(cx-.05,hgt+1.55,cz),.5,17,.1,10,4,squash=(.72,.22,.72))
+    # snow drifted against the walls
+    for i in range((14,8,0)[lod]):
+        s=i%4; q=rng.uniform(-.9,.9)
+        if s==0 and abs(q*hw-door)<1.6: continue
+        p=(q*hw,0,-hd-.25) if s==0 else (q*hw,0,hd+.25) if s==1 else (-hw-.25,0,q*hd) if s==2 else (hw+.25,0,q*hd); lump(m,p,1.,i,.15,9,4,squash=(1.5,.42,.55) if s<2 else (.55,.42,1.5))
     return m
-
-
-def church_doors(m,z,base,w,h,lod):
-    """Paired leaves with black strap hinges."""
-    if lod==2: return
-    m.box(0,base+h*.50,z-.088,.043,h,.021,TRIM,"281d1c")
-    for side in (-1,1):
-        m.box(side*w*.90,base+h*.50,z-.095,.087,h,.042,TRIM,"714334")
-        for y in (base+.34,base+h-.32):
-            m.box(side*w*.72,y,z-.124,w*.62,.074,.026,PLAIN,IRON)
-            m.box(side*w*.46,y,z-.126,.065,.145,.033,PLAIN,IRON)
-        m.box(side*.10,base+.93,z-.101,.099,.20,.036,PLAIN,IRON)
-        if lod==0:
-            m.ellipsoid(side*.10,base+.93,z-.15,.047,.05,.05,GOLD,"987449",6,4)
 
 
 def church(lod):
@@ -530,22 +318,12 @@ def church(lod):
     for a,b in (((hw,-hd),(-hw,-hd)),((-hw,hd),(hw,hd)),((-hw,-hd),(-hw,hd)),((hw,hd),(hw,-hd))): quad(m,(a[0],base,a[1]),(b[0],base,b[1]),(b[0],base+wall,b[1]),(a[0],base+wall,a[1]),BOARDS,white,1.)
     top=base+wall; ridge=top+rise; over=.35; slope=rise/hw; low=top-over*slope
     for s in (-1,1):
-        e=[(s*(hw+over),low,-hd-over),(s*(hw+over),low,hd+over),(0,ridge,hd+over),(0,ridge,-hd-over)]; quad(m,*(e[::-1] if s>0 else e),SLATE,"4a4746",2.); u=[(p[0],p[1]-.12,p[2]) for p in (e if s>0 else e[::-1])]; quad(m,*u,WOOD,"8d7a66",1.4)
+        e=[(s*(hw+over),low,-hd-over),(s*(hw+over),low,hd+over),(0,ridge,hd+over),(0,ridge,-hd-over)]; quad(m,*(e if s>0 else e[::-1]),SLATE,"4a4746",2.); u=[(p[0],p[1]-.12,p[2]) for p in (e[::-1] if s>0 else e)]; quad(m,*u,WOOD,"8d7a66",1.4)
     for z,o in ((-hd,-1),(hd,1)): q=[(-hw,top,z),(hw,top,z),(0,ridge-.1,z)]; m.poly(q if o>0 else [q[1],q[0],q[2]],BOARDS,white,uv=[(0,0),(2*hw,0),(hw,rise)])
     snowroof(m,hw+over+.04,low+.05,ridge+.04,-hd-over,hd+over,.30,lod,4)
     for s in (-1,1):
-        for z in (-hd,hd):
-            m.box(s*hw,base+wall/2,z,.21,wall,.21,TRIM,"fff9ec")
-        if lod<2:
-            # A stepped plinth and wooden pilasters between the tall windows.
-            m.box(s*hw,base+.16,0,.235,.22,hd*2,TRIM,"c9c3ad")
-            m.box(s*hw,top-.30,0,.235,.13,hd*2,TRIM,"f4ecda")
-            for z in (-2.95,0,2.95):
-                m.box(s*hw,base+wall/2,z,.25,wall-.36,.16,TRIM,"f4ecda")
-                m.box(s*hw,base+.43,z,.34,.58,.24,TRIM,"c9c3ad")
-                m.box(s*hw,top-.52,z,.34,.16,.24,TRIM,"fff9ee")
-        for z in (-4.4,-1.5,1.5,4.4): window(m,s*hw,base+2.27,z,.95,2.7,'x',s,lod,glass=TALL,bars=(1,4),arch=True)
-    # The clock tower and tall spire.
+        for z in (-4.4,-1.5,1.5,4.4): window(m,s*hw,base+2.5,z,.95,2.7,'x',s,lod,glass=TALL,bars=(1,4)); pipe(m,[(s*(hw+.05),base+3.85+.50*sin(t),z+.56*cos(t)) for t in [pi*i/8 for i in range(9)]],.05,4,PAINT,white)
+    # the tower in front, with a porch, louvres, a clock without a name and a tall spire
     t=1.75; z=-hd-1.2; h=10.2; m.masonry(0,.55/2-FOOT/2,z,2*t+.2,.55+FOOT,2*t+.2,STONE,"8f8d89",tile=1.6)
     for a,b in (((t,z-t),(-t,z-t)),((-t,z+t),(t,z+t)),((-t,z-t),(-t,z+t)),((t,z+t),(t,z-t))): quad(m,(a[0],base,a[1]),(b[0],base,b[1]),(b[0],h,b[1]),(a[0],h,a[1]),BOARDS,white,1.)
     for x in (-t,t):
@@ -556,12 +334,9 @@ def church(lod):
     pipe(m,[(0,h+9.1,z),(0,h+9.9,z)],.035,5,GOLD,"ffffff"); lump(m,(0,h+9.95,z),.13,2,0,8,6,GOLD,"ffffff")
     for s,ax in ((-1,'z'),(-1,'x'),(1,'x')):
         x=0 if ax=='z' else s*t; zz=z-t if ax=='z' else z; window(m,x,h-1.35,zz,1.1,1.7,ax,s,lod,glass=TALL,bars=(1,3))
-    clock(m,base+5.2,z-t,lod)
-    m.box(0,base+1.25,z-t-.04,1.5,2.5,.09,TRIM,"4a2a1f")
+    window(m,0,base+5.2,z-t,.9,1.6,'z',-1,lod,glass=TALL,bars=(1,3)); m.box(0,base+1.25,z-t-.04,1.5,2.5,.09,PAINT,"4a2a1f")
     for s in (-1,1): m.box(s*.84,base+1.3,z-t-.06,.17,2.65,.13,PAINT,"f4f2ec"); m.box(s*1.15,base+2.0,z-t-.14,.16,.26,.16,FLAME,"ffffff"); m.box(s*1.15,base+2.15,z-t-.14,.21,.04,.21,PLAIN,IRON)
-    m.box(0,base+2.68,z-t-.06,1.9,.18,.15,TRIM,"f4f2ec")
-    church_doors(m,z-t,base,.75,2.5,lod)
-    wreath(m,0,base+1.75,z-t-.20,.42,lod)
+    m.box(0,base+2.68,z-t-.06,1.9,.18,.15,PAINT,"f4f2ec"); ring=[(.42*cos(a),base+1.75+.42*sin(a),z-t-.14) for a in [tau*i/12 for i in range(13)]]; pipe(m,ring,.085,6,NEEDLES,"ffffff",3,False)
     for i in range(3): m.box(0,base-.10-.16*i,z-t-.4-.3*i,2.6,.18,.9,STONE,"8f8d89")
     m.masonry(0,base-.5-FOOT/2,z-t-.5,2.5,FOOT,.9,STONE,"8f8d89",tile=1.6)
     return m
@@ -574,19 +349,13 @@ def chapel(lod):
     for a,b in (((hw,-hd),(-hw,-hd)),((-hw,hd),(hw,hd)),((-hw,-hd),(-hw,hd)),((hw,hd),(hw,-hd))): quad(m,(a[0],base,a[1]),(b[0],base,b[1]),(b[0],base+wall,b[1]),(a[0],base+wall,a[1]),BOARDS,white,1.)
     top=base+wall; ridge=top+rise; over=.38; slope=rise/hw; low=top-over*slope
     for s in (-1,1):
-        e=[(s*(hw+over),low,-hd-over),(s*(hw+over),low,hd+over),(0,ridge,hd+over),(0,ridge,-hd-over)]; quad(m,*(e[::-1] if s>0 else e),SLATE,"4a4746",2.); u=[(p[0],p[1]-.12,p[2]) for p in (e if s>0 else e[::-1])]; quad(m,*u,WOOD,"8d7a66",1.4)
+        e=[(s*(hw+over),low,-hd-over),(s*(hw+over),low,hd+over),(0,ridge,hd+over),(0,ridge,-hd-over)]; quad(m,*(e if s>0 else e[::-1]),SLATE,"4a4746",2.); u=[(p[0],p[1]-.12,p[2]) for p in (e[::-1] if s>0 else e)]; quad(m,*u,WOOD,"8d7a66",1.4)
         for z in (-hd,hd): m.box(s*hw,base+wall/2,z,.17,wall,.17,PAINT,trim)
     for z,o in ((-hd,-1),(hd,1)): q=[(-hw,top,z),(hw,top,z),(0,ridge-.1,z)]; m.poly(q if o>0 else [q[1],q[0],q[2]],BOARDS,white,uv=[(0,0),(2*hw,0),(hw,rise)])
     snowroof(m,hw+over+.04,low+.05,ridge+.04,-hd-over,hd+over,.28,lod,6)
     for s in (-1,1):
-        for z in (-2.3,0,2.3): window(m,s*hw,base+1.27,z,.72,1.4,'x',s,lod,glass=TALL,bars=(1,3),arch=True)
+        for z in (-2.3,0,2.3): window(m,s*hw,base+1.55,z,.72,1.75,'x',s,lod,glass=TALL,bars=(1,3)); pipe(m,[(s*(hw+.05),base+2.43+.40*sin(t),z+.42*cos(t)) for t in [pi*i/8 for i in range(9)]],.045,4,PAINT,white)
     window(m,0,top+1.05,-hd,.66,1.05,'z',-1,lod,glass=TALL,bars=(1,2)); window(m,0,base+1.9,hd,.8,1.7,'z',1,lod,glass=TALL,bars=(1,3))
-    if lod<2:
-        for s in (-1,1):
-            m.box(s*hw,base+.16,0,.20,.16,hd*2,TRIM,"bbae92")
-            m.box(0,top-.04,s*hd,2*hw+.15,.12,.18,TRIM,"bbae92")
-            for a in (-1,1):
-                m.beam((a*hw*.87,top+.03,s*(hd+.05)),(a*hw*.47,top+.85,s*(hd+.05)),.073,.073,TRIM,"bbae92",sides=4,closed=False)
     # the belfry, with light behind its openings: it can be seen from far off through the trees
     t=.62; z=-hd+1.05; y0=ridge-.95; y1=ridge+1.55
     for a,b in (((t,z-t),(-t,z-t)),((-t,z+t),(t,z+t)),((-t,z-t),(-t,z+t)),((t,z+t),(t,z-t))): quad(m,(a[0],y0,a[1]),(b[0],y0,b[1]),(b[0],y1,b[1]),(a[0],y1,a[1]),BOARDS,white,1.)
@@ -598,64 +367,28 @@ def chapel(lod):
     for i in range((8,5,3)[lod]): a=tau*i/(8,5,3)[lod]; lump(m,(cos(a)*t*1.08,y1+.34,z+sin(a)*t*1.08),.27,i,.2,8,4,squash=(1.3,.7,1.3))
     pipe(m,[(0,y1+2.6,z),(0,y1+3.1,z)],.025,5,GOLD,"ffffff"); lump(m,(0,y1+3.14,z),.085,2,0,8,6,GOLD,"ffffff")
     # door, wreath, two lanterns, steps
-    m.box(0,base+1.08,-hd-.04,1.15,2.16,.09,TRIM,"4a2a1f"); m.box(0,base+2.26,-hd-.06,1.5,.16,.15,PAINT,trim)
+    m.box(0,base+1.08,-hd-.04,1.15,2.16,.09,PAINT,"4a2a1f"); m.box(0,base+2.26,-hd-.06,1.5,.16,.15,PAINT,trim)
     for s in (-1,1): m.box(s*.67,base+1.1,-hd-.06,.15,2.24,.13,PAINT,trim); m.box(s*1.0,base+1.75,-hd-.14,.14,.23,.14,FLAME,"ffffff"); m.box(s*1.0,base+1.89,-hd-.14,.19,.04,.19,PLAIN,IRON)
-    church_doors(m,-hd,base,.575,2.16,lod)
-    wreath(m,0,base+1.5,-hd-.18,.30,lod)
+    ring=[(.30*cos(a),base+1.5+.30*sin(a),-hd-.13) for a in [tau*i/12 for i in range(13)]]; pipe(m,ring,.07,6,NEEDLES,"ffffff",3,False)
     for i in range(3): m.box(0,base-.10-.16*i,-hd-.35-.28*i,1.9,.18,.8,STONE,"8f8d89")
     m.masonry(0,base-.5-FOOT/2,-hd-.45,1.8,FOOT,.8,STONE,"8f8d89",tile=1.6)
-    for i in range(10 if lod<2 else 0):
-        drift(m,(1 if i%2 else -1)*(hw+.2),-hd+.6+i*2*hd/11,.5,1.,i,lod)
+    for i in range((10,6,0)[lod]): s=1 if i%2 else -1; lump(m,(s*(hw+.2),0,-hd+.6+i*2*hd/11),1.,i,.15,9,4,squash=(.5,.38,1.0))
     return m
 
 
 def stall(lod):
-    """A Christmas market booth, with a scalloped striped awning and a string of baubles."""
-    m=Mesh(); post="926842"
-    # On the hillside the snow falls away behind the counter.
-    def upright(x,z,w,d,top,colour):
-        foot=-.5
-        m.box(x,(foot+top)/2,z,w,top-foot,d,WOOD,colour)
-    upright(0,-.62,2.7,.08,1.02,"9a7650")
-    m.box(0,1.06,-.72,2.9,.06,.44,WOOD,"b99366")
-    upright(0,.75,2.7,.06,2.66,"7c5d40")
-    for s in (-1,1):
-        upright(s*1.35,-.66,.11,.11,2.415,post)
-        if lod<2: upright(s*1.35,.74,.105,.105,2.655,post)
-        upright(s*1.35,.05,.05,1.4,1.65,"8a6846")
-    if lod<2:
-        for y in (.17,.91): m.box(0,y,-.675,2.62,.096,.06,TRIM,"335f43")
-        for x in (-.66,0,.66): m.box(x,.53,-.68,.055,.68,.045,TRIM,"335f43")
-        m.box(0,1.53,.57,2.60,.065,.34,WOOD,post)
-        m.box(0,2.32,-.70,2.88,.10,.14,WOOD,post)
+    """a booth of the Christmas market"""
+    m=Mesh(); post="8c6b4a"; m.box(0,.52,-.62,2.7,1.0,.08,WOOD,"9a7650"); m.box(0,1.06,-.72,2.9,.06,.44,WOOD,"a98660"); m.box(0,1.2,.75,2.7,2.3,.06,WOOD,"7c5d40")
+    for s in (-1,1): m.box(s*1.35,1.15,-.66,.09,2.4,.09,WOOD,post); m.box(s*1.35,.85,.05,.05,1.6,1.4,WOOD,"8a6846")
     n=12 if lod<2 else 6
-    for i in range(n):
+    for i in range(n): # striped cloth over the front and roof
         a,b=-1.55+3.1*i/n,-1.55+3.1*(i+1)/n; c="a3231f" if i%2 else "ece6d8"
-        roof=[(b,2.72,.85),(b,2.34,-1.12),(a,2.34,-1.12),(a,2.72,.85)]
-        quad(m,*roof,CANVAS,c)
-        quad(m,*[(x,y-.025,z) for x,y,z in reversed(roof)],CANVAS,c)
-        end=[(a,2.12),(a,2.36),(b,2.36),(b,2.12)]
-        if lod<2: end.extend(((b-.062,2.065),(a+.062,2.065)))
-        m.poly([(x,y,-1.12+(y-2.36)*.14) for x,y in end],CANVAS,c,uv=end)
-    snowcap(m,0,-1.15,.88,2.33,2.71,1.55,lod)
+        quad(m,(b,2.72,.85),(a,2.72,.85),(a,2.34,-1.12),(b,2.34,-1.12),CANVAS,c); quad(m,(a,2.70,.85),(b,2.70,.85),(b,2.32,-1.12),(a,2.32,-1.12),CANVAS,c); quad(m,(b,2.10,-1.14),(a,2.10,-1.14),(a,2.36,-1.12),(b,2.36,-1.12),CANVAS,c)
+    lump(m,(0,2.60,.0),1.,41,.10,(18,11,7)[lod],(6,5,3)[lod],squash=(1.52,.17,.86))
     rng=Random(5)
-    for i in range((14,8,0)[lod]):
-        x=-1.18+2.36*i/(13 if not lod else 7)
-        back=not lod and i%3==1
-        y=1.56 if back else 1.09
-        z=.55 if back else -.72+rng.uniform(-.08,.08)
-        h=.14+.14*rng.random()
-        m.box(x,y+h/2,z,.155,h,.155,PLAIN if i%3 else WRAP,(PAPERS[i//3%4],"b5763a","c9a064")[i%3])
-        if not lod and not i%3: m.box(x,y+h/2,z-.08,.032,h,.015,TRIM,"e7d8a4")
-    if lod<2:
-        n=(9,5)[lod]
-        wire=[(1.36*(2*i/(n+1)-1),1.99+.15*(2*i/(n+1)-1)**2,-.70) for i in range(n+2)]
-        pipe(m,wire,.009,3,PLAIN,IRON,caps=False)
-        for i,(x,y,z) in enumerate(wire[1:-1]):
-            lump(m,(x,y-.068,z),.071,i,.045,6 if not lod else 4,3,GOLD if i%2 else BALL,"ffffff" if i%2 else "b21d21")
-    m.box(0,1.92,-.95,.15,.22,.15,FLAME,"ffffff")
-    m.box(0,2.05,-.95,.2,.04,.2,PLAIN,IRON)
-    m.box(0,2.20,-.95,.02,.30,.02,PLAIN,IRON)
+    for i in range((14,8,0)[lod]): m.box(-1.2+i*2.4/(14,8,1)[lod],1.15+.03*rng.random(),-.72+rng.uniform(-.1,.1),.13,.12+.1*rng.random(),.13,PLAIN if i%3 else WRAP,(PAPERS[i//3%4],"b5763a","c9a064")[i%3])
+    for i in range((9,5,0)[lod]): x=-1.2+2.4*i/(9,5,1)[lod]; lump(m,(x,1.95,-.70),.055,i,.1,6,5,GOLD if i%2 else PLAIN,"ffffff" if i%2 else "a3231f")
+    m.box(0,2.02,-.45,.15,.22,.15,FLAME,"ffffff"); m.box(0,2.15,-.45,.2,.04,.2,PLAIN,IRON); m.box(0,2.24,-.45,.02,.16,.02,PLAIN,IRON)
     return m
 
 

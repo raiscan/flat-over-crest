@@ -11,24 +11,6 @@ export const LANTERN = 21;
 /** half length and half depth of what stands here, for walls the car can touch and for the plants to keep off */
 const SIZE: Record<string, [number, number]> = { cabin: [5.5, 2.8], cottage1: [6.3, 2.9], cottage2: [6.6, 3.4], barn: [4.9, 3.2], quayhouse0: [3.8, 3.3], quayhouse1: [3.2, 3.3], quayhouse2: [4.4, 3.4], keeper: [6.9, 3.3] };
 
-// The road bends more gently than the row of houses on its inside. Measure the eaves
-// in the world, including the cottage's lean-to on the right and the porch in front.
-function plot(type: string, x: number, z: number, yaw: number) {
-  const [w, d] = SIZE[type], c = dcos(yaw), s = dsin(yaw);
-  if (type === 'cottage2') return { x: x + 1.75 * c - .85 * s, z: z - 1.75 * s - .85 * c, c, s, w: 6.65, d: 3.8 };
-  return { x, z, c, s, w: type === 'cabin' ? 5.9 : w, d: d + .5 };
-}
-
-type Plot = ReturnType<typeof plot>;
-function apart(a: Plot, b: Plot) {
-  const x = b.x - a.x, z = b.z - a.z, c = Math.abs(a.c * b.c + a.s * b.s), s = Math.abs(a.c * b.s - a.s * b.c);
-  // Leave a gap along at least one of the four wall normals.
-  return Math.abs(x * a.c - z * a.s) > a.w + c * b.w + s * b.d + .25 ||
-    Math.abs(x * a.s + z * a.c) > a.d + c * b.d + s * b.w + .25 ||
-    Math.abs(x * b.c - z * b.s) > b.w + c * a.w + s * a.d + .25 ||
-    Math.abs(x * b.s + z * b.c) > b.d + c * a.d + s * a.w + .25;
-}
-
 /**
  * Everything people have built along this coast: the lighthouse at the end, the harbour half way, cottages, field walls, a ring of old stones, a bench.
  * It comes before the spectators and the cameras, so that they stand round it and not in it.
@@ -82,19 +64,9 @@ export function dressCoast(k: Kit, coast: Coast): void {
       for (const [a, b, kind, turn] of [[-6, 9, 'upturned', 1.2], [-7.5, 14, 'rowboat', 0.35], [-9, 19, 'upturned', 1.5], [-5, -5, 'creels0', 1.6], [-8, 4.6, 'creels1', 0.2]] as const) { const q = spot(a, b), y = ground.height(q.x, q.z); if (clearOf(q.x, q.z) < 3.4 || y < sea + 0.35 || k.onBranch(q.x, q.z, 1)) continue; put(kind, q.x, y - 0.04, q.z, yaw + turn, n.s, n.d); zones.push({ x: q.x, z: q.z, r: 2.6 }); k.out.circle(q.x, q.z, 0.9, y + 1, Hit.Bush); }
       // houses in a row above it, on the landward side of the road, their doors to the water
       const inland = n.d > 0 ? -1 : 1, kinds = ['quayhouse0', 'quayhouse1', 'quayhouse2', 'cabin', 'quayhouse1', 'quayhouse0', 'cottage2', 'quayhouse2']; let turn = rng.int(0, 7);
-      const row: Plot[] = [];
-      for (let s = n.s - 62; s < n.s + 70 && row.length < 8; ) {
-        const type = kinds[turn % kinds.length], w = SIZE[type][0], S = Math.round(s);
-        let step = 5;
-        if (S >= 30 && S <= L - 30 && k.free(S - w, S + w, inland)) for (const off of [7.5, 9.5, 12, 15]) {
-          const d = inland * (half(S, inland) + off + SIZE[type][1]), q = at(S, d), face = q.psi + inland * Math.PI / 2;
-          const f = floor(type, q.x, q.z, face, 5.2); if (f < 0 || f > 2.1) continue;
-          const lot = plot(type, q.x, q.z, face);
-          if (row.some(p => !apart(p, lot))) { step = 1; continue; }
-          house(type, q.x, q.z, face, S, d); k.take(S - w, S + w, inland);
-          row.push(lot); turn++; step = w * 2 + rng.range(0.6, 3.4); break;
-        }
-        s += step;
+      for (let s = n.s - 62, built = 0; s < n.s + 70 && built < 8; ) {
+        const type = kinds[turn % kinds.length], w = SIZE[type][0]; let done = false; for (const off of [7.5, 9.5, 12, 15]) { if (done || s < 30 || s > L - 30 || !k.free(s - w, s + w, inland)) break; const S = Math.round(s), q = at(S, inland * (half(S, inland) + off + SIZE[type][1])), face = q.psi + inland * Math.PI / 2, f = floor(type, q.x, q.z, face, 5.2); if (f < 0 || f > 2.1) continue; house(type, q.x, q.z, face, S, inland * (half(S, inland) + off + SIZE[type][1])); k.take(S - w, S + w, inland); done = true; built++; turn++; }
+        s += done ? w * 2 + rng.range(0.6, 3.4) : 5;
       }
     }
   }

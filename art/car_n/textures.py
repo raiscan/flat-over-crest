@@ -4,8 +4,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(1, os.path.join(HERE, '..', 'cockpit'))
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops, ImageMath, ImageOps
 import layout as LY
-sys.path.insert(1, os.path.dirname(HERE))
-import rally_fasteners as fasteners
 import paint as CP
 
 OUT = HERE + '/out/tex/'; os.makedirs(OUT, exist_ok=True)
@@ -101,24 +99,13 @@ def edge_line(gap, thick, y0, y1, n=60):
 def livery_mask():
     A, G, B = (255, 0, 0), (0, 255, 0), (0, 0, 255); im = Image.new('RGB', (N, N), A)
     ys = [TIP - (TIP + 2.12) * (i / 150) for i in range(151)]; sweep = [(y, top_of(y)) for y in ys] + [(y, max(0.02, low_of(y)) if y > -1.0 else 0.02) for y in ys[::-1]]; line = edge_line(0.0150, 0.0085, -0.93, 0.74)
-    # The red trails back from the vents, with a second thin fold along the sill and the rear valance.
-    sill = [(-.89, .245), (.924, .245), (.835, .297), (.525, .279), (-.565, .279), (-.754, .313)]
-    for ch in (R_, L_):
-        ch.zone(im, ((-2.12, 0.155), (2.12, 0.98)), [(sweep, G), (line, B), (sill, G)], A)
-    back_panel = [(-.88, .10), (-.88, .602), (.88, .602), (.88, .10)]
-    darts = [([(s * .22, .39), (s * .77, .52), (s * .77, .476), (s * .39, .39)], B) for s in (-1, 1)]
-    B_.zone(im, ((-.88, .155), (.88, .98)), [(back_panel, G)] + darts, A)
-    # Taper into the two folds of the bonnet. The black blades are separate parts in the third colour.
-    folds = []
-    for s in (-1, 1):
-        folds.append(([(s * .586, 1.105), (s * .425, 1.105), (s * .289, 1.880)], G))
-        folds.append(([(s * .397, 1.105), (s * .360, 1.105), (s * .286, 1.720)], B))
-    T_.zone(im, ((-.64, 1.070), (.64, 1.935)), folds, A)
+    for ch in (R_, L_): ch.zone(im, ((-2.12, 0.155), (2.12, 0.98)), [(sweep, G), (line, G)], A)
+    B_.zone(im, ((-0.88, 0.155), (0.88, 0.98)), [([(-0.88, 0.10), (-0.88, 0.602), (0.88, 0.602), (0.88, 0.10)], G)], A)
     xs = [k / 24 * 0.80 for k in range(-24, 25)]; front = lambda x: 0.345 - 0.075 * abs(x / 0.6) ** 2.2 + 0.050; back = lambda x: -1.535 + 0.055 * abs(x / 0.6) ** 2.4 - 0.050          # the roof's own ends (design.py), so that the pillars stay in the first colour
     T_.zone(im, ((-0.85, -1.66), (0.85, 0.46)), [([(-0.80, NOSE_BAND)] + [(x, max(NOSE_BAND, front(x))) for x in xs] + [(0.80, NOSE_BAND)], B), ([(-RAIL, TAIL_BAND)] + [(x, min(TAIL_BAND, back(x))) for x in xs if abs(x) < RAIL] + [(RAIL, TAIL_BAND)], B)], A)
     d = ImageDraw.Draw(im)
     for k, c in ((1, A), (2, G), (3, B)): x, y = LY.SW[k][0] * N, (1 - LY.SW[k][1]) * N; d.rectangle([x - 70, y - 70, x + 70, y + 70], fill=c)
-    im.quantize(256, method=Image.MEDIANCUT, dither=0).save(OUT + 'livery_mask.png', optimize=True)
+    im.save(OUT + 'livery_mask.png', compress_level=6)
 
 
 # ------------------------------------------------------------------ signs and stickers, all of our own invention
@@ -173,12 +160,6 @@ def livery_decals():
     im = Image.new('RGBA', (N, N), (0, 0, 0, 0)); d = ImageDraw.Draw(im); board = door_board(); kitty = cat(400)
     for ch in (R_, L_):
         ch.paste(im, board, *PLATE_AT, w=PLATE_WH[0]); ch.paste(im, text_img('8,600 AND NOT ONE LESS', 90, W, CBI), -0.985, 0.7520, h=0.0460, rot=(1.4 if ch is R_ else -1.4)); ch.paste(im, kitty, -0.742, 0.560, w=0.150, rot=(-6 if ch is R_ else 6))
-        ch.paste(im, text_img('CITIZEN', 144, K, XBI, 10, W), -.224, .461, w=.302)
-        ch.paste(im, sign('HONCHO', 110, W, RED, XBI, .25), .615, .595, w=.207)
-        ch.paste(im, sign('VELTREX', 80, W, K), .615, .526, w=.168)
-    fasteners.keepers(im, T_, .445, 1.800, .084, 10, RED)
-    T_.paste(im, text_img('HONCHO', 168, K, XBI, 10, W, 4), 0, 1.672, w=.553, rot=180)
-    T_.paste(im, honcho(260, RED), 0, 1.352, w=.185, rot=180)
     # roof: board for the number, the maker's name over the windscreen to be read from the front
     w, h = int(ROOF_WH[0] * PPM), int(ROOF_WH[1] * PPM); b = Image.new('RGBA', (w, h), (0, 0, 0, 0)); ImageDraw.Draw(b).rounded_rectangle([0, 0, w - 1, h - 1], radius=16, fill=(248, 248, 245, 255), outline=K, width=5); T_.paste(im, b, *ROOF_AT)
     T_.paste(im, text_img('HONCHO', 90, W, XBI, track=14), 0.0, 0.272, h=0.046, rot=180)
@@ -342,13 +323,13 @@ def suit():
 def materials_json():
     t = lambda **k: k; plain = lambda base, rough, metallic=0.0, coat=0.0, **k: dict(base=list(base), roughness=rough, metallic=metallic, clearcoat=coat, **k)
     M = {
-        'paint': plain((0.8, 0.8, 0.8), 0.32, 0.0, 1.0, raised=True, textures=t(mask='livery_mask.png', decals='livery_decals.webp', normal='paint_nrm.jpg'), note='base = mask.r*primary + mask.g*secondary + mask.b*accent, then decals over by alpha'),
-        'trim': plain((0.014, 0.014, 0.016), 0.48, note='black plastic and rubber'), 'metal_bright': plain((0.80, 0.80, 0.82), 0.25, 1.0, textures=t(color='metal_col.webp', normal='metal_nrm.jpg', roughness='metal_rgh.webp')), 'metal_dark': plain((0.104, 0.106, 0.113), 0.40, 1.0),
-        'rim': plain((0.73, 0.71, 0.67), 0.29, 0.0, 0.53, road=[.460, .471, .495, .307, .66], note='wheels in warm white, painted: no metal'), 'caliper': plain((0.51, 0.015, 0.012), 0.33, 0.0, 0.45, note='red calipers and hub caps'), 'tyre': plain((1, 1, 1), 0.85, textures=t(color='tyre_col.webp', normal='tyre_nrm.jpg', roughness='tyre_rgh.webp')), 'disc': plain((0.42, 0.40, 0.38), 0.35, 1.0),
+        'paint': plain((0.8, 0.8, 0.8), 0.32, 0.0, 1.0, textures=t(mask='livery_mask.png', decals='livery_decals.webp', normal='paint_nrm.jpg'), note='base = mask.r*primary + mask.g*secondary + mask.b*accent, then decals over by alpha'),
+        'trim': plain((0.020, 0.020, 0.021), 0.60, note='black plastic and rubber'), 'metal_bright': plain((0.80, 0.80, 0.82), 0.25, 1.0, textures=t(color='metal_col.webp', normal='metal_nrm.jpg', roughness='metal_rgh.webp')), 'metal_dark': plain((0.085, 0.085, 0.088), 0.52, 1.0),
+        'rim': plain((0.78, 0.77, 0.74), 0.34, 0.0, 0.25, note='wheels in warm white, painted: no metal'), 'caliper': plain((0.52, 0.018, 0.014), 0.40, 0.0, 0.2, note='red calipers and hub caps'), 'tyre': plain((1, 1, 1), 0.85, textures=t(color='tyre_col.webp', normal='tyre_nrm.jpg', roughness='tyre_rgh.webp')), 'disc': plain((0.42, 0.40, 0.38), 0.35, 1.0),
         'glass': plain((0.74, 0.82, 0.80), 0.0, opacity=0.22, note='thin tinted glass, double sided'), 'lamp_glass': plain((0.96, 0.96, 0.96), 0.02, opacity=0.13, note='lamp lenses and the clear plastic of the mud flaps'), 'mirror': plain((0.9, 0.9, 0.9), 0.02, 1.0), 'lamp_reflector': plain((0.93, 0.93, 0.93), 0.06, 1.0), 'mesh': plain((1, 1, 1), 0.6, textures=t(color='mesh_col.png'), note='alpha tested, uv = metres x 40'),
-        'lamp_head': plain((.963, .968, .925), .175, emissive=[1.0, 0.92, 0.78]), 'lamp_drive': plain((1.0, 0.95, 0.84), 0.2, emissive=[1.0, 0.92, 0.76]), 'lamp_tail': plain((0.21, 0.004, 0.010), 0.21, 0.0, 0.68, emissive=[1.0, 0.03, 0.02]), 'lamp_brake': plain((0.43, 0.009, 0.005), 0.18, 0.0, 0.7, emissive=[1.0, 0.04, 0.02]),
-        'lamp_reverse': plain((0.60, 0.60, 0.59), 0.30, 0.0, 0.4, emissive=[1.0, 1.0, 0.95]), 'lamp_indicator': plain((0.80, 0.21, 0.008), 0.19, 0.0, 0.6, emissive=[1.0, 0.45, 0.02]),
-        'interior': plain((1, 1, 1), 0.6, textures=t(color='interior_col.webp', normal='interior_nrm.jpg', roughness='interior_rgh.webp')), 'dash': plain((1, 1, 1), 0.7, textures=t(color='dash_col.webp', roughness='dash_rgh.webp')), 'harness': plain((0.020, 0.020, 0.024), 0.85), 'cage': plain((0.71, 0.69, 0.66), 0.36, 0.0, 0.35),
+        'lamp_head': plain((1.0, 0.95, 0.86), 0.2, emissive=[1.0, 0.92, 0.78]), 'lamp_drive': plain((1.0, 0.95, 0.84), 0.2, emissive=[1.0, 0.92, 0.76]), 'lamp_tail': plain((0.30, 0.008, 0.008), 0.25, 0.0, 0.6, emissive=[1.0, 0.03, 0.02]), 'lamp_brake': plain((0.36, 0.010, 0.008), 0.25, 0.0, 0.6, emissive=[1.0, 0.04, 0.02]),
+        'lamp_reverse': plain((0.60, 0.60, 0.59), 0.30, 0.0, 0.4, emissive=[1.0, 1.0, 0.95]), 'lamp_indicator': plain((0.72, 0.26, 0.01), 0.25, 0.0, 0.6, emissive=[1.0, 0.45, 0.02]),
+        'interior': plain((1, 1, 1), 0.6, textures=t(color='interior_col.webp', normal='interior_nrm.jpg', roughness='interior_rgh.webp')), 'dash': plain((1, 1, 1), 0.7, textures=t(color='dash_col.webp', roughness='dash_rgh.webp')), 'harness': plain((0.020, 0.020, 0.024), 0.85), 'cage': plain((0.74, 0.73, 0.70), 0.40, 0.0, 0.2),
         'suit': plain((1, 1, 1), 0.88, textures=t(color='suit_col.webp', normal='suit_nrm.jpg', roughness='suit_rgh.webp')), 'helmet': plain((0.82, 0.81, 0.77), 0.25, 0.0, 0.8), 'visor': plain((0.01, 0.01, 0.012), 0.03, 0.0, 1.0, opacity=0.8), 'plate': plain((1, 1, 1), 0.42, textures=t(color='plate_col.webp')), 'lplate': plain((1, 1, 1), 0.55, textures=t(color='lplate_col.webp'), note='learner plates and their tape: no lacquer'),
         'flap': plain((0.022, 0.022, 0.023), 0.75), 'underbody': plain((0.026, 0.026, 0.027), 0.80)}
     turn = round(-1.5 * math.pi, 6); M['needles'] = {'needle_rpm': dict(zero_angle=0.0, full_angle=turn, zero_value=0, full_value=9000, unit='rpm', axis='local Z'), 'needle_speed': dict(zero_angle=0.0, full_angle=turn, zero_value=0, full_value=240, unit='km/h', axis='local Z')}; json.dump(M, open(OUT + 'materials.json', 'w'), indent=1)
@@ -356,7 +337,7 @@ def materials_json():
 
 def preview(colours=('#f1efe6', '#c3221f', '#23242a'), number='86'):
     """the finished paint with a number on it as plain bytes, for tools/shape_np.py --atlas"""
-    q = 2048; c = [tuple(int(h[i:i + 2], 16) for i in (1, 3, 5)) for h in colours]; m = Image.open(OUT + 'livery_mask.png').convert('RGB').resize((q, q), Image.LANCZOS).split(); im = Image.new('RGB', (q, q), c[0]); [im.paste(c[k], (0, 0), m[k]) for k in (1, 2)]; d = Image.open(OUT + 'livery_decals.webp').convert('RGBA').resize((q, q), Image.LANCZOS); im.paste(d, (0, 0), d); g = Image.open(OUT + 'digits.png').getchannel('A'); w = g.width / 10
+    q = 2048; c = [tuple(int(h[i:i + 2], 16) for i in (1, 3, 5)) for h in colours]; m = Image.open(OUT + 'livery_mask.png').resize((q, q), Image.LANCZOS).split(); im = Image.new('RGB', (q, q), c[0]); [im.paste(c[k], (0, 0), m[k]) for k in (1, 2)]; d = Image.open(OUT + 'livery_decals.webp').convert('RGBA').resize((q, q), Image.LANCZOS); im.paste(d, (0, 0), d); g = Image.open(OUT + 'digits.png').getchannel('A'); w = g.width / 10
     for p in json.load(open(OUT + 'number.json')): t = Image.new('L', (int(2 * w), g.height)); [t.paste(g.crop((int(int(n) * w), 0, int(int(n) * w + w), g.height)), (int(i * w), 0)) for i, n in enumerate(number)]; t = t.resize((int(p['width'] * q), int(p['height'] * q)), Image.LANCZOS).rotate(math.degrees(p['angle']), expand=True); im.paste((12, 12, 14), (int(p['u'] * q - t.width / 2), int((1 - p['v']) * q - t.height / 2)), t)
     os.makedirs(HERE + '/work', exist_ok=True); open(HERE + '/work/atlas.rgb', 'wb').write(im.tobytes())
 

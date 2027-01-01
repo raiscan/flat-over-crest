@@ -100,9 +100,7 @@ export class Kit {
     if (this.paint) b.u.push((this.paint - .5) / 3, .99);
     else b.u.push(u, v);
     const shadow = light * this.shade * (1 - .16 * Math.max(0, -n[1]));
-    // The paint at the lower edge and on the front lip catches stones. Keep them off the signwriting.
-    const wear = this.paint ? Math.max(0, Math.min(1, (this.floor + .131 - p[1]) * 3 + Math.max(0, -n[2] - .55))) : 0;
-    b.c.push(Math.min(255, 255 * shadow), Math.max(36, Math.min(240, 196 - 44 * p[1] + 94 * (1 - shadow))), 71 + wear * 114, 255);
+    b.c.push(Math.min(255, 255 * shadow), Math.max(36, Math.min(240, 196 - 44 * p[1] + 94 * (1 - shadow))), 71, 255);
     return i;
   }
   /** Indexed surface with a continuous normal across neighbouring patches. */
@@ -315,14 +313,14 @@ export class Kit {
   }
   /** A solid with a sharp fold at each corner of its section. Go round each ring anticlockwise looking back from the far end.
    * Keep the same corners at every station. Adjacent sections share the normals along each face. */
-  rail(mat: string, rows: V[][], light?: number[]) {
+  rail(mat: string, rows: V[][]) {
     const m = this.batch(mat), n = rows[0].length, last = rows.length - 1;
     for (let j = 0; j < n; j++) {
       const k = (j + 1) % n;
       for (let i = 0; i <= last; i++) {
         const a = rows[i][j], b = rows[i][k], e = sub(b, a), before = rows[Math.max(i - 1, 0)], after = rows[Math.min(last, i + 1)];
-        const p = this.put(m, a, normal(cross(e, sub(after[j], before[j]))), light?.[j]);
-        this.put(m, b, normal(cross(e, sub(after[k], before[k]))), light?.[k]);
+        const p = this.put(m, a, normal(cross(e, sub(after[j], before[j]))));
+        this.put(m, b, normal(cross(e, sub(after[k], before[k]))));
         if (i) m.quad(p - 2, p - 1, p + 1, p);
       }
     }
@@ -368,19 +366,16 @@ export class Kit {
       }
     }
   }
-  /** Turn a closed section about X. For a tyre, give the bead and tread radii to wrap the print twice. */
-  lathe(mat: string, [x, y, z]: V, profile: Pair[], sides: number, wall?: Pair) {
-    const m = this.batch(mat), count = profile.length, first = m.p.length / 3, stride = sides + (wall ? 1 : 0);
+  /** Turn a closed section about X. Start at the left and walk across the outside to the right. */
+  lathe(mat: string, [x, y, z]: V, profile: Pair[], sides: number) {
+    const m = this.batch(mat), count = profile.length, first = m.p.length / 3;
     for (let j = 0; j < count; j++) {
       const [a, r] = profile[j], prev = profile[(j + count - 1) % count], next = profile[(j + 1) % count];
       const d = normal([prev[1] - next[1], next[0] - prev[0], 0]);
-      const rise = wall ? clamp((r - wall[0]) / (wall[1] - wall[0]) * .48, .01, .49) : 0;
-      const v = !wall ? j / count : a < 0 ? rise : 1 - rise;
-      for (let i = 0; i < stride; i++) {
-        const angle = tau * (i % sides) / sides, c = Math.cos(angle), s = Math.sin(angle);
-        const p = this.put(m, [x + a, y + r * c, z + r * s], [d[0], d[1] * c, d[1] * s], r < .4 ? .72 : 1, wall ? .5 - 2 * i / sides : i / sides, v);
-        if (i === sides) continue;
-        const q = i + 1 === stride ? p + 1 - stride : p + 1, skip = j + 1 < count ? stride : first - p + i;
+      for (let i = 0; i < sides; i++) {
+        const c = Math.cos(tau * i / sides), s = Math.sin(tau * i / sides);
+        const p = this.put(m, [x + a, y + r * c, z + r * s], [d[0], d[1] * c, d[1] * s], r < .4 ? .72 : 1, i / sides, j / count);
+        const q = i + 1 === sides ? p + 1 - sides : p + 1, skip = j + 1 < count ? sides : first - p + i;
         m.quad(p, q, q + skip, p + skip);
       }
     }

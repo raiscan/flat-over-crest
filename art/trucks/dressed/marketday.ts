@@ -1,7 +1,7 @@
 /** Market Day: the Leek on its way to market, its back a stall with awning, crates and scales. bun art/trucks/dressed/marketday.ts. Its measures are those of the clay (../leek.py). */
 import { CAR_SPEC } from '../../../src/contracts.ts';
 import { block, pane, round, less, above, type Solid } from '../shape.ts';
-import { F, X, Y, Z, at, badge, beam, black, board as plank, body, both, bright, cab, dark, dice, egg, facing, facingTo, hide, lamp, make, mirror, motor, mul, outward, paint, pipe, plain, plate, plus, printed, put, running, seal, sheet, sides, spot, steps, stern, stud, tag, tailpipe, tank, tipped, unit, well, wiper, Press, type V } from '../parts.ts';
+import { F, X, Y, Z, at, beam, black, body, both, bright, cab, dark, dice, egg, facing, facingTo, flow, grown, hide, lamp, make, mirror, motor, mul, outward, paint, pipe, plain, plate, plus, printed, put, running, seal, sheet, sides, slab, spot, steps, stern, tag, tailpipe, tank, tipped, unit, well, wiper, Press, type V } from '../parts.ts';
 
 const id = 'marketday', spec = CAR_SPEC[id], AXLE = spec.wheelbase / 2, { sin, cos, PI, abs, max, sqrt } = Math;
 const ARCH: [number, number, number] = [AXLE, .68, .83], FRAME = 1.16;
@@ -16,21 +16,6 @@ function front(p: Press) {
   for (const s of sides) {
     const w = spot(cabin, 'F', s * .66, 1.70); lamp(p, 'lamps', at(w[0], w[1] + .022, w[2]), .135, 'lamp_head'); p.lathe(body, bright, at(w[0], w[1] - .03, w[2]), F, [[0, .165], [.03, .162], [.05, .150], [.05, .135]], p.count(32, 18, 9));
     const a = spot(cabin, s > 0 ? 'R' : 'L', 2.40, 1.70), n = outward(cabin, a); p.lathe('lamps', 'lamp_indicator', at(...a), n, [[-.01, .042], [.010, .038], [.018, .022], [.020, .0001]], p.count(16, 10, 6));
-    if (!p.lod) {
-      // Chromed escutcheons around the little side lights and the sidelamp beneath each eye.
-      p.lathe('lamps', bright, at(...a), n, [[-.008, .054], [.005, .054], [.009, .045], [.008, .036]], 16);
-      const side = spot(cabin, 'F', s * .66, 1.407), o = at(...side), axis = outward(cabin, side);
-      p.lathe('lamps', bright, o, axis, [[-.006, .053], [.012, .052], [.015, .042]], 18);
-      p.lathe('lamps', 'lamp_indicator', o, axis, [[.010, .045], [.022, .041], [.031, .021], [.033, .0001]], 18);
-      // Rubber-faced overriders on the round bar take the knocks at market.
-      const pad = at(s * .745, 2.695, 1.185);
-      p.box('bumper_F', bright, pad, [.077, .23, .082], .021);
-      p.box('bumper_F', black, plus(pad, F, .042), [.055, .200, .026], .012);
-      for (const d of [-.068, .068]) stud(p, 'bumper_F', plus(pad, [s * .038, d, 0]), mul(X, s), .009, dark);
-      for (const y of steps(4, 1.018, 1.182)) p.box('underbody', 'alu', at(s * .97, y, 1.037), [.126, .007, .016]);
-      for (const z of [1.32, 1.62]) for (const d of [-.032, .032])
-        stud(p, body, at(s * 1.046, 2.185, z + d), mul(X, s), .009, 'brass');
-    }
     mirror(p, s, { y: 2.46, z: 2.36, x: 1.24, foot: .97, high: .20, wide: .21 }); wiper(p, cabin, s, s * .16 + .34, 2.075, .46, .11);
     pipe(p, 'bumper_F', 'caliper', steps(p.count(16, 10, 6), 0, 2 * PI).map(t => at(s * .44 + .05 * cos(t), 2.735 + .055 * sin(t), 1.18)), .014, p.count(16, 10, 6), p.count(7, 5, 3)); // two rings to pull it out by
     if (p.lod < 2) { for (const z of [1.32, 1.62]) p.box(body, black, at(s * 1.035, 2.185, z), [.022, .10, .05], .006); pipe(p, body, bright, [at(s * .99, 1.09, 1.95), at(s * 1.075, 1.09, 1.98), at(s * 1.075, 1.09, 2.60), at(s * .99, 1.09, 2.63)], .013, p.count(12, 7, 3), p.count(7, 5, 3)); }
@@ -47,28 +32,13 @@ const rise = (x: number, y: number) => { const a = abs(x), sag = .028 * (1 - ((y
 const developed = ([x, y]: V) => abs(x) < EDGE - .002 ? abs(x) * 1.053 : 1.412 + max(0, 2.965 - y);
 function stall(p: Press) {
   p.box(body, 'wood', at(0, -.90, 1.26), [2.12, .07, 3.32], 0); p.box('underbody', dark, at(0, -.90, 1.205), [1.5, .05, 3.2]);
-  const board = (a: V, b: V) => plank(p, a, b, .03, .118, .008);
+  const board = (a: V, b: V) => beam(p, body, 'wood', a, b, .03, .118, Y, p.lod ? 0 : .008);
   for (const z of [1.38, 1.53, 1.68]) { for (const s of sides) board(at(s * 1.05, -2.555, z), at(s * 1.05, .755, z)); for (const y of [-2.55, .75]) board(at(-1.05, y, z), at(1.05, y, z)); }
   for (const s of sides) {
     for (const y of [-2.40, -1.40, -.40, .60]) { p.box(body, dark, at(s * 1.072, y, 1.50), [.022, .52, .058], p.lod ? 0 : .004); if (!p.lod) for (const z of [1.38, 1.53, 1.68]) for (const d of sides) p.tube(body, bright, at(s * 1.08, y + d * .016, z), at(s * 1.09, y + d * .016, z), .008, 6, true); }
     for (const y of [-2.48, .68]) beam(p, body, 'wood', at(s * 1.02, y, 1.25), at(s * 1.02, y, 2.97), .06, .06, F, p.lod ? 0 : .008);
     beam(p, body, 'wood', at(s * 1.02, -2.52, 2.96), at(s * 1.02, .72, 2.96), .05, .07); if (p.lod < 2) for (const y of [-2.48, -.90, .68]) beam(p, body, 'wood', at(s * 1.02, y, 2.97), at(0, y, 3.345), .044, .056, F);
     if (p.lod < 2) for (const [y, d] of [[-2.48, 1], [.68, -1]] as const) beam(p, body, 'wood', at(s * 1.02, y + d * .02, 2.60), at(s * 1.02, y + d * .34, 2.94), .035, .035, X);
-    if (!p.lod) {
-      // Bent corner plates on the stall, a brass stud and two coach bolts to each one.
-      for (const y of [-2.48, .68]) {
-        p.box(body, 'alu', at(s * 1.052, y, 2.85), [.010, .225, .068]);
-        for (const h of [2.775, 2.89]) stud(p, body, at(s * 1.058, y, h), mul(X, s), .012, dark);
-        stud(p, body, at(s * 1.058, y, 2.83), mul(X, s), .011, 'brass');
-      }
-      for (const x of [.59, .94]) {
-        p.box(body, dark, at(s * x, -2.579, 1.50), [.055, .51, .026], .006);
-        for (const z of [1.38, 1.53, 1.68]) stud(p, body, at(s * x, -2.593, z), Z, .012);
-        p.tube(body, 'alu', at(s * x - .069, -2.59, 1.288), at(s * x + .069, -2.59, 1.288), .018, 8, true);
-      }
-      p.box(body, 'lamp_tail', at(s * .76, -2.576, 1.68), [.18, .048, .02], .009);
-      p.box(body, 'alu', at(s * 1.085, .46, 2.946), [.17, .043, .043]);
-    }
     // the awning: from the ridge down, and a lip in scallops
     const ys = steps(p.count(52, 26, 13), BACK, FORE), xs = p.lod === 2 ? [0, .66, EDGE] : [0, .30, .66, .98, 1.30, EDGE], uv = printed(id, 'awning' + tag(s), developed);
     for (const f of [1, -1]) {
@@ -77,7 +47,6 @@ function stall(p: Press) {
       p.skin(body, paint, lip, [0, 1], (q, t) => at(s * (EDGE + (f < 0 ? -.008 : 0) + .012 * t), BACK + WIDE * q, 2.965 - low(q) * t), [s * f, 0, 0], uv, f < 0 ? .7 : 1);
     }
   }
-  if (!p.lod) badge(p, body, at(0, -2.575, 1.525), .88, 'brass');
   if (p.lod < 2) beam(p, body, 'wood', at(0, -2.52, 3.36), at(0, .72, 3.36), .05, .06);
   for (const [y, f] of [[FORE - .02, -1], [BACK + .02, 1]] as const) for (const g of [1, -1]) p.skin(body, paint, [-1.30, -.66, 0, .66, 1.30], [0, 1], (x, t) => at(x, y - g * f * .004, 2.90 + (rise(x, y) - .006 - 2.90) * t), [0, 0, f * g], g < 0 ? () => [.985, .985] : printed(id, f < 0 ? 'gableF' : 'gableB'), g < 0 ? .7 : 1);
   if (!p.lod) for (let i = 0; i <= 22; i++) for (const s of sides) p.tube(body, 'rope', at(s * (EDGE - .02), BACK + .08 + i * .155, 2.975), at(s * 1.045, BACK + .10 + i * .155, 2.93), .004, 4); // laced to the rail
@@ -133,10 +102,6 @@ function goods(p: Press) {
     for (const i of [0, 1, 2]) { const name = `leek_${i * 2 + (s > 0 ? 1 : 0)}`, o = at(s * .90, -1.9 + 1.0 * i, 1.98); p.node(name, o); for (const [k, x] of ([[1, 0], [0, -.03], [2, .035]] as const).slice(0, p.lod === 2 ? 1 : 3)) put(p, name, shop.leek[k]!, plus(o, [x, -.25, x * .6])); p.box(name, 'rope', plus(o, Y, -.10), [.11, .02, .07], 0); } // three to a side fly to the crowd (src/gfx/shed/trucks.ts); until then nobody sees them
     // The scales hang from the awning.
     const name = 'wobble_scales_' + tag(s), o = at(s * 1.13, .46, 2.90), c = plus(o, Y, -.25), n = p.count(28, 16, 8); p.node(name, o); p.tube(name, 'brass', o, plus(o, Y, -.14), .006, p.count(6, 4, 3));
-    if (!p.lod) {
-      p.tube(name, dark, o, plus(o, Y, .044), .009, 7);
-      for (const f of sides) stud(p, name, plus(c, X, f * .038), mul(X, f), .009, 'brass');
-    }
     p.lathe(name, 'brass', c, X, [[-.030, .001], [-.030, .098], [-.020, .106], [.020, .106], [.030, .098], [.026, .092]], n); for (const f of sides) p.lathe(name, 'white', c, mul(X, f), [[.027, .094], [.029, .001]], n);
     if (p.lod < 2) for (const f of sides) { for (let i = 0; i < 12; i++) { const a = i * PI / 6; p.tube(name, black, plus(c, [f * .031, .074 * cos(a), .074 * sin(a)]), plus(c, [f * .031, .086 * cos(a), .086 * sin(a)]), .0025, 3); } p.tube(name, 'caliper', plus(c, X, f * .034), plus(c, [f * .034, .055, -.045]), .004, 4); }
     for (const a of p.lod === 2 ? [0, 2.1] : [.5, 2.6, 4.7]) p.tube(name, bright, plus(c, Y, -.10), plus(c, [.115 * cos(a), -.32, .115 * sin(a)]), .003, 3); p.lathe(name, 'brass', plus(c, Y, -.37), Y, [[0, .001], [.012, .070], [.050, .118], [.055, .120], [.050, .112], [.016, .066], [.006, .001]], n);

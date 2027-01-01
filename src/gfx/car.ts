@@ -270,39 +270,6 @@ ${GHOST}
     if (layer >= 0) { vec4 c = texture(uCols, vec3(vUV, float(layer))), t = texture(uBumps, vec3(vUV, float(layer))); if (kind == KIND_MESH && c.a < 0.35 + 0.3 * ign(gl_FragCoord.xy + 7.0)) discard; if (print && uTripInk[2].w != 0.0 && layer == int(uTripInk[3].w)) c.rgb = uTripInk[2].w > 0.0 ? tripped(vUV, c.rgb, max(length(gx), length(gy))) : rolled(vUV, c.rgb, float(layer), gx, gy); if (print && uRed[0].x > 0.0 && layer == int(uRed[0].w)) c.rgb = reddened(vUV, c.rgb, gx, gy); s.albedo *= c.rgb; s.rough = clamp(s.rough * t.b, 0.12, 1.0); n = bumpBy(n, s.rel, vUV, t.rg * 2.0 - 1.0, kind == KIND_INSIDE ? 0.45 : 1.0); if (kind == KIND_INSIDE) s.rough = max(s.rough, 0.5); }
     if (kind == KIND_TYRE && uTyre.x + uTyre.w > 0.0) ${TREAD}
     if (kind == KIND_CLOTH) { float h = creases(vRest), px = length(fwidth(vRest)), weave = (vnoise3(vRest * 1300.0) - 0.5) * (1.0 - smoothstep(0.0003, 0.0009, px)); n = dent(n, s.rel, h + weave * 0.00012); float f = saturate(h * 125.0); s.albedo = (mix(s.albedo, vec3(luma(s.albedo)), 0.30) * 0.85 + 0.005) * (0.74 + 0.34 * f) * (1.0 + weave * 0.35); s.ao *= 0.80 + 0.20 * f; s.rough = 0.92; }
-    // Moulded optics have a face even when the lamps are off. Pitch in metres so a
-    // little bike lamp and a whole bank on a rally car catch the same broken highlights.
-    vec2 lens = vRest.xy;
-    if (kind >= ${KIND.head} && kind <= ${KIND.indicator}) {
-      // The repeaters on the wings face across the car.
-      vec3 facing = abs(qinv(uBodyQuat, s.geo));
-      if (facing.x > facing.z) lens.x = vRest.z;
-      bool white = kind == ${KIND.head} || kind == ${KIND.drive};
-      vec2 pitch = white ? vec2(.011,.024) : vec2(.0125);
-      vec2 q = lens / pitch;
-      float near = 1.0 - smoothstep(.20,.67,max(fwidth(q.x),fwidth(q.y)));
-      vec2 facet = 2.0 * fract(q) - 1.0;
-      float prism = (1.0 - facet.x * facet.x) * (1.0 - facet.y * facet.y);
-      n = dent(n, s.rel, near * prism * (white ? .00043 : .00064));
-      float strength = near * (layer >= 0 ? .5 : 1.0);
-      s.albedo *= 1.0 + strength * ((white ? .32 : .44) * prism - .18);
-      s.rough = mix(s.rough, .25 - .12 * prism, .68 * strength);
-    }
-    if (kind == KIND_DISC || kind == KIND_RIM) {
-      // Circular tool marks in the turned metal. They stay centred on a steering or moving hub.
-      vec3 hub = part(int(vWhat.x), 4).xyz;
-      float radius = length(vRest.yz - hub.yz);
-      float face = smoothstep(.52,.94,abs(qinv(uBodyQuat, n).x));
-      float finish = face * (1.0 - smoothstep(.0014,.0048,fwidth(radius)));
-      float lathe = sin(1040.0 * radius + .78 * sin(radius * 296.0));
-      if (kind == KIND_DISC) {
-        s.rough = mix(s.rough, .36 + .085 * lathe, finish);
-        s.albedo *= 1.0 + finish * (.095 * lathe - .045);
-      } else {
-        float polish = finish * metal * smoothstep(.045,.132,radius);
-        s.rough = max(.12, s.rough - polish * (.045 + .042 * lathe));
-      }
-    }
     float chip = 0.0;
     if (kind == KIND_PAINT) { vec4 l = texture(uLivery, vUV); s.albedo = l.rgb * mix(0.80, 1.0, l.a); metal = l.a; s.rough = mix(0.42, 0.20, metal); if (uLook.y > 0.5) { vec2 t = texture(uFine, vUV).rg * 2.0 - 1.0; if (dot(t, t) > 0.0004) n = bumpBy(n, s.rel, vUV, t, 0.8); }
       for (int k = 0; k < uDotN; k++) { float d = distance(vRest, uDots[k].xyz), e = max(length(fwidth(vRest)), 0.002), on = smoothstep(uDots[k].w + e, uDots[k].w - e, d); s.albedo = mix(s.albedo, vec3(0.012), on); metal *= 1.0 - on; }
@@ -347,7 +314,7 @@ ${GHOST}
     float light = kind >= 2 && kind <= 5 ? part(uGlow[0], kind - 2) * (kind <= 3 ? smoothstep(-0.05, 0.45, qinv(uBodyQuat, normalize(s.rel)).z) : 1.0) /* a head lamp seen from behind is dark plastic */ : kind == 6 || kind == 7 ? part(uGlow[1], kind - 6) : 0.0;
     if (kind == KIND_DISC && uGlow[1].z > 0.02) { s.model = MODEL_GLOW; s.albedo = vec3(1.0, 0.16, 0.02); s.param = uGlow[1].z * 0.05; return; }
     float ink = max(s.albedo.r, max(s.albedo.g, s.albedo.b)); if (dial > 0.0 && ink > 0.10) { /* instruments lit from behind when the lamps are on in the dark: figures and needles, not the black between them */ float want = dial * smoothstep(0.10, 0.17, ink) / 64.0, whole = clamp(ceil(want * 512.0), 1.0, 400.0) / 512.0; s.model = MODEL_GLOW; s.param = whole; s.albedo = min(vec3(1.0), s.albedo * vec3(1.0, 0.78, 0.52) * want / whole); return; }
-    if (light > 0.0) { s.model = MODEL_GLOW; float want = min(0.99, light / 64.0) * (1.0 - mud * 0.8); if (kind != 2 && kind != 3) { /* moulded glass: small prisms, and the bulb shining through them */ vec2 q = lens / 0.0125, f = abs(fract(q) - 0.5) * 2.0; float w = saturate(1.5 - length(fwidth(q)) * 1.6), rib = 0.62 + 0.62 * (1.0 - f.x * f.x) * (1.0 - f.y * f.y); float bulb = 0.55 + 0.75 * sq(sin(0.6 - abs(vRest.x) * 26.0)); /* the same left and right */ want *= mix(1.0, rib, w) * bulb; }
+    if (light > 0.0) { s.model = MODEL_GLOW; float want = min(0.99, light / 64.0) * (1.0 - mud * 0.8); if (kind != 2 && kind != 3) { /* moulded glass: small prisms, and the bulb shining through them */ vec2 q = vec2(vRest.x, vRest.y) / 0.0125, f = abs(fract(q) - 0.5) * 2.0; float w = saturate(1.5 - length(fwidth(q)) * 1.6), rib = 0.62 + 0.62 * (1.0 - f.x * f.x) * (1.0 - f.y * f.y); float bulb = 0.55 + 0.75 * sq(sin(0.6 - abs(vRest.x) * 26.0)); /* the same left and right */ want *= mix(1.0, rib, w) * bulb; }
       float whole = clamp(ceil(want * 512.0), 1.0, 506.0) / 512.0; s.param = whole; /* the picture keeps steps of 1/512: a dim tail lamp at night would fall to nothing, so the colour carries the rest */
       s.albedo = (kind == 4 || kind == 5 ? vec3(1.0, 0.016, 0.006) : kind == 7 ? vec3(1.0, 0.36, 0.02) : vec3(1.0, 0.90, 0.72)) * min(1.0, want / whole); return; }
     // the lacquer: param holds how clean it is, in the upper half when the base underneath is metal
@@ -657,7 +624,7 @@ export class Car implements Drawable {
     if (m.id === 'soletrader' && m.crew?.length) skin(m.crew[1], materials, m.names.indexOf('nut'));
     const at = rig.pos, was = rig.was, pe = this.r.view.prevPos; p.t('uParts', rig.table).f('uAt', at[0] - eye[0], at[1] - eye[1], at[2] - eye[2], this.scraped && !ghost ? 1 : 0).f('uWas', was[0] - pe[0], was[1] - pe[1], was[2] - pe[2], 0).f('uBodyQuat', ...rig.quat).v('uMat', materials).f('uDirt', ...(ghost ? [0, 0, 0, 0] : this.dirt) as [number, number, number, number]).f('uDirtCol', ...this.dirtColor, ghost ? 0.18 / this.r.air.exposure : 0).v('uDent', ghost ? NONE : this.dents).f('uTyre', round ? (m.fitted ? 3 : 4) : plain ? 0 : this.tyres[0], m.tread[0], m.tread[1], m.springs ? 2 : plain ? 0 : this.tyres[1]).f('uTyreBack', m.tread[2], m.tread[3]);
     if (!ghost) { this.lampGlow.set(rig.blur, 8); p.v('uGlow', this.lampGlow); } else { GHOST_GLOW.set(rig.blur, 8); p.v('uGlow', GHOST_GLOW); }
-    p.v('uRed', this.red).v('uTripAt', this.trip.at).v('uTripInk', this.trip.ink).t('uLivery', m.livery).t('uFine', m.paintBumps ?? m.livery).t('uCols', m.colors).t('uBumps', m.bumps).v('uDots', m.dots).i('uDotN', ghost || !CAR_SPEC[m.id].dots ? 0 : Math.min(MOST_DOTS, this.dots)).f('uLook', ghost ? this.ghostLook() : 0, m.paintRelief ? 1 : 0, ghost ? 0 : this.snow);
+    p.v('uRed', this.red).v('uTripAt', this.trip.at).v('uTripInk', this.trip.ink).t('uLivery', m.livery).t('uFine', m.paintBumps ?? m.livery).t('uCols', m.colors).t('uBumps', m.bumps).v('uDots', m.dots).i('uDotN', ghost || !CAR_SPEC[m.id].dots ? 0 : Math.min(MOST_DOTS, this.dots)).f('uLook', ghost ? this.ghostLook() : 0, m.paintBumps ? 1 : 0, ghost ? 0 : this.snow);
   }
   /** how much of the ghost one sees: less and less when it is right beside or inside one's own car */
   private ghostLook() { const a = (this.mine ?? this).rig.pos, b = (this.mine ? this.rig : this.ghostRig).pos, d = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); return 0.10 + 0.80 * Math.min(1, Math.max(0, (d - 2.5) / 9)); }

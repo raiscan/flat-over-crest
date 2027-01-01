@@ -14,31 +14,7 @@ F, whole, WELL, SCREEN, GLASS = C.F, C.whole, C.WELL, C.SCREEN, C.GLASS
 ROUND = solid(lambda x, y: 1.448 - .028 * (x / .65) ** 2 - .010 * ((y + .6) / 1.8) ** 2, lambda y, z: .772 - .020 * (y / 2.) ** 2 - .235 * C.UP(z), C.screen, C.gate, lambda x, y: .50 + 0 * y, .055, .14)
 def CAB(x, y, z): return join(C.lower(x, y, z), ROUND(x, y, z), .022)      # the body without its arches, rounder at the edge of the roof: the cabin is lined with it
 def body(h): return C.body(h, real=True)
-def fittings(add):
-    C.bits(add, real=True)
-    # Low radiator with pressed horizontal slats and a pair of square brake
-    # ducts, all bolted to the bumper. Keep the tow eye on the right clear.
-    def panel(key, x, y, w, h, depth):
-        m = block((x, y, .296), (w, h, depth), .003, (1, 0, 0), (0, 0, 1), r=.014)
-        add('bumper_F/' + key, twin(m) if x else m)
-    for x, y, w in ((0, 2.166, .343), (.612, 2.153, .092)):
-        panel('metal_dark', x, y, w, .066, .016)
-        panel('dark', x, y + .016, w - .010, .055, .004)
-        for z in (.265, .295, .325):
-            fin = sweep([(x - w + .012, y + .023, z), (x + w - .012, y + .023, z)],
-                        [(-.005, -.005), (.006, -.003), (.006, .002), (-.005, .005)])
-            add('bumper_F/metal_dark', twin(fin) if x else fin)
-    for x in (.104, .238):
-        add('bumper_F/metal_dark', twin(tube([(x, 2.190, .237), (x, 2.190, .355)], .005, 6)))
-    # The alloy channel around the grille ends at the amber indicators.
-    add('bumper_F/chrome', ring_tube([(x, 2.141, .678 + z)
-                                      for x, z in rrect(.282, .084, .012, 4)], .006, 8))
-    # A water deflector sits at the head of the long opening tailgate.
-    add('bootlid/trim', sweep([(-.548, -2.386, 1.397), (0, -2.414, 1.421), (.548, -2.386, 1.397)],
-                             [(-.096, -.011), (-.070, -.027), (.098, .014), (.100, .026), (.077, .026)]))
-
-
-def bits(): return real(fittings, {'rack': 'body', 'parcel_3/white': 'parcel_3/interior/white'})
+def bits(): return real(lambda add: C.bits(add, real=True), {'rack': 'body', 'parcel_3/white': 'parcel_3/interior/white'})
 
 
 LAMPS = dict(taillamp='lamp_tail', brakelamp='lamp_brake', amber='lamp_indicator', white='lamp_reverse')

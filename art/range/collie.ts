@@ -2,23 +2,17 @@
 import { quad } from './quad.ts';
 import { utility, rack } from './utility.ts';
 import { body, bright, dark, pipe, sides } from './motorcycle.ts';
-import { type V, plus, Z, mul } from './press.ts';
+import { type V, plus } from './press.ts';
 
-await quad('collie', [.333, .735, -1.099], [.41, .766, 1.079], p => {
+await quad('collie', [.333, .735, -1.02], [.41, .766, 1.063], p => {
   utility(p, true);
   rack(p, [0, .977, .918], .521, .224);
-  p.box(body, 'bale', [0, 1.089, -.814], [.714, .249, .364], .044,
-    ([x, y, z]) => [.5 + 1.02 * x + .683 * (z + .814), .5 + (y - 1.089) * 2.17 - (z + .814) * 1.177]);
+  p.box(body, 'straw', [0, 1.089, -.814], [.714, .249, .364], .044);
   for (const s of sides) {
     const x = .212 * s;
-    if (!p.lod) {
-      for (const d of sides) {
-        pipe(p, body, 'twine', [[x, 1.224, -.816], [x + .024 * d, 1.245, -.854], [x + .033 * d, 1.226, -.832], [x, 1.224, -.816], [x + d * .031, 1.221, -.756]], .003, 12, 5);
-      }
-    }
     pipe(p, body, 'twine', [[x, .975, -.638], [x, 1.189, -.62], [x, 1.225, -.7], [x, 1.225, -.942], [x, 1.184, -1.014], [x, .975, -1.004]], .006, 16, 5);
   }
-  if (!p.lod) for (let i = 0; i < 47; i++) {
+  if (p.lod < 2) for (let i = 0; i < 97; i++) {
     const x = .284 * Math.sin(i * 1.71), d = .049 + .036 * Math.sin(i * 9);
     const y = .987 + (i * 23 % 99) * .00219, z = -.974 + (i * 7 % 93) * .00343, straw = i % 3 ? 'hay' : 'straw';
     p.tube(body, straw, [x-d, 1.214, z], [x + d, 1.215, z + .023 * Math.sin(i)], .003, 3);
@@ -26,7 +20,7 @@ await quad('collie', [.333, .735, -1.099], [.41, .766, 1.079], p => {
   }
   for (let i = 0; i < 4; i++) {
     const z = .75 + i * .049;
-    pipe(p, body, 'twine', [[-.274, .991, z], [-.47, .992, z], [-.624, .918, z + .008], [-.692, .878, z + .01], [-.701, .77, z + .017], [-.6, .744, z + .05]], .006, 12, 5);
+    pipe(p, body, 'twine', [[-.274, .991, z], [-.47, .978, z], [-.68, .869, z + .01], [-.704, .767, z + .017], [-.6, .744, z + .05]], .006, 12, 5);
   }
   pipe(p, body, 'twine', [[-.675, .834, .82], [-.731, .719, .72], [-.677, .622, .62]], .005, 10, 5);
   p.box(body, dark, [0, .986, -.513], [.193, .053, .139], .018);
@@ -67,12 +61,6 @@ await quad('collie', [.333, .735, -1.099], [.41, .766, 1.079], p => {
   for (const s of sides) {
     const z = .956 + s * .077;
     p.lathe(head, 'coal', [-.219, 1.519, z], [.21, 1, s * .39], [[0, .061], [.065, .054], [.159, .002]], 10);
-    // Inner ear, collar and the little brass disc belonging to the working dog.
-    if (!p.lod) {
-      ball(head, 'calf', [-.248, 1.583, z + s * .023], .016, .051, .029);
-      p.lathe(head, 'hay', [-.273, 1.381, .956 + s * .097], mul(Z, s), [[-.008, .019], [.002, .02], [.004, .014], [.005, .001]], 16);
-      p.tube(head, bright, [-.272, 1.395, .956 + s * .097], [-.263, 1.413, .956 + s * .092], .004, 6);
-    }
     ball(head, 'hay', [-.343, 1.511, z], .025, .02, .015);
     ball(head, 'visor', [-.357, 1.512, z], .015, .017, .015);
     ball(head, 'helmet', [-.367, 1.519, z + s * .009], .005, .005, .005);
@@ -89,13 +77,5 @@ await quad('collie', [.333, .735, -1.099], [.41, .766, 1.079], p => {
   }
   ball(lamb, 'coal', [.357, .261, -.194], .085, .079, .079);
   ball(lamb, 'wool', [.339, .319, -.194], .07, .044, .074);
-  ball(lamb, 'coal', [.423, .24, -.194], .041, .035, .044);
-  for (const s of sides) {
-    ball(lamb, 'helmet', [.412, .286, -.194 + s * .045], .012, .012, .012);
-    if (!p.lod) {
-      ball(lamb, 'visor', [.422, .286, -.194 + s * .048], .007, .009, .008);
-      ball(lamb, 'visor', [.461, .244, -.194 + s * .017], .004, .005, .006);
-      ball(lamb, 'wool', [.374, .335, -.194 + s * .036], .031, .027, .031);
-    }
-  }
-}, 'wax', { bale: { base: [1, 1, 1], textures: { color: 'hay.webp' }, roughness: .93 }, coal: { base: [.012, .013, .018], roughness: .81 }, straw: { base: [.54, .294, .077], roughness: .89 }, hay: { base: [.849, .616, .233], roughness: .88 }, twine: { base: [.017, .305, .991], roughness: .62 } });
+  for (const s of sides) ball(lamb, 'helmet', [.412, .286, -.194 + s * .045], .01, .01, .01);
+}, 'wax', { coal: { base: [.012, .013, .018], roughness: .81 }, straw: { base: [.54, .294, .077], roughness: .89 }, hay: { base: [.849, .616, .233], roughness: .88 }, twine: { base: [.017, .305, .991], roughness: .62 } });
