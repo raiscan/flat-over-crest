@@ -5,7 +5,7 @@ import { DELAY, packets, select, type Bank } from './packets';
 export class Reel {
   private readonly ready;
   constructor(dir: string) {
-    this.ready = Promise.all([fetchBytes(dir + 'radio.mp3').then(bytes => packets(new Uint8Array(bytes))), fetchJSON<Record<string, number[]>>(dir + 'radio.json')]);
+    this.ready = Promise.all([fetchBytes(dir + 'radio.webm').then(bytes => packets(new Uint8Array(bytes))), fetchJSON<Record<string, number[]>>(dir + 'radio.json')]);
   }
   async read(name: string): Promise<Bank> {
     const [track, cuts] = await this.ready;

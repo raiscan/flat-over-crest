@@ -14,7 +14,8 @@ import { makePack, plainOf } from '../src/shared/letters.ts';
 import { CIRCUITS, DUST, CO_DRIVERS, PLACES, type PlaceId } from '../src/contracts.ts';
 import { commonBanks } from '../src/audio/library.ts';
 import { factsOf } from '../src/shared/places.ts';
-import { calls, hasLame, radio } from './recordings.ts';
+import { VOICE_WORDS } from '../src/audio/voice.ts';
+import { calls, encodeReader, hasOpus, radio } from './recordings.ts';
 import { arrange, tour, wardrobe } from './books.ts';
 import { GROUNDS } from '../src/gfx/places.ts';
 import { kindsOf } from '../src/stage/species.ts';
@@ -47,6 +48,7 @@ for (const p of PLACES) {
   const facts = factsOf(p);
   for (const n of [facts?.bed ?? p, facts?.heard?.clip]) if (n) add('audio/' + n + '.mp3');
 }
+for (const old of ['menu', 'results']) known.add(`audio/${old}.mp3`); // the game plays its own scores there now; these are only kept to compare
 const SET = /_(col|nrh|nrm|ra|mat|base|gain)\.(webp|jpg|png)$/;
 let all = walk(A).filter(f => /^ground\//.test(f) && SET.test(f) ? stands.has(f.replace(SET, '')) : !known.has(f) || stands.has(f));
 const places = (f: string) => [...stands.get(f) ?? []].join('-');
@@ -69,7 +71,7 @@ for (const f of [...shapes.keys()].sort()) { const pack = where[f] = woods.get(f
 // a change to one car must not make the player fetch every other car again.
 const MOST = 512, WHOLE = 256 * 2 ** 20, twins: Record<string, string> = {}, print = (b: string | Uint8Array) => createHash('sha256').update(b).digest('hex').slice(0, 16);
 const books: Record<string, Uint8Array> = {}, parts: Record<string, [number, number]> = {};
-const useRadio = !args.includes('--mp3') && hasLame(), recorded = new Set<string>(); if (!useRadio && !args.includes('--mp3')) console.warn('ffmpeg without libmp3lame, or none at all: the co-drivers keep their studio recordings, 20 MB more');
+const useRadio = !args.includes('--mp3') && hasOpus(), recorded = new Set<string>(); if (!useRadio && !args.includes('--mp3')) console.warn('ffmpeg without libopus, or none at all: the co-drivers keep their studio recordings, 50 MB more');
 for (const f of all.filter(f => /^audio\/voices\/[^/]+\/codriver\.json$/.test(f))) {
   const dir = f.slice(0, -'codriver.json'.length), sheet = table(f), take = (name: string) => readFileSync(join(A, dir + name + '.mp3'));
   // A new player needs only the first voice's list. Keep the rest in small groups.
@@ -82,7 +84,8 @@ for (const f of all.filter(f => /^audio\/voices\/[^/]+\/codriver\.json$/.test(f)
     where[dir + 'radio.json'] = index;
     entries[dir + 'radio.json'] = JSON.stringify(encoded.cuts);
     for (const name of Object.keys(encoded.cuts)) recorded.add(dir + name + '.mp3');
-    books[dir + 'radio.mp3'] = encoded.bytes;
+    books[dir + 'radio.webm'] = encoded.bytes;
+    if (sheet[VOICE_WORDS]) { recorded.add(dir + VOICE_WORDS + '.mp3'); books[dir + VOICE_WORDS + '.webm'] = await encodeReader(take(VOICE_WORDS)); }
     continue;
   }
   const bank = await calls(sheet, take, n => 'calls-' + tour(n.split('-')[1]) + '.mp3');

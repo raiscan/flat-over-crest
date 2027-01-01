@@ -1,8 +1,8 @@
 import type { CoDriverId } from '../contracts';
 import { fetchBytes, fetchJSON } from '../shared/files';
-import type { Bank } from './packets';
+import { DELAY, FRAME, packets, select, type Bank, type Track } from './packets';
 import { Reel, shiftOf, trim } from './reel';
-import { wordId } from '../shared/words';
+import { spoken } from '../shared/words';
 
 /** bank -> what is in it, joined clip ids -> where, in seconds. Made by art/audio/codriver/make.py */
 export type VoiceSheet = Record<string, Record<string, [at: number, seconds: number]>>;
@@ -16,11 +16,19 @@ export const VOICE_RANDOM = 'voice-random';
 export const VOICE_WORDS = 'voice-words';
 /** half the memory of the usual 48 kHz; there is nothing above 4 kHz on this radio */
 const RATE = 24000;
+/** seconds in a frame of a recording */
+const TURN = FRAME / 16000;
 
 /** the bank with every call of this stage, or the one for stages nobody has seen before */
 export function stageBank(sheet: VoiceSheet, stage: string): string {
   const bank = 'voice-' + stage, there = bank.replace(/-back$/, '');
   return sheet[bank] ? bank : sheet[there] ? there : VOICE_RANDOM; // the welcome is the same, however one gets there
+}
+
+/** What is open on this road. Nobody has recorded the other way of a stage: the way there has some of its calls, and most of the rest are among those for roads nobody has seen before */
+export function roadBanks(sheet: VoiceSheet, stage: string): string[] {
+  const own = stageBank(sheet, stage);
+  return stage.endsWith('-back') && own !== VOICE_RANDOM && sheet[VOICE_RANDOM] ? [own, VOICE_RANDOM] : [own];
 }
 
 /** words that belong to the one before: a joint in front of them is heard more than others */
@@ -51,7 +59,7 @@ export function planVoice(clips: readonly string[], sheet: VoiceSheet, banks: re
   return out;
 }
 
-/** The recordings of the co-driver who has been chosen. Only the bank of the stage being driven is kept decoded beside the common one. Nothing in here ever throws:
+/** The recordings of the co-driver who has been chosen. Only the banks of the stage being driven are kept decoded beside the common one. Nothing in here ever throws:
  *  what cannot be loaded is said with what is there. */
 export class VoiceBanks {
   private who: CoDriverId = 'rory';
@@ -61,14 +69,14 @@ export class VoiceBanks {
   private bytes = new Map<string, Promise<Bank>>();
   private jobs = new Map<string, Promise<void>>();
   private sound = new Map<string, { buffer: AudioBuffer; shift: number }>();
-  /** the stage bank in use */
-  private stage = '';
+  /** the banks in use beside the common one */
+  private roads: string[] = [];
 
   /** Somebody else gets in: nothing of the last one stays, and what is still on its way comes too late. False if they sat there already. */
   use(who: CoDriverId): boolean {
     if (who === this.who) return false;
     this.reel = undefined;
-    this.who = who; this.sheet = {}; this.sheetJob = undefined; this.stage = '';
+    this.who = who; this.sheet = {}; this.sheetJob = undefined; this.roads = [];
     this.bytes = new Map(); this.jobs = new Map(); this.sound = new Map();
     return true;
   }
@@ -87,7 +95,7 @@ export class VoiceBanks {
 
   /** what is ready now: whole calls first, then ever smaller pieces */
   plan(clips: readonly string[]): VoicePiece[] {
-    return planVoice(clips, this.sheet, [this.stage, VOICE_COMMON].filter(name => this.sound.has(name)));
+    return planVoice(clips, this.sheet, [...this.roads, VOICE_COMMON].filter(name => this.sound.has(name)));
   }
 
   get(piece: VoicePiece): { buffer: AudioBuffer; from: number } | undefined {
@@ -116,16 +124,13 @@ export class VoiceBanks {
       throw error;
     }
     if (bytes !== this.bytes) return;
-    if (stage !== undefined) this.change(stageBank(this.sheet, stage));
-    const names = this.stage ? [VOICE_COMMON, this.stage] : [VOICE_COMMON];
-    await Promise.all(names.map(job));
+    if (stage !== undefined) this.change(roadBanks(this.sheet, stage));
+    await Promise.all([VOICE_COMMON, ...this.roads].map(job));
   }
 
-  private change(bank: string): void {
-    if (bank === this.stage) return;
-    this.sound.delete(this.stage);
-    this.bytes.delete(this.stage);
-    this.stage = bank;
+  private change(banks: string[]): void {
+    for (const old of this.roads) if (!banks.includes(old)) { this.sound.delete(old); this.bytes.delete(old); }
+    this.roads = banks;
   }
 
   private read(name: string): Promise<Bank> {
@@ -151,7 +156,7 @@ export class VoiceBanks {
         const decoded = await decode(ctx, bank.bytes);
         const ready = bank.spans ? await trim(ctx, decoded, bank.spans) : { buffer: decoded, shift: shiftOf(decoded) };
         bytes.delete(name);
-        if (name === VOICE_COMMON || name === this.stage) sound.set(name, ready);
+        if (name === VOICE_COMMON || this.roads.includes(name)) sound.set(name, ready);
       }).finally(() => jobs.delete(name));
       jobs.set(name, job);
     }
@@ -159,20 +164,36 @@ export class VoiceBanks {
   }
 }
 
-/** The words that stand in the menus, read by one voice for everybody. They are fetched when the first one is wanted; whatever has not been recorded is not said. */
+/** a recording of some words, and where in it they are */
+export interface Said { buffer: AudioBuffer; from: number; seconds: number }
+
+/** The words that stand in the menus, read by one voice for everybody. They are fetched when the first one is wanted; whatever has not been recorded is not said.
+ *  In the finished game only the lines of the page that is being read are decoded: all of them together would fill 60 MB and more. */
 export class WordBook {
   private words: VoiceSheet[string] = {};
+  private track?: Track;
   private sound?: { buffer: AudioBuffer; shift: number };
   private job?: Promise<void>;
-  open(ctx: BaseAudioContext): Promise<void> {
+  private open(ctx: BaseAudioContext): Promise<void> {
     return this.job ??= (async () => {
-      const words = (await fetchJSON<VoiceSheet>('audio/voices/rory/codriver.json'))[VOICE_WORDS]; if (!words) return;
-      const buffer = await decode(ctx, await fetchBytes(`audio/voices/rory/${VOICE_WORDS}.mp3`)); this.words = words; this.sound = { buffer, shift: shiftOf(buffer) };
+      const dir = 'audio/voices/rory/', words = (await fetchJSON<VoiceSheet>(dir + 'codriver.json'))[VOICE_WORDS]; if (!words) return;
+      if (globalThis.__PACKS__?.[dir + 'radio.json']) this.track = packets(new Uint8Array(await fetchBytes(dir + VOICE_WORDS + '.webm')));
+      else { const buffer = await decode(ctx, await fetchBytes(dir + VOICE_WORDS + '.mp3')); this.sound = { buffer, shift: shiftOf(buffer) }; }
+      this.words = words;
     })().catch(error => { console.warn('Nobody reads the menus out', error); });
   }
-  find(text: string): { buffer: AudioBuffer; from: number; seconds: number } | undefined {
-    const id = wordId(text), at = this.words[id] ?? (id === 'second-wind' ? this.words.whoopee : undefined);
-    return at && this.sound && { buffer: this.sound.buffer, from: Math.max(0, at[0] + this.sound.shift), seconds: at[1] };
+  /** these texts one after the other, without those that nobody has recorded */
+  async say(ctx: BaseAudioContext, texts: readonly string[]): Promise<Said[]> {
+    await this.open(ctx);
+    const { words, track } = this, spots = texts.flatMap(text => spoken(text, id => !!words[id])).map(id => words[id]); if (!spots.length) return [];
+    if (!track) { const { buffer, shift } = this.sound!; return spots.map(([start, seconds]) => ({ buffer, from: Math.max(0, start + shift), seconds })); }
+    const cuts = [0, 7], starts: number[] = []; let frames = 7; // the tick goes first
+    for (const [start, seconds] of spots) {
+      const from = Math.floor(start / TURN), to = Math.ceil((start + seconds) / TURN + DELAY / FRAME);
+      starts.push(start + (frames - from) * TURN); cuts.push(from, to); frames += to - from;
+    }
+    const { bytes, spans } = select(track, cuts), { buffer, shift } = await trim(ctx, await decode(ctx, bytes), spans!);
+    return spots.map(([, seconds], i) => ({ buffer, from: starts[i] + shift, seconds }));
   }
 }
 

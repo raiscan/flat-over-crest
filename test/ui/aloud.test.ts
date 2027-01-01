@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { close, open, type El } from './page.ts';
 import { DEFAULTS } from '../../src/game/records.ts';
-import { wordId } from '../../src/shared/words.ts';
+import { spoken, wordId } from '../../src/shared/words.ts';
 import { STAGES } from '../../src/stage/stages.ts';
 import { Reader } from '../../src/ui/aloud.ts';
 import type { Ctx, Screen } from '../../src/ui/core.ts';
@@ -15,6 +15,15 @@ beforeAll(open); afterAll(close);
 
 test('a recording is found by its text', () => {
   expect(['Pas de l\u2019Orage', "Pas de l'Orage", 'Norrfjäll', 'Snow!', 'You won it! And with it comes \u2026', '  A bit of both. '].map(wordId)).toEqual(['pas-de-lorage', 'pas-de-lorage', 'norrfjall', 'snow', 'you-won-it-and-with-it-comes', 'a-bit-of-both']);
+});
+
+test('a text nobody has said in one go is put together from its parts, or not said at all', () => {
+  const book = new Set(['hill-help', 'full', 'choose-your-bike', 'its-paint-and-its-tyres', 'dodge-it', 'ease-off-at-yellow', 'snow']), say = (text: string) => spoken(text, id => book.has(id));
+  expect(say('Hill help · Full')).toEqual(['hill-help', 'full']); expect(say('Hill help  ·  Full')).toEqual(['hill-help', 'full']);
+  expect(say('Choose your bike, its paint and its tyres.')).toEqual(['choose-your-bike', 'its-paint-and-its-tyres']);
+  expect(say('Dodge it. Ease off at yellow.')).toEqual(['dodge-it', 'ease-off-at-yellow']); expect(say('Snow!')).toEqual(['snow']);
+  expect(say('Dodge it. Ease off at red.')).toEqual([]); expect(say('Nothing like it')).toEqual([]); expect(say('…')).toEqual([]);
+  book.add('dodge-it-ease-off-at-yellow'); expect(say('Dodge it. Ease off at yellow.')).toEqual(['dodge-it-ease-off-at-yellow']);
 });
 
 /** what is read out on a page: once it has been opened, and after each of these keys */

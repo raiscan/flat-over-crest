@@ -30,7 +30,7 @@ Listening makes up half of the bill and nearly all of the waiting, so let a grap
 `stage.py --ask` only records, which is waiting and not work: all voices side by side first, then the listening. A second run of `stage.py` gives whatever was not understood every time three more takes.
 `stage.py --join` asks for nothing at all: a call that nobody has said is put together from pieces of others that are understood. That is for the day when roads change and there is no money left.
 Three stages for fourteen voices took 1.80 dollars and twenty minutes like that.
-Every voice in the game needs it, or the test finds them unequal. The welcome to a later place (`LOCAL` in `words.py`) lies in the bank of its stages, not in `voice-common`.
+Every voice in the game needs it, or the test finds them unequal. The welcome to a later place (`LOCAL` in `words.py`) lies in the bank of its stages, not in `voice-common`. Circuits and the Dust Run have no bank of their own: their welcomes (`AWAY`) lie at the end of `voice-random`, and `stage.py rory random` makes them without touching the calls in front.
 
 **One hearing proves little.** The recogniser (whisper-large-v3) gets a middling take right four times out of five, so whoever picks by one hearing picks the
 lucky ones. `make.py` hears a take after two different calls that the recogniser knows, and the first that is right three times in a row wins; what gets lost on
@@ -52,7 +52,7 @@ of those there should be none.
 | `audition.py`, `accents.py`, `round4.py`, `judge.py`, `incar.py` | auditions, a second opinion from a model that hears, a mix over engine and gravel |
 | `calls.json`, `random.json` | every call of the fixed stages; how often calls occur on 96 random ones |
 | `before.json` | how long the first voice took for each clip: nobody may take much longer (`slack` in `voices.py`) |
-| `menu.json` | the words of the menus |
+| `menu.json` | the words of the menus; `bun tools/unsaid.ts` lists those that are missing from the recordings, ready to be copied in |
 
 In the game: `src/audio/voice.ts` (which recordings make a message), `mixer.ts` `speak()` (switch, hiss, order).
 A folder `assets/audio/voices/<name>` holds `voice-common.mp3` (single words, remarks, switch, hiss; always there), `voice-<stage id>.mp3` (whole calls, only

@@ -22,7 +22,7 @@ export class El {
   /** only `.class` and `tag`, one inside another, or several of these with commas */
   querySelectorAll(q: string): El[] { const one = (k: El, p: string) => (p[0] === '.' ? k.classList.contains(p.slice(1)) : k.tag === p), is = (k: El) => q.split(', ').some(p => { const way = p.split(' '); if (!one(k, way.pop()!)) return false; let up = k.parentNode; for (const w of way.reverse()) { while (up && !one(up, w)) up = up.parentNode; if (!up) return false; up = up.parentNode; } return true; }); return this.kids.flatMap(k => [...is(k) ? [k] : [], ...k.querySelectorAll(q)]); }
   querySelector(q: string) { return this.querySelectorAll(q)[0] ?? null; }
-  getBoundingClientRect() { return { left: 0, top: 0, width: 100, height: 100 }; } getTotalLength() { return 100; } focus() {} blur() {} scrollIntoView() {}
+  getBoundingClientRect() { return { left: 0, top: 0, width: 100, height: 100 }; } getTotalLength() { return 100; } focus() {} select() {} blur() {} scrollIntoView() {}
   getContext() { return new Proxy({}, { get: () => () => ({ addColorStop() {} }), set: () => true }); }
   scrollTop = 0; offsetTop = 0; offsetWidth = 100; offsetHeight = 100; clientWidth = 1920; clientHeight = 1080;
 }

@@ -11,7 +11,7 @@ import { buildWords } from '../src/shared/build.ts';
 import { addresses, attend, House, near } from './home.ts';
 import { MADE_OF, buildOf, stampOf } from './stamp.ts';
 
-const TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', txt: 'text/plain; charset=utf-8', md: 'text/plain; charset=utf-8', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', mp3: 'audio/mpeg', woff2: 'font/woff2' };
+const TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', txt: 'text/plain; charset=utf-8', md: 'text/plain; charset=utf-8', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', mp3: 'audio/mpeg', webm: 'audio/webm', woff2: 'font/woff2' };
 
 /** the page learns that somebody here listens to the house for it, or that it has a window of its own (window.ts) */
 const marked = (html: string, own = false) => new Response(html.replace(/<head>/i, `<head><meta name="${own ? 'foc-window' : 'foc-home'}" content="">`), { headers: { 'content-type': TYPES.html, 'cache-control': 'no-store' } });
