@@ -2,7 +2,7 @@
 
     cache/audio/codriver-venv/bin/python art/audio/codriver/stage.py rory noel-1 [--takes 4] [--ask] [--join] [--again right2+overcrest+40]
 
-The stage has to stand in calls.json (tools/calls.ts). Works in cache/audio/codriver/out; then check.py and place.py as always.
+The stage has to stand in calls.json (tools/calls.ts), or is `random`: then the welcomes to the circuits and the Dust Run go to the end of that bank, and nothing else in it changes. Works in cache/audio/codriver/out; then check.py and place.py as always.
 """
 import argparse, json, re, subprocess
 
@@ -10,7 +10,7 @@ import numpy as np
 
 import make, words
 from ears import RATE
-from make import CACHE, OUT, Studio, pack, sounds
+from make import CACHE, OUT, Studio, append, pack, sounds
 from radio import loudness
 from speak import allowed, used
 from voices import LOUD, VOICES, kind
@@ -20,7 +20,7 @@ EXTRA = {'noel': ' It is Christmas Eve, it snows, and fairy lights hang in the t
 
 def main():
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0]); p.add_argument('voice', choices=VOICES); p.add_argument('stage'); p.add_argument('--takes', type=int, default=4); p.add_argument('--rounds', type=int, default=2); p.add_argument('--ask', action='store_true', help='only record the first takes, listen later: that is waiting, not work'); p.add_argument('--join', action='store_true', help='asks for nothing: a call that nobody has said is put together from well understood pieces of others'); p.add_argument('--again', nargs='*', default=[], help='calls of this stage whose takes are all no good: they are thrown away, and he says them anew'); a = p.parse_args(); money = used()
-    studio = Studio(a.voice); studio.voice.extra = EXTRA.get(a.stage.split('-')[0], ''); sheet = json.loads((OUT / a.voice / 'codriver.json').read_text()); studio.keys = keys = [k for k in dict.fromkeys(words.fixed()[a.stage]) if k not in sheet['voice-common']]
+    studio = Studio(a.voice); studio.voice.extra = EXTRA.get(a.stage.split('-')[0], ''); sheet = json.loads((OUT / a.voice / 'codriver.json').read_text()); studio.keys = keys = [k for k in dict.fromkeys(words.AWAY if a.stage == 'random' else words.fixed()[a.stage]) if k not in sheet['voice-common']]
     for k in a.again: assert k in keys, k; print('  thrown away:', k, len(studio.takes.all.pop(k, [])), 'takes')
     need = {k: a.takes for k in keys if not studio.takes.all.get(k) and not a.join}; say = studio.voice.phrase; print(f'{a.voice} {a.stage}: {len(keys)} pieces beside the common ones, new: {[say(k) for k in need]}; {allowed():.2f} dollars allowed', flush=True)
     if allowed() < 0.005 * len(need): raise SystemExit('not enough money for this stage')
@@ -37,7 +37,7 @@ def main():
         studio.keys = list(dict.fromkeys([*keys, *inside])); got, _ = studio.best()
     good = sounds(studio, got)
     if (gone := [k for k in keys if k not in good]): raise SystemExit(f'nobody says {gone}')
-    bank = f'voice-{a.stage}'; print(f'  packed: %.0f s, %d bytes' % pack(bank, {k: good[k] for k in keys}, sheet, OUT / a.voice)); (OUT / a.voice / 'codriver.json').write_text(json.dumps(sheet, separators=(',', ':'), ensure_ascii=False) + '\n')
+    bank = f'voice-{a.stage}'; print(f'  packed: %.0f s, %d bytes' % (append if a.stage == 'random' else pack)(bank, {k: good[k] for k in keys}, sheet, OUT / a.voice)); (OUT / a.voice / 'codriver.json').write_text(json.dumps(sheet, separators=(',', ':'), ensure_ascii=False) + '\n')
 
     # as loud as the other stages? the plan says how much louder a hairpin is than an easy call
     def level_(name):

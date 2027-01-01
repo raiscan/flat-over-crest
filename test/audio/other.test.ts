@@ -319,14 +319,11 @@ test('one closing of the cushion in slow motion, and a fresh sound after a seek'
   shed.retire(time);
 });
 
-test('read the push bike out with a word already in the book until its name is recorded', async () => {
-  const words = (await Bun.file('assets/audio/voices/rory/codriver.json').json())['voice-words'];
-  const book = new WordBook();
-  Object.assign(book, { words, sound: { buffer: {}, shift: 0 } });
-  expect(book.find('Whoopee')).toBeDefined();
-  expect(book.find('Second Wind')).toEqual(book.find('Whoopee'));
-  words['second-wind'] = [1, 2];
-  expect(book.find('Second Wind')?.seconds).toBe(2);
+test('the reader says a name, a line made of parts, and leaves out what nobody has recorded', async () => {
+  const words = (await Bun.file('assets/audio/voices/rory/codriver.json').json())['voice-words'], book = new WordBook();
+  Object.assign(book, { words, sound: { buffer: {}, shift: 0 }, job: Promise.resolve() });
+  const said = await book.say({} as BaseAudioContext, ['Second Wind', 'nobody has ever said this', 'Ghost · On']);
+  expect(said.map(s => s.from)).toEqual(['second-wind', 'ghost', 'on'].map(id => words[id][0]));
 });
 
 test('the point where the rider got off cannot pump or open the valve', async () => {

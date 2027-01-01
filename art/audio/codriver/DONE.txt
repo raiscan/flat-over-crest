@@ -52,3 +52,17 @@ declan: 26 December 21:46 UTC, early 0.48, 565 of 608 clips understood at one he
 veikko: 26 December 21:46 UTC, early 0.49, 589 of 608 clips understood at one hearing, calls 6.53 MB, hello 32 kB
 penny: 26 December 21:46 UTC, early 0.49, 603 of 608 clips understood at one hearing, calls 6.52 MB, hello 29 kB
 nigel: 26 December 21:46 UTC, early 0.48, 598 of 608 clips understood at one hearing, calls 6.52 MB, hello 34 kB
+arthur: 01 January 12:29 UTC, early 0.33, 575 of 608 clips understood at one hearing, calls 6.11 MB, hello 31 kB
+dai: 01 January 12:29 UTC, early 0.40, 484 of 608 clips understood at one hearing, calls 6.43 MB, hello 40 kB
+declan: 01 January 12:29 UTC, early 0.48, 565 of 608 clips understood at one hearing, calls 6.55 MB, hello 38 kB
+fabian: 01 January 12:30 UTC, early 0.40, 595 of 608 clips understood at one hearing, calls 6.43 MB, hello 29 kB
+gran: 01 January 12:30 UTC, early 0.58, 521 of 608 clips understood at one hearing, calls 6.95 MB, hello 35 kB
+gravel: 01 January 12:30 UTC, early 0.21, 562 of 608 clips understood at one hearing, calls 5.72 MB, hello 29 kB
+hamish: 01 January 12:30 UTC, early 0.29, 587 of 608 clips understood at one hearing, calls 5.99 MB, hello 33 kB
+isla: 01 January 12:30 UTC, early 0.31, 580 of 608 clips understood at one hearing, calls 6.05 MB, hello 23 kB
+monty: 01 January 12:30 UTC, early 0.29, 597 of 608 clips understood at one hearing, calls 6.01 MB, hello 27 kB
+nigel: 01 January 12:30 UTC, early 0.48, 598 of 608 clips understood at one hearing, calls 6.66 MB, hello 34 kB
+penny: 01 January 12:30 UTC, early 0.49, 603 of 608 clips understood at one hearing, calls 6.66 MB, hello 29 kB
+ravi: 01 January 12:30 UTC, early 0.14, 597 of 608 clips understood at one hearing, calls 5.56 MB, hello 29 kB
+rory: 01 January 12:30 UTC, early 0.28, 557 of 608 clips understood at one hearing, calls 5.93 MB, hello 31 kB, 781 menu words 4.99 MB
+veikko: 01 January 12:30 UTC, early 0.49, 589 of 608 clips understood at one hearing, calls 6.65 MB, hello 32 kB

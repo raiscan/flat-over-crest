@@ -33,7 +33,12 @@ LINES = {
 LOCAL = {'welcome_noel': "Welcome to Santa's Wood. Merry Christmas!", 'welcome_savanna': 'Welcome to Tembo Plains. Elephants go first.', 'welcome_coast': 'Welcome to Carrick Head. Mind the sheep.', 'welcome_lava': "Welcome to Eldvik. Don't touch the lava!",
          'welcome_sakura': "Welcome to Hanamori. It's raining blossom!",
          'welcome_outback': 'Welcome to Thirsty Downs. Mind the kangaroos!', 'welcome_island': 'The island lap. Mind the walls!'}
-LINES |= LOCAL; COMMON = [k for k in (*SINGLES, *LINES) if k not in LOCAL]
+# the circuits and the Dust Run have no bank of their own: these lie in the one for random stages, which those roads open anyway. The name and a few words, for they are in there for everybody
+AWAY = {'welcome_soggy': 'Soggy Bottom. Mind the ducks!', 'welcome_moose': 'Moose Loop. Wave to the moose!', 'welcome_croc': "Croc Pit. Don't wake him up!", 'welcome_turnip': "Turnip Market. That's a BIG turnip!",
+        'welcome_globe': 'Snow Globe. Round the big tree!', 'welcome_kettle': "The Kettle. Don't fall in the fire!", 'welcome_chateau': 'The Château. Very fancy!', 'welcome_pass': 'The Pass. Up and over!',
+        'welcome_ferry': 'The Night Ferry. Lights on!', 'welcome_gorge': 'The Gorge. Look at those rocks!', 'welcome_dunes': 'First Dunes. Sand everywhere!', 'welcome_salt': 'The Big Nothing. Nothing at all!',
+        'welcome_storm': 'The Storm. Hold on to your hat!', 'welcome_medina': 'The Mud City. Mind the walls!'}
+LINES |= LOCAL | AWAY; COMMON = [k for k in (*SINGLES, *LINES) if k not in LOCAL and k not in AWAY]
 
 
 def phrase(key):

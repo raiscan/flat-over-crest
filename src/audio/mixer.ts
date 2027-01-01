@@ -654,13 +654,13 @@ export class RallyAudio {
   /** What stands on a page, for whoever is still learning to read: of these texts the recorded ones, one after the other, once the co-driver has finished. No texts: silence. */
   read(texts: readonly string[]): void {
     const turn = ++this.page; if (this.aside?.page) this.hush();
-    if (texts.length) void this.library.words.open(this.ctx).then(() => {
-      const found = texts.flatMap(text => this.library.words.find(text) ?? []); if (turn !== this.page || !found.length || this.hidden || !this.voiceLevel) return;
+    if (texts.length) void this.library.words.say(this.ctx, texts).then(found => {
+      if (turn !== this.page || !found.length || this.hidden || !this.voiceLevel) return;
       const time = this.now(); if (this.aside && time - this.aside.since < 0.6) return; // a co-driver who has just been picked says the name themselves
       this.hush(); const group = gain(this.ctx, this.buses.voice, 1); let next = Math.max(time + 0.02, this.voiceUntil), last: AudioBufferSourceNode | undefined;
       for (const { buffer, from, seconds } of found) { last = this.ctx.createBufferSource(); last.buffer = buffer; last.connect(group); last.start(next, from, seconds); next += seconds + 0.16; }
       this.voiceGroup(group, last, time, next, 0.5); this.aside = { group, page: true, since: time };
-    });
+    }).catch((error: unknown) => console.warn('This page is not read out', error));
   }
 
   setHorn(kind: HornKind): void { this.hornKind = kind; }

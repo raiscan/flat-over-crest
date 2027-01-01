@@ -66,7 +66,10 @@ LINES |= {
              'air1': 'The road is down THERE!', 'air2': 'Please. Cars do not fly.'},
 }
 
-# the welcomes to the places that came later; who has none here says the one of words.LOCAL
+# the welcomes to the places that came later; who has none here says the one of words.LOCAL or words.AWAY
+def greet(who, said): LINES[who].update({(k := f'welcome_{place}'): words.LINES[k].split('.')[0] + ('! ' if who in ('dai', 'fabian') else '. ') + text for place, text in said.items()})
+
+
 for who, said in {
     'arthur': {'sakura': 'They know their tea here.'},
     'gravel': {'savanna': 'Big cats out here, you know.', 'coast': 'Sea breeze, yeah? Easy.', 'lava': 'This one is hot, you know!', 'sakura': 'Petals on the bonnet, yeah?', 'outback': 'Kangaroos, yeah? Man can bounce!', 'island': 'One big lap, yeah? Run it!'},
@@ -80,7 +83,35 @@ for who, said in {
     'ravi': {'noel': 'Merry Christmas. Please brake.', 'savanna': 'That is an elephant. Please.', 'coast': 'The sea is not a road.', 'lava': 'That is lava. Please, no.', 'sakura': 'Please do not hit a tree.', 'outback': 'That log has teeth. Please.', 'island': 'The walls are very hard.'},
     'penny': {'noel': "Let's beat the sleigh!", 'savanna': 'Faster than a cheetah!', 'coast': 'Full speed along the sea!', 'lava': 'This place is on FIRE!', 'sakura': 'Lovely trees. Now, faster!', 'outback': 'Race you, kangaroos!', 'island': 'At last, a proper long one!'},
     'nigel': {'noel': 'Merry Christmas! At EASE!', 'savanna': 'Elephants, stand ASIDE!', 'coast': 'Sheep, stand CLEAR!', 'lava': 'Nobody touches the LAVA!', 'sakura': 'Chin up! Eyes on the ROAD!', 'outback': 'Kangaroos, stop BOUNCING!', 'island': 'One lap! No DAWDLING!'},
-}.items(): LINES[who].update({f'welcome_{place}': words.LOCAL[f'welcome_{place}'].split('.')[0] + ('! ' if who in ('dai', 'fabian') else '. ') + text for place, text in said.items()})
+}.items(): greet(who, said)
+
+# and to the circuits and the Dust Run
+for who, said in {
+    'arthur': {'soggy': 'Wellies on, then.', 'moose': 'Moose looks unimpressed. Same here.', 'croc': 'Bridge looks sound enough.', 'turnip': "Now that's a turnip.", 'globe': "Workshop's open. Mind the elves.", 'kettle': 'Nearly as hot as me tea.', 'chateau': 'Bit grand for us.',
+               'pass': "Bit nippy. I've a flask.", 'ferry': 'Never spilled a drop.', 'gorge': 'Big old rocks, them.', 'dunes': 'Sand in me sandwiches.', 'salt': 'Nowt here. Lovely.', 'storm': 'Bit of a breeze.', 'medina': 'Mind the corners.'},
+    'gravel': {'soggy': 'Mud on the beat, yeah?', 'moose': 'Moose in the front row!', 'croc': 'That log is smiling, you know!', 'turnip': 'Big up the turnip!', 'globe': 'Snow on the decks, yeah?', 'kettle': 'Hole full of fire, you know!', 'chateau': 'Proper posh, this.',
+               'pass': 'Up we go, yeah? Easy.', 'ferry': 'Night shift. Lights on!', 'gorge': 'Red rock, big echo!', 'dunes': 'Sand in the speakers, yeah?', 'salt': 'All flat. All gas!', 'storm': "Can't see. Just listen, yeah?", 'medina': 'Tight streets. Tight rhymes!'},
+    'declan': {'soggy': "I've me good shoes on!", 'moose': 'The moose is waving at us!', 'croc': 'That croc is only yawning. I hope!', 'turnip': "I'll have chips with that!", 'globe': "Straight through Santa's shed!", 'kettle': 'Who wants toast?', 'chateau': 'I left me crown at home!',
+               'pass': 'I can see me house from here!', 'ferry': "I'm wide awake! Are you?", 'gorge': "It's all gone red!", 'dunes': 'Did you bring a bucket?', 'salt': "Well, there's nothing here at all!", 'storm': 'Is somebody hoovering?', 'medina': 'Who built this out of mud?'},
+    'hamish': {'soggy': 'Get stuck in to that mud!', 'moose': 'Say hello to the moose!', 'croc': 'Keep off that log!', 'turnip': 'Och, what a neep!', 'globe': 'Round the big tree we go!', 'kettle': 'Mind that fire!', 'chateau': 'A wee castle for us!',
+               'pass': 'Up and over we go!', 'ferry': 'Off the boat and away!', 'gorge': 'Listen to that echo!', 'dunes': "That's a big beach!", 'salt': 'Nothing in the way! Go!', 'storm': 'Just a wee breeze!', 'medina': "Breathe in! It's narrow!"},
+    'isla': {'soggy': 'Look at all the ducks!', 'moose': 'A moose! A real moose!', 'croc': 'Is that log yawning?', 'turnip': "It's a GIANT turnip!", 'globe': "It's like a snow globe!", 'kettle': "There's fire in the middle!", 'chateau': "It's all sparkly!",
+             'pass': "We're so high up!", 'ferry': 'Look at the stars!', 'gorge': 'The rocks are so red!', 'dunes': 'Sand! Sand everywhere!', 'salt': 'It goes on for EVER!', 'storm': 'Here comes the dust!', 'medina': 'The walls are so close!'},
+    'monty': {'soggy': "One's shoes are ruined.", 'moose': 'Good morning, moose!', 'croc': 'I say, that log has teeth.', 'turnip': 'What a splendid vegetable!', 'globe': 'Frightfully pretty.', 'kettle': 'Somebody put the tea on.', 'chateau': 'Ah. Just like home.',
+              'pass': 'Rather a steep driveway.', 'ferry': 'Past my bedtime, I fear.', 'gorge': 'How terribly red!', 'dunes': 'One ought to have brought a deckchair.', 'salt': 'Plenty of room to park.', 'storm': 'There goes my hat!', 'medina': 'Do mind the walls, old thing.'},
+    'gran': {'soggy': 'Mind the ducks, dear!', 'moose': 'Ooh, hello, moose!', 'croc': "That's a big handbag, dear!", 'turnip': "I'd need a bigger pot!", 'globe': 'Ooh, just like my mantelpiece!', 'kettle': 'Ooh, put the tea on!', 'chateau': 'Ooh, ever so posh, dear!',
+             'pass': "I've brought a blanket, dear.", 'ferry': 'Way past my bedtime! Lovely!', 'gorge': 'Ooh, what lovely rocks!', 'dunes': 'Sand in my slippers, dear!', 'salt': 'Ooh, I can see for miles!', 'storm': 'Hold on to your hat, dear!', 'medina': 'Just like my old street!'},
+    'dai': {'soggy': 'MUD! Glorious mud!', 'moose': "There's a handsome moose!", 'croc': 'That log has TEETH, boyo!', 'turnip': 'What a VEGETABLE!', 'globe': 'Snow! Like a Christmas choir!', 'kettle': "FIRE! Like a dragon's kettle!", 'chateau': 'A castle fit for KINGS!',
+            'pass': 'Mountains! Like home, boyo!', 'ferry': 'Sing to the STARS, boyo!', 'gorge': 'Hear the echo! GLORIOUS!', 'dunes': 'Sand! Miles of it, look!', 'salt': 'NOTHING! And plenty of it!', 'storm': 'The wind is SINGING, boyo!', 'medina': 'Golden walls! There is lovely!'},
+    'fabian': {'soggy': 'Not in THESE shoes, darling!', 'moose': 'Those antlers! Fabulous!', 'croc': 'A handbag with TEETH!', 'turnip': 'Who is she? HUGE!', 'globe': 'Sparkle, sparkle, darling!', 'kettle': "Ooh, it's STEAMY!", 'chateau': 'Finally, my kind of house!',
+               'pass': 'The sunset! The drama!', 'ferry': 'A cruise, darling! Heaven!', 'gorge': 'Red is SO my colour!', 'dunes': 'My very own beach, darling!', 'salt': 'An empty stage! ALL mine!', 'storm': 'My hair! My poor HAIR!', 'medina': "Gold! Everywhere! I'm home!"},
+    'ravi': {'soggy': 'Please do not splash.', 'moose': 'The moose is watching. Please.', 'croc': 'That is not a log. Please.', 'turnip': 'Please do not hit the turnip.', 'globe': 'That is a house. Please brake.', 'kettle': 'That is a hole. With fire.', 'chateau': 'Please do not touch anything.',
+             'pass': 'Please do not look down.', 'ferry': 'It is dark. Please listen.', 'gorge': 'The rocks are very hard.', 'dunes': 'Sand is also slippery. Please.', 'salt': 'Nothing to hit. Thank you.', 'storm': 'I cannot see. Please slow down.', 'medina': 'The streets are narrow. Please.'},
+    'penny': {'soggy': 'Mud? Flat out!', 'moose': 'Beat the moose!', 'croc': 'Faster than a crocodile!', 'turnip': 'Winner gets the turnip!', 'globe': 'First one round the tree!', 'kettle': 'Too hot to go slowly!', 'chateau': 'Race you to the gate!',
+              'pass': 'First to the top wins!', 'ferry': "No sleeping! Let's race!", 'gorge': 'Bounce it off the rocks!', 'dunes': 'Flat out over the sand!', 'salt': 'Nothing here but SPEED!', 'storm': 'Race the wind!', 'medina': 'Narrow? We still go FAST!'},
+    'nigel': {'soggy': 'Ducks, fall IN!', 'moose': 'Moose, stand to ATTENTION!', 'croc': 'No yawning on PARADE!', 'turnip': 'That turnip is out of LINE!', 'globe': 'Snowflakes, in STEP!', 'kettle': 'Nobody falls in the FIRE!', 'chateau': 'Boots CLEAN, everybody!',
+              'pass': 'Up that hill! At the DOUBLE!', 'ferry': 'Lights ON! Eyes OPEN!', 'gorge': 'No echoes on PARADE!', 'dunes': 'Sand, lie DOWN!', 'salt': 'Nobody here? SPLENDID!', 'storm': 'Wind, stop that at ONCE!', 'medina': 'Single file! Mind the WALLS!'},
+}.items(): greet(who, said)
 
 # what they say when somebody looks for a co-driver: who it is, and one call
 HELLO = {
