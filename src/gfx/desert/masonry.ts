@@ -8,6 +8,9 @@ import type { Drawable, Renderer } from '../renderer.ts';
 import { CRAZED } from '../roads.ts';
 import { bindShadow, compileSurface, type SurfaceDef, type SurfacePrograms } from '../surface.ts';
 import { plough } from './plough.ts';
+import { ferry } from './ferry.ts';
+import { basket, sunshade } from './fittings.ts';
+import { petrol } from './petrol.ts';
 import { paddock } from './paddock.ts';
 
 /** Houses, towers, ships and walls made of plain pieces (src/stage/place/masonry.ts): what they are made of is painted by the shader, metre by metre, so nothing has to be downloaded */
@@ -86,7 +89,7 @@ vec3 dents(vec3 p) { return vec3(vnoise(p.yz) + 0.5 * vnoise(p.zy * 2.7 + 3.0), 
       relief = .009 * bevel + .0025 * grain;
       if (win == 5) {
         // Painted, louvred shutters. Their stiles and rails follow the opening.
-        vec2 u = fract(vUV);
+        vec2 u = vUV;
         float upright = min(abs(abs(u.x-.5)-.43), abs(abs(u.x-.5)-.23));
         float frame = 1.0 - smoothstep(.016,.025,min(upright,abs(abs(u.y-.5)-.32)));
         float blade = fract(p.y / .092);
@@ -115,8 +118,30 @@ vec3 dents(vec3 p) { return vec3(vnoise(p.yz) + 0.5 * vnoise(p.zy * 2.7 + 3.0), 
       c = mix(c, vec3(.17,.075,.035), .72*rust);
       relief = .045 * rib + .001 * n2; r = .49 + .33 * rust;
     }
-    else if (what == 9) { /* cloth in stripes */ float b = step(0.5, fract((p.x + p.y * 0.0) / 0.9)); vec3 k = tone < 0.25 ? vec3(0.50, 0.045, 0.03) : tone < 0.5 ? vec3(0.05, 0.16, 0.34) : tone < 0.75 ? vec3(0.52, 0.30, 0.03) : vec3(0.06, 0.27, 0.15); c = mix(k, vec3(0.62, 0.59, 0.52), b) * (0.85 + 0.25 * n3); r = 0.9; s.model = MODEL_CLOTH; s.param = 0.2; }
-    else if (what == 10) { s.model = MODEL_GLOW; s.albedo = tone < 0.3 ? vec3(1.0, 0.10, 0.04) : tone < 0.6 ? vec3(1.0, 0.62, 0.26) : vec3(1.0, 0.88, 0.66); s.param = min(0.95, max(0.02, uHome * 2.2) / 64.0); return; }
+    else if (what == 9) {
+      // On a drooping awning the same stripe turns over the hem. Follow the fabric,
+      // even on the little shop fronts which face away from the main street.
+      bool shade = win == 6;
+      float stripe = shade ? vUV.x : p.x / .9;
+      float w = min(.22, px * 1.2 + .002);
+      float b = smoothstep(-w,w,.25-abs(fract(stripe-.25)-.5));
+      vec3 k = tone < .25 ? vec3(.50,.045,.03) : tone < .5 ? vec3(.05,.16,.34) : tone < .75 ? vec3(.52,.30,.03) : vec3(.06,.27,.15);
+      c = mix(k,vec3(.78,.71,.55), b) * (.85+.24*n3);
+      if (shade) {
+        float stitch = 1.0 - smoothstep(.006,.013+w,abs(fract(stripe*2.0)-.042));
+        float fold = sin(stripe*12.566 + .8*n1) + .44 * sin(stripe*25.133 + n3);
+        c *= 1.0 + .08 * fold - .24 * stitch * fine - .19 * smoothstep(.97,.99,vUV.y);
+      }
+      r = .9; s.model = MODEL_CLOTH; s.param = .2;
+    }
+    else if (what == 10) {
+      // In full daylight the lamps are unlit. Let the sky light the coloured glass.
+      c = tone < .3 ? vec3(1.0,.10,.04) : tone < .6 ? vec3(1.0,.62,.26) : vec3(1.0,.88,.66);
+      if (uHome > .0) {
+        s.model = MODEL_GLOW; s.albedo = c; s.param = min(.95, uHome * 2.2 / 64.0); return;
+      }
+      c *= .76; r = .23;
+    }
     else if (what == 11) {
       vec2 joint = abs(fract(p / vec2(3.2, 1.6) + .5) - .5) * vec2(3.2,1.6);
       float seam = 1.0 - smoothstep(.002,.014+px,min(joint.x,joint.y));
@@ -132,13 +157,18 @@ vec3 dents(vec3 p) { return vec3(vnoise(p.yz) + 0.5 * vnoise(p.zy * 2.7 + 3.0), 
       s.param = .64; r = .34 + .15 * n3;
     }
     else if (what == ${STUFFS.indexOf('enamel')}) {
-      c = vec3(.73,.735,.71) * (.87 + .12*n3 + .056*n2); r = .24;
+      c = (tone < .3 ? vec3(.56,.024,.015) : vec3(.73,.735,.71)) * (.87 + .12*n3 + .056*n2); r = .24;
     }
     else if (what == ${STUFFS.indexOf('canvas')}) {
       float fold = sin(14.0*p.x + .73*n1 + 1.3*n3) + .3*sin(40.0*p.x + n2);
       float hem = 1.0 - smoothstep(.004, .013 + px, abs(fract(p.x*.61 + seed)-.5));
       c = vec3(.75,.72,.65) * tone * (.88 + n1*.08 + n3*.1 + .05*fold - .18*hem);
       s.model = MODEL_CLOTH; s.param = .26; r = .94;
+    }
+    else if (what == ${STUFFS.indexOf('fruit')} || what == ${STUFFS.indexOf('spice')}) {
+      c = tone < .22 ? vec3(.55,.042,.014) : tone < .59 ? vec3(.84,.205,.013) : tone < .85 ? vec3(.86,.53,.041) : vec3(.23,.34,.042);
+      c *= .84 + .29*n2 + .16*(n1-.5);
+      r = what == ${STUFFS.indexOf('fruit')} ? .34 : .94;
     }
     else if (what == ${STUFFS.indexOf('rubber')}) {
       c = vec3(.022,.021,.020) * (.7 + .8*tone + .3*n1 + .26*n2);
@@ -188,7 +218,7 @@ vec3 dents(vec3 p) { return vec3(vnoise(p.yz) + 0.5 * vnoise(p.zy * 2.7 + 3.0), 
     if (win > 0 && win <= 4 && flat_ < .5) {
       // Same openings on the recessed walls at the road and the flat fronts across the valley.
       vec2 cell = floor(vUV), f = fract(vUV) - .5;
-      vec2 half_ = win == 1 ? vec2(.20,.32) : win == 2 ? vec2(.11,.16) : win == 3 ? vec2(.16,.20) : vec2(.34,.45);
+      vec2 half_ = win == 1 ? vec2(.20,.32) : win == 2 ? vec2(.11,.16) : win == 3 ? vec2(.205,.151) : vec2(.34,.45);
       bool door = win == 1 && cell.y < .5 && (int(cell.x) + int(vWhat.w + .5)) % 3 == 0;
       if (door) { f.y += .15; half_ = vec2(.17,.36); }
       if (win == 4) f.y += .05;
@@ -200,7 +230,13 @@ vec3 dents(vec3 p) { return vec3(vnoise(p.yz) + 0.5 * vnoise(p.zy * 2.7 + 3.0), 
       float opening = 1.0 - smoothstep(-w,w,edge);
       float lip = 1.0 - smoothstep(.024,.036+w,edge);
       float hollow = 1.0 - smoothstep(-.025-w,.004+w,edge);
-      vec3 trim = win == 2 ? mix(c*1.27,vec3(.64,.54,.40),.4) : win == 1 ? vec3(.56,.51,.41) : vec3(.115,.122,.124);
+      bool cabin = win == 2 && what == 5;
+      vec3 trim = cabin ? vec3(.45,.36,.235) : win == 2 ? mix(c*1.27,vec3(.64,.54,.40),.4) : win == 1 ? vec3(.56,.51,.41) : vec3(.115,.122,.124);
+      if (win == 3) {
+        // Two rolled rims around a ship's porthole.
+        float ridge = 1.0 - smoothstep(.004,.010+w,abs(edge-.016));
+        trim = vec3(.11,.125,.14) + ridge * vec3(.27,.28,.29);
+      }
       if (win == 1 && what == 0) c *= 1.0 + .16 * (1.0 - smoothstep(.018,.022+w,abs(fract(vUV.y+.5)-.5))) * step(.5,vUV.y);
       float drip = (1.0 - smoothstep(.0,.065,abs(d.x))) * smoothstep(.0,.10,-half_.y-f.y);
       c *= 1.0 - drip * (.12+.25*n2);
@@ -229,19 +265,26 @@ vec3 dents(vec3 p) { return vec3(vnoise(p.yz) + 0.5 * vnoise(p.zy * 2.7 + 3.0), 
           inside *= 1.0 + (.24 * (rib-.5) - .32 * seam) * fine;
           if (abs(q.y-.32) < .055 && abs(q.x) < .8 && fract(q.x*3.1) > .08) inside = vec3(.035,.046,.053);
           gloss = .47; s.param = .34;
-        } else if (win == 2 && who < .30) {
+        } else if (win == 2 && !cabin && who < .30) {
           float slat = .5 + .5*cos(p.x*48.0), rail = smoothstep(.73,.77,abs(q.y));
           inside = mix(vec3(.105,.060,.030), vec3(.045,.135,.180),step(.17,who)) * (.75+.4*n1) * mix(1.0,.65+.48*slat,fine*(1.0-rail));
           gloss = .77;
         } else {
-          float bar = win == 1 ? 1.0 - smoothstep(.007,.013+w, min(abs(f.x), abs(abs(f.y)-.11))) : .0;
+          // Timber chalets have divided panes. The hot villages use wooden screens
+          // on some openings, with a little daylight showing between the laths.
+          float bar = win == 1 ? 1.0 - smoothstep(.007,.013+w,min(abs(f.x),abs(abs(f.y)-.11))) : .0;
+          if (cabin) bar = 1.0 - smoothstep(.004,.009+w,min(abs(f.x),abs(f.y-.025)));
+          else if (win == 2 && who < .62) {
+            vec2 weave = abs(fract(vec2(q.x+q.y,q.x-q.y)*2.4)-.5);
+            bar = (.8-.35*who) * mix(.27,1.0-smoothstep(.046,.112+3.0*w,min(weave.x,weave.y)),fine);
+          }
           vec3 view = s.rel / max(.2,abs(dot(s.rel,N)));
           vec2 room = q + clamp(.25*vec2(-dot(view.xz,side),view.y),vec2(-.4),vec2(.4));
-          float curtain = win == 1 ? smoothstep(.53,.61,abs(room.x) + .09*sin(room.y*3.1+who*6.0) + .29*(who-.5)) : .0;
+          float curtain = win == 1 || cabin ? smoothstep(.53,.61,abs(room.x) + .09*sin(room.y*3.1+who*6.0) + .29*(who-.5)) : .0;
           float fold = .74 + .26 * sin(room.x * 26.0 + .43 * sin(room.y * 3.7));
-          vec3 pane = win == 2 ? vec3(.030,.020,.014) : mix(vec3(.022,.034,.047), vec3(.084,.125,.148), .19 + .38*who + .33 * smoothstep(-.45,.64,q.y));
+          vec3 pane = win == 2 && !cabin ? vec3(.030,.020,.014) : mix(vec3(.022,.034,.047), vec3(.084,.125,.148), .19 + .38*who + .33 * smoothstep(-.45,.64,q.y));
           inside = mix(mix(pane, vec3(.28,.235,.184)*fold, curtain*.69), trim, bar);
-          gloss = win == 2 ? .9 : mix(.115+.08*who,.60,bar);
+          gloss = win == 2 && !cabin ? .9 : mix(.115+.08*who,.60,bar);
           if (uHome > .001 && who > .62 && opening > .5 && bar < .5) {
             // Lamps stay in the same rooms as the view moves past the street.
             vec2 lamp = room - vec2(.44*(who-.7),.46);
@@ -306,8 +349,11 @@ export class Shell {
     const ledge = (x: number, y: number, r: number, t: number, out: number, kind: number, colour: number, shutter = false) => {
       this.what = [kind, 0, colour, seed];
       sides(x, y, r, t, out);
-      if (shutter) this.what[1] = 5;
-      panel(x, y, r, t, out);
+      if (shutter) {
+        this.what[1] = 5;
+        // Same joinery on the tall town shutters and the half-width mountain ones.
+        this.face([at(x,y,out),at(r,y,out),at(r,t,out),at(x,t,out)], [[.07,.18],[.27,.18],[.27,.82],[.07,.82]]);
+      } else panel(x, y, r, t, out);
     };
     const small = windows === 2, shed = windows === 4, inside = small ? -.24 : shed ? -.22 : -.145;
     for (let row = 0; row < ny; row++) {
@@ -326,8 +372,9 @@ export class Shell {
         const timber = small || material === wood;
         if (!door && !shed) ledge(left - .034, low - .09 / sh, right + .034, low, .135, timber ? wood : stone, timber ? 71 : 177);
         if (door || small || shed) ledge(left - .044, top, right + .044, top + .115 / sh, .095, timber ? wood : stone, 145);
-        if (windows === 1 && !door && material === STUFFS.indexOf('plaster') && seed % 5 < 3 && sw > 2) {
-          for (const x of [left - .23, right + .03]) ledge(x, low + .01, x + .20, top, .064, wood, seed, true);
+        const shutters = windows === 1 && !door && material === STUFFS.indexOf('plaster') && seed % 5 < 3 && sw > 2;
+        if (shutters || (small && material === wood)) {
+          for (const x of [left - half - .03, right + .03]) ledge(x, low + .01, x + half, top, .064, wood, seed, true);
         }
       }
     }
@@ -384,6 +431,10 @@ export class Shell {
     const shape = SHAPES[v[o]!]!, windows = v[o + 2]!, [x, y, z, yaw, W, H, L] = [v[o + 4]!, v[o + 5]!, v[o + 6]!, v[o + 7]!, v[o + 8]!, v[o + 9]!, v[o + 10]!], c = Math.cos(yaw), s = Math.sin(yaw), w = W / 2, l = L / 2;
     this.what = [v[o + 1]!, windows, Math.round(Math.min(1, Math.max(0, v[o + 3]!)) * 255), Math.round(Math.abs(Math.sin(x * 12.9 + z * 78.2 + y)) * 255)];
     const at = (a: number, h: number, b: number): number[] => [x + c * a - s * b, y + h, z - s * a - c * b]; // to the right, up, forwards
+    if (shape === 'wedge' && this.what[0] === STUFFS.indexOf('cloth')) return sunshade(this, at, W, H, L);
+    if (shape === 'basket') return basket(this, at, W, H, L);
+    if (shape === 'deck' || shape === 'lifeboat') return ferry(this, at, shape, W, H, L);
+    if (shape === 'pump' || shape === 'sign') return petrol(this, at, shape, W, H, L);
     if (shape === 'lorry' || shape === 'wheel' || shape === 'marquee') return paddock(this, at, shape, W, H, L);
     const street = shape === 'box' && windows > 0 && windows !== 3 && H >= 2 && Math.min(W, L) > 1.5 ? this.street(x, z, W, L) : null;
     const [ex, ey] = EVERY[windows]!, wall = (a: number[], b: number[], c2: number[], d: number[], wide: number) => {

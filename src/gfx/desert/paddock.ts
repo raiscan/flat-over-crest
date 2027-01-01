@@ -1,22 +1,12 @@
-import { STUFFS, type Stuff } from '../../stage/place/masonry.ts';
 import type { Shell } from './masonry.ts';
-
-type Point = (right: number, up: number, forward: number) => number[];
+import { fittings, type Point } from './fittings.ts';
 
 /** The team lorries and the awnings share the château's scenery batches, including their shadows. */
 export function paddock(m: Shell, origin: Point, shape: 'lorry' | 'wheel' | 'marquee', width: number, height: number, length: number) {
-  const [,, paint, seed] = m.what, team = paint / 255;
+  const team = m.what[2] / 255;
   // The two solid boxes are still the load space and the cab. Work from the floor under the chassis.
   const at: Point = shape === 'lorry' ? (x, y, z) => origin(x, y - 1, z + 1.6) : origin;
-  const finish = (material: Stuff, tone: number) => { m.what = [STUFFS.indexOf(material), 0, Math.round(tone * 255), seed]; };
-  const box = (material: Stuff, tone: number, x: number, y: number, z: number, w: number, h: number, l: number) => {
-    finish(material, tone);
-    const a = x - w / 2, b = x + w / 2, c = y - h / 2, d = y + h / 2, e = z - l / 2, f = z + l / 2;
-    for (const u of [a, b]) m.face([at(u, c, e), at(u, c, f), at(u, d, f), at(u, d, e)]);
-    for (const v of [c, d]) m.face([at(a, v, e), at(b, v, e), at(b, v, f), at(a, v, f)]);
-    for (const t of [e, f]) m.face([at(a, c, t), at(b, c, t), at(b, d, t), at(a, d, t)]);
-  };
-  const steel = (tone: number, x: number, y: number, z: number, w: number, h: number, l: number) => box('alloy', tone, x, y, z, w, h, l);
+  const { box, finish, steel } = fittings(m, at);
 
   if (shape === 'wheel') {
     // The outer face always looks to the right here. The stage turns the two sides separately.

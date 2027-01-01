@@ -4,7 +4,8 @@ import { Shell } from '../../src/gfx/desert/masonry.ts';
 import { Rng } from '../../src/shared/rng.ts';
 import { Collector } from '../../src/stage/scatter.ts';
 import type { Kit } from '../../src/stage/props.ts';
-import { lorry, tent } from '../../src/stage/place/decor.ts';
+import { pump, ship } from '../../src/stage/place/links.ts';
+import { lorry, stall, tent } from '../../src/stage/place/decor.ts';
 import { lorryPart, shipPart } from '../../src/gfx/outback/wrecks.ts';
 import { Mason, PIECE, SHAPES, STUFFS, WINDOWS, type Windows } from '../../src/stage/place/masonry.ts';
 
@@ -125,4 +126,60 @@ test('the wrecks on the dunes and the salt stay inside the spheres used to draw 
     expect(extent).toBeLessThan(max);
     expect(error).toBeLessThan(1e-5);
   }
+});
+
+test('the forecourt and ferry keep their solid outlines and share one batch each', () => {
+  for (const [build, lines, circles, budget] of [[pump, 15, 3, 3600], [ship, 7, 0, 7000]] as const) {
+    const props: PropPlacement[] = [], out = new Collector(), zones: Kit['zones'] = [];
+    const m = new Mason({ props, ground: { height: () => 7 }, rng: new Rng(7), out, zones } as unknown as Kit);
+    build(m, { x: 55, n: 46, yaw: -.7, up: 7 });
+    m.done();
+    expect(out.segments.length).toBe(lines * 7);
+    expect(out.circles.length).toBe(circles * 5);
+    const shell = new Shell();
+    expect(props.length).toBe(1);
+    const path = props[0]!.path!, kinds: string[] = [];
+    for (let i = 0; i < path.length; i += PIECE) {
+      shell.piece(path, i);
+      kinds.push(SHAPES[path[i]!]!);
+    }
+    const [mesh, tags] = shell.done();
+    expect(kinds.filter(k => k === (build === ship ? 'lifeboat' : 'pump'))).toHaveLength(build === ship ? 12 : 2);
+    expect(mesh.index.length / 3).toBeLessThan(budget);
+    expect(mesh.position.every(Number.isFinite)).toBe(true);
+    expect(mesh.index.every(i => i < mesh.position.length / 3)).toBe(true);
+    expect(tags.length).toBe(4 * mesh.position.length / 3);
+    let worst = 0;
+    for (let i = 0; i < mesh.normal.length; i += 3) {
+      worst = Math.max(worst, Math.abs(1-Math.hypot(mesh.normal[i]!,mesh.normal[i+1]!,mesh.normal[i+2]!)));
+    }
+    expect(worst).toBeLessThan(1e-5);
+  }
+});
+
+test('a turned market stall keeps the stripes on the fabric and just the table solid', () => {
+  const props: PropPlacement[] = [], out = new Collector(), zones: Kit['zones'] = [];
+  const rng = new Rng(42);
+  const m = new Mason({ props, ground: { height: () => 0 }, rng, out, zones } as unknown as Kit);
+  stall(m, 10, 20, -.72, rng);
+  m.done();
+  expect(zones).toHaveLength(1);
+  expect(out.segments).toHaveLength(7);
+  expect(out.circles).toHaveLength(0);
+  const path = props[0]!.path!, shell = new Shell();
+  let baskets = 0;
+  for (let i = 0; i < path.length; i += PIECE) {
+    if (SHAPES[path[i]!] === 'basket') baskets++;
+    shell.piece(path, i);
+  }
+  expect(baskets).toBe(3);
+  const [mesh, tags] = shell.done();
+  let stripes = 0, hem = 0;
+  for (let i = 0; i < tags.length; i += 4) if (tags[i] === STUFFS.indexOf('cloth')) {
+    stripes = Math.max(stripes, mesh.uv![i/2]!);
+    hem = Math.max(hem, mesh.uv![i/2+1]!);
+  }
+  expect(stripes).toBeGreaterThan(2);
+  expect(hem).toBeGreaterThan(1);
+  expect(mesh.index.length / 3).toBeLessThan(1500);
 });
