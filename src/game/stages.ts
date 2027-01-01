@@ -5,6 +5,7 @@ import { hillRoad } from '../stage/climb.ts';
 import { referenceTime } from '../sim/index.ts';
 import { spawnWorker } from '../shared/files.ts';
 import { createGround, generateStage } from '../stage/index.ts';
+import { bullring } from '../stage/bullring.ts';
 import { turnedRoad } from '../stage/turn.ts';
 import { makePlan } from '../stage/plan.ts';
 import type { StagePreview } from '../ui/types.ts';
@@ -67,6 +68,10 @@ export class Stages {
         if (!this.pending.quiet) this.report(this.pending.done, label);
       }
     };
+    if (spec.arena) {
+      const stage = bullring(spec);
+      return { stage, ground: createGround(stage), preview: makePreview(stage.road, [], stage.medals) };
+    }
     const stage = await generateStage(spec, (done, label) => report(done * 0.63, label), stop, wanted);
     if (stop.aborted) throw new Error('stopped');
     const ground = createGround(stage);

@@ -1,5 +1,7 @@
 /** Loading, results, the replay bar and photo mode. */
 
+import { BULLS } from '../game/bull.ts';
+import { dodgeResult, ringResult } from './arena.ts';
 import { inShed } from '../shared/shed.ts';
 import { CAR_SPEC, type StageSpec } from '../contracts.ts';
 import { PHOTO_FILTERS, type NavInput, type PhotoFilter, type PhotoParams, type ReplayFrame, type ResultsData, type StagePreview } from './types.ts';
@@ -202,7 +204,12 @@ export class LoadingScreen implements Screen {
   refresh(): void { this.prompts.set(this.free ? [{ nav: 'back', label: 'Back' }] : []); }
   begin(spec: StageSpec, against?: string, heat = false): void {
     const hill = spec.hill && hillById(spec.id);
-    const strip = isStrip(spec); this.map.el.hidden = !!hill || !!spec.practice || strip;
+    const strip = isStrip(spec); this.map.el.hidden = !!hill || !!spec.arena || !!spec.practice || strip; this.tipWord.textContent = hill ? 'Pick a line' : 'Co-driver says';
+    if (spec.arena) {
+      this.placeEl.textContent = 'The shed'; this.name.textContent = spec.name; this.facts.textContent = spec.arena === 'points' ? 'For points' : spec.arena === 'survive' ? 'Dodge' : 'Just drive';
+      this.tip.textContent = spec.arena === 'points' ? 'Knock one over. Go for a jump while the rest fall.' : spec.arena === 'survive' ? 'Watch the wheels.' : 'Try the horn.'; this.map.clear(); this.hasMap = true; this.serial++; this.shots.show(null);
+      this.progress(0, 'Raking the sand'); return;
+    }
     if (strip) {
       this.serial++; this.hasMap = true;
       this.placeEl.textContent = 'Drag race'; this.name.textContent = wordFor(spec, this.ctx.settings().units === 'mph');
@@ -217,7 +224,6 @@ export class LoadingScreen implements Screen {
       this.tipWord.textContent = 'Free practice'; this.tip.textContent = 'Take as long as you like. Nothing to pay.';
       this.shots.show(spec.id); this.progress(0, 'Putting up the flags'); return;
     }
-    this.tipWord.textContent = hill ? 'Pick a line' : 'Co-driver says';
     if (hill) {
       this.serial++; this.hasMap = true;
       this.placeEl.textContent = 'Hill climb'; this.name.textContent = hill.name;
@@ -282,6 +288,12 @@ export class ResultsScreen implements Screen {
     this.data = d;
     const units = this.ctx.settings().units;
     clear(this.safe); toggle(this.el, 'for-fun', !!d.shed); toggle(this.el, 'journey', !!d.dust); toggle(this.el, 'ascent', !!d.ascent);
+    if (d.ring || d.dodge) {
+      this.road = null; this.earned.clear();
+      const again = d.dodge?.won && d.dodge.count < BULLS.length ? (d.dodge.count + 1) + ' trucks' : 'Again';
+      this.bar.set([{ label: again, act: this.on.retry }, { label: d.dodge ? 'Change car' : 'Change truck', act: () => this.ctx.host.quit('shed') }, { label: 'Menu', act: this.on.quit }]);
+      this.safe.append(pageHead(d.spec.name), d.dodge ? dodgeResult(d) : ringResult(d), this.bar.el, this.prompts.el); this.refresh(); return;
+    }
     if (d.shed) {
       this.road = null;
       const { host } = this.ctx, heat = d.standing?.heat;
@@ -386,13 +398,18 @@ export class ResultsScreen implements Screen {
   leave(): void { this.earned.clear(); }
   says(): string[] {
     const medal = this.road, rival = this.data?.rival, words = pointed(this.el);
+    if (this.data?.dodge) return [this.data.dodge.won ? 'Made it!' : 'Squashed!', ...words];
     if (this.data?.spec.place === 'nose') {
       if (words[0] === 'Choose a machine' || words[0] === 'Another machine') words[0] = 'Garage';
       if (words[0] === 'Hill climb') words[0] = 'Back';
     }
     return [...(rival ? [rival.won ? `You beat ${rival.name}!` : `${rival.name} was quicker`] : []), ...(medal ? [medalWord(medal)] : rival ? [] : ['Well done!']), ...words];
   }
-  nav(input: NavInput): void { if (this.data?.spec.place === 'nose' || performance.now() - this.since >= 1100) { if (input === 'tabL' && this.data && !this.data.shed) this.setup.open(this.data.spec); else if (this.data?.shed && input === 'back') this.on.quit(); else this.bar.nav(input); } } // before that the fingers are still driving
+  nav(input: NavInput): void {
+    if (this.data?.ring || this.data?.dodge) { if (input === 'back') this.ctx.host.quit('shed'); else this.bar.nav(input === 'start' ? 'ok' : input); return; }
+    if (this.data?.spec.place !== 'nose' && performance.now() - this.since < 1100) return; // the fingers are still driving
+    if (input === 'tabL' && this.data && !this.data.shed) this.setup.open(this.data.spec); else if (this.data?.shed && input === 'back') this.on.quit(); else this.bar.nav(input);
+  }
 }
 
 // ------------------------------------------------------------------------------------------------ replay bar

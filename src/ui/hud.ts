@@ -6,6 +6,7 @@
 
 import { NOSE_PARTS } from '../shared/nose.ts';
 import { RUNNERS } from '../shared/cheese.ts';
+import { DodgeHUD, RingHUD } from './arena.ts';
 import { PLANKS } from '../shared/ascent.ts';
 import { hillTarget } from '../shared/climb.ts';
 import { isStrip } from '../shared/strip.ts';
@@ -58,6 +59,7 @@ export const HUD_CSS = PRACTICE_CSS + PEDAL_CSS + MAP_CSS + FACE_CSS + SIGNAL_CS
 .foc.compact .foc-climb-goal .goal svg { width: 35u; height: 35u; }
 
 /* ---- clock */
+.foc-hud.arena :is(.foc-clock, .foc-prog, .foc-lights) { display: none; }
 .foc-clock { position: absolute; left: 0; top: 0; width: 350u; height: 122u; border-left: 7u solid var(--sig); padding: 15u 0 0 22u; }
 .foc-clock .foc-label { font-size: 19u; }
 .foc-clock .t { font: 600 80u/1 'FOC Cond', sans-serif; letter-spacing: .01em; margin-top: 4u; white-space: nowrap; display: flex; align-items: baseline; }
@@ -296,6 +298,8 @@ export class Hud {
   private cells: (NoteCell | null)[] = [];
   private noteIdx = -1;
   // dash
+  private ring = new RingHUD();
+  private dodge = new DodgeHUD();
   private dash = h('div', 'foc-dash');
   private face?: Instruments | Pedals;
   // the fans
@@ -335,7 +339,7 @@ export class Hud {
     this.lights.appendChild(lamps); this.lights.appendChild(word);
     const big = (label: Text, now: Text, all: Text) => { const b = h('b', ''), small = h('small', ''), above = h('span', 'foc-label'); above.appendChild(label); b.appendChild(now); small.appendChild(all); b.appendChild(small); return h('div', '', above, b); }, face = h('span', ''); face.appendChild(this.cardText); this.card.appendChild(face); this.field.append(big(document.createTextNode('Place'), this.placeText, this.ofText), big(this.lapLabel, this.lapText, this.lapsText), this.card);
     this.el = h('div', 'foc-hud',
-      h('div', 'safe', h('div', 'foc-rise foc-plate-d', this.hillWord, this.rise), this.gate, this.ease,
+      h('div', 'safe', this.ring.el, this.dodge.el, h('div', 'foc-rise foc-plate-d', this.hillWord, this.rise), this.gate, this.ease,
         h('div', 'foc-plate-d foc-climb-goal', this.tryWord, this.goal, this.personal), this.field, clock, this.split, this.pen, this.mount, prog, this.notesEl, this.dash, this.signals.el, this.fan, this.trickSeat, this.hint, this.wrong, this.reset, this.lights));
     this.reset.addEventListener('click', () => this.ctx.host.resetCar());
     this.signals.begin(false); this.drawPrompts();
@@ -414,7 +418,10 @@ export class Hud {
     const raid = standing(this.ctx.host.privateer); toggle(this.el, 'raid', !!raid); const strip = isStrip(info.spec); toggle(this.el, 'strip', strip); this.clockLabel.textContent = raid || (strip ? 'Time' : 'Stage time');
     toggle(this.el, 'hill', !!info.spec.hill); this.high = this.target = -1; toggle(this.ease, 'is-in', this.easing = false);
     this.dials = info.dials; this.fit(); if (info.spec.hill) this.drawPrompts(); this.signals.begin(!!info.dials?.blown);
-    this.roads = info.roads; this.silver = info.preview.medals.silver; this.navigate();
+    toggle(this.el, 'arena', !!info.spec.arena); toggle(this.el, 'survive', info.spec.arena === 'survive');
+    this.ring.el.hidden = info.spec.arena !== 'points'; this.dodge.el.hidden = info.spec.arena !== 'survive';
+    toggle(this.el, 'for-points', !this.ring.el.hidden || !this.dodge.el.hidden);
+    this.roads = info.spec.arena ? undefined : info.roads; this.silver = info.preview.medals.silver; this.navigate();
     this.mountain = info.spec.place === 'nose'; toggle(this.el, 'ascent', this.mountain); this.tripText.data = '';
     this.splits = info.preview.splits; this.lTrip = this.lNext = this.lAt = -1;
     toggle(this.strip, 'lap', !!info.roads?.once);
@@ -475,6 +482,8 @@ export class Hud {
   }
 
   frame(f: HudFrame): void {
+    if (f.ring) { this.ring.frame(f.ring); return; }
+    if (f.dodge) { this.dodge.frame(f.dodge, this.ctx.device === 'touch'); return; }
     this.club?.frame(f, this.units);
     if (f.climb?.down) {
       const { started, id, down } = f.climb, code = -10 - down.place - Number(started) * 16;

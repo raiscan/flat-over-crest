@@ -406,6 +406,20 @@ test('the prize truck and the Stilts body share an ignition sound in the garage 
   other.update(rival, frame, 7); expect(starts()).toBe(3);
 });
 
+test('a squeeze and a spring are two short sounds on the effects bus', async () => {
+  const { ctx, nodes, library } = await scene();
+  const mixer = new RallyAudio(ctx, library, () => 3);
+  mixer.event({ type: 'pancake', pop: false }); mixer.event({ type: 'pancake', pop: true });
+  const [a, b] = nodes.BufferSource.slice(-2);
+  expect(a.to).toBe(b.to); expect(a.buffer).not.toBe(b.buffer);
+  for (const source of [a, b]) {
+    const samples: Float32Array = source.buffer.getChannelData(0);
+    expect(source.buffer.duration).toBeLessThan(.8);
+    expect(samples.every(Number.isFinite)).toBeTrue();
+    expect(samples.some(x => Math.abs(x) > .15)).toBeTrue();
+  }
+});
+
 test('a parachute goes off once in either lane, says its own piece and flutters until the machine stands', async () => {
   const { ctx, nodes, library, frame, other, rival } = await scene();
   for (const id of DRAGSTERS) {

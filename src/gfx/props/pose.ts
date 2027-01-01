@@ -147,7 +147,7 @@ export function writePose(data: Float32Array, id: number, p: Spectator, time: nu
   // The leap out of the way is for everybody; when they jump for joy, some go high, some a little and most stay on the ground.
   const flight = p.jump > 0 ? Math.sin(Math.min(1, p.jump / jumpLength(p.phase)) * Math.PI) : 0, fleeing = p.escaping || p.hold > 0;
   const bouncy = p.phase * 211.3 % 1, jump = fleeing ? flight : flight * (p.style > 15 ? 0 : bouncy > .75 ? .9 : bouncy > .4 ? .3 : 0);
-  const knee = p.duty ? p.duty.bend : p.style === 19 ? still : p.duck ? still * Math.max(0, Math.min(1, (.54 - p.duck) * 8, p.duck * 5)) : 0;
+  const knee = p.duty ? p.duty.bend : p.style === 19 ? still : p.sat ? still * Math.max(0, 1 - p.look * 1.5 - 3 * jump) : p.duck ? still * Math.max(0, Math.min(1, (.54 - p.duck) * 8, p.duck * 5)) : 0;
   const stride = p.stride + p.phase * 6.28;
   const step = Math.sin(stride), bounce = Math.abs(Math.cos(stride));
   // a few numbers of their own for everybody: which leg carries, how they stand, what the hands do while nothing happens

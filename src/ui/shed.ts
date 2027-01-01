@@ -1,5 +1,7 @@
 /** Behind the garage. No prices here, and the only times are the ones chalked up inside the door. */
 import { CAR_SPEC, SHED, type Settings, type ShedCar } from '../contracts.ts';
+import { RingDoor } from './arena.ts';
+import { BULLRING } from '../shared/bullring.ts';
 import { monster } from '../shared/monsters.ts';
 import { bodyFor } from '../gfx/monsters/rack.ts';
 import { JUMP, KNOCKS, SPLASHES, TRICK, inShed, motorbike } from '../shared/shed.ts';
@@ -82,6 +84,11 @@ export const SHED_CSS = css`
 .foc.compact .foc-garage .show.reader .line { margin-top: 8u; font-size: 22u; }
 .foc-garage .show.fun .get { font-size: 31u; max-width: 710u; }
 .foc-garage .show.fun .get .foc-ico { width: 30u; height: 30u; flex: none; color: var(--sig); }
+.foc-shed .doors { display: flex; gap: 44u; align-items: center; }
+.foc-ring-door { display: flex; align-items: center; gap: 15u; padding: 8u 20u; background: var(--sig); color: #121414; border-radius: 7u; text-transform: uppercase; letter-spacing: .06em; font: 700 32u/1 'FOC Cond', sans-serif; }
+.foc-ring-door[hidden] { display: none; }
+/* The key hint can change during the first press. Keep that press on the button. */
+.foc-ring-door > * { pointer-events: none; }
 .foc-shed .shelf { position: absolute; left: 0; top: 100u; bottom: 108u; width: 792u; display: grid; grid-template-columns: repeat(${ACROSS}, 1fr); grid-auto-rows: minmax(0, 1fr); gap: 13u; }
 .foc-shed .tile { position: relative; background: rgba(10,12,13,.84); border: var(--hairline) solid var(--hair); border-radius: 10u; display: flex; flex-direction: column; justify-content: center; align-items: center; transition: transform .2s var(--ease), background .15s; }
 .foc-shed .picture { position: absolute; inset: 0 0 38u; background: center / contain no-repeat; display: grid; place-items: center; }
@@ -293,11 +300,13 @@ export class TrickSign {
   private ready = -1;
   private pressed = 0;
   private reader?: Settings['coDriver'];
-  constructor(private ctx: Ctx, id: ShedCar | 'moonster', private seat: HTMLElement, private horn: HTMLElement) {
+  constructor(private ctx: Ctx, id: ShedCar | 'moonster', private seat: HTMLElement, private horn: HTMLElement, body?: string) {
     if (id === 'piggyback') this.reader = mateOf(ctx.settings().coDriver);
     if (id === 'piggyback' || id === 'soletrader') this.el.classList.add('reader');
-    this.face.appendChild(trickFace(ctx, id));
-    if (id === 'moonster' || !ctx.host.shed?.tried(id)) this.word.textContent = trickWord(ctx, id);
+    const borrowed = monster(id) && body !== undefined && body !== ctx.settings().cars[id].body;
+    const blast = borrowed && bodyFor(id, body)?.jet;
+    this.face.appendChild(borrowed ? trickPic(blast ? 'jet' : id) : trickFace(ctx, id));
+    if (borrowed || id === 'moonster' || !ctx.host.shed?.tried(id)) this.word.textContent = borrowed ? blast ? jet.word : TRICK[id].word : trickWord(ctx, id);
     this.device();
   }
   device(): void {
@@ -373,6 +382,9 @@ export class ShedScreen implements Screen {
   private plate = h('div', 'foc-machine foc-shadow');
   private line = h('div', 'clue');
   private button = h('button', 'foc-take');
+  private ring = h('button', 'foc-ring-door');
+  private gate?: RingDoor;
+  choosing = false;
   private worth = h('div', 'foc-label sig');
   private tag = h('b');
   private red = h('button', 'tile crimson', h('div', 'picture', rose()), this.tag);
@@ -384,18 +396,35 @@ export class ShedScreen implements Screen {
       tile.type = 'button'; tile.dataset.car = id; carPhoto(id, photo);
       tile.addEventListener('click', () => { if (this.i === i && this.mine(id)) this.take(); else this.focus(i); }); return tile;
     });
-    this.red.type = this.all.type = this.button.type = 'button';
+    this.ring.type = this.red.type = this.all.type = this.button.type = 'button';
+    this.ring.addEventListener('click', () => ctx.press('tabL'));
     this.red.addEventListener('click', () => this.focus(SHED.length));
     this.all.addEventListener('click', () => this.cheat('all')); this.button.addEventListener('click', () => this.take());
     this.el = h('div', 'foc-screen foc-shed', h('div', 'foc-shade left'),
-      h('div', 'foc-safe', pageHead('Garage / The shed', this.worth),
+      h('div', 'foc-safe', pageHead('Garage / The shed', h('div', 'doors', this.ring, this.worth)),
         h('div', 'shelf rise', ...this.tiles, this.red, this.all), this.plate, h('div', 'under', this.line, this.button), this.prompts.el));
   }
   private mine(id: ShedCar): boolean { return this.ctx.host.purse.has(`car:${id}`); }
-  enter(): void { this.focus(Math.max(0, SHED.findIndex(id => id === this.ctx.settings().car)), false); }
+  enter(): void {
+    this.ring.hidden = this.ctx.racing() || !!this.ctx.bound();
+    if (this.choosing && !this.ring.hidden) { this.gate!.open(); return; }
+    this.choosing = false; toggle(this.el, 'choosing-ring', false);
+    this.focus(Math.max(0, SHED.findIndex(id => id === this.ctx.settings().car)), false);
+  }
+  private visit() {
+    if (!this.gate) {
+      this.gate = new RingDoor(this.ctx, () => {
+        this.choosing = false; toggle(this.el, 'choosing-ring', false);
+        this.focus(this.i, false); this.refresh();
+      });
+      this.el.appendChild(this.gate.el);
+    }
+    this.choosing = true; toggle(this.el, 'choosing-ring', true);
+    this.gate.open(SHED[this.i]);
+  }
   update(): void { this.focus(this.i, false); }
   leave(): void { this.ctx.host.machine?.(null); }
-  refresh(): void { this.prompts.set([{ nav: 'left', label: 'Move' }, { nav: 'ok', label: 'Choose' }, { nav: 'tabR', label: 'Horn' }, { nav: 'back', label: 'Back' }]); }
+  refresh(): void { if (this.choosing) { this.gate!.refresh(); return; } this.ring.replaceChildren(keyGlyph(this.ctx, 'tabL'), h('span', '', BULLRING.name)); this.prompts.set([{ nav: 'left', label: 'Move' }, { nav: 'ok', label: 'Choose' }, { nav: 'tabR', label: 'Horn' }, { nav: 'back', label: 'Back' }]); }
   private focus(i: number, sound = true, wink = false): void {
     const { ctx } = this;
     const full = SHED.every(id => this.mine(id)), red = underCover(ctx.host), last = SHED.length + Number(red);
@@ -438,8 +467,9 @@ export class ShedScreen implements Screen {
     if (!id || !this.mine(id)) { this.cheat(id ?? 'all'); return; }
     this.ctx.host.sound('select'); this.ctx.change(x => { x.car = id; }); this.ctx.back();
   }
-  says(): string[] { const id = SHED[this.i]; return [id ? 'Car' : 'Garage', id && this.mine(id) ? 'Drive it!' : 'Open it!']; }
+  says(): string[] { if (this.choosing) return this.gate!.says(); const id = SHED[this.i]; return [id ? 'Car' : 'Garage', id && this.mine(id) ? 'Drive it!' : 'Open it!']; }
   nav(input: NavInput): void {
+    if (this.choosing) { this.gate!.nav(input); return; }
     if (input === 'left' || input === 'right') this.focus(this.i + (input === 'left' ? -1 : 1));
     else if (input === 'up' || input === 'down') {
       // The cheat fills what the machines leave of the last row. Leave it by the column we came down, and step over a gap.
@@ -447,6 +477,8 @@ export class ShedScreen implements Screen {
       let row = Math.floor(this.i / ACROSS), next = n;
       do { row = (row + step) % (last + 1); next = row * ACROSS + this.column; } while (next >= n && !cheat);
       this.focus(Math.min(next, n));
+    } else if (input === 'tabL' && !this.ring.hidden) {
+      this.ctx.host.sound('select'); this.visit();
     } else if (input === 'tabR') this.ctx.host.honk?.('own');
     else if (input === 'ok' || input === 'start') this.take();
     else if (input === 'back') { this.ctx.host.sound('back'); this.ctx.back(); }

@@ -29,6 +29,9 @@ import { Poses, POSE_WIDTH, flagged, inHand } from './pose.ts';
 /** A row of happy customers, just as the pizza comes down. */
 function cheer(people: Spectator[], events: readonly SimEvent[]) {
   for (const e of events) {
+    if (e.type === 'cheer' && e.shout === 'ole') {
+      for (const p of people) if (!p.sat && p.phase < .72) { p.look = 1; p.jump = .02 - .44 * p.phase; }
+    }
     if (e.type !== 'trick' || e.what !== 'delivered') continue;
     for (const p of people) if (!p.escaping && (e.pos[0] - p.x) ** 2 + (e.pos[2] - p.z) ** 2 < 22) {
       p.look = 1; p.jump = .022 - .22 * p.phase;
@@ -215,6 +218,7 @@ function makeStage(g: Device, stage: StageData, ground: Ground, layout: ReturnTy
         batches.push(buildBatch(g, instances, [model], 'far'));
       }
     }
+    if (stage.spec.arena) for (const b of batches) if (b.mode === Motion.Person && b.crowdBatch === 'regular') b.range = 315;
     // Draw solid roadside furniture first and keep the crowd's triangle budget separate.
     batches.sort((a, b) => Number(a.mode === Motion.Person) - Number(b.mode === Motion.Person));
     atlas = g.texture({ width: bitmap.width, height: bitmap.height, format: 'srgb8a', levels: 6, filter: 'mip', aniso: 4, name: 'props atlas' });

@@ -1,4 +1,6 @@
 import { Surface, TILE_CELLS, TILE_N, type Ground, type GroundHit, type StageData, type SurfaceId, type TerrainLevel } from '../contracts.ts';
+import { SETS } from '../shared/arena-set.ts';
+import { ArenaGround } from './arena-ground.ts';
 import { SHORE } from './carve.ts';
 import { hard, isStrip } from '../shared/strip.ts';
 import { afloat, seaside } from './coast.ts';
@@ -65,5 +67,6 @@ export function createGround(stage: StageData): Ground {
     if (ad >= half + .15 && later?.drawn?.verge) surface = later.drawn.verge(x, out.y, z, surface);
     out.surface = surface; return out;
   };
+  if (stage.spec.arena) return new ArenaGround({ height, sample }, SETS[stage.spec.arena]);
   const sea = seaside(stage.spec); return sea ? afloat({ height, sample }, sea) : { height, sample };
 }

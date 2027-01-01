@@ -2,7 +2,7 @@ import type { Controls, VehicleState } from '../contracts.ts';
 import { STEP } from './rules.ts';
 
 /** Room for the crowd's shouted word if ever we have it. */
-export function say(_word: 'OLÉ!'): void {}
+export function say(_word: 'OLÉ!' | 'Ooh!'): void {}
 
 /** The crowd watches the real trick, not the horn button. */
 export class Flight {

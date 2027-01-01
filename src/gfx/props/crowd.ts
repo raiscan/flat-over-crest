@@ -32,6 +32,7 @@ export interface Spectator {
   jump: number;
   hold: number;
   escaping: boolean;
+  /** sitting on a step until the action comes near */ sat?: boolean;
   /** seconds until they come back up after the bang */ duck?: number;
   /** the height of whatever they stand on, when it is not the ground. They need not run from there */ floor?: number;
   /** who stands next to them at home, the nearest first, and who else is there now that somebody has run off */ near?: number[]; beside?: number[];
