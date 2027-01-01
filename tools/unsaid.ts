@@ -18,7 +18,7 @@ open();
 put({ requestAnimationFrame: () => 1, cancelAnimationFrame() {}, setInterval: () => 0, clearInterval() {}, setTimeout: (f: () => void, ms = 0) => { timers.set(next, { at: now + ms, f }); return next++; }, clearTimeout: (id: number) => { timers.delete(id); }, performance: { now: () => now } });
 
 const { createUI } = await import('../src/ui/index.ts'), { STAGES, TRACKS, EVERY, otherWay, randomStage } = await import('../src/stage/index.ts');
-const { Purse } = await import('../src/game/purse.ts'), { Shed } = await import('../src/game/shed.ts'), { Career } = await import('../src/game/career.ts'), { Season } = await import('../src/game/rwc.ts'), { DustRun } = await import('../src/game/dust.ts'), { HillBook } = await import('../src/game/climb.ts'), { DEFAULTS } = await import('../src/game/records.ts');
+const { Purse } = await import('../src/game/purse.ts'), { Shed } = await import('../src/game/shed.ts'), { Career } = await import('../src/game/career.ts'), { Season } = await import('../src/game/rwc.ts'), { DustRun } = await import('../src/game/dust.ts'), { DragBook, FuelBook } = await import('../src/game/drag.ts'), { HillBook } = await import('../src/game/climb.ts'), { DEFAULTS } = await import('../src/game/records.ts');
 const { RXWC } = await import('../src/shared/rwc.ts'), { NOSE } = await import('../src/shared/nose.ts'), { HILLS } = await import('../src/shared/climb.ts'), { FOES } = await import('../src/shared/foes.ts'), { LEVELS } = await import('../src/shared/career.ts'), { Rng } = await import('../src/shared/rng.ts');
 
 const { machineWord } = await import('../src/ui/format.ts'), { monster } = await import('../src/shared/monsters.ts'), { rack } = await import('../src/gfx/monsters/rack.ts'), { TRICK, inShed } = await import('../src/shared/shed.ts'), { CO_DRIVER } = await import('../src/shared/codrivers.ts'), { ONESIE } = await import('../src/shared/onesies.ts');
@@ -29,13 +29,13 @@ function walk(rich: boolean, seed: number, device: 'keyboard' | 'gamepad' | 'tou
   const shed = new Shed(at), medal = () => (rich ? 'gold' as const : null); if (rich) for (const id of SHED) shed.open(id);
   const purse = new Purse(STAGES, medal, at, () => rich, () => [], shed, () => rich);
   if (rich) { purse.coins = 9999; purse.has = () => true; }
-  const career = new Career(purse, at), season = new Season(STAGES, purse, at), cross = new Season(TRACKS, purse, at, RXWC), dust = new DustRun(EVERY, purse, at), hillBook = new HillBook(at);
+  const career = new Career(purse, at), season = new Season(STAGES, purse, at), cross = new Season(TRACKS, purse, at, RXWC), dust = new DustRun(EVERY, purse, at), hillBook = new HillBook(at), drags = new DragBook(at), fuel = new FuelBook(at);
   let settings: Settings = structuredClone(DEFAULTS); const rng = new Rng(seed, 3);
   const live = (o: object, more: object) => new Proxy(o, { get: (t: any, k) => { if (k in more) return (more as any)[k]; const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; } });
   const side = (name: string, me: boolean) => ({ name, me, host: me, car: 'vesper', here: true, ready: false, time: null, out: false, wins: 0 });
   const party = { view: () => ({ line: 'on', hosting: true, me: side('Muddy Badger', true), others: [side('Brave Kettle', false)], seats: 2, road: STAGES[0], real: false, phase: 'lobby', won: null, name: 'Muddy Badger', build: 'x', theirBuild: 'x', games: [] }), look() {}, newName() {}, host() {}, join() {}, leave() {}, ready() {}, pick() {}, rest() {} };
   const host = new Proxy({
-    stages: STAGES, tracks: TRACKS, purse, shed, hillBook, party, career: live(career, { enter() {}, leave() {}, start() {} }), rwc: live(season, { enter() {} }), rxwc: live(cross, { enter() {} }), dust: live(dust, { enter() {} }),
+    stages: STAGES, tracks: TRACKS, purse, shed, hillBook, drags, fuel, party, career: live(career, { enter() {}, leave() {}, start() {} }), rwc: live(season, { enter() {} }), rxwc: live(cross, { enter() {} }), dust: live(dust, { enter() {} }),
     privateer: { on: false, driving: false, inside: false, book: { village: 1 }, enter() {}, leave() {}, turn() {} }, medals: { count: () => rich ? [3, 2, 1] : [0, 0, 0], golden: () => rich }, record: () => rich ? { best: 200, medal: 'gold', splits: [] } : null,
     otherWay: (s: any) => s.back ? EVERY.find(q => q.id === s.id.replace(/-back$/, ''))! : rich ? otherWay(s) : null, randomStage, getSettings: () => settings, setSettings: (s: Settings) => { settings = { ...s, aloud: true }; }, preview: () => new Promise(() => {}),
     pad: null, read: (texts: string[]) => { for (const t of texts) if (!said.has(t)) said.set(t, `${rich ? 'rich' : 'new'} ${ui?.screen}`); },
@@ -73,7 +73,7 @@ for (const rich of [false, true]) for (const [i, device] of (['keyboard', 'gamep
 
 // and what is only said of one machine or one person: chance need not have come across it
 const note = (...texts: string[]) => { for (const t of texts) if (!said.has(t)) said.set(t, 'by name'); };
-for (const id of ALL_CARS) if (!CAR_SPEC[id].soon) { const word = machineWord(id); note(CAR_SPEC[id].name, word, `Set up the ${word.toLowerCase()}`, `Choose your ${word.toLowerCase()}, its paint and its ${inShed(id) ? 'number' : 'tyres'}.`); if (monster(id)) note(...rack(id).map(b => b.name)); if (inShed(id)) note(`Try the horn.  ·  ${TRICK[id].word}`); }
+for (const id of ALL_CARS) if (!CAR_SPEC[id].soon) { const word = machineWord(id); note(CAR_SPEC[id].name, word, `Set up the ${word.toLowerCase()}`, `Choose your ${word.toLowerCase()}, its paint and its ${inShed(id) ? 'number' : 'tyres'}.`); if (monster(id)) note(...rack(id).map(b => b.name)); if (inShed(id) && TRICK[id]) note(`Try the horn.  ·  ${TRICK[id].word}`); }
 for (const who of CO_DRIVERS) note(CO_DRIVER[who].name, CO_DRIVER[who].line, `${CO_DRIVER[who].name}, ${ONESIE[who].animal}`);
 
 const book = (JSON.parse(readFileSync('assets/audio/voices/rory/codriver.json', 'utf8')) as Record<string, Record<string, [number, number]>>)['voice-words']!, has = (id: string) => !!book[id];
