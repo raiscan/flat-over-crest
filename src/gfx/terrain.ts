@@ -189,7 +189,7 @@ const groundSurface = (layers: number) => { const each = (f: (i: number) => stri
   if (vMorph > 0.0 && vParent.x >= 0.0) { vec4 ps = texture(uTileS, tileUV(vParent.yz + vGrid * 0.25, int(vParent.x))); slopeXZ = mix(slopeXZ, ps.xy, vMorph); }
   vec3 N = normalize(vec3(slopeXZ.x, 1.0, slopeXZ.y)); vec3 world = s.rel + uCam.xyz; vec2 xz = world.xz, dx = dFdx(xz) * 0.6, dz = dFdy(xz) * 0.6; // a little sharper than one sample per pixel: the frames before fill in the rest
   float dist = length(s.rel), d = shape.z, e = shape.w, wetMask = mask.r, canopy = mask.g, rocky = mask.b, growth = mask.a;
-  float n1 = vnoise(xz * 0.31), n2 = fbm2(xz * 1.7), n3 = vnoise(xz * 0.043 + 9.0), pick = vnoise(xz * 0.23 + 31.0);
+  float n1 = vnoise(xz * 0.31), n2 = fbm2(xz * 1.7), n3 = vnoise(xz * 0.043 + 9.0), pick = vnoise(xz * 0.46 + 31.0);
   // steep ground is read from the side: from above, a hand's breadth of the picture would cover a metre of it. Each pixel reads from one side only, chosen by dither where two meet
   float cliff = smoothstep(0.88, 0.70, N.y); vec2 P = xz, Px = dx, Py = dz; mat2 turn = mat2(1.0); vec3 T = normalize(vec3(1.0, 0.0, 0.0) - N * N.x), B = cross(N, T); // T is +x, B is -z: "up" in the pictures
   if (cliff > 0.0) {
