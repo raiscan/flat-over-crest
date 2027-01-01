@@ -80,17 +80,21 @@ The co-driver
   nobody has recorded it, and together they have most of its calls whole
   (roadBanks). voice-common.mp3 (every single clip, remarks, switch,
   hiss) is always there, so a late or missing bank costs style, not words.
-- With ffmpeg and libmp3lame the finished game gives each co-driver one MP3 at
-  24 kbit/s (RADIO_RATE in tools/recordings.ts). Every frame has the same size
-  and borrows nothing from its neighbours, so reel.ts can take out just the
-  frames for the road. The page reads the tick before gathering the samples and
-  allows for the decoder's lead at every join.
+- With ffmpeg and libopus the finished game gives each co-driver one WebM file
+  with Opus at 12 kbit/s (RADIO_RATE in tools/recordings.ts), half of what MP3
+  needed. WebM, since a hosted page may have that, and no Ogg. packets.ts takes
+  out just the packets for the road and puts them into a small WebM file of their
+  own, which decodeAudioData knows in every browser: Chromium, Firefox,
+  and Safari since about 17.4. On an older Safari nobody speaks, and the signs
+  are still there. A packet leans on the ones before it, so each cut begins
+  120 ms early; then it is the same as played from the beginning. The page reads
+  the tick before gathering the samples and leaves out the lead at every join.
   Greetings and the menu reader stay separate. The menu reader is encoded the
-  same way, up to READER_TOP, and WordBook decodes only the lines of the page
-  that is read. A text without a recording of its own is put together from its
+  same way at 16 kbit/s, and WordBook decodes only the lines of the page that is
+  read. A text without a recording of its own is put together from its
   parts (spoken in shared/words.ts). bun tools/unsaid.ts walks through every
   menu and lists what nobody has recorded yet. Build with --mp3 to keep the
-  original frames. Live source always uses the original recordings.
+  original MP3 frames, for an older Safari, too. Live source always uses the original recordings.
 - Voice banks are decoded at 24 kHz, half the memory of 48 kHz.
 - On the original tagged MP3s, Chromium 157 leaves no leading silence and
   Firefox 160 leaves 36 ms. A tick at 0.1 s in every bank gives the offset.

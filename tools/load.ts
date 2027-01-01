@@ -34,7 +34,7 @@ const pump = setInterval(() => {
   }
 }, 2);
 const csp = "default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; child-src blob:";
-const kinds: Record<string, string> = { html: 'text/html; charset=utf-8', js: 'text/javascript', json: 'application/json', txt: 'text/plain', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', mp3: 'audio/mpeg' }, files = new Map<string, { data: Uint8Array; packed: boolean }>();
+const kinds: Record<string, string> = { html: 'text/html; charset=utf-8', js: 'text/javascript', json: 'application/json', txt: 'text/plain', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', mp3: 'audio/mpeg', webm: 'audio/webm' }, files = new Map<string, { data: Uint8Array; packed: boolean }>();
 await Promise.all([...new Bun.Glob('**/*').scanSync(dir)].map(async f => { const raw = readFileSync(join(dir, f)), packed = /\.(json|js|html|txt)$/.test(f); files.set('/' + f.replaceAll('\\', '/'), { data: packed ? await promisify(gzip)(raw, { level: 6 }) : raw, packed }); })); // before the clock starts
 Bun.spawnSync([process.platform === 'win32' && !Bun.which('openssl') ? `${process.env.ProgramFiles}/Git/usr/bin/openssl.exe` : 'openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost', '-keyout', `${folder}/key.pem`, '-out', `${folder}/cert.pem`]);
 const spki = createHash('sha256').update(new X509Certificate(readFileSync(`${folder}/cert.pem`)).publicKey.export({ type: 'spki', format: 'der' })).digest('base64');
