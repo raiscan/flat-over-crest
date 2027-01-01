@@ -129,7 +129,10 @@
    0.223,
    0.253
   ],
-  "roughness": 0.87
+  "roughness": 0.87,
+  "textures": {
+   "normal": "felt_nrm.jpg"
+  }
  },
  "fawn": {
   "base": [
@@ -178,5 +181,12 @@
    0.027
   ],
   "roughness": 0.15
+ },
+ "webbing": {
+  "roughness": 0.81,
+  "textures": {
+   "color": "webbing.webp",
+   "normal": "webbing_nrm.jpg"
+  }
  }
 }
