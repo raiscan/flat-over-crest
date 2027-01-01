@@ -68,7 +68,7 @@ import { OPENING, Projector, firstVisit } from './opening.ts';
 import { Privateer, type Toll } from './privateer.ts';
 import { DustRun } from './dust.ts';
 import { DragBook, FAIR, opponent, planFor, type DragCard } from './drag.ts';
-import { paceOf, StripFoe, StripRace, stripAids, stripTuning, type Rules } from './strip.ts';
+import { holdOf, paceOf, StripFoe, StripRace, stripAids, stripTuning, type Rules } from './strip.ts';
 import { dragMedals, expected, type Pace } from '../shared/drag.ts';
 import { isStrip } from '../shared/strip.ts';
 import { classOf as dustClass, companion, dustTimes, isLegend, legend, withoutWreck } from '../shared/dust.ts';
@@ -1122,7 +1122,7 @@ class Rally {
     const { car } = this.settings, { real } = this, foe = opponent(this.requested?.options.strip ?? FAIR, car, real, spec, this.drags.usual(car, real, spec), id => this.seen(id), this.lastFoe, Math.random, this.today(spec));
     this.lastFoe = foe.car; return foe;
   }
-  private get laneRules(): Rules { const { help, autoGears } = this.settings; return { strict: help !== 'strong' && help !== 'extra' && help !== 'full', byHand: !autoGears }; }
+  private get laneRules(): Rules { const { help, autoGears } = this.settings; return { strict: help !== 'strong' && help !== 'extra' && help !== 'full', byHand: !autoGears, hold: holdOf(this.aids) }; }
   /** Both of them roll up to the line, and the lights begin. */
   private line({ stage, ground, preview }: LoadedStage): void {
     const { activeCar: id, activeReal: real, against, vehicle } = this, { spec } = stage;

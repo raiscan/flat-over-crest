@@ -3,7 +3,7 @@ import { ALL_CARS, CAR_SPEC, HOUSE_CARS, SHED, type CarId, type Controls, type G
 import { DragBook, FAIR, opponent, planFor } from '../../src/game/drag.ts';
 import { vehicleState } from '../../src/game/pose.ts';
 import { awardMedal } from '../../src/game/rules.ts';
-import { BEAT, LAG, paceOf, StripFoe, StripRace, straight, stripAids, stripTuning, timed, type Rules } from '../../src/game/strip.ts';
+import { BEAT, holdOf, LAG, paceOf, StripFoe, StripRace, straight, stripAids, stripTuning, timed, type Rules } from '../../src/game/strip.ts';
 import { MASTS } from '../../src/gfx/airfield.ts';
 import { DRAG_TIMES } from '../../src/shared/drag-times.ts';
 import { aimFor, dragMedals, dragPace, driverOf, expected, HASTE, headStart, rivalPace } from '../../src/shared/drag.ts';
@@ -12,7 +12,7 @@ import { LEVELS } from '../../src/shared/help.ts';
 import { monster } from '../../src/shared/monsters.ts';
 import { APART, LINES, MID, STRIPS, WALL, distanceOf, wordFor } from '../../src/shared/strip.ts';
 import { createVehicle } from '../../src/sim/index.ts';
-import { TEAM, tuningFor } from '../../src/sim/tuning.ts';
+import { bodyOf, TEAM, tuningFor } from '../../src/sim/tuning.ts';
 import { createGround, generateStage } from '../../src/stage/index.ts';
 import { run } from '../../tools/drag.ts';
 
@@ -77,6 +77,23 @@ describe('the gears', () => {
   });
   test('an electric car has no gears, and so no light', () => {
     const { race, go } = start(HOUSE_CARS.find(id => CAR_SPEC[id].electric)); let lit = 0; go((r, c) => { c.throttle = 1; lit = Math.max(lit, r.mine.light); }, home); expect(race.mine.geared).toBe(false); expect(lit).toBe(0); expect(race.mine.changes).toBe(0);
+  });
+});
+
+describe('the steering', () => {
+  test('with the help on, every machine stays in its lane, whatever the stick does', () => {
+    for (const id of ['vesper', 'biscuit', 'stilts', 'trophee', 'sidekick', 'six', 'toaster', 'boilwash', 'secondwind'] as const) for (const way of [1, -1, 0]) {
+      const { race, go } = start(id, { rules: { hold: true } }); let most = 0;
+      go((r, c) => { c.throttle = 1; c.steer = way || Math.sign(Math.sin(r.now * 3) + Math.sin(r.now * 7.3)); most = Math.max(most, Math.abs(r.mine.car.d)); }, home); expect(race.mine.wide).toBe(false); if (most + bodyOf(id).radius > MID + .05) expect(`${id} ${way}: ${most}`).toBe('in its lane');
+      if (way) expect(most).toBeGreaterThan(.7); // it does what the stick says, as far as there is room
+    }
+  });
+  test('a touch of the stick, and hands off: with the help it runs straight on, and without it goes where it points', () => {
+    const far = (hold: boolean) => { let most = 0; start('vesper', { rules: { hold } }).go((r, c) => { const t = r.now - r.mine.green; c.throttle = 1; c.steer = t > 1.5 && t < 2 ? 1 : 0; most = Math.max(most, Math.abs(r.mine.car.d)); }, home); return most; };
+    expect(far(true)).toBeWithin(.1, 1.5); expect(far(false)).toBeGreaterThan(MID);
+  });
+  test('whoever wants a car that catches its slides or steers along has it here too', () => {
+    expect((['off', 'light', 'medium', 'strong', 'extra', 'full'] as const).map(l => holdOf(LEVELS[l]))).toEqual([false, false, true, true, true, true]); expect(holdOf({ ...LEVELS.off, lane: 1 })).toBe(true); expect(holdOf({ ...LEVELS.full, lane: 0, counter: 0 })).toBe(false);
   });
 });
 
