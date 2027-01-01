@@ -1,7 +1,8 @@
 /** The Kitchen Sink for the game: a service truck with a closed workshop and everything one might need lashed to its roof. bun art/trucks/kitchensink.ts. Places to the right, forwards from the middle of the wheelbase, up. */
 import { CAR_SPEC } from '../../src/contracts.ts';
 import { above, block, less, meet, pane, round, type Flat, type Solid } from './shape.ts';
-import { F, X, Y, Z, at, beam, black, body, both, bright, cab, can, chest, dark, facing, hide, ladder, lamp, lampBar, make, mirror, motor, mul, paint, pipe, plain, plate, plus, printed, running, seal, sheet, sides, spare, steps, stern, strap, tailpipe, tank, unit, well, winch, wiper, Press, type UV, type V } from './parts.ts';
+import { access, coach, sealDoor } from './norrbo.ts';
+import { F, X, Y, Z, at, black, body, both, bright, cab, can, chest, dark, facing, hide, ladder, lamp, lampBar, make, mirror, motor, mul, paint, pipe, plain, plate, plus, printed, running, seal, sheet, sides, spare, steps, stern, strap, stud, tailpipe, tank, unit, well, winch, wiper, Press, type UV } from './parts.ts';
 
 const id = 'kitchensink', spec = CAR_SPEC[id], AXLE = spec.wheelbase / 2, FRAME = 1.16, HIGH = .72, R = .87, IN = .54, { abs, max, min } = Math;
 const first: UV = () => [.905, .985], second: UV = () => [.985, .985], third: UV = () => [.945, .985];
@@ -27,19 +28,40 @@ function front(p: Press) {
 /** a shutter of light metal between two rails, with a bar to pull it down and a lock */
 function shutter(p: Press, s: number, y0: number, y1: number, z0: number, z1: number) {
   const mid = (y0 + y1) / 2, long = y1 - y0, n = p.count(Math.round((z1 - z0) / .062), Math.round((z1 - z0) / .13), 1)!, h = (z1 - z0) / n; p.box(body, black, at(s * 1.236, mid, (z0 + z1) / 2), [.02, z1 - z0 + .02, long + .02], 0);
-  for (let i = 0; i < n; i++) p.box(body, 'alu', at(s * 1.246, mid, z0 + h * (i + .5)), [.016, h * .84, long - .03], p.lod ? 0 : .006); for (const y of [y0 - .02, y1 + .02]) p.box(body, 'alu', at(s * 1.252, y, (z0 + z1) / 2), [.030, z1 - z0 + .08, .045], 0); p.box(body, 'alu', at(s * 1.255, mid, z1 + .05), [.05, .10, long + .10], p.lod ? 0 : .012);
+  const logo = printed(id, s > 0 ? 'R' : 'L');
+  for (let i = 0; i < n; i++) {
+    const z = z0 + h * (i + .5), stripe = z > 2.20 && z < 2.715;
+    p.box(body, stripe ? paint : 'alu', at(s * 1.246, mid, z), [.016, h * .84, long - .03], p.lod ? 0 : .006, stripe ? logo : undefined);
+  }
+  if (!p.lod) {
+    for (const y of [y0 - .02, y1 + .02]) for (const h of [2.14, 2.60, 3.017])
+      stud(p, body, at(s * 1.268, y, h), mul(X, s), .010, dark);
+    for (const d of sides) p.box(body, dark, at(s * 1.272, mid + d * .101, z0 + .036), [.036, .058, .034]);
+    const lock = at(s * 1.283, mid - .192, z0 + .036);
+    p.lathe(body, bright, lock, mul(X, s), [[-.012, .021], [.004, .021], [.005, .0001]], 12);
+    p.box(body, black, plus(lock, X, s * .006), [.004, .022, .006]);
+  }
+  for (const y of [y0 - .02, y1 + .02]) p.box(body, 'alu', at(s * 1.252, y, (z0 + z1) / 2), [.030, z1 - z0 + .08, .045], 0); p.box(body, 'alu', at(s * 1.255, mid, z1 + .05), [.05, .10, long + .10], p.lod ? 0 : .012);
   if (p.lod < 2) { p.box(body, black, at(s * 1.262, mid, z0 + .035), [.02, .05, long - .06], 0); p.box(body, bright, at(s * 1.276, mid, z0 + .04), [.02, .035, .16], p.lod ? 0 : .006); }
 }
-const SIDE = [[-2.94, -1.62], [-1.46, -.14]] as const, LOCK = [-.88, -.28, .32], ROOF = 3.50;
+const SIDE = [[-2.94, -1.62], [-1.46, -.14]] as const, LOCK = [-.88, -.28], ROOF = 3.50;
 function house(p: Press) {
   const arch: Flat = round(R, [-AXLE, HIGH]), low = above(1.31), corner: Flat = (a, b) => min(abs(a) - IN, R - Math.hypot(-3.08 + AXLE, b - HIGH));
   for (const s of ['R', 'L'] as const) sheet(p, body, paint, box, s, { from: [-1.02, 2.66], to: less(both(facing(box, s), low), arch), uv: printed(id, s) }); sheet(p, body, paint, box, 'T', { from: [0, -.98], to: facing(box, 'T'), uv: printed(id, 'T') });
   sheet(p, body, paint, box, 'F', { from: [0, 2.42], to: both(facing(box, 'F', { deep: -4 }), low), uv: printed(id, 'F'), deep: -4 }); sheet(p, body, paint, box, 'B', { from: [0, 2.42], to: both(facing(box, 'B'), low, corner), uv: printed(id, 'B') });
   for (const [y, to] of [[-.95, (a: number) => abs(a) - IN - .02], [.10, above(-1.12)], [-2.96, (_: number, b: number) => b + 2.78]] as [number, Flat][]) sheet(p, 'underbody', 'underbody', box, 'U', { from: [0, y], to: both(facing(box, 'U'), to), tol: .03 }); well(p, -AXLE, HIGH, R, IN, 1.24, 1.31, { lip: .022 });
+  coach(p, ROOF, third);
+  if (!p.lod) for (const s of sides) {
+    for (const y of LOCK) sealDoor(p, s, y, 1.73, .54, .46);
+    sealDoor(p, s, .50, 2.35, .66, 1.58, true);
+    for (const y of steps(5, .3, .7)) p.box('underbody', bright, at(s * 1.10, y, .917), [.15, .008, .026]);
+    for (const z of [2.18, 3.02]) for (const h of [-.03, .03])
+      stud(p, body, at(s * 1.257, .835, z + h), mul(X, s), .009);
+  }
   // light angle along every edge, as on any workshop
   for (const s of sides) { for (const y of [-3.07, 1.11]) p.box(body, 'alu', at(s * 1.234, y, 2.40), [.030, 2.14, .045], p.lod ? 0 : .008); p.box(body, 'alu', at(s * 1.234, -.98, ROOF - .008), [.045, .030, 4.18], p.lod ? 0 : .008); } for (const y of [-3.075, 1.115]) p.box(body, 'alu', at(0, y, ROOF - .008), [2.46, .030, .035], p.lod ? 0 : .008);
   for (const s of sides) {
-    for (const [a, b] of SIDE) shutter(p, s, a, b, 2.10, 3.06); if (p.lod < 2) for (const y of LOCK) { p.box(body, 'alu', at(s * 1.246, y + .19, 1.80), [.018, .09, .05], p.lod ? 0 : .006); for (const d of [-.17, .17]) p.box(body, dark, at(s * 1.244, y + d, 1.545), [.014, .035, .08], 0); } // the lids over the lockers are printed
+    for (const [a, b] of SIDE) shutter(p, s, a, b, 2.10, 3.06); if (p.lod < 2) for (const y of LOCK) { p.box(body, 'alu', at(s * 1.246, y + .19, 1.80), [.018, .09, .05], p.lod ? 0 : .006); for (const d of [-.17, .17]) p.box(body, dark, at(s * 1.244, y + d, 1.545), [.014, .035, .08], 0); }
     // a door in front with a small window, a lamp over it, a step
     const y = .50; p.box(body, black, at(s * 1.240, y, 2.86), [.012, .34, .40], p.lod ? 0 : .005); p.box(body, bright, at(s * 1.243, y, 2.86), [.010, .28, .34], 0); if (p.lod < 2) { for (const k of steps(3, -.11, .11)) p.tube(body, black, at(s * 1.258, y - .19, 2.86 + k), at(s * 1.258, y + .19, 2.86 + k), .006, 5); p.box(body, bright, at(s * 1.258, y - .24, 2.36), [.03, .04, .15], p.lod ? 0 : .01); for (const z of [2.18, 3.02]) p.box(body, dark, at(s * 1.246, y + .335, z), [.02, .11, .05], 0); p.tube(body, bright, at(s * 1.275, .95, 1.95), at(s * 1.275, .95, 2.75), .013, 7); for (const z of [1.97, 2.73]) p.tube(body, bright, at(s * 1.24, .95, z), at(s * 1.275, .95, z), .010, 5); }
     p.box('underbody', dark, at(s * 1.10, .50, .90), [.20, .03, .52], p.lod ? 0 : .008); for (const d of [-.22, .22]) p.box('underbody', dark, at(s * 1.10, .50 + d, 1.10), [.04, .40, .03], 0);
@@ -48,7 +70,7 @@ function house(p: Press) {
   // Over the right side a roof of cloth is rolled up; on the left hang the planks for soft sand
   p.lathe(body, 'cover', at(1.33, -3.0, 3.435), F, [[0, .001], [0, .075], [3.72, .075], [3.72, .001]], p.count(16, 10, 6)!); if (p.lod < 2) for (const y of [-2.8, -1.54, .5]) { p.lathe(body, black, at(1.33, y, 3.435), F, [[-.02, .076], [-.018, .082], [.018, .082], [.02, .076]], p.count(16, 10, 6)!); p.box(body, dark, at(1.265, y, 3.47), [.10, .04, .05], 0); }
   // The way up to the roof
-  for (const x of [-.2, .2]) pipe(p, body, 'alu', [at(x, -3.08, 1.42), at(x, -3.17, 1.47), at(x, -3.18, 3.60), at(x, -3.05, 3.70)], .017, p.count(20, 9, 4)!, p.count(8, 5, 3)!); for (const z of steps(p.count(8, 6, 4)!, 1.60, 3.55)) p.tube(body, 'alu', at(-.2, -3.18, z), at(.2, -3.18, z), .014, p.count(8, 5, 3));
+  access(p, ROOF);
 }
 
 /** the rack on the roof and what is lashed to it; the wheels at the back */
@@ -66,7 +88,7 @@ function load(p: Press) {
 function draw(p: Press) {
   running(p, spec, { frame: FRAME, ends: [-3.08, 2.70], front: AXLE, rears: [-AXLE], rim: .35, spring: 'spring' }); motor(p, .12, 1.04, 1.1, { side: 1 });
   for (const s of sides) { tank(p, -.98, -.18, s * .92, .90, .23); tailpipe(p, 'underbody', bright, [at(s * .50, .16, .92), at(s * .86, .14, .78), at(s * 1.08, .04, .72), at(s * 1.24, -.06, .70)], .055, p.count(20, 12, 6)!, p.count(18, 11, 6)!); }
-  front(p); house(p); load(p); stern(p, { y: -3.13, z: 1.24, x: 1.02, flap: [-AXLE - .78, 1.00, 1.16, .56, .42], bar: 1.00, plate: [0, 1.24] });
+  front(p); house(p); load(p); stern(p, { y: -3.13, z: 1.24, x: 1.02, flap: [-AXLE - .78, 1.00, 1.16, .56, .42], bar: 1.00, plate: [0, 1.09] });
 }
 function inside(p: Press) {
   p.box('interior', 'interior', at(0, 2.02, 1.64), [2.24, .05, 1.54], 0, hide, undefined, .5); p.box('interior', 'interior', at(0, 1.80, 1.76), [.44, .24, 1.0], p.lod ? 0 : .05, hide, undefined, .6);

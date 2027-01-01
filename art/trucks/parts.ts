@@ -2,8 +2,8 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { CAR_SPEC, type CarId, type CarSpec } from '../../src/contracts.ts';
 import { Press, type UV, type V, X, Y, Z, mul, plus, steps } from '../range/press.ts';
-import { lamp, plate } from '../range/open.ts';
-import { F, at, axle, black, body, bright, dark, flow, mud, paint, pipe, seats, sides, slab, tipped, unit, wheel } from './kit.ts';
+import { lamp as farLamp, plate } from '../range/open.ts';
+import { F, at, axle, black, body, bright, dark, flow, mud, paint, pipe, seats, sides, slab, stud, tipped, unit, wheel } from './kit.ts';
 import { type Flat, type Side, type Solid, both, facing, grown, less, onto, outline, outward, reveal, round, seal, sheet, spot } from './shape.ts';
 import SHEETS from './sheets.json';
 
@@ -18,6 +18,56 @@ export function printed(id: TruckId, name: string, w: (p: V) => number = () => 0
 }
 /** the lining of the cab: the black leather at the top of the works car's picture, which ends at .31 */
 export const hide: UV = ([x, y, z]) => [.45 + x * .3 + z * .11, .02 + y * .085];
+
+/** The polished bowl sits just behind the rim. Only the inner part is luminous, leaving the reflector visible even at night. */
+function lamp(p: Press, name: string, o: V, r: number, filament: string) {
+  if (p.lod) return farLamp(p, name, o, r, filament);
+  const n = r > .13 ? 32 : r > .08 ? 24 : 16;
+  p.lathe(name, black, o, F, [[-r * 1.35, .003], [-r, r * .8], [-r * .55, r], [.004, r], [.005, r * .77]], n);
+  p.lathe(name, bright, o, F, [[-.01, r], [.008, r * 1.01], [.014, r * .94], [.012, r * .885]], n);
+  p.lathe(name, black, o, F, [[.012, r * .90], [.011, r * .82], [.004, r * .79]], n);
+  p.lathe(name, 'lamp_reflector', o, F, [[.011, r * .84], [.010, r * .79], [.004, r * .68], [.001, r * .48], [0, r * .31]], n);
+  // The packed distant shapes omit the bowl and glass. Let the bulb back the whole aperture there.
+  p.lathe(name, filament, o, F, [[-.003, r * .84], [-.002, r * .34], [.004, r * .255], [.005, .0001]], n);
+  p.lathe(name, 'lamp_reflector', o, F, [[.004, r * .09], [.009, r * .098], [.011, r * .085], [.012, .0001]], 12);
+  p.lathe(name, 'lamp_glass', o, F, [[.011, r * .86], [.017, r * .72], [.021, r * .43], [.024, .0001]], n);
+  if (r > .13) for (const a of [0, 2 * PI / 3, -2 * PI / 3])
+    stud(p, name, plus(o, [r * .953 * sin(a), r * .953 * cos(a), -.014]), F, .005, dark);
+}
+
+/** The unused corners of the dial sheet hold the truck's name and the reflective ends of the underrun bar. */
+export function sign(p: Press, name: string, o: V, out: V, w: number, h: number, chevrons = 0) {
+  const right: V = [out[2], 0, -out[0]];
+  p.skin(name, 'plate', 1, 1, (u, v) => plus(plus(o, right, w * (u - .5)), Y, h * (.5 - v)), out, (_, u, v) => {
+    if (!chevrons) return [(497 + 507 * u) / 1024, (592 + 84 * v) / 1024];
+    if (h > w) [u, v] = [v, 1 - u];
+    return [(527 + 218 * (chevrons < 0 ? 1 - u : u)) / 1024, (401 + 52 * v) / 1024];
+  });
+}
+
+/** Rubber plinth and the lens of a clearance lamp. */
+export function marker(p: Press, name: string, o: V, out: V, red = false) {
+  const axes = [[out[2], 0, -out[0]] as V, Y, out];
+  p.box(name, black, o, [.138, .065, .020], .009, undefined, axes);
+  p.box(name, red ? 'lamp_tail' : 'lamp_indicator', plus(o, out, .014), [.108, .046, .024], .010, undefined, axes);
+}
+
+/** Enamelled nameplate. Its mounting surface faces the road behind. */
+export function badge(p: Press, name: string, o: V, width: number, trim = bright) {
+  const h = width * .186;
+  p.box(name, trim, o, [width, h, .020], .008);
+  sign(p, name, plus(o, Z, .011), Z, width - .018, h - .018);
+  for (const s of sides) stud(p, name, plus(o, [s * (width / 2 - .022), 0, .012]), Z, .008, trim);
+}
+
+/** Flat sawn boards. Each one takes a different strip of the same grain, along its length. */
+export function board(p: Press, a: V, b: V, width: number, high: number, radius: number) {
+  if (p.lod) return beam(p, body, 'wood', a, b, width, high);
+  const k = a[0] === b[0] ? 2 : 0, end = dice(...a), start = dice(...b);
+  beam(p, body, 'plate', a, b, width, high, Y, radius, v => [
+    (498 + 32 * start + 468 * ((v[k] - a[k]) / (b[k] - a[k]))) / 1024,
+    (518 + 43 * (end - .5) - 45 * (v[1] - a[1]) / high) / 1024]);
+}
 
 /** a bar with a square section from one place to another */
 export function beam(p: Press, name: string, m: string, a: V, b: V, wide: number, high: number, up: V = Y, r = 0, uv?: UV) {
@@ -59,26 +109,70 @@ export function tank(p: Press, a: number, b: number, x: number, z: number, r: nu
   const n = p.count(30, 18, 9)!, o = at(x, a, z), l = b - a; p.lathe('underbody', m, o, F, [[0, .0001], [0, r * .86], [.012, r * .95], [.035, r], [l - .035, r], [l - .012, r * .95], [l, r * .86], [l, .0001]], n, uv);
   if (p.lod < 2) for (const t of [.22, .78]) p.lathe('underbody', black, plus(o, F, l * t - .022), F, [[0, r], [.002, r + .007], [.042, r + .007], [.044, r]], n);
   p.lathe('underbody', black, plus(plus(o, F, l * .5), [Math.sign(x) * r * .62, r * .75, 0]), [Math.sign(x) * .6, .8, 0], [[-.02, .05], [.03, .05], [.036, .045], [.036, .001]], p.count(14, 9, 5)!);
+  if (!p.lod) {
+    const s = Math.sign(x), cap = plus(plus(o, F, l * .5), [s * r * .62, r * .75, 0]), axis: V = [s * .6, .8, 0];
+    p.lathe('underbody', bright, cap, axis, [[.012, .051], [.026, .052], [.029, .048]], 16);
+    stud(p, 'underbody', plus(cap, axis, .037), axis, .019);
+    for (const t of [.22, .78]) {
+      const f = a + t * l;
+      p.box('underbody', dark, at(x - s * r * .8, f, z + .04), [r, r * 1.8, .086]);
+      p.box('underbody', 'alu', at(x + s * (r + .01), f, z), [.014, .087, .065]);
+      for (const h of [-.025, .025]) stud(p, 'underbody', at(x + s * (r + .018), f, z + h), mul(X, s), .009, dark);
+    }
+    for (const y of [a + .043, b - .043]) p.lathe('underbody', 'alu', at(x, y, z), F, [[-.008, r - .003], [0, r + .005], [.008, r - .003]], 24);
+  }
 }
 /** a pipe with an open end that one can look into */
 export function tailpipe(p: Press, name: string, m: string, way: V[], r: number, long: number, around = p.count(18, 11, 6)!) {
   const { way: w, ways } = pipe(p, name, m, way, r, long, around), end = w.at(-1)!, d = ways.at(-1)!; p.lathe(name, black, end, d, [[-.12, .001], [-.12, r * .9], [0, r * .93]], around, undefined, .4); p.lathe(name, m, end, d, [[-.02, r * 1.0], [-.004, r * 1.07], [.004, r * 1.05], [.004, r * .92]], around); return { end, d };
+}
+/** Fixed to the flap, even when it swings clear of the tyre. */
+export function flapTrim(p: Press, name: string, anchor: V, wide: number, high: number) {
+  const end = plus(anchor, [0, -high + .04, .009]);
+  p.box(name, bright, end, [wide - .04, .028, .004]);
+  p.box(name, dark, plus(anchor, [0, -.027, .01]), [wide - .018, .046, .01]);
+  for (const f of [-.36, 0, .36]) {
+    stud(p, name, plus(anchor, [wide * f, -.027, .015]), Z, .010);
+    stud(p, name, plus(end, [wide * f, 0, .002]), Z, .007, dark);
+  }
+  sign(p, name, plus(end, Y, .088), Z, wide * .82, .061);
 }
 /** mud flaps, lamps, a bar against cars that would like to come under it, a number plate */
 export function stern(p: Press, o: { y: number; z: number; x: number; flap: [y: number, x: number, top: number, high: number, wide: number]; bar?: number; plate?: [x: number, z: number]; node?: string }) {
   const node = o.node ?? 'lamps', deep = .03;
   for (const s of sides) {
     let x = o.x; for (const [m, w] of [['lamp_tail', .12], ['lamp_brake', .12], ['lamp_indicator', .09], ['lamp_reverse', .07]] as const) { p.box(node, m, at(s * (x - w / 2), o.y - .015, o.z), [w - .008, .10, deep], p.lod ? 0 : .008); x -= w; } p.box(node, black, at(s * (o.x - .2), o.y + .012, o.z), [.43, .13, .035], p.lod ? 0 : .01);
-    const [y, xf, top, high, wide] = o.flap, flap = 'flap_R' + tag(s), c = at(s * xf, y, top); p.node(flap, c); p.box(flap, 'flap', plus(c, Y, -high / 2), [wide, high, .014]); if (!p.lod) p.box(flap, bright, plus(c, [0, -high + .04, .009]), [wide - .04, .028, .004]);
+    const [y, xf, top, high, wide] = o.flap, flap = 'flap_R' + tag(s), c = at(s * xf, y, top); p.node(flap, c); p.box(flap, 'flap', plus(c, Y, -high / 2), [wide, high, .014]);
+    if (!p.lod) {
+      flapTrim(p, flap, c, wide, high);
+      for (const h of [-.055, .055]) p.box(node, 'alu', at(s * (o.x - .2), o.y - .019, o.z + h), [.428, .012, .029]);
+      for (const d of [.021, .383]) stud(p, node, at(s * (o.x - d), o.y - .030, o.z), Z, .007);
+    }
   }
   const z = o.bar ?? o.z - .22; p.box('bumper_R', 'alu', at(0, o.y + .04, z), [2 * o.x + .06, .12, .07], p.lod ? 0 : .018); for (const x of [-.62, .62]) p.box('bumper_R', dark, at(x, o.y + .13, z + .06), [.07, .22, .13]);
   const [px, pz] = o.plate ?? [.55, z]; plate(p, 'bumper_R', at(px, o.y - .002, pz), .46);
+  if (!p.lod) for (const s of sides) {
+    const end = at(s * (o.x - .177), o.y - .002, z);
+    p.box('bumper_R', black, end, [.32, .09, .016]);
+    sign(p, 'bumper_R', plus(end, Z, .009), Z, .30, .077, s);
+    for (const h of [-.030, .030]) stud(p, 'bumper_R', at(s * .58, o.y + .004, z + h), Z, .013, dark);
+    if (pz > z) p.box('bumper_R', dark, at(px + s * .207, o.y + .016, (pz + z) / 2), [.032, pz - z + .03, .026]);
+    stud(p, 'bumper_R', at(px + s * .207, o.y - .012, pz), Z, .008, dark);
+  }
 }
 /** a mirror as large as a tea tray, on its hoop */
 export function mirror(p: Press, s: number, o: { y: number; z: number; x: number; foot: number; high: number; wide?: number }) {
   const name = 'mirror_' + tag(s), { y, z, x, foot, high, wide = .23 } = o, c = at(s * x, y, z); p.node(name, at(s * foot, y - .10, z));
   pipe(p, name, black, flow([at(s * foot, y - .12, z + high + .05), at(s * (x - .10), y - .02, z + high + .07), at(s * (x + .01), y + .025, z + high + .03), at(s * (x + .01), y + .03, z), at(s * (x + .01), y + .025, z - high - .03), at(s * (x - .10), y - .02, z - high - .08), at(s * foot, y - .10, z - high - .13)], p.count(30, 14, 7)!), .014, p.count(30, 14, 7)!, p.count(8, 5, 3)!);
   p.box(name, black, c, [wide, high * 2, .06], p.lod ? 0 : .026); p.box(name, 'mirror', plus(c, Z, .031), [wide - .035, high * 2 - .05, .004]);
+  if (!p.lod) {
+    p.box(name, black, plus(c, [0, -high * .37, .034]), [wide - .02, .012, .006]);
+    for (const h of [-high, high]) {
+      const q = plus(c, [.01 * s, h, -.029]);
+      p.tube(name, dark, plus(q, Y, -.024), plus(q, Y, .024), .025, 10, true);
+      stud(p, name, plus(q, F, .025), F);
+    }
+  }
 }
 /** a wiper that lies at the foot of a pane: on the skin of f, from x to the left */
 export function wiper(p: Press, f: Solid, s: number, x: number, z: number, long: number, rise: number) {
@@ -105,7 +199,17 @@ export function cab(p: Press, c: Cab) {
     sheet(p, node, 'interior', f, side, { from: c.from, hole: grown(shut, -.02), to: whole, uv: hide, under: lining, inside: true, shade: .7, tol: p.count(.008, .02, .05) });
     reveal(p, door, black, f, side, c.window, c.from, lining); seal(p, door, black, f, side, c.window, c.from, .013, .002, p.count(56, 28, 12)!);
     sheet(p, 'glass', 'glass', f, side, { from: c.from, to: grown(c.window, .004), under: .014, tol: p.count(.004, .012, .03) });
-    if (c.handle && p.lod < 2) { const w = spot(f, side, ...c.handle), o = plus(at(...w), outward(f, w), .016); p.box(door, black, o, [.03, .042, .15], p.lod ? 0 : .012); }
+    if (c.handle && p.lod < 2) {
+      const w = spot(f, side, ...c.handle), n = outward(f, w), o = plus(at(...w), n, .016);
+      p.box(door, black, o, [.03, .042, .15], p.lod ? 0 : .012);
+      if (!p.lod) {
+        for (const d of [-.066, .066]) p.box(door, dark, plus(o, [0, 0, d]), [.05, .046, .025], .005);
+        p.tube(door, bright, plus(o, [s * .023, .008, -.065]), plus(o, [s * .023, .008, .065]), .009, 7);
+        const lock = plus(o, [s * .026, 0, .066]);
+        p.lathe(door, bright, lock, n, [[-.002, .012], [.005, .012], [.005, .0001]], 10);
+        p.box(door, black, plus(lock, n, .006), [.002, .014, .003]);
+      }
+    }
   }
   const face = low(all('F'));
   for (const s of c.halves ? sides : [1]) for (const { pane, from } of c.front) {
@@ -124,9 +228,18 @@ export function well(p: Press, y: number, z: number, r: number, inner: number, o
   const q = steps(max(2, Math.ceil(p.count(18, 11, 6)! * (a1 - a0) / PI)), a0, a1);
   const rim = q.map(t => o.skin ? min(outer, Math.abs(onto(o.skin, 'R', y + r * cos(t), z + r * sin(t)))) : outer);
   for (const s of sides) {
-    p.skin(name, 'underbody', q.map((_, i) => i), [0, 1], (i, u) => at(s * (inner + (rim[i]! - inner) * u), y + r * cos(q[i]!), z + r * sin(q[i]!)), i => { const t = q[i]!; return [0, -sin(t), cos(t)]; }, undefined, .7); p.skin(name, 'underbody', q, [0, 1], (t, u) => at(s * inner, y + r * cos(t), low + (z + r * sin(t) - low) * u), [s, 0, 0], undefined, .6);
+    p.skin(name, 'underbody', q.map((_, i) => i), [0, 1], (i, u) => at(s * (inner + (rim[i]! - inner) * u), y + r * cos(q[i]!), z + r * sin(q[i]!)), i => { const t = q[i]!; return [0, -sin(t), cos(t)]; }, undefined, .7);
+    // Keep the last edge a tenth of a millimetre tall. At zero, rounding can flip the end triangle.
+    p.skin(name, 'underbody', q, [0, 1], (t, u) => at(s * inner, y + r * cos(t), low + max(.0001, z + r * sin(t) - low) * u), [s, 0, 0], undefined, .6);
     const edge = q.map((t, i) => [rim[i]!, at(s * rim[i]!, y + r * cos(t), z + r * sin(t))] as const).filter(([x]) => x > outer - .09).map(([, v]) => v); // not round the corners
-    if (o.lip !== 0 && p.lod < 2 && edge.length > 1) pipe(p, o.name ?? body, o.edge ?? black, edge, o.lip ?? .016, q.length + 2, p.count(6, 5, 3)!, o.uv);
+    if (o.lip !== 0 && p.lod < 2 && edge.length > 1) {
+      const lip = o.lip ?? .016;
+      const { way, ways } = pipe(p, o.name ?? body, o.edge ?? black, edge, lip, q.length + 2, p.count(6, 5, 3)!, o.uv);
+      if (!p.lod && lip >= .016) for (let i = 2; i < way.length - 2; i += 4) {
+        const d = ways[i]!, axis = mul(unit(plus(X, d, -d[0])), s);
+        stud(p, o.name ?? body, plus(way[i]!, axis, lip - .002), axis, .009);
+      }
+    }
   }
 }
 export { both, facing, lamp, onto, outline, outward, plate, reveal, seal, sheet, spot };
@@ -140,7 +253,7 @@ export interface Plan { id: TruckId; /** draws the truck into the press */ draw:
 export async function make(o: Plan) {
   const { id } = o, spec = CAR_SPEC[id as CarId], dir = `assets/car/${id}/`, used = new Set<string>(); mkdirSync(dir + 'tex', { recursive: true });
   for (const lod of [0, 1, 2]) {
-    const suffix = lod ? '_lod' + lod : '', p = new Press(lod); p.node(body); o.draw(p); await seats(p, suffix, spec.eye, o.scale ?? 1, o.dash, o.mate); o.inside?.(p); mud(p, o.mud ?? 3);
+    const suffix = lod ? '_lod' + lod : '', p = new Press(lod); p.node(body); o.draw(p); await seats(p, suffix, spec.eye, o.scale ?? 1, o.dash, o.mate, id === 'grandad' || id === 'greatgrandad'); o.inside?.(p); mud(p, o.mud ?? 3);
     for (const node of p.nodes.values()) for (const part of node.parts) used.add(part.material);
     p.write(dir + 'car' + suffix + '.glb'); const nodes = [...p.nodes.values()].filter(n => n.parts.length), count = (n: typeof nodes[number]) => n.parts.reduce((m, a) => m + a.index.length / 3, 0);
     console.log(id, lod, nodes.length, 'parts', nodes.reduce((n, q) => n + count(q), 0), 'triangles', process.argv.includes('--count') ? nodes.toSorted((a, b) => count(b) - count(a)).slice(0, 14).map(n => `${n.name} ${count(n)}`).join(', ') : '');
@@ -148,11 +261,16 @@ export async function make(o: Plan) {
   const block = new Press(2); o.block(block); block.write(dir + 'car_proxy.glb');
   const table = JSON.parse(readFileSync('assets/car/flatpack/tex/materials.json', 'utf8')) as Record<string, Record<string, unknown>>; delete (table.paint!.textures as Record<string, string>).normal;
   Object.assign(table, COMMON, { plate: { textures: { color: 'dash_col.webp' }, roughness: .48 } }, o.table); for (const key of Object.keys(table)) if (!used.has(key) && key !== 'needles') delete table[key]; for (const key of used) if (!table[key]) throw Error('no material ' + key); if (used.size > 40) throw Error(`${used.size} materials`);
-  (table.needles as Record<string, Record<string, number>>).needle_rpm!.full_value = o.revs; await Bun.write(dir + 'tex/materials.json', JSON.stringify(table, null, 1));
+  // Pressed steel on the vehicles you can buy before their competition conversion.
+  if (!spec.shed) table.rim!.road = id === 'grandad' ? [.175, .127, .077, .48, .32] : id === 'leek' ? [.20, .235, .18, .5, .36] : [.225, .24, .25, .44, .77];
+  const needles = table.needles as Record<string, Record<string, number>>;
+  needles.needle_rpm!.full_value = o.revs;
+  needles.needle_speed!.full_value = 180;
+  await Bun.write(dir + 'tex/materials.json', JSON.stringify(table, null, 1));
   await Bun.write(dir + 'car.json', JSON.stringify({ eye: spec.eye, lamps: { head: o.lamps.head, drive: o.lamps.drive }, exhaust: spec.pipes, brake: o.lamps.brake }, null, 1));
   if (!process.argv.includes('--shape') && Bun.spawnSync(['python3', 'art/trucks/prints.py', id], { stderr: 'inherit', stdout: 'inherit' }).exitCode) throw Error('prints');
 }
-export { X, Y, Z, F, at, black, body, bright, dark, flow, paint, pipe, sides, slab, tipped, unit, mul, plus, steps, max, min, Press, type UV, type V };
+export { X, Y, Z, F, at, black, body, bright, dark, flow, paint, pipe, sides, slab, stud, tipped, unit, mul, plus, steps, max, min, Press, type UV, type V };
 
 /** Something made once in a small press of its own, at nought, and set down as often as one likes: at `o`, turned by three directions, larger or smaller */
 export function put(p: Press, name: string, thing: Press, o: V, axes: V[] = [X, Y, Z], k = 1) {
@@ -189,8 +307,8 @@ export function spare(p: Press, name: string, o: V, out: V, spec: CarSpec, rim: 
   const up: V = Math.abs(out[1]) < .9 ? Y : Z, w = unit([out[1] * up[2] - out[2] * up[1], out[2] * up[0] - out[0] * up[2], out[0] * up[1] - out[1] * up[0]]), v: V = [w[1] * out[2] - w[2] * out[1], w[2] * out[0] - w[0] * out[2], w[0] * out[1] - w[1] * out[0]]; put(p, name, spareWheel, o, [out, v, w]);
 }
 /** webbing with a buckle, tight over something: a line of places */
-export function strap(p: Press, name: string, line: V[], across: V, m = black, wide = .045) {
-  for (let i = 1; i < line.length; i++) beam(p, name, m, line[i - 1]!, line[i]!, wide, .006, unit(cross3(plus(line[i]!, line[i - 1]!, -1), across)));
+export function strap(p: Press, name: string, line: V[], across: V, m = black, wide = .045, uv?: UV) {
+  for (let i = 1; i < line.length; i++) beam(p, name, m, line[i - 1]!, line[i]!, wide, .006, unit(cross3(plus(line[i]!, line[i - 1]!, -1), across)), 0, uv);
   if (p.lod === 0 && line.length > 1) { const a = line[0]!, b = line[1]!; p.box(name, bright, plus(a, plus(b, a, -1), .35), [.03, .09, .03], .006); }
 }
 const cross3 = (a: V, b: V): V => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -214,6 +332,10 @@ export function chest(p: Press, name: string, m: string, o: V, size: V, face: V 
 /** lamps in a row on a bar, each with its wire guard */
 export function lampBar(p: Press, name: string, y: number, z: number, xs: number[], r: number, o: { bar?: number; feet?: [x: number, z: number][] } = {}) {
   const wide = max(...xs.map(Math.abs)) + r + .06, bz = z - r - .035; if (o.bar !== 0) pipe(p, name, black, [at(-wide, y - .05, bz), at(0, y - .05, bz), at(wide, y - .05, bz)], .022, p.count(4, 2, 1)!, p.count(10, 6, 4)!); for (const [x, f] of o.feet ?? []) p.tube(name, black, at(x, y - .05, f), at(x, y - .05, bz), .018, p.count(8, 5, 3));
+  if (!p.lod && o.bar !== 0) for (const x of xs) {
+    p.box(name, dark, at(x, y - .05, bz + .039), [.052, .082, .045]);
+    stud(p, name, at(x, y - .027, bz + .036), F, .012);
+  }
   for (const x of xs) { p.lathe('lamps', black, at(x, y, z), F, [[-.10, .001], [-.09, r * .55], [-.02, r * 1.02], [.012, r * 1.05], [.016, r * .98]], p.count(24, 14, 7)!); lamp(p, 'lamps', at(x, y + .004, z), r * .94, 'lamp_drive'); if (!p.lod) for (const k of [-.5, 0, .5]) { p.tube(name, black, at(x - r * 1.0, y + .05, z + k * r), at(x + r * 1.0, y + .05, z + k * r), .004, 4); p.tube(name, black, at(x + k * r, y + .05, z - r * 1.0), at(x + k * r, y + .05, z + r * 1.0), .004, 4); } }
 }
 /** an exhaust that goes up behind the cab: pipe, a jacket with slots so that nobody burns a hand, a slanting end */
