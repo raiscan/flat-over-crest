@@ -3,18 +3,19 @@ import { ALL_CARS, CAR_SPEC, DRAGSTERS, HOUSE_CARS, SHED, isDragster, type CarId
 import { DragBook, FAIR, FuelBook, opponent, planFor } from '../../src/game/drag.ts';
 import { vehicleState } from '../../src/game/pose.ts';
 import { awardMedal } from '../../src/game/rules.ts';
-import { BEAT, CORD, FORGOTTEN, LAG, paceOf, StripFoe, StripRace, straight, stripAids, stripTuning, timed, type Rules } from '../../src/game/strip.ts';
+import { BEAT, CORD, FORGOTTEN, holdOf, LAG, paceOf, StripFoe, StripRace, straight, stripAids, stripTuning, timed, type Rules } from '../../src/game/strip.ts';
 import { MASTS } from '../../src/gfx/airfield.ts';
 import { DRAG_TIMES } from '../../src/shared/drag-times.ts';
 import { aimFor, dragMedals, dragPace, driverOf, expected, HASTE, headStart, rivalPace } from '../../src/shared/drag.ts';
 import { stripFit, suits } from '../../src/shared/fit.ts';
 import { FOES } from '../../src/shared/foes.ts';
 import { LEVELS } from '../../src/shared/help.ts';
+import { clamp } from '../../src/shared/mathx.ts';
 import { monster } from '../../src/shared/monsters.ts';
 import { APART, LINES, MID, STRIPS, WALL, distanceOf, wordFor } from '../../src/shared/strip.ts';
 import { against, OWNERS, ROUNDS } from '../../src/shared/topfuel.ts';
 import { createVehicle } from '../../src/sim/index.ts';
-import { TEAM, tuningFor } from '../../src/sim/tuning.ts';
+import { bodyOf, TEAM, tuningFor } from '../../src/sim/tuning.ts';
 import { createGround, generateStage } from '../../src/stage/index.ts';
 import { run } from '../../tools/drag.ts';
 
@@ -28,8 +29,8 @@ const foot: Hands = (_, c) => { c.throttle = 1; };
 const letGo = (after: number): Hands => (race, c) => { c.throttle = 1; c.brake = Number(race.now < race.mine.green + after); };
 
 /** A race as the game drives it. The other lane is empty without `them`. */
-function start(id: CarId = 'vesper', { rules = {}, them, wait = 0, aim = 14 }: { rules?: Partial<Rules>; them?: CarId; wait?: number; aim?: number } = {}) {
-  const tuning = stripTuning(tuningFor(id, stripFit(QUARTER, TEAM, id, false)), QUARTER), car = createVehicle(stage, ground, id, tuning); car.setAids(stripAids(LEVELS.strong));
+function start(id: CarId = 'vesper', { rules = {}, them, wait = 0, aim = 14, help = 'strong' }: { rules?: Partial<Rules>; them?: CarId; wait?: number; aim?: number; help?: 'off' | 'strong' } = {}) {
+  const tuning = stripTuning(tuningFor(id, stripFit(QUARTER, TEAM, id, false)), QUARTER), car = createVehicle(stage, ground, id, tuning); car.setAids(stripAids(LEVELS[help]));
   const rival = them ? new StripFoe(driverOf(them, () => 0), stage, ground, { time: aim, react: .3, best: dragPace(them, false, QUARTER)![1] }, false) : null;
   const race = new StripRace(stage, car, tuning, id, { strict: false, byHand: false, ...rules }, rival, wait, 0), events: SimEvent[] = [];
   const go = (hands: Hands, until: (r: StripRace) => boolean) => {
@@ -82,6 +83,30 @@ describe('the gears', () => {
   });
 });
 
+describe('the steering', () => {
+  test('with the help on, every machine stays in its lane, whatever the stick does', () => {
+    for (const id of ['vesper', 'biscuit', 'stilts', 'trophee', 'sidekick', 'six', 'toaster', 'boilwash', 'secondwind', ...DRAGSTERS] as const) for (const way of [1, -1, 0]) {
+      const { race, go } = start(id, { rules: { hold: true } }); let most = 0;
+      go((r, c) => { c.throttle = 1; c.steer = way || Math.sign(Math.sin(r.now * 3) + Math.sin(r.now * 7.3)); most = Math.max(most, Math.abs(r.mine.car.d)); }, home); expect(race.mine.wide).toBe(false); if (most + bodyOf(id).radius > MID + .05) expect(`${id} ${way}: ${most}`).toBe('in its lane');
+      if (way) expect(most).toBeGreaterThan(.7); // it does what the stick says, as far as there is room
+    }
+  });
+  test('a touch of the stick, and hands off: with the help it runs straight on, and without it goes where it points', () => {
+    const far = (hold: boolean) => { let most = 0; start('vesper', { rules: { hold } }).go((r, c) => { const t = r.now - r.mine.green; c.throttle = 1; c.steer = t > 1.5 && t < 2 ? 1 : 0; most = Math.max(most, Math.abs(r.mine.car.d)); }, home); return most; };
+    expect(far(true)).toBeWithin(.1, 1.5); expect(far(false)).toBeGreaterThan(MID);
+  });
+  test('without any help a hand that is a fifth of a second late can hold it', () => {
+    for (const id of ['vesper', 'tarn', 'fubuki', 'biscuit', 'citizen', 'ladybird', 'sidekick', 'daft', ...DRAGSTERS] as const) {
+      const { go } = start(id, { help: 'off' }), seen: number[] = []; let most = 0;
+      go((r, c) => { const { car, green } = r.mine, t = r.now - green; seen.push(car.d + .7 * car.vel[0]); const off = seen.at(-25) ?? 0; c.throttle = 1; c.steer = t < 1 ? 0 : t < 1.25 ? 1 : clamp(-off * .4, -1, 1); most = Math.max(most, Math.abs(car.d)); }, home);
+      if (most > MID) expect(`${id}: ${most}`).toBe('in its lane');
+    }
+  });
+  test('whoever wants a car that catches its slides or steers along has it here too', () => {
+    expect((['off', 'light', 'medium', 'strong', 'extra', 'full'] as const).map(l => holdOf(LEVELS[l]))).toEqual([false, false, true, true, true, true]); expect(holdOf({ ...LEVELS.off, lane: 1 })).toBe(true); expect(holdOf({ ...LEVELS.full, lane: 0, counter: 0 })).toBe(false);
+  });
+});
+
 describe('the finish', () => {
   test('the times on the boards are those of the race, and the film shows the same', () => {
     const { race, go } = start('vesper', { them: 'biscuit', aim: 13.4 }), seen: string[] = []; const note = (now?: number) => { const v = race.view(2, now); return JSON.stringify([v.line, v.lamp, v.clock.map(c => c < 0 ? -1 : +c.toFixed(3)), v.speed.map(s => +s.toFixed(2)), v.won]); };
@@ -126,6 +151,12 @@ describe('the parachute', () => {
   test('whoever forgets gets it all the same, and the computer pulls its own', () => {
     const { race, go } = start('earlyriser', { them: 'shedload', aim: 7 }); let mine = 0, theirs = 0; const them = race.rival!; let since = 0;
     go((r, c) => { c.throttle = 1; if (them.lane.time) since += DT; if (!theirs && them.car.shed![2]! > 0) theirs = since; if (!mine && open(r)) mine = r.over; }, r => !!mine && !!theirs); expect(mine).toBeCloseTo(FORGOTTEN, 1); expect(theirs).toBeCloseTo(CORD, 1);
+  });
+  test('front wheels that hung in the air soon turn with the road again, instead of smoking all the way down the strip', () => {
+    for (const id of DRAGSTERS) {
+      const { race, go } = start(id); let dragged = 0;
+      go((_, c) => { c.throttle = 1; if (race.mine.car.wheels.slice(0, 2).some(w => w.contact && w.slipLong < -5)) dragged += DT; }, r => !!r.mine.time && Math.abs(r.mine.car.speed) < .5); expect(dragged).toBeLessThan(.5);
+    }
   });
   test('it brings them to a stop on the runway, over every distance', () => {
     for (const id of DRAGSTERS) { const { race, go } = start(id); go(foot, r => !!r.mine.time && Math.abs(r.mine.car.speed) < .5); expect(race.mine.at).toBeLessThan(402 + 620); expect(Math.abs(race.mine.car.d)).toBeLessThan(3); }

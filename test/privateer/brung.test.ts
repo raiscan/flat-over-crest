@@ -55,7 +55,7 @@ test('three wins with the pages of the game: through to the semi-final, to the f
 }, 60000);
 
 test('one lost race and it is over; the jump start is always strict, whatever the driving help says', async () => {
-  const book = toTheAirfield(); await toTheLine(0); host.setSettings({ ...host.getSettings(), help: 'strong' }); expect(game.strip!.mine.rules.strict).toBe(true); play.fast = true;
+  const book = toTheAirfield(); await toTheLine(0); host.setSettings({ ...host.getSettings(), help: 'strong' }); expect(game.strip!.mine.rules).toMatchObject({ strict: true, hold: false /* nothing in this car would do that */ }); play.fast = true;
   game.drive({ steer: 0, throttle: .5, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false }); await until(() => screen() === 'slip', 30); expect(game.strip!.winner).toBe(-1);
   expect(text()).toContain('5th of eight. The chairs are by the tower.'); expect(book.event).toBeNull(); press('Go on'); expect(results.at(-1)!.privateer!.rally).toMatchObject({ place: 5, over: true }); expect(text()).toContain('Lost by '); expect(text()).toContain('5thof eight'); press('Home'); expect(screen()).toBe('privateer');
 

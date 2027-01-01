@@ -9,9 +9,9 @@ playHere();
 async function toTheLine(rival: CarId = 'biscuit') { host.startStage(STRIPS[0]!, { ghost: false, strip: { rival, ahead: true } }); await until(() => screen() === 'drive', 20); return game.strip!; }
 
 test('another gearbox or more help, chosen in the pause, counts in this race and not in the next one', async () => {
-  host.setSettings({ ...host.getSettings(), car: 'vesper', help: 'off', autoGears: false }); const race = await toTheLine(); expect(race.mine.rules).toEqual({ strict: true, byHand: true });
+  host.setSettings({ ...host.getSettings(), car: 'vesper', help: 'off', autoGears: false }); const race = await toTheLine(); expect(race.mine.rules).toEqual({ strict: true, byHand: true, hold: false });
   key('start'); expect(screen()).toBe('pause'); host.setSettings({ ...host.getSettings(), help: 'strong', autoGears: true }); press('Carry on'); expect(screen()).toBe('drive');
-  expect(game.strip).toBe(race); expect(race.mine.rules).toEqual({ strict: false, byHand: false }); expect(errors).toEqual([]);
+  expect(game.strip).toBe(race); expect(race.mine.rules).toEqual({ strict: false, byHand: false, hold: true }); expect(errors).toEqual([]);
 });
 
 test('the film has the start of whoever leaves first in it, and the clock on the screen is still that of the player', async () => {

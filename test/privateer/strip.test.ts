@@ -1,7 +1,7 @@
 /** Run what you brung: the drag strip in the career for grown-ups. Who meets whom, when they mean to be home, and what the book makes of it. */
 import { expect, test } from 'bun:test';
 import { CAR_SPEC, type SimEvent } from '../../src/contracts.ts';
-import { Lane, StripFoe, StripRace, paceOf, straight, stripAids, stripTuning } from '../../src/game/strip.ts';
+import { Lane, StripFoe, StripRace, holdOf, paceOf, straight, stripAids, stripTuning } from '../../src/game/strip.ts';
 import { Privateer, readMotor, type Finish } from '../../src/game/privateer.ts';
 import { climbOf } from '../../src/shared/privateer/calendar.ts';
 import { PRIVATE_CARS, ROOM, lineOf, type PrivateCar } from '../../src/shared/privateer/cars.ts';
@@ -10,6 +10,7 @@ import { TROUBLE } from '../../src/shared/privateer/faults.ts';
 import { SHEDS, trim } from '../../src/shared/privateer/field.ts';
 import { newFit } from '../../src/shared/privateer/motor.ts';
 import { FULL } from '../../src/shared/privateer/parts.ts';
+import { aidsFor } from '../../src/shared/privateer/tech.ts';
 import { BREAK, OPEN_DAY, RACES, against, dayIn, draw, facing, openDay, order, placeAfter, type Pace } from '../../src/shared/privateer/strip.ts';
 import { LEVELS } from '../../src/shared/help.ts';
 import { APART, STRIPS } from '../../src/shared/strip.ts';
@@ -135,6 +136,12 @@ test('the others know their best gears too, and whoever is really slower leaves 
   expect(boxed).toBeGreaterThan(3); expect(other).toBeGreaterThan(1);
   for (const [gap, wait] of [[.02, 0], [-.04, 0], [.07, .07], [-.07, -.07]] as const) expect(against(CLASSES[0]!, 1, [12.5, 12], 12 - gap, 3, 4).wait).toBeCloseTo(wait, 6); // nobody sets a clock for two hundredths, and then they do leave together
 }, 30000);
+
+test('a car holds its lane by itself only with something in it that does so: active steering or a lane assistant', () => {
+  const held = (id: PrivateCar, year: number, more: object = {}) => holdOf(stripAids(aidsFor(readMotor({ id, year, ...more })!)));
+  expect(held('biscuit', lineOf('biscuit').years[0])).toBe(false); expect(held('teatime', 2010)).toBe(false); // stability control alone only brakes
+  expect(held('twostep', 2021)).toBe(true); expect(held('twostep', 2021, { set: { steer: 0, lane: 0 } })).toBe(false);
+});
 
 test('whoever goes out in the same race shares the place, on the board of the cup as well', () => {
   const round = [3, 1, 0, 2, -1, 4, 5, 6], at = (cup: 'strip' | 'climb', who: number) => standings(cup, { rounds: [round], won: 0 }).find(r => r.who === who)!;
