@@ -119,3 +119,20 @@ for x in [327,416]:
     d.line((x,332,x,506),fill='#ae9d7b',width=2)
     d.line((x+2,332,x+2,506),fill=ivory,width=2)
 face.save(root/'dash_col.webp',quality=94)
+
+# The hamper is a cane skein woven over and under vertical stakes.
+# Eight courses tile both ways. A fine highlight follows each strand up over a stake.
+weave = Image.new('RGB', (128, 128))
+for y in range(128):
+    for x in range(128):
+        v = (y % 8 - 3.5) / 4
+        angle = pi * (x / 16 + (y // 8 % 2))
+        height = cos(angle)
+        if height < -.65 and abs(v) > .57:
+            col = (184, 130, 65)
+            light = .68 + .23 * cos(angle - .64 + pi)
+        else:
+            col = (206, 149, 82) if (y // 8) % 3 else (231, 173, 94)
+            light = .8 + .16 * height - .28 * abs(v)**2 - .16 * v + .035*sin(x*.6+y*2)
+        weave.putpixel((x,y), tuple(min(255,round(c*light)) for c in col))
+weave.save(root/'willow.webp',quality=89,method=5)

@@ -83,8 +83,8 @@ function ironwork(k: BodyKit) {
     const n = k.pick(18, 11, 6);
     for (const j of [-1, 1]) {
       const u = x + j * .102;
-      if (!far) k.tube(wear, [u, 2.026, -2.867], [u, 2.026, -2.916], .102, .101, n);
-      k.tube('lamp_head', [u, 2.026, -2.865], [u, 2.026, -2.935], .089, .081, n);
+      if (!far) k.tube(wear, [u, 2.026, -2.867], [u, 2.026, -2.899], .102, .101, n);
+      k.headlamp([u, 2.026, -2.935], .095, .044, n);
     }
     k.box(steel, p(2.121, 2.821), [.478, .257, .072], near ? .023 : 0);
     k.box('lamp_tail', p(2.075, 2.863), [.236, .079, .042]);
@@ -395,7 +395,7 @@ function littleWheel(k: BodyKit, s: number, axle: number) {
       k.tube(black, hub, [x + s * .232, y, z], .164, .166, 6);
       return;
     }
-    k.lathe('tyre', hub, [[-.218, .154], [-.224, .299], [-.174, .369], [.174, .369], [.224, .299], [.218, .154]], k.pick(19, 11, 8));
+    k.lathe('tyre', hub, [[-.218, .154], [-.224, .299], [-.174, .369], [.174, .369], [.224, .299], [.218, .154]], k.pick(19, 11, 8), [.154, .382]);
     k.tube(black, [x - .2, y, z], [x + .2, y, z], .162, .162, 9);
     k.dark(.64, () => {
       for (let i = 0; i < 5; i++) k.rotate(hub, [i * tau / 5, 0, 0], () => {

@@ -250,7 +250,7 @@ function hand(k: BodyKit) {
   });
 }
 
-const cloth = 'crepe', silver = 'metal_bright', gold = '#d9a340';
+const cloth = 'crepe', silver = 'metal_bright', gold = 'brass';
 const centre: V = [-.11, 2.85, 2.48];
 
 // The end is padded under the last turn. Two diagonal strips cross over it.

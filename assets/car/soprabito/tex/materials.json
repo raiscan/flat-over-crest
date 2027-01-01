@@ -56,14 +56,14 @@
    0.323,
    0.342
   ],
-  "roughness": 0.395,
-  "metallic": 0,
+  "roughness": 0.332,
+  "metallic": 0.46,
   "clearcoat": 0.3,
   "road": [
    0.289,
    0.3,
    0.315,
-   0.379,
+   0.296,
    1
   ]
  },
@@ -263,9 +263,9 @@
  },
  "cage": {
   "base": [
-   0.259,
-   0.0582,
-   0.0135
+   0.1975,
+   0.0511,
+   0.017
   ],
   "roughness": 0.42,
   "metallic": 0,
@@ -350,5 +350,12 @@
    "color": "dash_col.webp"
   },
   "roughness": 0.48
+ },
+ "fittings": {
+  "textures": {
+   "color": "fittings_col.webp"
+  },
+  "roughness": 0.41,
+  "metallic": 0.37
  }
 }

@@ -2,6 +2,8 @@
 
 Pick **Race → Hill climb**. The four short hills are for bikes. [The Nosebleed](#the-nosebleed) is a race up a mountain road for the whole garage.
 
+![Choose a hill. The left corner shows the height, the right your best ride.](pictures/hills.webp)
+
 ## The four hills
 
 No bike? There's a Conker on loan. You have thirty metres of flat ground to gather speed and as long as you like to aim.
@@ -13,9 +15,9 @@ No bike? There's a Conker on loan. You have thirty metres of flat ground to gath
 | The Cheese Grater | 14 m | 47 m | 79 m | The ledge winds under the wall and out over the drop. It narrows from eight metres to less than two. |
 | Hard Cheese | 12 m | 38 m | 64 m | The first big cheese comes down the line you choose. Be somewhere else. |
 
-Left and right choose a hill. The shoulders of the controller, or **Q** and **E**, change the bike. Solo bikes from the shed can have a go for fun. They get no medals or saved marks. Your car stays in the hall.
+Pick a picture or move with the arrows. **Ready?** opens with **Go!** already chosen. Press again to set off. To switch bikes, pick the bike card, use the shoulders of the controller or press **Q** and **E**. Solo bikes from the shed can have a go for fun. They get no medals or saved marks. Your car stays in the hall.
 
-**Up and down** change the help for this visit to the hills. The help on the road stays as you left it. Open the throttle with the right trigger or **↑**. Even with full help, steer for the gaps.
+Choose **Help** to change the help for the hills. The help on the road stays as you left it. Use **Ghost** to race your best ride. Up and down change the card you are on. On **Go!** they change the help. Open the throttle with the right trigger or **↑**. Even with full help, steer for the gaps.
 
 Striped planks lie across every hill, between yellow **EASE OFF** boards. Ride over them with the gas on and the front wheel comes up. Let go and it drops again. You have about half a second. Hold on and you'll be sitting in the sand watching your bike come down. Let go too early and it may never get up there. The game shows you when, until you've once been well past the planks on that hill. On the first three, full help keeps the front down for you.
 
@@ -49,13 +51,13 @@ The people at the top have three rows of cheese. Try again and you'll meet the n
 
 Your ghost shows how far and how fast you went, whichever row you face. It can ride straight through a cheese.
 
-Get over the top once, on any bike, and **Race them down** opens for good. Pick it on **Hills**, or straight after the third try if one of the three got over. Aim before you go. The flag drops for the whole lot at once. There are seven of them and one of you. Try a little right on the bars. There's more grip beside the wet strip than on it. A long squeeze on the brakes can lock the wheels.
+Get over the top once, on any bike, and **Race them down** opens for good. Pick its picture beside **Hard Cheese**, or straight after the third try if one of the three got over. Aim before you go. The flag drops for the whole lot at once. There are seven of them and one of you. Try a little right on the bars. There's more grip beside the wet strip than on it. A long squeeze on the brakes can lock the wheels.
 
 The chalk on the green is the finish. You can cross it on your bottom. Bronze for getting down, silver for beating four cheeses and gold for beating them all. The fastest time gets the ghost. Your best place and best time can come from different rides and neither moves your flag on the hill. The way down has its own book in `foc.v1.cheese`. A bike from the shed can open the race and take part for fun.
 
 ## The Nosebleed
 
-Choose the road on the right. Bring a car, a motorbike, a quad or a truck. On **Ready?** you can change machine, set it up and choose the help. Wait for the light. The first bend is by the lake and the flag is by the telescope, 6,727 metres away and 706 metres up.
+Choose the road at the bottom right. Bring a car, a motorbike, a quad or a truck. On **Ready?** you can change machine, set it up and choose the help. Wait for the light. The first bend is by the lake and the flag is by the telescope, 6,727 metres away and 706 metres up.
 
 On the cobbles, turn left at the church square. Take the hump of the bridge straight. The long right among the vines tightens. Once through the trees, listen for the bend in the tunnel. There's water on the left of the dam and a long way down on the right. Brake before you reach the rock at the far end.
 

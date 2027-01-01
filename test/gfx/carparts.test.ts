@@ -11,10 +11,45 @@ import { parseGLB } from '../../src/gfx/glb.ts';
 import { FULL, groupOf, lookOf } from '../../src/shared/privateer/parts.ts';
 import { plugIn, unplug } from './fakecard.ts';
 
+test('castings and fittings keep their authored finish on the bike and the truck', async () => {
+  const g = new Device(plugIn());
+  try {
+    for (const id of ['conker', 'daft'] as const) {
+      const model = await CarModel.load(g, id), table = await Bun.file(`assets/car/${id}/tex/materials.json`).json();
+      await model.whole;
+      const metal = (name: string) => model.materials[model.names.indexOf(name) * 8 + 4];
+      const parts = model.names.filter(name => /^(alloy|alu|brass|soot|rust)$/.test(name));
+      expect(parts.length).toBeGreaterThan(0);
+      for (const name of parts) expect(metal(name)).toBeCloseTo(table[name].metallic, 5);
+      expect(metal('paint')).toBe(0);
+      model.dispose();
+    }
+  } finally { unplug(); }
+});
+
+test('plain paint loses the raised lettering but keeps rivets and the texture used for lights', async () => {
+  const g = new Device(plugIn());
+  try {
+    for (const id of ['twostep', 'vesper'] as const) {
+      const m = await CarModel.load(g, id), look = { ...CAR_SPEC[id].works, number: 27, wrap: 'none' as const };
+      await m.whole;
+      m.paint(look, 0);
+      expect(m.paintRelief).toBe(true);
+      const lights = m.paintBumps;
+      m.paint({ ...look, plain: true }, 0);
+      expect(m.paintRelief).toBe(id === 'vesper');
+      expect(m.paintBumps).toBe(lights);
+      m.paint(look, 0);
+      expect(m.paintRelief).toBe(true);
+      m.dispose();
+    }
+  } finally { unplug(); }
+});
+
 test('a bare car keeps its road rims when the works car beside it borrows its shape', async () => {
   const g = new Device(plugIn());
   try {
-    for (const id of ['bousculade', 'treeline'] as const) {
+    for (const id of ['bousculade', 'treeline', 'dorata'] as const) {
       const m = await CarModel.load(g, id), look = { ...CAR_SPEC[id].works, number: 27, wrap: 'none' as const };
       const rim = (car: CarModel) => { const at = car.names.indexOf('rim') * 8; return [...car.materials.slice(at, at + 5)]; };
       m.paint({ ...look, plain: true }, 0);

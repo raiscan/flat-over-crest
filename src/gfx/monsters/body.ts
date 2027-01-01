@@ -245,7 +245,33 @@ export class BodyKit extends Kit {
       const y = at[1] + h * ((i + .5) / slots - .5);
       this.box(mat, [at[0], y, at[2] - .047], [w - .024, h / slots * .29, .022]);
     }
-    if (!this.lod) for (let i = 0; i <= 10; i++) this.box('metal_dark', [at[0] + (i / 10 - .5) * (w - .025), at[1], at[2] - .042], [.009, h, .005]);
+    if (!this.lod) {
+      const [x, y, z] = at;
+      for (let i = 0; i <= 16; i++) this.box('metal_dark', [x + (i / 16 - .5) * (w - .025), y, z - .042], [.009, h, .006]);
+      this.both(s => {
+        this.box(mat, [x, y + s * h * .483, z - .044], [w, .014, .042]);
+        this.box(mat, [x + s * (w * .5 - .009), y, z - .044], [.018, h, .042]);
+      });
+    }
+  }
+  /** A round headlamp facing forward. Measure back from the front of the lens. */
+  headlamp(at: V, r: number, depth: number, n = this.pick(18, 10, 6)) {
+    const [x, y, z] = at, p = (t: number): V => [x, y, z + depth * t];
+    if (this.lod) {
+      this.tube(silver, p(1), p(.23), r, r, n);
+      this.tube('lamp_head', p(.24), at, r * .808, r * .762, n);
+      return;
+    }
+    // The silver lip turns back into a deep reflector behind the glass.
+    this.rotate(at, [0, -Math.PI / 2, 0], () => this.lathe(silver, at, [
+      [.08 * depth, .896 * r], [.21 * depth, r], [depth, r], [.96 * depth, .234 * r],
+      [.69 * depth, .395 * r], [.29 * depth, .78 * r], [.08 * depth, .829 * r],
+    ], n));
+    // Face both poles down the optical axis. The rim stays round even with only four rings of glass.
+    this.rotate(at, [Math.PI / 2, 0, 0], () => {
+      this.oval('lamp_head', [x, y + .592 * depth, z], [.415 * r, .307 * depth, .415 * r], 10, 4);
+      this.oval('lamp_glass', [x, y + .12 * depth, z], [.844 * r, .134 * depth, .844 * r], n, 4);
+    });
   }
   /** One pair on each end. y and z are the centres of the brackets. */
   lights(front = this.front, tail = this.tail, y = this.floor + .217, x = .735, round = false) {
@@ -254,17 +280,39 @@ export class BodyKit extends Kit {
       this.box(black, [a, y, front], [.342, .199, .09], .027);
       if (round) {
         for (const j of [-.079, .079]) {
-          this.tube(silver, [a + j, y, front], [a + j, y, front - .052], .077, .078, this.pick(20, 12, 8));
-          this.tube('lamp_head', [a + j, y, front - .052], [a + j, y, front - .064], .064, .061, this.pick(20, 12, 8));
+          this.headlamp([a + j, y, front - .094], .078, .057);
+          if (!this.lod) {
+            // Flutes under the glass of a sealed beam, shortening at the edges of the bowl.
+            for (let i = -4; i <= 4; i++) {
+              const h = Math.sqrt(.062 ** 2 - (.013 * i) ** 2);
+              this.box('metal_dark', [a + j + i * .013, y, front - .089], [.0014, 2 * h, .002]);
+            }
+            this.box(silver, [a + j, y - .019, front - .091], [.117, .004, .002]);
+          }
         }
-      } else this.box('lamp_head', [a, y, front - .05], [.276, .144, .029], .012);
+      } else if (!this.lod) {
+        this.box(silver, [a, y, front - .051], [.309, .172, .031], .013);
+        this.box(black, [a, y, front - .066], [.29, .154, .014], .006);
+        for (const j of [-.069, .069]) {
+          this.oval(silver, [a + j, y, front - .071], [.068, .061, .02], 12, 5);
+          this.oval('lamp_head', [a + j, y, front - .089], [.037, .032, .009], 8, 4);
+        }
+        this.box('lamp_glass', [a, y, front - .099], [.288, .153, .012], .005);
+        for (let i = -5; i <= 5; i++) this.box(silver, [a + .026 * i, y, front - .104], [.0024, .137, .003]);
+      } else this.box('lamp_head', [a, y, front - .069], [.276, .144, .029], .012);
       this.box(black, [a, y, tail], [.274, .218, .059], .017);
       this.box('lamp_tail', [a, y - .042, tail + .034], [.231, .079, .032], .011);
       this.box('lamp_brake', [a, y + .041, tail + .034], [.231, .072, .032], .011);
       if (this.lod !== 2) {
         this.box('lamp_indicator', [a + s * .129, y, tail + .039], [.043, .151, .032], .008);
         this.box('lamp_reverse', [a - s * .112, y - .034, tail + .04], [.046, .065, .03], .008);
-        if (!round && !this.lod) for (let i = -4; i <= 4; i++) this.box(silver, [a + .027 * i, y, front - .066], [.0023, .134, .004]);
+        if (!this.lod) {
+          for (const j of [-1, 1]) this.box(silver, [a, y + .092 * j, tail + .033], [.26, .009, .02]);
+          for (let i = -2; i <= 2; i++) {
+            this.box('lamp_brake', [a + i * .038, y + .04, tail + .051], [.009, .052, .006]);
+            this.box('lamp_tail', [a + i * .031, y - .041, tail + .051], [.009, .058, .006]);
+          }
+        }
       }
     });
   }

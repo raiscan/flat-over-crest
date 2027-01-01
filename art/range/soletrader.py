@@ -1,9 +1,12 @@
 """Print the hide of the Plinth, the slate for the number and a little grain on bark and stone."""
-from math import cos, sin, tau
+from math import atan2, cos, hypot, sin, tau
 from pathlib import Path
 from random import Random
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter, ImageOps
 import json
+import sys
+sys.dont_write_bytecode = True
+from shed_materials import relief
 
 tex = Path('assets/car/soletrader/tex')
 rng = Random(2814)
@@ -62,24 +65,84 @@ for _ in range(380):
     d.line((x,y,x+rng.randint(2,12),y-3),(grey,grey-11,grey-28),rng.randint(1,3))
 d.rounded_rectangle((355,853,669,985),13,'#e8d5b7',ink,5)
 d.rounded_rectangle((362,860,662,978),11,None,'#ab906e',2)
+# The two scalloped sides share this piece of the skin. Eight diamonds between
+# two lines of ochre line up with the stone toggles at the bottom of the folds.
+for y in (870, 972):
+    m.rectangle((20, y-7, 271, y+7), gold)
+    m.rectangle((20, y-2, 271, y+2), pale)
+for j in range(8):
+    x = 28 + (j+.5) * 29.44
+    m.polygon([(x-14,914),(x,879),(x+14,914),(x,958)], gold)
+    m.polygon([(x-7,914),(x,899),(x+7,914),(x,942)], pale)
+    d.line((x-2, 890, x+2, 890), ink, 7)
+    d.line((x-5, 980, x+5, 980), cream, 3)
 mask.save(tex / 'livery_mask.png', optimize=True)
 decal.save(tex / 'livery_decals.webp', lossless=True)
 (tex / 'number.json').write_text(json.dumps([dict(u=.5, v=.898, width=.247, height=.103, angle=0, color=[.055,.024,.012])], indent=1))
 
-# Tile both ways. The bark is cut in the direction of the trunk.
-for name in ['grain','bark']:
-    w=256
-    f=Image.new('L',(w,w))
-    for x in range(w):
-        for y in range(w):
-            u,v=x*tau/w,y*tau/w
-            if name=='grain':
-                c=203+11*sin(7*u+3*v+cos(5*v))+7*cos(6*u-8*v)+rng.randrange(-20,21)
-            else:
-                a=19*v+.9*sin(u+5*v)+.8*cos(3*u-v)+.39*sin(6*u+12*v)
-                c=204+12*sin(4*v-2*u)-62*max(0,sin(a))**7+24*cos(a)+rng.randrange(-11,12)
-            f.putpixel((x,y),round(c))
-    # The game takes the whole colour from the picture. Leave the material itself white.
-    tint = (.568, .605, .658) if name == 'grain' else (.654, .385, .223)
-    coloured = Image.merge('RGB', tuple(f.point([round(i*k) for i in range(256)]) for k in tint))
-    coloured.save(tex / (name+'.webp'),quality=76,method=6)
+def print_tile(name, height, low, high, strength):
+    tile = ImageOps.colorize(height, low, high)
+    tile.save(tex / (name + '.webp'), quality=82, method=6)
+    relief(tex / (name + '_nrm.jpg'), height.filter(ImageFilter.GaussianBlur(.58)), strength)
+
+
+# Cross the darker seams with thin quartz veins. The two long limbs are cut
+# with the grain, with the splits and saw marks on their ends on another tile.
+w = 256
+stone, bark, rings = (Image.new('L', (w, w)) for i in range(3))
+for x in range(w):
+    for y in range(w):
+        u, v = x*tau/w, y*tau/w
+        fault = 3*u + 2*v + .42*sin(2*u+4*v) + .2*cos(10*u+3*v)
+        vein = u - 2*v + .31*cos(7*u) + .104*sin(21*v) + .14*sin(u-11*v)
+        flake = 12*cos(6*u-8*v) + 8*sin(11*u-13*v) + rng.randint(-21, 21)
+        stone.putpixel((x, y), round(128 + flake + 17*sin(fault) - 45*max(0,sin(fault))**9
+                                      + 70*max(0,cos(vein))**67 + 19*sin(7*u+3*v+cos(5*v))))
+        knot = 14*v + 1.1*sin(u+5*v) + .73*cos(3*u-v) + .37*sin(6*u+12*v)
+        grain = 12*sin(4*v-2*u) + 11*sin(3*knot+.51*cos(7*u)) + rng.randint(-10,10)
+        bark.putpixel((x, y), round(139 + grain - 78*max(0,sin(knot))**7 + 37*cos(knot)))
+        dx, dy = x-137, y-111
+        a = atan2(dy, dx)
+        distance = hypot(dx, dy) * (1 + .028*sin(5*a) + .014*sin(9*a))
+        growth = .596*distance + .69*sin(.19*distance+a) + .33*cos(5*a)
+        rings.putpixel((x, y), round(168 + 19*sin(growth) - 66*max(0,cos(growth))**7
+                                    + rng.randint(-12, 12) - max(0, 47-distance)))
+for i in range(190):
+    x, y = rng.randrange(w), rng.randrange(w)
+    radius = rng.choice([1, 1, 2, 3])
+    ImageDraw.Draw(stone).ellipse((x, y, x+radius, y+radius), rng.choice([38, 64, 203]))
+for a in [.45, 1.76, 3.2, 4.79, 5.68]:
+    crack = [(128 + r*cos(a+rng.uniform(-.02, .02)), 128 + r*sin(a+rng.uniform(-.01,.01)))
+             for r in range(rng.randrange(40, 94), 140, 9)]
+    ImageDraw.Draw(rings).line(crack, 32, 3)
+print_tile('grain', stone, '#25313c', '#c2c6c2', .77)
+print_tile('bark', bark, '#301916', '#ce8351', 1)
+print_tile('rings', rings, '#703419', '#ffd58c', .6)
+
+# Strands run diagonally round each turn of the rope.
+rope = Image.new('L', (64, 128))
+for x in range(64):
+    for y in range(128):
+        a = tau * (3*x/64 + 4*y/128)
+        rope.putpixel((x,y), round(138 + 41*sin(a) - 44*max(0,cos(a))**5 + 9*cos(4*a)))
+relief(tex / 'cord_nrm.jpg', rope, .83)
+
+hide = Image.frombytes('L', (128, 128), rng.randbytes(128*128)).filter(ImageFilter.GaussianBlur(.96))
+g = ImageDraw.Draw(hide)
+g.rounded_rectangle((9, 11, 119, 117), radius=15, outline=56, width=3)
+for i in range(20, 112, 8):
+    for j in [10, 117]:
+        g.line((i, j, i+4, j), 241, 2)
+        g.line((j, i, j, i+4), 241, 2)
+print_tile('seat', hide, '#31150e', '#b16639', .65)
+
+# Light passes through radial tool marks on the back of each honey-coloured lens.
+eye = Image.new('RGB', (128, 128))
+for x in range(128):
+    for y in range(128):
+        dx, dy = x - 63.5, y - 63.5
+        r, a = hypot(dx, dy) / 64, atan2(dy, dx)
+        spokes = 22*sin(51*a+3*r) + 16*sin(89*a-r) + 12*cos(22*a)
+        light = .54 + .39*cos(8.6*(r-.72)) + spokes/136
+        eye.putpixel((x,y), (255, round(142+97*light), round(60+97*light)))
+eye.save(tex / 'amber.webp', quality=91)

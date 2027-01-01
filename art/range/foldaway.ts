@@ -1,8 +1,8 @@
 /** Tanigawa Foldaway. A long wedge, two creases along the bonnet and a split lip beneath the glass. */
 import { dye } from './cabin.ts';
 import { X, Y, Z, mul, plus, steps, type V, mix } from './press.ts';
-import { make, sides, body, lamps, black, chrome, dark } from './touring.ts';
-import { band, enamel } from './coach.ts';
+import { make, sides, body, lamps, black, chrome, dark, badgeUV } from './touring.ts';
+import { band, enamel, intake, sealed } from './coach.ts';
 
 const { sin, PI, max } = Math;
 await make({
@@ -58,7 +58,7 @@ await make({
   jamb: .435, base: .149, gap: .05, spokes: 8, wheelFace: dark, dish: .028, boxArch: true, lip: true,
   rise: .038, inset: .158, seams: [.456, .569],
   head: [.553, .557, -2.177], brake: [.608, .752, 2.111], pods: [],
-  plate: 'F26  TNG', legend: '2.6 L    •    TURBO',
+  mirrorInk: 1, plate: 'F26  TNG', legend: '2.6 L    •    TURBO',
   finish(p, car) {
     const out = mul(Z, -1), chin = 'bumper_F';
     band(p, car, .185, .043, dark);
@@ -66,23 +66,25 @@ await make({
     // The shallow brow above the grille runs flush with the tops of the fixed lights.
     p.box(body, dark, [0, .617, car.d.nose - .016], [.726, .023, .059], p.lod ? 0 : .006);
     enamel(p, car, .544, .081, .047);
-    p.skin(chin, black, steps(14, -.46, .46), [.169, .227], (u, y) => car.nose(u, y, .028), out);
+    intake(p, chin, (u, v) => car.nose(u * .46, .172 + .064 * v, .035), 1, black, .016);
+    intake(p, body, (u, v) => car.nose(u * .408, .492 + v * .108, .022), 2);
     // The wing is split in the middle to leave a gap for the wiper spindle.
     p.node('wing', [0, .969, car.d.tail]);
     for (const s of sides) {
       const mid = (u: number) => .549 + u * .023;
       car.lens(p, -1, s, .421, .995, mid, () => .063, black, .023);
       car.lens(p, -1, s, .431, .974, mid, () => .053, chrome, .031);
+      // Keep the same rake across both slim, rectangular headlamps.
       for (const [x, y] of [[.447, .651], [.664, .86]])
-        car.lens(p, -1, s, x, y, mid, () => .04, 'lamp_head', .038, 6);
+        sealed(p, car, s, x, y, u => mid((x + u * (y - x) - .421) / .574), .041, .044);
       car.lens(p, -1, s, .867, .961, mid, () => .037, 'lamp_indicator', .04, 5);
-      for (const y of [.517, .574])
-        p.skin(body, dark, 6, 1, (u, v) => car.nose(s * (.086 + .318 * u), y + .008 * v, .025), out);
       p.skin(chin, black, 7, 1, (u, v) => car.nose(s * (.498 + .422 * u), .329 + v * .089, .04), out);
-      p.skin(chin, 'lamp_reflector', 4, 1, (u, v) => car.nose(s * (.623 + .234 * u), .342 + v * .056, .046), out);
+      sealed(p, car, s, .623, .857, () => .37, .029, .045, 'lamp_reflector', chin);
       for (const x of [.45, .687]) {
-        const rise = (u: number, v: number) => plus(car.lid(s * (x + .052 * u), v), Y, .022 * (1 - u) * sin(PI * v));
-        p.skin('bonnet', dark, [0, .185, 1], steps(14, .012, .987), rise, Y);
+        // A short return on the steep side closes the crease against the bonnet.
+        const rise = (u: number, v: number) =>
+          plus(car.lid(s * (x + .052 * u), v), Y, .002 + .022 * Math.min(1 + 8 * u, 1 - u) * sin(PI * v));
+        p.skin('bonnet', dark, [-.125, 0, .185, 1], steps(14, .012, .987), rise, Y);
       }
       const span = steps(p.count(12, 8, 5), .093, .939);
       const lip = (u: number, v: number, h: number) =>
@@ -107,6 +109,6 @@ await make({
     }
     p.box('bootlid', black, [0, .86, 2.167], [.542, .061, .019], .009);
     p.skin('bootlid', 'plate', 1, 1, (u, v) => [(u - .5) * .243, .86 + (.5 - v) * .057, 2.179], Z,
-      (_, u, v) => [(766 + 258 * u) / 1024, (850 + 78 * v) / 1024]);
+      badgeUV(1));
   },
 });

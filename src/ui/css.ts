@@ -108,6 +108,7 @@ export const BASE_CSS = css`
 .foc-list { --row: 96u; --mark: 58u; --name: 74u; position: relative; padding-left: 40u; }
 .foc-list.small { --row: 78u; --mark: 46u; --name: 58u; }
 .foc-list.many { --row: 83u; --mark: 50u; --name: 65u; } .foc-list.most { --row: 75u; --mark: 45u; --name: 59u; }
+.foc-list.most.full { --row: 65u; --mark: 40u; --name: 52u; }
 .foc-list::before { content: ''; position: absolute; left: 3u; top: 6u; bottom: 6u; width: var(--hairline); background: var(--hair); }
 .foc-list .mark { position: absolute; left: 0; top: 0; width: 7u; height: var(--mark); background: var(--sig); transition: transform .28s var(--ease); will-change: transform; }
 .foc-item { display: flex; align-items: baseline; gap: 26u; height: var(--row); width: 100%; pointer-events: auto; }
@@ -173,6 +174,7 @@ export const BASE_CSS = css`
 .foc.compact .foc-list { --row: 80u; --mark: 50u; --name: 62u; }
 .foc.compact .foc-list.small { --row: 64u; --mark: 40u; --name: 48u; }
 .foc.compact .foc-list.many { --row: 57u; --mark: 36u; --name: 45u; } .foc.compact .foc-list.most { --row: 51u; --mark: 33u; --name: 42u; }
+.foc.compact .foc-list.most.full { --row: 44u; --mark: 29u; --name: 36u; }
 .foc.compact .foc-row.choices .k { margin-bottom: 26u; }
 .foc.compact .foc-row.choices .position { position: absolute; left: 26u; top: 45u; }
 .foc.compact .foc-row.choices .chev { height: 74u; }

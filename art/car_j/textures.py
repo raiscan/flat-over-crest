@@ -5,6 +5,8 @@ sys.path.insert(0, HERE); sys.path.insert(1, os.path.join(HERE, '..', 'cockpit')
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops, ImageMath, ImageOps
 import layout as LY
 import paint as CP
+sys.path.insert(1, os.path.dirname(HERE))
+import rally_fasteners as fasteners
 
 OUT = HERE + '/out/tex/'; os.makedirs(OUT, exist_ok=True)
 FD = '/usr/share/fonts/TTF/'
@@ -103,6 +105,9 @@ def livery_mask():
     side += [(shard(*q, d), A) for q in ((-1.02, 0.452, 0.62, 0.030), (-0.86, 0.690, 0.46, 0.026), (-1.30, 0.905, 0.52, 0.030), (-0.98, 0.985, 0.34, 0.022), (-1.12, 1.150, 0.30, 0.022))]
     side += [(shard(*q, d), G) for q in ((0.60, 0.905, 0.62, 0.016), (-0.16, 1.290, 0.34, 0.018))]
     side += [(shard(*q, d), B) for q in ((-0.36, 0.292, 0.95, 0.034), (-0.42, 0.590, 0.70, 0.026), (-0.44, 0.690, 0.52, 0.030), (-0.62, 0.895, 0.80, 0.024), (-0.50, 1.045, 0.60, 0.024), (-0.66, 0.440, 0.42, 0.018))]
+    # Low flashes on the canards and the sill repeat the angle of the torn flank.
+    side += [(shard(2.095, .413, .610, .070, d), G), (shard(2.09, .431, .487, .027, d), B),
+             (shard(.613, .332, .949, .034, (1, .042)), G), (shard(.45, .351, .96, .021, (1, .042)), B)]
     for ch in (R_, L_): ch.zone(im, ((-2.24, 0.155), (2.16, 1.44)), side, A)
     e = (1.0, 0.0); fly = lambda *q: shard(*q, e, flat=True); roof = [(torn(ROOF, e, -2.4, flat=True), G)]
     roof += [(fly(-0.92, x, l, w), A) for x, l, w in ((-0.505, 0.46, 0.028), (0.455, 0.40, 0.026))] + [(fly(-0.62, x, l, w), B) for x, l, w in ((-0.470, 0.80, 0.030), (0.520, 0.86, 0.030), (-0.375, 0.34, 0.018), (0.390, 0.52, 0.020))] + [(fly(-0.24, x, l, w), G) for x, l, w in ((-0.255, 0.30, 0.018), (0.290, 0.24, 0.016))]
@@ -110,7 +115,12 @@ def livery_mask():
     for sx in (-1, 1): roof += [(fly(1.90, sx * 0.555, 0.92, 0.060), G), (fly(1.74, sx * 0.600, 0.62, 0.024), B), (fly(1.60, sx * 0.505, 0.40, 0.020), G)]
     T_.zone(im, ((-0.93, -2.24), (0.93, 2.16)), roof, A)
     # tail all night with a few scraps; nose: the corners below go dark
-    B_.zone(im, ((-0.94, 0.155), (0.94, 1.05)), [([(-1, 0), (-1, 1.2), (1, 1.2), (1, 0)], G)], G)
+    scraps = []
+    for sx in (-1, 1):
+        scraps += [(shard(sx * .357, .753, .617, .034, (-sx, .054)), A),
+                   (shard(sx * .409, .733, .585, .048, (-sx, .035)), B),
+                   (shard(sx * .526, .701, .388, .021, (-sx, .030)), A)]
+    B_.zone(im, ((-.94, .155), (.94, 1.05)), scraps, G)
     F_.zone(im, ((-0.94, 0.155), (0.94, 1.0)), [([(s * 0.94, 0.10), (s * 0.94, 0.300), (s * 0.60, 0.215), (s * 0.40, 0.10)], G) for s in (-1, 1)] + [([(s * 0.94, 0.330), (s * 0.94, 0.352), (s * 0.55, 0.236)], B) for s in (-1, 1)], A)
     px = lambda u, v: (u * N, (1 - v) * N); dr = ImageDraw.Draw(im)
     def field(a, b, c): (x0, y0), (x1, y1) = px(*a), px(*b); dr.rectangle([min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)], fill=c)
@@ -169,16 +179,22 @@ def livery_decals():
     im = Image.new('RGBA', (N, N), (0, 0, 0, 0)); d = ImageDraw.Draw(im); door = board(PLATE_WH, 'THE CUP OF CUPS', 'TARN TYRES')
     for ch, s in ((R_, 1), (L_, -1)):
         ch.paste(im, door, *PLATE_AT, w=PLATE_WH[0]); ch.paste(im, rimmed(text_img('BARAM', 200, NAVY, XBI, track=8), W), 0.200, 0.470, h=0.138)
-        ch.paste(im, text_img('SORAK', 90, NAVY, XBI, track=6), 1.315, 0.762, h=0.043)
+        ch.paste(im, text_img('SORAK', 90, NAVY, XBI, track=6), 1.312, .776, h=.055)
+        ch.paste(im, rimmed(kite(200, NAVY, 1.55), W, .025), -.198, .680, h=.180)
+        ch.paste(im, sign('TARN', 90, W, NAVY, XBI, pad=.22), .794, .538, w=.135)
         ch.paste(im, text_img('HOLD ON TO YOUR HAT', 90, W, CBI, track=3), -1.300, 0.765, h=0.040); ch.paste(im, rimmed(text_img('VELTREX', 120, W, XBI, track=4), NAVY, .07), -1.120, 0.905, h=0.070, rot=-s * 13)
         ch.paste(im, text_img('ALDER & PIKE', 60, NAVY, CB), 0.562, 0.790, w=0.148); ch.paste(im, sign('KESTREL LAMPS', 60, K, (250, 205, 40, 255), CBI), 0.562, 0.735, w=0.160); ch.paste(im, spark(150), 0.562, 0.668, h=0.050)
     # roof: board for the number; bonnet: the maker's name, to be read from the front
     w, h = int(ROOF_WH[0] * PPM), int(ROOF_WH[1] * PPM); b = Image.new('RGBA', (w, h), (0, 0, 0, 0)); ImageDraw.Draw(b).rounded_rectangle([0, 0, w - 1, h - 1], radius=16, fill=(248, 248, 246, 255), outline=NAVY, width=6); T_.paste(im, b, *ROOF_AT)
-    T_.paste(im, rimmed(text_img('SORAK', 160, NAVY, XBI, track=14), W, .06), 0.0, 1.795, h=0.100, rot=180)
+    T_.paste(im, rimmed(text_img('SORAK', 160, NAVY, XBI, track=14), W, .06), 0, 1.801, h=.111, rot=180)
+    fasteners.keepers(im, T_, .470, 1.700, .094, 12, ORANGE)
+    for sx in (-1, 1):
+        T_.paste(im, rimmed(kite(200, NAVY, 1.55), W, .026), sx * .360, 1.787, h=.105, rot=180)
     # tail and nose
     B_.paste(im, rimmed(text_img('BARAM', 200, W, XBI, track=10), NAVY), 0.0, 0.715, h=0.122); B_.paste(im, text_img('TORVANE', 90, W, XBI), -0.336, 0.527, w=0.165); B_.paste(im, text_img('BRAEHEAD', 90, W, XBI), 0.336, 0.527, w=0.165)
     F_.paste(im, sign('ARCVALE', 60, W, NAVY, XBI), 0.305, 0.590, h=0.040); F_.paste(im, sign('FERNWICK', 60, W, NAVY, XBI), -0.305, 0.590, h=0.040)
-    for sx in (-1, 1): F_.paste(im, sign('TARN', 60, W, ORANGE, XBI), sx * 0.44, 0.200, h=0.028) if False else None
+    for sx in (-1, 1):
+        F_.paste(im, sign('VELTREX', 60, W, NAVY, XBI), sx * .564, .647, w=.161)
     # wing: the name on the upper deck, a kite on the outside of each end plate; band over the windscreen
     U_.paste(im, rimmed(text_img('BARAM', 200, W, XBI, track=20), NAVY), 0.0, 0.140, h=0.162)
     for ch, y in ((P_, -1.770), (Q_, -1.770)): ch.paste(im, kite(260, W, 1.25), y, 1.300, h=0.150)
@@ -294,13 +310,13 @@ def suit():
 def materials_json():
     t = lambda **k: k; plain = lambda base, rough, metallic=0.0, coat=0.0, **k: dict(base=list(base), roughness=rough, metallic=metallic, clearcoat=coat, **k)
     M = {
-        'paint': plain((0.8, 0.8, 0.8), 0.32, 0.0, 1.0, textures=t(mask='livery_mask.png', decals='livery_decals.webp', normal='paint_nrm.jpg'), note='base = mask.r*primary + mask.g*secondary + mask.b*accent, then decals over by alpha'),
-        'trim': plain((0.020, 0.020, 0.021), 0.60, note='black plastic and rubber'), 'metal_bright': plain((0.80, 0.80, 0.82), 0.25, 1.0, textures=t(color='metal_col.webp', normal='metal_nrm.jpg', roughness='metal_rgh.webp')), 'metal_dark': plain((0.085, 0.085, 0.088), 0.52, 1.0),
-        'rim': plain((0.165, 0.098, 0.052), 0.36, 0.0, 0.45, note='wheels in dark bronze, painted: no metal'), 'caliper': plain((0.76, 0.085, 0.022), 0.38, 0.0, 0.3, note='orange-red: calipers, springs, towing eyes'), 'tyre': plain((1, 1, 1), 0.85, textures=t(color='tyre_col.webp', normal='tyre_nrm.jpg', roughness='tyre_rgh.webp')), 'disc': plain((0.42, 0.40, 0.38), 0.35, 1.0),
+        'paint': plain((0.8, 0.8, 0.8), 0.32, 0.0, 1.0, raised=True, textures=t(mask='livery_mask.png', decals='livery_decals.webp', normal='paint_nrm.jpg'), note='base = mask.r*primary + mask.g*secondary + mask.b*accent, then decals over by alpha'),
+        'trim': plain((.017, .019, .026), .456, note='black plastic and rubber'), 'metal_bright': plain((0.80, 0.80, 0.82), 0.25, 1.0, textures=t(color='metal_col.webp', normal='metal_nrm.jpg', roughness='metal_rgh.webp')), 'metal_dark': plain((.098, .106, .128), .385, 1.0),
+        'rim': plain((.222, .117, .062), .283, 0.0, .53, road=[.218, .237, .265, .295, .75], note='wheels in dark bronze, painted: no metal'), 'caliper': plain((0.76, 0.085, 0.022), 0.38, 0.0, 0.3, note='orange-red: calipers, springs, towing eyes'), 'tyre': plain((1, 1, 1), 0.85, textures=t(color='tyre_col.webp', normal='tyre_nrm.jpg', roughness='tyre_rgh.webp')), 'disc': plain((0.42, 0.40, 0.38), 0.35, 1.0),
         'glass': plain((0.74, 0.82, 0.80), 0.0, opacity=0.22, note='thin tinted glass, double sided'), 'lamp_glass': plain((0.96, 0.96, 0.96), 0.02, opacity=0.13, note='flush covers of the lamps'), 'mirror': plain((0.9, 0.9, 0.9), 0.02, 1.0), 'lamp_reflector': plain((0.93, 0.93, 0.93), 0.06, 1.0), 'mesh': plain((1, 1, 1), 0.6, textures=t(color='mesh_col.png'), note='alpha tested, uv = metres x 40'),
-        'lamp_head': plain((1.0, 0.95, 0.86), 0.2, emissive=[1.0, 0.92, 0.78]), 'lamp_drive': plain((1.0, 0.95, 0.84), 0.2, emissive=[1.0, 0.92, 0.76]), 'lamp_tail': plain((0.30, 0.008, 0.008), 0.25, 0.0, 0.6, emissive=[1.0, 0.03, 0.02]), 'lamp_brake': plain((0.36, 0.010, 0.008), 0.25, 0.0, 0.6, emissive=[1.0, 0.04, 0.02]),
+        'lamp_head': plain((.847, .912, 1), .132, emissive=[1.0, 0.92, 0.78]), 'lamp_drive': plain((.963, .975, 1), .152, emissive=[1.0, 0.92, 0.76]), 'lamp_tail': plain((.414, .004, .011), .16, 0., .72, emissive=[1.0, 0.03, 0.02]), 'lamp_brake': plain((.698, .012, .009), .133, 0., .78, emissive=[1.0, 0.04, 0.02]),
         'lamp_reverse': plain((0.60, 0.60, 0.59), 0.30, 0.0, 0.4, emissive=[1.0, 1.0, 0.95]), 'lamp_indicator': plain((0.72, 0.26, 0.01), 0.25, 0.0, 0.6, emissive=[1.0, 0.45, 0.02]),
-        'interior': plain((1, 1, 1), 0.6, textures=t(color='interior_col.webp', normal='interior_nrm.jpg', roughness='interior_rgh.webp')), 'dash': plain((1, 1, 1), 0.7, textures=t(color='dash_col.webp', roughness='dash_rgh.webp')), 'harness': plain((0.72, 0.075, 0.022), 0.85), 'cage': plain((0.235, 0.420, 0.545), 0.42, 0.0, 0.25),
+        'interior': plain((1, 1, 1), 0.6, textures=t(color='interior_col.webp', normal='interior_nrm.jpg', roughness='interior_rgh.webp')), 'dash': plain((1, 1, 1), 0.7, textures=t(color='dash_col.webp', roughness='dash_rgh.webp')), 'harness': plain((0.72, 0.075, 0.022), 0.85), 'cage': plain((.244, .434, .578), .307, 0., .38),
         'suit': plain((1, 1, 1), 0.88, textures=t(color='suit_col.webp', normal='suit_nrm.jpg', roughness='suit_rgh.webp')), 'helmet': plain((0.82, 0.81, 0.77), 0.25, 0.0, 0.8), 'visor': plain((0.01, 0.01, 0.012), 0.03, 0.0, 1.0, opacity=0.8), 'plate': plain((1, 1, 1), 0.42, textures=t(color='plate_col.webp')),
         'flap': plain((0.022, 0.022, 0.023), 0.75), 'underbody': plain((0.026, 0.026, 0.027), 0.80)}
     M['needles'] = {n: dict(zero_angle=0.0, full_angle=round(-math.radians(ARCS[n][4]), 6), zero_value=0, full_value=MAXI[n], unit='rpm' if n == 'needle_rpm' else 'km/h', axis='local Z') for n in ARCS}; json.dump(M, open(OUT + 'materials.json', 'w'), indent=1)

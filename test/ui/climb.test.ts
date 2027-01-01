@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { close, open, type El } from './page.ts';
-import { ALL_CARS, CAR_SPEC, type CarId, type StageSpec } from '../../src/contracts.ts';
+import { ALL_CARS, type CarId, type StageSpec } from '../../src/contracts.ts';
 import { DEFAULTS } from '../../src/game/records.ts';
 import { makePreview } from '../../src/game/rules.ts';
 import { PLANKS } from '../../src/shared/ascent.ts';
@@ -11,6 +11,7 @@ import { HillBook, Round, type Try } from '../../src/game/climb.ts';
 import { altitude, HillScore, HillsScreen } from '../../src/ui/climb.ts';
 import type { Ctx, Plan } from '../../src/ui/core.ts';
 import { PauseScreen } from '../../src/ui/menus.ts';
+import { ReadyScreen } from '../../src/ui/ready.ts';
 import { Hud } from '../../src/ui/hud.ts';
 import { generateStage } from '../../src/stage/index.ts';
 import { wantGhost } from '../../src/ui/stages.ts';
@@ -22,9 +23,13 @@ function rider(car: CarId, owns: CarId[], saved?: string) {
   const starts: StartOptions[] = [], where: string[] = [], settings = { ...DEFAULTS, car };
   const hillBook = new HillBook(() => ({ getItem: k => k === 'foc.v1.climb' ? saved ?? null : null, setItem() {}, removeItem() {} }));
   const host = { hillBook, record() { return null; }, sound() {}, purse: { has: (key: string) => owns.includes(key.slice(4) as CarId) }, startStage: (hill: StageSpec, options: StartOptions) => { starts.push(options); where.push(hill.id); } };
-  const page = new HillsScreen({ host, suit() {}, ready(plan: Plan) { where.push(plan.from!); plan.go(); }, device: 'keyboard', signs: 'letters', settings: () => settings, open: (screen: string) => where.push(screen) } as unknown as Ctx);
-  page.enter();
-  return { page, starts, where, settings, hillBook, el: page.el as unknown as El };
+  let plan: Plan, ready: ReadyScreen;
+  const ctx = { host, suit() {}, ready(next: Plan) {
+    if (!next.ride) { where.push(next.from!); next.go(); return; }
+    plan = next; ready ??= new ReadyScreen(ctx, () => plan); ready.refresh(); ready.enter();
+  }, device: 'keyboard', signs: 'letters', settings: () => settings, open: (screen: string) => where.push(screen) } as unknown as Ctx;
+  const page = new HillsScreen(ctx); page.enter();
+  return { page, get ready() { return ready; }, starts, where, settings, hillBook, el: page.el as unknown as El };
 }
 
 test('a medal on the old hill shows on the card without an old clock', () => {
@@ -41,34 +46,38 @@ test('a medal on the old hill shows on the card without an old clock', () => {
   expect(el.querySelector('.lapel')!.textContent).toContain('20 m'); expect(hillBook.medal(hill)).toBe('gold');
 });
 
-test('a car driver can ride at once and keeps the car', () => {
-  const { page, where, starts, el, settings } = rider('vesper', ['vesper']);
-  expect(el.textContent).toContain('On loan'); expect(el.textContent).toContain('Conker');
-  page.nav('ok'); page.nav('back');
-  expect(starts).toEqual([{ bike: 'conker', ghost: true }]); expect(where).toEqual([HILLS[0].id, 'race']);
-  expect(settings.car).toBe('vesper');
-  wantGhost(false); page.nav('ok'); wantGhost(true);
-  expect(starts[1].ghost).toBe(false);
+test('a car driver can borrow the Conker and keeps the car', () => {
+  const r = rider('vesper', ['vesper']);
+  r.page.nav('ok'); expect(r.starts).toHaveLength(0);
+  expect(r.ready.el.textContent).toContain('On loan'); expect(r.ready.el.textContent).toContain('Conker');
+  r.ready.nav('ok'); r.page.nav('back');
+  expect(r.starts).toEqual([{ bike: 'conker', ghost: true }]); expect(r.where).toEqual([HILLS[0].id, 'race']);
+  expect(r.settings.car).toBe('vesper');
+  wantGhost(false); r.page.nav('ok'); r.ready.nav('start'); wantGhost(true);
+  expect(r.starts[1].ghost).toBe(false);
 });
 
 test('a scooter from the shed does not push in front of a bike that can win a medal', () => {
-  const { page, starts } = rider('vesper', ['vesper', 'margherita', 'conker']);
-  page.nav('ok'); expect(starts[0].bike).toBe('conker');
-  page.nav('tabL'); page.enter(); page.nav('ok'); expect(starts[1].bike).toBe('margherita'); // chosen by hand it stays
-  const parked = rider('margherita', ['margherita', 'conker']); parked.page.nav('ok'); expect(parked.starts[0].bike).toBe('margherita');
+  const r = rider('vesper', ['vesper', 'margherita', 'conker']);
+  r.page.nav('ok'); r.ready.nav('ok'); expect(r.starts[0].bike).toBe('conker');
+  r.ready.nav('tabL'); r.page.enter(); r.page.nav('ok'); r.ready.nav('ok');
+  expect(r.starts[1].bike).toBe('margherita'); // chosen by hand it stays
+  expect(r.ready.el.textContent).toContain('Just for fun');
+  const parked = rider('margherita', ['margherita', 'conker']); parked.page.nav('ok'); parked.ready.nav('ok'); expect(parked.starts[0].bike).toBe('margherita');
 });
 
 test('choose any available solo bike, and only those, with the two shoulder buttons', () => {
-  const { page, starts, where, settings } = rider('mousetrap', [...ALL_CARS]);
+  const r = rider('mousetrap', [...ALL_CARS]), { page, starts, where, settings } = r;
   const bikes = Object.keys(FRAME).filter(solo);
-  for (const _ of bikes) { page.nav('start'); page.nav('tabR'); }
+  page.nav('start');
+  for (const _ of bikes) { r.ready.nav('start'); r.ready.nav('tabR'); }
   expect(starts[0].bike).toBe('mousetrap');
   expect(starts.map(o => String(o.bike)).sort()).toEqual(bikes.sort());
   expect(CLIMBERS.every(b => starts.some(x => x.bike === b))).toBe(true);
-  page.nav('tabL'); page.nav('left'); page.nav('left'); page.nav('ok');
+  r.ready.nav('tabL'); page.nav('left'); page.nav('left'); page.nav('ok'); r.ready.nav('start');
   expect(where.at(-1)).toBe(HILLS.at(-1)!.id); expect(settings.car).toBe('mousetrap');
   const one = rider('vesper', ['billycan']);
-  one.page.nav('tabR'); one.el.querySelector('.ride')!.click();
+  one.el.querySelector('.foc-track')!.click(); one.ready.nav('tabR'); one.ready.el.querySelector<HTMLButtonElement>('.go')!.click();
   expect(one.starts[0].bike).toBe('billycan');
 });
 
@@ -76,26 +85,36 @@ test('the road beside the hills takes the machine from the garage and comes back
   for (const id of ['vesper', 'daft', 'conker', 'secondwind', 'soletrader', 'six', 'collie', 'pogo'] as const) {
     const { page, el, starts, where, settings, hillBook } = rider(id, [id]);
     page.nav('left'); expect(page.place()).toBe(NOSE.place); expect(el.textContent).toContain(NOSE.name);
-    expect(page.says()).toEqual(['Road', CAR_SPEC[id].name, 'Pick a road and beat the clock.']);
+    expect(page.says().slice(0, 2)).toEqual([NOSE.name, 'Road · All machines']);
     expect(el.textContent).toContain('One set of tyres'); expect(el.textContent).toContain('Choose');
-    page.nav('tabR'); page.nav('up'); page.nav('ok');
+    page.nav('tabR'); page.nav('ok');
     expect(where).toEqual(['hills', NOSE.id]); expect(starts).toEqual([{ ghost: true }]); expect(settings.car).toBe(id);
     expect(hillBook.help).toBeUndefined(); page.nav('right'); expect(page.place()).toBe(HILLS[0].place);
   }
 });
 
 test('the rider can try all the help on a hill and keep the old settings for the road', () => {
-  const { page, settings, hillBook, el } = rider('vesper', []);
-  settings.help = 'extra'; page.enter();
-  expect(el.textContent).toContain('Help · Extra');
-  page.nav('up');
-  expect(hillBook.help).toBe('full'); expect(el.textContent).toContain('hold Go');
-  expect(page.says().slice(2, 4)).toEqual(['Driving help', 'Full']);
-  page.nav('right'); expect(el.textContent).toContain(HILLS[1].hint);
-  page.enter(); expect(el.textContent).toContain('Help · Full');
-  page.nav('down'); page.nav('down'); expect(hillBook.help).toBe('strong');
-  hillBook.reset(); page.enter(); expect(el.textContent).toContain('Help · Extra');
+  const r = rider('vesper', []), { page, settings, hillBook } = r;
+  settings.help = 'extra'; page.enter(); page.nav('ok');
+  const { ready } = r; expect(ready.el.textContent).toContain('Extra');
+  ready.nav('left'); ready.nav('up');
+  expect(hillBook.help).toBe('full'); expect(ready.el.textContent).toContain('hold Go');
+  expect(ready.says()[0]).toBe('Hill help · Full');
+  page.nav('right'); page.enter(); page.nav('ok');
+  expect(ready.el.textContent).toContain(HILLS[1].hint); expect(ready.el.textContent).toContain('Full');
+  ready.nav('down'); ready.nav('down'); expect(hillBook.help).toBe('strong');
+  hillBook.reset(); page.enter(); page.nav('ok'); expect(ready.el.textContent).toContain('Extra');
   expect(settings.help).toBe('extra');
+});
+
+test('a tap changes the bike, ghost and help without setting off', () => {
+  const r = rider('vesper', ['conker', 'billycan']); r.page.nav('ok');
+  const cards = r.ready.el.querySelectorAll<HTMLButtonElement>('.foc-card4'), first = cards[1]!.textContent;
+  cards[1]!.click(); expect(cards[1]!.textContent).not.toBe(first);
+  cards[2]!.click(); expect(cards[2]!.textContent).toContain('Off');
+  cards[3]!.click(); expect(r.hillBook.help).not.toBe(r.settings.help);
+  expect(r.starts).toHaveLength(0); cards[0]!.click(); wantGhost(true);
+  expect(r.starts[0].ghost).toBe(false);
 });
 
 test('pausing on a hill shows the height and where leaving takes you', () => {
@@ -147,10 +166,11 @@ test('Again shows the latest time down the hill without leaving the race', () =>
 });
 
 test('the push bike tells you which foot goes first and when to sound the horn', () => {
-  const { page, el, starts } = rider('secondwind', ['conker', 'secondwind']);
-  page.nav('start'); expect(starts[0].bike).toBe('secondwind');
-  expect(el.textContent).toContain('Pedal');
-  page.nav('tabR'); expect(el.textContent).not.toContain('Pedal');
+  const r = rider('secondwind', ['conker', 'secondwind']);
+  r.page.nav('start'); expect(r.starts).toHaveLength(0);
+  expect(r.ready.el.textContent).toContain('Pedal');
+  r.ready.nav('tabR'); expect(r.ready.el.textContent).not.toContain('Pedal');
+  r.ready.nav('tabL'); r.ready.nav('start'); expect(r.starts[0].bike).toBe('secondwind');
   const ctx = { device: 'keyboard', signs: 'letters', host: { sound() {}, resetCar() {} } } as unknown as Ctx;
   const hud = new Hud(ctx), gate = (hud.el as unknown as El).querySelector('.foc-climb-go')!;
   hud.setCar('secondwind'); hud.drawPrompts();
@@ -246,29 +266,31 @@ test('again comes first on the third try too, with the highest mark picked out',
 });
 
 test('full help on the meadow still calls for a lift', () => {
-  const { page, settings, el } = rider('conker', []);
-  settings.help = 'extra'; page.enter();
-  page.nav('left'); page.nav('left'); page.nav('up');
-  expect(page.says()[0]).toBe('Hard Cheese');
-  expect(el.textContent).toContain('The first cheese takes your line.');
-  expect(el.textContent).toContain('Ease off at yellow.');
+  const r = rider('conker', []);
+  r.settings.help = 'extra'; r.page.enter();
+  r.page.nav('down'); r.page.nav('ok'); r.ready.nav('up');
+  expect(r.page.says()[0]).toBe('Hard Cheese');
+  expect(r.ready.el.textContent).toContain('The first cheese takes your line.');
+  expect(r.ready.el.textContent).toContain('Ease off at yellow.');
 });
 
-test('the fourth card opens a race back down, with the same controls and a separate best', () => {
-  const { hillBook, page, starts, where, el } = rider('vesper', []);
-  const back = el.querySelector('.way-back')!;
-  expect(back.textContent).toContain('Get to the top');
-  page.nav('left'); page.nav('left'); page.nav('ok');
+test('reaching the fourth summit opens the way down with a separate best', () => {
+  const r = rider('vesper', []), { hillBook, page, starts, where, el } = r;
+  const tiles = el.querySelectorAll('.foc-track'), back = tiles[4]!;
+  expect(tiles).toHaveLength(6); expect(back.textContent).toContain('Reach the top of Hard Cheese');
+  back.click(); expect(where).toEqual([]); expect(starts).toEqual([]);
+  page.nav('right'); page.nav('down'); expect(page.says()[0]).toBe(HILLS[1]!.name);
+  page.nav('left'); page.nav('left'); page.nav('left'); page.nav('ok'); r.ready.nav('ok');
   expect(where.at(-1)).toBe('climb-cheese'); expect(starts.at(-1)?.down).toBeUndefined();
   hillBook.down.unlock(); hillBook.down.keep('conker', 6.19, 2, () => null); page.enter();
-  page.nav('right'); expect(page.says()[0]).toBe('Race'); expect(back.textContent).toContain('Race them down');
-  expect(el.textContent).toContain('0:06.19');
-  page.nav('ok'); expect(starts.at(-1)).toEqual({ ghost: true, bike: 'conker', down: true });
+  page.nav('right'); expect(page.says()[0]).toBe('Race them down'); expect(back.textContent).toContain('0:06.19');
+  page.nav('ok'); expect(r.ready.el.textContent).toContain('Race them down');
+  r.ready.nav('ok'); expect(starts.at(-1)).toEqual({ ghost: true, bike: 'conker', down: true });
   page.nav('right'); expect(page.place()).toBe(NOSE.place);
-  page.nav('left'); expect(page.says()[0]).toBe('Race');
-  page.nav('left'); page.nav('ok'); expect(starts.at(-1)?.down).toBeUndefined();
-  back.click(); expect(starts.at(-1)?.down).toBeTrue();
-  hillBook.reset(); page.enter(); page.nav('ok'); expect(starts.at(-1)?.down).toBeUndefined();
+  page.nav('left'); expect(page.says()[0]).toBe('Race them down');
+  page.nav('left'); page.nav('ok'); r.ready.nav('ok'); expect(starts.at(-1)?.down).toBeUndefined();
+  back.click(); r.ready.nav('start'); expect(starts.at(-1)?.down).toBeTrue();
+  hillBook.reset(); page.enter(); page.nav('ok'); r.ready.nav('ok'); expect(starts.at(-1)?.down).toBeUndefined();
 });
 
 test('a third try with a summit offers the race and a sliding finish still earns a medal', () => {
@@ -290,18 +312,12 @@ test('a third try with a summit offers the race and a sliding finish still earns
   expect(score.el.textContent).toContain('Just for fun'); expect(score.says()).toEqual(['First', 'Again']);
 });
 
-test('crossing other tiles with the mouse on the way to the button keeps the hill that was clicked', () => {
-  const { hillBook, page, starts, where, el } = rider('vesper', []);
+test('the arrows move between the same columns as on the circuit page', () => {
+  const { hillBook, page } = rider('vesper', []);
   hillBook.down.unlock(); page.enter();
-  const banks = el.querySelectorAll('.bank'), back = el.querySelector('.way-back')!, ride = el.querySelector('.ride')!;
-  banks[0]!.click();
-  banks[1]!.fire('pointerenter', { pointerType: 'mouse' });
-  banks[4]!.fire('pointerenter', { pointerType: 'mouse' });
-  back.fire('pointerenter', { pointerType: 'mouse' });
-  ride.click();
-  expect(where).toEqual([HILLS[0].id]); expect(starts.at(-1)?.down).toBeUndefined();
-  // Same for keys and controller after the mouse has passed over another tile.
-  banks[4]!.fire('pointerenter', { pointerType: 'mouse' });
-  page.nav('right'); page.nav('ok');
-  expect(where.at(-1)).toBe(HILLS[1].id);
+  for (let i = 0; i < 3; i++) {
+    expect(page.says()[0]).toBe(HILLS[i]!.name);
+    page.nav('down'); expect(page.says()[0]).toBe([HILLS[3]!.name, 'Race them down', NOSE.name][i]);
+    page.nav('up'); expect(page.says()[0]).toBe(HILLS[i]!.name); page.nav('right');
+  }
 });
