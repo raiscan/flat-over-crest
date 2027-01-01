@@ -9,6 +9,7 @@ import { DRAG_TIMES } from '../../src/shared/drag-times.ts';
 import { aimFor, dragMedals, dragPace, driverOf, expected, HASTE, headStart, rivalPace } from '../../src/shared/drag.ts';
 import { stripFit, suits } from '../../src/shared/fit.ts';
 import { LEVELS } from '../../src/shared/help.ts';
+import { clamp } from '../../src/shared/mathx.ts';
 import { monster } from '../../src/shared/monsters.ts';
 import { APART, LINES, MID, STRIPS, WALL, distanceOf, wordFor } from '../../src/shared/strip.ts';
 import { createVehicle } from '../../src/sim/index.ts';
@@ -26,8 +27,8 @@ const foot: Hands = (_, c) => { c.throttle = 1; };
 const letGo = (after: number): Hands => (race, c) => { c.throttle = 1; c.brake = Number(race.now < race.mine.green + after); };
 
 /** A race as the game drives it. The other lane is empty without `them`. */
-function start(id: CarId = 'vesper', { rules = {}, them, wait = 0, aim = 14 }: { rules?: Partial<Rules>; them?: CarId; wait?: number; aim?: number } = {}) {
-  const tuning = stripTuning(tuningFor(id, stripFit(QUARTER, TEAM, id, false)), QUARTER), car = createVehicle(stage, ground, id, tuning); car.setAids(stripAids(LEVELS.strong));
+function start(id: CarId = 'vesper', { rules = {}, them, wait = 0, aim = 14, help = 'strong' }: { rules?: Partial<Rules>; them?: CarId; wait?: number; aim?: number; help?: 'off' | 'strong' } = {}) {
+  const tuning = stripTuning(tuningFor(id, stripFit(QUARTER, TEAM, id, false)), QUARTER), car = createVehicle(stage, ground, id, tuning); car.setAids(stripAids(LEVELS[help]));
   const rival = them ? new StripFoe(driverOf(them, () => 0), stage, ground, { time: aim, react: .3, best: dragPace(them, false, QUARTER)![1] }, false) : null;
   const race = new StripRace(stage, car, tuning, id, { strict: false, byHand: false, ...rules }, rival, wait, 0), events: SimEvent[] = [];
   const go = (hands: Hands, until: (r: StripRace) => boolean) => {
@@ -91,6 +92,13 @@ describe('the steering', () => {
   test('a touch of the stick, and hands off: with the help it runs straight on, and without it goes where it points', () => {
     const far = (hold: boolean) => { let most = 0; start('vesper', { rules: { hold } }).go((r, c) => { const t = r.now - r.mine.green; c.throttle = 1; c.steer = t > 1.5 && t < 2 ? 1 : 0; most = Math.max(most, Math.abs(r.mine.car.d)); }, home); return most; };
     expect(far(true)).toBeWithin(.1, 1.5); expect(far(false)).toBeGreaterThan(MID);
+  });
+  test('without any help a hand that is a fifth of a second late can hold it', () => {
+    for (const id of ['vesper', 'tarn', 'fubuki', 'biscuit', 'citizen', 'ladybird', 'sidekick', 'daft'] as const) {
+      const { go } = start(id, { help: 'off' }), seen: number[] = []; let most = 0;
+      go((r, c) => { const { car, green } = r.mine, t = r.now - green; seen.push(car.d + .7 * car.vel[0]); const off = seen.at(-25) ?? 0; c.throttle = 1; c.steer = t < 1 ? 0 : t < 1.25 ? 1 : clamp(-off * .4, -1, 1); most = Math.max(most, Math.abs(car.d)); }, home);
+      if (most > MID) expect(`${id}: ${most}`).toBe('in its lane');
+    }
   });
   test('whoever wants a car that catches its slides or steers along has it here too', () => {
     expect((['off', 'light', 'medium', 'strong', 'extra', 'full'] as const).map(l => holdOf(LEVELS[l]))).toEqual([false, false, true, true, true, true]); expect(holdOf({ ...LEVELS.off, lane: 1 })).toBe(true); expect(holdOf({ ...LEVELS.full, lane: 0, counter: 0 })).toBe(false);

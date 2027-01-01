@@ -213,7 +213,7 @@ export class StripRace {
   private readonly shows: StripView;
 
   /** `wait`: how much later than the player's the rival's green light comes. `luck`: 0..1, how long everybody has to wait for it */
-  constructor(stage: StageData, vehicle: Vehicle, tuning: Tuning, private readonly id: CarId, rules: Rules, readonly rival: StripFoe | null, wait: number, luck: number) {
+  constructor(stage: StageData, vehicle: Vehicle, private readonly tuning: Tuning, private readonly id: CarId, rules: Rules, readonly rival: StripFoe | null, wait: number, luck: number) {
     this.mine = new Lane(vehicle, tuning, stage, id, 0, rules); this.room = Math.max(.9, MID - bodyOf(id).radius - .3);
     const first = STAGED + .9 + luck * 1.3 + 3 * BEAT;
     this.mine.green = first + Math.max(0, -wait); if (rival) rival.lane.green = first + Math.max(0, wait);
@@ -257,9 +257,12 @@ export class StripRace {
     return Math.abs(home(rival.lane) - home(mine));
   }
 
-  /** the help with the steering */
+  /** what the hands on the stick come to */
   private guide(hands: Controls): Controls {
-    const { mine: { car, rules }, c, room } = this; if (!rules.hold || hands === c) return hands; // the ace needs none
+    const { mine: { car, rules }, c, room } = this; if (hands === c) return hands; // the ace needs no help
+    if (!rules.hold) { // By hand: there are no bends here, so with the stick hard over it moves over with a third of its weight, at any speed. On the road that would be far too little, and here anything more ends in the wall.
+      const { steering: s, chassis: { wheelbase } } = this.tuning, v2 = Math.max(.01, car.speed * car.speed); Object.assign(c, hands); c.steer *= Math.min(1, 3.3 * wheelbase * (1 + s.speedScale * v2) / (s.lock * v2)); return c;
+    }
     const soon = car.d + 1.2 * car.vel[0]; // where it will be in a second or so: two wheels must lean before they turn
     return straight(car, car.d, Object.assign(c, hands), clamp(hands.steer * 3, -room - soon, room - soon));
   }
