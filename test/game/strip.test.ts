@@ -127,6 +127,12 @@ describe('the parachute', () => {
     const { race, go } = start('earlyriser', { them: 'shedload', aim: 7 }); let mine = 0, theirs = 0; const them = race.rival!; let since = 0;
     go((r, c) => { c.throttle = 1; if (them.lane.time) since += DT; if (!theirs && them.car.shed![2]! > 0) theirs = since; if (!mine && open(r)) mine = r.over; }, r => !!mine && !!theirs); expect(mine).toBeCloseTo(FORGOTTEN, 1); expect(theirs).toBeCloseTo(CORD, 1);
   });
+  test('front wheels that hung in the air soon turn with the road again, instead of smoking all the way down the strip', () => {
+    for (const id of DRAGSTERS) {
+      const { race, go } = start(id); let dragged = 0;
+      go((_, c) => { c.throttle = 1; if (race.mine.car.wheels.slice(0, 2).some(w => w.contact && w.slipLong < -5)) dragged += DT; }, r => !!r.mine.time && Math.abs(r.mine.car.speed) < .5); expect(dragged).toBeLessThan(.5);
+    }
+  });
   test('it brings them to a stop on the runway, over every distance', () => {
     for (const id of DRAGSTERS) { const { race, go } = start(id); go(foot, r => !!r.mine.time && Math.abs(r.mine.car.speed) < .5); expect(race.mine.at).toBeLessThan(402 + 620); expect(Math.abs(race.mine.car.d)).toBeLessThan(3); }
   });

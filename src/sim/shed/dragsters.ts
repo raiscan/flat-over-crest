@@ -38,6 +38,8 @@ function antics({ chute, sway, often, bars, jet, stand, flap }: Odd): Antics {
         const thrust = jet[Math.min(jet.length, car.gear) - 1]! * foot * (car.shifting ? .6 : 1);
         b.push += thrust * dcos(pitch); b.lift += thrust * dsin(pitch); s[3] += (saturate(thrust / 30000) - s[3]) * dt * 5;
       }
+      // The front wheels are little more than a bicycle's. They hang still while the nose is up, and a moment after it comes down they turn as fast as the road goes by.
+      for (let i = 0; i < 2; i++) { const w = car.wheels[i]!, due = ahead / c.radius * (car.brake > .05 ? .85 : 1); if (w.contact && w.spinRate < due) w.spinRate += (due - w.spinRate) * dt * 30; }
       // It goes where its two back wheels push it, and they never push quite the same.
       phase += dt * often * (1 + .013 * Math.abs(ahead)) * 6.2832; if (phase > 6.2832) phase -= 6.2832;
       if (foot > .5 && !s[2] && ahead > 4) b.turn += c.yawInertia * Math.max(0, 1 - help) * sway * often * 6.2832 * dcos(phase) * saturate(ahead / 40);
