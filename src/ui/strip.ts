@@ -40,15 +40,15 @@ export const STRIP_CSS = css`
 
 .foc-drag { position: absolute; inset: 0; }
 .foc-hud.strip :is(.foc-prog, .foc-notes, .foc-clock .gap, .foc-lights) { display: none !important; }
-.foc-tree { position: absolute; left: 50%; top: 0; transform: translateX(-50%); display: grid; grid-template-columns: auto repeat(6, auto); align-items: center; gap: 12u 14u; padding: 15u 26u 17u 28u; transition: opacity .35s; }
-.foc-tree.off, .foc-shift.off, .foc-hold.off { opacity: 0; }
+.foc-tree { position: absolute; left: 50%; top: 0; transform: translateX(-50%); display: grid; grid-template-columns: auto repeat(6, auto); align-items: center; gap: 12u 14u; padding: 15u 26u 17u 28u; transition: opacity .15s .15s; }
+.foc-tree.off, .foc-shift.off, .foc-hold.off { opacity: 0; } .foc-tree.off, .foc-shift.off { transition-delay: 0s; } /* both stand in the same place: one goes, then the other comes */
 .foc-tree .lane { display: contents; } .foc-tree .lane .foc-label { max-width: 270u; margin-right: 10u; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 25u; line-height: 1.2; letter-spacing: .06em; color: var(--ink); }
 .foc-tree i { width: 44u; height: 44u; border-radius: 50%; background: #1c2022; border: 2u solid #3a4043; } .foc-tree i.in { width: 22u; height: 22u; margin-right: 6u; }
 .foc-tree .n1 .in, .foc-tree .n2 .in, .foc-tree .n3 .in, .foc-tree .n4 .in { background: #ffe9ad; border-color: #ffe9ad; box-shadow: 0 0 14u rgba(255,233,173,.7); }
 .foc-tree .n2 .a, .foc-tree .n3 .b, .foc-tree .n4 .c { background: #ffb21c; border-color: #ffb21c; box-shadow: 0 0 26u rgba(255,178,28,.75); }
 .foc-tree .n5 .g { background: var(--good); border-color: var(--good); box-shadow: 0 0 34u rgba(95,220,124,.9); } .foc-tree .n6 .x { background: var(--bad); border-color: var(--bad); box-shadow: 0 0 34u rgba(255,90,74,.9); }
 .foc-hold { position: absolute; left: 50%; top: 148u; transform: translateX(-50%); display: flex; align-items: center; gap: 16u; padding: 14u 26u; white-space: nowrap; font: 600 38u/1 'FOC Cond', sans-serif; letter-spacing: .04em; transition: opacity .25s; }
-.foc-shift { position: absolute; left: 50%; top: 0; transform: translateX(-50%); display: flex; align-items: center; gap: 18u; padding: 16u 24u; transition: opacity .25s; }
+.foc-shift { position: absolute; left: 50%; top: 0; transform: translateX(-50%); display: flex; align-items: center; gap: 18u; padding: 16u 24u; transition: opacity .15s .15s; }
 .foc-shift i { width: 44u; height: 44u; border-radius: 50%; background: #1c2022; border: 2u solid #3a4043; } .foc-shift.n1 .a, .foc-shift.n2 :is(.a, .b), .foc-shift:is(.n3, .n4) :is(.a, .b, .c) { background: #ffb21c; border-color: #ffb21c; }
 .foc-shift .now { display: grid; place-items: center; width: 116u; height: 116u; border-radius: 50%; background: #1c2022; border: 4u solid #3a4043; color: var(--dim); }
 .foc-shift .now .foc-key { display: inline-flex; transform: scale(1.7); border-color: currentColor; color: inherit; } .foc-shift .now .foc-key:not(.pad) { transform: none; border: 0; padding: 0; font-size: 36u; letter-spacing: .02em; } .foc-shift .now > .foc-ico { width: 60u; height: 60u; }
