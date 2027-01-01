@@ -1,7 +1,7 @@
 import { Rng } from '../../shared/rng.ts';
 import { landmarks } from './landmarks.ts';
 import { village } from './village.ts';
-import { SURVEY, type Isle } from '../../shared/privateer/world.ts';
+import { RUNWAY, SURVEY, type Isle } from '../../shared/privateer/world.ts';
 import { ways } from './ways.ts';
 import { rise, tint, trace } from './coast.ts';
 import { Kit, Material } from './kit.ts';
@@ -34,7 +34,7 @@ function trees(k: Kit, id: Isle, small: boolean) {
   const [cx, cz, w, d] = SURVEY[id], rng = new Rng(692, cx * 100);
   for (let i = 0; i < (small ? 62 : 138); i++) {
     const x = cx + w * rng.range(-1, 1), z = cz + d * rng.range(-1, 1), y = height(id, x, z);
-    if (y < 0.17 || y > 0.77 || id === 'village' && hypot(x / 2.57, z / 2.05) < 1 || id === 'lava' || id === 'island' && abs(hypot((x - cx) / w, (z - cz) / d) - 0.58) < 0.18) continue;
+    if (y < 0.17 || y > 0.77 || id === 'village' && hypot(x / 2.57, z / 2.05) < 1 || id === 'lava' || id === 'mainland' && abs(x - RUNWAY[0]) < 0.64 && abs(z - RUNWAY[1]) < 0.36 || id === 'island' && abs(hypot((x - cx) / w, (z - cz) / d) - 0.58) < 0.18) continue;
     const h = rng.range(0.15, 0.41), pink = id === 'sakura', dry = id === 'outback' || id === 'savanna' || id === 'terra';
     if (dry && rng.chance(0.76)) continue;
     k.lathe(x, y - 0.08, z, 0.023, h * 0.7 + 0.08, 0.016, 0x624432, Material.Paint, 5);

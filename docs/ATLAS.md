@@ -51,7 +51,7 @@ The 22 ordinary local roads have times in `src/shared/privateer/pace.ts`. Regene
 
 ## Under the lid
 
-`src/shared/privateer/world.ts` gives both the drawing and the controls their positions. `sites` puts the flags at the first roads of the weekend, a dealer at each maker's home and a door at each ordinary circuit. A meeting takes the place of its own circuit door. The nearest door within a cone wins a direction, with a penalty for crossing the line of travel. Reversing the last move goes back through the same gap.
+`src/shared/privateer/world.ts` gives both the drawing and the controls their positions. `sites` puts the flags at the first roads of the weekend, a dealer at each maker's home and a door at each ordinary circuit. A meeting takes the place of its own circuit door. The old airfield lies on the plain behind the port (`RUNWAY`). It has a flag on the weekends when there are drag races and only a wind sock on the others. The nearest door within a cone wins a direction, with a penalty for crossing the line of travel. Reversing the last move goes back through the same gap.
 
 The programme works on its own. Only the map asks `World` for the model. The guest scene in `src/gfx/atlas` has its own sky, lamp and camera. It makes the plaster in strips, then adds the woods and landmarks a place at a time.
 

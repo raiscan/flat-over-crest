@@ -10,6 +10,7 @@ import type { NavInput, UIScreen } from './types.ts';
 import { Prompts, pageHead, type Ctx, type Plan, type Screen } from './core.ts';
 import { css } from './css.ts';
 import { monster } from '../shared/monsters.ts';
+import { isStrip, wordFor } from '../shared/strip.ts';
 import { inShed } from '../shared/shed.ts';
 import { shedDoor, showDoor, trickFace, trickPic, trickWord } from './shed.ts';
 import { carPhoto } from './cups.ts';
@@ -143,7 +144,7 @@ export class ReadyScreen implements Screen {
     const { ctx } = this, { spec, over, against, ride } = this.plan();
     this.cards = ride ? this.hillCards : this.roadCards;
     this.row.replaceChildren(...this.cards.map(c => c.el));
-    clear(this.over); add(this.over, [h('div', 'foc-label sig', (over ?? whereabouts(spec)) + (spec.back ? '  ·  The other way' : '')), against ? h('div', 'foe', `You against ${against}`) : null]); this.name.textContent = ride?.down ? BACK : spec.name;
+    clear(this.over); add(this.over, [h('div', 'foc-label sig', (over ?? whereabouts(spec)) + (spec.back ? '  ·  The other way' : '')), against ? h('div', 'foe', `You against ${against}`) : null]); this.name.textContent = ride?.down ? BACK : isStrip(spec) ? wordFor(spec, ctx.settings().units === 'mph') : spec.name;
     if (ride) {
       this.facts.replaceChildren(h('div', 'foc-fact', icon(ride.down ? 'down' : 'up'), ride.target),
         h('div', 'foc-fact', ride.hill.going), h('div', 'foc-fact', icon('flag'), ride.down ? 'Race to the line' : 'Three tries'));
@@ -208,7 +209,7 @@ export class ReadyScreen implements Screen {
   leave(next: UIScreen): void {
     if (this.cards === this.hillCards && next !== 'loading') this.ctx.host.showBike?.(null);
   }
-  private road(p: Parameters<typeof roadFacts>[1]): void { clear(this.facts); this.facts.append(...roadFacts(this.plan().spec, p, this.ctx.settings().units)); }
+  private road(p: Parameters<typeof roadFacts>[1]): void { const { spec } = this.plan(); clear(this.facts); this.facts.append(...roadFacts(spec, p, this.ctx.settings().units).slice(Number(isStrip(spec)) /* its name is its length */)); }
   private focus(i: number, sound = true): void {
     i = (i + this.cards.length) % this.cards.length; if (sound && i !== this.index) this.ctx.host.sound('move');
     this.index = i; this.cards.forEach((c, k) => toggle(c.el, 'is-focus', k === i)); this.note.textContent = this.cards[i]!.note();

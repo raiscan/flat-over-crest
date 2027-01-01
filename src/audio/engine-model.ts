@@ -1,5 +1,6 @@
 import type { CarId } from '../contracts';
 import { makeMotorModel, type MotorVoice } from './motor-model';
+import { DRAGSTER_VOICES } from './dragsters';
 import { SHED_VOICES } from './shed';
 import { TRUCK_VOICES, diesel } from './trucks';
 
@@ -68,6 +69,7 @@ const vesper: EngineVoice = {
 export type EngineId = CarId | 'diesel' | 'single';
 export const engineVoices: Record<EngineId, EngineVoice> = {
   ...SHED_VOICES,
+  ...DRAGSTER_VOICES,
   vesper,
   tarn: {
     ...vesper, runners: [0.68, 3.53, 0.94, 2.94], transmission: [1.26, 0.72, 1.12, 0.77],

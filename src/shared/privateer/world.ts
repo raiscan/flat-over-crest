@@ -5,6 +5,7 @@
 import { climbName, richer, type Weekend } from './calendar.ts';
 import { CUPS, levelFor, region, type Class, type Region } from './events.ts';
 import { MAKERS } from './makers.ts';
+import { OPEN_DAY, type Day } from './strip.ts';
 import { CIRCUITS, OPEN, type PlaceId, type StageSpec } from '../../contracts.ts';
 
 /** a rally land for every place with rallies; the village is home, and the mainland is where one changes ferries */
@@ -12,7 +13,7 @@ export type LandId = 'village' | 'mainland' | Exclude<Region, 'nose'>;
 export const LANDS: readonly LandId[] = ['village', 'mainland', ...OPEN.filter(region).filter(p => p !== 'nose')];
 /** the land a circuit lies in */
 export const CIRCUIT_IN: Partial<Record<PlaceId, LandId>> = { soggy: 'village', moose: 'jarvi', croc: 'outback', turnip: 'sakura', globe: 'noel', kettle: 'lava', dunes: 'savanna' };
-export const landOf = (place: PlaceId): LandId => (place === 'nose' ? 'col' : region(place) ? place : CIRCUIT_IN[place]!);
+export const landOf = (place: PlaceId): LandId => (place === 'nose' ? 'col' : place === 'strip' ? 'mainland' : region(place) ? place : CIRCUIT_IN[place]!);
 
 /** Landmarks and the reach of their names. The waterline belongs to the model. */
 export const SURVEY = {
@@ -42,6 +43,10 @@ export const works = (land: Isle, i: number): Point => {
 export const trackAt = (land: Isle): Point => land === 'village' ? [0.84, 1.58] : land === 'jarvi' ? [5.74, -3.37] : land === 'sakura' ? [7.53, 0.49] : offset(land, 0.55 * SURVEY[land][2], 0.39 * SURVEY[land][3]);
 export const clubAt = (land: Isle): Point => land === 'island' ? [-6.11, 3.31] : land === 'jarvi' ? [4.55, -2.32] : land === 'glen' ? [-3.88, -2.26] : land === 'outback' ? [6.24, 4.7] : offset(land, land === 'sakura' ? -0.2 : 0, SURVEY[land][3] * 0.67);
 
+/** the middle of the old runway, on the plain behind the port. The flag stands beside it, between the hangar and the tower */
+export const RUNWAY: Point = offset('mainland', -0.36, 0.84);
+const AIRFIELD: Point = offset('mainland', -0.36, 0.66);
+
 /** where a club has its door; that of the mountain is high above the hairpins */
 export const doorOf = (club: Region): Point => club === 'nose' ? offset('col', 0.86, -0.5) : clubAt(club);
 
@@ -59,19 +64,19 @@ export function neighbour<T extends { at: Point }>(all: readonly T[], from: T, k
 }
 
 export interface Flag {
-  kind: 'rally' | 'sprint' | 'cross' | 'climb'; name: string; cls: Class; entry: number; first: number;
+  kind: 'rally' | 'sprint' | 'cross' | 'climb' | 'strip'; name: string; cls: Class; entry: number; first: number;
   roads: readonly StageSpec[];
 }
 export interface Spot {
   id: string; kind: keyof typeof GREEN | 'track' | 'dealer' | 'race' | 'region' | 'circuit'; land: Isle; at: Point; flag?: Flag;
 }
-/** A race starts at its first road. Put the pins a little apart even when two clubs choose the same land. */
-export function sites(w: Weekend, practice = false): Spot[] {
+/** A race starts at its first road. Put the pins a little apart even when two clubs choose the same land. `day`: the drag strip is open, for a car of this class. */
+export function sites(w: Weekend, practice = false, day: Day | null = null): Spot[] {
   const spots: Spot[] = [], pins: Partial<Record<Isle, number>> = {};
   function meeting(id: string, flag: Flag) {
     const land = landOf(flag.roads[0]!.place), i = pins[land] ?? 0; pins[land] = i + 1;
     const change = land === 'fjell' && !i ? 0.44 : land === 'glen' && i === 2 ? 0.49 : 0;
-    const at = flag.kind === 'cross' ? trackAt(land) : (land === 'glen' || land === 'jarvi') && !i ? offset(land, 0.76, 0.04) : offset(land, [-0.31, 0.51, -0.78, 0.85][i]! + change, [-0.15, -0.46, -0.72, 0.12][i]! + (land === 'noel' ? 0.24 : 0));
+    const at = flag.kind === 'cross' ? trackAt(land) : flag.kind === 'strip' ? AIRFIELD : (land === 'glen' || land === 'jarvi') && !i ? offset(land, 0.76, 0.04) : offset(land, [-0.31, 0.51, -0.78, 0.85][i]! + change, [-0.15, -0.46, -0.72, 0.12][i]! + (land === 'noel' ? 0.24 : 0));
     spots.push({ id, kind: 'race', land, at, flag });
   }
   const first = (cls: Class, n: number) => w.clash && cls === w.cross?.cls ? richer([n])[0]! : n;
@@ -84,6 +89,7 @@ export function sites(w: Weekend, practice = false): Spot[] {
     meeting('cross', { kind: 'cross', name: road.name + ' rallycross', cls, roads: [road], entry, first: first(cls, prizes[0]!) });
   }
   if (w.climb) meeting('climb', { kind: 'climb', name: climbName(w.climb), cls: w.climb.cls, roads: [w.climb.hill], entry: w.climb.entry, first: w.climb.prizes[0]! });
+  if (day) meeting('strip', { kind: 'strip', name: OPEN_DAY, cls: day.cls, roads: [day.road], entry: day.entry, first: day.prizes[0]! });
   const { road, cls, entry, prizes } = w.sprint;
   meeting('sprint', { kind: 'sprint', name: road.name + ' sprint', cls, roads: [road], entry, first: prizes[0]! });
   for (const id of Object.keys(GREEN) as (keyof typeof GREEN)[]) spots.push({ id, kind: id, land: 'village', at: GREEN[id] });

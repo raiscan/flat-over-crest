@@ -31,6 +31,9 @@ export function stageTimeWhole(seconds: number): string {
   return Math.floor(t / 60) + ':' + two(t % 60);
 }
 
+/** on the drag strip nobody waits for the minutes: 13.248 -> "13.24", 72.1 -> "1:12.10" */
+export const secs = (t: number): string => stageTime(t).replace(/^0:0?/, '');
+
 /** -1.234 -> "−1.23", 0.5 -> "+0.50", 75.2 -> "+1:15.20" */
 export function delta(seconds: number): string {
   if (Number.isNaN(seconds)) return '';
@@ -51,6 +54,12 @@ export const placeWord = (n: number): string => n + (['st', 'nd', 'rd'][n - 1] ?
 export function distance(metres: number, units: 'mph' | 'kmh'): string {
   if (units === 'mph') return (metres / 1609.344).toFixed(1) + ' miles';
   return (metres / 1000).toFixed(1) + ' km';
+}
+
+/** where something happened: ", 1.3 miles in", and near the start ", 40 yards in" */
+export function farIn(at: number, units: 'mph' | 'kmh'): string {
+  if (at >= 400) return `, ${distance(at, units)} in`;
+  return at > 0 ? `, ${Math.max(1, Math.round(at / (units === 'mph' ? 9.144 : 10))) * 10} ${units === 'mph' ? 'yards' : 'm'} in` : '';
 }
 
 export function speedValue(ms: number, units: 'mph' | 'kmh'): number {

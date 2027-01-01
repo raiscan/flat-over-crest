@@ -1,5 +1,6 @@
 import type { CarId, HornKind, PlaceId } from '../contracts';
 import { everywhere } from '../shared/places';
+import { DRAGSTER_HORNS } from './dragsters';
 import { SHED_HORNS } from './shed';
 
 /**
@@ -30,6 +31,7 @@ export interface HornSpec {
 
 export const HORNS: Record<CarId, HornSpec> = {
   ...SHED_HORNS,
+  ...DRAGSTER_HORNS,
   /** two bright little discs behind the grille: a friendly beep */
   vesper: { tune: [], chord: [421, 508], flare: 2600, ring: 3.4, soft: 1.15, attack: 0.006, scoop: 0.985, least: 0.13, level: 0.115 },
   /** the deep pair of snail horns from something larger */

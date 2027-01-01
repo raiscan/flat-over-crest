@@ -18,7 +18,7 @@ import { POOL_GLSL, Pool, pack } from './pool.ts';
 const CAPACITY = 4096;
 
 const VERTEX = `${HEAD}${FROM_VERTEX}${VEIL_GLSL}${POOL_GLSL(CAPACITY)}
-out vec2 vUV; out vec3 vSun; flat out vec3 vFloor; flat out vec3 vL; flat out vec3 vTop; flat out vec3 vSide; flat out vec3 vLow; out vec3 vLamp; flat out vec4 vCol; flat out vec2 vSoft; flat out vec3 vWisp; flat out vec3 vFogT; flat out vec3 vFogS;
+out vec2 vUV; out vec3 vSun; flat out vec3 vFloor; flat out vec3 vL; flat out vec3 vTop; flat out vec3 vSide; flat out vec3 vLow; out vec3 vLamp; flat out vec4 vCol; flat out vec4 vSoft; flat out vec3 vWisp; flat out vec3 vFogT; flat out vec3 vFogS;
 uniform vec3 uNear; uniform float uShade, uThin;
 void main() {
   int id = particle(); vec4 a = rec(id, 0), b = rec(id, 1), c = rec(id, 2), d = rec(id, 3);
@@ -40,7 +40,7 @@ void main() {
     float drop = min((p.y - d.x) / max(uSun.y, 0.08), 14.0); vec3 at = p - uSun.xyz * drop; at.y = d.x + 0.03; vec2 away = normalize(uSun.xz + vec2(1e-4, 0.0)); float longer = min(1.0 / max(uSun.y, 0.25), 3.0);
     vec2 kk = CORNER[gl_VertexID]; vec3 ps = at - uCam.xyz + (vec3(away.x, 0.0, away.y) * kk.y * longer + vec3(-away.y, 0.0, away.x) * kk.x) * s;
     gl_Position = uVP * vec4(ps, 1.0); float tl = floor(fract(seed * 13.7) * 12.0); vUV = (vec2(mod(tl, 4.0), 3.0 - floor(tl * 0.25)) + vec2(kk.x * 0.5 + 0.5, 0.5 - kk.y * 0.5)) * 0.25;
-    vCol = vec4(0.0, 0.0, 0.0, min(od, 1.5) * 0.30 / longer * (kind == 1.0 ? 0.4 : 1.0)); vSoft = vec2(-1.0, 0.0); vFloor = vec3(0.0); vSun = vec3(0.0); vL = vec3(0.0); vTop = vec3(0.0); vSide = vec3(0.0); vLow = vec3(0.0); vLamp = vec3(0.0); vWisp = vec3(0.0); vFogT = vec3(1.0); vFogS = vec3(0.0); return;
+    vCol = vec4(0.0, 0.0, 0.0, min(od, 1.5) * 0.30 / longer * (kind == 1.0 ? 0.4 : 1.0)); vSoft = vec4(-1.0, 0.0, 0.0, 0.0); vFloor = vec3(0.0); vSun = vec3(0.0); vL = vec3(0.0); vTop = vec3(0.0); vSide = vec3(0.0); vLow = vec3(0.0); vLamp = vec3(0.0); vWisp = vec3(0.0); vFogT = vec3(1.0); vFogS = vec3(0.0); return;
   }
   float ang = seed * 6.2831853 + age * (fract(seed * 7.13) - 0.5) * 0.45, ca = cos(ang), sa = sin(ang);
   vec3 R = camRight(), U = camUp(), B = camBack(), r2 = R * ca + U * sa, u2 = U * ca - R * sa;
@@ -61,7 +61,7 @@ void main() {
   vSide = (shIrradiance(normalize(vec3(-dir.x, 0.25, -dir.z))) * 0.6 + shIrradiance(normalize(vec3(dir.x, 0.25, dir.z))) * 0.4) * mix(0.6, 1.0, open.x) + uBounce.rgb * (1.0 - open.x);
   vLow = uBounce.rgb * 2.2 + vTop * 0.22 + vSun * 0.06;
   vLamp = lampSpeck(pos, 0.45) + carGlow(pos) + lavaGlow(pos);
-  vCol = vec4(unpack(d.z), od); vSoft = vec2(max(0.12, s * 0.45), dot(dir, uSun.xyz));
+  vCol = vec4(unpack(d.z), od); vSoft = vec4(max(0.12, s * 0.45), dot(dir, uSun.xyz), ang, d.x - uCam.y); // how gently it ends at something solid, how near the sun, how far it is turned, where the ground is
   vFogT = fogThrough(fogDepth(rel)); vec3 haze = fogAmbient(dir); vFogS = (haze + fogSun(dir)) * (1.0 - vFogT); vFloor = haze * 0.55; // a cloud is never darker than half the mist behind it: the same sky lights both
   if (uLampCol.w > 0.0) { // looking into the lamps, the lit air between the camera and the puff lies over it like over everything else
     vec3 glow = vec3(0.0), L; for (int i = 1; i <= 3; i++) { vec3 at = rel * (float(i) * 0.25); vec3 c = lampAt(at, L); glow += c * phaseHG(dot(dir, L), 0.6); }
@@ -71,9 +71,14 @@ void main() {
 }`;
 
 const FRAGMENT = `${HEAD}${VEIL_GLSL}
-in vec2 vUV; in vec3 vSun; flat in vec3 vFloor; flat in vec3 vL; flat in vec3 vTop; flat in vec3 vSide; flat in vec3 vLow; in vec3 vLamp; flat in vec4 vCol; flat in vec2 vSoft; flat in vec3 vWisp; flat in vec3 vFogT; flat in vec3 vFogS;
+in vec2 vUV; in vec3 vSun; flat in vec3 vFloor; flat in vec3 vL; flat in vec3 vTop; flat in vec3 vSide; flat in vec3 vLow; in vec3 vLamp; flat in vec4 vCol; flat in vec4 vSoft; flat in vec3 vWisp; flat in vec3 vFogT; flat in vec3 vFogS;
 uniform sampler2D uPuffA, uPuffB; uniform vec2 uScale;
 layout(location = 0) out vec4 o;
+/** How much of a lamp's light this spot hands on; from = towards the lamp. Tyre smoke is many thin puffs in a heap: lit evenly, as thin dust is, the thickest cloud would be a flat white shape. Here each puff has a light and a dark side, and so the cloud has too */
+float billow(vec3 from, vec3 A, vec3 B) {
+  vec3 q = mat3(uViewM) * from; float c = cos(vSoft.z), s = sin(vSoft.z); q.xy = vec2(q.x * c + q.y * s, q.y * c - q.x * s); vec3 w = q * q; // as the puff is turned
+  float x = (q.x > 0.0 ? A.r : B.r) * w.x + (q.y > 0.0 ? A.g : B.g) * w.y + (q.z > 0.0 ? B.b : A.b) * w.z; return x * x * x;
+}
 void main() {
   vec4 A = textureLod(uPuffA, vUV, 0.0);
   if (vSoft.x < 0.0) { float a = vCol.a * A.a * saturate(1.0 - abs(sceneW(gl_FragCoord.xy * uScale.x) - 1.0 / gl_FragCoord.w) * 2.5); if (a < 0.003) discard; o = vec4(0.0, 0.0, 0.0, a); return; }
@@ -92,6 +97,13 @@ void main() {
   vec3 light = vSun * (sun * 0.30 + through)
     + (vTop * mix(1.0, A.g, thick) * 0.46 + vSide * mix(1.0, (A.r + B.r + A.b + B.b) * 0.25, thick) * 0.40 + vLow * mix(1.0, B.g, thick) * 0.16) * (1.0 + 0.55 * sq(luma(vCol.rgb)))
     + vLamp * mix(1.0, (B.b + A.b) * 0.5, thick) * 2.0;
+  if (uMasts.x + uBlaze[0].w + uBlaze[1].w > 0.0) { // lamps on masts shine down on it, and the cloud itself keeps their light from what is low in it
+    vec3 rel = viewRay(gl_FragCoord.xy * uScale.x * uRes.zw) / gl_FragCoord.w;
+    light += uMasts * (0.5 * billow(vec3(0.0, 1.0, 0.0), A.rgb, B) * mix(0.2, 1.0, saturate((rel.y - vSoft.w) / 2.8)));
+    for (int k = 0; k < 2; k++) if (uBlaze[k].w > 0.0) { // open fire makes what is near it glow, and the smoke in between swallows the rest
+      vec3 v = uBlaze[k].xyz - uCam.xyz - rel; float d = max(length(v), 1e-3); light += BLAZE * (uBlaze[k].w / (d * d + 2.5) * exp(-0.3 * d) * 0.45 * billow(v / d, A.rgb, B));
+    }
+  }
   o = vec4((vCol.rgb * max(light, vFloor) * vFogT + vFogS) * alpha, alpha);
 }`;
 

@@ -44,6 +44,9 @@ A circuit is a place like any other, listed in `CIRCUITS` instead of `OPEN`: no 
 ## The club's test track
 The Spare Mile (`src/stage/practice.ts`) lays three rings on one piece of ground. Tarmac, gravel and snow meet in the pits, 57 metres behind the lines. Each ring has its own run of metres in the road table. The survey wraps round the ends of that ring, so a wheel never gets sent across the yard at the line. `src/shared/privateer/track.ts` gives the clock and the scenery the same positions for the lines, flags, jump and speed traps. The track borrows the light of Moose Loop and keeps a list of its own trees. Only the grown-ups' career can send a car here.
 
+## The drag strip
+Straight Face is a place with three stages on the same ground, a quarter of a mile, half a mile and a mile. `src/shared/strip.ts` says where everything is, `src/stage/strip.ts` lays it out, `src/gfx/airfield.ts` builds what stands there. No cup, no random roads, no way back and no calls. How the racing works is in [Drag race](DRAG-RACE.md).
+
 ## Open country
 Four of the eight stages of Dust Run (`dunes-1`, `salt-1`, `storm-1`, and `gorge-1` between its walls): a faint track, and beside it a band in which everybody may go where they like. `src/stage/place/open.ts` has the tools to draw such a stage with, `dunes.ts`, `salt.ts` and `storm.ts` are the examples.
 

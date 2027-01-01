@@ -48,7 +48,7 @@ const FILMS = {
 /** the way the first two thirds of the road mostly lead (0 = -Z, positive = right) */
 export function roadAhead(stage: StageData): number { const r = stage.road; let x = 0, z = 0; for (let i = 0; i < r.count * 0.66; i++) { x -= Math.sin(r.psi[i]); z += Math.cos(r.psi[i]); } return Math.atan2(x, z); }
 
-const NO_PETAL: [number, number, number, number] = [0, 0, 0, 0];
+const NO_PETAL: [number, number, number, number] = [0, 0, 0, 0], NO_MASTS: [number, number, number] = [0, 0, 0], NO_FIRE = new Float32Array(8);
 /** what makes up a scene; see Renderer.visit */
 export interface Guest {
   indoors: boolean; air: AirLook; sky: Sky; things: Drawable[]; veils: Veil[]; terrain: null; maps: WorldMaps; soil: { back: [number, number, number]; open: number }; snowLine: number; glass: null; marks: null; behind: null;
@@ -65,6 +65,7 @@ export class Renderer {
   motionBlur = 0.5; grain = true; sharpen = 0.5; taa = true;
   /** what sits on the camera's glass, and the marks the tyres left in the ground: set by the world */
   glass: { readonly active: boolean; bind(p: Program): void } | null = null; marks: { bind(p: Program): void } | null = null;
+  /** open fire that lights up smoke, dust and sparks: two places in the world, and how bright each of them is */ fire: Float32Array | null = null;
   private p: Record<string, Program> = {};
   private gb!: Target; hdr!: Target; private aoA!: Target; private aoB!: Target; private airA!: Target; private airB!: Target; private mist: Tex; readonly lamps: LampShadow; private hist: Target[] = []; private post!: Target; private tiles!: Target; private tiles2!: Target; private bloom: Target[] = []; private bloomUp: Target[] = [];
   private meter!: Tex; private meterT!: Target; private eye: Target[] = []; private grid: Target[] = []; /** local exposure: how much of a bright (first) or dark (second) surrounding's distance from middle grey stays in the picture; 1 = all of it, as on a film; null = what the look asks for */ local: [number, number] | null = null; private black: Tex; private white: Tex; maps: WorldMaps | null = null; readonly probe: Probe; private refl: Target[] = []; private reflRaw!: Target; reflScale = 1; rayTracing = true; /** where the surroundings are seen from; null = the camera */ probeAt: V3 | null = null;
@@ -199,7 +200,7 @@ export class Renderer {
     });
     if (mirrors) g.time('mirror', () => { g.setTarget(this.hdr); g.full(this.rear.bind(p.mirror.use().t('uG0', G0).t('uG1', G1).t('uDepth', Z), view.pos)); });
     if (this.veils.length) g.time('veils', () => {
-      const c: VeilContext = { g, main, w: this.w, h: this.h, dt, time: this.time, depth: Z, shadow: this.shadows.target.depth!, lamps: this.lamps.target.depth!, solid: [G0, G1], maps: this.maps, bind: q => { q.t('uDepth', Z); bindShadow(g, q, this.shadows.target.depth, this.lamps.target.depth); this.maps?.bind(q); } };
+      const c: VeilContext = { g, main, w: this.w, h: this.h, dt, time: this.time, depth: Z, shadow: this.shadows.target.depth!, lamps: this.lamps.target.depth!, solid: [G0, G1], maps: this.maps, bind: q => { q.t('uDepth', Z).f('uMasts', ...air.masts ?? NO_MASTS).v('uBlaze', this.fire ?? NO_FIRE); bindShadow(g, q, this.shadows.target.depth, this.lamps.target.depth); this.maps?.bind(q); } };
       for (const v of this.veils) { g.setTarget(this.hdr); g.depth(false, false); g.cull('none'); g.blend('premultiplied'); v.draw(c); } g.blend('none'); for (const v of this.veils) if (v.motion) { g.setTarget(this.moves!); v.motion(c); }
     });
     // ---- join with the past

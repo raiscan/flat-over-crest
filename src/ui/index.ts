@@ -17,6 +17,8 @@ import { BACKDROP_CSS, Backdrop } from './backdrop.ts';
 import { BASE_CSS } from './css.ts';
 import { CAREER_CSS, CareerResultsScreen, CareerScreen } from './career.ts';
 import type { HillResult } from '../game/climb.ts';
+import type { DragCard } from '../game/drag.ts';
+import { isStrip, wordFor } from '../shared/strip.ts';
 import { altitude, CLIMB_CSS, HillScore, HillsScreen } from './climb.ts';
 import { CUPS_CSS, CupsScreen, PrizeScreen } from './cups.ts';
 import { h, toggle } from './dom.ts';
@@ -43,6 +45,7 @@ import { PASSWORD, SHED_CSS, ShedScreen, TrickSign, Uncover, trickPic } from './
 import { SHOP_CSS, ShopScreen } from './shop.ts';
 import { STICKERS_CSS, StickersScreen } from './stickers.ts';
 import { STAGES_CSS, StagesScreen, ghostOn, rivalry } from './stages.ts';
+import { SlipScreen, STRIP_CSS, StripHud, StripsScreen } from './strip.ts';
 import { TRACKS_CSS, TracksScreen, heatPlan } from './tracks.ts';
 import { TOUCH_CSS, TouchPad } from './touch.ts';
 import { LOBBY_CSS, LobbyScreen } from './lobby.ts';
@@ -76,7 +79,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   if (!style) {
     style = document.createElement('style');
     style.id = STYLE_ID;
-    style.textContent = BASE_CSS + ROUTE_CSS + MENUS_CSS + SETUP_CSS + SHOP_CSS + STICKERS_CSS + CUPS_CSS + PRESENT_CSS + STAGES_CSS + TRACKS_CSS + CLIMB_CSS + BACKDROP_CSS + RACE_CSS + CAREER_CSS + HUD_CSS + TOUCH_CSS + LOBBY_CSS + TOGETHER_CSS + PAD_CSS + HELP_CSS + READY_CSS + PRIVATEER_CSS + RWC_CSS + DUST_CSS + SHED_CSS + ROSE_CSS + REAR_CSS;
+    style.textContent = BASE_CSS + ROUTE_CSS + MENUS_CSS + SETUP_CSS + SHOP_CSS + STICKERS_CSS + CUPS_CSS + PRESENT_CSS + STAGES_CSS + TRACKS_CSS + CLIMB_CSS + STRIP_CSS + BACKDROP_CSS + RACE_CSS + CAREER_CSS + HUD_CSS + TOUCH_CSS + LOBBY_CSS + TOGETHER_CSS + PAD_CSS + HELP_CSS + READY_CSS + PRIVATEER_CSS + RWC_CSS + DUST_CSS + SHED_CSS + ROSE_CSS + REAR_CSS;
     document.head.appendChild(style);
   }
   root.classList.add('foc');
@@ -135,7 +138,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     racing: () => stack.includes('pause'),
     // on the way to a road only those that may go there; in the garage all of them
     cars: kind => { const to = ctx.bound() ?? kind; return host.career.away ? host.career.cars() : to && to !== 'any' ? garage().filter(id => mayGo(id, to, doors())) : garage(); },
-    bound: () => (host.career.away !== null ? 'rally' : stack.includes('ready') && plan ? plan.spec.place === 'nose' ? 'any' : kindOf(plan.spec) : stack.includes('lobby') ? kindOf(host.party?.view().road ?? ctx.mind()) : null),
+    bound: () => (host.career.away !== null ? 'rally' : stack.includes('ready') && plan ? open(plan.spec) ? 'any' : kindOf(plan.spec) : stack.includes('lobby') ? kindOf(host.party?.view().road ?? ctx.mind()) : null),
     seat: spec => seat(spec),
     ready(next) { prepare(next); ctx.open('ready', true); },
     press(input) { api.nav(input); },
@@ -143,13 +146,15 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     arriving: true,
   };
   const doors = () => ({ rwc: host.rwc.won > 0, rxwc: host.rxwc.won > 0 });
+  /** the mountain and the drag strip take anything in the garage */
+  const open = (spec: StageSpec) => spec.place === 'nose' || isStrip(spec);
   const garage = () => [...ROW, ...TRUCK_ROW].filter(id => (!CAR_SPEC[id].soon || id === host.purse.loan) && (sold(id) || host.purse.has(`car:${id}`) /* what has to be won is a surprise */ || host.purse.offers(id)) && (id !== 'pip' || host.career.begun)).concat(host.shed && !parked ? SHED : []); // the old banger comes with the career
 
   const reader = new Reader(texts => host.read?.(texts));
   /** nothing is read out before the first scenery is there: the voice would have to be fetched in front of it */
   const look = (fresh = false) => { if (!ctx.arriving) reader.look(current, fresh); };
   const hud = new Hud(ctx);
-  let trick: TrickSign | undefined, rear: RearSign | undefined;
+  let trick: TrickSign | undefined, rear: RearSign | undefined, drag: StripHud | undefined;
   const pad = new TouchPad(ctx, { pause: () => { if (screen === 'drive') { host.sound('select'); show('pause'); } } });
   const backdrop = new Backdrop();
   for (const el of [backdrop.el, backdrop.dip, hud.el, pad.el, layer, backdrop.line, toastEl]) root.appendChild(el);
@@ -163,7 +168,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
 
   /** a car that may go to this road: the chosen one, or the last that was taken on such a road; `fixed`: this one, and no memory is touched */
   const seat = (spec: StageSpec, fixed?: CarId) => {
-    if (spec.place === 'nose') return; // the mountain takes anything in the garage
+    if (open(spec)) return;
     const { car: now, taken } = host.getSettings(), kind = kindOf(spec), last = garage().includes(taken[kind]) ? taken[kind] : undefined, car = fixed ?? (mayRace(now, spec, doors()) ? now : instead(last, spec, doors()));
     if (car !== now || !fixed && taken[kind] !== car) ctx.change(x => { x.car = car; if (!fixed) x.taken[kind] = car; });
   };
@@ -180,6 +185,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   const made: Partial<Record<UIScreen, Screen>> = {};
   const loading = new LoadingScreen(ctx);
   const hillScore = new HillScore(ctx);
+  const slip = new SlipScreen(ctx);
   const results = new ResultsScreen(ctx, {
     next: spec => { prepare(CIRCUITS.includes(spec.place) ? heatPlan(ctx, spec) : drive(spec)); host.quit('ready'); },
     season: q => { const next = rwcPlan(ctx, q); if (next) { prepare(next); host.quit('ready'); } else { unveil(q); host.quit(); } },
@@ -191,7 +197,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   });
   const career = new CareerResultsScreen(ctx, { next: road => { prepare(road); host.quit('ready'); }, replay: () => host.watchReplay(), retry: () => host.retry(), quit: () => host.quit() });
   const privateer = new PrivateerResultsScreen(ctx, { again: id => { host.quit(); if (current instanceof PrivateerScreen) current.again(id); }, replay: () => host.watchReplay(), quit: () => host.quit() });
-  let replayScreen: ReplayScreen | null = null;
+  let replayScreen: ReplayScreen | null = null; /** the page that asked for the film */ let filmed: UIScreen | null = null;
   function make(name: UIScreen): Screen | null {
     switch (name) {
       case 'title': return new TitleScreen(ctx);
@@ -200,6 +206,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       case 'race': return new RaceMenu(ctx);
       case 'tracks': return new TracksScreen(ctx);
       case 'hills': return new HillsScreen(ctx);
+      case 'strips': return new StripsScreen(ctx);
       case 'stages': return new StagesScreen(ctx, spec => ctx.ready(drive(spec)));
       case 'random': return new RandomScreen(ctx, spec => { if (stack.includes('lobby')) { host.party!.pick(spec); ctx.back(); } else ctx.ready(drive(spec)); }, () => stack.includes('lobby'));
       case 'ready': return new ReadyScreen(ctx, () => plan ?? drive(ctx.mind()));
@@ -219,7 +226,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       case 'together': return new TogetherScreen(ctx);
       case 'lobby': return new LobbyScreen(ctx);
       case 'options': return new OptionsScreen(ctx, () => ctx.racing() ? race?.dials : undefined);
-      case 'howto': return new HowToScreen(ctx, () => ctx.racing() ? race?.dials?.car : undefined);
+      case 'howto': return new HowToScreen(ctx, () => ctx.racing() ? race?.dials?.car : undefined, () => ctx.racing() && isStrip(race?.spec));
       case 'help': return new HelpScreen(ctx);
       case 'pad': return host.pad ? new PadScreen(ctx, host.pad) : null;
       case 'pause': return race?.practice ? new ClubPause(ctx, race.practice, () => show('drive')) : new PauseScreen(ctx, {
@@ -234,13 +241,14 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       case 'loading': return loading;
       case 'results': return results;
       case 'hillScore': return hillScore;
-      case 'replay': return (replayScreen = new ReplayScreen(ctx, () => { if (race?.spec.hill && !host.privateer.driving) show('hillScore'); else if (results.data) show('results'); else host.quit(); }));
+      case 'slip': return slip;
+      case 'replay': return (replayScreen = new ReplayScreen(ctx, () => { if (race?.spec.hill && !host.privateer.driving) show('hillScore'); else if (isStrip(race?.spec) && filmed !== 'results') show('slip'); else if (results.data) show('results'); else host.quit(); }));
       default: return null; // 'drive' has no screen: the HUD is its own layer
     }
   }
 
   function placeNow(): PlaceId | null {
-    return current?.place?.() ?? (screen === 'drive' || screen === 'pause' || screen === 'photo' || screen === 'results' || screen === 'hillScore' || screen === 'replay' || screen === 'loading' ? race?.spec.place ?? null : null);
+    return current?.place?.() ?? (screen === 'drive' || screen === 'pause' || screen === 'photo' || screen === 'results' || screen === 'hillScore' || screen === 'slip' || screen === 'replay' || screen === 'loading' ? race?.spec.place ?? null : null);
   }
 
   function show(next: UIScreen): void {
@@ -268,11 +276,12 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       if (host.career.away) host.career.leave();
       const id = parked; if (host.purse.has(`car:${id}`)) ctx.change(s => { s.car = id; }); parked = null;
     }
+    if (next === 'replay') filmed = screen;
     screen = next;
     if (next === 'shed' && host.shed?.pending) uncover = new Uncover(ctx, ['matador'], 'shed');
     current = uncover ? uncover : next === 'results' && results.data?.career ? career : next === 'results' && results.data?.privateer ? privateer : made[next] ?? (made[next] = make(next) ?? undefined) ?? null;
     uncover = null;
-    if (next === 'pause' && current instanceof PauseScreen && race) current.setInfo(race.spec.name, race.spec.hill && !down ? altitude(lastMark, ctx.settings().units) : stageTime(lastMark));
+    if (next === 'pause' && current instanceof PauseScreen && race) current.setInfo(isStrip(race.spec) ? wordFor(race.spec, ctx.settings().units === 'mph') : race.spec.name, race.spec.hill && !down ? altitude(lastMark, ctx.settings().units) : stageTime(lastMark));
     if (current) {
       const el = current.el;
       el.classList.remove('is-out', 'is-in');
@@ -318,7 +327,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     if (device !== 'touch') pad.state.active = false;
     toggle(root, 'touching', screen === 'drive' && device === 'touch');
     current?.refresh?.();
-    hud.drawPrompts(); trick?.device(); rear?.device(ctx.device === 'touch');
+    hud.drawPrompts(); trick?.device(); drag?.device(); rear?.device(ctx.device === 'touch');
     if (screen === 'drive') hud.measure();
   }
   root.classList.add('dev-' + ctx.device);
@@ -384,7 +393,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     },
     setDevice,
 
-    go(next: UIScreen, data?: { spec: StageSpec; against?: string } | ResultsData | HillResult | Reward) {
+    go(next: UIScreen, data?: { spec: StageSpec; against?: string } | ResultsData | HillResult | DragCard | Reward) {
       stack.length = 0;
       if (next === 'stages' || next === 'random') stack.push('race');
       if (next === 'ready') {
@@ -395,6 +404,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       }
       if (next === 'loading' && data) { const { spec, against, heat } = data as { spec: StageSpec; against?: string; heat?: boolean }; loading.begin(spec, against, heat); }
       if (next === 'hillScore' && data) hillScore.show(data as HillResult);
+      if (next === 'slip' && data) slip.show(data as DragCard);
       if (next === 'results' && data) { const d = data as ResultsData; results.show(d); if (host.shed?.pending) uncover = new Uncover(ctx, ['matador', ...d.found ?? []]); else if (d.found?.length) uncover = new Uncover(ctx, d.found); if (d.career) career.show(d, d.career); if (d.privateer) privateer.show(d, d.privateer); }
       if (next === 'lobby' && screen === 'drive' && host.shed?.pending && host.party?.view().me?.time != null) uncover = new Uncover(ctx, ['matador'], 'lobby');
       if (next === 'lobby' && data) (((made.lobby ??= make('lobby')!) as LobbyScreen).brought = data as Reward);
@@ -413,15 +423,16 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     portrait(source, box) { ctx.portrait.take(source, box, lookOf(host.getSettings())); },
     waiting(label) { backdrop.wait(screen === 'garage' ? label : null); },
     stageReady(info: RaceInfo) { if (race?.practice !== info.practice || !!race?.rival !== !!info.rival || !!race?.spec.hill !== !!info.spec.hill || once !== host.privateer.driving) delete made.pause; once = host.privateer.driving; race = info; lastMark = 0; down = false; loading.setPreview(info.preview); hud.choose(host.getSettings()); hud.begin(info);
-      trick?.remove(); rear?.remove(); const car = info.dials?.car ?? host.getSettings().car;
-      pad.pedals(car === 'secondwind');
-      rear = monsterFrame(car) ? new RearSign(hud.trickSeat, pad, car === 'sixpence') : undefined;
+      trick?.remove(); rear?.remove(); drag?.el.remove(); const car = info.dials?.car ?? host.getSettings().car, strip = isStrip(info.spec);
+      pad.pedals(car === 'secondwind'); pad.gears(strip); drag = strip ? new StripHud(ctx, pad.lever) : undefined; if (drag) hud.el.firstElementChild!.append(drag.el);
+      rear = monsterFrame(car) && !strip ? new RearSign(hud.trickSeat, pad, car === 'sixpence') : undefined;
       rear?.device(ctx.device === 'touch');
-      trick = !info.spec.hill && (inShed(car) || car === 'moonster') ? new TrickSign(ctx, car, hud.trickSeat, pad.horn) : undefined;
+      trick = !info.spec.hill && !strip && (inShed(car) || car === 'moonster') ? new TrickSign(ctx, car, hud.trickSeat, pad.horn) : undefined;
     },
 
-    hud(frame: HudFrame) { down = !!frame.climb?.down; lastMark = down ? frame.time : frame.climb?.height ?? frame.time; if (screen === 'drive') { hud.frame(frame); trick?.frame(frame); rear?.frame(frame); if (race?.dials?.car === 'secondwind') pad.crank(pedalState(frame.pose?.shed, frame.climb?.hill.hill)?.[2] ?? 0); } },
+    hud(frame: HudFrame) { down = !!frame.climb?.down; lastMark = down ? frame.time : frame.climb?.height ?? frame.time; if (screen === 'drive') { hud.frame(frame); drag?.frame(frame); trick?.frame(frame); rear?.frame(frame); if (race?.dials?.car === 'secondwind') pad.crank(pedalState(frame.pose?.shed, frame.climb?.hill.hill)?.[2] ?? 0); } },
     split(event: SplitEvent) { hud.showSplit(event); },
+    slipChanged() { slip.update(); },
     penalty(seconds, reason) { hud.showPenalty(seconds, reason); },
     replay(frame: ReplayFrame) { if (screen === 'replay') replayScreen?.frame(frame); },
 

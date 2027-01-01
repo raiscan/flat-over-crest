@@ -2,7 +2,7 @@ import { Bend, listen, type BodySound, type Steps } from '../shared/monster-soun
 import { bodyNoise, hornGain } from './monster.ts';
 import { knockSpeed } from '../shared/monster-impact.ts';
 import { monster } from '../shared/monsters.ts';
-import type { AudioFrame, CoDriverId, GarageBike, HornKind, ShedCar, SimEvent, Trick, Vec3, VehicleState } from '../contracts';
+import { isDragster, type AudioFrame, type CoDriverId, type Dragster, type GarageBike, type HornKind, type ShedCar, type SimEvent, type Trick, type Vec3, type VehicleState } from '../contracts';
 import { frameOf } from '../shared/bikes';
 import { sound, type Noise } from './foley';
 import { pedalState } from '../shared/secondwind';
@@ -17,11 +17,14 @@ import { clamp, gain, panAt, steer } from './nodes';
 const cheerAt = [4.09, 5.08, 4.63, 5.48];
 const squeeze = [0, -49, 28, -21];
 /** what the horn does as well; on a bike from the garage it is only a horn */
-const button: Partial<Record<ShedCar | GarageBike, Trick>> = { runnerbean: 'mop', royal: 'lean', potato: 'bounce', fishtank: 'fire', puddle: 'wheelie', margherita: 'pizza', longweekend: 'notch', fullenglish: 'sizzle', boilwash: 'spin', kettle: 'whistle', sidekick: 'push', piggyback: 'fly', dafter: 'steam', marketday: 'toss', greatgrandad: 'cap', centopiedi: 'wave', soupkitchen: 'dinner',
+const button: Partial<Record<ShedCar | GarageBike | Dragster, Trick>> = { runnerbean: 'mop', royal: 'lean', potato: 'bounce', fishtank: 'fire', puddle: 'wheelie', margherita: 'pizza', longweekend: 'notch', fullenglish: 'sizzle', boilwash: 'spin', kettle: 'whistle', sidekick: 'push', piggyback: 'fly', dafter: 'steam', marketday: 'toss', greatgrandad: 'cap', centopiedi: 'wave', soupkitchen: 'dinner',
   soletrader: 'dash', collie: 'fetch', buspass: 'hare', stilts: 'jack', pogo: 'rearup', sixpence: 'crab' };
+/** what is heard once the parachute has opened, and how loud: a book is shut, a ball bounces, elastic, and something in a frying pan */
+const cloth: Record<Dragster, readonly [Noise, number]> = { longstory: ['page', 2.9], flipflop: ['ball', .85], shedload: ['twang', 1], earlyriser: ['sizzle', 1.9] };
 // Use idle time in the garage and on the start line. A tap before then can still make its own sound immediately.
 const dressed = ['call', 'fly', 'grunt', 'squeak', 'mount'] as const;
-const loose: Record<ShedCar | GarageBike, Noise[]> = {
+const loose: Record<ShedCar | GarageBike | Dragster, Noise[]> = {
+  longstory: ['chute', 'page'], flipflop: ['chute', 'ball'], shedload: ['chute', 'twang'], earlyriser: ['chute', 'sizzle'],
   runnerbean: ['mop', 'twang', 'tip', 'wheel', 'bucket'], royal: ['lean', 'tip', 'wheel', 'right', 'chatter'],
   potato: ['pull', 'bounce', 'cups', 'recline', 'feathers', 'chatter', 'bravo'], fishtank: ['fire', 'slosh', 'slap', 'blub'],
   puddle: ['wheelie', 'thump', 'fall', 'mount', 'bravo', 'chatter'], margherita: ['pizza', 'fall', 'mount', 'chatter'],
@@ -66,6 +69,7 @@ export class ShedSound {
   private bearing = 0; private bend = new Bend();
   private machine?: VehicleState;
   private lifted = false;
+  private canopy = false;
   private vertical = 0;
   private rattle = 0;
   private knock = 0;
@@ -77,7 +81,7 @@ export class ShedSound {
   private pedal = 0;
 
   constructor(
-    private readonly id: ShedCar | GarageBike, private readonly ctx: BaseAudioContext, private readonly horn: Horn, private readonly library: AudioLibrary,
+    private readonly id: ShedCar | GarageBike | Dragster, private readonly ctx: BaseAudioContext, private readonly horn: Horn, private readonly library: AudioLibrary,
     private readonly hills = horn, readonly mate: CoDriverId = 'rory', readonly shell?: BodySound,
   ) {
     this.pan = ctx.createStereoPanner();
@@ -99,7 +103,8 @@ export class ShedSound {
       this.loop('tread'); this.loop('scrape'); this.loop('flap');
     } else if (id === 'secondwind') {
       this.valve = new Valve(ctx); this.loop('chain'); this.loop('squeal');
-    } else if (id === 'potato' || id === 'sidekick' || frameOf(id)?.chain) this.loop('chain');
+    } else if (isDragster(id)) this.loop('flap');
+    else if (id === 'potato' || id === 'sidekick' || frameOf(id)?.chain) this.loop('chain');
     else if (id === 'royal') this.loop('door');
     else if (monster(id)) { this.loop('turret'); if (shell?.jet) this.loop('burner'); }
     if (typeof requestIdleCallback === 'function') {
@@ -181,6 +186,11 @@ export class ShedSound {
       if (this.shell?.bend && this.bend.start(car, time, steady)) {
         const sound = this.shell.bend(speed); if (sound) this.play(sound, time);
       }
+    } else if (isDragster(this.id)) {
+      // It goes bang once, then flutters for as long as the wind holds it up.
+      const open = state?.[2] ?? 0;
+      if (steady && open && open < .5 && !this.canopy) { this.play('chute', time); const [name, loud] = cloth[this.id]; this.play(name, time + .66, loud); }
+      this.canopy = open > 0; this.roll(0, .7 + speed / 110, .62 * open * clamp(speed / 55), time);
     } else if (this.feet) this.feet.update(car, time, steady);
     else if (this.id === 'royal') this.roll(0, .72 + car.rpm / 6100, state?.[3] ? .035 : .087 + .06 * clamp(speed / 21), time);
     else if (this.beds.length) this.roll(0, speed / 13, .178 * clamp(speed / 4) * (1 - .38 * car.throttle), time);

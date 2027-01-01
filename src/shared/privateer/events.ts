@@ -195,20 +195,23 @@ export const SILVER = {
   nose: ['The Handkerchief', 'Al Pine', 'Clean when it was presented.'],
   climb: ['The Tall Ladder', '', 'It leans on the club house. Nobody has asked what it is for.'],
   cross: ['The Joker', '', 'The five clubs asked for a cup. The sixth sent a tyre.'],
+  strip: ['The Tape Measure', '', 'A quarter of a mile of it. Nobody has got it back into its case.'],
 } as const;
 export type Cup = keyof typeof SILVER;
-export type Region = Exclude<Cup, 'cross' | 'climb'>;
+export type Region = Exclude<Cup, 'cross' | 'climb' | 'strip'>;
 export const CUPS = Object.keys(SILVER) as Cup[];
-export const region = (p: unknown): p is Region => typeof p === 'string' && p !== 'cross' && p !== 'climb' && Object.hasOwn(SILVER, p);
+export const region = (p: unknown): p is Region => typeof p === 'string' && p !== 'cross' && p !== 'climb' && p !== 'strip' && Object.hasOwn(SILVER, p);
 /** Each result is an order at the line. -1 is the player. A driver who missed a meeting scores nothing. */
 export interface Season { rounds: number[][]; won: number; best?: number }
 export type Cabinet = Partial<Record<Cup, Season>>;
 export const POINTS = [10, 7, 5, 4, 3, 2, 1, 0] as const;
+/** On the drag strip two go out in the second race and four in the first: they share a place. */
+const SHARED = [0, 1, 2, 2, 4, 4, 4, 4] as const;
 export const nextRound = (s?: Season) => (s?.rounds.length ?? 0) % 3;
 export function standings(cup: Cup, s?: Season) {
   const rounds = s?.rounds ?? [], field = [...new Set(rounds.flat())];
   return field.map(who => {
-    const places = rounds.map(r => r.indexOf(who));
+    const places = rounds.map(r => { const i = r.indexOf(who); return cup === 'strip' ? SHARED[i] ?? i : i; });
     return { who, name: who < 0 ? 'You' : !who && region(cup) ? SILVER[cup][1] : RIVALS[who]!,
       points: places.reduce((n, i) => n + (POINTS[i] ?? 0), 0), places };
   }).sort((a, b) => {

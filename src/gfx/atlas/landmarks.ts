@@ -1,7 +1,7 @@
 /** The club works from picture postcards. All the important things are much too big. */
 import type { Vec3 } from '../../contracts.ts';
 import { MAKERS } from '../../shared/privateer/makers.ts';
-import { CIRCUIT_IN, LANDS, clubAt, doorOf, offset, trackAt, works, type Isle } from '../../shared/privateer/world.ts';
+import { CIRCUIT_IN, LANDS, RUNWAY, clubAt, doorOf, offset, trackAt, works, type Isle } from '../../shared/privateer/world.ts';
 import { Kit, Material, tau } from './kit.ts';
 import { bend } from './village.ts';
 const { sin, cos } = Math;
@@ -73,6 +73,19 @@ function boat(k: Kit, x: number, z: number, colour = red) {
   k.box(x - 0.021, 0.34, z, 0.118, 0.076, 0.018, colour);
 }
 
+/** Nobody has landed here for sixty years. The grass has been told. */
+function airfield(k: Kit, height: Profile) {
+  const [x, z] = RUNWAY, y = height('mainland', x, z);
+  k.box(x, y - 0.09, z, 0.86, 0.115, 0.158, 0x8f8b80);
+  k.box(x, y + 0.012, z, 0.84, 0.019, 0.137, 0x5f5e5b);
+  for (let i = -3; i <= 3; i++) k.box(x + 0.108 * i, y + 0.031, z, 0.054, 0.005, 0.013, white);
+  for (const side of [-1, 1]) for (let i = 0; i < 3; i++) k.box(x + 0.386 * side, y + 0.031, z - 0.041 + 0.041 * i, 0.044, 0.005, 0.018, white);
+  k.box(x - 0.236, y - 0.02, z - 0.206, 0.231, 0.104, 0.164, 0x55705c); k.box(x - 0.236, y + 0.084, z - 0.206, 0.231, 0.056, 0.164, 0x55705c, 0, 0.45);
+  k.box(x - 0.236, y - 0.01, z - 0.121, 0.161, 0.098, 0.011, 0x2b2f2c);
+  k.box(x + 0.166, y - 0.02, z - 0.182, 0.077, 0.223, 0.077, white); k.box(x + 0.166, y + 0.203, z - 0.182, 0.112, 0.066, 0.112, 0x3d6f86); k.box(x + 0.166, y + 0.269, z - 0.182, 0.13, 0.019, 0.13, red);
+  k.lathe(x + 0.316, y - 0.02, z - 0.149, 0.007, 0.226, 0.006, black); k.rod([x + 0.316, y + 0.193, z - 0.149], [x + 0.426, y + 0.17, z - 0.141], 0.024, 0xf36320);
+}
+
 function plains(k: Kit) {
   const [x, z] = offset('savanna', 0.21, -0.45), grey = 0x86756a;
   for (const a of [-0.191, 0.191]) for (const b of [-0.12, 0.12]) k.lathe(x + a, 0.31, z + b, 0.064, 0.61, 0.081, grey);
@@ -99,6 +112,7 @@ function display(k: Kit, id: Isle, height: Profile) {
     k.box(x + 0.78, 0.67, z - 0.043, 0.362, 0.219, 0.029, 0xf2d36b);
     k.box(x + 0.78, 0.75, z - 0.043, 0.37, 0.068, 0.032, 0x2567a8);
   }
+  if (id === 'mainland') airfield(k, height);
   if (id === 'coast') light(k, height);
   if (id === 'lava') volcano(k, height);
   if (id === 'glen') loch(k);

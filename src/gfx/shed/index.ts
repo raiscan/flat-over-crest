@@ -5,17 +5,21 @@
  * Nothing in here knows more than the picture gets: what the physics wants to be seen has to be in `car.shed`, or a replay and the other player's screen
  * would show something else.
  */
-import type { CarId, CoDriverId, Ground, Quat, Reel, SceneFrame, GarageBike, ShedCar, SimEvent, Vec3, VehicleState } from '../../contracts.ts';
+import type { CarId, CoDriverId, Dragster, Ground, Quat, Reel, SceneFrame, GarageBike, ShedCar, SimEvent, Vec3, VehicleState } from '../../contracts.ts';
 import type { Tow } from '../tow.ts';
 import type { Hinge } from '../monsters/body.ts';
 import * as monsters from '../monsters/rig.ts';
 import * as bikes from './bikes.ts';
+import * as earlyriser from './earlyriser.ts';
 import * as fishtank from './fishtank.ts';
+import * as flipflop from './flipflop.ts';
+import * as longstory from './longstory.ts';
 import * as piggyback from './piggyback.ts';
 import * as potato from './potato.ts';
 import * as quads from './quads.ts';
 import * as royal from './royal.ts';
 import * as runnerbean from './runnerbean.ts';
+import * as shedload from './shedload.ts';
 import * as sidekick from './sidekick.ts';
 import * as soletrader from './soletrader.ts';
 import * as trucks from './trucks.ts';
@@ -45,7 +49,8 @@ export interface Act {
   pose(name: string, turn: Quat, at: Vec3): Place | null | undefined;
 }
 
-const ACTS: Record<ShedCar | GarageBike, (id: ShedCar | GarageBike, hinges?: Hinge[]) => Act | null> = { runnerbean: runnerbean.act, royal: royal.act, potato: potato.act, fishtank: fishtank.act, puddle: bikes.act, margherita: bikes.act, billycan: bikes.act, conker: bikes.act, mousetrap: bikes.act, lighthouse: bikes.act, elbows: bikes.act, carryon: bikes.act, organetto: bikes.act, teaspoon: bikes.act, toaster: bikes.act, settee: bikes.act, longweekend: bikes.act, fullenglish: bikes.act, boilwash: bikes.act, kettle: bikes.act, secondwind: bikes.act, sidekick: sidekick.act, tembo: bikes.act, tabby: bikes.act, carousel: bikes.act, piggyback: piggyback.act, dafter: trucks.act, marketday: trucks.act, greatgrandad: trucks.act, centopiedi: trucks.act, soupkitchen: trucks.act,
+const ACTS: Record<ShedCar | GarageBike | Dragster, (id: ShedCar | GarageBike, hinges?: Hinge[]) => Act | null> = { runnerbean: runnerbean.act, royal: royal.act, potato: potato.act, fishtank: fishtank.act, puddle: bikes.act, margherita: bikes.act, billycan: bikes.act, conker: bikes.act, mousetrap: bikes.act, lighthouse: bikes.act, elbows: bikes.act, carryon: bikes.act, organetto: bikes.act, teaspoon: bikes.act, toaster: bikes.act, settee: bikes.act, longweekend: bikes.act, fullenglish: bikes.act, boilwash: bikes.act, kettle: bikes.act, secondwind: bikes.act, sidekick: sidekick.act, tembo: bikes.act, tabby: bikes.act, carousel: bikes.act, piggyback: piggyback.act, dafter: trucks.act, marketday: trucks.act, greatgrandad: trucks.act, centopiedi: trucks.act, soupkitchen: trucks.act,
   soletrader: soletrader.act, candles: quads.act, six: quads.act, bog: quads.act, collie: quads.act, buspass: quads.act,
-  stilts: monsters.act, pogo: monsters.act, sixpence: monsters.act };
+  stilts: monsters.act, pogo: monsters.act, sixpence: monsters.act,
+  longstory: longstory.act, flipflop: flipflop.act, shedload: shedload.act, earlyriser: earlyriser.act };
 export const actOf = (id: CarId, hinges?: Hinge[]): Act | null => id === 'moonster' ? monsters.act(id, hinges) : ACTS[id as ShedCar]?.(id as ShedCar, hinges) ?? null;

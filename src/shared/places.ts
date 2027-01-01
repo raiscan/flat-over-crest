@@ -109,6 +109,11 @@ export const FACTS: Record<LaterPlace, PlaceFacts> = {
     looks: { nose_cloud: ['Above the cloud', 'cloudsun'] },
     surface: Surface.Gravel, above: 0, tyres: 'gravel', springs: 1, gears: -1, echo: [.84, .26, 1800], woods: .24, bed: 'col', heard: { clip: 'rain', rate: [.73, 1.09] },
   },
+  strip: {
+    name: 'Straight Face', country: 'Drag race', line: 'Two lanes, no bends, and somebody beside you.', cup: 'Drag race',
+    looks: { strip_dusk: ['Lights on', 'lowsun'] },
+    surface: Surface.Tarmac, above: 20, tyres: 'road', springs: 1, gears: 1, echo: [.62, .16, 1500], woods: .1, bed: 'glen',
+  },
   medina: {
     name: 'The Mud City', country: 'Dust Run', line: 'Narrow streets, and then the great square.', cup: 'Dust Run',
     looks: { medina_gold: ['Golden evening', 'lowsun'] },

@@ -59,6 +59,9 @@ export class TouchPad {
     this.hb.textContent = on ? 'Brake' : 'Hand brake';
     toggle(this.stop, 'foot', on); toggle(this.go, 'foot', on); this.crank(0);
   }
+  /** On the drag strip the round button changes gear, and lights up when it is time. */
+  gears(on: boolean): void { this.hb.textContent = on ? 'Gear' : this.cycling ? 'Brake' : 'Hand brake'; this.lever(false); }
+  readonly lever = (now: boolean): void => toggle(this.hb, 'now', now);
   crank(half: number) {
     toggle(this.stop, 'next', this.cycling && !rightUp(half)); toggle(this.go, 'next', this.cycling && rightUp(half));
   }

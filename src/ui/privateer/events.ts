@@ -2,6 +2,7 @@
 import type { Test } from '../../shared/career.ts';
 import { CLASSES, CONES, EXAM, SILVER, classOf, nextRound, NEED, PURIST, SIGNATURES, calm, checks, levelFor, needOf, passMark, wage, type Class } from '../../shared/privateer/events.ts';
 import { mile, newFit, type Motor } from '../../shared/privateer/motor.ts';
+import { RACES } from '../../shared/privateer/strip.ts';
 import { purist } from '../../shared/privateer/tech.ts';
 import type { Kind } from '../../game/privateer.ts';
 import { CAR_SPEC, type StageSpec } from '../../contracts.ts';
@@ -11,7 +12,7 @@ import { distance, placeWord, speedValue, stageTime } from '../format.ts';
 import { icon } from '../glyphs.ts';
 import { Split, canPractise, accounts, finished, many, pounds, roadLine, say, signed, star, tick, title, type Line, type Press, type Row, type Shell } from './kit.ts';
 import { itinerary, stageOf } from './journey.ts';
-import { programme } from './programme.ts';
+import { lanes, programme } from './programme.ts';
 
 export const WHY = { graphics: 'Reload before driving', busy: 'One thing at a time', closed: 'Not open yet', licence: 'Needs all four tests', date: 'Not this weekend', car: 'Needs a car', bike: 'Needs a motorbike', only: 'Not this kind of car', season: 'Another car has begun this', scrutineer: 'Not with this car', money: 'Not enough money' } as const;
 /** what the scrutineer lets through and what not, and what he says about the first thing that is missing */
@@ -70,7 +71,7 @@ export abstract class Offers extends Split {
   }
   /** what has to be done there, and what for */
   protected stakes(kind: Kind, id: string): Child[] {
-    const { sh: { book } } = this, first = pounds(book.prizes(kind, id)[0]!), tour = tourOf(kind, id); if (kind === 'duel') return [say(`${book.challenge.foe.name} in a ${CAR_SPEC[book.challenge.foe.car].name}, side by side. The winner takes ${first}. The other one drives home.`), say(`Your car sets the pace: ${book.league.name} class. A quicker one brings a quicker race, and more money.`, 'dim')]; if (!tour) return [];
+    const { sh: { book } } = this, first = pounds(book.prizes(kind, id)[0]!), tour = tourOf(kind, id); if (kind === 'strip') return book.lane ? lanes(book.lane, book) : []; if (kind === 'duel') return [say(`${book.challenge.foe.name} in a ${CAR_SPEC[book.challenge.foe.car].name}, side by side. The winner takes ${first}. The other one drives home.`), say(`Your car sets the pace: ${book.league.name} class. A quicker one brings a quicker race, and more money.`, 'dim')]; if (!tour) return [];
     const { name, prize, sum, roads } = TOURS[tour], { car } = book.tours[tour], of = book.tourRoads(tour).length;
     return [say(kind === 'gold' ? `Beat ${stageTime(book.goldTime(book.ahead(tour)))} for gold and ${first}. Slower brings nothing, and you may come again.` : `Win the final, and the circuit is done. Any other place is paid too, but you have to come again.`), say(`All ${of} ${roads} with one car: ${pounds(sum)}${book.gifts.has(tour) ? '' : `, and a new ${CAR_SPEC[prize].name}`}.${car ? ` This ${name} belongs to the ${CAR_SPEC[car].name}.` : ''}`, 'dim')];
   }
@@ -82,7 +83,7 @@ export abstract class Offers extends Split {
   protected underWay(): Row {
     const { sh, sh: { book } } = this, e = book.event!;
     if (e.kind === 'raid') return { id: 'on', cls: 'big', k: book.nameOf(e), note: stageOf(e.times.length), card: () => ({ body: [title(book.road!.name, stageOf(e.times.length)), itinerary(sh, true)], buttons: [{ label: e.service ? 'Back to the camp' : 'To the start', act: () => sh.go('service') }] }) };
-    return { id: 'on', cls: 'big', k: book.nameOf(e), note: 'Under way', card: () => ({ body: [title(book.nameOf(e), 'Under way'), e.kind === 'cross' ? programme(book, classOf(e.id)) : null, say('The others are waiting, and drinking your tea.')], buttons: [{ label: 'Go on', act: () => sh.go('service') }] }) };
+    return { id: 'on', cls: 'big', k: book.nameOf(e), note: e.kind === 'strip' ? RACES[e.times.length] : 'Under way', card: () => ({ body: [title(book.nameOf(e), 'Under way'), e.kind === 'cross' ? programme(book, classOf(e.id)) : null, say('The others are waiting, and drinking your tea.')], buttons: [{ label: 'Go on', act: () => sh.go('service') }] }) };
   }
   protected sprint(): Row {
     const { book } = this.sh, { club, sprint: w } = book;

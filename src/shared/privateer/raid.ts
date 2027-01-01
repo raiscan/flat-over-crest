@@ -4,6 +4,7 @@
  */
 import { hash32 } from '../rng.ts';
 import { CLASSES, classOf, small, type Class } from './events.ts';
+import { BREAK } from './strip.ts';
 
 export const RAID = 'Dust Run';
 /** weeks from one to the next */ export const RAID_EVERY = 10;
@@ -18,4 +19,4 @@ export function raidOf(seed: number, week: number, open: number): Raid | null { 
 /** weeks until the next one */
 export const untilRaid = (seed: number, week: number): number => { let n = 0; while (!holds(seed, week + n)) n++; return n; };
 /** minutes between two roads of an event */
-export const minutesFor = (e: { kind: string; id: string }): number => (e.kind === 'raid' ? CAMP : classOf(e.id).minutes);
+export const minutesFor = (e: { kind: string; id: string }): number => (e.kind === 'raid' ? CAMP : e.kind === 'strip' ? BREAK : classOf(e.id).minutes);

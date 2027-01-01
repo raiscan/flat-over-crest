@@ -12,6 +12,7 @@ const seconds = {
   spin: SPIN + .5,
   whistle: WHISTLE + .2, match: .7,
   burner: 1, jack: .79, rearup: .59, crab: .49, wallop: .57,
+  chute: 1.35, ball: .95,
   hare: 1.4, fetch: 1.1, toss: 1.3, cap: .62, wave: .95, dinner: 1.62, steam: 1.75,
   ...FOOT,
 };
@@ -312,6 +313,20 @@ export function strike(what: Noise, take: number): Float32Array {
       // The lid dances on the steam below the whistle of the horn: tin on copper, faster and faster, and a long breath.
       air(.02, 700, 7600, .7, .26, .5); air(.3, 1800, 9400, .6, .16, .4);
       for (let t = .16, gap = .15; t < WHISTLE - .1; t += gap, gap = Math.max(.045, gap * .93)) { tin(t, (690 + 60 * rand()) * k, .05 + .05 * rand()); }
+      break;
+    case 'chute':
+      // The ring, a rustle that gets faster and faster while the cloth runs out, and then all of the air at once.
+      tin(0, 655 * k, .22); air(.03, 420, 5200, .04, .4, .004);
+      for (let t = .07, gap = .052; t < .41; t += gap, gap *= .86) { air(t, 500, 6800, .016, .2 + .9 * t, .004); ring(t, 240 * k, .008, .1); }
+      ring(.42, 41 * k, .13, .9, 148 * k, .03); air(.42, 40, 620, .12, 1.7, .004); air(.42, 500, 5200, .05, .7, .002);
+      for (const hz of [96, 143]) ring(.45, hz * k, .16, .22, hz * 1.7 * k, .09);
+      for (let n = 0; n < 7; n++) air(.6 + n * .093 + .02 * rand(), 110, 1900, .03, .5 - .05 * n, .01);
+      break;
+    case 'ball':
+      // Rubber on concrete, each hop shorter than the one before.
+      for (const [t, loud] of [[0, .5], [.34, .36], [.58, .24], [.74, .15]] as const) {
+        ring(t, 172 * k, .07, loud, 340 * k, .02); ring(t, 612 * k, .028, loud * .4); air(t, 280, 2600, .014, loud);
+      }
       break;
     case 'hare':
       for (const t of [0, .16]) { ring(t, 1210, .15, .21); ring(t, 2984, .077, .114); }

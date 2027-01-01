@@ -9,8 +9,9 @@ import { View } from '../../src/gfx/frame.ts';
 import { CIRCUITS } from '../../src/contracts.ts';
 import { STAGES, TRACKS } from '../../src/stage/stages.ts';
 import { weekendOf } from '../../src/shared/privateer/calendar.ts';
-import { CUPS, region } from '../../src/shared/privateer/events.ts';
+import { CLASSES, CUPS, region } from '../../src/shared/privateer/events.ts';
 import { MAKERS } from '../../src/shared/privateer/makers.ts';
+import { dayIn } from '../../src/shared/privateer/strip.ts';
 import { NOSE } from '../../src/shared/nose.ts';
 import { GREEN, LANDS, neighbour, sites } from '../../src/shared/privateer/world.ts';
 
@@ -19,7 +20,7 @@ test('from every door to every other, even when the rally and sprint share a fla
   for (const practice of [false, true]) for (let week = 1; week <= 64; week++) for (const place of CUPS.filter(region)) {
     const w = weekendOf(11, week, week % 5 + 1, TRACKS);
     w.sprint.road = place === 'nose' ? NOSE : STAGES.find(s => s.place === place)!;
-    const all = sites(w, practice), flags = all.filter(s => s.flag), key = practice + flags.map(s => s.land).join();
+    const all = sites(w, practice, w.strip && dayIn(CLASSES[week % 5]!, w.strip)), flags = all.filter(s => s.flag), key = practice + flags.map(s => s.land).join();
     if (arrangements.has(key)) continue;
     arrangements.add(key);
     expect(all.filter(s => height(s.land, ...s.at) < .09).map(s => [s.id, s.land])).toEqual([]);
@@ -27,7 +28,8 @@ test('from every door to every other, even when the rally and sprint share a fla
     expect(new Set(all.map(s => s.id)).size).toBe(all.length);
     expect(all.filter(s => s.kind === 'dealer').map(s => [s.id, s.land])).toEqual(MAKERS.map(m => [m.name, m.home]));
     expect(all.filter(s => s.kind === 'circuit' || s.flag?.kind === 'cross')).toHaveLength(CIRCUITS.length);
-    expect(flags).toHaveLength(1 + Number(!!w.cross) + Number(!!w.climb) + w.rallies.length);
+    expect(flags).toHaveLength(1 + Number(!!w.cross) + Number(!!(w.climb ?? w.strip)) + w.rallies.length);
+    if (w.strip) expect(flags.find(s => s.id === 'strip')).toMatchObject({ land: 'mainland', flag: { cls: { id: CLASSES[week % 5]!.id }, roads: [w.strip] } });
     expect(flags.find(s => s.id === 'sprint')).toMatchObject({ land: place === 'nose' ? 'col' : place, flag: { cls: { id: w.sprint.cls.id }, entry: w.sprint.entry } });
     expect(new Set(all.map(s => s.land))).toEqual(new Set(LANDS));
     const ways = all.map(s => (['up', 'down', 'left', 'right'] as const).map(d => all.indexOf(neighbour(all, s, d))));
@@ -61,7 +63,7 @@ test('the programme and the edge of the bench leave room for every flag, even wi
       const w = weekendOf(11, week, week % 5 + 1, TRACKS);
       for (const road of STAGES) {
         w.sprint.road = road;
-        for (const s of sites(w).filter(s => s.flag)) {
+        for (const s of sites(w, false, w.strip && dayIn(CLASSES[0]!, w.strip)).filter(s => s.flag)) {
           const x = lens.X(s.at, pole(s)) * width, y = lens.Y(s.at, pole(s)) * height;
           expect(x).toBeGreaterThan(lens.unit * (lens.compact ? 404 : 564));
           expect(x).toBeLessThan(width - 40 * lens.unit);

@@ -1,8 +1,9 @@
-/** The cabinet: the first shelf belongs to the classes and the circuits, the other two to the local clubs. The list has all of it by name, and what is chosen there lights up behind the glass. */
+/** The cabinet: the first shelf belongs to the classes, the circuits and the hills, the other two to the drag strip and the local clubs. The list has all of it by name, and what is chosen there lights up behind the glass. */
 import { CAR_SPEC } from '../../contracts.ts';
 import { RING, TOURS, type Tour } from '../../shared/privateer/arcade.ts';
 import { AHEAD, climbName, richer } from '../../shared/privateer/calendar.ts';
 import { CLASSES, CUPS, POINTS, SILVER, levelFor, nextRound, region, standings, type Class, type Cup } from '../../shared/privateer/events.ts';
+import { roadName } from './kit.ts';
 import { css } from '../css.ts';
 import { h, s, svg, toggle, type Child } from '../dom.ts';
 import { trophy } from '../glyphs.ts';
@@ -27,6 +28,7 @@ const PLATES: Record<Cup, [string, string]> = {
   nose: ['M8 70L38 24L47 34L60 12L92 70ZM52 9A9 9 0 0 1 70 9Z', 'M38 24L43 40L49 33M60 12L55 30L64 38L68 28M61 1L69 -4M24 62Q38 50 50 59T78 56'],
   climb: ['M30 2H38V14H62V2H70V72H62V62H38V72H30ZM38 22V32H62V22ZM38 42V52H62V42Z', 'M34 6V68M66 6V68'],
   cross: ['M50 4A33 33 0 1 0 50 70A33 33 0 1 0 50 4ZM50 21A16 16 0 1 1 50 53A16 16 0 1 1 50 21Z', 'M38 6L45 14M56 5L62 14M72 13L74 24M82 31L76 38M80 50L69 53M67 65L56 61M49 70L41 61M30 63L29 51M19 48L24 39M19 27L29 24'],
+  strip: ['M10 64V27Q10 4 33 4H46Q69 4 69 27V52H97V64ZM40 19A14 14 0 1 0 40 47A14 14 0 1 0 40 19Z', 'M75 52V58M81 52V56M87 52V58M93 52V56M97 48V70M10 56H4V28M40 29V37'],
 };
 function silver(id: Cup, won: boolean) {
   const [d, lines] = PLATES[id], fill = won ? 'url(#brass-' + id + ')' : '#352b25', shade = won ? '#885021' : 'currentColor';
@@ -38,8 +40,8 @@ function silver(id: Cup, won: boolean) {
       s('path', { d: 'M35 86H65', stroke: won ? '#f1c274' : 'currentColor' })));
 }
 
-const small = [ ...CUPS.filter(c => c === 'cross'), ...CUPS.filter(c => c === 'climb'), ...CUPS.filter(region) ];
-const titled = (id: Cup) => id === 'cross' ? 'Rallycross' : id === 'climb' ? 'Hill climbs' : PLACE_NAME[id];
+const small: readonly Cup[] = ['cross', 'climb', 'strip', ...CUPS.filter(region)];
+const titled = (id: Cup) => id === 'cross' ? 'Rallycross' : id === 'climb' ? 'Hill climbs' : id === 'strip' ? 'Drag strip' : PLACE_NAME[id];
 export class CabinetPage extends Split {
   private shelves = h('div', 'pv-wood');
   constructor(sh: Shell) { super(sh, 'pv-cabinet'); this.el.prepend(this.shelves); }
@@ -59,7 +61,7 @@ export class CabinetPage extends Split {
     for (const id of small) {
       const s = book.cabinet[id], won = !!s?.won, how = won ? 'Won' : s?.best ? placeWord(s.best) : s?.rounds.length ? s.rounds.length + ' of 3' : '';
       add(id, titled(id), silver(id, won), won, how, how, () => this.season(id));
-      if (id === 'climb') lines.push({ head: 'Regional cups' });
+      if (id === 'strip') lines.push({ head: 'Regional cups' });
     }
     this.shelves.replaceChildren(...tiles);
     const open = () => sh.go('shelf');
@@ -96,6 +98,12 @@ export class CabinetPage extends Split {
       body.push(say('Three meetings, up any of the four hills, or down one of them. Bring a motorbike.'));
       if (climb) body.push(say(`Round ${round} · Week ${book.week + day} · ${climbName(climb)}`), say(`${climb.cls.name} · ${pounds(climb.entry)} in, ${pounds(climb.prizes[0]!)} first`));
       press = { label: 'See the meeting', act: () => sh.go('calendar', day + '/climb') };
+    } else if (id === 'strip') {
+      let day = 0; while (day + 1 < AHEAD && !book.weekend(day).strip) day++;
+      const { strip } = book.weekend(day);
+      body.push(say('Three meetings at the old airfield. Eight cars, two at a time, and another distance each time. Any car will do.'));
+      if (strip) { const { cls, entry, prizes } = book.dayOn(strip); body.push(say(`Round ${round} · Week ${book.week + day} · ${roadName(strip, sh.ctx.settings().units)}`), say(`${cls.name} · ${pounds(entry)} in, ${pounds(prizes[0]!)} first`)); }
+      press = { label: 'See the meeting', act: () => sh.go('calendar', day + '/strip') };
     } else {
       const road = book.course(id), w = book.sprint;
       body.push(say('Finish three sprints here, in any weeks. The local to beat is ' + SILVER[id][1] + '.'),

@@ -6,9 +6,10 @@
  *
  * All of this is part of the simulation: no clock, no Math.random, no Math.pow, sines from src/stage/dmath.ts, and nothing allocated in a step.
  */
-import type { Aids, Controls, GarageBike, Ground, ShedCar, SimEvent, StageData, VehicleState } from '../../contracts';
+import type { Aids, Controls, Dragster, GarageBike, Ground, ShedCar, SimEvent, StageData, VehicleState } from '../../contracts';
 import type { Contacts } from '../collisions';
 import type { Changes, Tuning } from '../tuning';
+import { DRAGSTER_MACHINES } from './dragsters';
 import { MONSTER_MACHINES } from './monsters';
 import * as bikes from './bikes';
 import * as fishtank from './fishtank';
@@ -53,12 +54,13 @@ export interface Antics {
 }
 
 export interface Machine { changes: Changes; antics?(tuning: Tuning, stage: StageData, jet?: boolean): Antics; /** two wheels: how long it takes to lean, for the computer driver and the helps */ lean?(tuning: Tuning): Lean }
-export const MACHINES: Record<ShedCar | GarageBike, Machine> = {
+export const MACHINES: Record<ShedCar | GarageBike | Dragster, Machine> = {
   secondwind, runnerbean, royal, potato, fishtank, sidekick, piggyback, puddle: bikes.puddle, margherita: bikes.margherita, billycan: bikes.billycan, conker: bikes.conker, mousetrap: bikes.mousetrap, lighthouse: bikes.lighthouse, elbows: bikes.elbows, carryon: bikes.carryon, organetto: bikes.organetto, teaspoon: bikes.teaspoon, toaster: bikes.toaster, settee: bikes.settee, longweekend: bikes.longweekend, fullenglish: bikes.fullenglish, boilwash: bikes.boilwash, tembo: bikes.tembo, tabby: bikes.tabby, carousel: bikes.carousel, kettle: bikes.kettle,
   ...quads,
   ...TRUCKS_DRESSED,
   soletrader,
   ...MONSTER_MACHINES,
+  ...DRAGSTER_MACHINES,
 };
 /** the figures of every machine, for src/sim/tuning.ts */
-export const SHED_CHANGES = Object.fromEntries(Object.entries(MACHINES).map(([id, m]) => [id, m.changes])) as Record<ShedCar | GarageBike, Changes>;
+export const SHED_CHANGES = Object.fromEntries(Object.entries(MACHINES).map(([id, m]) => [id, m.changes])) as Record<ShedCar | GarageBike | Dragster, Changes>;
