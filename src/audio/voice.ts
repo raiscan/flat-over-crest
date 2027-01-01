@@ -177,9 +177,8 @@ export class WordBook {
   private open(ctx: BaseAudioContext): Promise<void> {
     return this.job ??= (async () => {
       const dir = 'audio/voices/rory/', words = (await fetchJSON<VoiceSheet>(dir + 'codriver.json'))[VOICE_WORDS]; if (!words) return;
-      const bytes = await fetchBytes(dir + VOICE_WORDS + '.mp3');
-      if (globalThis.__PACKS__?.[dir + 'radio.json']) this.track = packets(new Uint8Array(bytes));
-      else { const buffer = await decode(ctx, bytes); this.sound = { buffer, shift: shiftOf(buffer) }; }
+      if (globalThis.__PACKS__?.[dir + 'radio.json']) this.track = packets(new Uint8Array(await fetchBytes(dir + VOICE_WORDS + '.webm')));
+      else { const buffer = await decode(ctx, await fetchBytes(dir + VOICE_WORDS + '.mp3')); this.sound = { buffer, shift: shiftOf(buffer) }; }
       this.words = words;
     })().catch(error => { console.warn('Nobody reads the menus out', error); });
   }

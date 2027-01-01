@@ -1,4 +1,4 @@
-import { DELAY, packets } from '../src/audio/packets.ts';
+import { DELAY, packets, webm } from '../src/audio/packets.ts';
 import type { VoiceSheet } from '../src/audio/voice.ts';
 import type { Recording } from '../src/shared/book.ts';
 import { once } from './lighter.ts';
@@ -140,27 +140,61 @@ export async function calls(sheet: VoiceSheet, read: (name: string) => Buffer, g
   return { sheet: { ...sheet, ...times }, tracks, files: Object.fromEntries([...files].map(([file, r]) => [file, Buffer.concat(r.parts)])) };
 }
 
-/** Speech goes through an amplifier that passes 300 to 3400 Hz. What little is left above 3.8 kHz would only
- * take bits from the words. At 24 kbit/s a speech recogniser understands as much as in the studio's 32:
- * 8 numbers and directions wrong out of 1664 against 7. At 16 kbit/s it was 17. */
-export const RADIO_RATE = 24;
-export function hasLame(): boolean {
-  return !!Bun.which('ffmpeg') && /\blibmp3lame\b/.test(Bun.spawnSync(['ffmpeg', '-v', 'error', '-encoders']).stdout.toString());
+/** kbit/s of Opus for the calls. They go through an amplifier, and through a car. */
+export const RADIO_RATE = 12;
+/** and for the menu reader, who is heard close by: a little more, for the s and the f */
+export const READER_RATE = 16;
+export function hasOpus(): boolean {
+  return !!Bun.which('ffmpeg') && /\blibopus\b/.test(Bun.spawnSync(['ffmpeg', '-v', 'error', '-encoders']).stdout.toString());
 }
 
-/** the menu reader is not on the radio: nothing above so many Hz, which keeps the s and the f */
-export const READER_TOP = 7600;
-/** Every frame has the same size and stands on its own, or no stretch could be taken out. `top`: nothing above so many Hz. */
-export function encodeRadio(mp3: Uint8Array, rate: number, top = 3800) {
+const told = (bytes: Uint8Array, at: number, word: string) => [...word].every((c, i) => bytes[at + i] === c.charCodeAt(0));
+/** how many samples at 48 kHz a packet holds, by its first two bytes */
+function samples(first: number, second: number): number {
+  const kind = first >> 3, size = kind < 12 ? [480, 960, 1920, 2880][kind & 3]! : kind < 16 ? 480 << (kind & 1) : 120 << (kind & 3);
+  return size * [1, 2, 2, second & 63][first & 3]!;
+}
+
+/** the packets in an Ogg file, which is what ffmpeg makes, and how many samples late they come. The same again as WebM: that may lie on a hosted page */
+export function fromOgg(file: Uint8Array): Uint8Array {
+  const sound = new Uint8Array(file.length), at = [0];
+  let size = 0, late = -1, heads = 2;
+  for (let page = 0; page < file.length;) {
+    const count = file[page + 26], table = page + 27;
+    if (!told(file, page, 'OggS') || table + count > file.length) throw Error('unexpected Ogg page');
+    let body = table + count;
+    for (let i = 0; i < count; i++) {
+      const n = file[table + i], begin = at[at.length - 1];
+      if (body + n > file.length) throw Error('short Ogg file');
+      sound.set(file.subarray(body, body + n), size); body += n; size += n;
+      if (n === 255) continue; // the packet goes on
+      if (!heads) { if (samples(sound[begin], sound[begin + 1]) !== 2880) throw Error('unexpected Ogg packet'); at.push(size); continue; }
+      if (heads-- === 2) {
+        if (!told(sound, 0, 'OpusHead') || sound[9] !== 1) throw Error('unexpected Ogg recording');
+        late = Math.round((sound[10] | sound[11] << 8) / 3);
+      }
+      size = 0;
+    }
+    page = body;
+  }
+  if (heads || at.length < 2 || size !== at[at.length - 1]) throw Error('short Ogg file');
+  return webm(at.slice(1).map((end, i) => sound.subarray(at[i], end)), late, 50);
+}
+
+/** Packets of 60 ms, the longest there are, so that little is spent on their heads. `late`: silence in front, in
+ * seconds. An MP3 with its tags begins at once, one without them 1105 samples late, and the cuts count on that. */
+export function encodeVoice(mp3: Uint8Array, rate: number, late = 0) {
   const command = ['ffmpeg', '-v', 'error', '-threads', '1', '-filter_threads', '1', '-f', 'mp3', '-i', '-',
-    '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', '-c:a', 'libmp3lame', '-ar', '16000',
-    '-ac', '1', '-compression_level', '0', '-reservoir', '0', '-cutoff', String(top), '-b:a', rate + 'k', '-id3v2_version', '0', '-write_xing', '0', '-f', 'mp3', '-'];
-  return once(command, [mp3], () => {
+    '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', ...late ? ['-af', `adelay=${late * 1000}`] : [], '-c:a', 'libopus', '-ac', '1', '-ar', late ? '24000' : '16000',
+    '-application', 'voip', '-frame_duration', '60', '-b:a', rate + 'k', '-page_duration', '20000000', '-f', 'ogg', '-'];
+  return once([...command, 'webm 1'], [mp3], () => {
     const p = Bun.spawnSync(command, { stdin: mp3, maxBuffer: mp3.length * 2 });
-    if (p.exitCode || !p.stdout.length) throw Error('could not encode the radio: ' + p.stderr.toString().slice(0, 240));
-    return p.stdout;
+    if (p.exitCode || !p.stdout.length) throw Error('could not encode the voice: ' + p.stderr.toString().slice(0, 240));
+    return fromOgg(p.stdout);
   });
 }
+/** the menu reader, each line where the studio has it */
+export const encodeReader = (mp3: Uint8Array) => encodeVoice(mp3, READER_RATE, DELAY / 16000);
 
 /** Keep the cutting room's sorted order, tick and timing. There is just one run
  * of MP3 frames now, including the common bank without its tags. The cuts count
@@ -179,7 +213,7 @@ export async function radio(sheet: VoiceSheet, read: (name: string) => Buffer, r
     const [, ...pairs] = track[0];
     cuts[name] = pairs.map(p => offsets.get(p)!);
   }
-  const bytes = await encodeRadio(Buffer.concat([source, common.subarray(200)]), rate);
-  if (packets(bytes).size !== rate * 4.5) throw Error('wrong radio rate');
+  const bytes = await encodeVoice(Buffer.concat([source, common.subarray(200)]), rate);
+  packets(bytes); // or the game could not read it either
   return { sheet: bank.sheet, cuts, bytes };
 }
