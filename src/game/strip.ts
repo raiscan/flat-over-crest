@@ -27,7 +27,9 @@ export const FIRST = 20;
 /** So many seconds behind the line the computer pulls its parachute. The player may do it at once, and whoever forgets gets it all the same. */
 export const CORD = 1.1, FORGOTTEN = 2.4;
 
-export interface Rules { /** who lets go of the brake too soon has lost */ strict: boolean; /** every gear by hand */ byHand: boolean }
+export interface Rules { /** who lets go of the brake too soon has lost */ strict: boolean; /** every gear by hand */ byHand: boolean; /** the stick only says how quickly to move over, and the machine stays in its lane */ hold?: boolean }
+/** Whoever lets the car catch its own slides, or steer along the road, need not hold it in its lane here either. */
+export const holdOf = (a: Aids): boolean => a.lane > 0 || a.counter > 1;
 const EASY: Rules = { strict: false, byHand: false };
 
 /** The longer the race, the longer the final drive. What a gear change takes depends on the driver, so every car here has a tuning of its own. */
@@ -140,10 +142,10 @@ export function paceOf(id: CarId, t: Tuning, spec: StageSpec, aids: Aids, ace: b
   const tuning = stripTuning(t, spec), car = rig(id as PrivateCar, tuning, Surface.Tarmac); car.setAids(stripAids(aids)); return timed(car, tuning, spec, id, ace).time;
 }
 
-/** straight ahead down the middle of a lane */
-export function straight(car: VehicleState, d: number, out: Controls): Controls {
+/** Straight ahead down the middle of a lane. `aside`: or to the right, at so many metres a second */
+export function straight(car: VehicleState, d: number, out: Controls, aside = 0): Controls {
   const { quat: q } = car, yaw = 2 * (q[3] * q[1] + q[0] * q[2]);
-  out.steer = clamp(yaw * 2.2 + car.angVel[1] * .35 - (car.d - d) * .05, -1, 1); return out;
+  out.steer = clamp((yaw + aside / Math.max(36, Math.abs(car.speed))) * 2.2 + car.angVel[1] * .35 - (car.d - d) * .05, -1, 1); return out;
 }
 const still: Controls = { steer: 0, throttle: 0, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false };
 /** past the line: off the gas, on the brakes without a fuss, and out with the parachute */
@@ -210,11 +212,12 @@ export class StripRace {
   readonly mine: Lane;
   /** the parachute is out */ cord = false; private pressed = false;
   private readonly c: Controls = { ...still };
+  /** so far from the middle of its lane the whole machine is still in it */ private readonly room: number;
   private readonly shows: StripView;
 
   /** `wait`: how much later than the player's the rival's green light comes. `luck`: 0..1, how long everybody has to wait for it */
   constructor(stage: StageData, vehicle: Vehicle, tuning: Tuning, private readonly id: CarId, rules: Rules, readonly rival: StripFoe | null, wait: number, luck: number) {
-    this.mine = new Lane(vehicle, tuning, stage, id, 0, rules);
+    this.mine = new Lane(vehicle, tuning, stage, id, 0, rules); this.room = Math.max(.9, MID - bodyOf(id).radius - .3);
     const first = STAGED + .9 + luck * 1.3 + 3 * BEAT;
     this.mine.green = first + Math.max(0, -wait); if (rival) rival.lane.green = first + Math.max(0, wait);
     this.shows = { car: id, line: STRIPS.findIndex(s => s.id === stage.spec.id), lamp: [0, 0], clock: [-1, -1], speed: [0, 0], won: 0 };
@@ -257,6 +260,13 @@ export class StripRace {
     return Math.abs(home(rival.lane) - home(mine));
   }
 
+  /** the help with the steering */
+  private guide(hands: Controls): Controls {
+    const { mine: { car, rules }, c, room } = this; if (!rules.hold || hands === c) return hands; // the ace needs none
+    const soon = car.d + 1.2 * car.vel[0]; // where it will be in a second or so: two wheels must lean before they turn
+    return straight(car, car.d, Object.assign(c, hands), clamp(hands.steer * 3, -room - soon, room - soon));
+  }
+
   /** somebody who makes no mistakes, for demonstrations and our own tools */
   ace(): Controls {
     const { mine, c } = this; straight(mine.car, 0, c);
@@ -268,6 +278,7 @@ export class StripRace {
     if (rival) { mine.vehicle.meet(rival.car, rival.who.car, NEWS, 0, rival.mass); rival.step(dt, this.now, this.film, car, this.id, mine.vehicle.mass); }
     const press = hands.handbrake > .5 || hands.shiftUp, fresh = press && !this.pressed; this.pressed = press; // the button for the gears, but not the change that was still going on
     if (mine.time) { this.over += dt; if (mine.chute && (fresh || this.over > FORGOTTEN)) this.cord = true; hands = rollOut(car, clamp(car.d, -3, 1.5), this.over, this.c, this.cord); }
+    else hands = this.guide(hands);
     mine.step(dt, this.now, hands, events);
     if (mine.time && Math.abs(car.speed) < .5) mine.vehicle.setHeld(true);
     if (this.own === Infinity && (mine.away || this.now >= mine.green)) this.own = this.now;
