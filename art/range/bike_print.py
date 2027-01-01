@@ -317,7 +317,7 @@ def elbows():
 def carryon():
     """Racing colours carried across the tank and the wide shoulders above the fork."""
     for at in flank(-.17, .82, 1.145, .48):
-        edge = [(-.17, .875), (.05, .9), (.25, .912), (.47, .951), (.82, .925)]
+        edge = [(-.17, .875), (.05, .9), (.25, .912), (.47, .951), (.845, .923)]
         band(at, edge, .25, ivory)
         band(at, edge, .014, accent)
         band(at, [(y, z-.025) for y, z in edge], .005, primary)
@@ -328,11 +328,11 @@ def carryon():
                 d.line((x+s*18, y-5+j*6, x+s*length, y-9+j*7), cream, 4)
         d.ellipse((x-18, y-18, x+18, y+18), '#1d4d59', cream, 3)
         word(x, y, 'G', 27, cream)
-        word(*at(.505, 1.02), 'GRUMBOLD', 30, cream)
-        for a in (.399, .436, .473):
-            d.polygon([at(a, .839), at(a+.029, .843), at(a+.099, .912), at(a+.072, .91)], '#d9472b')
+        word(*at(.578, 1.0), 'GRUMBOLD', 30, cream)
+        for a in (.447, .484, .521):
+            d.polygon([at(a, .847), at(a+.029, .851), at(a+.089, .911), at(a+.062, .909)], '#d9472b')
         word(*at(.157, .851), 'V  •  2100', 21, '#1d4d59')
-        sponsor(at, .588, .867, 'TARN', 17, red, cream)
+        sponsor(at, .637, .873, 'TARN', 17, red, cream)
     rally_plate('GRUMBOLD', '#1d4d59', '#d9472b')
     d.rounded_rectangle((40, 551, 984, 853), radius=29, fill='#f9e7be', outline='#1d4d59', width=14)
     word(512, 652, 'CARRY-ON', 146, '#1d4d59')

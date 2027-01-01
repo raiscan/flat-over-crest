@@ -154,7 +154,7 @@ const SEAT: Record<Bike, Seat> = {
   mousetrap: { lamp: [.972, -.47], hip: [1.045, .235], foot: [.195, .437, .15, .5], knee: .27, pegs: true },
   lighthouse: { lamp: [1.195, -.774], hip: [1.05, .335], foot: [.168, .432, .17, .5], knee: .27, pegs: true },
   elbows: { lamp: [1.04, -.487], hip: [.945, .285], foot: [.158, .318, .125, .42], knee: .27, pegs: true },
-  carryon: { lamp: [.985, -.72], hip: [.965, .405], foot: [.193, .418, .268, .32], knee: .3, tuck: .6, pegs: false },
+  carryon: { lamp: [.895, -.87], hip: [.965, .405], foot: [.193, .418, .268, .32], knee: .3, tuck: .6, pegs: false },
   organetto: { lamp: [.941, -.575], hip: [.895, .27], foot: [.18, .335, .14, .3], knee: .42, tuck: .2, pegs: false },
   teaspoon: { lamp: [.425, -.99], hip: [.728, .485], foot: [.112, .32, .355, .2], knee: .55, tuck: 1.12, pegs: false },
   toaster: { lamp: [.784, -.94], hip: [.905, .345], foot: [.18, .462, .33, .25], knee: .5, tuck: .92, pegs: false },
