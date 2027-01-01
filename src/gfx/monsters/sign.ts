@@ -107,7 +107,9 @@ export class Signs {
         this.foot -= h + 2 * gap;
         job = { x: gap, y: this.foot + gap, w, h, back, art };
       } else {
-        const scale = Math.min(440, 480 / Math.max(width, height)), w = Math.max(48, Math.round(width * scale)), h = Math.max(32, Math.round(height * scale));
+        // A thin stripe running the length of a truck can use a whole row. Keep its sloping edges clean.
+        const span = width > 4 && height < 1 ? 896 : 480;
+        const scale = Math.min(440, span / Math.max(width, height)), w = Math.max(48, Math.round(width * scale)), h = Math.max(32, Math.round(height * scale));
         const right = paper - w - 2 * gap, tall = h + 2 * gap;
         let row = this.rows.find(r => r.x <= right && r.height >= tall) ?? this.rows.at(-1);
         if (!row || row.x > right) this.rows.push(row = { x: 0, y: this.top, height: 0 });
@@ -161,9 +163,15 @@ export class Signs {
       if (art.numbered) {
         if (plain) continue;
         drawing = new Sign();
-        drawing.box('#fffae6', 0, 0, 100, 100);
-        drawing.box('#20303a', 2, 3, 96, 94); drawing.box('#fffae6', 4, 6, 92, 88);
-        drawing.text('#172530', String(number).padStart(2, '0'), 12, 16, 76, 68, .14, 1.95);
+        // A stamped enamel plate. Keep the digits entirely on the enamel so a number change needs no new mask.
+        drawing.box('#172530', 0, 0, 100, 100);
+        drawing.fill('#fffbed', [4, 14], [9, 7], [91, 7], [96, 14], [96, 86], [91, 93], [9, 93], [4, 86]);
+        for (const x of [8, 92]) for (const y of [13, 87]) drawing.disc('#69727a', x, y, 1.48, 2.1);
+        for (let j = 0; j < 3; j++) {
+          const x = 33 + 12 * j;
+          drawing.fill(['secondary', 'accent', 'primary'][j], [x, 6], [x + 3, 0], [x + 13, 0], [x + 10, 6]);
+        }
+        drawing.text('#121c25', String(number).padStart(2, '0'), 14, 17, 76, 66, .19, 2.17);
       }
       for (const [paint, size, path] of drawing.strokes) {
         colour(paint);
