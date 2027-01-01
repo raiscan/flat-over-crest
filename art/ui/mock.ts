@@ -3,7 +3,7 @@
  * a host that remembers settings in memory, made-up roads, and a little car that "drives" a stage by numbers.
  *
  *   bun tools/dev.ts --port 5311      then open  http://127.0.0.1:5311/art/ui/mock.html
- *   ?scene=title|menu|stages|random|garage|options|howto|controls|loading|countdown|hud|split|wrong|pause|results|replay|photo|touch
+ *   ?scene=title|menu|race|stages|random|garage|hills|options|howto|controls|loading|countdown|hud|split|wrong|pause|results|replay|photo|touch
  *   &bg=forest|snow|evening   &device=keyboard|gamepad|mouse|touch   &t=<seconds into the stage>
  *   &units=kmh   &tab=<options page 0..3>   &car=vesper|tarn|trophee|dorata   &metal=0|1|2   (scene=sheet shows every sign)
  * Keys: arrows, Enter, Esc (back or pause), Q and E (pages), P (pause/start).
@@ -11,7 +11,10 @@
 import { createUI } from '../../src/ui/index.ts';
 import type { GameUI, HudFrame, RaceInfo, ReplayFrame, ResultsData, StagePreview, StageRecord, UIHost } from '../../src/ui/types.ts';
 import { setFileBase } from '../../src/shared/files.ts';
-import { CARS, CAR_SPEC, Surface, type CarId, type NoteMod, type PaceNote, type PlaceId, type Settings, type StageSpec } from '../../src/contracts.ts';
+import { DEFAULTS } from '../../src/game/records.ts';
+import { Purse } from '../../src/game/purse.ts';
+import { TRACKS } from '../../src/stage/stages.ts';
+import { CARS, CAR_SPEC, liveryOf, Surface, type CarId, type NoteMod, type PaceNote, type PlaceId, type Settings, type StageSpec } from '../../src/contracts.ts';
 
 setFileBase('/assets/');
 const q = new URLSearchParams(location.search);
@@ -123,9 +126,8 @@ function makeNotes(spec: StageSpec): PaceNote[] {
 
 // ------------------------------------------------------------------ the host
 let settings: Settings = {
-  quality: 'high', renderScale: 0, rayTracing: false, motionBlur: 0.6, cameraShake: 0.7, grain: true, assist: 1, autoGears: true,
-  volumes: { master: 0.8, engine: 0.9, effects: 0.8, voice: 1, music: 0.5 }, coDriver: true, units: q.get('units') === 'kmh' ? 'kmh' : 'mph', camera: 'chase',
-  number: 7, cars: DEFAULTS.cars, rumble: true, car: (CARS as readonly string[]).includes(q.get('car') ?? '') ? q.get('car') as CarId : 'vesper', metal: (Number(q.get('metal') ?? 0) % 3) as 0 | 1 | 2,
+  ...structuredClone(DEFAULTS), asked: true, rayTracing: false, number: 7, units: q.get('units') === 'kmh' ? 'kmh' : 'mph',
+  car: (CARS as readonly string[]).includes(q.get('car') ?? '') ? q.get('car') as CarId : 'vesper', metal: (Number(q.get('metal') ?? 0) % 3) as 0 | 1 | 2,
 };
 const records = new Map<string, StageRecord>([
   ['glen-1', { best: 233.41, medal: 'silver', splits: [78.2, 155.9, 233.41] }],
@@ -168,8 +170,16 @@ function begin(spec: StageSpec, ghost: boolean, quick = false): void {
   else { const info: RaceInfo = { spec, preview: makePreview(spec), notes: makeNotes(spec), record: records.get(spec.id) ?? null, ghost }; ui.stageReady(info); run = { spec, info, t0: performance.now() + 6000, paused: 0 }; }
 }
 
+// The mock has its own coins and cars. Pictures of the garage must never change the player's purse.
+let saved = JSON.stringify({ coins: 240, things: ['car:trophee', 'car:dorata', 'paint:1', 'paint:2'] });
+const purse = new Purse(stages, id => records.get(id)?.medal, () => ({ getItem: () => saved, setItem: (_, value) => { saved = value; } }));
+purse.fresh.length = 0; // the medals in the mock have already paid out
+purse.gift = () => 0; // go to the chosen screen even at Christmas
 const host: UIHost = {
-  stages,
+  stages, tracks: TRACKS, purse,
+  career: { away: null, begun: false, leave() {} }, privateer: { on: false, leave() {} },
+  dust: { on: null, best: {}, arrived: {}, roads: [], roadsOpen: false },
+  rwc: { on: null, won: 0, roads: stages }, rxwc: { on: null, won: 0, roads: [] },
   getSettings: () => settings,
   setSettings(next) { settings = next; log('settings', next.car, next.metal, JSON.stringify(liveryOf(next)), next.quality); },
   randomStage(seedText, place, length = 5000, difficulty = 0.5) {
@@ -242,6 +252,7 @@ addEventListener('keydown', ev => {
 
 // ------------------------------------------------------------------ jump straight to a scene, for screenshots
 ui.ready.then(async () => {
+  ui.scenery(null);
   const dev = q.get('device');
   if (dev) ui.setDevice(dev as 'keyboard');
   const glen = stages[0];
@@ -272,6 +283,15 @@ ui.ready.then(async () => {
       break;
     }
     case 'menu': press('ok'); break;
+    case 'race': press('ok', 'ok'); break;
+    case 'hills': {
+      press('ok', 'ok');
+      const rows = [...document.querySelectorAll('.foc-menu.is-in .foc-item .name')];
+      const at = rows.findIndex(row => row.textContent === 'Hill climb');
+      if (at < 0) throw new Error('Hill climb is missing from Race');
+      for (let i = 0; i < at; i++) press('down');
+      press('ok'); break;
+    }
     case 'stages': press('ok', 'ok', 'ok'); break;
     case 'random': press('ok', 'ok', 'up', 'up', 'ok'); break;
     case 'garage': press('ok', 'ok', 'up', 'ok'); break;
