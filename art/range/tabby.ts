@@ -15,12 +15,12 @@ await cycle('tabby', make, head, tail, p => {
   const stripe = (skin: (y: number, z: number) => number, [y0, z0]: number[], [y1, z1]: number[], w: number, bend: number) => { const l = hypot(y1 - y0, z1 - z0), u = (y1 - y0) / l, v = (z1 - z0) / l; if (!far) for (const s of sides) p.skin(body, paint, [-1, 1], steps(p.count(14, 7, 2)).map(t => 1 - (1 - t) ** 1.6), (k, t) => { const q = -bend * sin(PI * t) + k * w * sqrt(1 - t), y = y0 + l * t * u - q * v, z = z0 + l * t * v + q * u; return c(s * (skin(y, z) + .0014), y, z); }, [s, 0, 0], gold); };
   // Half a fairing: a sharp nose with a pale chin and two narrow lamps, and a panel on either side that ends where the knees begin.
   const nose = cowl(p, body, paint, { from: .3, to: .834, top: line([.28, 1.045], [.42, 1.078], [.54, 1.062], [.66, 1], [.76, .93], [.84, .866]), low: line([.28, .77], [.45, .742], [.62, .752], [.76, .792], [.84, .836]), wide: line([.28, .205], [.42, .218], [.56, .2], [.68, .15], [.78, .08], [.835, .03]), edges: [.86, .6, .95, .62], split: y => .826 - .1 * (y - .6), crown: .02, round: .016, open: [.585, .5, .31] }, { n: 34, lining: 'soot' });
-  inlay(p, body, 'soot', nose, [[.026, .858], [.08, .866], [.14, .892], [.19, .944]], [[.028, .888], [.08, .912], [.146, .942], [.192, .95]], { off: .0035, n: 18 }); inlay(p, body, 'lamp_head', nose, [[.04, .868], [.082, .876], [.136, .902], [.166, .93]], [[.042, .882], [.082, .902], [.138, .928], [.168, .934]], { off: .0075, n: 16 }); inlay(p, body, 'soot', nose, [[-.056, .77], [.056, .77]], [[-.098, .808], [.098, .808]], { both: false, off: .003, n: 8 });
+  inlay(p, body, 'soot', nose, [[.035, .859], [.08, .866], [.14, .892], [.19, .944]], [[.035, .889], [.08, .912], [.146, .942], [.192, .95]], { n: 14 }); inlay(p, body, 'lamp_head', nose, [[.04, .868], [.082, .876], [.136, .902], [.166, .93]], [[.042, .882], [.082, .902], [.138, .928], [.168, .934]], { off: .0016, n: 14 }); inlay(p, body, 'soot', nose, [[-.056, .77], [.056, .77]], [[-.098, .808], [.098, .808]], { both: false, n: 8 });
   if (fine) {
-    inlay(p, body, bright, nose, [[.042, .884], [.083, .906], [.137, .93], [.168, .935]], [[.046, .89], [.084, .911], [.137, .935], [.17, .938]], { off: .009, n: 14 });
+    inlay(p, body, bright, nose, [[.042, .884], [.083, .906], [.137, .93], [.168, .935]], [[.046, .89], [.084, .911], [.137, .935], [.17, .938]], { off: .0024, n: 14 });
     for (const x of [.075, .113]) {
       const h = .89 + (x - .075) * .42;
-      inlay(p, body, dark, nose, [[x, h - .015], [x + .004, h - .013]], [[x + .006, h + .014], [x + .01, h + .016]], { off: .0095, n: 2 });
+      inlay(p, body, dark, nose, [[x, h - .015], [x + .004, h - .013]], [[x + .006, h + .014], [x + .01, h + .016]], { off: .0026, n: 2 });
     }
   }
   const aside = (y: number, z: number) => .196 + .05 * soft(.08, .38, y) - .16 * max(0, y - .42) - .3 * max(0, z - .9) - .26 * max(0, .76 - z);

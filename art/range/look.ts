@@ -9,7 +9,7 @@ import { tile } from '../../src/gfx/monsters/surface.ts';
  *
  * --body path or id  a monster shell, even one that is not in the catalogue. --bare takes it off. --proof draws the twelve acceptance views.
  * --pose rest, lock, crab, bump, droop, drive, hang or lost. --primary, --secondary, --accent hex colours; --number 7.
- * --views   three, side, front, rear, top, low, back (three quarters from behind), seat, or angle:up:distance:fov in degrees and metres
+ * --views   three, side, front, rear, top, low, back (three quarters from behind), seat, or angle:up:distance:fov in degrees and metres; for a close-up add :height:aft:right, the place to look at
  * --shed    rows of `car.shed` (src/sim/shed/): one row of pictures for each. --time runs the picture's own movement for so many seconds first
  * --roll, --pitch, --lift   body angles (radians) and height above ground (metres). --speed m/s, --rpm, --air seconds off the ground
  * --tyres gravel, road or snow: what a motorbike looks like on those, with the coloured ring
@@ -159,8 +159,8 @@ if (other?.rig) {
 }
 const camera = (v: string): { pos: V; to: V; fov: number } => {
   if (v === 'seat') return { pos: [spec.eye[0], spec.eye[1], spec.eye[2]], to: [spec.eye[0], spec.eye[1] - (spec.gaze ?? 1.15) / 20 - 0.1, spec.eye[2] - 1], fov: 1.15 };
-  const [yaw, high, dist, fov] = ({ three: [32, 14, 1, 34], side: [90, 3, 1, 32], front: [0, 5, 0.95, 32], rear: [180, 5, 0.95, 32], below: [90, -88, 1.05, 32], top: [90, 88, 1.05, 32], low: [28, -2, 1, 34], back: [212, 16, 1, 34] } as Record<string, number[]>)[v] ?? v.split(':').map(Number), a = yaw! * Math.PI / 180, e = high! * Math.PI / 180, r = v.includes(':') ? dist! : far * dist! / Math.tan(fov! * Math.PI / 360) * 0.4;
-  const to: V = [aside / 2, mid, 0]; return { to, pos: [to[0] + Math.sin(a) * Math.cos(e) * r, Math.max(v === 'below' || v.includes(':') ? -100 : .05, to[1] + Math.sin(e) * r), to[2] - Math.cos(a) * Math.cos(e) * r], fov: fov! * Math.PI / 180 };
+  const [yaw, high, dist, fov, up = mid, aft = 0, right = 0] = ({ three: [32, 14, 1, 34], side: [90, 3, 1, 32], front: [0, 5, 0.95, 32], rear: [180, 5, 0.95, 32], below: [90, -88, 1.05, 32], top: [90, 88, 1.05, 32], low: [28, -2, 1, 34], back: [212, 16, 1, 34] } as Record<string, number[]>)[v] ?? v.split(':').map(Number), a = yaw! * Math.PI / 180, e = high! * Math.PI / 180, r = v.includes(':') ? dist! : far * dist! / Math.tan(fov! * Math.PI / 360) * 0.4;
+  const to: V = [aside / 2 + right, up, aft]; return { to, pos: [to[0] + Math.sin(a) * Math.cos(e) * r, Math.max(v === 'below' || v.includes(':') ? -100 : .05, to[1] + Math.sin(e) * r), to[2] - Math.cos(a) * Math.cos(e) * r], fov: fov! * Math.PI / 180 };
 };
 const cols = Math.min(3, views.length), lines = Math.ceil(views.length / cols) * rows.length, sheetOut = new Uint8Array(cols * w * lines * h * 3);
 const chosen = truck?.body.paint && !['primary', 'secondary', 'accent'].some(k => opt(k)) ? truck.body.paint.map(hex) : model.paint;
