@@ -23,6 +23,12 @@ def livery_mask():
     lines = []
     for k in range(4):                                                       # feathers: each a pale line that starts at the shoulder and runs out over the wheel
         a = [(-.30 - .16 * k - (1.72 - .13 * k) * u, .640 + .034 * k + (.085 - .012 * k) * math.sin(u * 2.5) - .135 * u ** 1.6) for u in (i / 24 for i in range(25))]; w = lambda i: .0052 * min(1, i / 5) * (1 - .55 * i / 24); lines.append(([(y, z + w(i)) for i, (y, z) in enumerate(a)] + [(y, z - w(i)) for i, (y, z) in reversed(list(enumerate(a)))], TWO))
+    # Two shorter feathers point forward across the shoulder. Leave the
+    # number board and the whole flank free for the player's own graphics.
+    for y, z, length, width, colour in ((-.235, .542, .778, .030, THREE), (-.207, .499, .581, .013, TWO)):
+        shaft = [(y + length*t, z + (.099 - .023*t)*t) for t in (i / 20 for i in range(21))]
+        edge = [(a, b - width*math.sin(i*math.pi/20)) for i, (a, b) in enumerate(shaft)]
+        lines.append((shaft + edge[::-1], colour))
     crease = lambda y: float(D.fold(y)); fy = [2.62 - .02 * k for k in range(39)]; cowl = [([(y, max(.10, crease(min(y, 2.44)) - .030)) for y in fy] + [(fy[-1], .08), (2.62, .08)], TWO)]; spots = []      # ahead of the front wheel it is pale below the crease
     for row in range(5):
         y = 2.26 - .046 * (row % 2)
@@ -33,6 +39,20 @@ def livery_mask():
     for ch in (R_, L_): ch.zone(im, ((-2.24, .115), (.62, .90)), body + bars + lines, ONE); ch.zone(im, ((.70, .115), (2.62, .86)), cowl + spots, ONE)
     xs = [max(1e-6, k / 40 * 1.05) for k in range(41)]; [H_.zone(im, ((s * 1e-6, 1.95), (s * 1.05, 2.62)), [([(s * x, 2.205 - .055 * (x / .7) ** 2 + .16 * ss(.55, .80, x)) for x in xs] + [(s * 1.05, 2.66), (s * 1e-6, 2.66)], TWO)], ONE) for s in (1, -1)]      # the blade of the wing is pale like the breast
     B_.zone(im, ((-1.03, .115), (1.03, .60)), [([(-1.03, .08), (-1.03, breast(-2.2)), (1.03, breast(-2.2)), (1.03, .08)], TWO)], ONE)
+    # Three narrow primaries sweep over each front cowl. Its halves live in
+    # separate strips of the atlas with an unpainted slot between them.
+    for s in (-1, 1):
+        shapes = []
+        for x, y, length, w, colour in ((.745, 2.105, 1.04, .054, THREE), (.811, 1.996, .932, .025, TWO),
+                                         (.854, 1.904, .695, .019, THREE)):
+            spine = [(s * (x + .074 * t - .036 * t*t), y - length*t) for t in (i / 30 for i in range(31))]
+            shapes.append((spine + [(a + s*w*math.sin(i*math.pi/30), b) for i, (a, b) in reversed(list(enumerate(spine)))], colour))
+        H_.zone(im, ((s * .705, 1.03), (s * .965, 2.122)), shapes, ONE)
+    # A fine orange line on the edge of the breast, just above the flecks.
+    for ch in (R_, L_):
+        for i in range(len(ys)-1):
+            a, b = ys[i], ys[i+1]
+            ImageDraw.Draw(im).polygon([ch.pt(y, breast(y)+z) for y, z in ((a,.0), (a,.015), (b,.015), (b,.0))], fill=THREE)
     save_mask(im)
 
 
@@ -42,15 +62,37 @@ def falcon(s, col=(*CREAM, 255)):
     d.polygon([((.5 + x) * S, y * S) for x, y in spline(half, 6)] + [((.5 - x) * S, y * S) for x, y in spline(half, 6)[::-1]], fill=col); return im.resize((s, s), Image.LANCZOS)
 
 
+def panelwork(im):
+    for s in (-1, 1):
+        fasteners(im, H_, [(s * .840, y) for y in (1.225, 1.440, 1.655, 1.870)], .022)
+        fasteners(im, T_, [(s * .653, y) for y in (-.740, -.925, -1.110, -1.295, -1.470)], .020)
+    for ch in (R_, L_):
+        louvres(im, ch, (-.888, .543), .249, 5, .027, -.45)
+        fasteners(im, ch, [(y, .183) for y in (.255, .120, -.015, -.150, -.285, -.42, -.555, -.69, -.825)], .020)
+
+
+def works_print(im):
+    panelwork(im)
+    for ch in (R_, L_):
+        ch.paste(im, text_img('UPDRAUGHT', 110, (*CREAM, 255), XBI, stroke=8, stroke_fill=K, track=8), -.470, .645, w=.377)
+        ch.paste(im, sign('V10', 90, K, (*AMBER, 255), CBI, .24), -.867, .417, w=.132)
+    for s in (-1, 1):
+        T_.paste(im, falcon(240), s * .700, -1.574, w=.154)
+        badge = enamel('KESTREL', K, W, CBI)
+        H_.paste(im, badge if s > 0 else ImageOps.mirror(badge), s * .582, 2.311, w=.204, rot=180)
+    T_.paste(im, text_img('UPDRAUGHT', 110, (*AMBER, 255), CB, track=22), 0, 1.549, w=.274, rot=180)
+
+
 def livery_decals():
     im = Image.new('RGBA', (N, N), (0, 0, 0, 0)); b = board(DOOR_WH, 'RALLY WORLD CUP', '242 MPH IN A DIVE', AMBER); f = board(NOSE_WH, 'UPDRAUGHT', 'NO SEEDS, THANKS', AMBER); bird = falcon(400)
     for ch in (R_, L_): ch.paste(im, b, *DOOR_AT, w=DOOR_WH[0]); ch.paste(im, sign('MOUSE & VOLE', 60, W, (24, 24, 27, 255), CBI), .130, .2500, h=.034)
     T_.paste(im, f, *NOSE_AT, w=NOSE_WH[0], rot=180); T_.paste(im, bird, 0, 1.830, h=.180, rot=180); T_.paste(im, text_img('PEREGRINE', 150, W, XBI, stroke=12, stroke_fill=K, track=70), 0, -2.0850, h=.122)      # the name lies on the ducktail and is read from behind
+    works_print(im)
     save_decals(im)
 
 
 def number(): put_numbers(DOOR_AT, .285, .180, NOSE_AT, .205, .130)
-def paint_nrm(): save_nrm(raised(), 'paint_nrm.jpg')
+def paint_nrm(): save_presswork(panelwork)
 
 
 def scale(size, top, step, small, red, unit, foot, ground=DARK, ink=CREAM, per=1):

@@ -3,6 +3,8 @@ import os, sys, math, json, random
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops, ImageMath
 import layout as LY
+sys.path.insert(1, os.path.dirname(HERE))
+import rally_fasteners as fasteners
 
 OUT = HERE + '/' + os.environ.get('FOC_TEX', 'out/tex') + '/'; os.makedirs(OUT, exist_ok=True)
 FD = '/usr/share/fonts/TTF/'
@@ -128,6 +130,7 @@ def numberplate(w, h, title=None, foot=None):
 
 
 def livery_decals():
+    studs = fasteners.arches((1.09, .397), (-1.09, .398), .310, 7, 173, 9)
     im = Image.new('RGBA', (N, N), (0, 0, 0, 0))
     for ch in (R_, L_):
         ch.paste(im, numberplate(720, 560, 'GOLDEN HILLS RALLY', 'BRAEHEAD FUELS'), *DOORPLATE, w=.386)
@@ -135,15 +138,29 @@ def livery_decals():
         nm = Image.new('RGBA', (560, 150), (0, 0, 0, 0))
         for i, t in enumerate(('L. HARROW', 'M. FINCH')): nm.alpha_composite(flag(74, 48), (0, 8 + 74 * i)); nm.alpha_composite(text_img(t, 46, W, CB, .04), (94, 9 + 74 * i))
         ch.paste(im, nm.crop(nm.getchannel('A').getbbox()), .372, .668, h=.056)
-        ch.paste(im, sticker('VELTREX', 60, W), -1.035, .880, h=.040)
+        # Keep the works roundel below the fuel filler and clear of the fold along the rear wing.
+        ch.paste(im, badge(220), -.845, .735, h=.134)
+        ch.paste(im, sticker('VELTREX', 60, W), -1.253, .770, h=.045)
+        fasteners.studs(im, ch, studs)
         ch.paste(im, sticker('TARN TYRES', 60, K, None, CBI), .612, .405, w=.128); ch.paste(im, sticker('TORVANE', 60, W, K), .612, .350, w=.128); ch.paste(im, sticker('KESTREL LAMPS', 60, K, None, CBI), .612, .300, w=.128)
-        ch.paste(im, sticker('FERNWICK', 60, K, None), 1.565, .262, w=.125); ch.paste(im, sticker('ALDER & PIKE', 60, K, None), -.360, .292, w=.150); ch.paste(im, sticker('ARCVALE', 60, K, None), .400, .292, w=.120)
+        ch.paste(im, sticker('FERNWICK', 60, W, GREEN), 1.565, .262, w=.130)
+        ch.paste(im, sticker('ALDER & PIKE', 60, W, GREEN), -.360, .292, w=.154)
+        ch.paste(im, sticker('ARCVALE', 60, W, GREEN), .400, .292, w=.139)
         ch.paste(im, mini('E', 90), -.405, .600, h=.042); ch.paste(im, mini('cut', 90), -.345, .602, h=.042)
+    # The thin black seal follows the outline of each closed lamp cover (body.COVER).
+    d = ImageDraw.Draw(im)
+    for s in (-1, 1):
+        cover = [(s * x, y) for x, y in ((.400, 1.351), (.393, 1.558), (.545, 1.514), (.528, 1.335), (.400, 1.351))]
+        T_.line(d, cover, .006, (22, 22, 20, 182))
+        T_.line(d, [(s * .402, 1.549), (s * .535, 1.510)], .0045, CREAM)
+        F_.line(d, [(s * .430, .260), (s * .573, .260), (s * .670, .359)], .020, RED)
+    fasteners.keepers(im, T_, .520, 1.705, .072, 82, CREAM)
+    Chart('POD').paste(im, word('BRENTA', 140, K, .10), 0, 1.599, w=.380, rot=180)
     T_.paste(im, word('LAMA', 240, K), 0, 1.200, w=.40, rot=90)
     T_.paste(im, numberplate(560, 420), *ROOFPLATE, w=.310, rot=-90)
     F_.paste(im, mini('tow', 90), .372, .236, h=.036)
-    B_.paste(im, word('BRENTA', 100, K, .14), 0, .524, h=.026); B_.paste(im, sticker('ARCVALE', 60, W, None), .690, .434, h=.028); B_.paste(im, mini('tow', 90), -.300, .515, h=.044)
-    im.save(OUT + 'livery_decals.webp', quality=92, method=5, exact=False)
+    B_.paste(im, word('BRENTA', 100, K, .14), 0, .524, h=.026); B_.paste(im, sticker('ARCVALE', 60, GREEN, CREAM), .557, .455, w=.202); B_.paste(im, mini('tow', 90), -.300, .515, h=.044)
+    im.save(OUT + 'livery_decals.webp', quality=90, method=6, exact=False)
 
 
 def numbers():
@@ -233,13 +250,13 @@ def suit():
 def materials_json():
     T = lambda n, r=True, k=True: dict(color=f'{n}_col.webp', **({'normal': f'{n}_nrm.jpg'} if k else {}), **({'roughness': f'{n}_rgh.webp'} if r else {}))
     m = lambda b, r, me=0.0, c=0.0, **kw: dict(base=b, roughness=r, metallic=me, clearcoat=c, **kw)
-    g = [.58, .37, .13]
+    g = [.50, .296, .083]
     M = {'paint': dict(m([.84, .815, .74], .22, 0, 1.0), textures=dict(mask='livery_mask.png', decals='livery_decals.webp'), note='mask r/g/b = primary/secondary/accent; decals over by alpha'),
-         'trim': m([.013, .013, .014], .38, 0, .3), 'metal_bright': m([1, 1, 1], .24, 1.0, textures=T('metal')), 'metal_dark': m([.085, .083, .085], .40, 1.0), 'rim': m(g, .34, .55, .5), 'tyre': m([1, 1, 1], .85, textures=T('tyre')),
+         'trim': m([.013, .013, .014], .38, 0, .3), 'metal_bright': m([1, 1, 1], .24, 1.0, textures=T('metal')), 'metal_dark': m([.117, .111, .103], .345, 1.0), 'rim': m(g, .30, .55, .44, road=[.443, .375, .275, .326, .59]), 'tyre': m([1, 1, 1], .85, textures=T('tyre')),
          'disc': m([.34, .32, .31], .34, 1.0), 'caliper': m([.50, .030, .022], .32, 0, .6), 'glass': m([.62, .66, .64], 0.0, opacity=.3), 'lamp_glass': m([.96, .96, .96], .02, opacity=.15), 'mirror': m([.9, .9, .9], .02, 1.0), 'lamp_reflector': m([.93, .93, .93], .06, 1.0),
-         'lamp_head': m([1, .95, .86], .2, emissive=[1, .93, .8]), 'lamp_drive': m([1, .97, .9], .2, emissive=[1, .96, .88]), 'lamp_tail': m([.50, .010, .010], .2, 0, .6, emissive=[1, .03, .02]), 'lamp_brake': m([.62, .012, .010], .2, 0, .6, emissive=[1, .04, .02]),
-         'lamp_reverse': m([.85, .85, .85], .2, 0, .6, emissive=[1, 1, .95]), 'lamp_indicator': m([.95, .36, .01], .22, 0, .6, emissive=[1, .45, .02]),
-         'interior': m([1, 1, 1], .55, textures=T('interior')), 'dash': m([1, 1, 1], .6, textures=T('dash', k=False)), 'fabric': m([.016, .0155, .016], .9), 'suede': m([.026, .0255, .027], .95), 'harness': m([.42, .030, .024], .75), 'cage': m([.040, .042, .045], .42, 0, .4),
+         'lamp_head': m([1, .87, .62], .19, emissive=[1, .93, .8]), 'lamp_drive': m([1, .91, .72], .19, emissive=[1, .96, .88]), 'lamp_tail': m([.287, .005, .007], .23, 0, .58, emissive=[1, .03, .02]), 'lamp_brake': m([.515, .017, .007], .17, 0, .71, emissive=[1, .04, .02]),
+         'lamp_reverse': m([.85, .85, .85], .2, 0, .6, emissive=[1, 1, .95]), 'lamp_indicator': m([.88, .228, .01], .19, 0, .6, emissive=[1, .45, .02]),
+         'interior': m([1, 1, 1], .55, textures=T('interior')), 'dash': m([1, 1, 1], .6, textures=T('dash', k=False)), 'fabric': m([.016, .0155, .016], .9), 'suede': m([.026, .0255, .027], .95), 'harness': m([.42, .030, .024], .75), 'cage': m([.145, .154, .143], .38, 0, .35),
          'suit': m([1, 1, 1], .85, textures=T('suit')), 'helmet': m([.80, .78, .71], .2, 0, .9), 'visor': m([.012, .011, .010], .03, 0, 1.0, opacity=.85), 'mesh': m([.02, .02, .02], .45, .6, textures=dict(color='mesh_col.png'), note='alpha tested, repeats'),
          'plate': m([1, 1, 1], .35, textures=dict(color='plate_col.webp')), 'flap': m([1, 1, 1], .6, textures=dict(color='flap_col.webp')), 'underbody': m([.022, .022, .024], .75)}
     f = round(-1.5 * math.pi, 6); M['needles'] = {'needle_rpm': dict(zero_angle=0.0, full_angle=f, zero_value=0, full_value=10000, unit='rpm', axis='local Z'), 'needle_speed': dict(zero_angle=0.0, full_angle=f, zero_value=0, full_value=280, unit='km/h', axis='local Z')}

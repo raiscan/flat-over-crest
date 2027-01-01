@@ -8,6 +8,10 @@ the files described here.
 own maker, name, badge, sponsors and livery, and at least three deliberate differences in the things makers protect (lamp
 graphics, grille, badge, vents, wheel design).
 
+Put it beside the Vesper, Tarn, Bock and Trophée in the garage. Look from the back as well as the front. Open the doors,
+turn the wheels and try the lights. Check what shows through the glass. If the dealer sells one, look again in plain paint.
+The race numbers should come off with the stickers. The door shuts, rivets and pressed steel should stay.
+
 ## 1. Tell the game about it
 
 | Where | What |
@@ -91,6 +95,8 @@ bun run test test/gfx/arms.test.ts test/gfx/people.test.ts
 - **Stickers** (`src/gfx/wrap.ts`) find their own places on any car: they go wherever the material `paint` is, by where it lies on the car, so every painted panel needs its own part of the picture. The funny sets put one giant each on the bonnet, the roof, both rear sides and the tail, as large as its outline finds smooth paint for: no vent, lamp, handle or step within it. A sponsor's sign on the bonnet, the roof or the tail comes off for it, start numbers and everything on the sides stay. Flat paint in front of and behind the front wheel gives the shark its eye and its gills.
 - `digits.png` and `number.json`: the game prints the start number on the plates.
 - `materials.json`: base colour (linear), roughness, metalness, lacquer and textures of every material, and under `"needles"` the angles of the instruments.
+  Give `rim` a `road` entry of five numbers (linear red, green, blue, roughness and metalness) for a second finish when the dealer sells the car plain.
+  Set `paint.raised` to `true` when the normal map shows only the edges of the stickers. The plain car then loses those edges. Leave it out for rivets, pressed metal or rust.
 - tyre, interior, dash, fabric and suit as colour, normal and roughness.
 
 **One photograph** beside the car's own folder: `assets/ui/cars/<id>.webp`, 640 pixels wide, from the front at an angle, in the garage. The page with the cups shows it. `bun tools/carphotos.ts --cars <id>` takes it.

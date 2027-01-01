@@ -12,7 +12,29 @@ BOX = (-2.38, 2.16, .91, .19, 1.74); CELL = .0100; LOCK = 45
 FLAP = ((C.YW - C.R - .055, .355), (-C.YW - C.R - .055, .355))
 F, whole, WELL, SCREEN, GLASS, CAB = C.F, C.whole, C.WELL, C.SCREEN, C.GLASS, C.middle
 def body(h): return C.body(h, real=True)
-def bits(): return real(lambda add: C.bits(add, real=True), {'rooflamp/amber': 'lamps/lamp_roof', 'rooflamp/trim': 'body/trim'})
+def fittings(add):
+    C.bits(add, real=True)
+    # Opaque letters on both sides of the amber lamp. Leave the bulb and its
+    # material alone so that the word stays legible when the cab takes the lead.
+    strokes = [(-103, 25, -54, 25), (-79, 27, -79, -31),                 # T
+               (-48, -31, -30, 29), (-31, 29, -13, -31), (-42, -10, -19, -10),
+               (6, 30, 43, -30), (43, 30, 6, -30),                     # X
+               (67, 25, 99, 25), (83, 25, 83, -25), (67, -25, 99, -25)]
+    for side in (-1, 1):
+        for a, b, c, d in strokes:
+            width = unit((b - d, c - a)) * 6.5
+            corners = [(a, b) + width, (a, b) - width, (c, d) - width, (c, d) + width]
+            add('body/trim', rings([[(-side * x / 1000, .335 + side * y, 1.731 + z / 1000)
+                                    for x, z in corners] for y in (.047, .052)], caps=True))
+    # Rubber-faced overriders and a step below the doors for the fares.
+    for end, y, s in (('F', 2.133, 1), ('R', -2.345, -1)):
+        add('bumper_' + end + '/chrome', twin(block((.36, y, .411), (.034, .050, .089), .009)))
+        add('bumper_' + end + '/trim', twin(block((.36, y + s * .048, .411), (.022, .013, .078), .006)))
+    add('body/trim', twin(block((.785, -.07, .216), (.064, .925, .026), .008, r=.044)))
+    add('body/chrome', twin(tube([(.846, -.945, .223), (.846, .810, .223)], .008, 8)))
+
+
+def bits(): return real(fittings, {'rooflamp/amber': 'lamps/lamp_roof', 'rooflamp/trim': 'body/trim'})
 
 
 def PANELS(label, mid, lo, hi):

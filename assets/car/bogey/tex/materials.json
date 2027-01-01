@@ -16,11 +16,11 @@
  },
  "trim": {
   "base": [
-   0.0135,
-   0.014,
-   0.015
+   0.018,
+   0.019,
+   0.021
   ],
-  "roughness": 0.52,
+  "roughness": 0.49,
   "metallic": 0.0,
   "clearcoat": 0.0,
   "note": "deep black plastic"
@@ -42,23 +42,30 @@
  },
  "metal_dark": {
   "base": [
-   0.085,
-   0.08,
-   0.078
+   0.115,
+   0.112,
+   0.109
   ],
-  "roughness": 0.55,
+  "roughness": 0.42,
   "metallic": 1.0,
   "clearcoat": 0.0
  },
  "rim": {
   "base": [
-   0.205,
-   0.212,
-   0.225
+   0.26,
+   0.27,
+   0.285
   ],
-  "roughness": 0.36,
+  "roughness": 0.29,
   "metallic": 0.0,
-  "clearcoat": 0.45,
+  "clearcoat": 0.56,
+  "road": [
+   0.411,
+   0.422,
+   0.415,
+   0.347,
+   0.48
+  ],
   "note": "dark silver wheels"
  },
  "tyre": {
@@ -136,10 +143,10 @@
  "lamp_head": {
   "base": [
    1.0,
-   0.93,
-   0.8
+   0.91,
+   0.735
   ],
-  "roughness": 0.2,
+  "roughness": 0.185,
   "metallic": 0.0,
   "clearcoat": 0.0,
   "emissive": [
@@ -165,13 +172,13 @@
  },
  "lamp_tail": {
   "base": [
-   0.3,
-   0.008,
+   0.215,
+   0.005,
    0.008
   ],
-  "roughness": 0.25,
+  "roughness": 0.22,
   "metallic": 0.0,
-  "clearcoat": 0.6,
+  "clearcoat": 0.65,
   "emissive": [
    1.0,
    0.03,
@@ -180,13 +187,13 @@
  },
  "lamp_brake": {
   "base": [
-   0.36,
-   0.01,
+   0.43,
+   0.014,
    0.008
   ],
-  "roughness": 0.25,
+  "roughness": 0.19,
   "metallic": 0.0,
-  "clearcoat": 0.6,
+  "clearcoat": 0.7,
   "emissive": [
    1.0,
    0.04,
@@ -210,11 +217,11 @@
  },
  "lamp_indicator": {
   "base": [
-   0.72,
-   0.26,
-   0.01
+   0.74,
+   0.19,
+   0.008
   ],
-  "roughness": 0.25,
+  "roughness": 0.21,
   "metallic": 0.0,
   "clearcoat": 0.6,
   "emissive": [
@@ -264,11 +271,11 @@
  },
  "cage": {
   "base": [
-   0.66,
-   0.67,
-   0.66
+   0.495,
+   0.523,
+   0.518
   ],
-  "roughness": 0.42,
+  "roughness": 0.345,
   "metallic": 0.0,
   "clearcoat": 0.3
  },

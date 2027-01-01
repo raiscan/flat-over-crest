@@ -8,4 +8,5 @@ The smallest car in the game, for one, electric: a toy that bites. A midge is a 
 - **Nodes that move by themselves:** `fan_L`, `fan_R` (axis along the car; their blades are open to the eye, so that one sees how fast they turn), `key` (the wind-up key between them, turning slowly), `canopy` (the whole helmet opens in one piece, with windscreen and lining, hinge behind the head), the wing, if it is to move.
 - **One seat, in the middle:** eye about x 0, y 0.95, z 0.28 (game axes). There is no room for a co-driver: whoever calls the corners sits at home in a deckchair and does it by radio. One hears the sea, and now and then a cup.
 - **Wheels** are simple here; the gravel tyre with its blocks comes with the parts.
+- `paint_nrm.webp` holds the panel detail in red and green. Blue and alpha carry the two waves of the running lights. The small flashes on the front wings stay still.
 - The clubs on the wings are what flies steer with (halteres); here they carry the mirrors.
