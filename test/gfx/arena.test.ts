@@ -5,6 +5,7 @@ import { neutral } from '../../src/game/input.ts';
 import { STEP } from '../../src/game/rules.ts';
 import { domino, loo } from '../../src/gfx/arena/domino.ts';
 import { kerbs } from '../../src/gfx/arena/shapes.ts';
+import { masonry } from '../../src/gfx/arena/stands.ts';
 import { parkedShape } from '../../src/gfx/arena/tin.ts';
 import { Wares } from '../../src/gfx/arena/wares.ts';
 import { parseGLB, type Part } from '../../src/gfx/glb.ts';
@@ -33,6 +34,26 @@ test('all the pieces already have a shape when the shelves are set out', () => {
   for (const p of wares.parts.values()) expect(p.position.every(u => Math.abs(u) <= .501)).toBeTrue();
   for (let n = 0; n < 6; n++) sound(domino(n));
   sound(loo()); sound(kerbs(floor.islands));
+});
+
+test('a course of stone keeps its scale round the oval and meets its first joint', () => {
+  const p = masonry(); sound(p);
+  expect(p.uv!.every(Number.isFinite)).toBeTrue();
+  const rim: [number, number, number][] = [];
+  // The high back wall circles the stands. A UV step must follow distance, even at the narrow ends.
+  for (let j = 0; j < p.position.length / 3; j++) {
+    const x = p.position[3*j], y = p.position[3*j+1], z = p.position[3*j+2];
+    if (p.color![4*j+3] === 6 && y > 13) rim.push([x, z, p.uv![j*2]]);
+  }
+  rim.sort((a, b) => a[2] - b[2]);
+  expect(rim.length).toBeGreaterThan(100);
+  const first = rim[0], last = rim.at(-1)!;
+  expect(Math.hypot(first[0] - last[0], first[1] - last[1])).toBeLessThan(.001);
+  expect(last[2] - first[2]).toBeCloseTo(Math.round(last[2] - first[2]), 4);
+  for (let j = 1; j < rim.length; j++) {
+    const [x,z,u] = rim[j - 1], [a,b,v] = rim[j];
+    expect(Math.hypot(x-a, z-b)).toBeCloseTo((v-u) * 2.25, 1);
+  }
 });
 
 test('empty cars end up with creased roofs at the height the tyres feel', async () => {
