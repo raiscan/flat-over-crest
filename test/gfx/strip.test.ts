@@ -2,7 +2,7 @@ import { expect, spyOn, test } from 'bun:test';
 import { CAR_SPEC, Surface, type CarId, type Ground, type SceneFrame, type StageData } from '../../src/contracts.ts';
 import { newCamera } from '../../src/game/camera.ts';
 import { vehicleState } from '../../src/game/pose.ts';
-import { MASTS } from '../../src/gfx/airfield.ts';
+import { Build, HANGARS, MASTS, SAYS, WINDOW, build } from '../../src/gfx/airfield.ts';
 import { createEffects } from '../../src/gfx/fx/index.ts';
 import { AIRS } from '../../src/gfx/places.ts';
 import type { Puffs } from '../../src/gfx/fx/puffs.ts';
@@ -33,6 +33,25 @@ test('spinning tyres smoke on the drag strip, and on any other road only those o
     expect(await smoke(other, 'vesper', 18)).toBe(0); expect(dirty).toBeGreaterThan(5); expect(await smoke(other, 'daft', 6)).toBeGreaterThan(100); expect(await smoke(strip, 'daft', 6)).toBe(await smoke(other, 'daft', 6));
   } finally { unplug(); }
 }, 20000);
+
+test('the glazed doors face the lanes and leave the open hangars clear', () => {
+  const b = new Build(); build(b, SAYS.map(words => words.length * .6));
+  expect(b.v.every(Number.isFinite)).toBeTrue();
+  expect(b.ix.every(i => i >= 0 && i < b.v.length / 12)).toBeTrue();
+  for (const [i, at] of HANGARS.at.entries()) {
+    let nearest = Infinity;
+    for (let k = 0; k < b.v.length; k += 12) {
+      if (b.v[k + 8] !== WINDOW || Math.abs(b.v[k] - HANGARS.x) > 1) continue;
+      const d = Math.abs(b.v[k + 2] + at);
+      if (d > HANGARS.half) continue;
+      expect(b.v[k + 3]).toBeCloseTo(-1);
+      nearest = Math.min(nearest, d);
+    }
+    expect(Number.isFinite(nearest)).toBeTrue();
+    if (i < 2) expect(nearest).toBeGreaterThan(8);
+    else expect(nearest).toBeLessThan(1);
+  }
+});
 
 test('only the strip has light from masts for its smoke, and the lamps stand in two rows', () => {
   expect(Object.entries(AIRS).filter(([, a]) => a.masts).map(([k]) => k)).toEqual(['strip_dusk']); expect(MASTS.count % 2).toBe(0);

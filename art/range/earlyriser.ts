@@ -17,6 +17,49 @@ const colours = {
 const face: V = [0,.603,-1.942], front = mul(Z,-1);
 const beak: V = [0,2.327,-.597];
 
+function sunrise(p: Press, at: V, s: number, r: number) {
+  p.lathe(body,sign,at,mul(X,s),[[0,r],[0,.0001]],p.count(28,16,8),([,y,z])=>
+    [(910-s*(z-at[2])*102/r)/1024,(584-(y-at[1])*102/r)/1024]);
+}
+
+function coachwork(p: Press) {
+  // The same destination blind reads outwards at each end of the roof.
+  for (const f of sides) {
+    const z = -.016+f*1.843;
+    p.box(body,chrome,[0,1.947,z+.006*f],[1.154,.142,.025],.011);
+    p.skin(body,sign,1,1,(u,v)=>[f*1.125*(u-.5),1.947+.123*(.5-v),z+.021*f],mul(Z,f),
+      (_,u,v)=>[(118-108*v)/1024,(485+508*u)/1024]);
+    if (p.lod<2) for (const s of sides) {
+      const at: V = [s*.68,1.946,z];
+      p.lathe(body,chrome,at,mul(Z,f),[[-.018,.042],[.012,.043],[.018,.033]],12);
+      p.lathe(body,gold,at,mul(Z,f),[[.016,.034],[.032,.028],[.039,.001]],12);
+    }
+  }
+  if (p.lod===2) return;
+  // A single top-mounted wiper clears the bells below the glass.
+  const mount: V = [.328,1.836,-1.699], joint: V = [.568,1.605,-1.724];
+  p.box(body,navy,[.328,1.839,-1.677],[.158,.095,.069],.017);
+  p.tube(body,chrome,mount,plus(mount,Z,-.025),.024,8,true);
+  p.tube(body,steel,plus(mount,Z,-.021),joint,.011);
+  p.tube(body,black,[.497,1.802,-1.698],[.648,1.382,-1.724],.012,6,true);
+  p.tube(body,chrome,joint,plus(joint,Z,.023),.016,8,true);
+  for (const s of sides) {
+    for (const z of [-1.665,-.552])
+      p.box(body,navy,[s*.796,.862,z],[.012,.316,.008]);
+    for (const y of [.792,.967]) {
+      p.box(body,chrome,[s*.805,y,-1.665],[.016,.037,.076],.005);
+      p.tube(body,steel,[s*.819,y-.027,-1.665],[s*.819,y+.027,-1.665],.01,7,true);
+    }
+    p.box(body,black,[s*.797,.945,-.687],[.009,.056,.181],.004);
+    p.box(body,navy,[s*.792,1.026,-1.099],[.021,.016,1.113]);
+    sunrise(p,[s*.796,.95,-1.133],s,.058);
+    for (const f of sides) for (const y of [.936,.964])
+      p.box(body,blue,[s*.795,y,-1.133+f*.191],[.003,.009,.243]);
+    if (!p.lod) for (const z of steps(8,-.53,.53))
+      p.box(body,steel,[s*.802,.538,z-.014],[.011,.01,.063],.002);
+  }
+}
+
 function cab(p: Press) {
   p.box(body,blue,[0,.714,-1.112],[1.576,.072,1.313],.026);
   p.box(body,blue,[0,.846,-1.742],[1.576,.401,.091],.036);
@@ -83,7 +126,7 @@ function cab(p: Press) {
 function alarm(p: Press) {
   const n = p.count(80,44,24);
   p.lathe(body,navy,face,front,[[-.241,.444],[-.216,.487],[-.019,.487],[.017,.462],[.013,.441]],n);
-  for (const z of [-.157,-.119]) p.lathe(body,chrome,face,front,[[z-.006,.486],[z,.495],[z+.008,.487]],n);
+  if (p.lod<2) for (const z of [-.157,-.119]) p.lathe(body,chrome,face,front,[[z-.006,.486],[z,.495],[z+.008,.487]],n);
   p.lathe(body,brass,face,front,[[-.062,.481],[-.032,.501],[.012,.491],[.026,.471],[.018,.447],[.004,.439]],n);
   p.lathe(body,sign,face,front,[[.004,.452],[.004,.0001]],n,([x,y])=>[.5-x*.598,(740-(y-face[1])*612)/1024]);
   for (const s of sides) {
@@ -125,6 +168,7 @@ function twin(p: Press, s: number) {
   p.lathe(body,chrome,centre,axis,[[.107,.201],[.178,.213],[.21,.19],[.227,.103],[.227,.001]],n);
   p.lathe(body,navy,centre,axis,[[.218,.124],[.236,.116],[.241,.002]],n);
   p.lathe(body,brass,centre,axis,[[.232,.091],[.245,.092],[.246,.078]],n);
+  if (p.lod<2) sunrise(p,at(.243,0,0),s,.079);
   if (p.lod<2) for (const a of circle(12)) p.tube(body,dark,at(.2,.158*sin(a),.158*cos(a)),at(.224,.158*sin(a),.158*cos(a)),.012,6,true);
   for (const f of sides) {
     const axes = pitch(f*.598), up = axes[1], out = axes[2], h = (y:number,x=0,z=0) => plus(plus(at(x,0,0),up,y),out,z*f);
@@ -302,7 +346,7 @@ function cock(p: Press) {
 
 await draw({ id:'earlyriser', head:[.638,.625,-1.83], brake:[.659,.551,1.867], colours,
   build(p) {
-    cab(p); alarm(p); bottom(p); cock(p);
+    cab(p); coachwork(p); alarm(p); bottom(p); cock(p);
     for (const s of sides) twin(p,s);
     for (let i=0; i<3; i++) for (let j=0; j<2; j++) for (let k=0; k<(j===1 || i===1 ? 2 : 1); k++) {
       const x = (i-1)*.46, z = .957+.496*j, y = .766+.329*k;

@@ -46,12 +46,42 @@
  },
  "rim": {
   "base": [
-   0.41,
-   0.426,
-   0.388
+   0.94,
+   0.87,
+   0.694
+  ],
+  "roughness": 0.34,
+  "metallic": 0.09,
+  "clearcoat": 0.59
+ },
+ "blue": {
+  "base": [
+   0.024,
+   0.156,
+   0.358
   ],
   "roughness": 0.32,
-  "metallic": 0.62,
+  "metallic": 0,
+  "clearcoat": 0.78
+ },
+ "metal_brass": {
+  "base": [
+   0.958,
+   0.576,
+   0.121
+  ],
+  "roughness": 0.27,
+  "metallic": 1,
+  "clearcoat": 0
+ },
+ "steel": {
+  "base": [
+   0.28,
+   0.312,
+   0.356
+  ],
+  "roughness": 0.33,
+  "metallic": 0.7,
   "clearcoat": 0
  },
  "trim": {
@@ -65,15 +95,15 @@
   "clearcoat": 0,
   "note": "black plastic and rubber"
  },
- "steel": {
+ "milk": {
   "base": [
-   0.28,
-   0.312,
-   0.356
+   0.981,
+   0.94,
+   0.801
   ],
-  "roughness": 0.33,
-  "metallic": 0.7,
-  "clearcoat": 0
+  "roughness": 0.31,
+  "metallic": 0,
+  "clearcoat": 0.64
  },
  "red": {
   "base": [
@@ -84,26 +114,6 @@
   "roughness": 0.38,
   "metallic": 0,
   "clearcoat": 0.42
- },
- "blue": {
-  "base": [
-   0.024,
-   0.156,
-   0.358
-  ],
-  "roughness": 0.32,
-  "metallic": 0,
-  "clearcoat": 0.78
- },
- "milk": {
-  "base": [
-   0.981,
-   0.94,
-   0.801
-  ],
-  "roughness": 0.31,
-  "metallic": 0,
-  "clearcoat": 0.64
  },
  "navy": {
   "base": [
@@ -147,16 +157,6 @@
   "textures": {
    "color": "print.webp"
   }
- },
- "metal_brass": {
-  "base": [
-   0.958,
-   0.576,
-   0.121
-  ],
-  "roughness": 0.27,
-  "metallic": 1,
-  "clearcoat": 0
  },
  "carton": {
   "base": [

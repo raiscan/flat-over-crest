@@ -151,12 +151,25 @@
  },
  "tyre": {
   "base": [
-   0.022,
-   0.022,
-   0.026
+   1,
+   1,
+   1
   ],
   "roughness": 0.69,
   "metallic": 0,
+  "clearcoat": 0,
+  "textures": {
+   "color": "slick.webp"
+  }
+ },
+ "metal_alloy": {
+  "base": [
+   0.38,
+   0.404,
+   0.442
+  ],
+  "roughness": 0.31,
+  "metallic": 1,
   "clearcoat": 0
  },
  "metal_brass": {
@@ -265,9 +278,9 @@
    1,
    1
   ],
-  "roughness": 0.51,
+  "roughness": 0.34,
   "metallic": 0,
-  "clearcoat": 0,
+  "clearcoat": 0.66,
   "textures": {
    "color": "story.webp"
   }
