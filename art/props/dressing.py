@@ -782,8 +782,9 @@ def house(place,barn,lod):
     over=.59 if col else .31
     if col: e+=.14
     slope=(h-e)/z
-    foot=.20
-    m.masonry(0,(foot-1.36)/2,0,2*x+.08,foot+1.36,2*z+.08,STONE,'938a7a',tile=1.9)
+    # The downhill corner of the high pass barn needs another half metre of stone.
+    foot,base=.20,-1.90 if col else -1.36
+    m.masonry(0,(foot+base)/2,0,2*x+.08,foot-base,2*z+.08,STONE,'938a7a',tile=1.9)
 
     # One grid for window heads and sills, so the logs in Fjell end on whole courses.
     course=(e-foot)/11
@@ -937,6 +938,56 @@ def house(place,barn,lod):
             if fjell:
                 f.board(u,low+.017,.194,w+.29,.061,SNOW,'e3e9ee',.12)
 
+    sill,rise=foot+.025,.18
+
+    def stone_step(f,u,w,top,out):
+        # Continue the courses of the foundation under the projecting stone flags.
+        bottom,cap=base+.01,top-.06
+        m.masonry(*f.at(u,(bottom+cap)/2,(out-.03)/2),w,cap-bottom,out-.01,STONE,'938a7a',tile=1.9)
+        f.board(u,top-.03,out,w,.06,CONCRETE,'ab9f8e',out+.18)
+
+    def along_wall(f,u,level,out,count,stone=False):
+        # The last steps turn under the window without reaching further into the road.
+        bottom=base+.01
+        for i in range(count):
+            centre=u-.23*(i+.5)
+            top=level-(i+1)*rise
+            if stone: stone_step(f,centre,.23,top,out)
+            else: f.board(centre,(top+bottom)/2,out,.23,top-bottom,CONCRETE,'a1947c',out+.01)
+
+    def steps(f,u,w,count,run):
+        # The sill sits on solid steps. The hillside hides the lower treads on level plots.
+        f.board(u,sill-rise/2,.12,w,rise,WOOD if jarvi else CONCRETE,'a2927a',.14)
+        if fjell and not barn: u,w=u+.23,w+.46 # a place to rest the skis
+        for i in range(count):
+            top=sill-(i+1)*rise
+            out=.12+(i+1)*run
+            f.board(u,(top+base)/2,out,w,top-base,CONCRETE,'a39885',run+(.08 if i==0 else 0))
+        if count<3: along_wall(f,u-w/2,top,out,3-count)
+
+    def yard_steps(f,u,w,low):
+        # Recess the loading sill into the doorway and stand it above the uphill bank.
+        out=.60 if col else .35 if jarvi else .45
+        landing=low+.025
+        if col:
+            stone_step(f,u,w,landing,out)
+        elif far:
+            f.board(u,(landing+base)/2,out,w,landing-base,CONCRETE,'a1947c',out-.04)
+        else:
+            f.board(u,landing-rise/2,out,w,rise,WOOD if jarvi else CONCRETE,'a2927a',out+.18)
+            top,bottom=landing-rise,base+.01
+            f.board(u,(top+bottom)/2,out,w,top-bottom,CONCRETE,'a1947c',out+.01)
+        if far: return
+        along_wall(f,u-w/2,landing,out,10,stone=col)
+        if col:
+            # A low iron handrail on the exposed flight, leaving the landing clear.
+            def rail(step,height):
+                return f.at(u-w/2-.23*(step+.5),landing-rise*(step+1)+height,out-.05)
+            for i in (0,4,9):
+                m.beam(rail(i,-.025),rail(i,.94),.022,.022,ZINC,iron,sides=5,closed=False)
+            m.beam(rail(-.23,.94),rail(9.23,.94),.029,.029,ZINC,iron,sides=6)
+            if near: m.beam(rail(0,.44),rail(9,.44),.014,.014,ZINC,iron,sides=5,closed=False)
+
     def entrance(f,u,low,w,high,front):
         d=surround(f,u,low,w,high,True)
         top=high-(.40 if barn else .34) if terra and not far else high
@@ -953,8 +1004,10 @@ def house(place,barn,lod):
         door=paint if front else shade(paint,.84)
         f.board(u,y,d,w,hh,WOOD,shade(door,.64) if near else door)
         if far and not (barn and jarvi): return
-        if not far and (barn or not col): # the chalet has a deck and steps of its own
-            f.board(u,low-.196,.285,w+.36,.42,WOOD if jarvi else CONCRETE,'a2927a',.31)
+        if not front: yard_steps(f,u,w+.36,low)
+        elif not far and (barn or not col): # the chalet has a deck and steps of its own
+            if fjell or jarvi: steps(f,u,w+.36,1,.23)
+            else: steps(f,u,w+.36,2,.17)
         if near and not barn:
             # A sheet-metal lamp over a gold glass shade beside the door.
             v=-.777
@@ -1162,6 +1215,7 @@ def house(place,barn,lod):
         awning=[(-width,edge,1.20),(-width,back,over-.03),(width,back,over-.03),(width,edge,1.20)]
         f.panel(awning,SLATE,slates,[(u/1.95,v/1.95) for u,_,v in awning])
         if far:
+            m.masonry(0,(base+.14)/2,-z-.57,span*2+.10,.14-base,1.06,STONE,'9c907c',tile=1.9)
             f.board(0,.074,1.13,span*2+.14,.29,WOOD,trim)
             f.board(0,edge-.05,1.19,span*2+.32,.19,WOOD,trim)
             for s in (-1,1):
@@ -1169,13 +1223,16 @@ def house(place,barn,lod):
                 f.board(s*(span+.78)/2,.84,1.08,span-.74,.32,WOOD,trim)
                 f.panel([(s*span,.84,.0),(s*span,1,.0),(s*span,1,1.1),(s*span,.84,1.1)][::-s],WOOD,trim,[(0,0),(0,1),(1,1),(1,0)])
             return
-        f.board(0,-.12,1.10,span*2+.10,.60,STONE,'9c907c',1.12)
-        f.board(0,.17,1.14,span*2+.18,.087,WOOD,trim,1.17)
+        # Recess the stairs between two stone footings, inside the canopy.
+        gap,outer,deck=.71,span+.05,sill-.088
+        steps(f,0,2*gap,6,.187)
         under=[(u,y-.078,d) for u,y,d in awning]
         f.panel(under[::-1],WOOD,'6d4f36',[(u/1.95,v/1.95) for u,_,v in under[::-1]])
         f.strip(under,awning,WOOD,trim,(.75,.93))
         f.board(0,edge-.054,1.21,span*2+.33,.158,WOOD,trim,.121,free=True)
         for side in (-1,1):
+            m.masonry(side*(outer+gap)/2,(base+deck)/2,-z-.57,outer-gap,deck-base,1.06,STONE,'9c907c',tile=1.9)
+            f.board(side*(outer+gap+.04)/2,(deck+sill)/2,1.14,outer-gap+.04,sill-deck,WOOD,trim,1.17)
             mid=side*(span+.78)/2
             for u in (span,.78):
                 f.board(side*u,edge/2+.10,1.083,.125,edge-.18,WOOD,trim,.148,free=True)
@@ -1189,11 +1246,10 @@ def house(place,barn,lod):
                 u=side*(.81+(span-.84)*(k+.5)/n)
                 f.board(u,.64,1.051,.114 if near else .18,.61,WOOD,trim,.057 if near else 0,free=True)
                 if near: f.board(u,.65,1.063,.163,.29,WOOD,'b48a61')
-        f.board(0,-.05,1.247,1.48,.338,CONCRETE,'aaa192',.24)
 
     def woodpile(f):
         # Short lengths of firewood, end grain out, sheltered by the gable.
-        f.board(0,-.053,.238,1.02,.514,CONCRETE,'8a847a',.25)
+        f.board(0,(base+.204)/2,.238,1.02,.204-base,CONCRETE,'8a847a',.198)
         for j in range(3):
             for k in range(5-j):
                 v=(k-(4-j)/2)*.17
@@ -1207,7 +1263,7 @@ def house(place,barn,lod):
         # Two painted runners propped up by the door. Flat blades curl up at the tips.
         for i in (0,1):
             left,right=[],[]
-            for y,out,w in ((-.07,.286,.059),(.89,.18,.047),(1.71,.073,.065),(1.85,.11,.073),(1.93,.181,.018)):
+            for y,out,w in ((sill-rise,.286,.059),(.89,.18,.047),(1.71,.073,.065),(1.85,.11,.073),(1.93,.181,.018)):
                 u=.838+.155*i+.153*y
                 left.append((u-w,y,out))
                 right.append((u+w,y,out))
@@ -1223,9 +1279,9 @@ def house(place,barn,lod):
         # A vine trained on wires at the warm end of the house.
         bark='795537'
         for j in range(3): f.board(0,.72+j*.61,.07,1.37,.023,ZINC,iron)
-        f.brace(-.03,-.20,-.1,.43,.121,.077,bark,.037)
+        f.brace(.09,base+.05,-.1,.43,.121,.077,bark,.037)
         for s in (-1,1):
-            f.board(s*.68,1,.067,.057,2.05,WOOD,bark,.057)
+            f.board(s*.68,(2.025+base)/2,.067,.057,2.025-base,WOOD,bark,.027)
             f.brace(-.09,.36,s*.53,1.93,.104+s*.01,.047,bark)
         f.brace(.26,1.28,-.43,1.94,.118,.038,bark)
         rng=Random(6 if barn else 29)
@@ -1246,15 +1302,9 @@ def house(place,barn,lod):
                       ((-.26,-1.29,0),(-1,.12,.042),(-.24,.51,.017),(.67,.48,.034),(.93,-.11,.033))]
                 f.panel(leaf,PLAIN,['445329','586a28','8c963c','787e32','54602f'])
 
-    # Under the ridge.
-    def end_wall(f,side):
+    def store_windows(f,centres,low,w,high):
         # Unlit stores under the loft. Narrow slits in the byre, ventilated shutters
         # on the drying barn, and solid shutters on the room where tools are kept.
-        low,high=foot+course*(6 if barn else 4),foot+course*9
-        w=.205 if glen and barn else .72 if barn else 1.04
-        centres=(-z*.52,z*.52) if barn else (side*.37,)
-        holes=[(u-w/2,u+w/2,low,high) for u in centres]
-        cladding(f,z,True,holes)
         for u in centres:
             d=surround(f,u,low,w,high)
             y,hh=(low+high)/2,high-low
@@ -1284,6 +1334,15 @@ def house(place,barn,lod):
                         f.board(u+v*w,y,d+.05,.072,hh,WOOD,trim,.04 if near else 0)
             if near:
                 f.board(u,low-.061,.152,w+.28,.096,CONCRETE if glen or terra else WOOD,trim,.211)
+
+    # Under the ridge.
+    def end_wall(f,side):
+        low,high=foot+course*(6 if barn else 4),foot+course*9
+        w=.205 if glen and barn else .72 if barn else 1.04
+        centres=(-z*.52,z*.52) if barn else (side*.37,)
+        holes=[(u-w/2,u+w/2,low,high) for u in centres]
+        cladding(f,z,True,holes)
+        store_windows(f,centres,low,w,high)
         if not barn and side<0 and not far and (col or terra):
             flower_box(f,centres[0],low-.132)
 
@@ -1354,12 +1413,14 @@ def house(place,barn,lod):
         if near and glen and side>0: woodpile(f)
         if near and barn and side<0:
             # The ladder leans against the sill of the hay door.
-            for s in (-1,1): f.beam((s*.286,-.14,.268),(s*.286,e+.25,.149),.047,WOOD,'ae845b',5)
-            for j in range(10):
+            bottom=base+.04
+            for s in (-1,1): f.beam((s*.286,bottom,.268),(s*.286,e+.25,.149),.047,WOOD,'ae845b',5)
+            for j in range(-5 if col else -3,10):
                 at=.24+j*.298
-                f.beam((-.30,at,.269-.039*at),(.30,at,.269-.039*at),.035,WOOD,'c9a477',5)
+                out=.149+.119*(e+.25-at)/(e+.25-bottom)
+                f.beam((-.30,at,out),(.30,at,out),.035,WOOD,'c9a477',5)
 
-    # Each long wall has two windows. The red barn has big doors on both sides.
+    # Two windows flank each entrance. The red barn opens onto a raised loading dock at the back.
     low=foot+3*course
     high=foot+(8 if barn else 9)*course
     w=(.92 if jarvi else .85) if barn else (.98 if col else .84)
@@ -1371,21 +1432,29 @@ def house(place,barn,lod):
         front=side<0
         holes=[(v-w/2,v+w/2,low,high) for v in (-at,at)]
         if front or (jarvi and barn):
-            holes.append((-dw/2,dw/2,foot,top))
-            entrance(f,0,foot,dw,top,front)
-        elif glen or col:
+            threshold,head=(foot,top) if front else (.76,2.49)
+            holes.append((-dw/2,dw/2,threshold,head))
+            entrance(f,0,threshold,dw,head,front)
+        elif barn and (glen or col):
             # A smaller ledged door to the yard, just beside the centre.
             a=.22 if glen else -.15
-            holes.append((a-.443,a+.443,foot,2.12))
-            d=surround(f,a,foot,.886,2.12,True)
-            f.board(a,1.16,d,.886,1.92,WOOD,shade(paint,.84))
+            threshold=.52
+            y=threshold+.96
+            holes.append((a-.443,a+.443,threshold,threshold+1.92))
+            d=surround(f,a,threshold,.886,threshold+1.92,True)
+            f.board(a,y,d,.886,1.92,WOOD,shade(paint,.84))
             if near:
-                f.brace(a-.35,.53,a+.35,1.79,d+.055,.11,paint,.048)
+                f.brace(a-.35,y-.63,a+.35,y+.63,d+.055,.11,paint,.048)
                 for k in (-1,1):
-                    f.board(a,1.16+.675*k,d+.059,.87,.127,WOOD,paint,.07)
-                    f.board(a-.31,1.16+.675*k,d+.073,.33,.036,ZINC,iron)
-                f.board(a+.35,1.12,d+.064,.08,.16,ZINC,iron,.06)
-                f.board(a,.0,.31,1.11,.432,CONCRETE,'a1947c',.35)
+                    f.board(a,y+.675*k,d+.059,.87,.127,WOOD,paint,.07)
+                    f.board(a-.31,y+.675*k,d+.073,.33,.036,ZINC,iron)
+                f.board(a+.35,y-.04,d+.064,.08,.16,ZINC,iron,.06)
+            yard_steps(f,a,1.11,threshold)
+        elif glen or col:
+            # On the small houses the bank can reach almost a metre up the back.
+            bottom=foot+4*course
+            holes.append((-.52,.52,bottom,high))
+            store_windows(f,(0,),bottom,1.04,high)
         elif terra and not far: vine(f)
         elif fjell and near: woodpile(f)
         cladding(f,x,False,holes)
