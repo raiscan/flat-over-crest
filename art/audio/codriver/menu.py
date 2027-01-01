@@ -14,32 +14,35 @@ import soundfile as sf
 
 import words
 from ears import HOP, RATE, Ears, bare, cut, level, measure, tighten
-from make import CACHE, HERE, OUT, RUDE, tick
+from make import CACHE, HERE, OUT, RUDE, encode, tick
 from radio import loudness
 from speak import allowed, left, speak, used
 from voices import VOICES, Voice
 
 SCENE = ('{who}, off duty now, kneels beside a six-year-old child who is just learning to read, and reads the words on a game\'s menu aloud with the child. Close by, quiet room, no shouting at all. Warm, friendly, a smile in the voice; '
          'every word clear, whole and unhurried, natural accent, falling at the end. A full second of silence between two lines, nothing added. Never a narrator, never an advertisement.')
-LEVEL = -18.0; MANY = {'word': 10, 'lesson': 4, 'name': 5}; BITRATE = '32k'; MOST = 8_500_000      # bytes for all banks of a voice together
+LEVEL = -18.0; MANY = {'word': 10, 'lesson': 4, 'name': 5}; MOST = 11_500_000      # bytes for all banks of a voice together
 # said as in their own country, and where the recogniser knows the language, listened to in it
-ABROAD = {'Järvilinna': 'fi', 'Kultaharju': 'fi', 'Norrfjäll': 'sv', 'Vintermyra': 'sv', 'Col des Aigles': 'fr', "Pas de l'Orage": 'fr', 'Trophée': 'fr', 'Serra do Pó': 'pt', 'Terra Rossa': 'it', 'Dorata': 'it', 'Lama': 'it', 'Dado': 'it', 'Bock': 'de',
+ABROAD = {'Järvilinna': 'fi', 'Kultaharju': 'fi', 'Norrfjäll': 'sv', 'Vintermyra': 'sv', 'Col des Aigles': 'fr', "Pas de l'Orage": 'fr', 'Trophée': 'fr', 'Serra do Pó': 'pt', 'Terra Rossa': 'it', 'Dorata': 'it', 'Lama': 'it', 'Dado': 'it', 'Centopiedi': 'it', 'Millepiedi': 'it', 'Sbuffo': 'it', 'Pietrisco': 'it', 'Soprabito': 'it', 'Organetto': 'it', 'Margherita': 'it', 'Givre': 'fr', 'Bousculade': 'fr', 'Bock': 'de',
           'Fubuki': 'ja', 'Oni': 'ja', 'Hanamori': 'ja', 'Kitsune Pass': 'ja', 'Baram': 'ko', 'Eldvik': 'is', 'Svartidal': 'is', 'Tembo Plains': 'sw', 'Kiboko Ford': 'sw'}
 SPEAKS = {'fi': 'Finnish', 'sv': 'Swedish', 'fr': 'French', 'pt': 'Portuguese', 'it': 'Italian', 'de': 'German', 'ja': 'Japanese', 'ko': 'Korean', 'is': 'Icelandic', 'sw': 'Swahili'}; LISTENS = ('fi', 'sv', 'fr', 'pt', 'it', 'de')
-MADEUP = re.compile('Glen Corrie|Lotta Speed|Sid Ways|Mudwina|Axel Grease|Hans Brake|Gran Torque|Pip$|Tarn$|Carrick')      # nobody knows how to spell them
+MADEUP = re.compile('Glen Corrie|Lotta Speed|Sid Ways|Mudwina|Axel Grease|Hans Brake|Gran Torque|Pip$|Tarn$|Carrick|The prize is the|Brushweiler|Crocula|Rallysaurus|Veikko|Dafter|Parp$|Dai$|Ben Slippy')      # nobody knows how to spell them
 
 
 def written(text):
     """what a recogniser and a menu may spell differently is the same"""
     t = ''.join(c for c in unicodedata.normalize('NFD', text.lower().replace('’', "'").replace("'", '').replace('co-dr', 'codr')) if not unicodedata.combining(c)); t = re.sub(r'[^a-z0-9]+', ' ', t).strip().replace('twenty five', '25').replace('rock it', 'rocket')
     n = {'one': '1', 'two': '2', 'to': '2', 'too': '2', 'three': '3', 'four': '4', 'for': '4', 'five': '5', 'six': '6', 'seven': '7', 'eight': '8', 'nine': '9', 'ten': '10', 'first': '1st', 'second': '2nd', 'third': '3rd', 'fourth': '4th', 'forth': '4th', 'fifth': '5th', 'sixth': '6th', 'seventh': '7th', 'eighth': '8th', 'twentyfive': '25',
-         'tyre': 'tire', 'tyres': 'tires', 'colour': 'color', 'colours': 'colors', 'centre': 'center', 'grey': 'gray', 'metres': 'meters', 'licence': 'license', 'nought': 'naught', 'ok': 'okay', 'pooh': 'poo', 'dynos': 'dinos', 'whoopie': 'whoopee', 'whoopy': 'whoopee', 'flic': 'flick', 'horne': 'horn', 'won': '1', 'past': 'passed', 'reign': 'rain', 'break': 'brake', 'breaks': 'brakes', 'wetmore': 'wetmoor', 'more': 'moor'}
+         'tyre': 'tire', 'tyres': 'tires', 'colour': 'color', 'colours': 'colors', 'centre': 'center', 'grey': 'gray', 'metres': 'meters', 'licence': 'license', 'nought': 'naught', 'ok': 'okay', 'pooh': 'poo', 'dynos': 'dinos', 'whoopie': 'whoopee', 'whoopy': 'whoopee', 'flic': 'flick', 'horne': 'horn', 'won': '1', 'past': 'passed', 'reign': 'rain', 'break': 'brake', 'breaks': 'brakes', 'wetmore': 'wetmoor', 'more': 'moor',
+         'kilometres': 'kilometers', 'twostep': '2step', 'leek': 'leak', 'leeks': 'leaks', 'hare': 'hair', 'flatpack': 'flatpak', 'soul': 'sole', 'soultrader': 'soletrader', 'crock': 'croc', 'seti': 'settee', 'dai': 'die', 'hi': 'high', 'see': 'c'}
     return re.sub(r'(.)\1+', r'\1', ''.join(n.get(w, w) for w in t.split()))      # "Goooal!"
 
 
 # where his accent leads others astray: how it has to sound
 HINTS = {'rally': '"rally" rhymes with "Sally"', 'bend': '"bend" has the short e of "bed"', 'horn': '"horn" begins with a clearly breathed h', 'lake': '"lake" rhymes with "cake", long and clear', 'race': '"race" rhymes with "face", long and clear', 'brake': '"brake" rhymes with "cake"', 'metal': '"metal" rhymes with "kettle"',
-         'lamps': '"lamps" has the open a of "cat"', 'eighth': '"eighth" is a long "ay" and then a clear t and th', 'Oni': '"Oni" is said "OH-nee"', 'won': '"won it" is said "wun it"'}
+         'lamps': '"lamps" has the open a of "cat"', 'eighth': '"eighth" is a long "ay" and then a clear t and th', 'Oni': '"Oni" is said "OH-nee"', 'won': '"won it" is said "wun it"',
+         'medal': '"medal" rhymes with "pedal", with a soft d and never a t', '^hill': '"hill" is short, as in "ill", and not "he will"', 'kettle': '"kettle" has the short e of "bed"', 'mouse': '"mouse" rhymes with "house"', 'room': '"room" has a long oo', '^place': '"place" rhymes with "face"', 'Fabian': '"Fabian" is said "FAY-bee-un"', 'Torque': '"Torque" rhymes with "fork"',
+         'Veikko': '"Veikko" is a Finnish name and said "VAY-koh"'}
 
 
 def alike(heard, text): return SequenceMatcher(None, written(heard), written(text), False).ratio()
@@ -136,7 +139,7 @@ def main():
         to.mkdir(parents=True, exist_ok=True); x = np.zeros(int(0.35 * RATE)); q = tick(); at = int(0.1 * RATE) - len(q) // 2; x[at:at + len(q)] = q; parts, n, places = [x], len(x), {}
         for k, t in good.items(): y = sound(k, t); places[k] = [round(n / RATE, 4), round(len(y) / RATE, 4)]; gap = np.zeros(int(0.03 * RATE)); parts += [y, gap]; n += len(y) + len(gap)
         parts.append(np.zeros(int(0.15 * RATE))); wav = CACHE / f'words-{a.voice}.wav'; sf.write(wav, np.concatenate(parts).astype(np.float32), RATE, subtype='FLOAT')
-        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-threads', '1', '-i', str(wav), '-ar', str(RATE), '-ac', '1', '-codec:a', 'libmp3lame', '-b:a', BITRATE, '-compression_level', '0', '-map_metadata', '-1', '-fflags', '+bitexact', str(to / 'voice-words.mp3')], check=True); wav.unlink()
+        encode(wav, to / 'voice-words.mp3', RATE); wav.unlink()
         (CACHE / f'words-{a.voice}.json').write_text(json.dumps(places)); sheet = json.loads((to / 'codriver.json').read_text()); sheet['voice-words'] = places; (to / 'codriver.json').write_text(json.dumps(sheet, separators=(',', ':'), ensure_ascii=False) + '\n')
 
     # the finished file, as the game gets it

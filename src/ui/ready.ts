@@ -116,7 +116,7 @@ export class ReadyScreen implements Screen {
         if (ride().bikes.length > 1) return inShed(ride().bike) ? 'No medals for a bike from the shed. Choose another bike here.' : 'Choose a bike for this hill.';
         return ride().kind === 'On loan' ? 'Borrow the Conker for free. You can win medals on it.' : 'This is your only bike for the hills.';
       }, () => this.change(1, 1)),
-      card('', 'Ghost', [icon('ghost', 'pic ghost'), this.ghost], () => 'Ghost ' + this.ghost.textContent,
+      card('', 'Ghost', [icon('ghost', 'pic ghost'), this.ghost], () => 'Ghost · ' + this.ghost.textContent,
         () => inShed(ride().bike) ? 'Shed bikes ride alone.' : 'Race your best ride when you have one.', () => this.change(2, 1)),
       this.roadCards[3]!,
     ];

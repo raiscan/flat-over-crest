@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import type { VoiceSheet } from '../../src/audio/voice.ts';
 import { assemble } from '../../src/shared/book.ts';
-import { calls, encodeRadio, hasLame, RADIO_RATE, sameTake } from '../../tools/recordings.ts';
+import { calls, encodeRadio, hasLame, RADIO_RATE, recording, sameTake } from '../../tools/recordings.ts';
 
 const dir = 'assets/audio/voices/rory/', read = (name: string) => readFileSync(dir + name + '.mp3');
 const group = (name: string) => name.includes('glen') ? 'home.mp3' : 'away.mp3';
@@ -64,4 +64,9 @@ if (hasLame()) test('the radio keeps the level of the low and high parts of a vo
     const x = new Int16Array(Uint8Array.from(p.stdout).buffer); let sum = 0; for (const v of x) sum += v * v; return 10 * Math.log10(sum / x.length);
   };
   for (const band of ['lowpass=1000', 'highpass=1000,lowpass=3300']) expect(Math.abs(loud(packed, band) - loud(studio, band))).toBeLessThan(0.7);
+});
+
+test('the build knows every bank of every voice: one it does not know makes the game 40 MB bigger', () => {
+  const root = 'assets/audio/voices/';
+  for (const f of new Bun.Glob('*/voice-*.mp3').scanSync(root)) if (!f.endsWith('/voice-words.mp3')) expect(recording(readFileSync(root + f)), f).not.toBeNull();
 });

@@ -14,7 +14,8 @@ import { makePack, plainOf } from '../src/shared/letters.ts';
 import { CIRCUITS, DUST, CO_DRIVERS, PLACES, type PlaceId } from '../src/contracts.ts';
 import { commonBanks } from '../src/audio/library.ts';
 import { factsOf } from '../src/shared/places.ts';
-import { calls, hasLame, radio } from './recordings.ts';
+import { VOICE_WORDS } from '../src/audio/voice.ts';
+import { calls, encodeRadio, hasLame, radio, RADIO_RATE, READER_TOP } from './recordings.ts';
 import { arrange, tour, wardrobe } from './books.ts';
 import { GROUNDS } from '../src/gfx/places.ts';
 import { kindsOf } from '../src/stage/species.ts';
@@ -47,6 +48,7 @@ for (const p of PLACES) {
   const facts = factsOf(p);
   for (const n of [facts?.bed ?? p, facts?.heard?.clip]) if (n) add('audio/' + n + '.mp3');
 }
+for (const old of ['menu', 'results']) known.add(`audio/${old}.mp3`); // the game plays its own scores there now; these are only kept to compare
 const SET = /_(col|nrh|nrm|ra|mat|base|gain)\.(webp|jpg|png)$/;
 let all = walk(A).filter(f => /^ground\//.test(f) && SET.test(f) ? stands.has(f.replace(SET, '')) : !known.has(f) || stands.has(f));
 const places = (f: string) => [...stands.get(f) ?? []].join('-');
@@ -83,6 +85,7 @@ for (const f of all.filter(f => /^audio\/voices\/[^/]+\/codriver\.json$/.test(f)
     entries[dir + 'radio.json'] = JSON.stringify(encoded.cuts);
     for (const name of Object.keys(encoded.cuts)) recorded.add(dir + name + '.mp3');
     books[dir + 'radio.mp3'] = encoded.bytes;
+    if (sheet[VOICE_WORDS]) { const words = dir + VOICE_WORDS + '.mp3'; recorded.add(words); books[words] = await encodeRadio(take(VOICE_WORDS), RADIO_RATE, READER_TOP); }
     continue;
   }
   const bank = await calls(sheet, take, n => 'calls-' + tour(n.split('-')[1]) + '.mp3');

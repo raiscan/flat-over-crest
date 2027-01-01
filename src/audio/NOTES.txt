@@ -62,7 +62,7 @@ Music across the menus and results (menu-music.ts, garage-music.ts, shed-music.t
 - Play together (two-music.ts): 40 bars at 119.88 BPM in E minor/Dorian, pumping electro-funk trading the theme between chord chops and warm plucks.
 - Results (results-music.ts): 2-bar opening fanfare into a 24-bar looping body at 105.13 BPM in A minor/Dorian with swung sixteenths, 186/280 ms stereo echoes and a singing lead with delayed vibrato.
 - Each builds its kit once per context and runs on a shared audio clock with effects ringing across bar one. All route through the music bus for volume and ducking.
-- The previous menu.mp3 and results.mp3 stay on disk for comparison until retired.
+- The previous menu.mp3 and results.mp3 stay on disk for comparison until retired. The build leaves them out.
 
 Delivered
 - Road and place beds, driving and interface effects, menu and results music.
@@ -76,14 +76,20 @@ The co-driver
   speak() lays the switch around a message and the open line's hiss under it.
 - prepare(place, stageId) decodes voice-<stageId>.mp3 (every call that stage
   can make, whole) and lets go of the one before. A stage without a bank gets
-  voice-random.mp3. voice-common.mp3 (every single clip, remarks, switch,
+  voice-random.mp3. The other way of a stage gets both, its own and voice-random:
+  nobody has recorded it, and together they have most of its calls whole
+  (roadBanks). voice-common.mp3 (every single clip, remarks, switch,
   hiss) is always there, so a late or missing bank costs style, not words.
 - With ffmpeg and libmp3lame the finished game gives each co-driver one MP3 at
   24 kbit/s (RADIO_RATE in tools/recordings.ts). Every frame has the same size
   and borrows nothing from its neighbours, so reel.ts can take out just the
   frames for the road. The page reads the tick before gathering the samples and
   allows for the decoder's lead at every join.
-  Greetings and the menu reader stay separate. Build with --mp3 to keep the
+  Greetings and the menu reader stay separate. The menu reader is encoded the
+  same way, up to READER_TOP, and WordBook decodes only the lines of the page
+  that is read. A text without a recording of its own is put together from its
+  parts (spoken in shared/words.ts). bun tools/unsaid.ts walks through every
+  menu and lists what nobody has recorded yet. Build with --mp3 to keep the
   original frames. Live source always uses the original recordings.
 - Voice banks are decoded at 24 kHz, half the memory of 48 kHz.
 - On the original tagged MP3s, Chromium 157 leaves no leading silence and

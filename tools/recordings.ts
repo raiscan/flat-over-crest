@@ -15,7 +15,7 @@ import { once } from './lighter.ts';
  */
 const FRAME = 0.036, HEAD = 13, SIZE = 144, DATA = SIZE - HEAD;
 const sizes = [0, 36, 72, 108, 144, 180, 216, 252, 288, 360, 432, 504, 576, 648, 720];
-function recording(b: Buffer) {
+export function recording(b: Buffer) {
   // 20 bytes of ID3, one Info frame at 40 kbit/s, encoder delay 576. Leave another format alone.
   if (b.length < 200 || b.toString('ascii', 33, 37) !== 'Info' || (b.readUInt16BE(174) >> 4) !== 576 || (b.length - 200) % SIZE) return null;
   const frames = b.subarray(200), count = frames.length / SIZE, sound = Buffer.alloc(count * DATA);
@@ -148,11 +148,13 @@ export function hasLame(): boolean {
   return !!Bun.which('ffmpeg') && /\blibmp3lame\b/.test(Bun.spawnSync(['ffmpeg', '-v', 'error', '-encoders']).stdout.toString());
 }
 
-/** Every frame has the same size and stands on its own, or no stretch could be taken out. */
-export function encodeRadio(mp3: Uint8Array, rate: number) {
+/** the menu reader is not on the radio: nothing above so many Hz, which keeps the s and the f */
+export const READER_TOP = 7600;
+/** Every frame has the same size and stands on its own, or no stretch could be taken out. `top`: nothing above so many Hz. */
+export function encodeRadio(mp3: Uint8Array, rate: number, top = 3800) {
   const command = ['ffmpeg', '-v', 'error', '-threads', '1', '-filter_threads', '1', '-f', 'mp3', '-i', '-',
     '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', '-c:a', 'libmp3lame', '-ar', '16000',
-    '-ac', '1', '-compression_level', '0', '-reservoir', '0', '-cutoff', '3800', '-b:a', rate + 'k', '-id3v2_version', '0', '-write_xing', '0', '-f', 'mp3', '-'];
+    '-ac', '1', '-compression_level', '0', '-reservoir', '0', '-cutoff', String(top), '-b:a', rate + 'k', '-id3v2_version', '0', '-write_xing', '0', '-f', 'mp3', '-'];
   return once(command, [mp3], () => {
     const p = Bun.spawnSync(command, { stdin: mp3, maxBuffer: mp3.length * 2 });
     if (p.exitCode || !p.stdout.length) throw Error('could not encode the radio: ' + p.stderr.toString().slice(0, 240));

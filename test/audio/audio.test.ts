@@ -65,9 +65,9 @@ describe('audio assets', () => {
         for (const [key, [start, duration]] of Object.entries(slices)) { expect(start, `${who} ${key}`).toBeGreaterThanOrEqual(0); expect(duration, `${who} ${key}`).toBeGreaterThan(0.03); }
         const file = Bun.file(`${folder}/${bank}.mp3`);
         expect(file.size, `${who} ${bank}`).toBeGreaterThan(20_000);
-        bytes += file.size;
+        if (bank === 'voice-words') expect(file.size).toBeLessThanOrEqual(5_200_000); else bytes += file.size; // the finished game has three quarters of both
       }
-      expect(bytes, who).toBeLessThanOrEqual(8_600_000); // Rory reads the menu, too
+      expect(bytes, who).toBeLessThanOrEqual(7_200_000);
       expect(Bun.file(`${folder}/hello.mp3`).size, who).toBeGreaterThan(8_000);
       expect(Bun.file(`${folder}/hello.mp3`).size, who).toBeLessThan(90_000);
     }

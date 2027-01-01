@@ -127,7 +127,7 @@ class Studio:
 
     def __init__(self, name):
         self.voice = Voice(name); self.name = name; self.leads = {}; self.sent = {}; self.before = json.loads((HERE / 'before.json').read_text()); self.takes = Takes(self.voice); self.ears = Ears(CACHE / f'heard-{name}.json', 'fi' if self.voice.finnish else 'en')
-        self.stages = words.fixed(); self.random = list(words.blocks(RANDOM_SECONDS)); self.keys = list(dict.fromkeys([*(k for ks in self.stages.values() for k in ks), *self.random, *words.SINGLES, *words.LINES]))
+        self.stages = words.fixed(); self.random = [*words.blocks(RANDOM_SECONDS), *words.AWAY]; self.keys = list(dict.fromkeys([*(k for ks in self.stages.values() for k in ks), *self.random, *words.SINGLES, *words.LINES]))
 
     def sound(self, key, t, radio=None):
         """the take as the game gets it"""
@@ -194,14 +194,33 @@ def tick():
     n = int(0.003 * RATE); t = (np.arange(n) - n // 2) / RATE; return 0.8 * np.cos(2 * np.pi * 900 * t) * np.hanning(n)
 
 
+def encode(wav, mp3, rate=BANK_RATE, bits=BITRATE):
+    """LAME begins 576 samples late and its tag says so. Newer builds of ffmpeg write 47 there, for the same sound: then a browser leaves 529 more in front, and tools/recordings.ts does not know the file"""
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-threads', '1', '-i', str(wav), '-ar', str(rate), '-ac', '1', '-codec:a', 'libmp3lame', '-b:a', bits, '-compression_level', '0', '-map_metadata', '-1', '-fflags', '+bitexact', str(mp3)], check=True)
+    b = bytearray(mp3.read_bytes()); at = b.index(b'Info') + 141; tag = int.from_bytes(b[at:at + 3], 'big'); assert tag >> 12 in (47, 576), tag >> 12; b[at:at + 3] = (576 << 12 | tag & 4095).to_bytes(3, 'big'); mp3.write_bytes(b)
+
+
 def pack(name, clips, sheet, to):
     """one bank. The file in between lies with the voice: another one may be packing the same stage at this very moment"""
     x = np.zeros(int(0.35 * RATE)); k = tick(); at = int(0.1 * RATE) - len(k) // 2; x[at:at + len(k)] = k; parts, n = [x], len(x); sheet[name] = {}
     for key, y in clips.items():
         sheet[name][key] = [round(n / RATE, 4), round(len(y) / RATE, 4)]; gap = np.zeros(int(0.05 * RATE) + -(n + len(y)) % 24); parts += [y, gap]; n += len(y) + len(gap)
     parts.append(np.zeros(int(0.15 * RATE))); wav = to / f'{name}.part.wav'; sf.write(wav, np.concatenate(parts).astype(np.float32), RATE, subtype='FLOAT')
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(wav), '-ar', str(BANK_RATE), '-ac', '1', '-codec:a', 'libmp3lame', '-b:a', BITRATE, '-compression_level', '0', '-map_metadata', '-1', '-fflags', '+bitexact', str(to / f'{name}.mp3')], check=True); wav.unlink()
+    encode(wav, to / f'{name}.mp3'); wav.unlink()
     return n / RATE, (to / f'{name}.mp3').stat().st_size
+
+
+def append(name, clips, sheet, to):
+    """a few more at the end of a bank that stays as it is, frame for frame: every frame is 36 ms and 144 bytes, after 200 bytes of tags. Who was appended before goes, so this can be done again"""
+    file = to / f'{name}.mp3'; old = file.read_bytes(); gap, frame, size, tags = 0.1, 0.036, 144, 200; there = sheet[name]
+    if (again := [there.pop(k)[0] for k in clips if k in there]): first = round((min(again) - gap) / frame); assert all(at < first * frame for at, _ in there.values()), 'not at the end'; old = old[:tags + first * size]
+    parts, places, n = [np.zeros(int(gap * RATE))], {}, int(gap * RATE)
+    for k, y in clips.items(): places[k] = (n / RATE, len(y) / RATE); rest = np.zeros(int(0.05 * RATE) + -(n + len(y)) % 24); parts += [y, rest]; n += len(y) + len(rest)
+    wav = to / f'{name}.part.wav'; more = to / f'{name}.part.mp3'; sf.write(wav, np.concatenate([*parts, np.zeros(int(0.15 * RATE))]).astype(np.float32), RATE, subtype='FLOAT')
+    encode(wav, more); new = more.read_bytes(); wav.unlink(); more.unlink()
+    assert old[33:37] == new[33:37] == b'Info' and (len(old) - tags) % size == (len(new) - tags) % size == 0; start = (len(old) - tags) // size * frame
+    out = bytearray(old + new[tags:]); out[41:45] = ((len(out) - tags) // size).to_bytes(4, 'big'); out[45:49] = (len(out) - 20).to_bytes(4, 'big'); out[174:177] = new[174:177]      # how many frames, how many bytes, the delay and the silence after the last one
+    file.write_bytes(out); there.update({k: [round(start + at, 4), round(s, 4)] for k, (at, s) in places.items()}); return n / RATE, len(out)
 
 
 def sounds(studio, got):

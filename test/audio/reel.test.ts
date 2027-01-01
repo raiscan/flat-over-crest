@@ -2,8 +2,8 @@ import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { packets, select } from '../../src/audio/packets.ts';
 import { trim } from '../../src/audio/reel.ts';
-import { VoiceBanks, type VoiceSheet } from '../../src/audio/voice.ts';
-import { hasLame, radio } from '../../tools/recordings.ts';
+import { VOICE_WORDS, VoiceBanks, WordBook, type VoiceSheet } from '../../src/audio/voice.ts';
+import { encodeRadio, hasLame, radio, RADIO_RATE, READER_TOP } from '../../tools/recordings.ts';
 
 function track(rate = 24, frames = 40) {
   const size = rate * 4.5, bytes = new Uint8Array(frames * size);
@@ -48,17 +48,23 @@ test('the raw tick corrects every join, and a decoder that stops early only lose
 });
 
 const root = 'assets/audio/voices/rory/', read = (name: string) => readFileSync(root + name + '.mp3');
+const decode = (data: Uint8Array) => {
+  const p = Bun.spawnSync(['ffmpeg', '-v', 'error', '-threads', '1', '-filter_threads', '1', '-f', 'mp3', '-i', '-', '-ar', '24000', '-f', 'f32le', '-'], { stdin: data, maxBuffer: 128e6 });
+  expect(p.exitCode).toBe(0);
+  return new Float32Array(p.stdout.buffer, p.stdout.byteOffset, p.stdout.byteLength / 4);
+};
+/** how alike two sounds are from `from` to `to` seconds after x in one and y in the other: 1 is the same */
+const alike = (one: Float32Array, x: number, two: Float32Array, y: number, from: number, to: number) => {
+  let xx = 0, yy = 0, xy = 0;
+  for (let i = Math.round(from * 24000); i < Math.round(to * 24000); i++) { const l = one[x + i], r = two[y + i]; xx += l * l; yy += r * r; xy += l * r; }
+  return xy / Math.sqrt(xx * yy);
+};
 if (hasLame()) test('a road added in the middle leaves the other cuts pointing at the same calls, each to its last syllable', async () => {
   const sheet: VoiceSheet = JSON.parse(readFileSync(root + 'codriver.json', 'utf8'));
   const [a, b, c] = ['voice-glen-1', 'voice-glen-2', 'voice-jarvi-1'];
   const make = (names: string[]) => radio(Object.fromEntries(names.map(n => [n, sheet[n]])), read);
   const before = (await make([a, c]))!, after = (await make([c, b, a]))!;
   expect((await make([a, b, c]))!.bytes).toEqual(after.bytes);
-  const decode = (data: Uint8Array) => {
-    const p = Bun.spawnSync(['ffmpeg', '-v', 'error', '-threads', '1', '-filter_threads', '1', '-f', 'mp3', '-i', '-', '-ar', '24000', '-f', 'f32le', '-'], { stdin: data, maxBuffer: 32e6 });
-    expect(p.exitCode).toBe(0);
-    return new Float32Array(p.stdout.buffer, p.stdout.byteOffset, p.stdout.byteLength / 4);
-  };
   for (const book of [before, after]) {
     const all = packets(book.bytes);
     for (const name of Object.keys(book.cuts)) {
@@ -73,19 +79,40 @@ if (hasLame()) test('a road added in the middle leaves the other cuts pointing a
         const [to, length] = book.sheet[name][key];
         expect(length).toBe(seconds);
         const x = Math.round(at * 24000), y = Math.round(to * 24000) + tick - 2400;
-        const fits = (from: number) => {
-          let xx = 0, yy = 0, xy = 0;
-          for (let i = Math.round(from * 24000); i < Math.round(seconds * 24000); i++) {
-            const l = original[x + i], r = data[y + i];
-            xx += l * l; yy += r * r; xy += l * r;
-          }
-          return xy / Math.sqrt(xx * yy);
-        };
+        const fits = (from: number) => alike(original, x, data, y, from, seconds);
         expect(fits(0), name + ' ' + key).toBeGreaterThan(0.9);
         expect(fits(seconds - 0.06), name + ' the end of ' + key).toBeGreaterThan(0.8); // another build of the encoder comes to .82 for a whole call; the same one with its last 30 ms gone to .72
       }
     }
   }
+}, 30000);
+
+if (hasLame()) test('the menu reader decodes only the lines of a page, each from its first sound to its last', async () => {
+  const g = globalThis as any, saved = [g.__PACKS__, g.__FILES__, g.OfflineAudioContext], sizes: number[] = [];
+  const words = (JSON.parse(readFileSync(root + 'codriver.json', 'utf8')) as VoiceSheet)[VOICE_WORDS], studio = read(VOICE_WORDS), small = await encodeRadio(studio, RADIO_RATE, READER_TOP), original = decode(studio);
+  expect(small.length).toBeLessThan(studio.length * 0.76);
+  try {
+    g.__PACKS__ = { 'audio/voices/rory/radio.json': 'index.txt' };
+    g.__FILES__ = { 'audio/voices/rory/codriver.json': '=' + JSON.stringify({ [VOICE_WORDS]: words }), [`audio/voices/rory/${VOICE_WORDS}.mp3`]: Buffer.from(small).toString('base64') };
+    g.OfflineAudioContext = class { async decodeAudioData(b: ArrayBuffer) { sizes.push(b.byteLength); const data = decode(new Uint8Array(b)); return { sampleRate: 24000, length: data.length, copyFromChannel(out: Float32Array, _: number, at: number) { out.set(data.subarray(at, at + out.length)); } }; } };
+    let tick = 0; for (let i = 0; i < 6000; i++) if (Math.abs(original[i]) > Math.abs(original[tick])) tick = i;
+    const soft = (x: Float32Array) => x.map((_, i) => i < 4 ? 0 : x[i] + x[i - 1] + x[i - 2] + x[i - 3] + x[i - 4]), studioSoft = soft(original); // an s has most of its strength above what the smaller file keeps
+    const reader = new WordBook(), keys = Object.keys(words), some = keys.filter((_, i) => i % 9 === 0 || i === keys.length - 1);
+    const said = await reader.say(paper, [...some, 'nobody has ever said this']);
+    expect(said.length).toBe(some.length); expect(sizes.length).toBe(1); expect(sizes[0]).toBeLessThan(small.length / 5);
+    const data = soft(said[0].buffer.getChannelData(0));
+    let sum = 0;
+    some.forEach((key, i) => {
+      const [at, seconds] = words[key], { buffer, from } = said[i], x = Math.round(at * 24000) + tick - 2400, y = Math.round(from * 24000);
+      expect(buffer).toBe(said[0].buffer); expect(said[i].seconds).toBe(seconds); expect(y + seconds * 24000).toBeLessThanOrEqual(data.length + 1);
+      // another rate, so up to one sample beside it; an s is half noise
+      const like = Math.max(...[-1, 0, 1].map(d => alike(studioSoft, x, data, y + d, 0.001, seconds - 0.001))); expect(like, key).toBeGreaterThan(0.75); sum += like;
+      const loud = (sound: Float32Array, at: number) => Math.sqrt(sound.subarray(at, at + 2400).reduce((n, v) => n + v * v, 0)), last = Math.round(seconds * 24000) - 2400;
+      for (const at of [0, last]) { const ratio = loud(data, y + at) / loud(studioSoft, x + at); expect(ratio, `${key} at ${at}`).toBeGreaterThan(0.6); expect(ratio, `${key} at ${at}`).toBeLessThan(1.6); }
+    });
+    expect(sum / some.length).toBeGreaterThan(0.95);
+    expect(await reader.say(paper, ['nobody has ever said this'])).toEqual([]);
+  } finally { [g.__PACKS__, g.__FILES__, g.OfflineAudioContext] = saved; }
 }, 30000);
 
 /** what a browser makes of these frames: silence, and the tick where it belongs */
