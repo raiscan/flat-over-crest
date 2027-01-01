@@ -1,5 +1,6 @@
 import type { Ground, StageData, StageSpec } from '../contracts.ts';
 import { hillById } from '../shared/climb.ts';
+import { isStrip } from '../shared/strip.ts';
 import { hillRoad } from '../stage/climb.ts';
 import { referenceTime } from '../sim/index.ts';
 import { spawnWorker } from '../shared/files.ts';
@@ -13,6 +14,8 @@ import { makePreview, medalTimes } from './rules.ts';
 export interface LoadedStage { stage: StageData; ground: Ground; preview: StagePreview }
 type Progress = (done: number, label: string) => void;
 export const sameStage = (a: StageSpec, b: StageSpec) => a.id === b.id && a.length === b.length && a.difficulty === b.difficulty && a.seed === b.seed && a.look === b.look;
+/** One runway, three lines: only the finish moves. */
+const upTo = ({ stage: old, ground }: LoadedStage, spec: StageSpec): LoadedStage => { const stage = { ...old, spec, road: { ...old.road, length: spec.length } }; return { stage, ground, preview: makePreview(stage.road, [], stage.medals) }; };
 const task = () => new Promise<void>(resolve => setTimeout(resolve, 0));
 
 interface Pending { spec: StageSpec; promise: Promise<LoadedStage>; done: number; label: string; stop: AbortController; /** nobody has asked for it yet */ quiet: boolean; /** now somebody has */ ask(): void }
@@ -34,6 +37,7 @@ export class Stages {
   async load(spec: StageSpec): Promise<LoadedStage> {
     if (this.current && sameStage(this.current.stage.spec, spec)) return this.current;
     if (this.glen && sameStage(this.glen.stage.spec, spec)) return this.glen;
+    if (this.current && isStrip(spec) && isStrip(this.current.stage.spec)) return upTo(this.current, spec);
     while (this.pending) {
       const current = this.pending;
       if (sameStage(current.spec, spec) && !current.stop.signal.aborted) {
@@ -68,7 +72,7 @@ export class Stages {
     const ground = createGround(stage);
     report(0.64, 'Checking the road');
     await task();
-    if (!spec.hill && !spec.practice) stage.medals = knownMedals(spec) ?? await this.driveForMedals(stage, ground, report);
+    if (!spec.hill && !spec.practice && !isStrip(spec)) stage.medals = knownMedals(spec) ?? await this.driveForMedals(stage, ground, report);
     const loaded = { stage, ground, preview: makePreview(stage.road, stage.splits, stage.medals) };
     if (spec.id === 'glen-1') this.glen = loaded;
     report(0.73, 'Setting the gold time');

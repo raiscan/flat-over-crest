@@ -9,6 +9,7 @@ import type { NavInput } from './types.ts';
 import { Prompts, pageHead, type Ctx, type Plan, type Screen } from './core.ts';
 import { css } from './css.ts';
 import { monster } from '../shared/monsters.ts';
+import { isStrip, wordFor } from '../shared/strip.ts';
 import { inShed } from '../shared/shed.ts';
 import { shedDoor, showDoor, trickFace, trickPic, trickWord } from './shed.ts';
 import { carPhoto } from './cups.ts';
@@ -110,7 +111,7 @@ export class ReadyScreen implements Screen {
   refresh(): void { showDoor(this.ctx, this.door, !this.plan().car); this.prompts.set([{ nav: 'ok', label: 'Choose' }, { nav: 'left', label: 'Move' }, { nav: 'back', label: 'Back' }]); }
   enter(): void {
     const { ctx } = this, now = ctx.settings(), { fit } = now.cars[now.car], own = CAR_SPEC[now.car], { spec, over, against } = this.plan(), wants = suits(spec).tyres, { portrait } = ctx;
-    clear(this.over); add(this.over, [h('div', 'foc-label sig', (over ?? whereabouts(spec)) + (spec.back ? '  ·  The other way' : '')), against ? h('div', 'foe', `You against ${against}`) : null]); this.name.textContent = spec.name; this.road(null);
+    clear(this.over); add(this.over, [h('div', 'foc-label sig', (over ?? whereabouts(spec)) + (spec.back ? '  ·  The other way' : '')), against ? h('div', 'foe', `You against ${against}`) : null]); this.name.textContent = isStrip(spec) ? wordFor(spec, now.units === 'mph') : spec.name; this.road(null);
     ctx.host.preview(spec).then(p => { if (this.plan().spec === spec) this.road(p); }, () => { /* the page works without */ });
     // the car as it stood in the garage a moment ago, in its own colours; otherwise its photograph
     const look = lookOf(now);
@@ -132,7 +133,7 @@ export class ReadyScreen implements Screen {
     clear(this.help); add(this.help, [HELP_NAME[now.help], ...(now.help === 'custom' ? [] : [1, 2, 3, 4, 5].map(i => h('i', i <= HELP_LEVELS.indexOf(now.help) ? 'on' : '')))]);
     this.focus(0, false);
   }
-  private road(p: Parameters<typeof roadFacts>[1]): void { clear(this.facts); this.facts.append(...roadFacts(this.plan().spec, p, this.ctx.settings().units)); }
+  private road(p: Parameters<typeof roadFacts>[1]): void { const { spec } = this.plan(); clear(this.facts); this.facts.append(...roadFacts(spec, p, this.ctx.settings().units).slice(Number(isStrip(spec)) /* its name is its length */)); }
   private focus(i: number, sound = true): void {
     i = (i + this.cards.length) % this.cards.length; if (sound && i !== this.index) this.ctx.host.sound('move');
     this.index = i; this.cards.forEach((c, k) => toggle(c.el, 'is-focus', k === i)); this.note.textContent = this.cards[i]!.note();

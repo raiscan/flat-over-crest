@@ -38,7 +38,7 @@ export function otherMedal(id: string, cars: Pick<CarMedals, 'grade'>, dust: Pic
 
 /** Even a bronze with a slow machine counts. Dust Run stages stand on their own once the journey has been won. */
 export function openWay(s: StageSpec, records: Pick<Records, 'shown'>, cars: Pick<CarMedals, 'grade'>, dust: Pick<DustRun, 'roads' | 'roadsOpen' | 'marks'>): StageSpec | null {
-  if (s.place === 'nose' || !stageById(s.id)) return null;
+  if (s.place === 'nose' || s.place === 'strip' || !stageById(s.id)) return null;
   if (s.back) return stageById(s.id.slice(0, -5)) ?? null;
   if (!dust.roadsOpen && dust.roads.some(q => q.id === s.id)) return null;
   const medal = records.shown(s.id, false)?.medal ?? otherMedal(s.id, cars, dust);

@@ -11,6 +11,7 @@ import { height as muzzleHeight } from '../../shared/fishtank.ts';
 import { MONSTERS, TRAVEL, prizeScale } from '../../shared/monsters.ts';
 import { cleats } from '../monsters/wheel.ts';
 import { bodyFor } from '../monsters/rack.ts';
+import { isStrip } from '../../shared/strip.ts';
 import { paired, Tread } from './tyres.ts';
 import { PLACE, type OldPlace } from '../../stage/places.ts';
 import { lateLook } from '../place/index.ts';
@@ -117,7 +118,7 @@ class Fx implements Effects {
   private burners = new Map<Place, Burner>();
   own: OwnAir | null = null; private lent: Tools;
   private puffs: Puffs; private specks: Specks; private weather: Weather; private stones: Stones; readonly tracks: Tracks; readonly lens: Lens; readonly aurora: AuroraLayer; get dust() { return this.puffs; } private hitWater = 0; private hitMud = 0;
-  private place: OldPlace = 'glen'; private air: AirLook = AIRS.glen_mist; private pal: Palette = PALETTES.glen; private veils = 1; private ground: Ground | null = null;
+  private place: OldPlace = 'glen'; private air: AirLook = AIRS.glen_mist; private pal: Palette = PALETTES.glen; private veils = 1; private ground: Ground | null = null; /** a drag strip: swept clean, so no dust, and everybody's tyres smoke when they spin, not only a truck's */ private rubber = false;
   private seed = 0x2f6e2b1; private owe = new Float32Array(296 + 3 * 64 + 3); /** where in there the car being worked on keeps its fractions: ours, the other one, our load, theirs; after them what a place has of its own (`lent`) */ private desk = 0; private hit: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, wet: 0, s: 0, d: 0 };
   private finish: StageData['props'][number] | undefined;
   private ringAt = -1; private reel = -1; private trail: [number, number, number] = [0, 0, 0]; private spec: PuffSpec = { size: 0.4, grow: 3, life: 7, drag: 1.6, lift: 0.2, thick: 1.5, r: 0.5, g: 0.5, b: 0.5, kind: 0 };
@@ -131,7 +132,7 @@ class Fx implements Effects {
   constructor(private r: Renderer) { this.puffs = new Puffs(r); this.specks = new Specks(r); this.weather = new Weather(r); this.stones = new Stones(r); this.tracks = new Tracks(r); this.lens = new Lens(r); this.aurora = new AuroraLayer(r); this.lent = { rnd: () => this.rnd(), due: (slot, ...a) => this.due(256 - this.desk + slot, ...a), puff: (...a) => this.puff(...a), specks: this.specks }; }
 
   async load(stage: StageData, ground: Ground) {
-    this.tracks.stage(stage.spec.hill ? stage.spec.length : 0);
+    this.tracks.stage(stage.spec.hill ? stage.spec.length : 0); this.rubber = isStrip(stage.spec);
     this.finish = stage.spec.place === 'medina' ? stage.props.find(p => p.type === 'finish') : undefined;
     this.place = PLACE[stage.spec.place].like; this.air = AIRS[stage.spec.look]; this.pal = lateLook(stage.spec.place)?.palette ?? PALETTES[this.place]; this.veils = lateLook(stage.spec.place)?.veils ?? 1; this.ground = ground;
     this.weather.rain = this.air.rain; this.weather.snow = this.air.snow; this.weather.motes = ({ jarvi_evening: 0.7, jarvi_day: 0.3, terra_low: 0.45, terra_noon: 0.2, glen_break: 0.35 } as Record<string, number>)[stage.spec.look] ?? this.air.motes ?? 0;
@@ -278,7 +279,7 @@ class Fx implements Effects {
         }
       }
       // ---- dust: a tight jet at the tyre, then billows that hang
-      if (m.dust > 0.02) {
+      if (m.dust > 0.02 && !(this.rubber && w.surface === Surface.Tarmac)) {
         const k = m.dust * (rear ? 1 : 0.55);
         for (let n = this.due(o, k * (speed * 0.9 + slip * 4.5) * Math.min(1, load + 0.3), dt, 6); n > 0; n--) {
           const up = 0.7 + 1.6 * this.rnd() + slip * 0.12, life = 6 + 4 * this.rnd(), a = this.rnd() * dt;
@@ -292,10 +293,11 @@ class Fx implements Effects {
         }
       }
       const hard = w.surface === Surface.Tarmac || w.surface === Surface.WetTarmac;
-      // ---- two thousand horses on dry tar: the tyres smoke
-      if (brawn && hard && wet < 0.4) for (let n = this.due(60 + i, 26 * brawn * Math.max(0, slip - 0.7), dt, 4); n > 0; n--) {
+      // ---- two thousand horses on dry tar: the tyres smoke. On the drag strip a hundred will do
+      const burn = !hard || wet >= .4 ? 0 : brawn ? 26 * brawn * Math.max(0, slip - .7) : this.rubber && !lug ? Math.min(44, 5 * Math.max(0, slip - 1.4)) : 0, wide = brawn ? 1 : .68;
+      if (burn) for (let n = this.due(60 + i, burn, dt, 4); n > 0; n--) {
         const a = this.rnd() * dt;
-        this.puff(now - a, px - vx * a + this.sym() * 0.2, py + 0.15, pz - vz * a + this.sym() * 0.2, vx * 0.4 + tx * 0.5 + this.sym() * 0.9, 0.7 + this.rnd(), vz * 0.4 + tz * 0.5 + this.sym() * 0.9, py, WHITE, 0.5 + 0.3 * this.rnd(), 3.4 + 2 * this.rnd(), 1.6 + 1.6 * this.rnd(), 0.75, 0, 1.6, 0.5);
+        this.puff(now - a, px - vx * a + this.sym() * 0.2, py + 0.15, pz - vz * a + this.sym() * 0.2, vx * 0.4 + tx * 0.5 + this.sym() * 0.9, 0.7 + this.rnd(), vz * 0.4 + tz * 0.5 + this.sym() * 0.9, py, WHITE, (0.5 + 0.3 * this.rnd()) * wide, (3.4 + 2 * this.rnd()) * wide, 1.6 + 1.6 * this.rnd(), 0.75, 0, 1.6, 0.5);
       }
       // ---- fine wet haze behind the car
       if (m.mist > 0.02) {

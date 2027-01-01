@@ -7,6 +7,7 @@ import { suits } from '../../src/shared/fit.ts';
 import { mayRace } from '../../src/shared/rwc.ts';
 import { EVERY, otherWay, randomStage, STAGES } from '../../src/stage/stages.ts';
 import { DEFAULTS } from '../../src/game/records.ts';
+import { STRIPS } from '../../src/shared/strip.ts';
 import { fitWords, thumbsFor, SetupScreen } from '../../src/ui/setup.ts';
 
 test('three thumbs to collect on every road; the team starts with one', () => {
@@ -33,6 +34,18 @@ test('the Daft pulls out of bends in short gears and still gets the long set on 
   }
   expect(suits(randomStage('yards-0.3', 'coast', 2700, 0.3), 'daft').gears).toBe(-1);
   expect(suits(randomStage('yards-0.65', 'savanna', 2700, 0.65), 'daft').gears).toBe(1);
+});
+test('on the drag strip the team has fitted the right gears, unless somebody chose others', () => {
+  for (const spec of STRIPS) for (const car of ['vesper', 'pip', 'highc'] as const) {
+    const x = { ...DEFAULTS, car }, want = suits(spec, car), n = (gears: -1 | 0 | 1) => thumbsFor({ tyres: 'team', springs: 1, gears }, spec, x);
+    expect(n(0)).toBe(3); expect(n(want.gears)).toBe(3); for (const g of [-1, 1] as const) if (g !== want.gears) expect(n(g)).toBe(2);
+  }
+  open();
+  try {
+    const settings = structuredClone(DEFAULTS), ctx = { host: { sound() {}, getSettings: () => settings }, device: 'keyboard', signs: 'letters', mind: () => STRIPS[0]!, consider() {}, insist() {}, settings: () => settings, change(edit: (x: typeof settings) => void) { edit(settings); } } as unknown as Ctx;
+    const page = new SetupScreen(ctx); page.enter(); page.nav('down'); page.nav('down'); expect(page.says()).toEqual(['Gears', 'Normal', 'The team picks the gears for you.']);
+    page.nav('left'); expect(page.says()[1]).toBe('Bends'); expect(page.says()[2]).toStartWith('Short gears'); expect(settings.cars.vesper.fit.gears).toBe(-1);
+  } finally { close(); }
 });
 test('a set-up in a word or two', () => {
   expect(fitWords({ tyres: 'team', springs: 0, gears: 0 })).toBe('Team');

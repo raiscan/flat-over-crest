@@ -119,6 +119,7 @@ const ride = (f: string): string | null => {
   if (f.startsWith('audio/') && places(f)) return byPlace(f.slice(0, -4) + '-sounds', 'sounds-' + places(f));
   if (CIRCUITS.some(p => f === 'ui/stages/' + p + '-1.webp')) return 'ui/circuits.txt';
   if (DUST.some(p => f === 'ui/stages/' + p + '-1.webp')) return 'ui/dust.txt'; // all eight stand on one page
+  if (/^ui\/stages\/strip-\d\.webp$/.test(f)) return 'ui/strips.txt';
   const same = family(f); if (same) return same; if (car) return car + (isFine(f) ? 'full.txt' : 'model.txt'); if (list) return list + '.txt'; if (call) return place ? `${who}calls-${tour(place)}.txt` : `audio/voices/${call === 'hello.mp3' ? 'hello' : 'who'}.txt`; if (own) return beside;
   if (!SET.test(f) || !/^(ground|plants|rocks|animals|sky)\//.test(f)) return null; const set = f.replace(SET, ''), folder = set.split('/')[0];
   const used = places(folder === 'ground' ? set : set + '_col.webp');
