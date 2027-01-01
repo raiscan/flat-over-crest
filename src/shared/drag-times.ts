@@ -104,7 +104,7 @@ export const DRAG_TIMES: Partial<Record<CarId, readonly [DragTimes, DragTimes?]>
   sixpence: [[15.31, 14.57, 24.32, 24.03, 39.54, 39.33]],
   longstory: [[5.77, 5.39, 8.91, 8.62, 14.91, 14.69]],
   flipflop: [[6.02, 5.6, 9.18, 8.86, 15.09, 14.88]],
-  shedload: [[7.2, 6.92, 10.38, 10.03, 15.57, 15.17]],
+  shedload: [[7.2, 6.92, 10.39, 10.03, 15.57, 15.17]],
   earlyriser: [[6.41, 5.76, 9.66, 9.03, 15.6, 15.05]],
 };
 /** The gears that are quickest: 0 short, 1 the usual ones, 2 long. A quarter, half and a whole mile in normal cars, then the same in real ones. */

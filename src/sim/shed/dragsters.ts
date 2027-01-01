@@ -57,15 +57,15 @@ function antics({ chute, sway, often, bars, jet, stand, flap }: Odd): Antics {
         b.lean -= c.rollInertia * (30 * roll + 9 * rollRate);
       } else if (bars && pitch > bars) b.nose -= c.pitchInertia * (240 * (pitch - bars) + 22 * pitchRate);
     },
-    after(b) { if (stand) steerStanding(b); },
+    after(b) { steerAloft(b, stand ? 40 : 7); },
   };
 }
 
-/** With its front wheels in the air it is steered with the brakes at the back, one for each foot. */
-function steerStanding(b: Body): void {
-  const { car, dt } = b; if (b.pitch < .08 || !b.grounded) return;
-  const w = car.wheels[0].steer, want = clamp(w * 6, -.5, .5) * saturate(Math.abs(car.speed) / 6);
-  b.yawRate += (want - b.yawRate) * Math.min(1, dt * 7);
+/** With its front wheels in the air it is steered with the brakes at the back, one for each foot: `firm` says how well. */
+function steerAloft(b: Body, firm: number): void {
+  const { car, dt } = b, [left, right] = car.wheels; if (left.contact || right.contact || !b.grounded) return;
+  const want = clamp(left.steer * car.speed / b.tuning.chassis.wheelbase, -.5, .5);
+  b.yawRate += (want - b.yawRate) * Math.min(1, dt * firm);
 }
 
 /** Under all that power the tyres turn a tenth faster than the road goes by, so the best moment to change comes well before the limiter. */
@@ -96,7 +96,7 @@ export const DRAGSTER_MACHINES: Record<Dragster, Machine> = {
     changes: {
       chassis: { ...firm, mass: 1350, front: .5, cg: .62, belly: .2, yawInertia: 1750, pitchInertia: 1900, rollInertia: 900, spring: 54000, compression: 3600, rebound: 4700, antiRollFront: 9000, antiRollRear: 9000, drag: 1.3, downforce: 1.1 },
       drive: { ...race, speeds: [20, 180, 295, 410, 525], torque: Array.from({ length: 10 }, () => 0), solidRear: false, rearShare: .5, axleLock: 9, centreLock: 9, inertia: 3.2, engineBrake: 0, brake: 24000, shiftTime: .16, bangs: false },
-      tyres: { ...glue, wide: 1, frontGrip: 1.4, rearGrip: 1.5, rolling: .8 }, steering: bars,
+      tyres: { ...glue, wide: 1, frontGrip: 1.4, rearGrip: 2.8, rolling: .8 }, steering: { ...bars, lock: .2 }, // more at the back than in front, or a touch of the wheel turns it round
     },
     antics: () => antics({ chute: 2.3, sway: .05, often: .55, jet: [27000, 31000, 36000, 41000] }),
   },

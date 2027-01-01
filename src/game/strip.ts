@@ -142,10 +142,10 @@ export function paceOf(id: CarId, t: Tuning, spec: StageSpec, aids: Aids, ace: b
   const tuning = stripTuning(t, spec), car = rig(id as PrivateCar, tuning, Surface.Tarmac); car.setAids(stripAids(aids)); return timed(car, tuning, spec, id, ace).time;
 }
 
-/** Straight ahead down the middle of a lane. `aside`: or to the right, at so many metres a second */
-export function straight(car: VehicleState, d: number, out: Controls, aside = 0): Controls {
+/** Straight ahead down the middle of a lane, or with the nose so many radians to the right of that. `keen`: how much more of the stick it takes than in an ordinary car */
+export function straight(car: VehicleState, d: number, out: Controls, right = 0, keen = 1): Controls {
   const { quat: q } = car, yaw = 2 * (q[3] * q[1] + q[0] * q[2]);
-  out.steer = clamp((yaw + aside / Math.max(36, Math.abs(car.speed))) * 2.2 + car.angVel[1] * .35 - (car.d - d) * .05, -1, 1); return out;
+  out.steer = clamp(((yaw + right) * 2.2 + car.angVel[1] * .35) * keen - (car.d - d) * .05, -1, 1); return out;
 }
 const still: Controls = { steer: 0, throttle: 0, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false };
 /** past the line: off the gas, on the brakes without a fuss, and out with the parachute */
@@ -216,7 +216,7 @@ export class StripRace {
   private readonly shows: StripView;
 
   /** `wait`: how much later than the player's the rival's green light comes. `luck`: 0..1, how long everybody has to wait for it */
-  constructor(stage: StageData, vehicle: Vehicle, tuning: Tuning, private readonly id: CarId, rules: Rules, readonly rival: StripFoe | null, wait: number, luck: number) {
+  constructor(stage: StageData, vehicle: Vehicle, private readonly tuning: Tuning, private readonly id: CarId, rules: Rules, readonly rival: StripFoe | null, wait: number, luck: number) {
     this.mine = new Lane(vehicle, tuning, stage, id, 0, rules); this.room = Math.max(.9, MID - bodyOf(id).radius - .3);
     const first = STAGED + .9 + luck * 1.3 + 3 * BEAT;
     this.mine.green = first + Math.max(0, -wait); if (rival) rival.lane.green = first + Math.max(0, wait);
@@ -262,9 +262,13 @@ export class StripRace {
 
   /** the help with the steering */
   private guide(hands: Controls): Controls {
-    const { mine: { car, rules }, c, room } = this; if (!rules.hold || hands === c) return hands; // the ace needs none
+    const { mine, mine: { car, rules }, c, room } = this; if (!rules.hold || hands === c) return hands; // the ace needs none
     const soon = car.d + 1.2 * car.vel[0]; // where it will be in a second or so: two wheels must lean before they turn
-    return straight(car, car.d, Object.assign(c, hands), clamp(hands.steer * 3, -room - soon, room - soon));
+    const v = Math.abs(car.speed); let keen = 1, fast = Math.max(36, v);
+    if (mine.chute) { // three seconds from now it goes 300 km/h, and the faster it goes the less its front wheels turn
+      const { steering: s, chassis } = this.tuning; fast = Math.max(90, v); keen = Math.max(1, 2 * chassis.wheelbase * (1 + s.speedScale * v * v) / (s.lock * Math.max(1, v)));
+    }
+    return straight(car, car.d, Object.assign(c, hands), clamp(hands.steer * 3, -room - soon, room - soon) / fast, keen);
   }
 
   /** somebody who makes no mistakes, for demonstrations and our own tools */
