@@ -52,12 +52,12 @@
  },
  "rim": {
   "base": [
-   0.26,
-   0.258,
-   0.247
+   0.815,
+   0.715,
+   0.509
   ],
-  "roughness": 0.31,
-  "metallic": 0.83
+  "roughness": 0.3,
+  "metallic": 0.18
  },
  "caliper": {
   "base": [
@@ -122,6 +122,21 @@
    0.78
   ]
  },
+ "lamp_tail": {
+  "base": [
+   0.3,
+   0.008,
+   0.008
+  ],
+  "roughness": 0.25,
+  "metallic": 0,
+  "clearcoat": 0.6,
+  "emissive": [
+   1,
+   0.03,
+   0.02
+  ]
+ },
  "lamp_brake": {
   "base": [
    0.36,
@@ -136,6 +151,36 @@
    0.04,
    0.02
   ]
+ },
+ "lamp_indicator": {
+  "base": [
+   0.72,
+   0.26,
+   0.01
+  ],
+  "roughness": 0.25,
+  "metallic": 0,
+  "clearcoat": 0.6,
+  "emissive": [
+   1,
+   0.45,
+   0.02
+  ]
+ },
+ "interior": {
+  "base": [
+   1,
+   1,
+   1
+  ],
+  "roughness": 0.6,
+  "metallic": 0,
+  "clearcoat": 0,
+  "textures": {
+   "color": "interior_col.webp",
+   "normal": "interior_nrm.jpg",
+   "roughness": "interior_rgh.webp"
+  }
  },
  "dash": {
   "base": [
@@ -269,6 +314,14 @@
    0.086
   ],
   "roughness": 0.76
+ },
+ "straw": {
+  "base": [
+   0.91,
+   0.618,
+   0.264
+  ],
+  "roughness": 0.8
  },
  "reed": {
   "base": [

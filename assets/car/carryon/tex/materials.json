@@ -108,6 +108,28 @@
   "opacity": 0.22,
   "note": "thin tinted glass, double sided"
  },
+ "lamp_glass": {
+  "base": [
+   0.96,
+   0.96,
+   0.96
+  ],
+  "roughness": 0.02,
+  "metallic": 0,
+  "clearcoat": 0,
+  "opacity": 0.13,
+  "note": "lamp lenses and the clear plastic of the mud flaps"
+ },
+ "lamp_reflector": {
+  "base": [
+   0.93,
+   0.93,
+   0.93
+  ],
+  "roughness": 0.06,
+  "metallic": 1,
+  "clearcoat": 0
+ },
  "lamp_head": {
   "base": [
    1,
@@ -196,6 +218,17 @@
   ],
   "roughness": 0.105,
   "clearcoat": 1
+ },
+ "saddle": {
+  "base": [
+   1,
+   1,
+   1
+  ],
+  "textures": {
+   "color": "saddle_col.webp"
+  },
+  "roughness": 0.59
  },
  "brass": {
   "base": [

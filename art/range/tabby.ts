@@ -1,11 +1,12 @@
 /** A sporting road bike one can also travel on. Three cylinders side by side, and three pipes that sweep to the right and end in one. Two narrow lamps, a pale chin and a few stripes: a ginger cat, at the second look. */
 import { type V, X, plus, steps } from './press.ts';
-import { all, arch, axes, beam, block, c, cover, cowl, hull, inlay, line, pad, panel, peg, sheet, tablet, visor } from './bodywork.ts';
-import { arm, blue, board, body, bright, coil, crosser, cycle, dark, drive, fork, gold, label, paint, pipe, plate, rubber, sides, type Make } from './motorcycle.ts';
+import { all, arch, axes, beam, block, c, cowl, flank, hull, inlay, line, louvre, pad, panel, peg, sheet, tablet, visor } from './bodywork.ts';
+import { arm, blue, board, body, bright, casing, coil, crosser, cycle, dark, dialTilt, drive, filler, fork, gold, label, paint, pipe, plate, rotor, rubber, saddle, screw, sides, type Make } from './motorcycle.ts';
 
 const { sin, max, min, hypot, sqrt, atan, PI } = Math, head: V = c(0, .77, .895), tail: V = c(0, -.93, .982);
 const make: Make = { ...crosser, helmets: ['sport', 'tour'], rims: [.2159, .2159], wires: false, blocks: [0, 28, .005, .036], cast: [5, .02, .14, true], discs: { front: .155, rear: 0, two: true }, legs: [.104, .635, .0205, .0275, 'slate'], stand: .3, clothes: 'rally', mate: 'cross', block: [.55, .6], rim: { base: [.075, .075, .08], metallic: .7, roughness: .36 },
   still: true, bend: [[.03, 1.036, -.374], [.07, 1.038, -.374], [.165, 1.089, -.359]],
+  shade: [[.122, .919, .167], [.399, .834, .142, .099], [-.349, .796, .131], [.026, .473, .148]],
   own: { alloy: { base: [.55, .55, .54], roughness: .4, metallic: .85 }, slate: { base: [.075, .077, .082], roughness: .44, metallic: .7 }, grain: { base: [.032, .03, .03], roughness: .74 }, soot: { base: [.024, .024, .026], roughness: .5, metallic: .2 }, copper_steel: { base: [.42, .13, .03], roughness: .3, metallic: .2, clearcoat: .7 } } };
 const soft = (a: number, b: number, x: number) => { const t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 await cycle('tabby', make, head, tail, p => {
@@ -15,19 +16,30 @@ await cycle('tabby', make, head, tail, p => {
   // Half a fairing: a sharp nose with a pale chin and two narrow lamps, and a panel on either side that ends where the knees begin.
   const nose = cowl(p, body, paint, { from: .3, to: .834, top: line([.28, 1.045], [.42, 1.078], [.54, 1.062], [.66, 1], [.76, .93], [.84, .866]), low: line([.28, .77], [.45, .742], [.62, .752], [.76, .792], [.84, .836]), wide: line([.28, .205], [.42, .218], [.56, .2], [.68, .15], [.78, .08], [.835, .03]), edges: [.86, .6, .95, .62], split: y => .826 - .1 * (y - .6), crown: .02, round: .016, open: [.585, .5, .31] }, { n: 34, lining: 'soot' });
   inlay(p, body, 'soot', nose, [[.026, .858], [.08, .866], [.14, .892], [.19, .944]], [[.028, .888], [.08, .912], [.146, .942], [.192, .95]], { off: .0035, n: 18 }); inlay(p, body, 'lamp_head', nose, [[.04, .868], [.082, .876], [.136, .902], [.166, .93]], [[.042, .882], [.082, .902], [.138, .928], [.168, .934]], { off: .0075, n: 16 }); inlay(p, body, 'soot', nose, [[-.056, .77], [.056, .77]], [[-.098, .808], [.098, .808]], { both: false, off: .003, n: 8 });
+  if (fine) {
+    inlay(p, body, bright, nose, [[.042, .884], [.083, .906], [.137, .93], [.168, .935]], [[.046, .89], [.084, .911], [.137, .935], [.17, .938]], { off: .009, n: 14 });
+    for (const x of [.075, .113]) {
+      const h = .89 + (x - .075) * .42;
+      inlay(p, body, dark, nose, [[x, h - .015], [x + .004, h - .013]], [[x + .006, h + .014], [x + .01, h + .016]], { off: .0095, n: 2 });
+    }
+  }
   const aside = (y: number, z: number) => .196 + .05 * soft(.08, .38, y) - .16 * max(0, y - .42) - .3 * max(0, z - .9) - .26 * max(0, .76 - z);
-  panel(p, body, paint, [[.64, .8], [.56, .905], [.38, .962], [.2, .962], [.112, .912], [.134, .815], [.175, .7], [.215, .59], [.262, .52], [.33, .56], [.42, .64], [.56, .73]], aside, .018, undefined, { inside: 'soot', corner: .22 });
+  panel(p, body, paint, [[.64, .8], [.56, .905], [.38, .962], [.2, .962], [.112, .912], [.134, .815], [.175, .7], [.215, .59], [.262, .52], [.33, .56], [.42, .64], [.56, .73]], aside, .018, flank(.08, .67, .995, .47), { inside: 'soot', corner: .22 });
   stripe(aside, [.12, .882], [.335, .866], .0135, .026); stripe(aside, [.148, .786], [.365, .782], .013, .026); stripe(aside, [.182, .694], [.35, .704], .011, .022);
+  for (const s of sides) if (!far) {
+    louvre(p, s, aside, [.255, .62], [.375, .674], .028, 'slate');
+    for (const [a, h] of [[.173, .917], [.319, .919], [.531, .815], [.268, .58]]) screw(p, body, c(s * aside(a, h), a, h), [s, 0, 0], .005);
+  }
   panel(p, body, 'soot', [[.33, .62], [.56, .78], [.52, .9], [.24, .93], [.22, .66]], () => .17, .008);
   visor(p, 'glass', 'glass', [[.64, 1.012, .14, .13, -.03], [.56, 1.11, .165, .14, -.036], [.47, 1.215, .16, .12, -.04], [.415, 1.275, .125, .085, -.044], [.402, 1.29, .085, .05, -.044]], undefined, { twice: false, power: 2.4 }); visor(p, body, 'soot', [[.655, .998, .13, .125, -.028], [.612, 1.052, .146, .13, -.032]], undefined, { power: 2.4 });
-  tablet(p, c(0, .486, 1.1), .52, .176);
+  tablet(p, c(0, .486, 1.1), dialTilt, .176);
   for (const s of sides) { const pod: V = c(s * .335, .458, 1.155), yaw = s * .28, roll = s * .2, ear: V[] = [[Math.cos(yaw) * Math.cos(roll), sin(roll), sin(yaw)], [-sin(roll) * Math.cos(yaw), Math.cos(roll), 0], [-sin(yaw), 0, Math.cos(yaw)]]; pipe(p, body, 'soot', all([s * .185, .5, 1.0], [s * .24, .49, 1.075], [s * .315, .466, 1.14]), .0075, p.count(10, 5, 2), 7); p.box(body, paint, pod, [.136, .068, .044], r(.02), blue, ear); if (!far) p.box(body, 'mirror', plus(pod, ear[2]!, .0222), [.112, .05, .002], 0, undefined, ear); }
   // Tank, two seats, and a tail that points upwards.
   const tank = { wide: line([-.17, .076], [-.06, .108], [.06, .158], [.18, .194], [.3, .186]), top: line([-.17, .862], [-.08, .912], [.04, .985], [.16, 1.03], [.315, 1.02]), belt: line([-.17, .845], [.05, .915], [.315, .95]), low: line([-.17, .815], [0, .785], [.12, .77], [.315, .83]), nt: 2.8, nb: 3, cap: [.04, .05] as [number, number] };
-  hull(p, body, paint, [-.17, .315], tank, { uv: blue, n: [26, 34] }); pad(p, body, 'grain', tank, 0, .29, line([0, .044], [.29, .08])); p.lathe(body, 'slate', c(0, .115, 1.021), [0, 1, .36], [[-.004, .037], [.008, .037], [.012, .031], [.013, .001]], n);
+  hull(p, body, paint, [-.17, .315], tank, { uv: blue, n: [26, 34] }); pad(p, body, 'grain', tank, 0, .29, line([0, .044], [.29, .08])); filler(p, c(0, .115, 1.021), .345, .037, 'slate');
   panel(p, body, 'soot', [[-.2, .81], [.02, .77], [-.01, .7], [-.13, .65], [-.215, .69]], () => .134, .012);
-  hull(p, body, 'grain', [-.5, -.12], { wide: line([-.5, .118], [-.38, .136], [-.24, .114], [-.12, .07]), top: line([-.5, .862], [-.42, .838], [-.32, .832], [-.2, .85], [-.12, .882]), belt: line([-.5, .815], [-.12, .84]), low: line([-.5, .785], [-.12, .81]), nt: 3.8, nb: 5, cap: [.012, .02] }, { n: [20, 30] });
-  hull(p, body, 'grain', [-.83, -.49], { wide: line([-.83, .085], [-.66, .122], [-.49, .138]), top: line([-.83, .992], [-.66, .968], [-.54, .94], [-.49, .915]), belt: line([-.83, .96], [-.49, .86]), low: line([-.83, .945], [-.49, .83]), nt: 3.8, nb: 6, cap: [.025, .02] }, { n: [18, 28] });
+  hull(p, body, 'saddle', [-.5, -.12], { wide: line([-.5, .118], [-.38, .136], [-.24, .114], [-.12, .07]), top: line([-.5, .862], [-.42, .838], [-.32, .832], [-.2, .85], [-.12, .882]), belt: line([-.5, .815], [-.12, .84]), low: line([-.5, .785], [-.12, .81]), nt: 3.8, nb: 5, cap: [.012, .02] }, { uv: saddle(.12, .5), n: [20, 30] });
+  hull(p, body, 'saddle', [-.83, -.49], { wide: line([-.83, .085], [-.66, .122], [-.49, .138]), top: line([-.83, .992], [-.66, .968], [-.54, .94], [-.49, .915]), belt: line([-.83, .96], [-.49, .86]), low: line([-.83, .945], [-.49, .83]), nt: 3.8, nb: 6, cap: [.025, .02] }, { uv: saddle(.49, .83), n: [18, 28] });
   const wide = line([-.945, .036], [-.86, .086], [-.7, .134], [-.5, .167], [-.3, .165], [-.24, .15]), side = (y: number, z: number) => wide(y) - .2 * max(0, .93 - z); cowl(p, body, paint, { from: -.945, to: -.242, top: line([-.945, .998], [-.8, .974], [-.62, .91], [-.46, .858], [-.24, .82]), low: line([-.945, .965], [-.78, .888], [-.6, .802], [-.42, .738], [-.24, .775]), wide, edges: [.93, .2, 1.05, 0], split: () => 0, crown: .004, round: .01 }, { n: 28, foot: blue });
   stripe(side, [-.42, .752], [-.48, .85], .011, -.01); stripe(side, [-.52, .784], [-.588, .884], .011, -.01); stripe(side, [-.62, .824], [-.688, .92], .01, -.01); stripe(side, [-.715, .868], [-.772, .948], .0085, -.008);
   p.box(body, 'lamp_tail', c(0, -.944, .982), [.064, .015, .01], r(.004)); p.box(body, 'lamp_brake', c(0, -.948, .982), [.04, .009, .008], r(.003));
@@ -35,7 +47,11 @@ await cycle('tabby', make, head, tail, p => {
   block(p, body, 'soot', [[-.9, .94], [-.7, .85], [-.42, .745], [-.44, .72], [-.72, .8], [-.9, .905]], .088, { r: .008 }); for (const s of sides) pipe(p, body, 'soot', all([s * .128, -.56, .902], [s * .15, -.64, .95], [s * .14, -.78, .99], [s * .105, -.85, 1.0]), .0095, p.count(18, 9, 4), p.count(9, 6, 4));
   // Three cylinders side by side. One can count them by their barrels, by their caps and by their pipes.
   block(p, body, 'slate', [[.175, .545], [.215, .46], [.19, .345], [.08, .298], [-.11, .302], [-.2, .372], [-.205, .48], [-.12, .575], [.02, .59]], .142, { r: .02 });
-  for (const s of sides) { cover(p, body, 'slate', .045, .44, .09, s * .13, s * .176, 9); cover(p, body, 'alloy', .045, .44, .074, s * .172, s * .186); cover(p, body, 'slate', -.118, .425, .062, s * .13, s * .16, 6); cover(p, body, 'alloy', -.118, .425, .045, s * .157, s * .167); if (fine) for (const k of [-1, 0, 1]) p.box(body, 'soot', c(s * .187, .045 + .02 * k, .44), [.002, .06 - .024 * Math.abs(k), .0064], 0); }
+  for (const s of sides) {
+    casing(p, c(s * .13, .045, .44), .09, .056, 9, 'plain', 'slate');
+    casing(p, c(s * .13, -.118, .425), .062, .037, 6, 'plug', 'slate');
+    if (fine) for (const k of [-1, 0, 1]) p.box(body, 'alloy', c(s * .19, .045 + .02 * k, .44), [.006, .06 - .024 * Math.abs(k), .0064]);
+  }
   const tilt = axes(-atan(.34)), q = (x: number, h: number, ahead = 0): V => plus(plus(c(x, .072, .545), tilt[1]!, h), tilt[2]!, -ahead);
   for (const x of [-.09, 0, .09]) {
     p.box(body, 'slate', q(x, .052), [.084, .105, .108], r(.018), undefined, tilt); if (!far) for (const h of [.022, .042, .062, .082]) p.box(body, 'alloy', q(x, h), [.087, .003, .113], fine ? .001 : 0, undefined, tilt);
@@ -56,7 +72,9 @@ await cycle('tabby', make, head, tail, p => {
   }
   beam(p, arm, 'alloy', all([-.126, -.205, .425], [-.146, -.33, .432], [-.152, -.56, .372], [-.152, -.705, .32]), line([0, .05], [.35, .056], [.8, .046], [1, .052]), .021, { n: 16, power: .5 }); p.lathe(arm, 'alloy', c(-.142, -.735, .316), [-1, 0, 0], [[-.03, .076], [-.024, .08], [.018, .08], [.026, .072], [.028, .046], [.012, .044]], p.count(40, 20, 9)); p.lathe(arm, dark, c(-.142, -.735, .316), [-1, 0, 0], [[.012, .045], [.012, .03], [.022, .03], [.026, .024], [.026, .001]], p.count(12, 8, 6));
   p.tube(arm, 'alloy', c(-.13, -.205, .425), c(.118, -.205, .425), .034, p.count(20, 10, 5), true); p.box(arm, 'alloy', c(-.038, -.3, .436), [.195, .06, .08], r(.012)); p.tube(arm, 'alloy', c(-.13, -.735, .316), c(-.05, -.735, .316), .026, p.count(16, 9, 5));
-  p.lathe('wheel_RR', 'disc', c(0, -.735, .316), [-1, 0, 0], [[.0815, .043], [.0815, .11], [.0865, .11], [.0865, .044]], p.count(44, 20, 10)); if (!far) p.box(arm, 'caliper', c(-.093, -.642, .356), [.042, .06, .086], r(.009)); p.lathe('wheel_RR', dark, c(.05, -.735, .316), X, [[-.02, .05], [0, .05], [.008, .044], [.009, .036]], p.count(26, 14, 7)); p.lathe('wheel_RR', bright, c(.05, -.735, .316), X, [[.006, .036], [.014, .036], [.022, .03], [.022, .018], [.01, .016], [.01, .001]], 8);
+  if (far) p.lathe('wheel_RR', 'disc', c(0, -.735, .316), [-1, 0, 0], [[.0815, .043], [.0815, .11], [.0865, .11], [.0865, .044]], 10);
+  else rotor(p, 'wheel_RR', arm, c(0, -.735, .316), .11, -1, .084);
+  p.lathe('wheel_RR', dark, c(.05, -.735, .316), X, [[-.02, .05], [0, .05], [.008, .044], [.009, .036]], p.count(26, 14, 7)); p.lathe('wheel_RR', bright, c(.05, -.735, .316), X, [[.006, .036], [.014, .036], [.022, .03], [.022, .018], [.01, .016], [.01, .001]], 8);
   p.tube(body, bright, c(.03, -.255, .735), c(.03, -.276, .62), .028, p.count(16, 9, 5), true); coil(p, arm, 'copper_steel', c(.03, -.257, .705), c(.03, -.297, .49), .046, .009, 7); if (!far) p.tube(arm, dark, c(.03, -.275, .63), c(.03, -.302, .455), .013, 8);
   drive(p, [.425, .15], [.316, .735], .036, .092, -.112); peg(p, .158, -.25, .407, .075); peg(p, .15, -.522, .572, .07);
   // Guards, number plate, winkers.
