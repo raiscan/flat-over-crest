@@ -109,6 +109,16 @@ function hangar(b: Build, at: number, open: boolean, coat: Own) {
   for (const e of [-1, 1]) {
     const w = z + e * half; if (e > 0) b.face([x, 0, w], [back, 0, w], [back, 3.6, w], [x, 3.6, w], coat, [x, 0, back, 0, back, 3.6, x, 3.6]); else b.face([back, 0, w], [x, 0, w], [x, 3.6, w], [back, 3.6, w], coat, [back, 0, x, 0, x, 3.6, back, 3.6]);
     const [a, c] = open ? [8.6, 15.4] : [.05, 9.1], leaf = [SHEET, .20, .235, .19] as const; b.box(x - .34, .08, z + (e > 0 ? a : -c), x - .2, door + .25, z + (e > 0 ? c : -a), leaf, 'yX'); for (const u of [a, (a + c) / 2, c]) b.box(x - .38, .08, z + e * u - .09, x - .33, door + .25, z + e * u + .09, INK, 'yX');
+    // The brace follows the leaf as it slides open. Its glazing faces the track.
+    const lo = z + (e > 0 ? a : -c), hi = z + (e > 0 ? c : -a), centre = (lo + hi) * .5;
+    for (const h of [.18, 3.74, 4.00, 5.08, 5.94]) b.box(x - .395, h, lo, x - .33, h + .095, hi, INK, 'X');
+    for (const t of [lo, centre]) {
+      const u = t + .16, v = t + (hi - lo) / 2 - .16;
+      b.bar([x - .386, .29, u], [x - .386, 3.72, v], .054, STEEL);
+      b.face([x - .36, 4.09, u], [x - .36, 4.09, v], [x - .36, 5.08, v], [x - .36, 5.08, u],
+        [WINDOW, open ? .55 : 0], [0, 0, 4.4, 0, 4.4, .85, 0, .85]);
+    }
+    b.box(x - .48, .1, z + a * e - .14, x - .36, 1.56, z + a * e + .14, [STRIPED], 'yX');
   }
   b.box(x - .42, door + .2, z - 15.6, x - .16, door + .52, z + 15.6, INK, 'X');
   if (!open) return;
@@ -128,6 +138,32 @@ function tower(b: Build) {
   const lit = [.5, .9, .15, .8, .7, .1, .9, .4, .1, .8, .6, .2];
   for (let i = 0; i < 4; i++) for (const [k, y] of [.95, floor + .75].entries()) { const u = z - 5.1 + i * 3.4, q = x + 4.52; b.face([q, y, u + 1.1], [q, y, u - 1.1], [q, y + 1.7, u - 1.1], [q, y + 1.7, u + 1.1], [WINDOW, lit[i * 2 + k]!], [0, 0, 2.2, 0, 2.2, 1.7, 0, 1.7]); }
   for (let i = 0; i < 2; i++) for (const [k, y] of [.95, floor + .75].entries()) { const u = x - 2.2 + i * 4.2, q = z + 7.02; b.face([u - 1.1, y, q], [u + 1.1, y, q], [u + 1.1, y + 1.7, q], [u - 1.1, y + 1.7, q], [WINDOW, lit[8 + i * 2 + k]!], [0, 0, 2.2, 0, 2.2, 1.7, 0, 1.7]); }
+  // The casements stand proud of the paint. Each sill drains past its own dark reveal.
+  const green = [PAINT, .037, .123, .109] as const, trim = [PAINT, .54, .49, .39] as const;
+  for (const y of [.95, floor + .75]) {
+    for (const u of [-5.1, -1.7, 1.7, 5.1]) {
+      b.box(x + 4.49, y - .14, z + u - 1.25, x + 4.76, y, z + u + 1.25, trim, 'x');
+      b.box(x + 4.49, y + 1.7, z + u - 1.24, x + 4.67, y + 1.81, z + u + 1.24, green, 'x');
+      for (const e of [-1, 1]) b.box(x + 4.49, y, z + u + 1.14 * e - .055, x + 4.61, y + 1.7, z + u + 1.14 * e + .055, green, 'xyY');
+    }
+    for (const u of [-2.2, 2]) {
+      b.box(x + u - 1.25, y - .14, z + 6.99, x + u + 1.25, y, z + 7.26, trim, 'z');
+      b.box(x + u - 1.24, y + 1.7, z + 6.99, x + u + 1.24, y + 1.81, z + 7.16, green, 'z');
+      for (const e of [-1, 1]) b.box(x + u + 1.14 * e - .055, y, z + 6.99, x + u + 1.14 * e + .055, y + 1.7, z + 7.11, green, 'zyY');
+    }
+  }
+  for (const y of [.04, floor - .46, roof - .29]) b.box(x - 4.55, y, z - 7.05, x + 4.55, y + .24, z + 7.05, green, 'y');
+  for (const e of [-1, 1]) {
+    b.bar([x + 4.26, 0, z + 7.20 * e], [x + 4.26, roof, z + 7.20 * e], .074, STEEL);
+    for (const y of [.68, 3.21, 6.39]) b.box(x + 4.15, y, z + 7.12 * e - .18, x + 4.37, y + .1, z + 7.12 * e + .18, green);
+    // Short steel braces under the cantilever.
+    for (const t of [1.7, 5.1]) b.bar([x + 4.5, floor - 1.32, z + t * e], [x + 5.91, floor - .22, z + t * e], .07, green);
+  }
+  b.box(x - .79, .02, z + 7, x + .59, 2.59, z + 7.09, INK, 'zy');
+  b.box(x - .69, .02, z + 7.08, x + .49, 2.46, z + 7.13, green, 'zy');
+  b.box(x - .93, 2.55, z + 7, x + .73, 2.68, z + 7.55, trim, 'z');
+  b.box(x + .21, 1.06, z + 7.13, x + .42, 1.12, z + 7.24, STEEL, 'z');
+  b.box(x - .56, 1.45, z + 7.13, x + .36, 2.35, z + 7.14, [WINDOW, .25], 'zxyXY');
   // the glass room on top leans out, so that nothing is mirrored in it
   const y0 = roof + .32, y1 = y0 + .8, y2 = y1 + 1.8, w = 3, l = 3.4, o = .42; b.box(x - w, y0, z - l, x + w, y1, z + l, WHITE, 'yY');
   const low: P3[] = [[x - w, y1, z + l], [x + w, y1, z + l], [x + w, y1, z - l], [x - w, y1, z - l]], up: P3[] = [[x - w - o, y2, z + l + o], [x + w + o, y2, z + l + o], [x + w + o, y2, z - l - o], [x - w - o, y2, z - l - o]];

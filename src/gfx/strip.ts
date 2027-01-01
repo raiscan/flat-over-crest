@@ -115,13 +115,36 @@ void lamp(inout Surf s, vec3 colour, float much) { s.model = MODEL_GLOW; s.albed
   } else if (kind == ${PAINT}) { s.albedo = vOwn.yzw * (0.86 + 0.28 * vnoise(world.xy * 2.3 + world.z)); s.rough = 0.44; }
   else if (kind == ${BARE}) { s.albedo = vec3(0.40, 0.42, 0.43) * (0.7 + 0.5 * vnoise(vec2(world.x + world.z, world.y) * 3.1)); s.rough = 0.42; s.param = 0.72; }
   else if (kind == ${STRIPED}) { s.albedo = mix(vec3(0.80, 0.42, 0.012), vec3(0.016), clamp((abs(fract((q.x + q.y) * 3.1) - 0.5) - 0.25) / (px.x + px.y) / 3.1 + 0.5, 0.0, 1.0)); s.rough = 0.5; }
-  else if (kind == ${SHEET}) { // corrugated iron, and sixty years of rain
-    float rib = 0.5 + 0.5 * cos(q.y * 41.9), near = 1.0 - smoothstep(0.03, 0.10, px.y); if (abs(s.geo.y) < 0.2) { rib = 0.5 + 0.5 * cos(q.x * 41.9); near = 1.0 - smoothstep(0.03, 0.10, px.x); }
-    float sheet = hash21(floor(q / vec2(3.0, 0.9)) + vOwn.yz * 40.0), rust = smoothstep(0.52, 0.80, fbm2(q * vec2(0.31, 0.9) + 3.0) * 0.6 + vnoise(q * vec2(5.0, 1.3)) * 0.4);
-    s.albedo = mix(vOwn.yzw * (0.82 + 0.34 * sheet), vec3(0.17, 0.075, 0.035), rust * 0.72) * mix(0.82, 0.62 + 0.40 * rib, near); s.rough = mix(0.46, 0.85, rust); s.param = 0.35 * (1.0 - rust);
-  } else if (kind == ${WINDOW}) { // somebody is still at work up there
-    vec2 c = abs(fract(q / vec2(1.1, 0.85)) - 0.5) * vec2(1.1, 0.85); float bar = max(clamp((c.x - 0.51) / px.x + 0.5, 0.0, 1.0), clamp((c.y - 0.385) / px.y + 0.5, 0.0, 1.0)); float room = 0.35 + 0.65 * smoothstep(0.2, 1.5, q.y) + 0.35 * vnoise(q * vec2(2.3, 1.7) + vOwn.y * 31.0);
-    if (vOwn.y > 0.12 && bar < 0.5) lamp(s, vec3(1.0, 0.66, 0.32), 2.1 * vOwn.y * room); else { s.albedo = mix(vec3(0.012, 0.014, 0.018), vec3(0.42, 0.41, 0.38), bar); s.rough = mix(0.07, 0.6, bar); }
+  else if (kind == ${SHEET}) { // laps between 90 cm panels, rust bleeding from the fixings
+    bool roof = abs(s.geo.y) > .2;
+    vec2 p = roof ? q.yx : q, pixel = roof ? px.yx : px;
+    vec2 spacing = vec2(.90, 3.0), seam = abs(fract(p/spacing+.5)-.5)*spacing;
+    float size = max(pixel.x, pixel.y), near = 1.0-smoothstep(.035,.12,pixel.x);
+    vec2 lap = clamp((.019-seam)/pixel+.5, 0.0, 1.0)*min(.038/pixel, 1.0);
+    float sheet = hash21(floor(p/spacing)+vOwn.yz*40.0), rib = p.x*41.8879;
+    float run = vnoise(p*vec2(8.0,.35)), scale = vnoise(p*vec2(33.0,18.0));
+    vec2 hole = (fract((p-.064)/vec2(.45,1.5)+.5)-.5)*vec2(.45,1.5);
+    float bolt = clamp((.024-length(hole))/size+.5,0.0,1.0)*min(1.0,.05/size);
+    float stain = exp(-abs(hole.x)*21.0-abs(hole.y)*3.7)*step(hole.y,0.0);
+    float rust = smoothstep(.56,.81, fbm2(p*vec2(.8,.31))*.54+run*.26+scale*.16+stain*.45+max(lap.x,lap.y)*.18);
+    vec3 paint = vOwn.yzw * (.83+.33*sheet) * (.90+.20*scale);
+    s.albedo = mix(paint,vec3(.19,.068,.023)*(.62+.57*run),rust);
+    s.albedo *= (1.0-.42*max(lap.x,lap.y))*(.9+.15*cos(rib)*near);
+    s.albedo = mix(s.albedo,vec3(.34,.34,.31),bolt);
+    vec3 tangent = roof ? vec3(0.0,-s.geo.z,s.geo.y) : vec3(s.geo.z,0.0,-s.geo.x);
+    s.normal = normalize(s.geo + tangent * (.43*sin(rib)*near));
+    s.rough = mix(.41,.88,rust) - .1*uWeather.x; s.param = .48*(1.0-rust);
+  } else if (kind == ${WINDOW}) { // the tower's iron casements, with individual panes and a lowered blind
+    vec2 pitch = vec2(1.1,.85), cell = floor(q/pitch), rim = abs(fract(q/pitch)-.5)*pitch;
+    vec2 frame = clamp((rim-.5*pitch+.039)/px+.5,0.0,1.0) * min(.078/px, 1.0);
+    float bar = max(frame.x,frame.y), pane = hash21(cell+vOwn.y*63.0);
+    float blind = smoothstep(1.60,1.67,q.y+.48*pane), streak = vnoise(q*vec2(42.0,3.0));
+    float room = (.31+.55*smoothstep(.2,1.5,q.y)+.30*pane)*(.94+.12*streak)*(1.0-.52*blind);
+    if (vOwn.y>.12 && bar<.5) lamp(s, vec3(1.0,.61+.11*pane,.32), 2.1*vOwn.y*room*(1.0-bar));
+    else {
+      s.albedo = mix(vec3(.018,.033,.045)*(.62+room),vec3(.37,.36,.32)*(.87+.2*streak),bar);
+      s.rough = mix(.075+.035*streak,.57,bar);
+    }
   } else if (kind == ${INSIDE}) { // the hall behind the open doors: tins, benches, ladders, all in the light of a few tubes
     float shelf = step(q.y, 1.1 + 2.3 * hash21(vec2(floor(q.x / 1.7), 4.0))) * step(0.12, fract(q.x / 1.7)), things = 0.35 + 0.65 * hash21(floor(q * vec2(2.6, 3.4))); vec3 wall = vec3(0.66, 0.62, 0.52) * (0.72 + 0.28 * smoothstep(0.0, 6.0, q.y));
     lamp(s, vOwn.y > 0.5 ? mix(wall, vec3(0.30, 0.22, 0.15) * things, shelf) * vec3(1.0, 0.82, 0.58) : vec3(0.52, 0.42, 0.30) * (0.7 + 0.5 * vnoise(world.xz)), 1.9 * vOwn.y);
