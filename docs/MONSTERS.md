@@ -31,6 +31,8 @@ bun art/range/look.ts pogo --body tophat --proof --size 420x300 --out shots/hat.
 bun test ./test/gfx/monster-bodies.test.ts
 ```
 
+Once it is on the shelf, `bun tools/torn.ts tophat` looks for parts that poke through each other, on all its frames and at all three distances. [The cars' guide](CARS.md#3-how-to-go-about-it) says what to do with what it finds.
+
 **One name, both sides, no other words.** Use a bold drawing of the same short name the garage shows. Leave a clean panel at least 2.2 m long and .45 m high on each side. The start number stays. An object, a colour or the way it moves can tell the joke.
 
 For a new idea give the default export a `line`, three `paint` colours, a `horn` and the shape in `draw`. Keep the id for the life of the drawing, including future changes of name.
