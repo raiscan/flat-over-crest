@@ -120,6 +120,9 @@ A car that is wider behind says so with `rear` in its `CarSpec`; each axle then 
 3. Then what the camera sees: lamps with depth, wheels, wing, vents, glass edges, panel gaps. Then the livery. Then the cabin, from the driver's eyes. Then the small things.
    When the car is done, look along every edge from close by. A lining, a floor or a lamp that looks out through the paint by a few millimetres, or two parts in one plane that flicker, are put right in the finished
    model: a line for the car in `art/tuck_list.ts`, then `bun art/tuck.ts <id>`. It works on all three shapes and belongs at the end of the car's build (`art/shell/make.sh` does it by itself).
+
+   ![Before and after: the Tabby's lamps, the Carry-On's nose, the seat of the Teaspoon's rider and the back corner of the Blur](pictures/bodywork.webp)
+
 4. **Look at it in the game early.** Blender flatters:
    ```sh
    bun tools/tour.ts --out shots/<id>/a --stages glen-1,terra-2 --at 0.3 --car <id> --cam chase --size 1600x900 --scale 1    # also --cam cockpit, bonnet
