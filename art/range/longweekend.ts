@@ -31,7 +31,7 @@ await cycle('longweekend', make, head, tail, p => {
       pipe(p, body, 'fringe', [plus(at, X, -.05), c(-.123, a, u + .073), c(-.067, -.203, .793), c(-.024, -.207, .89)], .005, 15, 6);
       for (const z of [-.041, .041]) bolt(p, body, q.at(q.top - .026, -.066, z), mul(X, -1), .006);
       const elbow = c(.179, -1.597, .73 + .078 * lane);
-      p.lathe(body, 'brass', elbow, [.02, .7, .72], [[0, .029], [.014, .03], [.019, .028]], 14);
+      p.lathe(body, 'brass', elbow, [.02, .7, .72], [[0, .0275], [0, .0315], [.003, .0325], [.016, .0325], [.019, .0315], [.019, .0275]], 15);
     }
     pipe(p, body, bright, all([.02, a + s * .07, u], [.05, a + s * .125, u - .035], [.12, a + s * .14 - .02 * lane, u - .15], [.155, -.15 - .15 * lane, .27 + .07 * lane], [.16, -.42, .222 + .072 * lane], [.162, -.8, .222 + .072 * lane], [.166, -1.05, .27 + .072 * lane], [.172, -1.36, .5 + .074 * lane], [.18, -1.66, .79 + .078 * lane]), [[0, .0195], [.3, .0195], [.36, .025], [1, .028]], p.count(60, 30, 14), p.count(15, 9, 5));
     p.lathe(body, 'soot', c(.18, -1.655, .785 + .078 * lane), [.02, .7, .72], [[0, .0265], [0, .0001]], p.count(15, 9, 5));
@@ -92,7 +92,7 @@ await cycle('longweekend', make, head, tail, p => {
   p.lathe(body, bright, plus(tail, Z, -.03), [0, .2, 1], [[-.03, .001], [-.02, .024], [.012, .036], [.02, .036], [.024, .031]], p.count(18, 10, 6));
   stoplight(p, body, tail, .034);
   p.box(body, bright, c(0, -1.53, .37), [.1, .012, .04], .003); plate(p, body, c(0, -1.565, .352), [.172, 0, 0], [0, .118, .012], board);
-  headlight(p, bars, head, .072); p.lathe(bars, bright, plus(head, Z, .055), Z, [[-.05, .063], [-.02, .062], [.01, .05], [.034, .02], [.036, .001]], n); p.tube(bars, bright, c(0, .2, 1.13), c(0, .27, 1.19), .012, 8);
+  headlight(p, bars, head, .072); p.lathe(bars, bright, plus(head, Z, .055), Z, [[-.05, .063], [-.008, .066], [.01, .056], [.034, .022], [.037, .001]], p.count(20, 12, 8)); p.tube(bars, bright, c(0, .2, 1.13), c(0, .27, 1.19), .012, 8);
   clocks(p, c(0, .02, 1.225), .034);
   // Hands in the air, with streamers.
   for (const s of sides) {

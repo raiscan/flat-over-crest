@@ -26,11 +26,11 @@ function face(p: Press) {
       // Twin irises, a black edge around the white, and a polished brow.
       p.lathe('lamps', 'leaf', c, look, [[-.029, .097], [-.008, .083], [.002, .076]], 22);
       p.lathe('lamps', dark, c, look, [[-.032, .101], [-.024, .097], [-.022, .094]], 22);
-      pipe(p, body, black, steps(16, -.18, PI + .18).map(t => plus(e, [.181 * cos(t), -.012 + .181 * sin(t), -.067])), .008, 20, 5);
+      pipe(p, body, black, steps(16, .16, PI - .16).map(t => plus(e, [.177 * cos(t), -.012 + .177 * sin(t), -.067])), .0075, 20, 5);
       for (const h of [1.418, 1.864]) stud(p, body, at(s * 1.217, 2.50, h), mul(X, s));
       const q = at(s * .747, 3.087, 1.18);
-      p.lathe('bumper_F', dark, q, X, [[-.065, .047], [-.060, .054], [.060, .054], [.065, .047]], 12);
-      stud(p, 'bumper_F', plus(q, F, .054), F, .012);
+      p.lathe('bumper_F', dark, q, X, [[-.065, .053], [-.060, .060], [.060, .060], [.065, .053]], 16);
+      stud(p, 'bumper_F', plus(q, F, .060), F, .012);
     }
     // Feelers, which feel every stone
     const name = 'wobble_feeler_' + tag(s), o = at(s * .24, 2.27, 2.75), line: V[] = [o, plus(o, at(s * .10, .10, .42)), plus(o, at(s * .24, .42, .72)), plus(o, at(s * .32, .80, .66))]; p.node(name, o); taper(p, name, black, line, t => .018 - .009 * t, p.count(24, 12, 5)!, p.count(8, 5, 3)!); egg(p, name, paint, line[3]!, .055, .055, .055, p.count(16, 10, 6), p.count(10, 6, 4), third); p.lathe(body, black, plus(o, Y, -.005), Y, [[0, .048], [.02, .048], [.06, .028], [.075, .018], [.076, .001]], p.count(16, 9, 5)!);

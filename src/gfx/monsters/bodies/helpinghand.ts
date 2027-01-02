@@ -437,7 +437,7 @@ function plaster(k: BodyKit, p: V[], f: number[]) {
   const plaster = patch(1.33,.464), number = patch(.62,.426), kiss = patch(.44,.26);
   fit([...plaster,...number,...kiss]);
   for (const row of plaster) for (const p of row) p[1] += .006;
-  for (const row of number) for (const p of row) p[1] += .031;
+  for (const row of number) for (const p of row) p[1] += k.pick(.031, .031, .067);
   k.spring('plaster', pin, { lose: 9, toss: [-2,3,2.7], float: true }, () => {
     k.drape(plaster, [1.33,.464], tape, pen => {
       for (const x of [4,9,14,19,81,86,91,96]) for (const y of [12,31,50,69,88]) pen.disc('#956344', x,y,1,2.7);

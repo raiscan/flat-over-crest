@@ -63,8 +63,8 @@ function heart(p: Press) {
         p.box(body, 'alu', q, [.020, .082, .048]);
         stud(p, body, plus(q, X, s * .011), mul(X, s), .011, dark);
       }
-      p.lathe(body, black, t, F, [[.180, .076], [.190, .085], [.258, .085], [.278, .064]], 18);
-      for (const y of [.198, .252]) p.lathe(body, bright, t, F, [[y - .006, .085], [y, .089], [y + .006, .085]], 16);
+      p.lathe(body, black, t, F, [[.180, .070], [.188, .085], [.260, .085], [.270, .066]], 18);
+      for (const y of [.198, .252]) p.lathe(body, bright, t, F, [[y - .006, .084], [y - .005, .089], [y + .005, .089], [y + .006, .084]], 18);
       for (const i of steps(3, -.36, .36)) {
         const plug = plus(o(s * .24, i, .12), out, .263);
         p.tube(body, dark, plug, plus(plug, out, .034), .018, 9, true);
@@ -86,7 +86,8 @@ function trunk(p: Press) {
   const holes = (f: Flat) => less(less(f, round(R, [MID, HIGH])), round(R, [REAR, HIGH])), low = above(1.235);
   // seen from the side the two arches leave four pieces that no single place overlooks: before, between and behind them, and the strip above
   for (const s of ['R', 'L'] as const) { const g = holes(both(facing(hull, s), low)); for (const [from, to] of [[[-.18, 1.80], after(-.60)], [[-1.10, 1.86], both(after(-1.90), (a: number) => a + .5)], [[-2.50, 1.86], both(after(-3.24), (a: number) => a + 1.80)], [[-3.40, 1.75], (a: number) => a + 3.14]] as [[number, number], Flat][]) sheet(p, body, paint, hull, s, { from, to: both(g, to), uv: printed(id, s) }); sheet(p, body, paint, hull, s, { from: [(MID + REAR) / 2, 1.40], to: both(g, (_, b) => b - 1.62, (a: number) => abs(a - (MID + REAR) / 2) - .45), uv: printed(id, s), under: .0012 }); } // a hair below the others, where they lap over it
-  sheet(p, body, paint, hull, 'T', { from: [0, (BACK + FORE) / 2], to: facing(hull, 'T'), uv: printed(id, 'T') }); sheet(p, body, paint, hull, 'F', { from: [0, 1.62], to: both(facing(hull, 'F', { deep: -4.6 }), low), uv: first, deep: -4.6 });
+  sheet(p, body, paint, hull, 'T', { from: [0, (BACK + FORE) / 2], to: facing(hull, 'T'), uv: printed(id, 'T'), under: -.0015 }); // a hair above the sides, where it laps over them
+   sheet(p, body, paint, hull, 'F', { from: [0, 1.62], to: both(facing(hull, 'F', { deep: -4.6 }), low), uv: first, deep: -4.6 });
   const RAD = pane(.80, .27, .05, [0, 1.62]); sheet(p, body, paint, hull, 'B', { from: [0, 1.62], hole: RAD, to: both(facing(hull, 'B'), low), uv: printed(id, 'B') }); p.skin(body, 'underbody', [-1.10, 1.10], [BACK + .1, FORE - .1], (x, y) => at(x, y, 1.30), [0, -1, 0], undefined, .5);
   for (const y of [MID, REAR]) well(p, y, HIGH, R, IN, 1.19, 1.24, { lip: .020, skin: hull });
   // the radiator behind its mesh, with two fans
@@ -116,7 +117,7 @@ function trunk(p: Press) {
     else p.skin(body, black, [-.013, -.009, .009, .013], [1.45, 1.50, 1.75], (d, z) =>
       plus(at(...spot(hull, s > 0 ? 'R' : 'L', y + d, z)), X, s * (abs(d) > .01 ? -.003 : .004)), mul(X, s));
   }
-  p.box(body, 'cover', at(0, (BACK + FORE) / 2 + .02, TOP + .012), [2.02, .03, FORE - BACK - .30], p.lod ? 0 : .012); for (const s of sides) if (p.lod < 2) { pipe(p, body, 'cover', [at(s * 1.00, BACK + .18, TOP + .012), at(s * 1.00, -1.8, TOP + .012), at(s * 1.00, FORE - .14, TOP + .012)], .018, 4, 6); for (const y of steps(p.count(13, 6, 2)!, BACK + .22, FORE - .18)) p.box(body, bright, at(s * 1.065, y, TOP - .004), [.05, .012, .05], 0); }
+  p.box(body, 'cover', at(0, (BACK + FORE) / 2 + .02, TOP + .012), [2.02, .03, FORE - BACK - .30], p.lod ? 0 : .012); for (const s of sides) if (p.lod < 2) { pipe(p, body, 'cover', [at(s * 1.00, BACK + .18, TOP + .012), at(s * 1.00, -1.8, TOP + .012), at(s * 1.00, FORE - .14, TOP + .012)], .018, 4, 6); for (const [y, f] of [[BACK + .18, -1], [FORE - .14, 1]] as const) p.lathe(body, 'cover', at(s * 1.00, y, TOP + .012), mul(F, f), [[0, .018], [.010, .014], [.016, .001]], 6); for (const y of steps(p.count(13, 6, 2)!, BACK + .22, FORE - .18)) p.box(body, bright, at(s * 1.065, y, TOP - .004), [.05, .012, .05], 0); }
   const load = 'strapped_wheels'; p.node(load, at(0, -1.8, TOP)); for (const [y, x] of [[-1.08, .0], [-2.52, .0]] as const) { spare(p, load, at(x, y, TOP + .03 + spec.tyre), Y, spec, .35); for (const k of [-.24, .24]) strap(p, load, [at(-1.02, y + k, TOP + .03), at(-.60, y + k, TOP + .07 + 2 * spec.tyre), at(.60, y + k, TOP + .07 + 2 * spec.tyre), at(1.02, y + k, TOP + .03)], Z, p.lod ? black : paint, .05, p.lod ? undefined : third);
     if (!p.lod) for (const s of sides) {
       const buckle = at(s * .34, y + s * .24, TOP + .076 + 2 * spec.tyre);

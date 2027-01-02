@@ -8,4 +8,4 @@ heavy ${LANE} --cores 1 --mem 700M --est 20s --label "$N: check" -- blender -b -
 grep "^ok \|^WRONG\|^view\|^RESULT\|^all\|^      " "$C/work/check.log"
 [ "$2" = ship ] || exit 0
 A=assets/car/$N; rm -rf "$A.new" "$A.old"; mkdir -p "$A.new" && cp "$C"/out/car.glb "$C"/out/car_lod1.glb "$C"/out/car_lod2.glb "$C"/out/car_proxy.glb "$C"/out/car.json "$A.new/" && cp -r "$C/out/tex" "$A.new/tex" || exit 1
-if [ -d "$A" ]; then mv "$A" "$A.old"; fi; mv "$A.new" "$A" && rm -rf "$A.old"; du -sk "$A"
+if [ -d "$A" ]; then mv "$A" "$A.old"; fi; mv "$A.new" "$A" && rm -rf "$A.old"; bun art/tuck.ts "$N" && du -sk "$A"

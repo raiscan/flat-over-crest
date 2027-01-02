@@ -145,7 +145,7 @@ function windowBox(p: Press, s: number) {
   for (const f of sides) {
     const curtain = (u:number,v:number): V => [s*(.768+.023*cos(8*PI*u)),1.28+.66*v,z+f*(.442-u*(.096+.3*(v-.29)**2*2))];
     p.skin(body,cream,p.count(26,14,6),6,curtain,mul(X,s));
-    p.skin(body,'red',p.count(16,8,4),1,(u,v)=>plus(curtain(u,.32+.052*v),X,s*.006),mul(X,s));
+    p.skin(body,'red',p.count(26,14,6),1,(u,v)=>plus(curtain(u,.32+.052*v),X,s*.011),mul(X,s));
   }
   p.box(body,rust,[s*.946,1.15,z],[.214,.195,1.031],.014);
   p.box(body,rust,[s*.946,1.23,z],[.243,.066,1.063],.012);
@@ -210,7 +210,7 @@ function turbine(p: Press) {
   }
   if (p.lod < 2) for (const a of circle(8)) for (const f of sides) {
     const z = f>0?1.344:-1.547;
-    thread(p,body,copper,steps(12).map(t=>round(z+f*.279*t,a+.155*t,(f>0?.352+.069*t:.353)+.065*sin(PI*t)**.5)),.012,Z,6);
+    thread(p,body,copper,steps(12).map(t=>round(z+f*.279*t,a+.155*t,(f>0?.352+.069*t:.353+.02*t)+.065*sin(PI*t)**.5)),.012,Z,6);
   }
   ring(black,[[1.94,.295],[1.611,.34],[1.601,.001]]);
   if (p.lod<2) {

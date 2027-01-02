@@ -68,7 +68,7 @@ function quilt(k: BodyKit) {
       // Inside the opening the navy lining comes back to the cream cord.
       k.drape(cloth(across, 2, (u, v) => add(spot(u, .885 + .111 * v),
         [-.089 * Math.cos(Math.PI * u), -.092 * Math.sin(Math.PI * u), 0])), [.68, .11], navy, p => stitch(p, cream, 76, 38), .018);
-      strip(k, cream, across, (u, a) => add(spot(u, .071 * a), [.027 * Math.cos(Math.PI * u), .044 * Math.sin(Math.PI * u), 0]), [0, -.057, .014]);
+      strip(k, cream, across, (u, a) => add(spot(u, .071 * a), [.044 * Math.cos(Math.PI * u), .044 * Math.sin(Math.PI * u), 0]), [0, -.057, .014]);
     }
   });
 }

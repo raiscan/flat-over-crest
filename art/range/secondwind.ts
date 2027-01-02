@@ -136,7 +136,7 @@ await cycle('secondwind', make, head, tail, p => {
   lamp(p, body, head, .065, 'lamp_head'); p.tube(body, dark, [0, .926, -.871], head, .022, 8);
   p.box(body, 'lamp_tail', tail, [.052, .069, .037], .01); p.box(body, 'lamp_brake', [0, .58, .926], [.035, .046, .01], .004);
   if (!far) {
-    p.lathe(body, 'brass', head, [0, 0, -1], [[-.052, .053], [-.03, .072], [-.005, .072], [-.003, .064]], n * 2);
+    p.lathe(body, 'brass', head, [0, 0, -1], [[-.052, .053], [-.03, .072], [-.005, .072], [-.004, .066]], n * 2);
     p.box(body, bright, [0, .578, .89], [.068, .086, .024], fine ? .011 : 0);
     p.tube(body, dark, [0, .578, .888], [0, .58, .815], .013, 8);
     rail(p, body, dark, .004, [[0,.909,-.953],[-.067,.803,-.876],[-.092,.792,-.539],[-.043,.606,-.401]]);

@@ -122,7 +122,7 @@ function tail(k: BodyKit) {
       for (let i = 0; i < 19; i++) sprig(k, [.06 * Math.cos(i), 2.97 + .0012 * i * i, 2.893 + .069 * i], 17 + i, .97);
     }
     // The ladder sways with the tail. The little gardener keeps his shears level.
-    for (const x of [.42, .75]) k.tube(twig, [x, 2.168, 3.269], [x - .434, 3.25, 3.947], .028, .03, 6);
+    for (const [x, t] of [[.42, .84], [.75, 1]]) k.tube(twig, [x, 2.168, 3.269], [x - .434 * t, 2.168 + 1.082 * t, 3.269 + .678 * t], .028, .03, 6);
     for (let i = 0; i < k.pick(6, 5, 3); i++) {
       const t = .064 + i * .15;
       k.tube(twig, [.411 - .434 * t, 2.168 + 1.082 * t, 3.269 + .678 * t], [.781 - .434 * t, 2.168 + 1.082 * t, 3.269 + .678 * t], .021, .021, 5);

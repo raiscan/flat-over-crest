@@ -71,7 +71,7 @@ await cycle('billycan', make, head, tail, p => {
   if (fine) { p.box(arm, 'soot', [-.1, .448, .46], [.03, .005, .44], .002, undefined, axes(.03)); pipe(p, body, 'alloy', [[.128, .395, .12], [.15, .44, .15], [.152, .545, .185], [.15, .605, .205]], .0075, 14, 7); p.box(body, rubber, [.17, .612, .208], [.07, .02, .022], .007); pipe(p, body, 'alloy', [[.122, .285, .13], [.128, .264, .03], [.13, .29, -.06]], .0062, 10, 6); pipe(p, body, 'alloy', [[-.124, .32, .1], [-.13, .3, 0], [-.131, .31, -.045]], .0062, 10, 6); }
   // Polished mudguards, front and rear.
   guard(p, fork, bright, [0, .347, -.71], .421, .9, 2.66, .057); guard(p, body, bright, [0, .325, .71], .412, .7, 2.87, .068);
-  for (const s of sides) { gaiter(p, [s * .09, .632, -.548], [s * .09, .764, -.473], .0265); if (p.lod < 2) p.tube(fork, dark, [s * .086, .6, -.555], [s * .05, .757, -.6], .0055, 6); }
+  for (const s of sides) { gaiter(p, [s * .09, .632, -.548], [s * .09, .764, -.473], .0265, .0255); if (p.lod < 2) p.tube(fork, dark, [s * .086, .6, -.555], [s * .05, .757, -.6], .0055, 6); }
   // Round lamp in two ears, two clocks, a pair of round mirrors.
   headlight(p, bars, head, .079); clocks(p, [0, 1.137, -.342], .042);
   for (const s of sides) {

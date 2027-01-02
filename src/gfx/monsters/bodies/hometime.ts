@@ -457,10 +457,11 @@ function blanket(k: BodyKit) {
 
 function sleeper(k: BodyKit) {
   // The glass, bumpers, wheels and spikes are all black. There is no badge.
-  const far = k.lod === 2;
+  // From afar the cloth has a straight edge at each end. Keep the glass under it.
+  const far = k.lod === 2, low = far ? .071 : 0;
   k.dark(.32, () => {
-    k.loft('matt', [[.827, 2.71, 2.953, .473, .041], [.959, 2.593, 2.986, .561, .062],
-      [2.598, 2.587, 2.979, .562, .049], [2.746, 2.659, 2.894, .476, .051]], 1);
+    k.loft('matt', [[.827, 2.71, 2.953 - low, .473, .041], [.959, 2.593, 2.986 - low, .561, .062],
+      [2.598, 2.587, 2.979 - low, .562, .049], [2.746, 2.659, 2.894 - low, .476, .051]], 1);
     k.loft('matt', [[1.224, 2.627, 2.776, .511], [1.384, 2.343, 2.765, .477],
       [2.102, 2.343, 2.76, .471], [2.31, 2.603, 2.757, .501]], 1);
   });

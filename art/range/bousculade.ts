@@ -3,6 +3,7 @@ import { dye, hide } from './cabin.ts';
 import { Press, type V, X, Y, Z, mul, plus, steps } from './press.ts';
 import { body, black, chrome, dark, paint, sides, tag } from './touring.ts';
 import { Sport, clamp, plan, wire, fittings } from './sport.ts';
+import { rail } from './open.ts';
 
 const { sin, PI, max, abs } = Math;
 class Hips extends Sport {
@@ -63,7 +64,7 @@ await new Hips({
     wheel: { radius: .163, grip: .017, spokes: [5, 216], hub: .051, band: .045, depth: -.219 },
     clocks: { revs: [.382, .863, -.379, .053], speed: [.259, .855, -.381, .044], ink: '#fff2c4', ground: '#0f1425',
       needle: '#ff631d', ring: false, trip: 'drums', small: 'boost' },
-    outlets: .31, mirror: [.053, 1.238, -.396], roof: [0, 1.308, -.49], width: .201, cage: .532, head: 1.105,
+    outlets: .31, apron: .95, mirror: [.053, 1.238, -.396], roof: [0, 1.288, -.49], width: .201, cage: .532, hoop: .534, head: 1.105,
     board(c) {
       // The passenger side is a long red trough. The far end has been turned up to carry the clocks.
       c.shelf([[-.637, .792, -.495], [-.218, .797, -.461], [-.125, .901, -.459], [.112, .901, -.459],
@@ -116,8 +117,8 @@ await new Hips({
       for (const [mat, y, h] of [['lamp_brake', .687, .053], ['lamp_tail', .59, .028], ['lamp_indicator', .779, .027], ['lamp_reverse', .54, .013]] as const)
         car.lens(p, 1, s, .693, .933, () => y, () => h, mat, .03, 5);
       for (const z of [1.011, 1.063, 1.115, 1.167, 1.219]) {
-        const edge = (v: number) => plus(car.flank(s, z, .796 + .062 * v), X, s * .009);
-        p.tube(body, black, edge(0), edge(1), .011, 4);
+        // They bend over the shoulder of the wing.
+        rail(p, body, black, .011, steps(3).map(v => plus(car.flank(s, z, .796 + .062 * v), X, s * .009)));
       }
       p.box('bonnet', black, car.lid(s * .545, .674), [.134, .032, .203], .013);
       if (p.lod < 2) {

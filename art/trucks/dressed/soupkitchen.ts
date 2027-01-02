@@ -15,7 +15,7 @@ function front(p: Press) {
   for (const [y, to] of [[2.03, (a: number) => abs(a) - IN - .02], [2.80, above(2.74)]] as const) sheet(p, 'underbody', 'underbody', cabin, 'U', { from: [0, y], to: both(facing(cabin, 'U'), to), tol: .03 }); well(p, AXLE, HIGH, R, IN, 1.18, 1.13, { lip: .014 });
   // The grille is a shelf, and the lamps stand on it.
   p.box(body, black, at(0, 2.878, 1.80), [2.16, .35, .05], 0); for (const d of [-.185, 0, .185]) p.box(body, 'wood', at(0, 2.905, 1.80 + d), [2.22, .032, .07], p.lod ? 0 : .007); for (const x of [-1.095, -.62, -.21, .21, .62, 1.095]) p.box(body, 'wood', at(x, 2.904, 1.80), [.032, .37, .066], p.lod ? 0 : .007);
-  for (const s of sides) for (const z of [1.895, 1.705]) for (const x of [.98, .76]) { lamp(p, 'lamps', at(s * x, 2.915, z), .070, 'lamp_head'); if (p.lod < 2) p.lathe(body, bright, at(s * x, 2.90, z), F, [[0, .082], [.018, .080], [.026, .070]], p.count(22, 12, 6)!); }
+  for (const s of sides) for (const z of [1.895, 1.705]) for (const x of [.98, .76]) { lamp(p, 'lamps', at(s * x, 2.915, z), .070, 'lamp_head'); if (p.lod < 2) p.lathe(body, bright, at(s * x, 2.90, z), F, [[0, .082], [.018, .080], [.026, .0725]], p.count(24, 12, 6)!); }
   if (p.lod < 2) for (const x of [-.415, 0, .415]) for (const z of [1.705, 1.895]) for (const d of [-.045, -.015, .015, .045]) p.box(body, 'alu', at(x, 2.912, z + d), [.38, .012, .02], 0);
   for (const s of sides) {
     mirror(p, s, { y: 2.70, z: 2.55, x: 1.44, foot: 1.16, high: .24, wide: .22 }); wiper(p, cabin, s, s * .555 + .34, 2.17, .48, .13); p.box('lamps', 'lamp_indicator', at(s * 1.185, 2.70, 1.60), [.016, .06, .10], p.lod ? 0 : .006);
@@ -98,7 +98,7 @@ function pot(p: Press, name: string, m: string, o: V, r: number, h: number, lid 
 // The grain carries through the boards on either side of the sink and out to the serving ledge.
 const counter: UV = ([x, h, d]) => [(512 + 120 * (2.97 - d)) / 1024, (478 + 65 * (x - WALL) + 150 * (TOP - h)) / 1024];
 function kitchen(p: Press) {
-  const white = 'white', tile: UV = ([, y, z]) => [(-z + 2.97) / 1.924, (3.284 - y) / 1.924], room = [-2.97, .93] as const, mid = (WALL + EDGE) / 2, wide = EDGE - WALL, small = p.lod ? 0 : .008, n = p.count(20, 12, 6)!;
+  const white = 'white', tile: UV = ([, y, z]) => [(-z + 2.97) / 1.924, (3.284 - y) / 1.924], room = [-2.97, .93] as const, mid = (WALL + EDGE) / 2 + .002, wide = EDGE - WALL - .004, small = p.lod ? 0 : .008, n = p.count(20, 12, 6)!;
   p.skin(body, 'tiles', steps(2, ...room), [2.05, 3.284], (y, z) => at(WALL, y, z), X, tile, .95); for (const [y, f] of [[room[0], 1], [room[1], -1]] as const) p.skin(body, white, [WALL, 1.20], [2.05, 3.30], (x, z) => at(x, y, z), [0, 0, -f], undefined, .55); p.skin(body, white, [WALL, 1.20], [...room], (x, y) => at(x, y, 3.285), [0, -1, 0], undefined, .55); p.skin(body, black, [WALL, 1.20], [...room], (x, y) => at(x, y, 2.045), Y, undefined, .4);
   if (p.lod < 2) p.box(body, 'glow', at(.60, -1.0, 3.272), [.08, .02, 1.6], 0); // a strip light
   const plank = (x: number, y: number, a: number, b: number) => p.box(body, p.lod ? 'wood' : 'plate', at(x, y, TOP - .028), [a, .056, b], small, p.lod ? undefined : counter);
@@ -108,7 +108,7 @@ function kitchen(p: Press) {
   const [sx, sy] = SINK; pipe(p, body, bright, [at(WALL + .07, sy, 2.10), at(WALL + .07, sy, 2.34), at(WALL + .13, sy, 2.45), at(WALL + .25, sy, 2.45), at(WALL + .31, sy, 2.34)], .017, p.count(24, 12, 6)!, p.count(10, 6, 4)!); if (p.lod < 2) for (const d of [-.13, .13]) p.lathe(body, bright, at(WALL + .07, sy + d, 2.105), Y, [[0, .030], [.02, .030], [.03, .012], [.06, .012], [.065, .026], [.08, .026], [.085, .001]], p.count(14, 8, 5)!);
   for (let i = 0; i < p.count(5, 4, 2)!; i++) p.lathe(body, white, at(sx + .04, sy - .24 + .04 * i, 2.10), unit(at(.1, .97, .25)), [[0, .001], [.002, .06], [.014, .095], [.018, .093], [.006, .06], [.004, .001]], n);
   // cooker
-  const ck = -1.48; p.box(body, white, at(mid, ck, 1.79), [wide, .63, .70], small); p.box(body, black, at(mid, ck, 2.098), [wide, .028, .70], 0); for (const y of [ck + .17, ck - .17]) for (const r of p.lod === 2 ? [.10] : [.05, .10]) p.lathe(body, 'glow', at(.92, y, 2.113), Y, [[0, r + .008], [.003, r + .005], [.003, r - .005], [0, r - .008]], n);
+  const ck = -1.48; p.box(body, white, at(mid, ck, 1.79), [wide, .63, .70], small); p.box(body, black, at(mid + .002, ck, 2.098), [wide + .004, .028, .708], 0); for (const y of [ck + .17, ck - .17]) for (const r of p.lod === 2 ? [.10] : [.05, .10]) p.lathe(body, 'glow', at(.92, y, 2.113), Y, [[0, r + .008], [.003, r + .005], [.003, r - .005], [0, r - .008]], n);
   pot(p, 'strapped_pots', bright, at(.90, ck + .17, 2.117), .125, .17); pot(p, 'strapped_pots', 'red', at(.90, ck - .17, 2.117), .105, .11); pot(p, 'strapped_pots', 'copper', at(.52, ck + .15, 2.117), .10, .13);
   // A rail with pans. Each hangs on its own hook, and they all swing.
   p.tube(body, bright, at(.92, -2.80, HOOK), at(.92, -.02, HOOK), .012, p.count(9, 6, 4)); for (const y of [-2.75, -1.4, -.06]) p.tube(body, bright, at(.92, y, HOOK), at(.92, y, 3.285), .008, p.count(6, 4, 3));

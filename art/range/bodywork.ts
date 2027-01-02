@@ -1,5 +1,6 @@
 /** Tanks, fairings, bent sheet, square tube and cylinders that lie down: what the larger bikes need on top of motorcycle.ts. The outlines come from the clay in art/bikes, which counts right, ahead, up. */
-import { type V, type UV, type Press, X, Y, plus, mul, sub, steps } from './press.ts';
+import { type V, type UV, type Corner, type Press, X, Y, plus, mul, sub, steps } from './press.ts';
+import type { Part } from '../../src/gfx/glb.ts';
 import { axes, blue, body, bright, dark, flow, pipe, pointer, ribs, sides, white } from './motorcycle.ts';
 
 const { sin, cos, PI, abs, min, max, sign, sqrt, hypot } = Math;
@@ -149,12 +150,16 @@ export interface Cowl {
   /** two edges along each side: the height of the lower one and how quickly it draws in below, then the upper one and above it */ edges: [number, number, number, number];
   /** below this height it has the second colour */ split: Line; /** beside the middle; else over it */ x?: number; /** how much the top falls towards its sides */ crown?: number; round?: number; /** where its top is open: from how far ahead there is a middle, a corner, an upper edge */ open?: [number, number, number];
 }
-/** A fairing or a case of today: flat sides that meet in crisp edges, soft lines along it. Returns where its skin is, looked for from ahead (1) or from behind (-1). */
-export function cowl(p: Press, name: string, m: string, { from, to, top, low, wide, edges: [z1, k1, z2, k2], split, x: aside = 0, crown = .03, round = .022, open }: Cowl, { n = 26, lining = '', foot = white } = {}) {
+/** Where a skin is, looked for from ahead (1) or from behind (-1), and the sheets it was pressed from. */
+export type Skin = ((x: number, z: number, way?: number) => number) & { pressed: Part[] };
+/** A fairing or a case of today: flat sides that meet in crisp edges, soft lines along it. Returns its skin. */
+export function cowl(p: Press, name: string, m: string, { from, to, top, low, wide, edges: [z1, k1, z2, k2], split, x: aside = 0, crown = .03, round = .022, open }: Cowl, { n = 26, lining = '', foot = white } = {}): Skin {
+  const pressed: Part[] = [], keep = () => pressed.push(p.node(name).parts.at(-1)!);
   const W = (y: number, z: number) => max(.004, wide(y) - k2 * max(0, z - z2) - k1 * max(0, z1 - z));
   /** one half of its cut at y, from the middle of the top round to the middle of the foot: place and the way it looks */
   const cut = (y: number): number[][] => {
-    const zt = top(y), zb = min(low(y), zt - .012), h = zt - zb, a = min(z2, zt - .12 * h), b = max(min(z1, a - .1 * h), zb + .1 * h), wt = W(y, zt), drop = min(crown, .3 * h), key: number[][] = [[0, zt], [wt, zt - drop], [W(y, a), a], [W(y, b), b], [W(y, zb), zb], [0, zb]], out: number[][] = [];
+    // Towards its tip it gets flat. Keep the upper edge below the rounded top all the same, or the skin folds back on itself and its lining looks out.
+    const zt = top(y), zb = min(low(y), zt - .012), h = zt - zb, drop = min(crown, .3 * h), a = min(z2, zt - max(.12 * h, drop + .04 * h)), b = max(min(z1, a - .1 * h), zb + .1 * h), wt = W(y, zt), key: number[][] = [[0, zt], [wt, zt - drop], [W(y, a), a], [W(y, b), b], [W(y, zb), zb], [0, zb]], out: number[][] = [];
     const go = (i: number) => { const u = key[i + 1][0] - key[i][0], v = key[i + 1][1] - key[i][1], l = hypot(u, v) || 1; return [u / l, v / l, l]; }, dir = key.slice(1).map((_, i) => go(i)), look = ([u, v]: number[]) => [-v, u];
     for (const t of [0, .3, .6, .82]) out.push([wt * t, zt - drop * t * t, .5 * drop * t / wt * 2, 1]);
     for (let i = 1; i < 5; i++) { const r = min(i === 1 || i === 4 ? round : .009, .4 * dir[i - 1][2], .4 * dir[i][2]), [q, z] = key[i], [a1, a2] = dir[i - 1], [b1, b2] = dir[i], s = [q - a1 * r, z - a2 * r], e = [q + b1 * r, z + b2 * r], na = look(dir[i - 1]), nb = look(dir[i]);
@@ -163,23 +168,45 @@ export function cowl(p: Press, name: string, m: string, { from, to, top, low, wi
     out.push([0, zb, 0, -1]); return out;
   };
   const N = 19, SEAM = 14, first = (i: number) => !open ? from : i < 4 ? open[0] + (open[1] - open[0]) * i / 4 : i < 7 ? open[1] : i < 10 ? open[2] : from, rows = steps(p.count(n, Math.ceil(n / 2), 4), 0, 1).map(t => .3 * t + .7 * (.5 - .5 * cos(PI * t)));
+  // Ahead of the opening all the rows run straight across. Askew they would fold over at the edges, where the nose falls away fast.
+  const whole = open ? max(...open) + .012 : from, k0 = open ? rows[Math.round(rows.length * .36)] : 0, along = (i: number, t: number) => t < k0 ? first(i) + (whole - first(i)) * t / k0 : whole + (to - whole) * (t - k0) / (1 - k0);
   const end = (y: number) => { const e = min(1, (to - y) / .016, open ? 1 : (y - from) / .016); return .93 + .07 * sqrt(max(0, e * (2 - e))); };
   const place = (i: number, y: number, h: number, s: number, off = 0): V => { const q = cut(y), k = end(y), mid = .5 * (q[0][1] + q[N - 1][1]), l = hypot(q[i][2], q[i][3]) || 1; return c(s * aside + h * (q[i][0] + off * q[i][2] / l) * k, y, mid + (q[i][1] + off * q[i][3] / l - mid) * k); };
-  const keep = p.lod === 2 ? [0, 5, 8, 11, 13, 14, 16, 18] : p.lod ? [0, 2, 5, 8, 11, 13, 14, 16, 18] : Array.from({ length: N }, (_, i) => i);
+  const points = p.lod === 2 ? [0, 5, 8, 11, 13, 14, 16, 18] : p.lod ? [0, 2, 5, 8, 11, 13, 14, 16, 18] : Array.from({ length: N }, (_, i) => i), halves = [[points.filter(i => i < SEAM), blue], [points.filter(i => i >= SEAM), foot]] as [number[], UV][];
   for (const s of aside ? sides : [1]) for (const h of sides) {
-    const out = (f: number) => (i: number, t: number): V => { const y = min(to - .001, max(from + .001, first(i) + (to - first(i)) * t)), q = cut(y)[i], a = cut(min(to, y + .006))[i], b = cut(max(from, y - .006))[i], l = hypot(q[2], q[3]) || 1, u = q[2] / l, v = q[3] / l; return unit([f * h * u, f * v, f * (u * (a[0] - b[0]) + v * (a[1] - b[1])) / .012]); };
-    const at = (off: number) => (i: number, t: number) => place(i, first(i) + (to - first(i)) * t, h, s, off);
-    for (const [list, uv] of [[keep.filter(i => i < SEAM), blue], [keep.filter(i => i >= SEAM), foot]] as [number[], UV][]) p.skin(name, m, list, rows, at(0), out(1), uv);
-    if (lining) p.skin(name, lining, keep, rows, at(-.005), out(-1));
-    for (const [y, f] of open ? [[to, 1]] : [[to, 1], [from, -1]]) for (const [list, uv] of [[keep.filter(i => i < SEAM), blue], [keep.filter(i => i >= SEAM), foot]] as [number[], UV][]) p.skin(name, m, list, [1, .001], (i, k) => { const o = c(s * aside, y, place(SEAM, y, h, s)[1]); return plus(o, sub(place(i, y, h, s), o), k); }, [0, 0, -f], uv);
+    const out = (f: number) => (i: number, t: number): V => { const y = min(to - .001, max(from + .001, along(i, t))), q = cut(y)[i], a = cut(min(to, y + .006))[i], b = cut(max(from, y - .006))[i], l = hypot(q[2], q[3]) || 1, u = q[2] / l, v = q[3] / l; return unit([f * h * u, f * v, f * (u * (a[0] - b[0]) + v * (a[1] - b[1])) / .012]); };
+    const at = (off: number) => (i: number, t: number) => place(i, off < 0 ? min(to - .006, along(i, t)) : along(i, t), h, s, off);
+    for (const [list, uv] of halves) { p.skin(name, m, list, rows, at(0), out(1), uv); keep(); }
+    if (lining) p.skin(name, lining, points, rows, at(-.005), out(-1));
+    for (const [y, f] of open ? [[to, 1]] : [[to, 1], [from, -1]]) for (const [list, uv] of halves) { p.skin(name, m, list, [1, .001], (i, k) => { const o = c(s * aside, y, place(SEAM, y, h, s)[1]); return plus(o, sub(place(i, y, h, s), o), k); }, [0, 0, -f], uv); keep(); }
   }
   const inside = (x: number, y: number, z: number) => y <= to && y >= from && z >= low(y) && z <= top(y) - crown * min(1, (x / W(y, top(y))) ** 2) && x <= W(y, z);
-  return (x: number, z: number, way = 1): number => { let a = way > 0 ? to : from, b = way > 0 ? max(from, to - .6) : min(to, from + .5); for (let i = 0; i < 22; i++) { const q = (a + b) / 2; if (inside(abs(x), q, z)) b = q; else a = q; } return b; };
+  return Object.assign((x: number, z: number, way = 1): number => { let a = way > 0 ? to : from, b = way > 0 ? max(from, to - .6) : min(to, from + .5); for (let i = 0; i < 22; i++) { const q = (a + b) / 2; if (inside(abs(x), q, z)) b = q; else a = q; } return b; }, { pressed });
 }
-/** A flat strip on such a skin, seen from ahead or behind: its lower and its upper line in [aside, up], from the middle outwards. */
-export function inlay(p: Press, name: string, m: string, skin: ReturnType<typeof cowl>, low: number[][], high: number[][], { way = 1, off = .003, x = 0, both = true, uv = undefined as UV | undefined, n = 12 } = {}) {
-  const f = (l: number[][]) => [line(...l.map((q, i) => [i / (l.length - 1), q[0]])), line(...l.map((q, i) => [i / (l.length - 1), q[1]]))], [lx, lz] = f(low), [hx, hz] = f(high);
-  for (const s of both ? sides : [1]) p.skin(name, m, steps(p.count(n, 6, 2)), [0, 1], (u, v) => { const a = lx(u) + (hx(u) - lx(u)) * v, z = lz(u) + (hz(u) - lz(u)) * v; return c(s * (x + a), skin(a, z, way) + way * off, z); }, [0, .2, -way], uv);
+/** A flat strip on such a skin, seen from ahead or behind: its lower and its upper line in [aside, up], from the middle outwards. It is cut from the very triangles of the skin and stands
+ *  `off` above them everywhere, so that neither the skin nor another strip with a different `off` can come through it, however steeply the skin falls away. */
+export function inlay(p: Press, name: string, m: string, skin: Skin, low: number[][], high: number[][], { way = 1, off = .0008, x = 0, both = true, uv = undefined as UV | undefined, n = 12 } = {}) {
+  const f = (l: number[][]) => [line(...l.map((q, i) => [i / (l.length - 1), q[0]])), line(...l.map((q, i) => [i / (l.length - 1), q[1]]))], [lx, lz] = f(low), [hx, hz] = f(high), rows = steps(p.count(n, 6, 2)), base = p.node(name).translation;
+  // The same two corners always in the same order: the triangles on both sides of an edge meet in the very same place.
+  const before = (a: V, b: V) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2], between = (a: Corner, b: Corner, da: number, db: number): Corner => { if (before(a.at, b.at) > 0) return between(b, a, db, da); const t = da / (da - db); return { at: plus(a.at, sub(b.at, a.at), t), out: unit(plus(a.out, sub(b.out, a.out), t)) }; };
+  for (const s of both ? sides : [1]) {
+    const edge = rows.map(u => [[s * (x + lx(u)), lz(u)], [s * (x + hx(u)), hz(u)]]), cut: Corner[] = [];
+    for (const { position: q, normal: o, index } of skin.pressed) for (let t = 0; t < index.length; t += 3) {
+      const tri = [0, 1, 2].map((k): Corner => { const i = index[t + k] * 3; return { at: [q[i] + base[0], q[i + 1] + base[1], q[i + 2] + base[2]], out: [o[i], o[i + 1], o[i + 2]] }; }), look = cross(sub(tri[1].at, tri[0].at), sub(tri[2].at, tri[0].at)); if (-way * look[2] <= 1e-9) continue;
+      for (let i = 1; i < edge.length; i++) {
+        const frame = [edge[i - 1][0], edge[i][0], edge[i][1], edge[i - 1][1]], turn = sign(frame.reduce((a, [x, z], k) => { const [X, Z] = frame[(k + 1) % 4]; return a + x * Z - X * z; }, 0)); let piece = tri;
+        for (let k = 0; k < 4 && piece.length; k++) { const [x0, z0] = frame[k], [x1, z1] = frame[(k + 1) % 4], side = ({ at }: Corner) => turn * ((x1 - x0) * (at[1] - z0) - (z1 - z0) * (at[0] - x0)); if (hypot(x1 - x0, z1 - z0) < 1e-7) continue;
+          piece = piece.flatMap((a, j) => { const b = piece[(j + 1) % piece.length], da = side(a), db = side(b); return [...da >= 0 ? [a] : [], ...da * db < 0 ? [between(a, b, da, db)] : []]; }); }
+        for (let j = 2; j < piece.length; j++) cut.push(piece[0], piece[j - 1], piece[j]);
+      }
+    }
+    // Which way a place is lifted: towards the eye where the skin faces it, so that straight lines stay straight, and off the skin where it falls away. Where two sheets meet in a crease
+    // both halves go the same way, far enough for either. Each along its own they would part there and show the paint.
+    const key = ({ at }: Corner) => at.map(x => Math.round(x * 1e6)).join(), met = Map.groupBy(cut, key), lift = new Map([...met].map(([k, all]): [string, V] => { const look = unit(all.reduce((a, { out }) => plus(a, out), [0, 0, 0] as V)), d = plus(look, [0, 0, -way], 4 * max(0, -way * look[2])), lean = min(...all.map(({ out }) => out[0] * d[0] + out[1] * d[1] + out[2] * d[2])); return [k, mul(d, off / max(.5, lean))]; }));
+    // where a place is on the strip: along it and across it
+    const spot = ([a, b]: V): [number, number] => { a = a * s - x; let u = .5, v = .5; for (let i = 0; i < 12; i++) { const X = lx(u) + (hx(u) - lx(u)) * v - a, Z = lz(u) + (hz(u) - lz(u)) * v - b, e = 1e-4, w = min(1 - e, max(e, u)), au = (lx(w + e) - lx(w - e)) / (2 * e) * (1 - v) + (hx(w + e) - hx(w - e)) / (2 * e) * v, bu = (lz(w + e) - lz(w - e)) / (2 * e) * (1 - v) + (hz(w + e) - hz(w - e)) / (2 * e) * v, av = hx(u) - lx(u), bv = hz(u) - lz(u), d = au * bv - av * bu || 1; u = min(1, max(0, u - (X * bv - Z * av) / d)); v = min(1, max(0, v - (Z * au - X * bu) / d)); } return [u, v]; };
+    p.patch(name, m, cut.map(q => ({ at: plus(q.at, lift.get(key(q))!), out: q.out })), uv ? q => uv(q, ...spot(q)) : undefined);
+  }
 }
 export { axes, Y };
 /** A sheet with an outline seen from the side, [ahead, up], bent as `aside` says and closed at its edges: a side panel. The outline goes round a middle from which all of it can be seen; its corners come out rounded. */

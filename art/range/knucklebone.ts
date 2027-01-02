@@ -23,12 +23,13 @@ await openCar({
       // The screen is bolted straight to the rolled top of the scuttle.
       c.pad([.054, .764, -.461], [1.038, .207, .021], 'fascia', .008);
       if (!c.p.lod) c.pad([.054, .869, -.463], [1.04, .026, .042], 'pad', .012);
-      c.clock('rpm'); c.clock('speed');
+      // The pots end at the dashboard. Nothing covers them from in front.
+      c.clock('rpm', 'chrome', .055); c.clock('speed', 'chrome', .055);
     },
     details(c) {
       const { p } = c, panel = 'interior';
       for (const s of sides)
-        c.dial([.139 + s * .035, .829, -.428], .024, [768, s < 0 ? 0 : 256, 256]);
+        c.dial([.139 + s * .035, .829, -.428], .024, [768, s < 0 ? 0 : 256, 256], 'chrome', .038);
       c.trip([-.11, .835, -.42], .107, 0);
       for (const x of [-.394, -.192, .217, .474, .542]) for (const y of [.734, .841]) {
         p.lathe(panel, panel, [x, y, -.451], Z, [[0, .007], [.004, .007], [.005, .001]], 6, hide(4));
@@ -104,8 +105,7 @@ await openCar({
       if (p.lod < 2) {
         const lip = sections.filter(z => z >= -1.329 && z <= -.193).map(z => skin(z, 1));
         rail(p, body, black, .006, lip);
-        if (fine) for (let i = 1; i < lip.length; i++)
-          p.tube(bonnet, chrome, plus(lip[i - 1], Y, .005), plus(lip[i], Y, .005), .0035, 5);
+        if (fine) p.run(bonnet, chrome, .0035, lip.map(q => plus(q, Y, .005)), 5);
       }
       for (const f of sides) {
         const name = f < 0 ? 'caliper_F' + tag(s) : body, mid = f < 0 ? .61 : .6505;

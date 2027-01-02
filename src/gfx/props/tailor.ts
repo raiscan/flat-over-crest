@@ -65,7 +65,7 @@ function fitting(style: number, weather: Wardrobe) {
       const hang = seat ? 0 : unit((.261-h)/.201), skirt = hang*hang*(3-2*hang);
       const big = (broad ? .18 : child ? .075 : 0) * hill((h-.196)*5);
       const ease = (light ? .044 : slight ? .057 : .098)*hill((h-.178)*8);
-      const full = (seat ? .97 : 1+padding+ease) + big;
+      const full = (seat ? .95 : 1+padding+ease) + big;
       const X = width*full + skirt*(.054 + (slight ? .056 : 0) + hips), Z = size*full + skirt*(.107 + .243*min(1,abs(x)*6));
       const long = length*hang;
       out[i] += normal ? weight*x/X : weight*x*X;
@@ -118,7 +118,7 @@ function fitting(style: number, weather: Wardrobe) {
           if (cropped && panel === Panel.Trouser && low > .56) continue;
           if (panel === Panel.Skin && (start === Piece.Runner ? v[index[k]*stride+28] % 5 !== 1 : low > .81 || low < .53)) continue; // the bare calf starts inside the turn-up
           if (panel === Panel.Tape && top === Field && low > .23 || panel === Panel.Sleeve && low > .563) continue;
-          if (panel === Panel.Seat && low > -.025 || panel === Panel.Trouser && max(f[p+5],f[q+5],f[r+5]) < .04) continue;
+          if (panel === Panel.Seat && min(f[p+1],f[q+1],f[r+1]) > -.025 || panel === Panel.Trouser && max(f[p+5],f[q+5],f[r+5]) < .04) continue;
           if (start === Piece.Wax && !(panel === Panel.Tape || panel === Panel.Pocket && (low < .13 || low > .23))) continue;
         }
         for (let j = k; j < k+3; j++) {

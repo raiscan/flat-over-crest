@@ -135,10 +135,7 @@ export class Coupe extends Sport {
         pane(start, jamb); strip(black, jamb, t => jamb(t) + .044);
         pane(t => jamb(t) + .044, end);
       } else pane(start, end);
-      if (p.lod < 2) for (let i = 0; i < n; i++) {
-        const pos = (u: number) => plus(at(c.screen + (c.heel - c.screen) * u / n, .013), X, .002 * s);
-        p.tube(body, c.brightwork ? chrome : dark, pos(i), pos(i + 1), .007, 5);
-      }
+      if (p.lod < 2) p.run(body, c.brightwork ? chrome : dark, .007, steps(n, c.screen, c.heel).map(z => plus(at(z, .013), X, .002 * s)), 5);
     }
     // A closed scuttle, including when the bonnet is hanging from its hinges.
     scuttle(p, c.cabin, 12, (u, v) => mix(this.lid(u, 1),
@@ -173,6 +170,7 @@ export class Coupe extends Sport {
     }
     p.write(dir + 'car_proxy.glb');
   }
+  fall() { return .013; }
   // The crossmember under the latch is the one part of the hatch too large for a tapered tail.
   ends(p: Press) {
     const parts = p.node(body).parts, start = parts.length;
@@ -186,7 +184,7 @@ export class Coupe extends Sport {
     }
   }
   async cabin(p: Press, suffix: string) {
-    const { spec, c } = this, kit = new Press(p.lod), lift = spec.eye[1] - 1.075, shift = spec.eye[2] - .13;
+    const { spec, c } = this, kit = new Press(p.lod), lift = spec.eye[1] - 1.075, shift = spec.eye[2] - .13, hoop = c.cabin?.hoop ?? .564;
     await super.cabin(kit, suffix);
     for (const [name, node] of kit.nodes) {
       node.translation[2] += shift;
@@ -199,7 +197,8 @@ export class Coupe extends Sport {
           const high = clamp((y - c.waist(z)) / .32);
           const width = min(.716, this.rimWidth(z) - .037) * (1 - high) + (c.crown - .032) * high;
           if (name === 'cage' && c.cabin?.post && z < shift + .51) continue;
-          if (abs(x) > width && abs(x) > .564) xyz[i] = Math.sign(x) * max(width, .564) - node.translation[0];
+          const least = name === 'cage' ? hoop : .564;
+          if (abs(x) > width && abs(x) > least) xyz[i] = Math.sign(x) * max(width, least) - node.translation[0];
           if (name === 'cage') {
             if (z > .52 + shift) xyz[i + 2] -= .32 * (z - .52 - shift);
             if (z < shift - .1) xyz[i + 2] += (c.brow + .237 - shift) * high;

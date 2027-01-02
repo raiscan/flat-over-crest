@@ -117,7 +117,7 @@ async function seat(p: Press, id: Car, suffix: string) {
     p.tube(body,dark,at(s*.32,-.612,.35),at(s*.314,-.43,-.647),.021);
     if (p.lod === 2) continue;
     p.box(body,black,at(s*.212,-.37,.216),[.094,.402,.226],.043);
-    p.tube(body,black,at(s*.249,.085,.268),at(s*.307,-.118,.34),.037);
+    p.tube(body,black,at(s*.2657,.085,.269),at(s*.3135,-.118,.3476),.037);
     p.tube(shade,bright,at(s*.186,-.286,-.623),at(s*.186,-.342,-.632),.013);
     p.box(shade,dark,at(s*.192,-.298,-.617),[.18,.076,.044],.014);
     if (!p.lod) p.skin(shade,'dash',1,1,(u,v)=>at(s*.194+.15*(u-.5),-.274+.019*(.5-v),-.593),Z,

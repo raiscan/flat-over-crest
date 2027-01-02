@@ -44,7 +44,7 @@ export function optic(p: Press, name: string, at: V, axis: V, r: number, materia
 
 /** A free-standing headlamp. Keep the barrel with the mudguard on a car where it steers. */
 export function headlamp(p: Press, name: string, at: V, r: number, projector = false) {
-  p.lathe(name, black, at, front, [[-1.35 * r, .002], [-1.18 * r, .56 * r], [-.68 * r, r], [0, r]], p.count(24, 12, 8));
+  p.lathe(name, black, at, front, [[-1.35 * r, .002], [-1.18 * r, .56 * r], [-.68 * r, r], [-.1 * r, r]], p.count(24, 12, 8));
   optic(p, name, at, front, r * .94, 'lamp_head', projector);
 }
 
@@ -195,12 +195,12 @@ export class Sport extends Shell {
   // Keep the original breakaway pivot at the waist, whichever casting it carries.
   mirror(p: Press, s: number) {
     const name = 'mirror_' + tag(s), node = p.node(name), foot = node.translation;
-    foot[0] = this.flank(s, foot[2], foot[1])[0] - s * .008;
+    foot[0] = s * (max(...[0, .02, .037].map(h => this.flank(1, foot[2], foot[1] - h)[0])) - .006);
     const shape = this.shape.mirrors;
     if (!shape) return;
     node.parts.length = 0;
     const axis = mul(X, s), n = p.count(24, 12, 8);
-    p.lathe(name, black, foot, axis, [[0, .037], [.016, .035], [.022, .018]], n / 2);
+    p.lathe(name, black, foot, axis, [[0, .037], [.016, .035], [.022, .018], [.023, .001]], n / 2);
     if (shape === 'round') {
       const centre = plus(foot, [s * .114, .075, -.064]);
       p.tube(name, chrome, foot, centre, .011, 7);
@@ -285,7 +285,7 @@ export class Sport extends Shell {
       .map(([z, r]) => [k * z, k * r]), n);
     optic(p, name, at, front, .087 * k, 'lamp_drive', false, !!this.shape.lenses);
     const shoe = plus(at, [0, -.112 * k, .078 * k]);
-    p.tube(name, black, shoe, plus(at, [0, -.046 * k, .033 * k]), .021 * k, 7);
+    p.tube(name, black, shoe, plus(at, [0, -.075 * k, .053 * k]), .021 * k, 7);      // no further than the shell, or it would stand in the bowl
     if (!p.lod) {
       p.lathe(name, dark, at, front, [[-.028 * k, .096 * k], [-.021 * k, .096 * k]], n);
       p.tube(name, chrome, plus(shoe, X, -.026), plus(shoe, X, .026), .01, 6, true);

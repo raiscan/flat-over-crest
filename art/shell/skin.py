@@ -230,7 +230,7 @@ def racing(n=10, cover=False):
     def make(at, r, w, k):
         S = []; far = .2020 * k; out = lambda f: w * (.44 + .34 * f)
         if cover:
-            holes = 14; S = [lathe([(.060, w * .74), (.150 * k, w * .800), (.2040 * k, w * .815)], at, segs=112)]; low = [lathe([(.012, 0), (.0002, .0005)], (0, 0, 0), 2, 14) for _ in range(holes)]; S2 = [aim(m, (1, 0, -.05), np.array(at) + (w * .803, .172 * k * np.cos(a), .172 * k * np.sin(a))) for m, a in zip(low, 2 * np.pi * np.arange(holes) / holes)]
+            holes = 14; S = [lathe([(.060, w * .74), (.150 * k, w * .800), (.2040 * k, w * .815)], at, segs=112)]; low = [lathe([(.012, 0), (.0002, .0005)], (0, 0, 0), 2, 14) for _ in range(holes)]; S2 = [aim(m, (1, -.042 * np.cos(a), -.042 * np.sin(a)), np.array(at) + (w * .806 + .0008, .172 * k * np.cos(a), .172 * k * np.sin(a))) for m, a in zip(low, 2 * np.pi * np.arange(holes) / holes)]
         else:
             S2 = []
             for i in range(n):

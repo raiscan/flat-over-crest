@@ -35,7 +35,7 @@ await cycle('margherita', { ...scooter, helmets: ['club', 'sport'],
   }
   p.box(body, paint, [0, .214, -.096], [.175, .106, .574], far ? 0 : .042, blue);
   p.tube(body, dark, [0, .37, -.604], [0, 1.059, -.435], .048, n);
-  p.lathe(body, paint, [0, .465, -.575], [0, .971, .239], [[-.015, .042], [.026, .081], [.352, .067], [.52, .049]], n, blue);
+  p.lathe(body, paint, [0, .465, -.575], [0, .971, .239], [[-.015, .042], [.026, .081], [.352, .067], [.52, .056]], n, blue);
   p.box(body, paint, [0, .668, -.56], [.155, .266, .124], far ? 0 : .056, blue, axes(.241));
   p.box(body, dark, [0, .608, -.639], [.127, .128, .025], far ? 0 : .012, undefined, axes(.24));
   for (let i = 0; i < 4; i++) p.box(body, bright, [0, .566 + .026 * i, -.664 + .006 * i], [.109, .009, .011], fine ? .004 : 0, undefined, axes(.24));
@@ -106,7 +106,7 @@ await cycle('margherita', { ...scooter, helmets: ['club', 'sport'],
   }
   p.lathe(arm, dark, [.17, .195, .231], [0, .031, 1], [[0, .014], [.073, .058], [.419, .057], [.462, .025], [.569, .021]], n);
   p.lathe(arm, bright, [.17, .195, .231], [0, .031, 1], [[.078, .057], [.085, .06], [.379, .06], [.391, .058]], n, brushed);
-  if (fine) for (const z of [.349, .546]) p.tube(arm, dark, [.17, .195 + (z - .231) * .031, z], [.17, .195 + (z - .218) * .031, z + .013], .061, 14);
+  if (fine) for (const z of [.349, .546]) p.tube(arm, dark, [.17, .195 + (z - .231) * .031, z], [.17, .195 + (z - .218) * .031, z + .013], .0618, n);
   p.box(body, bright, plus(brake, Z, -.01), [.21, .108, .052], far ? 0 : .022);
   p.box(body, 'lamp_tail', brake, [.191, .09, .049], far ? 0 : .021);
   p.box(body, 'lamp_brake', plus(brake, Z, .025), [.132, .054, .012]);

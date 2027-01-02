@@ -110,9 +110,12 @@ export function pickup(k: BodyKit, options: Pickup = {}) {
       k.number(face(s), [x + proud * s, y + .149, c - .14], .484, paint);
     }
     if (k.lod !== 2) {
-      const gap = (z: number, h: number): V => [x + (h > .2 ? .012 : .018) * s, y + h, z];
+      // Below the belt the metal is pulled out over the wheels, and the lines of the door go with it.
+      const gap = (z: number, h: number): V =>
+        [x + (.012 + (.006 + hem(k, z)[1]) * Math.max(0, Math.min(1, (.34 - h) / .23))) * s, y + h, z];
       const a = c - .75, b0 = c + back - .061;
-      k.path(trim, [gap(a, .385), gap(a, -.126), gap(a + .069, -.195), gap(b0 - .067, -.195), gap(b0, -.126), gap(b0, .385)], .008, 5);
+      k.path(trim, [gap(a, .385), gap(a, .34), gap(a, .11), gap(a, -.126), gap(a + .069, -.195),
+        gap(b0 - .067, -.195), gap(b0, -.126), gap(b0, .11), gap(b0, .34), gap(b0, .385)], .008, 5);
       k.box(trim, gap(start - .032, .105), [.016, .547, .014]);
       k.box(trim, gap(b0 - .195, .344), [.031, .071, .242], .017);
       k.box(alloy, [x + .042 * s, b - .061, b0 - .194], [.031, .024, .193], .008);
@@ -137,6 +140,15 @@ export function pickup(k: BodyKit, options: Pickup = {}) {
   }
 }
 
+/** Height of the bottom edge of a flank at z, and how far the metal is pulled out there.
+ * Even on the tall chassis there is a pressed arch over the axle, with a rolled return. */
+function hem(k: BodyKit, z: number, step = .05) {
+  const low = k.floor - .333, gap = Math.abs(Math.abs(z) - k.spec.wheelbase * .5) - (z > 0 ? k.travel.beam : 0);
+  const crown = low + .167 * Math.max(0, 1 - (gap / .846) ** 2) ** 1.43;
+  const y = Math.max(k.arch(z, low), k.arch(z - step * .72, low), k.arch(z + step * .72, low), crown) + .018;
+  return [y, Math.max(0, (y - low) / .36) * .048];
+}
+
 /** The bottom edge follows the tyres, even the front one on full lock. Section spacing leaves room for the chord between points. */
 export function skirts(k: BodyKit, mat = 'primary', half = .96, lip = 'metal_bright', design?: (p: Sign) => void) {
   const n = k.pick(78, 52, 29), low = k.floor - .333, end = k.tail - .095;
@@ -144,11 +156,7 @@ export function skirts(k: BodyKit, mat = 'primary', half = .96, lip = 'metal_bri
     const edge: V[] = [], row: Section[] = [];
     for (let j = 0; j <= n; j++) {
       const z = end * (2 * j / n - 1), step = end * 2 / n;
-      // Even on the tall chassis there is a pressed arch over the axle, with a rolled return.
-      const gap = Math.abs(Math.abs(z) - k.spec.wheelbase * .5) - (z > 0 ? k.travel.beam : 0);
-      const crown = low + .167 * Math.max(0, 1 - (gap / .846) ** 2) ** 1.43;
-      const y = Math.max(k.arch(z, low), k.arch(z - step * .72, low), k.arch(z + step * .72, low), crown) + .018;
-      const flare = Math.max(0, (y - low) / .36) * .048, x = s * (half - .047 + flare);
+      const [y, flare] = hem(k, z, step), x = s * (half - .047 + flare);
       row.push([z, y, k.floor + .102, .052, .017, x]); edge.push([x + .047 * s, y + .019, z]);
     }
     k.loft(mat, row, 1);

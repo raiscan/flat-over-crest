@@ -57,6 +57,23 @@ test('bar, elbow, pedal and knee have the same offsets as in the open-air pose',
   }
 });
 
+test('the seat of the trousers is whole underneath and behind, at every distance: nobody looks in when a rider lies flat', () => {
+  for (const [level, { vertices: bytes, starts, index }] of levels.entries()) {
+    const f = new Float32Array(bytes.buffer), faces: number[][][] = [];
+    for (let k = starts[Piece.Coat]; k < starts[Piece.Coat + 1]; k += 3) if (bytes[index[k] * stride + 31] === Panel.Seat) faces.push([0, 1, 2].map(j => [...f.subarray(index[k + j] * 8, index[k + j] * 8 + 3)]));
+    const less = (a: number[], b: number[]) => a.map((v, i) => v - b[i]), dot = (a: number[], b: number[]) => a.reduce((sum, v, i) => sum + v * b[i], 0), cross = ([a, b, c]: number[], [x, y, z]: number[]) => [b * z - c * y, c * x - a * z, a * y - b * x];
+    const from = [0, -.009, .018], holes: string[] = []; // the middle of the hips
+    for (let aft = -74; aft < 90; aft += 10.7) for (let out = -74; out < 80; out += 10.7) {
+      const a = out * Math.PI / 180, t = aft * Math.PI / 180, way = [Math.sin(a), -Math.cos(a) * Math.cos(t), Math.cos(a) * Math.sin(t)];
+      if (!faces.some(([p, q, r]) => {
+        const u = less(q, p), v = less(r, p), h = cross(way, v), det = dot(u, h), o = less(from, p), s = dot(o, h) / det, w = cross(o, u), c = dot(way, w) / det;
+        return s >= 0 && c >= 0 && s + c <= 1 && dot(v, w) / det > 0;
+      })) holes.push(`${out.toFixed()} to the side, ${aft.toFixed()} aft of straight down`);
+    }
+    expect(holes, `level ${level}`).toEqual([]);
+  }
+});
+
 for (const pair of [Piece.Hands, Piece.Wheel]) test(`four fingers and an opposing thumb close round the ${pair === Piece.Hands ? 'bars' : 'rim'}`, () => {
   for (const { vertices, index, starts } of levels.slice(0, 2)) {
     const f = new Float32Array(vertices.buffer), link = Int32Array.from({ length: vertices.length / stride }, (_, i) => i);

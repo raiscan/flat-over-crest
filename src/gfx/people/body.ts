@@ -170,13 +170,38 @@ function trousers(k: Cut, s: number) {
   }
 }
 
+// To the side and below the middle of the hips, then half axes, in metres: a pelvis and two cheeks. Below its middle the pelvis is the flatter.
+const lumps = [[0, 0, .181, .1, .132], [-.078, .037, .094, .08, .1], [.078, .037, .094, .08, .1]];
+/** How far the cloth is from the middle of the hips in this direction, and which way it faces there. The three lumps melt into one another. */
+function hips(x: number, y: number, z: number): [number, V] {
+  const n: V = [0, 0, 0];
+  const swell = (r: number) => {
+    let sum = 0; n.fill(0);
+    for (const [side, low, w, h, d] of lumps) {
+      const high = side || y < 0 ? h : .13, X = (r * x - side) / w, Y = (r * y + low) / high, Z = (r * z - (side && .027)) / d;
+      const l = Math.hypot(X, Y, Z), part = Math.exp(7.5 - 7.5 * l); sum += part;
+      n[0] += part * X / (w * l); n[1] += part * Y / (high * l); n[2] += part * Z / (d * l);
+    }
+    return sum;
+  };
+  let near = .03, far = .24;
+  for (let i = 0; i < 16; i++) { const r = (near + far) / 2; if (swell(r) > 1) near = r; else far = r; }
+  const l = Math.hypot(...n); for (let i = 0; i < 3; i++) n[i] /= l;
+  return [near, n];
+}
+/** One width of cloth from the back of the waistband between the legs to the front, so that nobody can look in however low the rider lies. The sides end inside the trouser legs, the band itself under the jacket. */
 function seat(k: Cut) {
-  const rows: Section[] = [[-.119, .069, .068, .018], [-.112, .122, .106, .023], [-.086, .151, .126, .025],
-    [-.051, .171, .132, .023], [-.009, .181, .132, .018], [.041, .17, .121, .009], [.094, .139, .097, .004]];
-  k.sew(Piece.Coat, Panel.Seat, samples(k.pick(28, 16, 8), -PI, PI), k.level === 2 ? [-.115, -.02, .072] : rows.map(row => row[0]), (a, y) => {
-    const [w, d, z] = section(rows, y), x = sin(a), rear = -cos(a), seam = hill(x * 9) * max(0, rear);
-    return stitch([x * w, y + .007 * seam, z + d * rear - .013 * seam], a / tau, y, 0, 0, 0, .86 + y - .15 * seam);
-  }, true);
+  const half = k.level === 2 ? [30, 84] : k.level ? [13, 34, 58, 89.5] : [6, 15, 26, 38, 52, 68, 89.5], middle = k.level === 2 ? [] : [0];
+  const rows = k.level === 2 ? [-102, -32, 38, 104] : k.level ? [-90, -58, -26, 0, 26, 48, 70, 90] : [-90, -70, -50, -31, -13, 2, 17, 32, 46, 60, 75, 90];
+  const turn = PI / 180, across = [...half.map(a => -a).reverse(), ...middle, ...half].map(a => a * turn);
+  const at = (x: number, y: number, z: number, u: number, v: number, a: number, on: number, wear = 0) => {
+    const [far, n] = hips(x, y, z), cleft = on * hill(a * 7.5), r = far - .006 * cleft; n[0] -= 4.2 * a * cleft; // the seam in the middle
+    return { ...stitch([r * x, r * y - .009, r * z + .018], .165 * u, .155 * v, 0, 0, 0, .95 + .9 * min(0, r * y) - .13 * cleft, wear, .45), n };
+  };
+  k.sew(Piece.Coat, Panel.Seat, across, rows.map(a => a * turn), (a, t) =>
+    at(sin(a), -cos(a) * cos(t), cos(a) * sin(t), a, t, a, unit(.7 + t), .3 * hill((abs(a) - .5) * 2.4) * unit(t)), false, false);
+  if (k.level < 2) k.sew(Piece.Coat, Panel.Seat, [...across, ...across.map(a => PI + a), across[0] + tau], k.level ? [0, .5] : [0, .27, .56], (a, e) =>
+    at(sin(a) * cos(e), sin(e), -cos(a) * cos(e), a, PI / 2 + e, PI - a, 1), true);
 }
 
 /** Cut the pocket flaps, fly, lapels, piping and belt from the same surface, a few millimetres out.

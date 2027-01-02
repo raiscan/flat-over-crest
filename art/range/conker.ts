@@ -64,7 +64,7 @@ await cycle('conker', make, head, tail, p => {
   if (fine) { p.box(arm, 'soot', [-.09, .422, .43], [.028, .005, .40], .002, undefined, axes(.03)); pipe(p, body, 'alloy', [[.112, .335, .105], [.134, .375, .135], [.137, .455, .165], [.136, .505, .18]], .0068, 14, 7); p.box(body, rubber, [.156, .512, .183], [.064, .018, .02], .006); pipe(p, body, 'alloy', [[.11, .272, .13], [.115, .25, .035], [.118, .272, -.055]], .0058, 10, 6); pipe(p, body, 'alloy', [[-.11, .295, .08], [-.116, .28, -.01], [-.118, .29, -.055]], .0058, 10, 6); }
   // Brown mudguards. The front one sits up a little, out of the mud.
   guard(p, fork, paint, [0, .34, -.67], .408, .86, 2.6, .05, blue, .02); guard(p, body, paint, [0, .318, .67], .378, .74, 2.83, .06, blue, .022);
-  for (const s of sides) { gaiter(p, [s * .085, .565, -.538], [s * .085, .69, -.47], .0245); if (p.lod < 2) p.tube(fork, bright, [s * .08, .56, -.55], [s * .044, .738, -.60], .0048, 6); }
+  for (const s of sides) { gaiter(p, [s * .085, .565, -.5453], [s * .085, .69, -.4761], .0245, .0225); if (p.lod < 2) p.tube(fork, bright, [s * .08, .56, -.55], [s * .044, .738, -.60], .0048, 6); }
   headlight(p, bars, head, .068); clocks(p, [0, 1.09, -.332], .038);
   for (const s of sides) {
     p.tube(bars, dark, [s * .08, .93, -.385], [s * .076, .942, -.44], .007, p.count(8, 5, 4), !far);

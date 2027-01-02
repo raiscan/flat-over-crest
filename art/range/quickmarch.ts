@@ -58,7 +58,7 @@ await make({
     },
   },
   id: 'quickmarch', nose: -2.407, screen: -1.074, brow: -.257, peak: 1.019, deck: 2.086, tail: 2.556,
-  waist: z => .883 + .019 * z - .219 * max(0, -z - 1.571) - .137 * max(0, z - 1.711),
+  waist: z => .883 + .019 * z - .219 * max(0, -z - 1.571) - .0685 * (z - 1.711 + Math.hypot(z - 1.711, .17)),
   roof: z => 1.309 - .181 * (z - .307) ** 2, crown: .676, pillar: [.726, .268],
   jamb: .216, back: .989, base: .174, gap: .045, spokes: 8, dish: .039, vane: .038, floor: 4.393,
   rise: .013, arch: .09, inset: .217, seams: [.452, .437],

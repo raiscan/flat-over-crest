@@ -95,7 +95,16 @@ await openCar({
     screen(p, [.337, .921, -.762], [.331, 1.412, -.416], .112);
     p.box('interior', 'interior', [0, .831, -.717], [.673, .18, .158], .044, hide('pad'));
     // The rib over the single rear lamp returns down both sides of the seat.
-    const hood = (a: number, v: number): V => [.296 * cos(a), .817 + v * (.494 + .072 * sin(a)), .845 + .281 * sin(a) - .104 * v];
+    const under = ([x, y, z]: V): V => {
+      // The roof narrows towards the back. A few rounds find the place on it above this point.
+      let u = 0, t = 0;
+      for (let round = 0; round < 5; round++) {
+        u = x / (.331 + .022 * sin(PI * t) - .039 * t ** 3);
+        t = Math.min(1, Math.max(0, (z + .416 - .112 * u * u) / (1.484 - .214 * u * u)));
+      }
+      return [x, Math.min(y, bow(u, t)[1] - .016), z];
+    };
+    const hood = (a: number, v: number): V => under([.296 * cos(a), .817 + v * (.494 + .072 * sin(a)), .845 + .281 * sin(a) - .104 * v]);
     p.skin('bootlid', black, steps(arc, 0, PI), 4, hood, (a, v) => [cos(a), .2 * v, sin(a)]);
     p.skin('bootlid', dark, across, [0, 1], (u, t) => {
       const [x, y, z] = bow(u, 1);
@@ -134,7 +143,7 @@ await openCar({
       sleeve(p, body, skin(4, 1), knee, .034);
       sleeve(p, body, knee, bow(s, 0), .034);
       rail(p, body, dark, .047, [skin(12, 1), [s * .349, 1.093, .731], bow(s, .877)]);
-      p.skin(body, black, [0, .5, 1], [0, 1], (t, v) => [s * (.349 - .053 * t - .026 * v), .853 + v * .484, .708 + .225 * t + .035 * v], outer);
+      p.skin(body, black, [0, .5, 1], [0, 1], (t, v) => under([s * (.349 - .053 * t - .026 * v), .853 + v * .484, .708 + .225 * t + .035 * v]), outer);
       if (p.lod < 2) {
         for (const h of [.921, .995, 1.069, 1.143]) {
           const line = (t: number, v: number): V => [s * (.366 - .042 * t - .056 * (h - .853) + .012 * v),

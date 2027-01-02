@@ -28,6 +28,7 @@ export interface Pattern {
 export interface Stitch {
   p: V; u: number; v: number; a: number; b: number; weight: number;
   shade: number; wear: number; wrinkle: number; wind: number;
+  /** which way the cloth faces, if the shape knows better than its neighbours */ n?: V;
 }
 export const stitch = (p: V, u: number, v: number, a = 0, b = a, weight = 0, shade = 1, wear = 0, wrinkle = 0, wind = 0): Stitch =>
   ({ p, u, v, a, b, weight, shade, wear, wrinkle, wind });
@@ -64,8 +65,8 @@ export class Cut {
       const l = cloth[j ? k - 1 : round ? k + w - 2 : k].p, r = cloth[j < w - 1 ? k + 1 : round ? k - w + 2 : k].p;
       const d = cloth[i ? k - w : k].p, t = cloth[i < h - 1 ? k + w : k].p;
       const x = r[0] - l[0], y = r[1] - l[1], z = r[2] - l[2], X = t[0] - d[0], Y = t[1] - d[1], Z = t[2] - d[2];
-      const nx = y * Z - z * Y, ny = z * X - x * Z, nz = x * Y - y * X;
-      const scale = (reverse ? -127 : 127) / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
+      const own = cloth[k].n, [nx, ny, nz] = own ?? [y * Z - z * Y, z * X - x * Z, x * Y - y * X];
+      const scale = (reverse && !own ? -127 : 127) / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
       const o = (base + k) * stride, q = o >> 2;
       f[q] = p[0]; f[q + 1] = p[1]; f[q + 2] = p[2];
       signed[o + 12] = Math.round(nx * scale); signed[o + 13] = Math.round(ny * scale); signed[o + 14] = Math.round(nz * scale);

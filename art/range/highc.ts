@@ -68,7 +68,7 @@ await new Coupe({
   jamb: .734, base: .168, gap: .065, spokes: 5, vane: .062, dish: .031, sweep: .26,
   projector: true, mirrors: 'swept', rise: .034, seams: [.465, .56],
   bonnet: (u, t) => (1 - u ** 4) * (.034 + .007 * t + sin(t * PI) * (.059 * swell(u / .467) - .019 * swell((abs(u) - .6) / .148))),
-  deck: u => .041 * (1 - u ** 4),
+  repeater: [.724, -.66], deck: u => .041 * (1 - u ** 4),
   wheels: { works: [.101, .114, .137, .266, .54], road: [.361, .39, .412, .294, .76] },
   head: [.493, .585, -2.094], brake: [.586, .725, 2.008], pods: [],
   plate: 'H  90  C', legend: '2.0    •    SIX SPEED',

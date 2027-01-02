@@ -157,6 +157,7 @@ export function dress(id: string, index: Map<string, number>, mate: CoDriverId =
   }
   const page = index.get('notes');
   if (id === 'secondwind') pilot.shortScarf = reader.shortScarf = true;
+  if (id === 'teaspoon') pilot.arch = ARCH; // pegs so far back that the toes would point at the road
   if (page !== undefined && a === 'rider' && id !== 'secondwind' && id !== 'longweekend' && id !== 'margherita')
     pilot.holder = { page, pieces: pilot.full.concat(Piece.Holder, Piece.Holder+1) };
   return [pilot, reader];

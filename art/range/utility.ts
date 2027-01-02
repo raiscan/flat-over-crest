@@ -35,7 +35,9 @@ export function utility(p: Press, farm: boolean) {
     panel([[.178,.139,.405,.455,.359],[.266,.188,.466,.613,.403],[.41,.254,.719,.904,.421],[.586,.259,.863,.963,.431],[.865,.272,.881,.986,.416],[end,.228,.75,.935,.431],[end+.026,.191,.752,.835,.421]]);
     for (const b of sides) {
       const x = .677 * s;
-      pipe(p, body, rubber, [[x*.87,.806+high,1.043*b],[x,.891+high,.794*b],[x*.98,.813+high,.481*b],[x*.78,.463+high,.274*b]], .024, n, 7);
+      // The rubber follows the lower edge of the guard down to the footboard.
+      const foot = b < 0 ? [[.64,.708,-.362],[.556,.435,-.296],[.51,.405,-.215]] : [[.664,.728,.412],[.583,.474,.268],[.49,.4,.182]];
+      pipe(p, body, rubber, [[x*.87,.806+high,1.043*b],[x,.891+high,.794*b],[x*.98,.813+high,.481*b], ...foot.map(([w,y,z]): V => [w*s,y+high,z])], .024, n, 7);
       p.tube(body, dark, [s*.146,.644,b*.68],[s*.48,.889+high,b*.722],.022);
     }
     p.box(body, dark, [s*.36,.413+high,0],[.357,.061,.576],.027);

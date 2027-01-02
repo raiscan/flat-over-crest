@@ -13,8 +13,8 @@ await cycle('settee', make, head, tail, p => {
   const fine = !p.lod, far = p.lod === 2, n = p.count(28, 14, 8), k = p.count(14, 8, 5);
   // The upper cowl: a wedge with an open back, in which the dashboard lies. Two narrow strips of light.
   const nose = cowl(p, body, paint, { from: .205, to: 1.066, top: line([.18, .925], [.3, .992], [.43, 1.05], [.6, 1.066], [.8, 1.012], [.96, .922], [1.07, .836]), low: line([.18, .8], [.32, .728], [.56, .69], [.84, .708], [1, .756], [1.07, .8]), wide: line([.18, .312], [.34, .388], [.5, .416], [.68, .386], [.86, .29], [1, .17], [1.07, .088]), edges: [.82, .55, .9, .42], split: line([.18, .79], [.6, .738], [1.07, .772]), open: [.575, .47, .28] }, { n: 34, lining: 'soot' });
-  inlay(p, body, 'soot', nose, [[.045, .83], [.18, .841], [.335, .9], [.378, .952]], [[.055, .874], [.17, .89], [.3, .936], [.38, .958]], { off: .004, n: 20 }); inlay(p, body, 'lamp_head', nose, [[.062, .84], [.18, .852], [.328, .91], [.352, .932]], [[.066, .864], [.172, .878], [.296, .924], [.354, .936]], { off: .0085, n: 20 });
-  inlay(p, body, 'soot', nose, [[-.06, .744], [.06, .744]], [[-.13, .802], [.13, .802]], { both: false, off: .003, n: 6 });
+  inlay(p, body, 'soot', nose, [[.045, .83], [.18, .841], [.335, .9], [.378, .952]], [[.055, .874], [.17, .89], [.3, .936], [.38, .958]], { n: 16 }); inlay(p, body, 'lamp_head', nose, [[.062, .84], [.18, .852], [.328, .91], [.352, .932]], [[.066, .864], [.172, .878], [.296, .924], [.354, .936]], { off: .0016, n: 16 });
+  inlay(p, body, 'soot', nose, [[-.06, .744], [.06, .744]], [[-.13, .802], [.13, .802]], { both: false, n: 6 });
   for (const s of sides) {
     // The second layer: a side cowl that follows the front wheel, slots for the hot air, and a gap above it.
     const wide = line([.03, .285], [.15, .352], [.3, .398], [.46, .412], [.62, .388], [.8, .315]), sd = (y: number, z: number) => wide(y) - .22 * max(0, .52 - z) - .3 * max(0, z - .715), back = line([.256, .306], [.4, .262], [.52, .212], [.575, .13], [.612, .072], [.69, .036], [.77, .112], [.812, .3]), front = line([.256, .43], [.34, .433], [.45, .453], [.52, .483], [.6, .54], [.66, .605], [.7, .67], [.738, .785], [.77, .68], [.8, .54], [.812, .33]);
@@ -51,7 +51,7 @@ await cycle('settee', make, head, tail, p => {
       for (const h of [.367, .441]) screw(p, body, c(s * .312, a, h), [s, 0, 0]);
     }
     block(p, body, 'alloy', [[-.36, .32], [.05, .42], [.1, .48], [.02, .58], [-.3, .62], [-.42, .52]], .008, { x: s * .15, r: .003 });
-    pipe(p, body, dark, all([s * .13, .345, .3], [s * .27, .35, .292], [s * .345, .3, .33], [s * .352, .27, .45], [s * .3, .3, .54]), .0115, p.count(20, 10, 5), p.count(8, 6, 4));
+    pipe(p, body, dark, all([s * .13, .345, .3], [s * .27, .35, .292], [s * .33, .3, .33], [s * .335, .27, .45], [s * .295, .3, .54]), .0115, p.count(20, 10, 5), p.count(8, 6, 4));
     pipe(p, body, 'slate', all([s * .2, .29, .3], [s * .212, .22, .235], [s * .215, 0, .212], [s * .222, -.31, .215]), [[0, .02], [1, .025]], p.count(18, 9, 4), p.count(12, 8, 5));
     // Two flat silencers with bright ends.
     block(p, body, 'soot', [[-.3, .2], [-.42, .172], [-1.13, .188], [-1.09, .318], [-.9, .318], [-.42, .275], [-.3, .24]], .054, { x: s * .247, r: .02 }); block(p, body, bright, [[-1.137, .1885], [-1.18, .19], [-1.33, .24], [-1.285, .318], [-1.098, .318]], .054, { x: s * .247, r: .02 });
@@ -66,7 +66,7 @@ await cycle('settee', make, head, tail, p => {
   // In front a deep hollow.
   const seat = { wide: line([-.555, .185], [-.42, .192], [-.22, .15], [-.06, .1]), top: line([-.555, .9], [-.5, .858], [-.42, .775], [-.3, .738], [-.16, .748], [-.06, .8]), belt: line([-.555, .715], [-.06, .715]), low: line([-.555, .67], [-.06, .69]), nt: 4.2, nb: 6, cap: [.02, .03] as [number, number] };
   hull(p, body, 'grain', [-.555, -.06], seat, { n: [28, 32] }); const sat = (y: number, x: number) => seat.belt(y) + (seat.top(y) - seat.belt(y)) * (1 - (Math.abs(x) / seat.wide(y)) ** 4.2) ** (1 / 4.2), pad = line([-.545, .16], [-.4, .162], [-.2, .118], [-.12, .104]);
-  p.skin(body, 'saddle', steps(p.count(10, 6, 2), -1, 1), steps(p.count(24, 12, 5), -.54, -.12), (u, y) => c(u * pad(y), y, sat(y, u * pad(y)) + .004 * (1 - u ** 6)), (u, y) => [.1 * u, 1, (seat.top(y + .01) - seat.top(y - .01)) / .02], (_, u, y) => [.5 + .275 * u, (-y - .12) / .42]);
+  p.skin(body, 'saddle', steps(p.count(10, 6, 2), -1, 1), steps(p.count(24, 12, 5), -.54, -.12), (u, y) => c(u * pad(y), y, sat(y, u * pad(y)) + .0045), (u, y) => [.1 * u, 1, (seat.top(y + .01) - seat.top(y - .01)) / .02], (_, u, y) => [.5 + .275 * u, (-y - .12) / .42]);
   if (!far) { for (const y of [-.245, -.365]) pipe(p, body, 'grain', steps(8, -1, 1).map(u => c(u * pad(y), y, sat(y, u * pad(y)) + .004)), .0028, 12, 5); for (const s of sides) pipe(p, body, paint, steps(8, -.54, -.12).map(y => c(s * (pad(y) + .002), y, sat(y, pad(y)) + .002)), .0038, 24, 5, gold); }
   // Behind it, higher, a broad cushion, a back with wings, and an arm on either side.
   const tip = axes(-.05), lean = axes(.197), r = (x: number) => far ? 0 : x; p.box(body, 'grain', c(0, -.752, .86), [.42, .096, .424], r(.034), undefined, tip); p.box(body, 'saddle', plus(c(0, -.742, .86), tip[1], .0465), [.3, .012, .39], r(.005), ([x, , z]) => [.5 + 1.9 * x, .5 + (z - .742) * 2.43], tip);
@@ -78,17 +78,17 @@ await cycle('settee', make, head, tail, p => {
   // Three boxes. Their edges run on from one to the next, and a thin red line of light lies across them.
   const trunk = cowl(p, body, paint, { from: -1.472, to: -1.072, top: line([-1.48, 1.118], [-1.44, 1.16], [-1.33, 1.21], [-1.18, 1.232], [-1.06, 1.205]), low: line([-1.48, .962], [-1.42, .938], [-1.25, .92], [-1.06, .932]), wide: line([-1.48, .25], [-1.4, .282], [-1.25, .294], [-1.06, .286]), edges: [1.02, .4, 1.135, .36], split: line([-1.48, 1.0], [-1.4, .984], [-1.25, .972], [-1.06, .975]), crown: .012, round: .026 }, { n: 22 });
   const lid = (at: typeof trunk, z: number, x: number, reach: number) => { if (!far) p.skin(body, 'soot', steps(p.count(24, 12, 3), -reach, reach), [0, 1], (u, v) => c(x + u, at(u, z, -1) - .0016, z + .003 * (v - .5)), [0, 0, 1]); };
-  lid(trunk, 1.062, 0, .245); inlay(p, body, 'lamp_tail', trunk, [[-.23, 1.086], [0, 1.086], [.23, 1.086]], [[-.23, 1.103], [0, 1.103], [.23, 1.103]], { way: -1, both: false, off: .004, n: 18 }); inlay(p, body, 'lamp_brake', trunk, [[-.1, 1.091], [.1, 1.091]], [[-.1, 1.098], [.1, 1.098]], { way: -1, both: false, off: .007, n: 6 });
+  lid(trunk, 1.062, 0, .245); inlay(p, body, 'lamp_tail', trunk, [[-.23, 1.086], [0, 1.086], [.23, 1.086]], [[-.23, 1.103], [0, 1.103], [.23, 1.103]], { way: -1, both: false, n: 12 }); inlay(p, body, 'lamp_brake', trunk, [[-.1, 1.091], [.1, 1.091]], [[-.1, 1.098], [.1, 1.098]], { way: -1, both: false, off: .0016, n: 6 });
   if (!far) {
-    inlay(p, body, bright, trunk, [[-.127, 1.004], [.127, 1.004]], [[-.14, 1.05], [.14, 1.05]], { way: -1, both: false, off: .003, n: 12 });
+    inlay(p, body, bright, trunk, [[-.127, 1.004], [.127, 1.004]], [[-.14, 1.05], [.14, 1.05]], { way: -1, both: false, n: 8 });
     inlay(p, body, paint, trunk, [[-.099, 1.009], [.099, 1.009]], [[-.104, 1.045], [.104, 1.045]],
-      { way: -1, both: false, off: .005, n: 12, uv: (q, u, v) => label(q, u, 1 - v) });
+      { way: -1, both: false, off: .003, n: 8, uv: (q, u, v) => label(q, u, 1 - v) });
     inlay(p, body, bright, nose, [[.055, .867], [.178, .881], [.3, .925], [.348, .936]],
-      [[.058, .873], [.177, .888], [.301, .931], [.348, .942]], { off: .01, n: 18 });
+      [[.058, .873], [.177, .888], [.301, .931], [.348, .942]], { off: .0042, n: 16 });
   }
   const wide = line([-1.46, .08], [-1.36, .112], [-1.18, .128], [-.9, .127], [-.7, .098], [-.53, .03]), box = cowl(p, body, paint, { from: -1.448, to: -.542, top: line([-1.46, .75], [-1.36, .796], [-1.18, .826], [-.95, .838], [-.75, .815], [-.62, .75], [-.53, .672]), low: line([-1.46, .575], [-1.38, .5], [-1.24, .436], [-1.05, .418], [-.84, .432], [-.66, .52], [-.53, .64]), wide, edges: [.64, .28, .705, .42], split: line([-1.448, .612], [-1.38, .54], [-1.24, .5], [-.8, .515], [-.66, .565], [-.54, .66]), x: .335, crown: .01, round: .024 }, { n: 30 });
   const flat = (y: number, z: number) => .335 + wide(y) - .42 * max(0, z - .705) - .28 * max(0, .64 - z);
-  inlay(p, body, 'lamp_tail', box, [[-.075, .728], [.02, .712], [.092, .69]], [[-.07, .75], [.02, .735], [.086, .712]], { way: -1, off: .004, x: .335, n: 8 }); inlay(p, body, 'lamp_indicator', box, [[-.072, .706], [.02, .69], [.09, .669]], [[-.073, .72], [.02, .704], [.092, .683]], { way: -1, off: .004, x: .335, n: 8 });
+  inlay(p, body, 'lamp_tail', box, [[-.075, .728], [.02, .712], [.092, .69]], [[-.07, .75], [.02, .735], [.086, .712]], { way: -1, x: .335, n: 8 }); inlay(p, body, 'lamp_indicator', box, [[-.072, .706], [.02, .69], [.09, .669]], [[-.073, .72], [.02, .704], [.092, .683]], { way: -1, x: .335, n: 8 });
   for (const s of sides) { pipe(p, body, paint, steps(8, -1.3, -.68).map(y => c(s * (flat(y, .672) + .001), y, .672 + .015 * (y + 1))), .0042, p.count(24, 12, 4), 6, gold); if (!far) { pipe(p, body, 'soot', steps(10, -1.36, -.64).map(y => { const z = .752 + .06 * (y + 1); return c(s * (flat(y, z) - .0008), y, z); }), .0022, 24, 5); p.box(body, bright, c(s * (flat(-1.02, .778) + .002), -1.02, .778), [.008, .013, .1], .002); }
     const x = (y: number, z: number) => s * (flat(y, z) + .0045), y0 = s > 0 ? -1.1 : -.88, y1 = s > 0 ? -.88 : -1.1; p.skin(body, paint, steps(p.count(8, 4, 1)), [0, .5, 1], (u, v) => { const y = y0 + (y1 - y0) * u, z = .65 - .125 * v; return c(x(y, z), y, z); }, [s, -.2, 0], board); }
   hull(p, body, 'soot', [-1.33, -.56], { wide: line([-1.33, .15], [-.9, .205], [-.56, .185]), top: line([-1.33, .84], [-.95, .85], [-.56, .79]), belt: line([-1, .74]), low: line([-1.33, .66], [-1.1, .68], [-.56, .62]), nt: 4, nb: 4 }, { n: [14, 24] }); p.box(body, 'soot', c(0, -1.1, .89), [.2, .07, .32], r(.01));

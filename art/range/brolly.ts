@@ -160,7 +160,7 @@ await openCar({
     nameplate(p, rear, [0, .364, tail + .012], .294, .044);
     for (const f of sides) {
       const name = f < 0 ? 'bumper_F' : 'bumper_R', z = f < 0 ? -1.587 : 1.611;
-      rail(p, name, chrome, .029, [[-.704, .252, z - f * .147], [-.647, .252, z], [.647, .252, z], [.704, .252, z - f * .147]]);
+      rail(p, name, chrome, .029, [[-.682, .252, z - f * .147], [-.647, .252, z], [.647, .252, z], [.682, .252, z - f * .147]]);
       for (const s of sides) p.tube(name, dark, [s * .386, .242, z], [s * .386, .24, z - f * .185], .024);
     }
     // The canvas is folded up with its bows. Leave the luggage rack free to lift.

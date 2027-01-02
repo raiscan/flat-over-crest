@@ -40,7 +40,7 @@ class Loaf extends Coupe {
     if (at !== this.c.searchlight) return super.pod(p, at);
     const name = 'lamp_pod', foot: V = [.605, 1.186, -.605], axis: V = [.136, .041, -.99];
     p.tube(name, chrome, foot, plus(at, Z, .061), .015, 8, true);
-    p.lathe(name, chrome, at, axis, [[-.111, .012], [-.087, .06], [-.032, .082], [0, .082]], p.count(16, 10, 8));
+    p.lathe(name, chrome, at, axis, [[-.111, .012], [-.087, .062], [-.032, .086], [-.012, .086], [-.012, .078]], p.count(24, 12, 8));
     this.light(p, at, .073, axis, 'lamp_drive', name);
   }
   // The little oval back window is set into a single rounded pressing.
@@ -73,14 +73,13 @@ class Loaf extends Coupe {
       return [s * (.793 - .027 * cos(u) ** 2 - .008 * v), this.spec.radius + r * sin(u) * (.741 + .421 * v), z] as const;
     };
     p.skin(body, paint, a, 2, (u, v) => [...edge(u, v)], mul(X, s), side(s));
-    for (let j = 1; j < a.length; j++) p.tube(body, chrome, [...edge(a[j - 1], 0)], [...edge(a[j], 0)], .012, 6);
+    p.run(body, chrome, .012, a.map(u => [...edge(u, 0)]), 6);
     const crease = (z: number) => plus(this.flank(s, z, this.c.waist(z) - .11), X, s * .012);
     // The chrome strip stops either side of the hinged filler on the left.
     const cap = s < 0 && !p.lod;
     if (cap) this.filler(p);
     const strips = cap ? [steps(n - 3, -1.691, 1.315), steps(3, 1.471, 1.903)] : [steps(n, -1.691, 1.903)];
-    for (const line of strips) for (let j = 1; j < line.length; j++)
-      p.tube(body, chrome, crease(line[j - 1]), crease(line[j]), .009, 6);
+    for (const line of strips) p.run(body, chrome, .009, line.map(crease), 6);
     p.box(body, black, [s * .671, .207, .037], [.138, .058, 1.729], .024);
     p.box(body, chrome, [s * .736, .207, .037], [.014, .038, 1.718], .006);
   }
@@ -95,7 +94,7 @@ await new Loaf({
     wheel: { radius: .183, grip: .013, spokes: [-14, 194], metal: true, ring: true, hub: .046 },
     clocks: { revs: [.05, .893, -.395, .042], speed: [.335, .681, -.342, .202], ink: '#322825', ground: '#f7e4bf',
       ribbon: 1.1, needle: '#c12e23', trip: 'drums' },
-    mirror: [.05, 1.221, -.367], roof: [.027, 1.306, -.349], width: .194, outlets: .47, head: 1.046,
+    mirror: [.05, 1.221, -.367], roof: [.027, 1.306, -.349], width: .194, outlets: .47, head: 1.046, hoop: .472,
     post: [[.491, 1.154, -.459], [.596, .78, -.569]],
     board(c) {
       c.shelf([[-.66, .827, -.475], [-.186, .848, -.424], [.084, .848, -.424], [.164, .884, -.457],
@@ -142,7 +141,7 @@ await new Loaf({
     const n = p.count(26, 14, 8);
     const lip = (a: number, v: number) => car.face(-1, .595 * cos(a), .412 + max(.004, .298 * sin(a)) * v, .027);
     p.skin(body, fittings, steps(n, 0, PI), 4, lip, mul(Z, -1), wire(.56));
-    for (let j = 0; j < n; j++) p.tube(body, chrome, lip(j * PI / n, 1), lip((j + 1) * PI / n, 1), .016, 7);
+    p.run(body, chrome, .016, steps(n, 0, PI).map(a => lip(a, 1)), 7);
     for (let j = -7; j <= 7; j++) {
       const u = j * .073;
       p.tube(body, chrome, car.face(-1, u, .409, .035), car.face(-1, u, .412 + .298 * sqrt(1 - (u / .595) ** 2), .035), .007, 5);
@@ -172,7 +171,7 @@ await new Loaf({
       car.lens(p, 1, s, .727, .884, () => .462, t => .037 * oval(t), 'lamp_tail', .042);
       car.lens(p, 1, s, .762, .862, () => .406, t => .017 * oval(t), 'lamp_indicator', .036);
       const nose = (v: number) => plus(car.lid(.579 * s, v), Y, .007);
-      for (let i = 1; i <= n; i++) p.tube('bonnet', chrome, nose((i - 1) / n), nose(i / n), .007, 5);
+      p.run('bonnet', chrome, .007, steps(n, 0, 1).map(nose), 5);
       if (!p.lod) for (let i = 0; i < 5; i++) {
         const point = (u: number, v: number) => plus(car.lid(s * (.278 + .194 * u), .787 + i * .033 + v * .016), Y, .011 + v * .012);
         p.skin('bonnet', paint, 5, 1, point, Y, plan);

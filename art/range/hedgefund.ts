@@ -99,14 +99,17 @@ await openCar({
       tube(a(.59, .919, .654), a(.43, .432, 1.519), .021);
       tube(a(.59, .919, .654), a(.585, .287, .626));
       // The sill is low enough to swing a leg over. Keep the diagonal below an elbow at full lock.
-      const flank = (t: number, v: number): V => a(.577 + .016 * sin(t * PI) + .016 * t, .319 + v * (.321 + .088 * (2 * t - 1) ** 2), -.61 + t * 1.235);
+      const flank = (t: number, v: number): V => {
+        const y = .319 + v * (.321 + .088 * (2 * t - 1) ** 2), front = -.715 + (y - .291) * .4515;
+        return a(.577 + .016 * sin(t * PI) + .016 * t, y, front + t * (.625 - front));
+      };
       p.skin(body, paint, steps(12), [0, .047, .9, 1], flank, outer, draw);
       if (fine) for (const t of steps(7, .137, .863)) {
         const rivet = flank(t, .144);
         p.tube(body, chrome, rivet, plus(rivet, outer, .006), .007, 6, true);
       }
       p.skin('interior', 'interior', steps(8), 1, (t, u) => plus(flank(t, u), outer, -.014), mul(outer, -1), hide('side'));
-      rib([post, ...steps(6).map(t => plus(flank(t, 1), outer, .006)), a(.587, .917, .639)], .026);
+      rib([...steps(6).map(t => plus(flank(t, 1), outer, .006)), a(.587, .917, .639)], .026);
       tube(a(.609, .314, -.641), a(.615, .672, -.275), .019);
       tube(a(.616, .678, .361), a(.604, .322, .668), .019);
       if (p.lod < 2) {

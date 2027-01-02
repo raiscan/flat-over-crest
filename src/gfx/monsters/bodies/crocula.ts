@@ -188,7 +188,7 @@ function socket([z, inner, outer, low, high]: number[], s: number, u: number, v:
 }
 function cheeks(k: BodyKit) {
   k.both(s => {
-    k.skin(hide, cut(k, cheek).map(row => ring(k.pick(20, 12, 7), (u, v) => socket(row, s, u * s, v))));
+    k.skin(hide, cut(k, cheek).map(row => ring(k.pick(20, 12, 8), (u, v) => socket(row, s, u * s, v))));
     // The lower jaw disappears into a muscle below the corner of his smile.
     const muscle = [
       [-1.914, .908, 1.184, 2.206, 2.291], [-1.769, .809, 1.288, 2.064, 2.33],
@@ -651,7 +651,7 @@ function cape(k: BodyKit) {
       const point = 1 - abs(cos(3 * pi * u)) ** .6;
       const span = .042 + (.292 + .558 * point) * sin(pi * u) ** .411 * (.814 + .399 * u);
       const seam = 1.352 - .041 * (1 - u) ** 7 - .091 * u ** 4;
-      return [s * (seam - v * span), 3.026 - .166 * (z - 1.382) - .104 * (1 - v) + .041 * sin(5 * pi * u) * v, z];
+      return [s * (seam - v * span), 3.026 - .166 * (z - 1.382) - .104 * (1 - v) + .041 * sin(5 * pi * u) * v - .1 * u ** 12 - k.pick(0, 0, .13) * u ** 3, z];
     }));
     k.dark(.634, () => k.drape(rows, [.241, .223], lining, d => {
       d.box(gold, 0, 1, 100, 3.4);

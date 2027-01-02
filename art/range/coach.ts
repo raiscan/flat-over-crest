@@ -67,8 +67,8 @@ export function sealed(p: Press, car: Shell, s: number, left: number, right: num
   p.skin(name, 'lamp_glass', span, [-1, 0, 1], (u, v) => at(u, v, .03 - .005 * v * v), out);
   if (!p.lod) {
     p.skin(name, dark, span, [-.11, -.025], (u, v) => at(u * .647, v, .016), out);
-    for (const x of steps(6, -.81, .81))
-      p.skin(name, 'lamp_glass', [x - .024, x, x + .024], [-.86, .86], (u, v) => at(u, v, u === x ? .035 : .031), out);
+    for (const x of steps(6, -.81, .81))      // flutes: they rise out of the cover and follow it
+      p.skin(name, 'lamp_glass', [x - .024, x, x + .024], [-.9, 0, .9], (u, v) => at(u, v, (u === x ? .0335 : .0295) - .005 * v * v), out);
   }
 }
 
