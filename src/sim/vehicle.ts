@@ -19,6 +19,8 @@ import { START } from '../shared/bullring';
 import { arenaTuning, Bank } from './arena';
 import { bodyOf, eases, feelOf, tuningFor, tuningOf, type Tuning } from './tuning';
 
+/** how firmly the help holds the nose in a slide that somebody made on purpose: 1/s for every step of the help with slides */
+const HOLD = 1.5;
 const hit = (): GroundHit => ({ y:0, nx:0, ny:1, nz:0, surface:Surface.Gravel, wet:0, s:0, d:0 });
 const wheel = (): WheelState => ({
   steer:0, spin:0, spinRate:0, travel:0, contact:true, surface:Surface.Gravel,
@@ -70,6 +72,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   let sy = 0, dy = 1, rx = 1, ry = 0, rz = 0, fx = 0, fy = 0, fz = -1, ux = 0, uy = 1, uz = 0;
   let steer = 0;
   let swung = 0, jab = 0, gone = 9, loose = 0, shown = false; // the flick: last side, how long the stick was there, how long ago that was, how long the help still keeps out of it
+  /** how far the tail is out on purpose, by the handbrake or a flick, until the path has come round to the nose; radians */ let slid = 0;
   /** on two wheels: how late the driver may be before the help leans in; for how long somebody has been pulling against it, to which side they pull, and whether they do it on purpose */ let spare = 1, against = 0, pulled = 0, meant = false;
   let along = 0, reach = 0; // the point of the road that the car is level with, and how far that may move on
 
@@ -213,7 +216,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     axes();
     cx = x+b.cg*ux+ahead*fx; cy = ground.height(x,z)+(b.cg+b.lift)*uy+ahead*fy; cz = z+b.cg*uz+ahead*fz;
     aero?.settle();
-    yawRate = pitchRate = rollRate = steer = accumulator = shift = splash = scrape = throttleCut = swung = loose = against = pulled = 0;
+    yawRate = pitchRate = rollRate = steer = accumulator = shift = splash = scrape = throttleCut = swung = loose = slid = against = pulled = 0;
     vel.fill(0); slopeX.fill(0); slopeZ.fill(0);
     pencil?.reset(); engine.reset(); contacts.reset(again); gauges.kw = 0; gauges.abs = gauges.tc = gauges.stability = false;
     car.gear = 1; car.rpm = drive.idle; car.shifting = car.limiter = false;
@@ -271,7 +274,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
       if (gone < steering.flickGap && jab < steering.flickSwing && pedal < steering.flickPedal && car.speed > steering.flickSpeed && !car.airTime) { loose = steering.flickTime; shown = false; pencil?.swing(hand); }
       else if (pencil && swung && (!loose || shown)) pencil.missed(car,jab,gone,pedal);
       swung = to; jab = 0;
-    }
+    } else if (gone > steering.flickGap) jab = 0; // the stick was let go in between, so this is a new swing and not the rest of the last bend
     jab += dt; gone = 0;
   }
 
@@ -281,6 +284,13 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     const speed = Math.abs(car.speed), side = vel[0]*dy-vel[2]*sy;
     const slip = datan2(side,Math.max(steering.helpSpeed,car.speed));
     if (!held) flick(input.steer,input.throttle,slip,input.handbrake,events);
+    // Whoever throws the tail out wants to leave the way the nose points. The tyres need about a second to bring the path round to it, and until they
+    // have, the help keeps the nose where it is. It used to turn it back to where the car had come from. A car that steers all by itself still does that: it follows the road.
+    const out = Math.abs(slip);
+    if (!frame.aids || antics?.bars || feel.lane === 1) slid = 0;
+    else if (input.handbrake > .3) slid = out;
+    else if (loose && shown) slid = Math.max(slid,out);
+    else if ((slid = Math.min(slid,out+.05)) < Math.max(.1,feel.slip)) slid = 0;
     const help = car.speed > 0 ? saturate(car.speed/steering.helpSpeed)*(1-input.handbrake) : 0, firm = help*(1-saturate(loose/steering.flickFade));
     /** in the open only a car that steers all by itself follows the track; the others are free, and may go so fast */
     const free = band && feel.lane < 1 && car.gear > 0 && speed > steering.helpSpeed && !input.handbrake && !held ? band.open(along) : 0;
@@ -343,6 +353,8 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     splash -= dt; scrape -= dt;
     const forward = -vel[0]*sy-vel[2]*dy;
     const magnitude = Math.sqrt(forward*forward+side*side);
+    /** In such a slide the drive pulls the car round to its nose, and wheels that hardly slip cannot. A stick held over asks for something else: a tighter line, or the way back. */
+    const pull = slid ? 1-Math.min(1,Math.abs(stick)) : 0;
     const drag = aero ? b.drag+aero.drag : b.drag, press = b.downforce*magnitude*magnitude;
     let longitudinal = -drag*forward*magnitude, lateral = -drag*side*magnitude;
     let vertical = -b.mass*b.gravity-press;
@@ -383,7 +395,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
       let torque = engine.torque(i,car.handbrake);
       if (feel.tc < Infinity && w.contact && torque*longSlip>0 && car.throttle>0) {
         const spin = Math.abs(longSlip)/(denom*lng);
-        const allowed = feel.tc+(feel.crawl ? saturate((steering.crawlEnd-speed)/steering.crawlFade)*Math.min(8,3*Math.abs(across)/(lat*denom)) : 0);
+        const allowed = feel.tc+pull*Math.min(8,Math.abs(across)/(lat*denom))+(feel.crawl ? saturate((steering.crawlEnd-speed)/steering.crawlFade)*Math.min(8,3*Math.abs(across)/(lat*denom)) : 0);
         cut = Math.max(cut, saturate((spin-allowed)/drive.tcCut));
         const limit = allowed*peak*tyres.traction*b.radius;
         if (cut > .01 || Math.abs(torque) > limit) gauges.tc = true;
@@ -410,14 +422,18 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
 
     throttleCut += (cut-throttleCut)*dt*drive.dump;
     if (grounded) {
-      const excess = slip-clamp(slip,-feel.slip,feel.slip);
+      // the further the driver steers out of such a slide, the more firmly the help takes the nose back
+      const wide = Math.max(feel.slip,slid*(1-saturate(stick*Math.sign(slip)))), excess = slip-clamp(slip,-wide,wide);
       const beforeHelp = turn;
       turn -= b.yawInertia*firm*feel.yaw*(excess*steering.spinGain+yawRate*steering.yawDamping);
-      if (feel.hold && !antics?.bars) { // what leans turns as far as it leans
+      if ((feel.hold || slid) && !antics?.bars) { // what leans turns as far as it leans
         // The stick asks for a turn, from none to all that the tyres can hold.
         let grip = surfaces[wheels[0].surface][0]*b.gravity; if (aero) grip *= 1+(press+aero.press)/(b.mass*b.gravity);
         const most = Math.min(steering.holdGrip*grip/Math.max(steering.helpSpeed,speed),speed*steering.lock/b.wheelbase);
-        turn -= b.yawInertia*firm*feel.hold*(yawRate+stick*most);
+        const miss = yawRate+stick*most;
+        turn -= b.yawInertia*firm*feel.hold*miss;
+        // steering out of the slide turns the car as far as the stick asks, steering into it winds the nose no further
+        if (slid) turn -= b.yawInertia*firm*feel.yaw*HOLD*(stick*slip > 0 ? miss : yawRate);
       }
       gauges.stability = Math.abs(turn-beforeHelp) > .1*b.yawInertia;
     } else {
