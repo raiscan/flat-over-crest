@@ -350,6 +350,7 @@ Those that put pictures together need ImageMagick.
 | `monkey.ts` | a small child presses everything for a few minutes to see what breaks. Also with `--blind` |
 | `check-shed.ts` | from the garage to the finish in a Fish Tank. Runs blind unless you add `--card` |
 | `carphotos.ts` | the photograph of cars for the page with the cups (`--cars` to choose which) |
+| `torn.ts` | places where a part pokes through the paint or two panels don't meet. Needs neither a browser nor a graphics card |
 | `speed.ts` | how long the graphics card needs, part by part |
 | `endurance.ts` | stage after stage in one sitting, looking for missing files and growing memory use |
 | `foxshot.ts` | the same game photographed inside Zen or Firefox |

@@ -121,6 +121,10 @@ A car that is wider behind says so with `rear` in its `CarSpec`; each axle then 
    When the car is done, look along every edge from close by. A lining, a floor or a lamp that looks out through the paint by a few millimetres, or two parts in one plane that flicker, are put right in the finished
    model: a line for the car in `art/tuck_list.ts`, then `bun art/tuck.ts <id>`. It works on all three shapes and belongs at the end of the car's build (`art/shell/make.sh` does it by itself).
 
+   `bun tools/torn.ts` looks for such slivers, and for panels that don't meet along their seam, on every vehicle whose shape has changed. It names the places and gives you the command that
+   draws them. Mend what is torn. If the rest is meant to be like that, `bun tools/torn.ts <id> --keep` writes it into `art/torn.json`. `bun run test` asks the same, so a new tear turns it red.
+   It doesn't see everything: surfaces that flicker, small things on a wheel or in the cabin, and two parts of nearly the same colour are still up to your eyes.
+
    ![Before and after: the Tabby's lamps, the Carry-On's nose, the seat of the Teaspoon's rider and the back corner of the Blur](pictures/bodywork.webp)
 
 4. **Look at it in the game early.** Blender flatters:
