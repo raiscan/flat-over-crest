@@ -1,5 +1,5 @@
 import { CAR_SPEC, Hit, PLACES, Surface, limitOf } from '../contracts';
-import type { AudioFrame, CarId, CoDriverId, HitKind, HornKind, MusicTrack, OwnEngine, PlaceId, SimEvent, Thud, UiSound, VehicleState, Volumes } from '../contracts';
+import type { AudioFrame, CarId, CoDriverId, HitKind, HornKind, MusicTrack, RingHit, OwnEngine, PlaceId, SimEvent, Thud, UiSound, VehicleState, Volumes } from '../contracts';
 import { factsOf } from '../shared/places';
 import { createEngine, voiceOf, type Engine } from './engine';
 import type { EngineId } from './engine-model';
@@ -23,6 +23,8 @@ import { DRAGSTER_SOUNDS } from './dragsters';
 import { SHED_SOUNDS } from './shed';
 import { special } from '../shared/shed';
 import { bodyFor } from '../gfx/monsters/rack.ts';
+import type { Steps } from '../shared/monster-sound.ts';
+import { bodyNoise } from './monster.ts';
 import { ShedSound } from './tricks';
 import type { VoicePiece } from './voice';
 
@@ -32,9 +34,10 @@ const SCORES = {
   menu: menuMusic, garage: garageMusic, shed: shedMusic, privateer: privateerMusic,
   champs: champsMusic, dust: dustMusic, two: twoMusic, results: resultsMusic,
 } as const;
-export const impactSample: Record<HitKind, string> = {
+export const impactSample: Record<HitKind | RingHit, string> = {
   [Hit.Tree]: 'tree', [Hit.Rock]: 'rock', [Hit.Wall]: 'rock', [Hit.Barrier]: 'barrier', [Hit.Post]: 'post', [Hit.Bush]: 'bush', [Hit.Bale]: 'straw',
   [Hit.Building]: 'tree', [Hit.SnowBank]: 'land', [Hit.Fence]: 'fence', [Hit.Pole]: 'pole', [Hit.Block]: 'board', [Hit.Kerb]: 'land',
+  [Hit.Domino]: 'dropwood', [Hit.Loo]: 'board', [Hit.China]: 'dropboard', [Hit.Tin]: 'barrier', [Hit.House]: 'board', [Hit.Garden]: 'dropwood',
 };
 export interface CarSound {
   cabinHz: number; cabinTail: number; tail: number; body: number; outsideHz: number;
@@ -508,7 +511,13 @@ export class RallyAudio {
   event(event: SimEvent): void {
     if (this.paused || this.hidden) return;
     this.shed?.event(event, this.now());
-    if (event.type === 'trick') return;
+    if (event.type === 'trick' || event.type === 'cheer') return;
+    if (event.type === 'pancake') {
+      const source = this.ctx.createBufferSource();
+      source.buffer = bodyNoise(this.ctx, event.pop ? SPRING : SQUEEZE);
+      source.connect(this.buses.effects); source.onended = () => source.disconnect();
+      source.start(this.now()); return;
+    }
     this.randomState = Math.imul(this.randomState, 1664525) + 1013904223 | 0;
     const pitch = 0.9 + (this.randomState >>> 0) / 4294967296 * 0.21;
     const camera = this.camera;
@@ -520,6 +529,14 @@ export class RallyAudio {
     }
     const near = camera?.mode === 'replay' || camera?.mode === 'far' ? 1 / (1 + (dist / 11) ** 1.35) : 1;
     switch (event.type) {
+      case 'smash': {
+        // The first tile is low, even if the truck started at the other end or in the middle.
+        const tile = event.kind === Hit.Domino || event.kind === Hit.Loo;
+        const rate = tile ? .83 + Math.min(.87, (event.rank ?? 0) * (event.kind === Hit.Loo ? .072 : .023)) : pitch;
+        const loud = tile ? .56 : event.kind === Hit.Tin ? .58 : .32;
+        this.effect(impactSample[event.kind], loud / (1 + (dist / 21) ** 1.8), rate, pan);
+        break;
+      }
       case 'impact': {
         const key = event.kind === -1 ? 'land' : impactSample[event.kind];
         const strength = clamp(event.speed / 13, 0.09, 1.12);
@@ -741,3 +758,9 @@ export class RallyAudio {
     if (!this.voiceLevel) this.cancelVoice(time);
   }
 }
+
+/** A squeaky toy giving up its air. Then the spring under the roof unwinds. */
+const SQUEEZE: Steps = [[0, .19, 180, 64, .39, 'thump'], [.018, .12, 380, 768, .27, 'whine'],
+  [.12, .34, 760, 129, .36, 'horn'], [.37, .15, 247, 90, .18, 'sine']];
+const SPRING: Steps = [[0, .16, 112, 480, .48, 'whine'], [.13, .088, 482, 294, .31, 'sine'],
+  [.214, .09, 296, 424, .26, 'sine'], [.3, .08, 423, 365, .18, 'sine'], [.38, .25, 371, 388, .1, 'ring']];

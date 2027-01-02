@@ -2,7 +2,7 @@ import type { CoDriverId } from '../contracts';
 import { fetchBytes, fetchJSON } from '../shared/files';
 import { DELAY, FRAME, packets, select, type Bank, type Track } from './packets';
 import { Reel, shiftOf, trim } from './reel';
-import { spoken } from '../shared/words';
+import { menuWords } from '../shared/words';
 
 /** bank -> what is in it, joined clip ids -> where, in seconds. Made by art/audio/codriver/make.py */
 export type VoiceSheet = Record<string, Record<string, [at: number, seconds: number]>>;
@@ -185,7 +185,7 @@ export class WordBook {
   /** these texts one after the other, without those that nobody has recorded */
   async say(ctx: BaseAudioContext, texts: readonly string[]): Promise<Said[]> {
     await this.open(ctx);
-    const { words, track } = this, spots = texts.flatMap(text => spoken(text, id => !!words[id])).map(id => words[id]); if (!spots.length) return [];
+    const { words, track } = this, spots = texts.flatMap(text => menuWords(text, id => !!words[id])).map(id => words[id]); if (!spots.length) return [];
     if (!track) { const { buffer, shift } = this.sound!; return spots.map(([start, seconds]) => ({ buffer, from: Math.max(0, start + shift), seconds })); }
     const cuts = [0, 7], starts: number[] = []; let frames = 7; // the tick goes first
     for (const [start, seconds] of spots) {

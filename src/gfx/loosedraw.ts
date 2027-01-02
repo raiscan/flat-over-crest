@@ -1,4 +1,6 @@
 import type { CarId, Ground, SceneFrame, StageData, Thud, VehicleState } from '../contracts.ts';
+import { ArenaGround } from '../stage/arena-ground.ts';
+import { Wares } from './arena/wares.ts';
 import { sphereVisible } from './frame.ts';
 import type { Effects } from './fx/index.ts';
 import type { Mesh, Tex } from './gl.ts';
@@ -61,6 +63,8 @@ const surface: SurfaceDef = {
   `,
 };
 
+export { surface as looseSurface, WIDTH };
+
 interface Model { mesh: Mesh; pivot: readonly number[]; bend: readonly number[]; /** pieces that have no place on the thing they come from: the dirt near the ground is not for them */ raise: number; mode: number; list: Uint16Array; n: number; bases: Uint32Array; counts: Uint32Array }
 /** what a piece looked like in the last picture */
 interface Seen { body: Body | null; model: Model | null; was: Float64Array; settled: boolean }
@@ -69,12 +73,18 @@ interface Taped { strip: Strip | null; was: Float32Array; settled: boolean }
 /** The pieces of src/gfx/loose.ts in the picture: nothing is sent, listed or drawn before the first thing has been knocked over. */
 export class LooseThings implements Drawable, Hands {
   /** the sounds of the last picture */ readonly thuds: Thud[] = []; loose: Loose | null = null;
+  wares: Wares | null = null;
   private programs; private tex: Tex; private readonly data = new Float32Array(WIDTH * HEIGHT * 4); private models = new Map<string, Model>(); private readonly seen: Seen[] = []; private readonly taped: Taped[] = []; private site: Site | null = null; private now = 0; private readonly dirty = new Uint8Array(HEIGHT); private readonly row = { y: 0, width: WIDTH, height: 1 };
   constructor(private r: Renderer, private fx: Effects) { this.programs = compileSurface(r.g, surface); this.tex = r.g.texture({ width: WIDTH, height: HEIGHT, format: 'rgba32f', filter: 'nearest', name: 'loose things' }); }
 
   load(stage: StageData, ground: Ground, site: Site | null) {
-    const g = this.r.g; for (const m of this.models.values()) g.freeMesh(m.mesh); this.models.clear(); this.loose = null; this.site = site; this.forget(); if (!site?.catalog) return;
-    for (const [name, part] of pieceParts(site.catalog)) {
+    const g = this.r.g; for (const m of this.models.values()) g.freeMesh(m.mesh); this.models.clear(); this.wares = null; this.loose = null; this.site = site; this.forget(); if (!site?.catalog) return;
+    const parts = pieceParts(site.catalog);
+    if (ground instanceof ArenaGround && (ground.stock.length || stage.spec.arena === 'survive')) {
+      this.wares = new Wares(ground);
+      for (const [name, part] of this.wares.parts) parts.set(name, part);
+    }
+    for (const [name, part] of parts) {
       const mesh = uploadPart(g, part, new Uint8Array(part.position.length / 3 * 4)), own = /^(lump|rail|half|shard)/.test(name);
       this.models.set(name, { mesh, pivot: [0, 0, 0], bend: [0, 0, 0], raise: own ? 0.6 : 0, mode: name === 'tape' ? 2 : name === 'flag' ? 3 : 0, list: new Uint16Array(name === 'tape' ? TAPES : MOST), n: 0, bases: new Uint32Array(VIEWS), counts: new Uint32Array(VIEWS) });
     }
@@ -89,6 +99,7 @@ export class LooseThings implements Drawable, Hands {
 
   update(scene: SceneFrame, id: CarId | undefined, now: number) {
     this.thuds.length = 0; const w = this.loose; if (!w) return; this.now = now; const other = scene.rival;
+    if (this.wares && scene.events.length) this.wares.scatter(w, scene);
     if (id === 'fishtank') this.duck(scene.events);
     if (other?.id === 'fishtank') this.duck(other.events);
     if (scene.reel && id) w.replay(scene.reel, id); else w.live(scene.dt, id ? scene.car : null, id ?? 'vesper', other ? other.car as VehicleState : null, other?.id); this.send(w, scene.dt);
@@ -110,7 +121,7 @@ export class LooseThings implements Drawable, Hands {
   sway(id: number, feet: ArrayLike<number>) { this.site!.sway(id, feet); }
 
   private modelOf(b: Body): Model | null {
-    const m = this.models.get(b.name === 'arrow' || b.name === 'sign' || b.name === 'block' ? b.model : b.name); if (!m) return null; const s = b.shape;
+    const m = this.models.get(b.name === 'arrow' || b.name === 'sign' || b.name === 'block' || b.name === 'fragment' ? b.model : b.name); if (!m) return null; const s = b.shape;
     if (s.flex) { const i = s.half[0] > s.half[1] ? 0 : 1; m.bend = i ? [0, 1 / s.half[1], 0] : [1 / s.half[0], 0, 0]; } m.pivot = s.at; return m;
   }
   /** what has moved goes to the card, and once more when it has stopped */

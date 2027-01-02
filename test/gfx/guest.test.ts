@@ -44,3 +44,12 @@ test('two Sole Traders share the wood and stone and keep their own readers', asy
   g.update(scene, { ...scene.rival, ...other }); expect(seen).toBe('gran');
   g.update(scene, { ...scene.rival, ...other, mate: 'declan' }); expect(seen).toBe('declan');
 });
+
+test('the camera can see through a passing truck without taking away its shadow', async () => {
+  const g = guest(model('tarn')); await g.load(look);
+  const view = { ...scene, car: { pos: [0, 0, 0] }, camera: { pos: [0, 3.75, 7] }, flat: 0 };
+  const pos = [0, 0, 6], truck = { ...scene.rival, car: { pos } };
+  g.update(view, truck); expect(g.car.obstructs).toBeTrue(); expect(g.car.faint).toBeFalse();
+  pos[0] = 4; g.update(view, truck); expect(g.car.obstructs).toBeFalse();
+  pos[0] = 0; g.update(scene, truck); expect(g.car.obstructs).toBeFalse();
+});

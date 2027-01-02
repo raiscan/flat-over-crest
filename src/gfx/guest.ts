@@ -7,6 +7,18 @@ import type { FrameBlock } from './frame.ts';
 import type { Renderer } from './renderer.ts';
 
 type Look = Pick<RivalFrame, 'id' | 'livery' | 'metal' | 'mate'>;
+
+/** A truck passing behind the little car can put the camera right inside its body. */
+function acrossLens(scene: SceneFrame, o: RivalFrame) {
+  if (!scene.car) return false;
+  const a = scene.car.pos, b = scene.camera.pos, p = o.car.pos;
+  const dx = b[0] - a[0], dz = b[2] - a[2], x = p[0] - a[0], z = p[2] - a[2];
+  const length = Math.max(1, Math.sqrt(dx * dx + dz * dz)), along = (x * dx + z * dz) / length;
+  if (along < 2.6 || along > length + 3.5 || Math.abs(x * dz - z * dx) > length * 2.65) return false;
+  const high = a[1] + .72 + (b[1] - a[1] - .72) * Math.min(1, along / length);
+  return p[1] < high + .85 && p[1] + 4.4 > high;
+}
+
 /**
  * The other player's car. It is drawn like our own: paint, dirt, dents, lamps, glass, shadow, and it shows in our paint and mirrors.
  * Two things are simpler: its head lamps throw no shadows but that of our car, and single rays (puddles) do not look for it.
@@ -42,6 +54,7 @@ export class Guest {
   update(scene: SceneFrame, o = scene.rival) {
     // it did not come over the line, or our own car went and took along what this one had borrowed
     if (this.wanted && !this.here && !this.coming && performance.now() > this.again) this.load(this.wanted).catch(e => console.warn('The other car has not come yet', e));
+    this.car.obstructs = scene.flat !== undefined && !!o && acrossLens(scene, o);
     this.on = !!o && this.here; this.car.faint = !!o?.ghost; if (o?.jumped) this.car.reset();
     const f = this.scene ??= { ...scene }; Object.assign(f, scene, { car: this.on ? o!.car : null, tyres: o?.tyres ?? 'gravel', ringed: !!o?.ringed, ghost: null, lights: o?.lights ?? scene.lights, events: o?.events ?? [], doors: false });
     if (o?.engine) { f.bare = o.bare; f.limit = o.engine.limit; f.odometer = undefined; }

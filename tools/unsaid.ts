@@ -7,6 +7,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { open, put, El } from '../test/ui/page.ts';
 import { ALL_CARS, BIKES, CARS, CAR_SPEC, CO_DRIVERS, SHED, TRUCKS, type Settings } from '../src/contracts.ts';
 import { spoken, partsOf, wordId } from '../src/shared/words.ts';
+import { POINTS, SURVIVE } from '../src/shared/arena-set.ts';
+import { BULLRING } from '../src/shared/bullring.ts';
 
 const args = process.argv.slice(2), opt = (n: string, or = '') => { const i = args.indexOf('--' + n); return i < 0 ? or : args[i + 1]!; };
 const steps = Number(opt('steps', '5000')), json = opt('json');
@@ -52,14 +54,17 @@ function walk(rich: boolean, seed: number, device: 'keyboard' | 'gamepad' | 'tou
   // the pages that only a drive leads to
   const say = (what: string, f: () => void, keys = 6) => { try { f(); wait(1500); for (let i = 0; i < keys; i++) { ui.nav('right'); wait(500); } } catch (e) { odd.set(`${what}: ${(e as Error).message}`, 1); } };
   const info = (spec: any) => ({ spec, preview: { length: spec.length, xz: [], y: [], surfaces: [], medals: { gold: 1, silver: 2, bronze: 3 }, splits: [] }, notes: [], record: null, ghost: false });
-  for (const spec of [...STAGES, ...TRACKS, ...EVERY, NOSE, ...HILLS]) for (const heat of [true, false]) say('loading ' + spec.id, () => ui.go('loading', { spec, heat }), 0);
+  say('the Bullring', () => { ui.go('shed'); ui.nav('tabL'); wait(500); ui.nav('down'); wait(500); ui.nav('down'); }, 0);
+  for (const spec of [...STAGES, ...TRACKS, ...EVERY, NOSE, ...HILLS, POINTS, BULLRING, SURVIVE]) for (const heat of [true, false]) say('loading ' + spec.id, () => ui.go('loading', { spec, heat }), 0);
   for (let i = 0; i < 12; i++) say('loading', () => ui.go('loading', { spec: STAGES[0]! }), 0); // every tip once
-  for (const spec of [STAGES[0]!, HILLS[0]!]) say('pause', () => { ui.stageReady(info(spec) as never); ui.go('pause'); for (let i = 0; i < 8; i++) { ui.nav('down'); wait(500); } }, 0);
+  for (const spec of [STAGES[0]!, HILLS[0]!, POINTS]) say('pause', () => { ui.stageReady(info(spec) as never); ui.go('pause'); for (let i = 0; i < 8; i++) { ui.nav('down'); wait(500); } }, 0);
   const run = { spec: STAGES[0]!, time: 200, penalty: 0, medals: { gold: 150, silver: 170, bronze: 210 }, splits: [{ time: 200, delta: NaN }], against: 'none', previousBest: null, record: true, topSpeed: 30, longestJump: 0, next: STAGES[1]!, reward: null }, table = ['You', 'Mudwina'].map((name, i) => ({ name, time: 60 + i, you: !i }));
   const ends: [string, object][] = [...(['gold', 'silver', 'bronze', null] as const).map((medal): [string, object] => ['road', { medal }]), ['platinum', { medal: 'gold', platinum: { time: 300, first: true } }], ['other way', { medal: 'bronze', opened: otherWay(STAGES[0]!) }], ['prize', { medal: 'gold', reward: { run: 2, best: 1, cups: [{ id: 'forest', grade: 1, car: 'bock', coins: 5 }] } }],
     ...FOES.flatMap(f => [true, false].map((won): [string, object] => ['rival', { medal: null, rival: { name: f.name, won, by: 1 } }])), ...[true, false].map((heat): [string, object] => ['circuit', { spec: TRACKS[0]!, next: null, medal: heat ? null : 'gold', standing: { heat, place: 1, table } }]),
     ['mountain', { spec: NOSE, medal: 'gold', next: null, ascent: { car: 'conker', board: [{ who: -1, name: 'You', time: 200 }] } }], ['shed', { medal: null, shed: { car: 'runnerbean', before: null, counts: {} } }],
     ...[true, false].map((gold): [string, object] => ['rwc', { medal: 'gold', rwc: { road: 1, of: 23, gold, short: 2, next: gold ? STAGES[1]! : null } }]), ...[null, 1].map((over): [string, object] => ['dust', { medal: 'gold', dust: { stage: 1, place: 1, over, next: over ? null : STAGES[1]!, rows: [{ who: -1, name: 'You', time: 200, at: 1 }], class: 'car', best: 1, medals: run.medals, better: true, mishap: null, sticker: false, trucks: false, roads: false } }])];
+  ends.push(['the Bullring', { spec: POINTS, ring: { roses: 3, score: 9000, best: 9000, highest: 2, cups: 1 } }]);
+  for (const count of [0, 1, 2, 3, 4]) ends.push(['Dodge', { spec: SURVIVE, dodge: { won: count > 0, count: count || 1, roses: 1, best: count, flowers: 1 } }]);
   for (const [what, more] of ends) say('results of ' + what, () => ui.go('results', { ...run, ...more } as never));
   for (const level of LEVELS) for (const grade of [0, 1, 3] as const) say('a test', () => ui.go('results', { ...run, medal: null, career: { id: level.tests[0]!.id, level, test: { word: level.tests[0]!.word, goal: level.tests[0]!.goal, value: 1, grade, better: true, silver: 1, gold: 1 }, rally: null, reward: { run: 0, best: 0, cups: [] }, licence: grade === 3, opened: null, next: level.tests[1]!.id } } as never));
   for (let place = 1; place < 9; place++) say('a rally', () => ui.go('results', { ...run, medal: null, career: { id: LEVELS[0]!.rally.id, level: LEVELS[0]!, test: null, rally: { road: 2, rows: [{ who: -1, name: 'You', time: 200, total: 200, times: [200] }], place, over: true }, reward: { run: 0, best: 0, cups: [] }, licence: false, opened: null, next: LEVELS[0]!.rally.id } } as never));
