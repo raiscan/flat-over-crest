@@ -10,5 +10,5 @@ heavy --cores 1 --mem 700M --est 20s --label "pip: check" -- blender -b -t 1 --p
 python3 tools/report.py
 for a in "$@"; do case $a in
   renders) tools/renders.sh ;;
-  ship) tools/ship.sh ;;
+  ship) tools/ship.sh && bun ../tuck.ts pip ;;
 esac; done

@@ -8,5 +8,5 @@ tools/build.sh; grep -q "^proxy" work/build.log || { echo "build failed, see wor
 python3 tools/report.py
 for a in "$@"; do case $a in
   renders) tools/final.sh ;;
-  ship) tools/ship.sh ;;
+  ship) tools/ship.sh && bun ../tuck.ts dorata ;;
 esac; done

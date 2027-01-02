@@ -9,5 +9,5 @@ heavy --cores 2 --mem 512M --est 10s --label "dado check" -- blender -b -t 2 --p
 python3 tools/report.py
 for a in "$@"; do case $a in
   renders) tools/renders.sh ;;
-  ship) tools/ship.sh ;;
+  ship) tools/ship.sh && bun ../tuck.ts dado ;;
 esac; done

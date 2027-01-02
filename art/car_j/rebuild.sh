@@ -11,5 +11,5 @@ bun tools/load.ts > work/load.log || { echo "the game's loader is not content, s
 python3 tools/report.py
 for a in "$@"; do case $a in
   renders) tools/renders.sh ;;
-  ship) tools/ship.sh ;;
+  ship) tools/ship.sh && bun ../tuck.ts baram ;;
 esac; done
