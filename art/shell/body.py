@@ -80,13 +80,16 @@ def build_body():
     """options of a panel: thin (share of its triangles that stay) or tris (how many stay) or all (how many stay of everything with this label), fold (depth of its rolled edge, 0: none), sink (how deep below the skin it lies), plain (1, 2, 3: all of it in the first, second or third colour of the car), uv (its place in the picture)"""
     S = D.body(D.CELL); P, T = K.net(D.F, *D.BOX, .020); P = np.concatenate([P, P * (-1, 1, 1)]); T = np.concatenate([T, T[:, ::-1] + len(P) // 2]); master(P, T, normals(P)); count = {}
     layout.SIGHT[0] = lambda at, way: MASTER['low'][0].ray_cast(Vector(at) + Vector(way) * .04, Vector(way), 4)[0] is not None; key = lambda Q: [tuple(q) for q in np.round(Q, 5).tolist()]; p, t = S['dark'][:2]; soft = set(key(p[np.unique(rim(t))])); hollow = KDTree(len(soft)); [hollow.insert(q, i) for i, q in enumerate(soft)]; hollow.balance()      # where paint goes over into a dark hollow the skin runs on: no edge to fold there
+    sewn = {n: set(key(S[n][0][np.unique(rim(S[n][1]))])) for q in getattr(D, 'SEWN', ()) for n in q if n in S}; sewn = {n: set().union(*[sewn[a] & sewn[b] for a, b in D.SEWN if n in (a, b) and a in S and b in S]) for n in sewn}      # nor where only the paint parts two pieces
     for name, (P, T, _) in S.items():
         _, first, inv = np.unique(np.round(P, 6) + 0.0, axis=0, return_index=True, return_inverse=True); P, T = plain(P[first], inv.ravel()[T]); lab = pieces(T, len(P))      # both halves are one along the middle
         for i in range(lab.max() + 1):
             p, t, _ = compact(P, T[lab == i]); got = D.PANELS(name, p.mean(0), p.min(0), p.max(0)) if len(t) > 11 else None
             if '--pieces' in SAY: print('piece %-8s %6d  %s .. %s  %s' % (name, len(t), p.min(0).round(2), p.max(0).round(2), got))
             if not got: continue
-            node, mat, o = got; p, t = thin(p, t, min(1, o['tris'] / len(t)) if 'tris' in o else min(1, o['all'] / len(T)) if 'all' in o else o.get('thin', .25)); n = normals(p); E = rim(t); k = np.array([hollow.find(q)[2] < .0055 for q in p.tolist()]) if LOOSE else np.array([q in soft for q in key(p)]); E = E[~(k[E[:, 0]] & k[E[:, 1]])]; p = p - n * o.get('sink', 0); a = [None, None]
+            node, mat, o = got; p, t = thin(p, t, min(1, o['tris'] / len(t)) if 'tris' in o else min(1, o['all'] / len(T)) if 'all' in o else o.get('thin', .25)); n = normals(p); E = rim(t); k = np.array([hollow.find(q)[2] < .0055 for q in p.tolist()]) if LOOSE else np.array([q in soft for q in key(p)]); E = E[~(k[E[:, 0]] & k[E[:, 1]])]
+            if name in sewn: k = np.array([q in sewn[name] for q in key(p)]); E = E[~(k[E[:, 0]] & k[E[:, 1]])]
+            p = p - n * o.get('sink', 0); a = [None, None]
             if len(E) and o.get('fold', .012): p, t, n, *a = fold(p, t, n, o.get('fold', .012), E)
             me = mesh(name, p, t, n, mat, *a)
             if o.get('plain'): me.uv_layers.new(name='UVMap').data.foreach_set('uv', [*layout.explicit(layout.SW[o['plain']])] * len(me.loops))

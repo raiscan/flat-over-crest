@@ -16,7 +16,7 @@ def pod(x, z): return facing((x, DY - (DZ - z) * math.tan(rad(16)), z), 16)
 def tub(b):
     lining(b, lambda x, y, z: (x < .34) & (z > .60) & (y > -.98) & (y < 1.30), lambda x, y, z: K.poly(y, z, D.DROP), EP['pillar'])
     half = K.Curve((1.25, .140), (.80, .200), (.30, .268), (-.20, .295), (-.65, .262), (-.95, .200)); top = K.Curve((1.25, .580), (.80, .670), (.30, .735), (-.20, .775), (-.65, .830), (-.95, .860)); foot = K.Curve((1.25, .315), (.90, .255), (.50, .190), (.20, .172), (-.30, .172), (-.95, .172)); R = []
-    for y in np.linspace(1.25, -.95, 26): w, t, f = float(half(y)), float(top(y)), float(foot(y)); s = [(w + .030, t), (w + .004, t - .012), (w, t - .05), (w, f + .13), (w - .012, f + .045), (w - .050, f + .006), (0, f)]; R.append([(x, y, z) for x, z in s] + [(-x, y, z) for x, z in s[-2::-1]])
+    for y in np.linspace(1.25, -.95, 26): w, t, f = float(half(y)), float(top(y)), float(foot(y)); s = [(w + .030, t), (w + .004, t - .012), (w, t - .05), (w, f + .13), (w - .012, f + .045), (w - .050, f + .006), (0, f)]; s = s[:2] + [(min(x, D.flank_of(y, z) - .009) if x else x, z) for x, z in s[2:]]; R.append([(x, y, z) for x, z in s] + [(-x, y, z) for x, z in s[-2::-1]])
     b.grid(R, 'interior').orient_last(lambda c: Vector((0, c.y, .60)) - c).pal(EP['ink']); b.grid([[(x, 1.245, z) for x in np.linspace(-.14, .14, 3)] for z in (.315, .45, .58)], 'interior').orient_last(lambda c: Vector((0, -1, 0))).pal(EP['ink'])
     for x in (-.055, .055): M = T((x, .930, .420)) @ RX(rad(66)); slab(b, M, rounded(.062, .110, .010), -.004, .004, 'metal_bright', MP['silver'], bevel=.002); b.tube([(x, .945, .39), (x, .985, .27)], .008, 'metal_dark', segs=8)
 
