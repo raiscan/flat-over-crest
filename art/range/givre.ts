@@ -109,7 +109,7 @@ await new Drop({
           car.face(f, s * (.425 + .575 * u), (f < 0 ? .289 : .33) + t * .048, .042 + .016 * sin(PI * t)), mul(Z, f));
       }
       car.lens(p, 1, s, .631, .981, () => .511, u => .07 - .023 * (2 * u - 1) ** 4, chrome, .018);
-      car.lens(p, 1, s, .647, .966, () => .51, () => .059, black, .022);
+      car.lens(p, 1, s, .647, .966, () => .51, u => .059 - .02 * (2 * u - 1) ** 4, black, .022);
       for (const [a, b, mat] of [[.663, .726, 'lamp_reverse'], [.736, .853, 'lamp_brake'], [.861, .949, 'lamp_indicator']] as const)
         car.lens(p, 1, s, a, b, () => .522, () => .032, mat, .033, 5);
       car.lens(p, 1, s, .67, .946, () => .472, () => .011, 'lamp_tail', .034, 6);

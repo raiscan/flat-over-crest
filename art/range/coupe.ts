@@ -170,6 +170,7 @@ export class Coupe extends Sport {
     }
     p.write(dir + 'car_proxy.glb');
   }
+  fall() { return .013; }
   // The crossmember under the latch is the one part of the hatch too large for a tapered tail.
   ends(p: Press) {
     const parts = p.node(body).parts, start = parts.length;

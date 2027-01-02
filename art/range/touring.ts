@@ -152,6 +152,8 @@ export class Shell {
     return [u * this.rimWidth(z), waist(z) + lift + (1 - u ** 4) * blend(rise, .041, v) + .018 * (1 - u * u) * sin(PI * v),
       blend(nose + this.bend(u), screen - .113 * (1 - u ** 2), v) + this.roll(u) * (1 - v) ** 18];
   }
+  /** How far the strip under a lid's edge falls over its 2 cm. It passes below the black line, where a car draws one there. */
+  fall() { return .003; }
   /** How far down a side its points lie, from the belt (0) to the sill (1). The two ends use the same heights, so the corners close. */
   drops(p: Press) {
     const line = p.lod === 2 ? [0, .12, .51, 1] : [0, .018, .048, .11, .144, .21, .31, .53, .76, .91, 1];
@@ -473,7 +475,7 @@ export class Shell {
       // A narrow tongue just behind the neighbour closes them: over the top, round both corners and up from the bumper.
       const tongue = (name: string, material: string, edge: number[], from: (t: number) => V, under: V, way: V, uv?: UV) =>
         p.skin(name, material, edge, [0, 1], (t, q) => plus(from(t), under, q), way, uv);
-      tongue(body, paint, back ? [...wing.map(u => -u).reverse(), ...gate, ...wing] : along(p), u => panel(u, 1), [0, -.003, -.02 * f], Y, plan);
+      tongue(body, paint, back ? [...wing.map(u => -u).reverse(), ...gate, ...wing] : along(p), u => panel(u, 1), [0, -this.fall(), -.02 * f], Y, plan);
       tongue(bumper, shell, along(p), u => band(u, 1), [0, .015, -.004 * f], out, d.cladding ? undefined : end(f));
       for (const s of sides) {
         tongue(body, paint, rows, v => panel(s, v), [-.005 * s, 0, -.02 * f], mul(X, s), side(s));
