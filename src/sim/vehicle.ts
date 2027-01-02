@@ -274,7 +274,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
       if (gone < steering.flickGap && jab < steering.flickSwing && pedal < steering.flickPedal && car.speed > steering.flickSpeed && !car.airTime) { loose = steering.flickTime; shown = false; pencil?.swing(hand); }
       else if (pencil && swung && (!loose || shown)) pencil.missed(car,jab,gone,pedal);
       swung = to; jab = 0;
-    }
+    } else if (gone > steering.flickGap) jab = 0; // the stick was let go in between, so this is a new swing and not the rest of the last bend
     jab += dt; gone = 0;
   }
 
