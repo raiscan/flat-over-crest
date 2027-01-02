@@ -1,5 +1,5 @@
 /** A very small boot. Everything that wouldn't go in has to go on top. */
-import { Press, type UV, type V, X, Y, Z, plus, steps } from './press.ts';
+import { Press, type UV, type V, X, Y, Z, plus, steps, sub } from './press.ts';
 import { sides, body, chrome, black, dark } from './touring.ts';
 import { plate, rail } from './open.ts';
 import { small } from './small.ts';
@@ -98,7 +98,7 @@ function shopping(p: Press) {
     ball('hide', s * .127, .445, 0, .055);
     ball('hide', s * .093, .018, .067, .067, .076, .107);
     if (!far) {
-      ball('cord', s * .13, .447, .029, .036, .036, .028);
+      ball('cord', s * .13, .447, .038, .036, .036, .026);
       ball(black, s * .06, .366, .121, .015);
       if (fine) {
         ball('wool', s * .06 - .004, .372, .132, .004);
@@ -119,7 +119,7 @@ function errands(p: Press) {
     const a: V = [s * .698, 1.256, -.198], b: V = [s * .503, 2.19, -.41];
     p.node(n, a);
     p.tube(n, 'mustard', a, b, .021);
-    p.tube(n, 'hide', plus(b, [.045 * s, -.154, .036]), b, .026);
+    p.tube(n, 'hide', plus(b, sub(a, b), .165), b, .026, undefined, true);
     p.tube(n, 'mustard', a, [.529 * s, .851, -.208], .022);
     p.tube(n, 'mustard', [.529 * s, .851, -.208], [.288 + s * .102, .399, -.372], .022);
     p.box(n, black, [.288 + s * .102, .398, -.372], [.071, .022, .088]);

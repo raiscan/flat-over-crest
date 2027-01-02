@@ -72,7 +72,7 @@ export function saddle(p: Press, rows: number[][], seam = dark) {
   pressing(p, rows, ([x, y, z]) => [.48 + 1.4 * x, .096 + .184 * z + .079 * (y - .7)], .53, 'interior');
   if (!p.lod) for (const s of sides) {
     const edge = rows.map(([z, w, b, t]) => [s * w * .949, t * .825 + b * .175, z] as V);
-    for (let i = 1; i < edge.length; i++) p.tube(body, seam, edge[i - 1], edge[i], .004, 5);
+    p.run(body, seam, .004, edge, 5);
   }
 }
 

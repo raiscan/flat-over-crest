@@ -64,7 +64,7 @@ export function wheelTrim(p: Press, spec: CarSpec, gear: RunningGear & { spokes:
       const root = plus(centre, [0, cos(a), sin(a)], size * .106);
       const w = gear.vane ?? (gear.spokes === 6 ? .054 : .038);
       p.skin(name, gear.wheelFace ? 'rim' : gear.wheelLip ?? 'rim', [-1, -.68, .38, 1], [0, .35, .84, 1], (u, t) => {
-        const x = .051 + dish * t + .009 * (1 - u * u) - .004 * (2 * t - 1) ** 4;
+        const x = .053 + dish * t + .007 * (1 - u * u) - .006 * (2 * t - 1) ** 6;
         const pt = plus(plus(root, out, width * x), vane, size * .105 * (t - .5));
         return plus(pt, tangent, size * w * u * (.42 - .21 * t));
       }, out);
@@ -94,6 +94,8 @@ export interface Drawing extends RunningGear {
   jamb: number; back?: number; base: number; gap: number; spokes: number; level?: boolean;
   /** Crown of the bonnet, sweep of the corners, height of the bumper seam. */
   rise: number; arch?: number; inset: number; seams: [number, number]; cladding?: boolean;
+  /** Height and station of the side indicator, for a car that has something else in its usual place. */
+  repeater?: [number, number];
   head: V; brake: V; pods: V[];
   /** A light set into the bumper does not travel with a removable bar. */
   fog?: (car: Shell) => V; podScale?: number; podShell?: string; covers?: boolean;
@@ -150,12 +152,17 @@ export class Shell {
     return [u * this.rimWidth(z), waist(z) + lift + (1 - u ** 4) * blend(rise, .041, v) + .018 * (1 - u * u) * sin(PI * v),
       blend(nose + this.bend(u), screen - .113 * (1 - u ** 2), v) + this.roll(u) * (1 - v) ** 18];
   }
+  /** How far down a side its points lie, from the belt (0) to the sill (1). The two ends use the same heights, so the corners close. */
+  drops(p: Press) {
+    const line = p.lod === 2 ? [0, .12, .51, 1] : [0, .018, .048, .11, .144, .21, .31, .53, .76, .91, 1];
+    if (this.touring && !p.lod) line.splice(-3, 1, .606, .675, .723, .741, .788, .84);
+    return line;
+  }
   sides(p: Press, s: number) {
     const { d, axle, rim, spec, half } = this, { waist, base, jamb, back } = d, out = mul(X, s), uv = side(s);
     const start = max(d.screen, -axle + rim + .039), frontDoor = 'door_F' + tag(s), rearDoor = 'door_R' + tag(s);
     const split = back ? axle - rim - .06 : jamb, level = d.level ?? d.narrow, slope = level ? 3.4 : 2.6;
-    const n = p.count(24, 15, 10), line = p.lod === 2 ? [0, .12, .51, 1] : [0, .018, .048, .11, .144, .21, .31, .53, .76, .91, 1];
-    if (this.touring && !p.lod) line.splice(-3, 1, .606, .675, .723, .741, .788, .84);
+    const n = p.count(24, 15, 10), line = this.drops(p);
     const at = (z: number, v: number, y = base) => this.flank(s, z, blend(waist(z), y, v));
     const arc = (v: number) => d.boxArch ? Math.sign(v) * Math.abs(v) ** .62 : v;
     const sheet = (name: string, l: number, r: number, centre?: number) => {
@@ -224,15 +231,16 @@ export class Shell {
       p.box(name, black, pt, [.031, .05, .185], p.lod ? 0 : .015);
       p.box(name, d.cladding ? black : chrome, plus(pt, out, .019), [.022, .025, .15], p.lod ? 0 : .01);
     }
-    const sill = axle - rim + .022;
-    p.skin(body, d.cladding ? black : paint, steps(p.count(8, 5, 3), -sill, sill), [0, .08, .68, .87, 1], (z, v) => {
-      const y = base - .016 + v * (d.cladding ? .165 : .091);
-      return [s * (this.flank(1, z, y)[0] + .053 * (1 - v ** 4)), y, z];
+    // Both ends of the sill run in under the foot of the wheel arch flares.
+    const sill = axle - rim - .006, reach = sill - .07;
+    p.skin(body, d.cladding ? black : paint, [-sill, ...steps(p.count(8, 5, 3), -reach, reach), sill], [0, .08, .68, .87, 1], (z, v) => {
+      const end = abs(z) === sill, y = base - (end ? 0 : .016) + v * (d.cladding ? .165 : .091);
+      return [s * (this.flank(1, z, y)[0] + (end ? .02 : .053) * (1 - v ** 4)), y, z];
     }, out, d.cladding ? undefined : uv);
     const mirror = 'mirror_' + tag(s), h = waist(start), foot: V = [s * (d.narrow ? half - .073 : .765), h - .02, start + .187];
-    const reach = this.touring ? max(0, half - .883) : 0;
-    p.node(mirror, foot); p.tube(mirror, black, foot, plus(foot, [s * (.143 + reach), .082, -.022]), .028, 10);
-    const glass = plus(foot, [s * (.155 + reach), .084, -.025]);
+    const stalk = this.touring ? max(0, half - .883) : 0;
+    p.node(mirror, foot); p.tube(mirror, black, foot, plus(foot, [s * (.143 + stalk), .082, -.022]), .028, 10);
+    const glass = plus(foot, [s * (.155 + stalk), .084, -.025]);
     p.box(mirror, black, glass, [.203, .127, .132], .047);
     p.box(mirror, 'mirror', plus(glass, Z, .064), [.148, .079, .008], .003);
     if (this.touring && p.lod < 2) {
@@ -244,7 +252,7 @@ export class Shell {
           return plus(glass, [Math.sign(u) * (.0545 + r * sin(a)), .0165 + .051 * sin(v), -.019 - r * cos(a)]);
         }, [0, .55, -1], (_, u, v) => [.5 + .055 * s + .02 * u, .32 + .009 * v]);
       }
-      p.box(mirror, black, plus(foot, [s * (.033 + reach), .024, 0]), [.076, .094, .115], p.lod ? 0 : .018);
+      p.box(mirror, black, plus(foot, [s * (.033 + stalk), .024, 0]), [.076, .094, .115], p.lod ? 0 : .018);
       if (!p.lod) p.skin(mirror, spec.electric ? 'lamp_indicator' : dark, steps(7, -.22, 1.55), [-.012, .001], (a, v) =>
         plus(glass, [s * (.0545 + .049 * cos(a)), v, -.019 - .049 * sin(a)]), [s, 0, -1]);
     }
@@ -256,9 +264,16 @@ export class Shell {
         p.skin(body, black, steps(24, 0, 2 * PI), [.061, .066], (a, r) =>
           plus(this.flank(s, cap[2] + r * edge(cos(a)), cap[1] + r * edge(sin(a))), out, .005), out);
       }
-      const light = at(start - .133, .257);
-      if (this.touring) p.box(lamps, black, light, [.012, .038, .1], .005);
-      p.box(lamps, 'lamp_indicator', light, [.013, .029, .088], .005);
+      // The indicator goes on bare wing between the door and the flare of the wheel arch, closer to the
+      // door or higher up where that is narrow. It stands on the highest point of the metal under it.
+      const power = d.boxArch ? 2 / .62 : 2;
+      const bare = ([, y, z]: V) => (max(0, z - .054 + axle) ** power + max(0, y - .023 - spec.radius) ** power) ** (1 / power) > rim + .093;
+      const places = [.257, .23, .2, .17, .14, .11].flatMap(v => [.133, .1, .072].map(ahead => at(start - ahead, v)));
+      const [y, z] = d.repeater ?? (places.find(bare) ?? places[places.length - 1]).slice(1);
+      const high = max(...[-.05, -.025, 0, .025, .05].flatMap(a => [-.019, 0, .019].map(b => this.flank(1, z + a, y + b)[0])));
+      const light: V = [s * high, y, z];
+      if (this.touring) p.box(lamps, black, light, [.022, .038, .1], .005);
+      p.box(lamps, 'lamp_indicator', light, [.024, .029, .088], .005);
     }
   }
   frame(p: Press) {
@@ -266,7 +281,10 @@ export class Shell {
     const a = (t: number) => blend(screen, brow, t) - .069 * sin(PI * t);
     const c = (t: number) => blend(rear, peak, t) + .045 * sin(PI * t);
     const w = (z: number, t: number) => blend(this.rimWidth(z), crown, t) + .027 * sin(PI * t);
-    const y = (z: number, t: number) => blend(waist(z), roof(z), t);
+    // A fastback's roof line has dropped below the belt by the time it reaches the boot. The pillar keeps climbing there.
+    // The change from one to the other is a curve: at a sharp corner the long rows of the pillar would fold over each other.
+    const climb = (rise: number) => rise > .14 ? rise : .06 + max(0, rise + .02) ** 2 / .32;
+    const y = (z: number, t: number) => waist(z) + t * climb(roof(z) - waist(z));
     const m = p.count(9, 5, 3), n = p.count(15, 10, 6);
     for (const f of sides) {
       const pane = (u: number, t: number): V => {
@@ -316,15 +334,18 @@ export class Shell {
       return [u * (crown + .02 * sin(PI * v)), roof(z) + (1 - u ** 4) * (.032 + .038 * sin(PI * v)), z + .056 * (2 * v - 1) * span];
     };
     p.skin(body, paint, along(p), p.count(15, 9, 5), cap, Y, plan);
-    lining(p, d.cabin, steps(6, -1, 1), (u, v) => plus(cap(u, v), Y, -.021));
+    // Halfway along, the roof overhangs the tops of the windows. The lining under it stays inside them.
+    lining(p, d.cabin, steps(6, -1, 1), (u, v) => plus(cap(u, v), [-.02 * u * sin(PI * v), -.021, 0]));
     for (const s of sides) {
       const out = mul(X, s), at = (z: number, t: number): V => [s * w(z, t), y(z, t), z];
       type Edge = (t: number) => number;
       const front: Edge = t => a(t) + .069 + .035 * t ** 7;
       const post: Edge = t => jamb - .093 * t;
       const last: Edge = t => c(t) - blend(pillar[0], pillar[1], t) - .055 * t ** 5;
+      // Where a fastback's shoulder runs nearly level, a picture thrown from the side would smear. Let it climb as on a steeper pillar.
+      const livery = side(s), steep: UV = ([x, y, z], u, t) => livery([x, max(y, waist(z) + .25 * t), z], u, t);
       const strip = (what: string, l: Edge, r: Edge, bottom = 0, top = 1, count = 2) =>
-        surround(p, d.cabin, what === 'glass' ? 'glass' : body, what, count, steps(top - bottom > .3 ? m : 1, bottom, top), (u, t) => at(blend(l(t), r(t), u), t), out, what === paint ? side(s) : undefined);
+        surround(p, d.cabin, what === 'glass' ? 'glass' : body, what, count, steps(top - bottom > .3 ? m : 1, bottom, top), (u, t) => at(blend(l(t), r(t), u), t), out, what === paint ? steep : undefined);
       const pane = (l: Edge, r: Edge) => {
         const left = (t: number) => l(t) + .016 + .05 * (2 * t - 1) ** 8;
         const right = (t: number) => r(t) - .016 - .04 * (2 * t - 1) ** 8;
@@ -340,11 +361,13 @@ export class Shell {
         const c0 = (t: number) => back - .031 - t * .119, c1 = (t: number) => c0(t) + .066;
         pane(b1, c0); strip(black, c0, c1, 0, .92); strip(paint, c0, c1, .92); pane(c1, last);
       }
+      // Behind the last pillar the gutter line comes down to the belt. The strips keep their height there.
+      const belt = (z: number, t: number): V => [s * w(z, t), waist(z) + t * max(.3, roof(z) - waist(z)), z];
       const rail = steps(n, screen, rear);
-      p.skin(body, black, rail, [.012, .029], (z, t) => plus(at(z, t), out, .002), out);
+      p.skin(body, black, rail, [.012, .029], (z, t) => plus(belt(z, t), out, .002), out);
       if (this.touring && p.lod < 2) {
         const sill = d.cladding || this.spec.electric ? dark : chrome;
-        p.skin(body, sill, rail, [0, .007, .014, .018], (z, t) => plus(at(z, t), out, .004 + .006 * sin(PI * t / .018)), out);
+        p.skin(body, sill, rail, [0, .007, .014, .018], (z, t) => plus(belt(z, t), out, .004 + .006 * sin(PI * t / .018)), out);
         // The rubber channel at the top casts a fine shadow over the glass.
         const top = steps(n, front(.9), last(.9));
         p.skin(body, black, top, [.89, .904, .92], (z, t) => plus(at(z, t), out, t === .904 ? .012 : .004), out, undefined, .7);
@@ -363,7 +386,10 @@ export class Shell {
     }
     p.skin('bonnet', paint, steps(n, -width, width), rows, lid, Y, plan);
     scuttle(p, d.cabin, 10, (u, v) => mix(lid(u, 1), [u * .708, .841 + this.spec.eye[1] - 1.075, -.604], v));
-    p.box(body, 'underbody', [0, waist(-1.45) - .198, (this.front + screen) / 2], [1.287, .23, screen - this.front], 0, undefined, undefined, .55);
+    // The well under the bonnet stays below it, also where the bonnet falls away at the front corners.
+    const least = Math.min(...[0, .15, .3].map(v => this.lid(.6435 / this.rimWidth(blend(this.front, screen, v)), v)[1]));
+    const over = max(0, waist(-1.45) - .083 - least + .025);
+    p.box(body, 'underbody', [0, waist(-1.45) - .198 - over / 2, (this.front + screen) / 2], [1.287, .23 - over, screen - this.front], 0, undefined, undefined, .55);
     for (const s of sides) {
       p.skin(body, black, [s * width, s * (width + .009)], rows, lid, Y);
       p.skin(body, paint, steps(p.count(5, 3, 2), s * (width + .009), s), rows, lid, Y, plan);
@@ -376,7 +402,9 @@ export class Shell {
       // A separate boot. Keep the glass and the rear pillars with the roof when the lid springs open.
       const stations = steps(p.count(10, 6, 3), rear, this.rear);
       const deck = (u: number, z: number): V =>
-        [u * this.rimWidth(z), waist(z) + .041 * (1 - u ** 4), z + d.inset - this.bend(u)];
+        [u * this.rimWidth(z), waist(z) + .041 * (1 - u ** 4) - (z < rear ? .006 : 0), z + d.inset - this.bend(u)];
+      // The edge under the glass has its own points. A tongue below it closes the cracks between the two.
+      stations.unshift(rear - .02);
       p.skin('bootlid', paint, steps(n, -.642, .642), stations, deck, Y, plan);
       for (const s of sides) {
         p.skin(body, black, [s * .642, s * .652], stations, deck, Y);
@@ -426,18 +454,31 @@ export class Shell {
       const back = f > 0, z = back ? this.rear : this.front, seam = d.seams[back ? 1 : 0], bumper = back ? 'bumper_R' : 'bumper_F', out = mul(Z, f);
       const height = (u: number) => d.waist(z) + (1 - u ** 4) * (back ? .041 : d.rise);
       const panel = (u: number, v: number) => this.face(f, u, blend(seam, height(u) - (back ? 0 : this.roll(u)), v));
-      if (!back) p.skin(body, paint, along(p), [0, .25, .668, .89, 1], panel, out, end(f));
+      const belt = d.waist(z), rows = [0, ...this.drops(p).map(v => (blend(belt, d.base, v) - seam) / (belt - seam)).filter(v => v > .01).reverse()];
+      const gate = steps(p.count(15, 8, 6), -.642, .642), wing = steps(p.count(6, 4, 3), .652, 1);
+      if (!back) p.skin(body, paint, along(p), rows, panel, out, end(f));
       else {
-        p.skin('bootlid', paint, steps(p.count(15, 8, 6), -.642, .642), [0, .19, .3, .74, .928, 1], panel, out, end(f));
+        p.skin('bootlid', paint, gate, rows, panel, out, end(f));
         for (const s of sides) {
-          p.skin(body, black, [s * .642, s * .652], 3, panel, out);
-          p.skin(body, paint, steps(p.count(6, 4, 3), .652 * s, s), 4, panel, out, end(f));
+          p.skin(body, black, [s * .642, s * .652], rows, panel, out);
+          p.skin(body, paint, wing.map(u => s * u), rows, panel, out, end(f));
         }
         p.box(body, 'underbody', [0, seam + .036, z - .078], [1.35, .42, .134]);
       }
       p.node(bumper, [0, seam - .14, z]);
       const band = (u: number, v: number) => this.face(f, u, blend(d.base, seam, v), (.025 * sin(PI * v) - .027 * (1 - v) ** 5) * (1 - u ** 6));
-      p.skin(bumper, d.cladding ? black : paint, along(p), [0, .03, .09, .19, .42, .7, .91, .98, 1], band, out, d.cladding ? undefined : end(f));
+      const shell = d.cladding ? black : paint, heights = [0, .03, .09, .19, .42, .7, .91, .98, 1];
+      p.skin(bumper, shell, along(p), heights, band, out, d.cladding ? undefined : end(f));
+      // Two panels that meet each have their own points along the edge, and slivers stay open between them.
+      // A narrow tongue just behind the neighbour closes them: over the top, round both corners and up from the bumper.
+      const tongue = (name: string, material: string, edge: number[], from: (t: number) => V, under: V, way: V, uv?: UV) =>
+        p.skin(name, material, edge, [0, 1], (t, q) => plus(from(t), under, q), way, uv);
+      tongue(body, paint, back ? [...wing.map(u => -u).reverse(), ...gate, ...wing] : along(p), u => panel(u, 1), [0, -.003, -.02 * f], Y, plan);
+      tongue(bumper, shell, along(p), u => band(u, 1), [0, .015, -.004 * f], out, d.cladding ? undefined : end(f));
+      for (const s of sides) {
+        tongue(body, paint, rows, v => panel(s, v), [-.005 * s, 0, -.02 * f], mul(X, s), side(s));
+        tongue(bumper, shell, heights, v => band(s, v), [-.005 * s, 0, -.02 * f], mul(X, s), d.cladding ? undefined : side(s));
+      }
       p.skin(bumper, black, along(p), [.974, 1], (u, v) => plus(band(u, v), out, .002), out);
       p.skin(bumper, black, along(p), [-.067, .02, .09], (u, v) => plus(band(u, v), out, .014), out);
       const onGate = back && !d.spare;
@@ -472,7 +513,7 @@ export class Shell {
       const at = this.tail(pipe && pipe[0] > 0 ? -.469 : .469, d.base, -.014);
       p.tube('underbody', dark, plus(at, Z, -.085), at, .015);
       const loop = steps(12, 0, 2 * PI).map(a => plus(at, [.032 * cos(a), -.031 + .032 * sin(a), .008]));
-      for (let j = 1; j < loop.length; j++) p.tube('underbody', 'caliper', loop[j - 1], loop[j], .008, 5);
+      p.run('underbody', 'caliper', .008, loop, 6);
     }
   }
   // The leading edge of each lens follows the wrap round the end of the car.
@@ -500,7 +541,7 @@ export class Shell {
     const name = 'lamp_pod', axis = mul(Z, -1), n = p.count(20, 12, 8);
     const k = this.d.podScale ?? 1;
     const turn = (finish: string, profile: number[][]) => p.lathe(name, finish, at, axis, profile.map(([z, r]) => [z * k, r * k]), n);
-    turn(this.d.podShell ?? black, [[-.136, .039], [-.066, .089], [0, .094]]);
+    turn(this.d.podShell ?? black, [[-.136, .039], [-.066, .089], [-.009, .0935]]);
     turn(chrome, [[-.009, .094], [.005, .094], [.008, .085], [.006, .081]]);
     if (this.d.covers) {
       // Amber covers with two retaining bars and a crimped rim.
@@ -517,7 +558,7 @@ export class Shell {
       turn('lamp_glass', [[.006, .085], [.014, .049], [.015, .0001]]);
       if (!p.lod) p.tube(name, chrome, plus(at, Z, .023 * k), plus(at, Z, -.004 * k), .012 * k, 10, true);
     }
-    p.tube(name, black, plus(at, [0, -.111 * k, .079 * k]), plus(at, [0, -.043 * k, .026 * k]), .02 * k, 7);
+    p.tube(name, black, plus(at, [0, -.111 * k, .079 * k]), plus(at, [0, -.072 * k, .049 * k]), .02 * k, 7);
   }
   shadow(dir: string) {
     const p = new Press(2), { d, spec, axle, half } = this, r = spec.radius;

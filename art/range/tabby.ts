@@ -32,7 +32,7 @@ await cycle('tabby', make, head, tail, p => {
   }
   panel(p, body, 'soot', [[.33, .62], [.56, .78], [.52, .9], [.24, .93], [.22, .66]], () => .17, .008);
   visor(p, 'glass', 'glass', [[.64, 1.012, .14, .13, -.03], [.56, 1.11, .165, .14, -.036], [.47, 1.215, .16, .12, -.04], [.415, 1.275, .125, .085, -.044], [.402, 1.29, .085, .05, -.044]], undefined, { twice: false, power: 2.4 }); visor(p, body, 'soot', [[.655, .998, .13, .125, -.028], [.612, 1.052, .146, .13, -.032]], undefined, { power: 2.4 });
-  tablet(p, c(0, .486, 1.1), dialTilt, .176);
+  tablet(p, c(0, .466, 1.1), dialTilt, .176);
   for (const s of sides) { const pod: V = c(s * .335, .458, 1.155), yaw = s * .28, roll = s * .2, ear: V[] = [[Math.cos(yaw) * Math.cos(roll), sin(roll), sin(yaw)], [-sin(roll) * Math.cos(yaw), Math.cos(roll), 0], [-sin(yaw), 0, Math.cos(yaw)]]; pipe(p, body, 'soot', all([s * .185, .5, 1.0], [s * .24, .49, 1.075], [s * .315, .466, 1.14]), .0075, p.count(10, 5, 2), 7); p.box(body, paint, pod, [.136, .068, .044], r(.02), blue, ear); if (!far) p.box(body, 'mirror', plus(pod, ear[2]!, .0222), [.112, .05, .002], 0, undefined, ear); }
   // Tank, two seats, and a tail that points upwards.
   const tank = { wide: line([-.17, .076], [-.06, .108], [.06, .158], [.18, .194], [.3, .186]), top: line([-.17, .862], [-.08, .912], [.04, .985], [.16, 1.03], [.315, 1.02]), belt: line([-.17, .845], [.05, .915], [.315, .95]), low: line([-.17, .815], [0, .785], [.12, .77], [.315, .83]), nt: 2.8, nb: 3, cap: [.04, .05] as [number, number] };

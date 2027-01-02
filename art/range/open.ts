@@ -11,9 +11,7 @@ export const side = (s: number): UV => ([, y, z]) => [.5 - s * z * .204, (s > 0 
 export const plan: UV = ([x, , z]) => [.5 + z * .204, .756 - x * .209];
 export const end = (f: number): UV => ([x, y]) => [.5 + f * (.301 + x * .165), .1 - y * .116];
 export const front = mul(Z, -1);
-export function rail(p: Press, name: string, m: string, r: number, points: V[]) {
-  for (let i = 1; i < points.length; i++) p.tube(name, m, points[i - 1], points[i], r);
-}
+export const rail = (p: Press, name: string, m: string, r: number, points: V[]) => p.run(name, m, r, points);
 
 export function plate(p: Press, name: string, at: V, w: number, f = 1, badge = false) {
   const h = badge ? w : .222 * w;
@@ -24,7 +22,7 @@ export function plate(p: Press, name: string, at: V, w: number, f = 1, badge = f
 
 export function lamp(p: Press, name: string, at: V, radius: number, m: string, f = -1) {
   const n = p.count(24, 12, 8), axis = mul(Z, f), r = radius;
-  p.lathe(name, black, at, axis, [[-r * 1.35, .003], [-r, r * .8], [-r * .55, r], [0, r]], n);
+  p.lathe(name, black, at, axis, [[-r * 1.35, .003], [-r, r * .8], [-r * .55, r], [-.009, r]], n);      // it ends where the bright ring begins
   p.lathe(name, chrome, at, axis, [[-.009, r], [.004, r], [.006, r * .89], [.003, r * .81]], n);
   p.lathe(name, m, at, axis, [[.003, r * .86], [.009, r * .56], [.01, .001]], n);
   if (!p.lod) {
@@ -120,7 +118,7 @@ export function spare(p: Press, name: string, at: V, axis: V, r: number, half: n
   const n = p.count(44, 24, 12);
   const tyre = [[-1, .59], [-1, .83], [-.87, .947], [-.56, .994], [.56, .994], [.87, .947], [1, .83], [1, .59]];
   p.lathe(name, 'tyre', at, axis, tyre.map(([x, y]) => [half * x, r * y]), n, (_, u, v) => [u, 1 - v / (tyre.length - 1)]);
-  p.lathe(name, 'rim', at, axis, [[-half, .6 * r], [half, .6 * r], [half, .54 * r], [.25 * half, .48 * r], [.43 * half, .01]], n);
+  p.lathe(name, 'rim', at, axis, [[-half, .6 * r], [half + .003, .605 * r], [half + .003, .54 * r], [.25 * half, .48 * r], [.43 * half, .01]], n);
   p.tube(name, dark, at, plus(at, axis, half), r * .14, 8, true);
   if (p.lod < 2) for (const a of steps(10, 0, 2 * PI).slice(1)) {
     const x = sin(a) * .387 * r, y = cos(a) * .387 * r;

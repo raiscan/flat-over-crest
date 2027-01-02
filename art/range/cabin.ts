@@ -27,10 +27,14 @@ export interface Cabin {
   open?: boolean;
   /** Distance to the demisters as a share of the space between glass and shelf. */
   outlets?: number;
+  /** How far the panel under the demisters reaches towards the doors. All the way without this. */
+  apron?: number;
   /** Across the scuttle from -1 to 1, then 0 at the glass to 1 by the driver, then height above the skin. */
   underGlass?: (p: Press, at: (u: number, v: number, h: number) => V) => void;
   /** Mirror centre, in the kit coordinates. Its stalk ends under the roof. */
   mirror: V; width?: number; roof: V; cage?: number; post?: [V, V]; head?: number;
+  /** Half the width of the roll bar behind the seats, at the roof. Narrower where the side glass leans in a lot. */
+  hoop?: number;
   /** Inside of the door at the foot of the glass, measured from the centre line and floor. */
   card?: [width: number, sill: number];
   /** Recess the lining beside the driver's elbow and put a short door pull further forward. */
@@ -69,7 +73,8 @@ export function scuttle(p: Press, cabin: Cabin | undefined, count: number, surfa
   const at = cabin?.outlets;
   if (p.lod || !cabin || (!at && !cabin.underGlass)) return;
   // Close the gap under the glass where the passenger shelf sits low.
-  p.skin('body', inside, across, 1, (u, v) => plus(surface(u, 1), Y, -.11 * v), Z, hide('pad'));
+  const wide = cabin.apron ?? 1;
+  p.skin('body', inside, across, 1, (u, v) => { const [x, y, z] = surface(u, 1); return [x * wide, y - .11 * v, z]; }, Z, hide('pad'));
   // Interpolate across the actual facets under the glass, including those on a crowned bonnet.
   const point = (x: number, v: number, h = .003) => {
     const i = Math.min(count - 1, Math.floor(x));
@@ -143,6 +148,7 @@ function wheel(p: Press, { radius, grip, spokes, hub, metal, band, flat: foot, r
 }
 
 function furniture(p: Press, d: Cabin) {
+  const hoop = d.hoop ?? .562;
   const seat = (at: V, size: V, c: Swatch, angle = 0) => p.box(inside, inside, at, size, p.lod ? 0 : .038, hide(c),
     angle ? [X, [0, cos(angle), sin(angle)], [0, -sin(angle), cos(angle)]] : flat, .9);
   seat([0, .621, 1.073], [1.33, .368, .415], 'pad');
@@ -181,9 +187,9 @@ function furniture(p: Press, d: Cabin) {
     const cage = (a: V, b: V, r = .017) => p.tube('cage', 'cage', a, b, r);
     const [bend, base] = d.post ?? [[d.cage ?? .558, 1.247, -.218], [.65, .807, -.571]];
     const knee: V = [s * bend[0], bend[1], bend[2]], foot: V = [s * base[0], base[1], base[2]];
-    const rear: V = [s * .562, 1.247, .563];
+    const rear: V = [s * hoop, 1.247, .563];
     cage([s * .647, .284, .595], rear); cage(rear, knee);
-    cage([s * .552, 1.2, .572], [-s * .555, .739, 1.265]);
+    cage([s * (hoop - .01), 1.2, .572], [-s * .555, .739, 1.265]);
     cage(rear, [s * .598, .78, 1.262]); cage(knee, foot, .014);
     if (!p.lod) {
       const wrap = (a: V, b: V, l: number, r: number, c: Swatch, size: number) =>
@@ -193,7 +199,7 @@ function furniture(p: Press, d: Cabin) {
       wrap(knee, foot, .78, .815, 'edge', .0185);
     }
   }
-  p.tube('cage', 'cage', [-.564, 1.247, .562], [.564, 1.247, .562], .018);
+  p.tube('cage', 'cage', [-hoop - .002, 1.247, .562], [hoop + .002, 1.247, .562], .018);
 }
 
 function mirror(p: Press, d: Cabin) {
@@ -238,7 +244,7 @@ export class Dash {
     p.lathe(inside, 'dash', at, out, [[.001, rad], [.001, .0001]], n, ([x, y, z]) => [
       (left + size / 2 * (1 + (x - at[0]) / rad)) / 1024, (top + size / 2 * (1 - ((y - at[1]) * up[1] + (z - at[2]) * up[2]) / rad)) / 1024]);
   }
-  clock(name: 'rpm' | 'speed', bezel?: Swatch | 'chrome' | null) {
+  clock(name: 'rpm' | 'speed', bezel?: Swatch | 'chrome' | null, long?: number) {
     const rpm = name === 'rpm', [x, y, z, r] = rpm ? this.d.clocks.revs : this.d.clocks.speed;
     const n = this.p.node('needle_' + name);
     n.translation = [x, y, z];
@@ -247,7 +253,7 @@ export class Dash {
       part.position[i] *= scale;
       part.position[i + 2] *= scale;
     }
-    this.dial(n.translation, r, [rpm ? 0 : 384, 0, 384], bezel);
+    this.dial(n.translation, r, [rpm ? 0 : 384, 0, 384], bezel, long);
   }
   trip(at: V, w: number, c: Swatch, inset = true) {
     const h = w * .526;

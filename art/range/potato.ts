@@ -95,7 +95,7 @@ function sofa(p: Press) {
     if (fine) for (const h of sides) {
       const cord = (a: number): V => [x + .257 * pow(cos(a), .375), .595 + .058 * h, -.044 + .344 * pow(sin(a), .375)];
       const seam = steps(24, 0, tau).map(cord);
-      for (let i = 1; i < seam.length; i++) p.tube(name, gold, seam[i - 1], seam[i], .0041, 4);
+      p.run(name, gold, .0041, seam, 4);
     }
   }
   // The fringe hangs from two separate hems.
@@ -269,7 +269,7 @@ function motor(p: Press) {
   for (const small of [false, true]) {
     const at: V = small ? [.302, .432, .785] : [.302, .204, .656], r = small ? .067 : .107;
     p.lathe(name, brass, at, X, [[-.013, .025], [-.012, r], [.012, r], [.013, .025]], n);
-    if (show) p.lathe(name, black, at, X, [[-.015, r], [.015, r]], n);
+    if (show) p.lathe(name, black, at, X, [[-.015, r - .004], [-.014, r + .003], [.014, r + .003], [.015, r - .004]], n);
   }
   for (const s of sides) {
     const a: V = [.302, .204 + .051 * s, .656 - .094 * s], d: V = [0, .228 - .02 * s, .129 + .037 * s];
@@ -457,7 +457,7 @@ function spills(p: Press) {
   }
   p.node('spring', tear);
   const loop = steps(p.lod ? 28 : 56, 0, 1).map(t => plus(tear, [.072 * sin(10 * PI * t), .072 * cos(10 * PI * t), .393 * t]));
-  for (let i = 1; i < loop.length; i++) p.tube('spring', chrome, loop[i - 1], loop[i], .008, p.lod ? 4 : 6);
+  p.run('spring', chrome, .008, loop, p.lod ? 4 : 6);
   if (p.lod) return;
   // Three little eddies of down.
   for (let j = 0; j < 3; j++) {

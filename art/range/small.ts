@@ -103,6 +103,8 @@ function wheels(p: Press, id: Id) {
 function coachwork(p: Press, d: Drawing) {
   const { nose, tail, foot, brow, peak, back, jamb, top, belt, crown } = d, spec = CAR_SPEC[d.id], van = d.id === 'royal';
   const fine = !p.lod, far = p.lod === 2, axle = spec.wheelbase / 2, r = spec.radius + .069;
+  /** The side and the two ends share these heights, from the sill to the top, so the corners close. */
+  const heights = far ? [0, .9, 1] : [0, .05, .28, .685, .765, .774, .791, .87, .92, .987, 1];
   const sill = .192, cut = p.count(20, van ? 10 : 8, van ? 6 : 4), U = steps(cut, -1, 1), F = nose + .085, B = tail - .085;
   const waist = (z: number) => belt + .017 * z - (van ? .129 : .073) * Math.max(0, foot - z) ** 2;
   const width = (z: number) => spec.size[0] / 2 - (van ? .007 : .037) - (van ? .19 : .103) * Math.max(0, -z - .64) ** 2 - .094 * Math.max(0, z - back) ** 2;
@@ -141,7 +143,7 @@ function coachwork(p: Press, d: Drawing) {
       const y = mix([0, van && !rear ? .386 + .061 * (1 - u ** 4) : sill, 0], h, v)[1];
       return [u * flank(1, z, y)[0], y, h[2] + f * (.015 * sin(PI * v) - .039 * (1 - v) ** 5) * (1 - u ** 4)];
     };
-    p.skin(rear ? 'bootlid' : body, paint, U, far ? [0, .6, 1] : [0, .1, .48, .89, .97, 1], face, mul(Z, f), end(f));
+    p.skin(rear ? 'bootlid' : body, paint, U, heights, face, mul(Z, f), end(f));
     if (!far) rail(p, body, black, .0045, U.map(u => face(u, 1)));
     if (!far && rear) for (const s of sides) {
       const u = s * (van ? .68 : .65);
@@ -170,7 +172,7 @@ function coachwork(p: Press, d: Drawing) {
       line(van ? chrome : black, -.009, .009, .003);
       for (const s of sides) {
         p.skin(bump, van ? black : chrome, U, [0, 1], (u, v) => plus(beam(u, s * h), Z, -.082 * f * v), mul(Y, s));
-        p.box(bump, black, plus(beam(s * .988, 0), Z, -.043 * f), [.048, h * 2, .144], fine ? .016 : 0);
+        p.box(bump, black, plus(beam(s * .988, 0), Z, -.043 * f), [.048, h * 2 + .008, .144], fine ? .016 : 0);
         const guard = beam(s * (van ? .76 : .48), 0);
         p.box(bump, van ? black : chrome, guard, [van ? .095 : .049, h * (van ? 2.17 : 3.53), .067], fine ? .015 : 0);
         p.box(bump, van ? chrome : black, plus(guard, Z, .033 * f), [van ? .063 : .031, van ? .015 : .123, .017], fine ? .007 : 0);
@@ -190,7 +192,7 @@ function coachwork(p: Press, d: Drawing) {
         const low = skirt ? .386 - .194 * ((z - F) / (b - F)) ** 4 : sill;
         return flank(s, z, low + (waist(z) - low) * t);
       };
-      p.skin(name, paint, cols, far ? [0, .9, 1] : [0, .05, .28, .685, .765, .774, .791, .87, .92, .987, 1], face, dir, chart);
+      p.skin(name, paint, cols, heights, face, dir, chart);
       p.skin('interior', black, [a, b], 1, (z, t) => plus(face(z, t), dir, -.017), mul(dir, -1));
     };
     const first = van ? -.627 : -axle + r;
@@ -372,7 +374,8 @@ function cabin(p: Press, van: boolean) {
   const fine = !p.lod, n = p.count(32, 16, 8), y = van ? .798 : .739, hub: V = [.3, y, -.271], inward: V = [0, .375, .927];
   const pad = (at: V, size: V, angle = 0) => p.box('interior', 'interior', at, size, fine ? .036 : 0, hide, [X, [0, cos(angle), sin(angle)], [0, -sin(angle), cos(angle)]]);
   pad([0, y - .113, -.552], [1.302, .231, .259]);
-  pad([0, y - .012, -.611], [1.31, .064, .29]);
+  // The van's scuttle comes down further back.
+  pad([0, y - .012, van ? -.581 : -.611], [1.31, .064, van ? .23 : .29]);
   p.box('interior', black, [0, y - .24, -.567], [1.294, .476, .053]);
   p.box('interior', black, [0, y - .262, van ? 1.65 : 1.228], [1.286, .523, .087]);
   for (const s of sides) {

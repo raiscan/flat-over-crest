@@ -23,7 +23,7 @@ export const hide: UV = ([x, y, z]) => [.45 + x * .3 + z * .11, .02 + y * .085];
 function lamp(p: Press, name: string, o: V, r: number, filament: string) {
   if (p.lod) return farLamp(p, name, o, r, filament);
   const n = r > .13 ? 32 : r > .08 ? 24 : 16;
-  p.lathe(name, black, o, F, [[-r * 1.35, .003], [-r, r * .8], [-r * .55, r], [.004, r], [.005, r * .77]], n);
+  p.lathe(name, black, o, F, [[-r * 1.35, .003], [-r, r * .8], [-r * .55, r], [.004, r * .985], [.005, r * .77]], n);
   p.lathe(name, bright, o, F, [[-.01, r], [.008, r * 1.01], [.014, r * .94], [.012, r * .885]], n);
   p.lathe(name, black, o, F, [[.012, r * .90], [.011, r * .82], [.004, r * .79]], n);
   p.lathe(name, 'lamp_reflector', o, F, [[.011, r * .84], [.010, r * .79], [.004, r * .68], [.001, r * .48], [0, r * .31]], n);
@@ -124,7 +124,7 @@ export function tank(p: Press, a: number, b: number, x: number, z: number, r: nu
 }
 /** a pipe with an open end that one can look into */
 export function tailpipe(p: Press, name: string, m: string, way: V[], r: number, long: number, around = p.count(18, 11, 6)!) {
-  const { way: w, ways } = pipe(p, name, m, way, r, long, around), end = w.at(-1)!, d = ways.at(-1)!; p.lathe(name, black, end, d, [[-.12, .001], [-.12, r * .9], [0, r * .93]], around, undefined, .4); p.lathe(name, m, end, d, [[-.02, r * 1.0], [-.004, r * 1.07], [.004, r * 1.05], [.004, r * .92]], around); return { end, d };
+  const { way: w, ways } = pipe(p, name, m, way, r, long, around), end = w.at(-1)!, d = ways.at(-1)!; p.lathe(name, black, end, d, [[-1.1 * r, .001], [-1.1 * r, r * .86], [0, r * .93]], around, undefined, .4); p.lathe(name, m, end, d, [[-.02, r * .98], [-.004, r * 1.07], [.004, r * 1.05], [.004, r * .92]], around); return { end, d };
 }
 /** Fixed to the flap, even when it swings clear of the tyre. */
 export function flapTrim(p: Press, name: string, anchor: V, wide: number, high: number) {

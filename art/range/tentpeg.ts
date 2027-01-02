@@ -73,7 +73,7 @@ await make({
       car.lens(p, -1, s, .535, .995, () => .878, () => .134, black, .014);
       bowl(p, car.nose(s * .704, .883, .053), axis, .106);
       car.lens(p, -1, s, .877, .988, () => .886, () => .103, 'lamp_indicator', .023, 5);
-      p.skin(nose, black, 7, 1, (u, v) => car.nose(s * (.481 + .479 * u), .452 + .221 * v, .039), out);
+      p.skin(nose, black, 7, 1, (u, v) => car.nose(s * (.481 + .479 * u), .4465 + .2265 * v, .039), out);
       bowl(p, car.nose(s * .676, .565, .071), axis, .077, 'lamp_reflector', nose);
       const eye: V = [s * .359, .353, -2.002];
       p.lathe('guard', 'caliper', eye, out, [[-.024, .031], [-.024, .052], [.006, .054], [.017, .046], [.017, .028], [-.024, .031]], p.count(16, 10, 7));

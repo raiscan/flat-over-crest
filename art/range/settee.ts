@@ -51,7 +51,7 @@ await cycle('settee', make, head, tail, p => {
       for (const h of [.367, .441]) screw(p, body, c(s * .312, a, h), [s, 0, 0]);
     }
     block(p, body, 'alloy', [[-.36, .32], [.05, .42], [.1, .48], [.02, .58], [-.3, .62], [-.42, .52]], .008, { x: s * .15, r: .003 });
-    pipe(p, body, dark, all([s * .13, .345, .3], [s * .27, .35, .292], [s * .345, .3, .33], [s * .352, .27, .45], [s * .3, .3, .54]), .0115, p.count(20, 10, 5), p.count(8, 6, 4));
+    pipe(p, body, dark, all([s * .13, .345, .3], [s * .27, .35, .292], [s * .33, .3, .33], [s * .335, .27, .45], [s * .295, .3, .54]), .0115, p.count(20, 10, 5), p.count(8, 6, 4));
     pipe(p, body, 'slate', all([s * .2, .29, .3], [s * .212, .22, .235], [s * .215, 0, .212], [s * .222, -.31, .215]), [[0, .02], [1, .025]], p.count(18, 9, 4), p.count(12, 8, 5));
     // Two flat silencers with bright ends.
     block(p, body, 'soot', [[-.3, .2], [-.42, .172], [-1.13, .188], [-1.09, .318], [-.9, .318], [-.42, .275], [-.3, .24]], .054, { x: s * .247, r: .02 }); block(p, body, bright, [[-1.137, .1885], [-1.18, .19], [-1.33, .24], [-1.285, .318], [-1.098, .318]], .054, { x: s * .247, r: .02 });
@@ -66,7 +66,7 @@ await cycle('settee', make, head, tail, p => {
   // In front a deep hollow.
   const seat = { wide: line([-.555, .185], [-.42, .192], [-.22, .15], [-.06, .1]), top: line([-.555, .9], [-.5, .858], [-.42, .775], [-.3, .738], [-.16, .748], [-.06, .8]), belt: line([-.555, .715], [-.06, .715]), low: line([-.555, .67], [-.06, .69]), nt: 4.2, nb: 6, cap: [.02, .03] as [number, number] };
   hull(p, body, 'grain', [-.555, -.06], seat, { n: [28, 32] }); const sat = (y: number, x: number) => seat.belt(y) + (seat.top(y) - seat.belt(y)) * (1 - (Math.abs(x) / seat.wide(y)) ** 4.2) ** (1 / 4.2), pad = line([-.545, .16], [-.4, .162], [-.2, .118], [-.12, .104]);
-  p.skin(body, 'saddle', steps(p.count(10, 6, 2), -1, 1), steps(p.count(24, 12, 5), -.54, -.12), (u, y) => c(u * pad(y), y, sat(y, u * pad(y)) + .004 * (1 - u ** 6)), (u, y) => [.1 * u, 1, (seat.top(y + .01) - seat.top(y - .01)) / .02], (_, u, y) => [.5 + .275 * u, (-y - .12) / .42]);
+  p.skin(body, 'saddle', steps(p.count(10, 6, 2), -1, 1), steps(p.count(24, 12, 5), -.54, -.12), (u, y) => c(u * pad(y), y, sat(y, u * pad(y)) + .0045), (u, y) => [.1 * u, 1, (seat.top(y + .01) - seat.top(y - .01)) / .02], (_, u, y) => [.5 + .275 * u, (-y - .12) / .42]);
   if (!far) { for (const y of [-.245, -.365]) pipe(p, body, 'grain', steps(8, -1, 1).map(u => c(u * pad(y), y, sat(y, u * pad(y)) + .004)), .0028, 12, 5); for (const s of sides) pipe(p, body, paint, steps(8, -.54, -.12).map(y => c(s * (pad(y) + .002), y, sat(y, pad(y)) + .002)), .0038, 24, 5, gold); }
   // Behind it, higher, a broad cushion, a back with wings, and an arm on either side.
   const tip = axes(-.05), lean = axes(.197), r = (x: number) => far ? 0 : x; p.box(body, 'grain', c(0, -.752, .86), [.42, .096, .424], r(.034), undefined, tip); p.box(body, 'saddle', plus(c(0, -.742, .86), tip[1], .0465), [.3, .012, .39], r(.005), ([x, , z]) => [.5 + 1.9 * x, .5 + (z - .742) * 2.43], tip);

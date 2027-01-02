@@ -22,7 +22,7 @@ await quad('buspass', [.202, .594, -.731], [.286, .56, .851], p => {
     for (const f of [-.604, .604]) {
       const wing = [[-.225, .352, .364], [-.126, .458, .511], [.09, .458, .516], [.218, .337, .362]];
       pressing(p, wing.map(([z, b, t]) => [z + f, .115, b, t, x]), guard(f - .225, f + .218, .291, .536), .36);
-      pressing(p, wing.map(([z, b]) => [z + f, .116, b - .015, b + .004, x]), white, .36);
+      pressing(p, wing.map(([z, b], i) => [z + f + (i ? i < wing.length - 1 ? 0 : -.003 : .003), .112, b - .015, b + .004, x]), white, .36);
       p.tube(body, bright, [x, .472, f], [s * .201, .28, f], .024);
       if (!p.lod) for (const d of sides) {
         p.tube(body, bright, [x, .469, f + d * .08], [s * .279, .259, f + d * .029], .012);

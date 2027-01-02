@@ -57,13 +57,16 @@ const cabin: Cabin = {
   },
 };
 
+/** How far down the corners the points lie, from the top to the sill. The side and the two ends share them, so the corners close. */
+const drops = (p: Press) => p.lod === 2 ? [0, .03, .11, .39, 1] : [0, .009, .023, .046, .067, .078, .091, .126, .24, .385, .444, .484, 1];
+const fall = (z: number, d: number, h = base) => {
+  const y = waist(z), t = y - h;
+  return d === 1 ? h : y - (d <= .046 ? d : .046 + (d - .046) * (t - .046) / .60);
+};
+
 function sidesOf(p: Press, s: number) {
   const out = mul(X, s), uv = side(s), doorName = 'door_F' + tag(s), n = p.count(28, 16, 10);
-  const drops = p.lod === 2 ? [0, .03, .11, .39] : [0, .009, .023, .046, .067, .078, .091, .126, .24, .385, .444, .484];
-  const point = (z: number, d: number, h = base) => {
-    const y = waist(z), t = y - h;
-    return flank(s, z, d === 1 ? h : y - (d <= .046 ? d : .046 + (d - .046) * (t - .046) / .60));
-  };
+  const point = (z: number, d: number, h = base) => flank(s, z, fall(z, d, h));
   const sheet = (name: string, z0: number, z1: number, centre?: number) => {
     const rows: number[][] = [], at = (z: number, h = base) => rows.push([z, h]);
     if (centre === undefined) steps(p.count(9, 5, 3), z0, z1).forEach(z => at(z));
@@ -72,7 +75,7 @@ function sidesOf(p: Press, s: number) {
       for (const a of steps(n, 0, PI)) at(centre - .377 * cos(a), .3 + .377 * sin(a));
       steps(p.count(5, 3, 2), centre + .377, z1).forEach(z => at(z));
     }
-    p.skin(name, paint, rows.map((_, i) => i), [...drops, 1], (i, d) => {
+    p.skin(name, paint, rows.map((_, i) => i), drops(p), (i, d) => {
       const [z, h] = rows[i];
       return point(z, d, h);
     }, out, uv);
@@ -96,7 +99,7 @@ function sidesOf(p: Press, s: number) {
   };
   sheet(body, front, door - .003, -axle); sheet(doorName, door + .003, pillar - .003); sheet(body, pillar + .003, rear, axle);
   for (const z of [door, pillar]) {
-    p.skin(body, black, [z - .0035, z + .0035], [...drops, 1],
+    p.skin(body, black, [z - .0035, z + .0035], drops(p),
       (q, d) => plus(point(q, d), out, -.0015), out);
   }
   p.box(body, black, [s * .72, .207, 0], [.082, .057, 1.53], p.lod ? 0 : .013);
@@ -150,9 +153,10 @@ function lids(p: Press, f: number) {
     p.skin(lid, black, [0, 1], along, (u, z) => plus(at(s * .836, z), Y, -.024 * u), mul(X, s));
   }
   p.skin(body, paint, steps(p.count(16, 8, 4), -1, 1), steps(3, back, f < 0 ? -.618 : 1.252), at, Y, top);
-  p.skin(body, paint, steps(p.count(20, 12, 6), -1, 1), [0, .035, .14, .19, .215, .485, .83, .955, 1], (u, v) => {
-    const a = at(u, edge), y = base + v * (a[1] - base);
-    return [u * (width(edge) + shoulder(waist(edge) - y)), y, edge + f * .012 * (1 - u ** 4) * sin(v * PI) - (f > 0 ? valance(y) : 0)];
+  const rim = [.844, .925, .973, 1], low = waist(edge) - base;
+  p.skin(body, paint, [...rim.map(u => -u).reverse(), ...across, ...rim], drops(p).reverse(), (u, d) => {
+    const a = at(u, edge), level = fall(edge, d), v = (level - base) / low, y = base + v * (a[1] - base);
+    return [u * (width(edge) + shoulder(waist(edge) - level)), y, edge + f * .012 * (1 - u ** 4) * sin(v * PI) - (f > 0 ? valance(y) : 0)];
   }, mul(Z, f), end(f));
   p.box(body, 'underbody', [0, .61, (edge + back) / 2], [1.385, .294, abs(edge - back) - .055], 0, undefined, undefined, .52);
   if (f > 0) {
@@ -189,7 +193,7 @@ function greenhouse(p: Press) {
     return [u * (w(1) + .009 * sin(PI * v)), h(1, z) + .024 * (1 - u * u) + .047 * (1 - u ** 6) * (1 - (v * 2 - 1) ** 6) + .004 * sin(PI * v), z];
   };
   p.skin(body, paint, steps(n, -1, 1), steps(p.count(12, 6, 4)), roof, Y, top);
-  lining(p, cabin, steps(6, -1, 1), (u, v) => plus(roof(u, v), Y, -.018));
+  lining(p, cabin, steps(6, -1, 1), (u, v) => plus(roof(u, v), [-.009 * u * sin(PI * v), -.018, 0]));
   // The painted ledge runs well under the screen. Finish it from the seal to the driver.
   scuttle(p, cabin, 12, (u, v) => mix([u * .741, .85 + .027 * (1 - u ** 4), -.678 - .066 * (1 - u * u)],
     [u * .732, .836, -.56], v));
@@ -320,7 +324,7 @@ function faces(p: Press) {
   p.tube('underbody', chrome, [-.5, .205, 2.117], [-.5, .205, 2.145], .044, 16);
   p.tube('underbody', dark, [.445, .274, 1.944], [.445, .274, 2.084], .019, 8, true);
   const loop = steps(p.count(12, 8, 6), 0, 2 * PI).map((a): V => [.445 + .042 * cos(a), .233 + .042 * sin(a), 2.078]);
-  for (let j = 1; j < loop.length; j++) p.tube('underbody', 'caliper', loop[j - 1], loop[j], .009, 6);
+  p.run('underbody', 'caliper', .009, loop, 6);
   p.tube('underbody', chrome, [-.5, .205, 1.706], [-.5, .205, 2.145], .039, 16);
   p.tube('underbody', black, [-.5, .205, 2.142], [-.5, .205, 2.146], .034, 16, true);
 }
@@ -338,10 +342,6 @@ function finish(p: Press) {
     p.tube('pins', dark, pin, plus(pin, Y, .014), .006, 6, true);
     p.tube('pins', chrome, plus(pin, [-.02, .007, 0]), plus(pin, [.02, .007, 0]), .0035);
     if (p.lod) continue;
-    for (let i = 0; i < 7; i++) {
-      const x = s * (.163 + i * .036);
-      p.box(body, black, [x, waist(-.781) + .035 * (1 - (x / .75) ** 4), -.781], [.022, .006, .039]);
-    }
     p.tube('door_F' + tag(s), chrome, [s * .779, .664, .35], [s * .795, .664, .35], .014, 12, true);
     p.box('door_F' + tag(s), black, [s * .795, .664, .35], [.004, .014, .003]);
     for (const y of [.573, .607, .641, .675]) p.box('lamps', 'lamp_glass', [s * .54, y, 2.124], [.357, .009, .006], .002);

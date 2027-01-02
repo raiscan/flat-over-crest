@@ -342,7 +342,7 @@ function sofa(p: Press) {
   pad(0, -.90, .21, [.80, .25, 1.84], .05); pad(-.32, -.90, .50, [.22, .66, 1.80], .09); for (const l of [-.045, -1.755]) pad(.02, l, .37, [.80, .54, .21], .095);
   for (const l of [-.515, -1.285]) { pad(.08, l, .405, [.66, .17, .745], .07); pad(-.17, l, .66, [.19, .43, .73], .085); }
   if (p.lod < 2) for (const x of [-.32, .34]) for (const l of [-.08, -1.72]) p.tube(name, 'wood', S(x, l, .09), S(x, l, .0), .026, p.count(10, 6, 4), true);
-  const r = p.count(8, 5, 3), end = S(.02, -1.88, .60), rope = (...q: V[]) => { for (let i = 1; i < q.length; i++) p.tube(name, 'rope', q[i - 1]!, q[i]!, .013, r); };
+  const r = p.count(8, 5, 3), end = S(.02, -1.88, .60), rope = (...q: V[]) => p.run(name, 'rope', .013, q, r);
   for (const s of sides) { rope(at(s * 1.05, -3.42, 2.70), S(s * .44 + .02, -1.62, .665), end); rope(at(s * 1.05, -3.42, 1.72), S(s * .44 + .02, -1.60, .20)); rope(S(s * .44 + .02, -1.62, .665), S(s * .44 + .02, -1.60, .20)); }
   if (!p.lod) {
     // The upholstery, feet and ropes all move with the sofa.
@@ -362,7 +362,7 @@ function sofa(p: Press) {
     }
   }
   // The law wants a rag on the end of a long load.
-  if (p.lod < 2) for (const f of [1, -1]) p.skin(name, 'rag', steps(4, -.14, .14), steps(3), (u, t) => plus(S(.02 + u, -1.875 - .012 * f - .012 * sin(u * 30 + t * 3) * t, .56 - .34 * t + (t === 1 ? .05 * (1 - Math.abs(u) / .07) : 0)), X, 0), mul(Z, f));
+  if (p.lod < 2) for (const f of [1, -1]) p.skin(name, 'rag', steps(4, -.14, .14), steps(3), (u, t) => plus(S(.02 + u, -1.89 - .012 * f - .012 * sin(u * 30 + t * 3) * t, .56 - .34 * t + (t === 1 ? .05 * (1 - Math.abs(u) / .07) : 0)), X, 0), mul(Z, f));
 }
 
 /** A biplane: two ironing boards, an iron on each. */

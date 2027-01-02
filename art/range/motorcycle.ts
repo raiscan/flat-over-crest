@@ -481,10 +481,10 @@ export function legs(p: Press, top: V, foot: V, r = .026) {
     if (p.lod < 2) { p.tube(body, dark, plus(a, X, -.02), plus(a, X, .02), .016, 8, true); p.tube(arm, dark, plus(b, X, -.02), plus(b, X, .02), .016, 8, true); }
   }
 }
-/** Rubber bellows between two places on the fork. They go up and down with the wheel. */
-export function gaiter(p: Press, foot: V, top: V, r: number) {
+/** Rubber bellows between two places on the fork. They go up and down with the wheel. core: how thick the tube inside them is, where that is nearly as thick as they are */
+export function gaiter(p: Press, foot: V, top: V, r: number, core = 0) {
   const axis = sub(top, foot), long = Math.hypot(...axis), n = p.count(9, 5, 1);
-  p.lathe(fork, rubber, foot, axis, [[0, r * .8], ...Array.from({ length: n }, (_, i) => { const e = 1 - .22 * i / n, t = long / n; return [[(i + .1) * t, r * e], [(i + .32) * t, r * 1.3 * e], [(i + .6) * t, r * 1.3 * e], [(i + .84) * t, r * e]]; }).flat(), [long, r * .7]], p.count(16, 9, 5));
+  p.lathe(fork, rubber, foot, axis, [[0, r * .8], ...Array.from({ length: n }, (_, i) => { const e = 1 - .22 * i / n, t = long / n, low = core ? Math.max(r * e, core + .0015) : r * e, high = core ? Math.max(r * 1.3 * e, low * 1.22) : r * 1.3 * e; return [[(i + .1) * t, low], [(i + .32) * t, high], [(i + .6) * t, high], [(i + .84) * t, low]]; }).flat(), [long, r * .7]], p.count(16, 9, 5));
 }
 /** A finned barrel. Ribs are flat plates with round corners: [height, half width, half depth]. */
 export function ribs(p: Press, m: string, foot: V, lean: number, rows: number[][], thick = .0028, core = .78, frame = axes(-lean), name = body) {

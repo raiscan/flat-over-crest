@@ -11,7 +11,7 @@ const SCREEN = pane(.83, .335, .10, [0, 2.42]), WINDOW = pane(.42, .31, .075, [1
 
 function front(p: Press) {
   cab(p, { f: cabin, uv: s => printed(id, s === 'U' ? 'T' : s), door: DOOR, window: WINDOW, from: [1.70, 2.40], front: [{ pane: SCREEN, from: [0, 2.42] }], sill: above(1.14), hinge: at(1.02, 2.20, 2.1), handle: [1.38, 1.66], arch: ARCH });
-  sheet(p, body, paint, cabin, 'F', { from: [0, 1.62], hole: GRILLE, to: both(facing(cabin, 'F'), above(1.14), (_, b) => b - 2.02), uv: printed(id, 'F') }); sheet(p, body, paint, cabin, 'T', { from: [0, 2.58], to: both(facing(cabin, 'T', { lap: .45 }), above(2.30)), uv: printed(id, 'T') });
+  sheet(p, body, paint, cabin, 'F', { from: [0, 1.62], hole: GRILLE, to: both(facing(cabin, 'F'), above(1.14), (_, b) => b - 2.02), uv: printed(id, 'F'), under: -.0015 }); sheet(p, body, paint, cabin, 'T', { from: [0, 2.58], to: both(facing(cabin, 'T', { lap: .45 }), above(2.30)), uv: printed(id, 'T') });
   for (const [y, to] of [[1.62, (a: number) => abs(a) - .52], [2.62, above(2.50)]] as const) sheet(p, 'underbody', 'underbody', cabin, 'U', { from: [0, y], to: both(facing(cabin, 'U'), to), tol: .03 }); well(p, AXLE, ARCH[1], ARCH[2], .50, 1.02, 1.13, { skin: cabin, lip: .022 });
   for (const s of ['R', 'L'] as const) sheet(p, body, paint, cabin, s, { from: [2.52, 1.66], to: both(facing(cabin, s), after(2.30), above(1.52)), uv: printed(id, s), under: .0012 }); // the cheek of the snout: the pane does not see it
   // One black panel holds the lamps and the slats.

@@ -68,8 +68,8 @@ await make({
       const line = (u: number) => .75 + .03 * u;
       car.lens(p, -1, s, .512, 1, line, u => .112 - .034 * (2 * u - 1) ** 6, black, .014);
       car.lens(p, -1, s, .53, .982, line, u => .099 - .03 * (2 * u - 1) ** 6, chrome, .022);
-      car.lens(p, -1, s, .548, .882, line, u => .084 - .018 * (2 * u - 1) ** 6, dark, .024);
-      car.lens(p, -1, s, .876, .979, () => .771, u => .086 - .031 * u ** 4, 'lamp_indicator', .029, 6);
+      car.lens(p, -1, s, .548, .882, line, u => .084 - .018 * (2 * u - 1) ** 6, dark, .028);
+      car.lens(p, -1, s, .876, .979, () => .771, u => .086 - .031 * u ** 4, 'lamp_indicator', .032, 6);
       // The inner beam is taller and sits further forward than the outer one.
       bowl(p, car.nose(.651 * s, .76, .058), [s * .173, 0, -1], .071);
       bowl(p, car.nose(.802 * s, .766, .054), [s * .305, 0, -1], .046);
@@ -124,8 +124,6 @@ await make({
         p.box(spare, dark, buckle, [.036, .092, .041], .007);
         p.box(spare, chrome, plus(buckle, Z, .021), [.024, .053, .012], .004);
       }
-      const x = s * .638;
-      p.tube(body, dark, [x, 1.557, -.287], [x, 1.583, 1.632], .015, 8);
     }
     p.tube('bootlid', black, [-.528, 1.124, tail - .04], [.532, 1.124, tail - .04], .018);
   },

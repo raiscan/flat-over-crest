@@ -26,7 +26,7 @@ function running(p: Press, spec: CarSpec) {
       const [x, y] = rings[i], a = u * tau, crease = !p.lod && i >= 8 && i <= 10 ? .005 * sin(17 * (a + y)) : 0;
       return plus(at, [s * (x * w + crease), r * y * cos(a), r * y * sin(a)]);
     }, (u, i) => [s * [-1,-.96,-.84,-.25,0,0,.25,.84,1,1,.94,1][i], cos(u*tau)*[0,.17,.54,.97,1,1,.97,.54,.17,0,-.22,-.26][i], sin(u*tau)*[0,.17,.54,.97,1,1,.97,.54,.17,0,-.22,-.26][i]], undefined, 1, true);
-    p.lathe(name, chrome, at, axis, [[-w,.16],[-w,.19],[w,.19],[w+.003,.183],[w,.172],[.01,.155]], h);
+    p.lathe(name, chrome, at, axis, [[-w-.003,.16],[-w-.003,.19],[w,.19],[w+.003,.183],[w,.172],[.01,.155]], h);
     p.lathe(name, dark, at, axis, [[-.059,.16],[.008,.16],[.009,.002]], h);
     p.lathe(name, 'rim', at, axis, [[.01,.16],[w-.013,.154],[w-.009,.084],[w,.06],[w,.001]], h);
     p.lathe(name, chrome, at, axis, [[w-.002,.047],[w+.019,.043],[w+.025,.027],[w+.025,.001]], p.count(18,10,6));

@@ -72,7 +72,7 @@ function washing(p: Press) {
 // For once the driver gets to see the frame, silencer and spare from underneath.
 function floor(p: Press) {
   const n = 'underbody', fine = !p.lod;
-  p.box(n, n, [0, .293, 1.521], [1.386, .181, .511]);
+  p.box(n, n, [0, .293, 1.49], [1.386, .181, .449]);
   p.box(n, n, [0, .608, -1.015], [1.157, .087, .822]);
   for (const s of sides) {
     p.box(n, dark, [.296 * s, .187, .453], [.063, .079, 2.109]);

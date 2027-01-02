@@ -92,6 +92,56 @@ export class Press {
     this.lathe(name, m, start, axis, [[0, r], [h, r]], n);
     if (caps) for (const [a, b] of [[0, -1], [h, 1]]) this.lathe(name, m, plus(start, unit(axis), a), mul(axis, b), [[0, r], [0, .0001]], n);
   }
+  /** One bent tube through the points. At a bend both halves are cut on the same slant and share that edge,
+   * so nothing shows through the joint. Only a bend too tight for the slant leaves two separate tubes. */
+  run(name: string, m: string, r: number, points: V[], n = this.count(8, 6, 4)) {
+    const dots = points.filter((a, i) => !i || Math.hypot(...sub(a, points[i - 1])) > 1e-5), last = dots.length - 1;
+    if (last < 1) return;
+    const long = dots.slice(1).map((a, i) => Math.hypot(...sub(a, dots[i]))), way = dots.slice(1).map((a, i) => unit(sub(a, dots[i])));
+    // Half the angle of the bend between two lengths: how far the slant reaches along the tube, for a radius of one.
+    const slant = (a: number, b: number) => { const c = dot(way[a], way[b]); return c < -.6 ? 9 : Math.sqrt((1 - c) / (1 + c)); };
+    const fits = (a: number, b: number) => r * slant(a, b) < .45 * Math.min(long[a], long[b]);
+    const loop = last > 2 && Math.hypot(...sub(dots[0], dots[last])) < 1e-5 && fits(last - 1, 0);
+    type Ring = { at: V; cut: V; way: V; u: V; v: V; next?: [V, V] };
+    let u = unit(Math.abs(way[0][0]) < .8 ? [0, way[0][2], -way[0][1]] : [-way[0][2], 0, way[0][0]]);
+    let v: V = [way[0][1] * u[2] - way[0][2] * u[1], way[0][2] * u[0] - way[0][0] * u[2], way[0][0] * u[1] - way[0][1] * u[0]];
+    const flip = (a: V, cut: V) => plus(a, cut, -2 * dot(a, cut));
+    const end = (i: number, k: number, u: V, v: V): Ring => {
+      if (!loop) return { at: dots[i], cut: way[k], way: way[k], u, v };
+      const cut = unit(plus(way[last - 1], way[0]));
+      return { at: dots[i], cut, way: way[k], u, v, next: [flip(u, cut), flip(v, cut)] };
+    };
+    let rings: Ring[] = [end(0, 0, u, v)];
+    const done = () => {
+      const ring = rings;
+      const look = (k: number, a: number): V => {
+        const q = ring[k], [c, s] = [Math.cos(a * 2 * Math.PI), Math.sin(a * 2 * Math.PI)], one = plus(mul(q.u, c), q.v, s);
+        return q.next ? unit(plus(one, plus(mul(q.next[0], c), q.next[1], s))) : one;
+      };
+      this.skin(name, m, n, ring.map((_, k) => k), (a, k) => {
+        const q = ring[k], from = plus(mul(q.u, r * Math.cos(a * 2 * Math.PI)), q.v, r * Math.sin(a * 2 * Math.PI));
+        return plus(plus(q.at, from), q.way, -dot(from, q.cut) / dot(q.way, q.cut));
+      }, (a, k) => look(k, a), undefined, 1, true);
+    };
+    for (let i = 1; i < last; i++) {
+      const a = way[i - 1], b = way[i], lean = slant(i - 1, i);
+      if (!fits(i - 1, i)) {
+        rings.push({ at: dots[i], cut: a, way: a, u, v }); done();
+        u = unit(plus(u, b, -dot(u, b))); v = [b[1] * u[2] - b[2] * u[1], b[2] * u[0] - b[0] * u[2], b[0] * u[1] - b[1] * u[0]];
+        rings = [{ at: dots[i], cut: b, way: b, u, v }];
+        continue;
+      }
+      // A bend between two straights keeps them straight in the light: one more ring on either side of it.
+      const cut = unit(plus(a, b)), clear = !this.lod && lean > .25 && Math.min(long[i - 1], long[i]) > 5 * r, off = Math.min(r * (lean + .4), .45 * Math.min(long[i - 1], long[i]));
+      const nu = unit(flip(u, cut)), nv = unit(flip(v, cut));
+      if (clear) rings.push({ at: plus(dots[i], a, -off), cut: a, way: a, u, v });
+      rings.push({ at: dots[i], cut, way: a, u, v, next: [nu, nv] });
+      [u, v] = [nu, nv];
+      if (clear) rings.push({ at: plus(dots[i], b, off), cut: b, way: b, u, v });
+    }
+    rings.push(end(last, last - 1, u, v));
+    done();
+  }
   write(file: string) {
     const nodes = [...this.nodes.values()].filter(n => n.parts.length);
     for (const n of nodes) n.parts = [...Map.groupBy(n.parts, p => p.material).values()].map(group => {

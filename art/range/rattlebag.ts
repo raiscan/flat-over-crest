@@ -58,7 +58,7 @@ class Boxes extends Sport {
           p.skin(body, dark, 3, 1, fin, [s, 1, -f]);
           p.skin(body, black, 3, 1, (u, t) => plus(fin(u, 1), Y, -.007 * t), [s, 0, -f]);
         }
-        for (const u of [0, 1]) p.tube(body, black, vent(u, 0), vent(u, 1), .009, 5);
+        for (const u of [0, 1]) p.tube(body, black, vent(u, .03), vent(u, .97), .009, 6, true);
       }
       if (!p.lod) for (const a of steps(10, .092, Math.PI - .092)) {
         if (Math.abs(Math.cos(a)) < .34) continue; // keep the sponsor strip clear
@@ -92,7 +92,7 @@ await new Boxes({
     clocks: { revs: [.296, .866, -.393, .057], speed: [.412, .858, -.386, .042], ink: '#c8f7ff', ground: '#11181f',
       needle: '#ff5128', ring: false, trip: 'bars' },
     mirror: [.017, 1.282, -.445], roof: [.021, 1.321, -.66], width: .193, head: 1.086,
-    post: [[.576, 1.243, -.661], [.654, .829, -.862]], outlets: .54, card: [.69, .83],
+    post: [[.576, 1.243, -.661], [.654, .829, -.862]], outlets: .54, apron: .92, card: [.69, .83],
     board(c) {
       // The switch plate folds back into the passenger's tray at one end and up round the clocks at the other.
       c.shelf([[-.655, .808, -.504], [-.182, .808, -.504], [-.153, .9, -.481], [.173, .9, -.481],
