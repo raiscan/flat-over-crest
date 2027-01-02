@@ -60,7 +60,7 @@ void main() {
   float occ = mix(min(ao, s.ao), 1.0, bloom * 0.45); vec3 bounced = 1.0 / (1.0 - s.albedo * 0.7 * (1.0 - occ)); // light between close surfaces keeps their colour
   float seen = open.r; vec3 lean = open.gba; float side = 0.75 + 0.5 * dot(N, lean);
   vec3 skyE = shIrradiance(normalize(N + lean * 0.35 * (1.0 - seen))) * seen * mix(1.0, side, 1.0 - seen);
-  vec3 woodE = vec3(0.16, 0.17, 0.12) * uBounce.w * (1.0 - seen) * 0.75 + uBounce.rgb * saturate(0.5 - 0.5 * N.y) * mix(0.35, 1.0, seen); // from the forest and the ground
+  vec3 woodE = vec3(0.16, 0.17, 0.12) * uBounce.w * (1.0 - seen) * 0.75 + uBounce.rgb * saturate(0.5 - 0.5 * N.y) * mix(0.35, 1.0, seen) * (uSun.w > 0.0 ? 1.0 - 0.52 * saturate(0.35 - dot(N.xz, uSun.xz) / max(length(uSun.xz), 1e-3)) : 1.0); // from the forest and the ground; whatever faces away from the sun looks at ground in its own shadow
   vec3 E = (skyE + woodE) * occ * bounced * mix(1.0, shadeOf(rel, uCarPos, uCarQuat, uMisc0) * shadeOf(rel, uRivPos, uRivQuat, uRivSize), saturate(N.y * 2.0 - 0.6));
   const vec3 PETALS = vec3(1.05, 0.965, 0.985); if (bloom > 0.0) E = mix(E, luma(E) * PETALS * 1.18, 0.75 * bloom); // inside a cloud of flowers light comes from other flowers, not from the blue sky
   vec3 c = base * E;
@@ -108,7 +108,7 @@ vec3 at(vec2 uv) { float d = textureLod(uDepth, uv, 0.0).r; return viewRay(uv) *
 void main() {
   float z = textureLod(uDepth, vUV, 0.0).r; if (z <= 0.0) { o0 = vec4(1.0); return; }
   vec3 P = viewRay(vUV) * linearDepth(z), N = octDecode(textureLod(uG1, vUV, 0.0).xy), V = normalize(-P); P += N * 0.002 * length(P) ; float w = linearDepth(z);
-  float radius = 1.6, px = radius / w / length(uRay2.xyz) * 0.5; px = min(px, 0.22); float asp = uRes.y * uRes.z; float noise = ign(gl_FragCoord.xy), noise2 = fract(noise * 7.13 + 0.37), sum = 0.0;
+  float radius = 2.2, px = radius / w / length(uRay2.xyz) * 0.5; px = min(px, 0.22); float asp = uRes.y * uRes.z; float noise = ign(gl_FragCoord.xy), noise2 = fract(noise * 7.13 + 0.37), sum = 0.0;
   const int SLICES = 3, STEPS = 5;
   for (int i = 0; i < SLICES; i++) {
     float phi = (float(i) + noise) * PI / float(SLICES); vec2 om = vec2(cos(phi), sin(phi));
@@ -124,7 +124,7 @@ void main() {
     }
     sum += vis * pl;
   }
-  o0 = vec4(saturate(sum / float(SLICES)), 0.0, 0.0, 1.0);
+  o0 = vec4(pow(saturate(sum / float(SLICES)), 1.4), 0.0, 0.0, 1.0);
 }`;
 export const AO_BLUR_FRAGMENT = `${HEAD}${COMMON}
 in vec2 vUV; layout(location = 0) out vec4 o0; uniform sampler2D uT, uDepth; uniform vec4 uHalf;
