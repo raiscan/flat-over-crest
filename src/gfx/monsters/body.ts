@@ -247,7 +247,7 @@ export class BodyKit extends Kit {
     }
     if (!this.lod) {
       const [x, y, z] = at;
-      for (let i = 0; i <= 16; i++) this.box('metal_dark', [x + (i / 16 - .5) * (w - .025), y, z - .042], [.009, h, .006]);
+      for (let i = 0; i <= 16; i++) this.box('metal_dark', [x + (i / 16 - .5) * (w - .025), y, z - .042], [.009, h * .966, .006]);
       this.both(s => {
         this.box(mat, [x, y + s * h * .483, z - .044], [w, .014, .042]);
         this.box(mat, [x + s * (w * .5 - .009), y, z - .044], [.018, h, .042]);

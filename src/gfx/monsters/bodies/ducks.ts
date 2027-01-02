@@ -93,7 +93,8 @@ function duck(k: BodyKit, x: number, y: number, z: number, angle: number, i: num
       else k.rotate(cap, [0, 0, Math.PI / 2], () => {
         k.lathe(white, cap, [[0, .175], [.023, .18], [.087, .146], [.13, .067], [.159, .039],
           [.176, .084], [.198, .083], [.199, .013], [.012, .013]], k.pick(11, 6, 4));
-        k.tube(x > 0 && i === 3 ? 'primary' : 'secondary', p(.022, .413, .132), p(.051, .413, .132), .184, .17, n);
+        k.tube(x > 0 && i === 3 ? 'primary' : 'secondary', p(.022, .413, .132), p(.051, .413, .132),
+          .182 / Math.cos(Math.PI / n), .168 / Math.cos(Math.PI / n), n);
       });
     });
   });
@@ -115,7 +116,7 @@ function stroke(m: Readonly<Motion>, s: number, late: boolean) {
 function oar(k: BodyKit, s: number, z: number) {
   const x = s * .689, y = 3.124, start: V = [x, y, z - .166], a = start[2];
   k.rotate(start, [.139, .812 * s, 0], () => {
-    k.tube(wood, start, [x, y, a + .881], .037, .031, k.pick(9, 6, 4));
+    k.tube(wood, [x, y, a + .083], [x, y, a + .881], .037, .031, k.pick(9, 6, 4));
     if (k.lod) k.box('secondary', [x, y, a + .987], [.068, .184, .431]);
     else k.loft('secondary', [[a + .734, y - .033, y + .033, .032, .028, x],
       [a + .834, y - .104, y + .087, .034, .029, x], [a + 1.122, y - .129, y + .111, .023, .02, x],
