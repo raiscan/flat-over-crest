@@ -36,6 +36,7 @@ export interface Drawable {
 
 /** between two heavy steps of loading: the page draws a picture and hears what is pressed */ const breathe = () => new Promise<void>(r => setTimeout(r, 0));
 const NO_CLOUDS: CloudShade = [0, 0, 0, 0];
+/** local exposure of looks that do not set their own: in clear sunlight shade may stay shade */ const SUNLIT: readonly [number, number] = [0.68, 0.72], DULL: readonly [number, number] = [0.6, 0.55];
 const halton = (i: number, b: number) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
 
 /** the film rolls of photo mode, on top of the look of the place */
@@ -164,7 +165,7 @@ export class Renderer {
     const light = air.inversion ? .075 + .925 * smoothstep(air.inversion[1] - 13, air.inversion[1] + 5, view.pos[1]) : 1;
     const sunny = air.sunGain > 0, s = this.sky, f = air.fog, soil = this.soil, mist = soil === BANKS.grass ? 1 + 3.7 * Math.min(1, Math.max(0, view.pos[1] / 58)) : 1, warm = sunny ? Math.max(0.16, s.sunDir[1]) * soil.open * light / Math.PI : 0, lum = (c: ArrayLike<number>) => c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722; // ground in the light lights the shade; w: the same between trees
     main.set4('Time', this.time, dt, this.frame, this.prevTime).set4('Sun', s.sunDir[0], s.sunDir[1], s.sunDir[2], sunny ? SHADOW_RANGE : 0).set4('SunCol', s.sunColor[0] * light, s.sunColor[1] * light, s.sunColor[2] * light, Math.tan(air.sunSize * Math.PI / 180));
-    main.set('SH', s.sh).set4('Bounce', soil.back[0] * (s.ambient[0] + s.sunColor[0] * warm), soil.back[1] * (s.ambient[1] + s.sunColor[1] * warm), soil.back[2] * (s.ambient[2] + s.sunColor[2] * warm), lum(s.ambient) + (sunny ? lum(s.sunColor) * light * Math.max(0.16, s.sunDir[1]) * 0.3 : 0)).set4('Fog0', f.density * mist, f.falloff, 0, f.haze * mist).set4('Fog1', f.extinction[0], f.extinction[1], f.extinction[2], f.g).set4('Fog2', f.tint[0], f.tint[1], f.tint[2], sunny ? f.sun : 0);
+    main.set('SH', s.sh).set4('Bounce', soil.back[0] * (s.ambient[0] + s.sunColor[0] * warm), soil.back[1] * (s.ambient[1] + s.sunColor[1] * warm), soil.back[2] * (s.ambient[2] + s.sunColor[2] * warm), lum(s.ambient) + (sunny ? lum(s.sunColor) * light * Math.max(0.16, s.sunDir[1]) * 0.3 : 0)).set4('Fog0', f.density * mist, f.falloff, 0, f.haze * mist).set4('Fog1', f.extinction[0], f.extinction[1], f.extinction[2], f.g).set4('Fog2', f.tint[0], f.tint[1], f.tint[2], sunny ? f.sun / s.lift /* the haze was set by eye and stays as it is */ : 0);
     main.set4('Fog3', ...(air.clouds ?? NO_CLOUDS)).set4('Wind', this.wind[0], this.wind[1], air.wind, this.time).set4('Weather', air.wet, air.rain, air.snow, air.aurora ?? 0).set4('Map', ...(this.maps?.bounds ?? [0, 0, 0, 0] as const));
     main.set4('Misc3', this.debug, this.snowLine, air.auroraTurn ?? 0, air.stars ?? 0);
     this.onFrame?.(main);
@@ -223,7 +224,7 @@ export class Renderer {
       for (let i = this.bloom.length - 2; i >= 0; i--) { const src = i === this.bloom.length - 2 ? this.bloom[i + 1].color[0] : this.bloomUp[i + 1].color[0]; g.setTarget(this.bloomUp[i]); p.up.use().t('uT', src).t('uBase', this.bloom[i].color[0]).f('uTexel', src.width, src.height, 1 / src.width, 1 / src.height).f('uMix', 0.6); g.full(p.up); }
     });
     g.time('final', () => {
-      const a = air.grade, m = FILMS[this.film] ?? FILMS.none, wet = !!this.glass?.active, last = wet ? p.finalGlass : p.final; g.setTarget(null); last.use().t('uT', picture).t('uBloom', this.bloomUp[0].color[0]).t('uExposure', this.eye[this.frame & 1].color[0]).t('uGrid', this.grid[0].color[0]).f('uLocal', ...(this.local ?? air.local ?? [0.6, 0.55] as const), 0, 0).f('uOut', ...out).f('uGradeA', a.contrast * m.contrast, a.saturation * m.saturation, a.warmth + m.warmth, this.grain ? 0.022 : 0).f('uLift', a.lift[0] + m.lift[0], a.lift[1] + m.lift[1], a.lift[2] + m.lift[2], this.stops).f('uGain', a.gain[0] * m.gain[0], a.gain[1] * m.gain[1], a.gain[2] * m.gain[2], 0).f('uLens', 0.04, 0.35, 0.0016, this.sharpen); if (wet) this.glass!.bind(last); g.full(last);
+      const a = air.grade, m = FILMS[this.film] ?? FILMS.none, wet = !!this.glass?.active, last = wet ? p.finalGlass : p.final; g.setTarget(null); last.use().t('uT', picture).t('uBloom', this.bloomUp[0].color[0]).t('uExposure', this.eye[this.frame & 1].color[0]).t('uGrid', this.grid[0].color[0]).f('uLocal', ...(this.local ?? air.local ?? (this.sky.lift > 1 ? SUNLIT : DULL)), 0, 0).f('uOut', ...out).f('uGradeA', a.contrast * m.contrast, a.saturation * m.saturation, a.warmth + m.warmth, this.grain ? 0.022 : 0).f('uLift', a.lift[0] + m.lift[0], a.lift[1] + m.lift[1], a.lift[2] + m.lift[2], this.stops).f('uGain', a.gain[0] * m.gain[0], a.gain[1] * m.gain[1], a.gain[2] * m.gain[2], 0).f('uLens', 0.04, 0.35, 0.0016, this.sharpen); if (wet) this.glass!.bind(last); g.full(last);
     });
     view.keep(); this.reset = false; g.collectTimes();
   }

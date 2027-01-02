@@ -10,10 +10,14 @@ interface SkyEntry { base: string; gain: string; gainMin: number; gainRange: num
 export const NIGHT_POINTS = 512;
 export const byNight = (look: Pick<AirLook, 'aurora' | 'stars'>): boolean => Math.max(look.aurora ?? 0, look.stars ?? 0) > 0.5;
 
+/** `sunGain` is meant for level ground, and a low sun only grazes that: without this an evening road would get less light from the sun than from the sky, and its shadows would hardly show. Only for a clear sun by day; `up` = the sine of its height. */
+export const lowSun = (look: Pick<AirLook, 'sunGain' | 'aurora'>, up: number): number => look.sunGain < 2 || look.aurora ? 1 : 1 / Math.min(0.85, Math.max(0.45, up));
+
 /** A photographed sky: decoded to real brightness once, plus its light as nine numbers per colour. */
 export class Sky {
   tex!: Tex; /** added to the picture's horizontal coordinate */ turn = 0;
   readonly sh = new Float32Array(36); sunDir: [number, number, number] = [0, 1, 0]; sunColor: [number, number, number] = [0, 0, 0]; ambient: [number, number, number] = [1, 1, 1];
+  /** how much stronger the sun shines than `sunGain` says, because it stands low (see lowSun); 1 in rooms, at night and behind clouds */ lift = 1;
   private asked = 0; private decode: Program; private copyProgram: Program;
   constructor(private g: Device) {
     this.copyProgram = g.program('sky:copy', FULL_VERTEX, `${HEAD}in vec2 vUV; layout(location = 0) out vec4 o; uniform sampler2D uT; uniform float uL; void main() { o = textureLod(uT, vUV, uL); }`);
@@ -35,7 +39,7 @@ void main() { vec2 uv = vec2(vUV.x, vUV.y); o = vec4(pow(texture(uBase, uv).rgb,
       const large = this.tex, target = g.target([this.tex = room(NIGHT_POINTS)], null); g.setTarget(target); g.blend('none'); this.copyProgram.use().t('uT', large).f('uL', Math.log2(large.width / NIGHT_POINTS)); g.full(this.copyProgram); g.freeTarget(target, false); g.mips(this.tex); g.freeTexture(large);
     }
     const turn = look.sunSide === null ? 0 : ahead + look.sunSide - e.azimuth, el = Math.max(e.elevation, look.sunElevation ?? 0), az = e.azimuth + turn; this.turn = turn / (2 * Math.PI);
-    this.sunDir = [Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)]; this.measure(look, turn);
+    this.sunDir = [Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)]; this.lift = lowSun(look, this.sunDir[1]); this.measure(look, turn);
   }
   /** a room instead of a sky, and nothing to fetch for it: `glsl` holds `vec3 seen(vec3 d)`, what the eye meets in direction d from the middle of the room */
   painter(name: string, glsl: string): Program {
@@ -43,7 +47,7 @@ void main() { vec2 uv = vec2(vUV.x, vUV.y); o = vec4(pow(texture(uBase, uv).rgb,
   }
   paint(painter: Program, look: AirLook, sun: [number, number, number]) {
     const g = this.g; g.freeTexture(this.tex); this.tex = g.texture({ width: 2048, height: 1024, format: 'rgba16f', levels: 0, filter: 'mip', wrap: 'repeat', wrapT: 'clamp', name: 'room' });
-    const target = g.target([this.tex], null); g.setTarget(target); g.blend('none'); g.full(painter); g.freeTarget(target, false); g.mips(this.tex); this.turn = 0; this.sunDir = sun; this.measure(look, 0);
+    const target = g.target([this.tex], null); g.setTarget(target); g.blend('none'); g.full(painter); g.freeTarget(target, false); g.mips(this.tex); this.turn = 0; this.sunDir = sun; this.lift = 1; this.measure(look, 0);
   }
   /** the light arriving from all round, from a small copy of the picture */
   private measure(look: AirLook, turn: number) {
@@ -65,7 +69,7 @@ void main() { vec2 uv = vec2(vUV.x, vUV.y); o = vec4(pow(texture(uBase, uv).rgb,
     for (let c = 0; c < 3; c++) this.ambient[c] = this.sh[c] * 0.282095 + this.sh[4 + c] * 0.325735 + this.sh[24 + c] * -0.078848 + this.sh[32 + c] * -0.136569;
     const lum = 0.2126 * this.ambient[0] + 0.7152 * this.ambient[1] + 0.0722 * this.ambient[2];
     if (look.glow) for (let c = 0; c < 3; c++) { const more = look.glow[c] * lum; this.sh[c] += more * 3.544908; this.ambient[c] += more; }
-    for (let c = 0; c < 3; c++) this.sunColor[c] = look.sun[c] * look.sunGain * lum * Math.PI;
+    for (let c = 0; c < 3; c++) this.sunColor[c] = look.sun[c] * look.sunGain * this.lift * lum * Math.PI;
   }
 }
 export const SKY_GLSL = `uniform sampler2D uSky; uniform float uSkyTurn;${AURORA_GLSL}

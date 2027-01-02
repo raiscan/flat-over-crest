@@ -9,7 +9,7 @@ export const savanna: LaterLook = {
     // the sun has just come up, low and a little to one side of the way we go: grass and dust glow against it
     savanna_gold: { sky: 'savanna_gold', sunSide: 0.46, skyGain: 1, sunGain: 3.4, sun: [1.34, 0.98, 0.60], sunSize: 0.8, fog: { density: 0.00036, falloff: 0.030, haze: 0.00008, tint: [1, 1, 1], extinction: [0.90, 1, 1.12], g: 0.80, sun: 0.75, banks: 0.28 }, wet: 0, rain: 0, snow: 0, wind: 0.42, exposure: 1.25, adapt: 0.4, grade: grade(1.66, 1.17, 0.0), lamps: 0, motes: 0.7 },
     // the sun behind us lights every blade; ahead of us stands a wall of black cloud
-    savanna_storm: { sky: 'savanna_storm', sunSide: 2.4, skyGain: 0.90, sunGain: 5.2, sun: [1.26, 1, 0.66], sunSize: 0.7, fog: { density: 0.0003, falloff: 0.014, haze: 0.00010, tint: [0.90, 0.96, 1.06], extinction: [0.92, 1, 1.09], g: 0.72, sun: 0.8, banks: 0 }, wet: 0, rain: 0, snow: 0, wind: 0.8, exposure: 1.22, adapt: 0.4, grade: grade(1.68, 1.15, 0.0), lamps: 0, motes: 0.35 },
+    savanna_storm: { sky: 'savanna_storm', sunSide: 2.4, skyGain: 0.90, sunGain: 3.2, sun: [1.26, 1, 0.66], sunSize: 0.7, fog: { density: 0.0003, falloff: 0.014, haze: 0.00010, tint: [0.90, 0.96, 1.06], extinction: [0.92, 1, 1.09], g: 0.72, sun: 1.3, banks: 0 }, wet: 0, rain: 0, snow: 0, wind: 0.8, exposure: 1.22, adapt: 0.4, grade: grade(1.68, 1.15, 0.0), lamps: 0, motes: 0.35 },
   },
   /* mist and clodMist only rise where it is wet, and here that is the ford: pale spray */
   palette: { clodMist: [0.74, 0.65, 0.53], dust: [0.70, 0.45, 0.25], mist: [0.80, 0.74, 0.65], clod: [0.34, 0.18, 0.085], water: [0.88, 0.84, 0.76], tuft: [0.52, 0.40, 0.17], leaf: [0.50, 0.40, 0.19], stone: [0.38, 0.27, 0.17] },
